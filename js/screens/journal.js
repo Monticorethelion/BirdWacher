@@ -1,0 +1,1300 @@
+// Journal screen: the birding scrapbook. Catalog by region, entry detail sheets, the show/hide
+// visiting list and the keepsake shadow boxes. Owned by the journal part.
+import * as E from '../engine.js';
+import { REGIONS, BIRDS, BIRD_BY_ID, BIRDS_BY_REGION } from '../data/birds.js';
+import { ITEM_BY_ID } from '../data/items.js';
+import { birdSVG, keepsakeSVG, signaturePose } from '../art/bird.js';
+import { itemSVG } from '../art/items.js';
+import { ICONS } from '../art/icons.js';
+import { h, esc, openSheet, closeSheet, hash01 } from '../ui.js';
+import { store as STORE } from '../store.js';
+
+// ---------------------------------------------------------------------------
+// "Seen in journal" bookkeeping (per viewer, so localStorage is fine).
+// Each species gets a bitmask of what the player has looked at: 1 sighted, 2 photographed, 4 keepsake.
+// ---------------------------------------------------------------------------
+const SEEN_KEY = 'porchlight.journal.viewed';
+const BIT_SEEN = 1, BIT_PHOTO = 2, BIT_KEEP = 4;
+let viewed = null;
+function loadViewed() {
+  if (viewed) return viewed;
+  viewed = {};
+  try { const raw = localStorage.getItem(SEEN_KEY); if (raw) { const o = JSON.parse(raw); if (o && typeof o === 'object') viewed = o; } } catch {}
+  return viewed;
+}
+function saveViewed() { try { localStorage.setItem(SEEN_KEY, JSON.stringify(viewed || {})); } catch {} }
+function maskOf(state, id) {
+  const e = state.journal && state.journal[id];
+  if (!e) return 0;
+  return ((e.seenHome || e.seenAway) ? BIT_SEEN : 0) | (e.photoCount ? BIT_PHOTO : 0) | (e.keepsakeAt ? BIT_KEEP : 0);
+}
+function newBits(state, id) { return maskOf(state, id) & ~(loadViewed()[id] || 0); }
+function markViewed(state, ids) {
+  loadViewed();
+  let changed = false;
+  for (const id of ids) {
+    const m = maskOf(state, id) | (viewed[id] || 0);
+    if (m !== (viewed[id] || 0)) { viewed[id] = m; changed = true; }
+  }
+  if (changed) saveViewed();
+  return changed;
+}
+
+/** Tab badge: species with a new sighting, photo or keepsake the player has not looked at yet. */
+export function badge(state) {
+  if (!state || !state.journal) return '';
+  let n = 0;
+  for (const b of BIRDS) if (newBits(state, b.id)) n++;
+  return n || '';
+}
+
+// ---------------------------------------------------------------------------
+// Small helpers
+// ---------------------------------------------------------------------------
+const REGION_BY_ID = Object.fromEntries(REGIONS.map(r => [r.id, r]));
+const TAPES = ['', 'pink', 'mint', 'blue'];
+const RARITY_WORD = ['', 'common', 'regular', 'scarce', 'rare', 'very rare'];
+const MOOD_WORD = {
+  stranger: 'still a stranger',
+  wary: 'a little wary of you',
+  curious: 'curious about you',
+  fond: 'getting fond of you',
+  devoted: 'utterly devoted to you',
+  given: 'already gave you something',
+};
+const MOOD_SHORT = { stranger: 'a stranger', wary: 'wary', curious: 'curious', fond: 'fond of you', devoted: 'devoted!' };
+const TOD_WORD = { dawn: 'dawn', day: 'midday', dusk: 'dusk', night: 'night' };
+const itemName = id => (ITEM_BY_ID[id] && ITEM_BY_ID[id].name) || id;
+const lc = s => String(s).toLowerCase();
+const tilt = (key, amt = 2.6) => ((hash01(key) - 0.5) * 2 * amt).toFixed(2);
+const tapeFor = key => TAPES[Math.floor(hash01('t' + key) * TAPES.length)];
+function fmtDate(ms) {
+  if (!ms) return '';
+  try { return new Date(ms).toLocaleDateString(undefined, { month: 'short', day: 'numeric' }); } catch { return ''; }
+}
+function regionOrder(state) {
+  const home = state.homeRegion;
+  const ids = REGIONS.map(r => r.id);
+  return home && ids.includes(home) ? [home, ...ids.filter(id => id !== home)] : ids;
+}
+function entryOf(state, id) { return (state.journal && state.journal[id]) || null; }
+function kindOf(state, id) {
+  const e = entryOf(state, id);
+  if (e && e.photos && e.photos.length) return 'photo';
+  if (e && (e.seenHome || e.seenAway)) return 'sketch';
+  if (state.homeList.includes(id)) return 'listed';
+  return 'unknown';
+}
+function isEnabled(state, id) { return state.homeList.includes(id) && !(state.hidden && state.hidden[id]); }
+function stars(q, cls = '') {
+  let out = '';
+  for (let i = 1; i <= 5; i++) out += `<i class="jr-star ${i <= q ? 'on' : ''}">${ICONS.star}</i>`;
+  return `<span class="jr-stars ${cls}" aria-label="${q} of 5 stars">${out}</span>`;
+}
+/** One photographed moment: the bird in the pose it was shot in, against that hour's light.
+ *  The porch draws visitors in their standard plumage, so photos do too (no invented variants). */
+function shotHTML(id, p, size) {
+  return `<span class="jr-shot" style="background:${shotBg(id, p)}"><i class="jr-ground" style="background:${groundCol(id)}"></i>${birdSVG(id, { pose: p.pose || 'perch', size, flip: hash01('f' + p.id) < 0.35 })}${p.timeOfDay === 'night' ? '<i class="jr-night"></i>' : ''}</span>`;
+}
+function silhouette(id, size, flip) {
+  // The species' own shape, drawn as a dotted outline (filter + dot mask in CSS) with a "?" on top.
+  return `<span class="jr-sil" style="width:${size}px;height:${size}px">${birdSVG(id, { pose: 'perch', size, flip, edge: false })}<b>?</b></span>`;
+}
+function hintFor(state, id) {
+  const b = BIRD_BY_ID[id];
+  const needs = E.birdNeeds(state, id);
+  const fav = needs && needs.foods[0];
+  const food = fav ? lc(itemName(fav.seedId)) : '';
+  if (state.homeList.includes(id)) {
+    if (!isEnabled(state, id)) return 'switched off on your list';
+    if (needs && needs.comesNow) return 'could drop by any time';
+    return food ? `put out ${food}` : 'on your list';
+  }
+  // The region page already names where it lives: tease with its food, or what it sits on.
+  if (food) return `fond of ${food}`;
+  const like = b.likes && b.likes[0];
+  return like ? `likes a ${lc(itemName(like))}` : 'still a mystery';
+}
+const PHOTO_BG = {
+  dawn: 'linear-gradient(#f4c4b4, #fbe5c6 70%)',
+  day: null, // region sky
+  dusk: 'linear-gradient(#e9a37a, #d58ea0 75%)',
+  night: 'linear-gradient(#27304f, #46507a 80%)',
+};
+function shotBg(speciesId, photo) {
+  const r = REGION_BY_ID[BIRD_BY_ID[speciesId].region];
+  const tod = photo && photo.timeOfDay;
+  return (tod && PHOTO_BG[tod]) || `linear-gradient(${r.palette.sky}, #fbf5e6 85%)`;
+}
+function groundCol(speciesId) { return REGION_BY_ID[BIRD_BY_ID[speciesId].region].palette.ground; }
+
+// ---------------------------------------------------------------------------
+// Field clues for birds the player has not met: colour dabs read off the species' own art,
+// a scrap of its call, its size. Every species gets its own, so a page of unknowns reads as
+// a page of mysteries instead of a page of identical blanks.
+// ---------------------------------------------------------------------------
+function hexToHsl(hex) {
+  let x = hex.replace('#', '');
+  if (x.length === 3) x = x.split('').map(c => c + c).join('');
+  const r = parseInt(x.slice(0, 2), 16) / 255, g = parseInt(x.slice(2, 4), 16) / 255, b = parseInt(x.slice(4, 6), 16) / 255;
+  const mx = Math.max(r, g, b), mn = Math.min(r, g, b), l = (mx + mn) / 2, d = mx - mn;
+  if (!d) return { h: 0, s: 0, l };
+  const s = d / (1 - Math.abs(2 * l - 1));
+  let hh = mx === r ? ((g - b) / d) % 6 : mx === g ? (b - r) / d + 2 : (r - g) / d + 4;
+  hh = (hh * 60 + 360) % 360;
+  return { h: hh, s, l };
+}
+function colourWord({ h: hh, s, l }) {
+  if (s < 0.2) return l > 0.62 ? 'pale grey' : l > 0.36 ? 'grey' : 'charcoal';
+  if (l > 0.72 && s < 0.85 && (hh < 20 || hh >= 330)) return 'pink';
+  if (l > 0.72 && hh < 55) return 'buff';
+  if ((hh < 45 && l < 0.4) || (hh < 40 && s < 0.45)) return hh < 22 ? 'chestnut' : 'brown';
+  if (hh < 14 || hh >= 352) return 'red';
+  if (hh < 42) return 'orange';
+  if (hh < 66) return 'yellow';
+  if (hh < 165) return 'green';
+  if (hh < 200) return 'teal';
+  if (hh < 255) return 'blue';
+  if (hh < 290) return 'violet';
+  return 'pink';
+}
+// Rough painted area per fill colour (bounding boxes of the shapes), so a big red breast outweighs a red eye.
+const INK_FILLS = new Set(['#2a1f1a', '#231c19', '#fff', '#ffffff']);
+function svgAttr(a, n) { const m = a.match(new RegExp('\\s' + n + '="([^"]*)"')); return m ? m[1] : null; }
+function pathArea(d) {
+  const nums = (d.match(/-?\d*\.?\d+/g) || []).map(Number);
+  if (nums.length < 4) return 0;
+  let x0 = 1e9, x1 = -1e9, y0 = 1e9, y1 = -1e9;
+  for (let i = 0; i + 1 < nums.length; i += 2) { const x = nums[i], y = nums[i + 1]; if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; }
+  return Math.max(0, (x1 - x0) * (y1 - y0)) * 0.55;
+}
+function fillAreas(svg) {
+  const defs = {};
+  for (const m of svg.matchAll(/<path id="([^"]+)" d="([^"]+)"/g)) defs[m[1]] = pathArea(m[2]);
+  const out = {};
+  for (const m of svg.matchAll(/<(path|ellipse|circle|use|rect)\b([^>]*)>/g)) {
+    const a = m[2], fill = svgAttr(a, 'fill');
+    if (!fill || fill[0] !== '#') continue;
+    const fo = svgAttr(a, 'fill-opacity'); if (fo && +fo < 0.5) continue;
+    let ar = 0;
+    if (m[1] === 'path') ar = pathArea(svgAttr(a, 'd') || '');
+    else if (m[1] === 'ellipse') ar = 3.14 * (+svgAttr(a, 'rx') || 0) * (+svgAttr(a, 'ry') || 0);
+    else if (m[1] === 'circle') ar = 3.14 * (+svgAttr(a, 'r') || 0) ** 2;
+    else if (m[1] === 'rect') ar = (+svgAttr(a, 'width') || 0) * (+svgAttr(a, 'height') || 0);
+    else ar = defs[(svgAttr(a, 'href') || '').slice(1)] || 0;
+    const k = fill.toLowerCase();
+    out[k] = (out[k] || 0) + ar;
+  }
+  return out;
+}
+const NEUTRAL = new Set(['pale grey', 'grey', 'charcoal', 'brown', 'chestnut', 'buff']);
+const clueCache = {};
+function cluesFor(id) {
+  if (clueCache[id]) return clueCache[id];
+  const b = BIRD_BY_ID[id];
+  const svg = birdSVG(id, { pose: 'perch', size: 96, edge: false });
+  const area = fillAreas(svg);
+  const cands = Object.entries(area).filter(([hex]) => !INK_FILLS.has(hex)).map(([hex, n]) => ({ hex, n, ...hexToHsl(hex) }))
+    .filter(c => c.l > 0.12 && c.l < 0.9 && c.n > 60)
+    .map(c => ({ ...c, score: c.n * (0.4 + c.s * 1.2) }))
+    .sort((a, c) => c.score - a.score);
+  const dabs = [];
+  for (const c of cands) {
+    if (dabs.some(d => Math.abs(d.h - c.h) < 28 && Math.abs(d.s - c.s) < 0.35 && Math.abs(d.l - c.l) < 0.25)) continue;
+    dabs.push(c);
+    if (dabs.length === 3) break;
+  }
+  const bright = dabs.find(d => !NEUTRAL.has(colourWord(d)));
+  const word = colourWord(bright || dabs[0] || { h: 0, s: 0, l: 0.5 });
+  const r = hash01('clue' + id);
+  const sizeWord = { s: ['pocket-sized', 'small and quick', 'tiny'], m: ['about a hand long', 'mid-sized', 'robin-ish in size'], l: ['big and bold', 'large', 'hard to miss, size-wise'] }[b.size] || ['a bird'];
+  const colourLine = NEUTRAL.has(word)
+    ? [`dressed in ${word}`, `mostly ${word}`, `quiet ${word} tones`][Math.floor(r * 3)]
+    : [`a flash of ${word}`, `a splash of ${word}`, `${word} somewhere on it`][Math.floor(r * 3)];
+  const segs = String(b.call || '').split(/[,.!?…()]/).map(s => s.trim()).filter(Boolean);
+  let call = segs[0] || '';
+  if (call.length < 7 && segs[1]) call += ', ' + segs[1];
+  if (call.length > 18) { const cut = call.slice(0, 17); const k = Math.max(cut.lastIndexOf('-'), cut.lastIndexOf(' ')); call = (k > 6 ? cut.slice(0, k) : cut) + '…'; }
+  clueCache[id] = { dabs: dabs.map(d => d.hex), colourLine, size: sizeWord[Math.floor(hash01('sz' + id) * sizeWord.length)], call };
+  return clueCache[id];
+}
+function dabsHTML(id) {
+  return `<span class="jr-dabs" aria-hidden="true">${cluesFor(id).dabs.map((c, i) => `<i style="--c:${c};--r:${tilt('d' + id + i, 18)}deg"></i>`).join('')}</span>`;
+}
+/** Darken a #rrggbb accent toward ink so it reads as a line on cream paper. */
+function inkier(hex, k = 0.38) {
+  const x = hex.replace('#', '');
+  const ch = i => Math.round(parseInt(x.slice(i, i + 2), 16) * (1 - k) + 0x3b * k).toString(16).padStart(2, '0');
+  return '#' + ch(0) + ch(2) + ch(4);
+}
+
+// ---------------------------------------------------------------------------
+// The field log: what the player actually watched each species do on the porch.
+// The engine keeps totals (visits, best photos, dates); the journal keeps its own per-species
+// tally of real engine events (which seat, what food, what hour, who else was there, how long it
+// stayed, the shutter, gifts) so porch notes are written from this save's history, never invented.
+// Stored per viewer in localStorage (try/catch), keyed to the save's createdAt so a new game starts clean.
+// ---------------------------------------------------------------------------
+const LEDGER_KEY = 'porchlight.journal.ledger';
+let ledger = null;
+let ledgerTimer = 0;
+const arrivals = new Map(); // visitorId -> { at, itemId }
+function loadLedger(state) {
+  const game = (state && state.createdAt) || 0;
+  if (ledger && ledger.game === game) return ledger;
+  let o = null;
+  try { const raw = localStorage.getItem(LEDGER_KEY); if (raw) o = JSON.parse(raw); } catch {}
+  ledger = o && o.v === 1 && o.game === game && o.b && typeof o.b === 'object' ? o : { v: 1, game, b: {}, recap: null };
+  return ledger;
+}
+function flushLedger() {
+  clearTimeout(ledgerTimer); ledgerTimer = 0;
+  try { if (ledger) localStorage.setItem(LEDGER_KEY, JSON.stringify(ledger)); } catch {}
+}
+function recOf(state, id) {
+  const L = loadLedger(state);
+  return L.b[id] || (L.b[id] = { n: 0, seat: {}, saw: {}, why: {}, food: {}, tod: {}, with: {}, spook: 0, shots: 0, gifts: 0, coins: 0, trinkets: 0, feathers: 0, longest: 0, longestOn: '', away: 0 });
+}
+const bump = (o, k, n = 1) => { if (k != null && k !== '') o[k] = (o[k] || 0) + n; };
+function onLedgerEvent(ev, state) {
+  if (!ev || !state || !ev.speciesId && ev.type !== 'awayRecap') return;
+  let touched = true;
+  switch (ev.type) {
+    case 'birdArrived': {
+      const r = recOf(state, ev.speciesId);
+      r.n++;
+      bump(r.seat, ev.itemId);
+      bump(r.why, ev.why);
+      const vis = state.visitors.find(v => v.id === ev.visitorId);
+      if (ev.why === 'food') bump(r.food, (vis && vis.seedId) || state.porch.feeder.seedId);
+      bump(r.tod, E.timeOfDay(ev.at));
+      // Every placed decor item it could have chosen this time (to tell "ignores the fern" honestly).
+      for (const it of state.porch.spots) if (it && it !== ev.itemId) bump(r.saw, it);
+      const others = new Set(state.visitors.filter(v => v.id !== ev.visitorId && v.speciesId !== ev.speciesId).map(v => v.speciesId));
+      for (const o of others) bump(r.with, o);
+      arrivals.set(ev.visitorId, { at: ev.at, itemId: ev.itemId });
+      break;
+    }
+    case 'birdLeft': {
+      const a = arrivals.get(ev.visitorId);
+      arrivals.delete(ev.visitorId);
+      if (a) {
+        const r = recOf(state, ev.speciesId);
+        const stay = ev.at - a.at;
+        if (stay > r.longest) { r.longest = stay; r.longestOn = a.itemId || ''; }
+      } else touched = false;
+      break;
+    }
+    case 'birdSpooked': recOf(state, ev.speciesId).spook++; break;
+    case 'photoTaken': recOf(state, ev.speciesId).shots++; break;
+    case 'giftLeft': {
+      const r = recOf(state, ev.speciesId);
+      r.gifts++; r.coins += ev.coins || 0; r.trinkets += ev.trinkets || 0; r.feathers += ev.feathers || 0;
+      break;
+    }
+    case 'awayRecap': {
+      // Visits that happened while the game was closed: counted, but nothing else is known about them.
+      const rc = ev.recap; if (!rc || !rc.visits) { touched = false; break; }
+      const L = loadLedger(state);
+      const prev = L.recap && L.recap.from === rc.from ? L.recap.visits : {};
+      for (const [sid, n] of Object.entries(rc.visits)) if (BIRD_BY_ID[sid]) recOf(state, sid).away += Math.max(0, n - (prev[sid] || 0));
+      L.recap = { from: rc.from, visits: { ...rc.visits } };
+      break;
+    }
+    default: touched = false;
+  }
+  if (touched && !ledgerTimer) ledgerTimer = setTimeout(flushLedger, 1500);
+}
+let ledgerInstalled = false;
+function installLedger() {
+  if (ledgerInstalled || typeof window === 'undefined') return;
+  ledgerInstalled = true;
+  try {
+    STORE.onEvent(onLedgerEvent);
+    const s = STORE.get();
+    if (s) { loadLedger(s); for (const v of s.visitors || []) arrivals.set(v.id, { at: v.arrivedAt, itemId: v.itemId }); }
+    window.addEventListener('pagehide', flushLedger);
+    document.addEventListener('visibilitychange', () => { if (document.hidden) flushLedger(); });
+  } catch {}
+}
+installLedger();
+
+// ---------------------------------------------------------------------------
+// Porch notes, written from the field log and the save. Every line states something that
+// happened in this game; habits are only claimed when the log shows them, and items the
+// player does not have only appear as "to try" wishes, never as habits.
+// ---------------------------------------------------------------------------
+const NICKNAMES = ['Pudding', 'Biscuit', 'Captain Crumb', 'Pip', 'Mrs. Fig', 'Sir Reginald', 'Pebble', 'Juniper',
+  'Toast', 'Button', 'Doodle', 'Marmalade', 'Waffle', 'Clementine', 'Bramble', 'Nutmeg', 'The Professor', 'Sprocket',
+  'Pickle', 'Mabel', 'Tuppence', 'Sprout', 'Fennel', 'Dumpling', 'Admiral', 'Teacup', 'Scone', 'Gus', 'Hazel', 'Pockets',
+  'Little Lord Seed', 'Rosie', 'Bean', 'Duchess', 'Muffin', 'Old Tom', 'Kettle', 'Pepper', 'Wobble', 'Clover', 'Fudge',
+  'Ziggy', 'Noodle', 'Peaches', 'Bartholomew', 'Crumpet', 'Twig', 'Maple'];
+const NICK_BY_ID = (() => {
+  const names = NICKNAMES.slice().sort((a, b) => hash01('nk' + a) - hash01('nk' + b));
+  return Object.fromEntries(BIRDS.map((b, i) => [b.id, names[i % names.length]]));
+})();
+const NICK_AT = 8;
+function nicknameOf(state, id) {
+  const e = entryOf(state, id);
+  return e && (e.visits || 0) >= NICK_AT ? NICK_BY_ID[id] : '';
+}
+const POSE_WORD = { perch: 'perched', peck: 'pecking', sing: 'singing', fluff: 'all fluffed up', fly: 'taking off', sleep: 'dozing' };
+const TOD_LONG = { dawn: 'at dawn', day: 'in the middle of the day', dusk: 'at dusk', night: 'after dark' };
+const times = n => n === 1 ? 'once' : n === 2 ? 'twice' : `${n} times`;
+const the = id => `the ${lc(itemName(id))}`;
+function callBit(id) { return cluesFor(id).call; }
+function porchNotes(state, id) {
+  const b = BIRD_BY_ID[id];
+  const e = entryOf(state, id) || {};
+  const r = loadLedger(state).b[id] || null;
+  const n = r ? r.n : 0;
+  const alt = (k, a, c) => (hash01(k + id) < 0.5 ? a : c); // two honest phrasings, so pages don't read alike
+  const notes = [];
+  const add = (text, kind = '') => notes.push({ text, kind });
+  const photos = e.photos || [];
+
+  // 1. The first visit (from the save).
+  if (e.firstSeenAt) {
+    const tod = E.timeOfDay(e.firstSeenAt);
+    add(alt('f1', `First came by on ${fmtDate(e.firstSeenAt)}, ${TOD_LONG[tod]}.`, `${fmtDate(e.firstSeenAt)}, ${TOD_LONG[tod]}: the first time it landed here.`), 'first');
+  }
+  // 2. Where it sits (logged seats), and what it passes over.
+  const seats = r ? Object.entries(r.seat).sort((a, c) => c[1] - a[1]) : [];
+  if (n >= 2 && seats.length) {
+    const [top, k] = seats[0];
+    if (seats.length === 1 && n >= 5) add(alt('s1', `All ${n} visits I watched, it went straight to ${the(top)}.`, `${n} visits watched, ${n} times on ${the(top)}. Creature of habit.`), 'seat');
+    else add(`Sat on ${the(top)} ${times(k)}${seats[1] ? `, ${the(seats[1][0])} ${times(seats[1][1])}` : ''}${seats[2] ? `, ${the(seats[2][0])} ${times(seats[2][1])}` : ''}.`, 'seat');
+    const ignored = Object.entries(r.saw).filter(([it, c]) => c >= 4 && !r.seat[it] && state.porch.spots.includes(it)).sort((a, c) => c[1] - a[1])[0];
+    if (ignored) add(`${b.likes.includes(ignored[0]) ? 'Supposedly likes' : 'Had'} ${the(ignored[0])} right there on ${ignored[1]} visits and never once sat on it.`, 'seat');
+  } else if (photos.length) {
+    const spots = [...new Set(photos.map(p => p.itemId).filter(Boolean))];
+    if (spots.length) add(`My photos have it on ${spots.slice(0, 2).map(the).join(' and ')}.`, 'seat');
+  }
+  // 3. When it comes.
+  if (r && n >= 5) {
+    const tods = Object.entries(r.tod).sort((a, c) => c[1] - a[1]);
+    const [tTop, tk] = tods[0];
+    if (tk / n >= 0.6 && tods.length) add(alt('t1', `Mostly comes ${TOD_LONG[tTop]}: ${tk} of the ${n} visits I saw.`, `A ${tTop === 'day' ? 'midday' : tTop === 'night' ? 'night-time' : tTop} regular: ${tk} of ${n} logged visits.`), 'time');
+    else add(`Comes at any hour: logged ${tods.map(([t, c]) => `${c} ${TOD_WORD[t]}`).join(', ')}.`, 'time');
+  }
+  // 4. What brought it.
+  if (r && n >= 2) {
+    const bits = [];
+    const foods = Object.entries(r.food).sort((a, c) => c[1] - a[1]);
+    if (foods.length) bits.push(`came for ${lc(itemName(foods[0][0]))} ${times(foods[0][1])}`);
+    if (r.why.scatter) bits.push(`pecked at spilled mixed seed ${times(r.why.scatter)}`);
+    if (r.why.decor) bits.push(`came for the furniture, not the food, ${times(r.why.decor)}`);
+    if (bits.length) { const s = bits.join('; '); add(s[0].toUpperCase() + s.slice(1) + '.', 'food'); }
+  }
+  // 5. Company.
+  if (r && n >= 3) {
+    const w = Object.entries(r.with).filter(([sid]) => BIRD_BY_ID[sid]).sort((a, c) => c[1] - a[1])[0];
+    if (w && w[1] >= 2) add(alt('c1', `Often has company: the ${BIRD_BY_ID[w[0]].name} was here too on ${w[1]} of those visits.`, `Keeps running into the ${BIRD_BY_ID[w[0]].name} (${w[1]} visits together).`), 'with');
+    else if (n >= 5 && !w) add('Always alone when I saw it. Prefers the porch to itself.', 'with');
+  }
+  // 6. How long it stays.
+  if (r && r.longest >= 3 * 60000) add(`Longest stay I timed: ${Math.round(r.longest / 60000)} minutes${r.longestOn ? `, on ${the(r.longestOn)}` : ''}.`, 'stay');
+  // 7. The camera.
+  const best = photos[0];
+  if (best) {
+    const where = best.itemId ? ` on ${the(best.itemId)}` : '';
+    const sang = photos.find(p => p.pose === 'sing');
+    if (sang && callBit(id)) add(`Caught it mid-song${sang.itemId ? ` on ${the(sang.itemId)}` : ''} (${fmtDate(sang.at)}). "${callBit(id)}", I'd guess.`, 'photo');
+    else add(`Best shot: ${best.quality} star${best.quality === 1 ? '' : 's'}, ${POSE_WORD[best.pose] || 'perched'}${where}, ${fmtDate(best.at)}${best.auto ? ' (the trail cam got it)' : ''}.`, 'photo');
+  }
+  if (r && r.spook) add(alt('k1', `Bolted at the shutter ${times(r.spook)}.`, `${r.spook === 1 ? 'Once' : `${r.spook} times`} the camera click sent it off in a hurry.`), 'photo');
+  else if (r && r.shots >= 3) add(`Sat through ${r.shots} shutter clicks without flinching.`, 'photo');
+  // 8. Gifts it left (the ones I saw it leave).
+  if (r && r.gifts) {
+    const g = [`${r.coins} coin${r.coins === 1 ? '' : 's'}`];
+    if (r.trinkets) g.push(`${r.trinkets} trinket${r.trinkets === 1 ? '' : 's'}`);
+    if (r.feathers) g.push(`${r.feathers === 1 ? 'a golden feather' : r.feathers + ' golden feathers'}`);
+    add(`Has left me ${g.length > 1 ? g.slice(0, -1).join(', ') + ' and ' + g[g.length - 1] : g[0]} so far.`, 'gift');
+  }
+  // 9. Trips (from the trip log).
+  const trip = (state.tripLog || []).find(t => (t.sightings || []).includes(id) || t.speciesId === id);
+  if (trip) {
+    const rn = REGION_BY_ID[trip.regionId] ? REGION_BY_ID[trip.regionId].name : 'far';
+    add(`Spotted it on my ${rn} trip (${fmtDate(trip.finishedAt || trip.startedAt)})${trip.speciesId === id ? ', and it came home with me' : ''}.`, 'trip');
+  }
+  // 10. Visits nobody watched.
+  const unseen = Math.max(0, (e.visits || 0) - n);
+  if (e.seenHome && unseen > 0 && unseen >= n) add(n ? `${unseen} more visit${unseen === 1 ? '' : 's'} happened while I wasn't looking.` : `All ${unseen} of its visit${unseen === 1 ? '' : 's'} so far happened while I wasn't looking. Next time I'll take notes.`, 'away');
+  // 11. The name I gave it, and the keepsake.
+  if ((e.visits || 0) >= NICK_AT) add(`After ${NICK_AT} visits I started calling it ${NICK_BY_ID[id]}.`, 'nick');
+  if (e.keepsakeAt) add(`Left me its ${lc(b.keepsake.name)} on ${fmtDate(e.keepsakeAt)}. It's on the shelf.`, 'keep');
+
+  // "To try": things the guidebook says, kept apart from what I have seen.
+  const todo = [];
+  const needs = E.birdNeeds(state, id);
+  if (needs) {
+    for (const l of needs.likes) {
+      if (l.placed) continue;
+      if (l.owned) todo.push(`I own a ${lc(itemName(l.itemId))} it's meant to like. Put it out?`);
+      else todo.push(`The guidebook says it likes a ${lc(itemName(l.itemId))}. I don't have one yet.`);
+      if (todo.length >= 2) break;
+    }
+    const fav = needs.foods.find(f => f.favourite);
+    if (fav && !fav.loaded && todo.length < 3) todo.push(`Its favourite food is ${lc(itemName(fav.seedId))}${fav.feederOwned ? '' : ` (needs a ${lc(itemName(fav.feeders[0] || ''))})`}.`);
+  }
+  return { notes, todo, watched: n };
+}
+
+// ---------------------------------------------------------------------------
+// Signatures: decide what actually changed, so the store's 1 s tick re-renders nothing.
+// ---------------------------------------------------------------------------
+function entrySig(state, id) {
+  const e = entryOf(state, id);
+  const p = e && e.photos && e.photos[0];
+  return [kindOf(state, id), p ? p.id : '', e ? e.keepsakeAt || 0 : 0, isEnabled(state, id) ? 1 : 0,
+    state.homeList.includes(id) ? 1 : 0, newBits(state, id),
+    state.visitors.some(v => v.speciesId === id) ? 1 : 0, nicknameOf(state, id) ? 1 : 0].join('|');
+}
+function sheetSig(state, id) {
+  const e = entryOf(state, id);
+  return entrySig(state, id) + '|' + (e ? [e.visits, e.photoCount, (e.photos || []).map(p => p.id).join(','), e.firstSeenAwayAt || 0, e.lastSeenAt || 0].join('|') : '');
+}
+function porchSig(state) {
+  const f = state.porch.feeder;
+  return [f.itemId, f.seedId, f.amount > 0 ? 1 : 0, state.porch.spots.join(','), state.homeList.length].join('|');
+}
+
+// ---------------------------------------------------------------------------
+// Module-level UI memory (survives tab switches)
+// ---------------------------------------------------------------------------
+let view = 'birds';
+let filter = 'all';
+const expanded = new Set(); // folded region pages the player opened
+const scrollMemo = {};
+
+export function mount(el, ctx) {
+  const { store } = ctx;
+  const params = ctx.params || {};
+  if (params.view && ['birds', 'list', 'shelf'].includes(params.view)) view = params.view;
+  const openFor = params.speciesId || params.species || null;
+  if (openFor) view = 'birds';
+
+  el.innerHTML = '';
+  const root = h(`<div class="jr" data-view="${view}">
+    <svg class="jr-defs" width="0" height="0" aria-hidden="true" focusable="false">
+      <filter id="jr-outline" x="-8%" y="-8%" width="116%" height="116%" color-interpolation-filters="sRGB">
+        <feMorphology in="SourceAlpha" operator="dilate" radius="1.6" result="d"/>
+        <feComposite in="d" in2="SourceAlpha" operator="out" result="ring"/>
+        <feFlood flood-color="#6b5a50"/>
+        <feComposite in2="ring" operator="in"/>
+      </filter>
+      ${REGIONS.map(r => `<filter id="jr-sil-${r.id}" x="-8%" y="-8%" width="116%" height="116%" color-interpolation-filters="sRGB">
+        <feMorphology in="SourceAlpha" operator="dilate" radius="1.7" result="d"/>
+        <feComposite in="d" in2="SourceAlpha" operator="out" result="ring"/>
+        <feFlood flood-color="${inkier(r.palette.accent, 0.3)}"/>
+        <feComposite in2="ring" operator="in" result="line"/>
+        <feFlood flood-color="${r.palette.accent}" flood-opacity=".34"/>
+        <feComposite in2="SourceAlpha" operator="in" result="wash"/>
+        <feMerge><feMergeNode in="wash"/><feMergeNode in="line"/></feMerge>
+      </filter>`).join('')}
+      <filter id="jr-ghost" x="-10%" y="-10%" width="120%" height="120%" color-interpolation-filters="sRGB">
+        <feMorphology in="SourceAlpha" operator="dilate" radius="1.4" result="d"/>
+        <feComposite in="d" in2="SourceAlpha" operator="out" result="ring"/>
+        <feFlood flood-color="#7c5d3a" flood-opacity=".7"/>
+        <feComposite in2="ring" operator="in" result="line"/>
+        <feFlood flood-color="#7c5d3a" flood-opacity=".1"/>
+        <feComposite in2="SourceAlpha" operator="in" result="wash"/>
+        <feMerge><feMergeNode in="wash"/><feMergeNode in="line"/></feMerge>
+      </filter>
+      <filter id="jr-pencil" x="-6%" y="-6%" width="112%" height="112%" color-interpolation-filters="sRGB">
+        <feColorMatrix in="SourceGraphic" type="matrix" values="0.3 0.59 0.11 0 0  0.3 0.59 0.11 0 0  0.3 0.59 0.11 0 0  0 0 0 1 0" result="grey"/>
+        <feComponentTransfer in="grey" result="pale"><feFuncR type="linear" slope=".36" intercept=".62"/><feFuncG type="linear" slope=".36" intercept=".61"/><feFuncB type="linear" slope=".36" intercept=".59"/></feComponentTransfer>
+        <feTurbulence type="fractalNoise" baseFrequency="0.9 0.06" numOctaves="1" seed="7" result="streak"/>
+        <feColorMatrix in="streak" type="matrix" values="0 0 0 0 .3  0 0 0 0 .27  0 0 0 0 .25  0 0 0 -2.6 1.1" result="hatch"/>
+        <feComposite in="hatch" in2="SourceAlpha" operator="in" result="hatchIn"/>
+        <feMorphology in="SourceAlpha" operator="dilate" radius="1.1" result="d"/>
+        <feComposite in="d" in2="SourceAlpha" operator="out" result="ring"/>
+        <feTurbulence type="fractalNoise" baseFrequency="0.06" numOctaves="2" seed="3" result="wob"/>
+        <feDisplacementMap in="ring" in2="wob" scale="3.2" xChannelSelector="R" yChannelSelector="G" result="wobble"/>
+        <feFlood flood-color="#3f3833" flood-opacity=".85"/>
+        <feComposite in2="wobble" operator="in" result="line"/>
+        <feMerge><feMergeNode in="pale"/><feMergeNode in="hatchIn"/><feMergeNode in="line"/></feMerge>
+      </filter>
+    </svg>
+    <header class="jr-head">
+      <div class="jr-head-text">
+        <h1>Field Journal</h1>
+        <p class="jr-sub note"></p>
+      </div>
+      <div class="jr-ribbon" aria-live="polite"></div>
+    </header>
+    <nav class="jr-tabs" role="tablist" aria-label="Journal sections">
+      <button class="jr-tab" role="tab" data-view="birds"><span>Birds</span><i class="jr-tab-dot"></i></button>
+      <button class="jr-tab" role="tab" data-view="list"><span>Visiting list</span></button>
+      <button class="jr-tab" role="tab" data-view="shelf"><span>Keepsakes</span></button>
+    </nav>
+    <div class="jr-body"></div>
+  </div>`);
+  el.appendChild(root);
+  const body = root.querySelector('.jr-body');
+  const headSub = root.querySelector('.jr-sub');
+  const ribbon = root.querySelector('.jr-ribbon');
+  const tabs = [...root.querySelectorAll('.jr-tab')];
+
+  let sigs = {};          // speciesId -> entrySig shown in the current view
+  let lastPorch = '';
+  let lastHead = '';
+  let sheet = null;       // { id, close, el, sig }
+  const inView = new Set();
+  let io = null;
+
+  // ---------------- header + ribbon ----------------
+  function renderHead(state) {
+    const c = E.journalCompletion(state);
+    const found = BIRDS.filter(b => { const e = entryOf(state, b.id); return e && (e.seenHome || e.seenAway); }).length;
+    const key = [found, c.photographed, c.keepsakes, c.fiveStar, c.listed, badge(state)].join('|');
+    if (key === lastHead) return;
+    lastHead = key;
+    const pct = Math.round((found / c.total) * 100);
+    ribbon.innerHTML = `<span class="jr-ribbon-num">${found}</span><span class="jr-ribbon-of">of ${c.total}</span><span class="jr-ribbon-word">found</span>
+      <span class="jr-ribbon-bar" aria-hidden="true"><i style="height:${pct}%"></i></span>`;
+    ribbon.setAttribute('aria-label', `${found} of ${c.total} species found`);
+    headSub.innerHTML = `<span>${c.photographed} photographed</span> · <span>${c.keepsakes} keepsake${c.keepsakes === 1 ? '' : 's'}</span>${c.fiveStar ? ` · <span>${c.fiveStar} five-star</span>` : ''}`;
+    const nb = badge(state);
+    const dot = root.querySelector('.jr-tab-dot');
+    dot.textContent = nb ? String(nb) : '';
+  }
+  function setTabs() {
+    root.dataset.view = view;
+    for (const t of tabs) t.setAttribute('aria-selected', String(t.dataset.view === view));
+  }
+
+  // ---------------- view: catalog ----------------
+  function entryHTML(state, id) {
+    const b = BIRD_BY_ID[id];
+    const kind = kindOf(state, id);
+    const e = entryOf(state, id);
+    const nb = newBits(state, id);
+    const here = state.visitors.some(v => v.speciesId === id);
+    const off = state.homeList.includes(id) && !isEnabled(state, id);
+    const t = tilt(id);
+    // One thing per corner, never stacked: new (top right), here now (top left),
+    // keepsake rosette (bottom right), switched off (bottom left).
+    const newTag = nb ? `<span class="jr-new">${nb & BIT_KEEP ? 'keepsake!' : nb & BIT_PHOTO ? 'new photo!' : 'new!'}</span>` : '';
+    const keepPin = e && e.keepsakeAt ? `<span class="jr-ks-pin" title="keepsake: ${esc(b.keepsake.name)}"><span class="jr-ks-ros">${keepsakeSVG(b.keepsake.id, { size: 26 })}</span></span>` : '';
+    const flags = `${here ? '<span class="jr-here" title="on the porch now">here now</span>' : ''}${keepPin}${off ? `<span class="jr-off" title="not today">${ICONS.eyeOff}</span>` : ''}`;
+    const data = `data-id="${id}" data-k="${kind}"${e && e.keepsakeAt ? ' data-ks="1"' : ''}`;
+    const nick = nicknameOf(state, id);
+    if (kind === 'photo') {
+      const p = e.photos[0];
+      return `<button class="jr-entry jr-photo" ${data} style="--t:${t}deg" aria-label="${esc(b.name)}, photographed, ${p.quality} stars">
+        <i class="tape ${tapeFor(id)}"></i>
+        <span class="jr-pol polaroid">
+          ${shotHTML(id, p, 132)}
+          ${stars(p.quality)}
+          <span class="jr-cap">${esc(b.name)}</span>${nick ? `<span class="jr-nick">"${esc(nick)}"</span>` : ''}
+        </span>${flags}${newTag}
+      </button>`;
+    }
+    if (kind === 'sketch') {
+      return `<button class="jr-entry jr-sketch" ${data} style="--t:${t}deg" aria-label="${esc(b.name)}, seen, no photo yet">
+        <span class="jr-sk-paper">
+          <span class="jr-sk-art">${birdSVG(id, { pose: signaturePose(id), size: 112, edge: false })}${dabsHTML(id)}</span>
+          <span class="jr-cap">${esc(b.name)}</span>${nick ? `<span class="jr-nick">"${esc(nick)}"</span>` : ''}
+          <span class="jr-sk-note">${ICONS.camera}<span>no photo yet</span></span>
+        </span>${flags}${newTag}
+      </button>`;
+    }
+    const listed = kind === 'listed';
+    const c = cluesFor(id);
+    const no = String(BIRDS.indexOf(b) + 1).padStart(2, '0');
+    return `<button class="jr-entry jr-unknown ${listed ? 'is-listed' : ''}" ${data} style="--t:${t}deg" aria-label="${listed ? esc(b.name) + ', expected, not seen yet' : `Unknown bird number ${no}: ${esc(c.size)}, ${esc(c.colourLine)}`}">
+      <span class="jr-un-paper">
+        <span class="jr-no">no. ${no}</span>
+        ${silhouette(id, 96, hash01('s' + id) < 0.4)}
+        <span class="jr-cap">${listed ? esc(b.name) : '? ? ?'}</span>
+        ${c.call ? `<span class="jr-heard"><span>heard:</span> <q>${esc(c.call)}</q></span>` : ''}
+        ${listed ? `<span class="jr-hint">${esc(hintFor(state, id))}</span>`
+          : `<span class="jr-clue">${dabsHTML(id)}<span>${esc(c.size)}, ${esc(c.colourLine)}</span></span>`}
+      </span>${flags}
+    </button>`;
+  }
+  function regionHeadHTML(state, rid) {
+    const r = REGION_BY_ID[rid];
+    const c = E.journalCompletion(state).byRegion[rid];
+    const found = BIRDS_BY_REGION[rid].filter(b => { const e = entryOf(state, b.id); return e && (e.seenHome || e.seenAway); }).length;
+    const home = rid === state.homeRegion;
+    return `<i class="tape ${tapeFor(rid)} jr-rtape"></i>
+      ${home ? '<span class="stamp jr-home-stamp">home</span>' : ''}
+      <h2 class="jr-rtitle" style="--accent:${r.palette.accent}">${esc(r.name)}</h2>
+      <p class="jr-rtag note">${esc(r.tagline)}</p>
+      <div class="jr-rcount"><b>${found}/${c.total}</b> found <span class="jr-rmini">· ${c.photographed} photographed · ${c.keepsakes} keepsake${c.keepsakes === 1 ? '' : 's'}</span></div>
+      <span class="jr-rbar" aria-hidden="true"><i style="width:${(found / c.total) * 100}%;background:${r.palette.accent}"></i></span>`;
+  }
+  function foundIn(state, rid) {
+    return BIRDS_BY_REGION[rid].filter(b => { const e = entryOf(state, b.id); return e && (e.seenHome || e.seenAway); }).length;
+  }
+  // A region nobody has met a bird from yet folds into a short teaser strip (unless opened), so the
+  // catalog is not five screens of blanks in the first weeks.
+  function isFolded(state, rid) {
+    if (rid === state.homeRegion || expanded.has(rid)) return false;
+    return foundIn(state, rid) === 0 && !BIRDS_BY_REGION[rid].some(b => state.homeList.includes(b.id));
+  }
+  function foldedHTML(state, rid) {
+    const r = REGION_BY_ID[rid];
+    const birds = BIRDS_BY_REGION[rid];
+    const calls = birds.map(b => cluesFor(b.id).call).filter(Boolean);
+    const pickCalls = [0, 1].map(i => calls[Math.floor(hash01('fc' + rid + i) * calls.length)]).filter((v, i, a) => v && a.indexOf(v) === i);
+    return `<i class="tape ${tapeFor(rid)} jr-rtape"></i>
+      <h2 class="jr-rtitle" style="--accent:${r.palette.accent}">${esc(r.name)}</h2>
+      <p class="jr-rtag note">${esc(r.tagline)}</p>
+      <div class="jr-wire" aria-hidden="true">${birds.map((b, i) => `<span class="jr-wire-bird" style="--t:${tilt('w' + b.id, 6)}deg;--y:${(hash01('wy' + b.id) * 8).toFixed(1)}px">${birdSVG(b.id, { pose: 'perch', size: 44, edge: false, flip: i % 3 === 1 })}</span>`).join('')}</div>
+      <p class="jr-fold-text"><b>8 birds</b> wait here, unmet.${pickCalls.length ? ` Somebody out there goes <q>${esc(pickCalls[0])}</q>${pickCalls[1] ? `, somebody else <q>${esc(pickCalls[1])}</q>` : ''}.` : ''}</p>
+      <div class="jr-fold-actions">
+        <button class="btn small secondary" data-expand="${rid}">Peek at the clues</button>
+        <button class="btn small" data-go="travel">Plan a trip</button>
+      </div>`;
+  }
+  function sectionHTML(state, rid) {
+    const r = REGION_BY_ID[rid];
+    const folded = isFolded(state, rid);
+    const style = `--sky:${r.palette.sky};--accent:${r.palette.accent};--accent-ink:${inkier(r.palette.accent)};--sil:url(#jr-sil-${rid})`;
+    if (folded) return `<section class="jr-page jr-fold paper" data-region="${rid}" data-folded="1" style="${style}">${foldedHTML(state, rid)}</section>`;
+    return `<section class="jr-page paper" data-region="${rid}" style="${style}">
+        <header class="jr-rhead">${regionHeadHTML(state, rid)}</header>
+        <div class="jr-grid">${BIRDS_BY_REGION[rid].map(b => entryHTML(state, b.id)).join('')}</div>
+        ${expanded.has(rid) && foundIn(state, rid) === 0 && rid !== state.homeRegion ? `<button class="jr-refold btn small secondary" data-fold="${rid}">Fold this page away</button>` : ''}
+      </section>`;
+  }
+  // Filter chips + a region index, so 48 birds are not one endless scroll.
+  function filterCounts(state) {
+    let photo = 0, todo = 0, keep = 0;
+    for (const b of BIRDS) {
+      const k = kindOf(state, b.id);
+      if (k === 'photo') photo++; else todo++;
+      const e = entryOf(state, b.id); if (e && e.keepsakeAt) keep++;
+    }
+    return { all: BIRDS.length, photo, todo, keep };
+  }
+  const FILTERS = [['all', 'All'], ['photo', 'Photos'], ['todo', 'No photo'], ['keep', 'Keepsakes']];
+  function toolsHTML(state) {
+    const c = filterCounts(state);
+    return `<div class="jr-tools">
+      <div class="jr-filters" role="radiogroup" aria-label="Show">${FILTERS.map(([k, w]) =>
+        `<button class="jr-fchip" role="radio" data-filter="${k}" aria-checked="${filter === k}"><span>${w}</span><b>${c[k]}</b></button>`).join('')}</div>
+      <div class="jr-jump" role="group" aria-label="Jump to a region"><span class="jr-jump-lbl">jump to</span>${regionOrder(state).map(rid => {
+        const r = REGION_BY_ID[rid];
+        return `<button class="jr-jchip" data-jump="${rid}" style="--accent:${r.palette.accent}"><i></i><span>${esc(r.name.split(' ')[0])}</span><b>${foundIn(state, rid)}/8</b></button>`;
+      }).join('')}</div>
+    </div>`;
+  }
+  let lastTools = '';
+  function updateTools(state) {
+    const c = filterCounts(state);
+    const key = [c.photo, c.todo, c.keep, ...REGIONS.map(r => foundIn(state, r.id))].join('|');
+    if (key === lastTools) return;
+    lastTools = key;
+    for (const btn of body.querySelectorAll('.jr-fchip')) btn.querySelector('b').textContent = c[btn.dataset.filter];
+    for (const btn of body.querySelectorAll('.jr-jchip')) btn.querySelector('b').textContent = `${foundIn(state, btn.dataset.jump)}/8`;
+  }
+  function applyFilter() {
+    const cat = body.querySelector('.jr-catalog');
+    if (!cat) return;
+    cat.dataset.filter = filter;
+    for (const b of body.querySelectorAll('.jr-fchip')) b.setAttribute('aria-checked', String(b.dataset.filter === filter));
+    let shown = 0;
+    for (const sec of cat.querySelectorAll('.jr-page')) {
+      let n = 0;
+      if (sec.dataset.folded) n = filter === 'all' || filter === 'todo' ? 1 : 0;
+      else for (const en of sec.querySelectorAll('.jr-entry')) {
+        const ok = filter === 'all' || (filter === 'photo' && en.dataset.k === 'photo') || (filter === 'todo' && en.dataset.k !== 'photo') || (filter === 'keep' && en.dataset.ks);
+        en.hidden = !ok; if (ok) n++;
+      }
+      sec.hidden = !n; shown += n;
+    }
+    for (const j of body.querySelectorAll('.jr-jchip')) {
+      const sec = cat.querySelector(`.jr-page[data-region="${j.dataset.jump}"]`);
+      j.disabled = !sec || sec.hidden;
+    }
+    const empty = cat.querySelector('.jr-filter-empty');
+    if (empty) empty.hidden = shown > 0;
+  }
+  function jumpTo(rid) {
+    const sec = body.querySelector(`.jr-page[data-region="${rid}"]`);
+    if (!sec || sec.hidden) return;
+    const tabsH = (root.querySelector('.jr-tabs') || {}).offsetHeight || 0;
+    const top = sec.getBoundingClientRect().top - el.getBoundingClientRect().top + el.scrollTop - tabsH - 22;
+    try { el.scrollTo({ top, behavior: 'smooth' }); } catch { el.scrollTop = top; }
+  }
+  function renderCatalog(state) {
+    const parts = [];
+    for (const rid of regionOrder(state)) {
+      parts.push(sectionHTML(state, rid));
+      for (const b of BIRDS_BY_REGION[rid]) sigs[b.id] = entrySig(state, b.id);
+    }
+    lastTools = '';
+    body.innerHTML = `${toolsHTML(state)}<div class="jr-catalog">${parts.join('')}
+      <p class="jr-filter-empty note" hidden>${filter === 'keep' ? 'No keepsakes yet. They take weeks: keep the favourite food out.' : 'Nothing to show here yet.'}</p></div>`;
+    updateTools(state);
+    applyFilter();
+    observeEntries();
+  }
+  function replaceSection(state, rid) {
+    const old = body.querySelector(`.jr-page[data-region="${rid}"]`);
+    if (!old) return;
+    const fresh = h(sectionHTML(state, rid));
+    old.replaceWith(fresh);
+    for (const b of BIRDS_BY_REGION[rid]) sigs[b.id] = entrySig(state, b.id);
+    if (io) for (const n of fresh.querySelectorAll('.jr-entry')) io.observe(n);
+    applyFilter();
+    return fresh;
+  }
+  function updateCatalog(state) {
+    const regionsDirty = new Set();
+    for (const b of BIRDS) {
+      const s = entrySig(state, b.id);
+      if (s === sigs[b.id]) continue;
+      sigs[b.id] = s;
+      const old = body.querySelector(`.jr-entry[data-id="${b.id}"]`);
+      if (old) {
+        const fresh = h(entryHTML(state, b.id));
+        if (old.className.replace(/\s*pop/, '') !== fresh.className) fresh.classList.add('pop'); // a sketch became a photo, etc.
+        old.replaceWith(fresh); if (io) io.observe(fresh);
+      }
+      regionsDirty.add(b.region);
+    }
+    for (const rid of regionsDirty) {
+      const sec = body.querySelector(`.jr-page[data-region="${rid}"]`);
+      if (!sec) continue;
+      if (!!sec.dataset.folded !== isFolded(state, rid)) { replaceSection(state, rid); continue; }
+      const head = sec.querySelector('.jr-rhead');
+      if (head) head.innerHTML = regionHeadHTML(state, rid);
+    }
+    if (regionsDirty.size) {
+      updateTools(state);
+      const msg = body.querySelector('.jr-filter-empty');
+      if (msg) msg.textContent = filter === 'keep' ? 'No keepsakes yet. They take weeks: keep the favourite food out.' : 'Nothing to show here yet.';
+      applyFilter();
+    }
+  }
+  function observeEntries() {
+    if (io) io.disconnect();
+    if (!('IntersectionObserver' in window)) return;
+    io = new IntersectionObserver(list => {
+      for (const it of list) if (it.isIntersecting) inView.add(it.target.dataset.id);
+    }, { root: el, threshold: 0.6 });
+    for (const n of body.querySelectorAll('.jr-entry')) io.observe(n);
+  }
+
+  // ---------------- view: visiting list ----------------
+  function rowHTML(state, id) {
+    const b = BIRD_BY_ID[id];
+    const e = entryOf(state, id);
+    const seen = !!(e && (e.seenHome || e.seenAway));
+    const on = isEnabled(state, id);
+    const needs = E.birdNeeds(state, id);
+    const trip = b.region !== state.homeRegion;
+    let note = '';
+    if (!on) note = 'staying away for now';
+    else if (needs && !needs.comesNow) {
+      const fav = needs.foods.find(f => f.feederOwned) || needs.foods[0];
+      note = fav ? `waiting for ${lc(itemName(fav.seedId))}` : 'nothing out it wants';
+    } else note = e && e.seenHome ? `${e.visits} visit${e.visits === 1 ? '' : 's'} so far` : 'not stopped by yet';
+    const art = seen ? birdSVG(id, { pose: 'perch', size: 46 }) : silhouette(id, 46, false);
+    return `<button class="jr-row ${on ? 'on' : 'off'}" data-id="${id}" role="switch" aria-checked="${on}" aria-label="${esc(b.name)}: ${on ? 'welcome' : 'not today'}">
+      <span class="jr-tick" aria-hidden="true"><svg viewBox="0 0 32 32"><path class="jr-box" d="M5 7c7-1 15-1 21 0 1 6 1 13 0 19-7 1-14 1-21 0-1-6-1-13 0-19z"/><path class="jr-check" d="M8 17l6 6c3-8 8-15 15-20"/><path class="jr-cross" d="M10 10l12 12M22 10 10 22"/></svg></span>
+      <span class="jr-row-art">${art}</span>
+      <span class="jr-row-text"><span class="jr-row-name">${esc(b.name)}${trip ? `<em class="jr-row-from">${esc(REGION_BY_ID[b.region].name)}</em>` : ''}</span><span class="jr-row-note">${esc(note)}</span></span>
+      <span class="jr-tag ${on ? 'yes' : 'no'}">${on ? 'welcome' : 'not today'}</span>
+    </button>`;
+  }
+  function renderList(state) {
+    const list = state.homeList.slice();
+    const onCount = list.filter(id => isEnabled(state, id)).length;
+    const homeIds = list.filter(id => BIRD_BY_ID[id] && BIRD_BY_ID[id].region === state.homeRegion);
+    const tripIds = list.filter(id => BIRD_BY_ID[id] && BIRD_BY_ID[id].region !== state.homeRegion);
+    const notListed = BIRDS.length - list.length;
+    body.innerHTML = `<section class="jr-listpage paper lined">
+      <i class="tape mint"></i>
+      <h2>Who's welcome on the porch</h2>
+      <p class="note jr-list-intro">Tick the birds you'd like to see. Switched-off birds stay in the journal, they just won't drop by. Hiding birds never makes a rare one come sooner.</p>
+      <p class="jr-list-count"><b class="jr-on-count">${onCount}</b> of ${list.length} welcome</p>
+      <h3 class="jr-list-h">From around home</h3>
+      <div class="jr-rows">${homeIds.map(id => rowHTML(state, id)).join('')}</div>
+      ${tripIds.length ? `<h3 class="jr-list-h">Brought home from trips</h3><div class="jr-rows">${tripIds.map(id => rowHTML(state, id)).join('')}</div>` : ''}
+      <p class="jr-list-status" role="status" hidden></p>
+      ${notListed ? `<p class="note jr-list-foot">${notListed} more bird${notListed === 1 ? '' : 's'} can join this list: every trip brings one home.</p>` : '<p class="note jr-list-foot">Every bird in the world is on your list. What a porch.</p>'}
+    </section>`;
+    for (const id of list) sigs[id] = entrySig(state, id);
+    lastPorch = porchSig(state);
+  }
+  function updateList(state) {
+    const p = porchSig(state);
+    let dirty = p !== lastPorch;
+    if (!dirty) for (const id of state.homeList) if (entrySig(state, id) !== sigs[id]) { dirty = true; break; }
+    if (!dirty) return;
+    // Patch rows in place (keeps scroll and any running wiggle) unless the list itself grew.
+    const rows = body.querySelectorAll('.jr-row');
+    if (rows.length !== state.homeList.length) { renderList(state); return; }
+    lastPorch = p;
+    for (const row of rows) {
+      const id = row.dataset.id;
+      const s = entrySig(state, id);
+      if (s !== sigs[id] || dirty) { sigs[id] = s; row.replaceWith(h(rowHTML(state, id))); }
+    }
+    const c = body.querySelector('.jr-on-count');
+    if (c) c.textContent = state.homeList.filter(id => isEnabled(state, id)).length;
+  }
+
+  // ---------------- view: keepsake shelf ----------------
+  function cellHTML(state, id) {
+    const b = BIRD_BY_ID[id];
+    const e = entryOf(state, id);
+    const has = !!(e && e.keepsakeAt);
+    const nb = newBits(state, id) & BIT_KEEP;
+    if (has) {
+      return `<button class="jr-cell has" data-id="${id}" data-ks="1" aria-label="${esc(b.keepsake.name)} from the ${esc(b.name)}">
+        <span class="jr-cell-art" style="--t:${tilt('k' + id, 7)}deg">${keepsakeSVG(b.keepsake.id, { size: 54 })}</span>
+        <span class="jr-cell-tag">${esc(b.keepsake.name)}</span>${nb ? '<span class="jr-new">new!</span>' : ''}
+      </button>`;
+    }
+    const known = kindOf(state, id) !== 'unknown';
+    const st = known ? E.birdStatus(state, id) : null;
+    const mood = st && st.onHomeList && st.seenHome ? (MOOD_SHORT[st.keepsakeMood] || '') : '';
+    const tag = !known ? 'unmet' : mood || (st && st.onHomeList ? 'not yet visited' : 'seen on a trip');
+    return `<button class="jr-cell empty ${known ? 'known' : ''} ${mood ? 'm-' + st.keepsakeMood : ''}" data-id="${id}" data-ks="1" aria-label="${known ? `Empty slot for the ${esc(b.name)}'s keepsake${mood ? ', ' + mood : ''}` : 'Empty slot for an unmet bird'}">
+      <span class="jr-cell-slot" style="--t:${tilt('k' + id, 7)}deg"><span class="jr-ghost">${keepsakeSVG(b.keepsake.id, { size: 50 })}</span>${known ? `<span class="jr-cell-bird">${birdSVG(id, { pose: 'perch', size: 26, edge: false })}</span>` : '<b>?</b>'}</span>
+      <span class="jr-cell-tag">${esc(tag)}</span>
+    </button>`;
+  }
+  function renderShelf(state) {
+    const c = E.journalCompletion(state);
+    const parts = [];
+    for (const rid of regionOrder(state)) {
+      const r = REGION_BY_ID[rid];
+      const n = c.byRegion[rid].keepsakes;
+      parts.push(`<section class="jr-sbox" data-region="${rid}">
+        <h3 class="jr-box-title"><span>${esc(r.name)}</span><small>${n}/8</small></h3>
+        <div class="jr-box-frame"><div class="jr-box-grid">${BIRDS_BY_REGION[rid].map(b => cellHTML(state, b.id)).join('')}</div></div>
+      </section>`);
+      for (const b of BIRDS_BY_REGION[rid]) sigs[b.id] = entrySig(state, b.id);
+    }
+    body.innerHTML = `<div class="jr-shelf">
+      <div class="jr-shelf-intro paper tilt-l"><i class="tape pink"></i>
+        <h2>Keepsake shelf</h2>
+        <p class="note">${c.keepsakes ? `${c.keepsakes} of ${c.total} little gifts, each left by one bird, once.` : 'Nothing on the shelf yet. These take weeks, so be patient.'}</p>
+        <p class="jr-shelf-how">Each bird leaves one keepsake, once, after it has been visiting home for a while. Its favourite food out and a favourite seat (spruced up) make it likelier. The word under each slot is how warm that bird is. Tap any slot to look closer.</p>
+      </div>
+      ${parts.join('')}
+    </div>`;
+  }
+  function updateShelf(state) {
+    let any = false;
+    for (const b of BIRDS) {
+      const s = entrySig(state, b.id);
+      if (s === sigs[b.id]) continue;
+      sigs[b.id] = s; any = true;
+      const old = body.querySelector(`.jr-cell[data-id="${b.id}"]`);
+      if (old) old.replaceWith(h(cellHTML(state, b.id)));
+    }
+    if (any) {
+      const c = E.journalCompletion(state);
+      for (const sec of body.querySelectorAll('.jr-sbox')) sec.querySelector('small').textContent = `${c.byRegion[sec.dataset.region].keepsakes}/8`;
+    }
+  }
+
+  // ---------------- detail sheet ----------------
+  function polaroidHTML(id, p, i) {
+    return `<button class="jr-mini polaroid" data-photo="${i}" style="--t:${tilt(p.id, 4)}deg" aria-label="Photo ${i + 1}: ${p.quality} stars, ${esc(POSE_WORD[p.pose] || 'perched')}. Tap to enlarge">
+      ${i === 0 ? `<i class="tape ${tapeFor(p.id)}"></i>` : ''}
+      ${shotHTML(id, p, 104)}
+      ${stars(p.quality)}
+      <span class="jr-mini-cap">${esc(TOD_WORD[p.timeOfDay] || '')}${p.at ? ' · ' + esc(fmtDate(p.at)) : ''}${p.auto ? ' · trail cam' : ''}</span>
+    </button>`;
+  }
+  function sheetHTML(state, id) {
+    const b = BIRD_BY_ID[id];
+    const st = E.birdStatus(state, id);
+    const kind = kindOf(state, id);
+    const seen = kind === 'photo' || kind === 'sketch';
+    const r = REGION_BY_ID[b.region];
+    const needs = E.birdNeeds(state, id);
+    const odds = E.keepsakeOdds(state, id);
+    const listed = st.onHomeList;
+
+    const hero = seen
+      ? `<span class="jr-hero-art sticker">${birdSVG(id, { pose: signaturePose(id), size: 170 })}</span>`
+      : silhouette(id, 150, false);
+    const title = seen || listed ? esc(b.name) : 'A bird you have not met';
+    const nick = nicknameOf(state, id);
+    const sci = seen || listed ? `<p class="jr-sci">${esc(b.sci)}</p>` : '';
+    const tagRow = `<div class="jr-tags">
+      <span class="jr-chip" style="--c:${r.palette.accent}">${esc(r.name)}</span>
+      ${seen ? `<span class="jr-chip">${RARITY_WORD[b.rarity]}</span>` : ''}
+      ${st.present ? '<span class="stamp jr-now">on the porch now</span>' : ''}
+    </div>`;
+
+    let story;
+    if (seen) {
+      story = `<div class="jr-blurb paper lined tilt-l"><i class="tape ${tapeFor(id)}"></i><p>${esc(b.blurb)}</p></div>
+        <div class="jr-call"><span class="jr-call-bubble">${esc(b.call)}</span><span class="jr-call-who">its call</span></div>
+        <div class="jr-fact tilt-r"><b>Did you know?</b> ${esc(b.funFact)}</div>`;
+    } else {
+      story = `<div class="jr-blurb paper lined tilt-l"><i class="tape"></i><p class="jr-pencil">${listed
+        ? `On my list, but I haven't seen it yet. ${needs && needs.comesNow ? 'It could drop by any time now.' : 'Nothing on the porch is tempting it yet.'}`
+        : `Somebody mentioned a bird around the ${esc(r.name)}. I'd have to go and see it for myself.`}</p></div>
+        ${listed ? '' : (() => { const c = cluesFor(id); return `<div class="jr-clues">
+          ${c.call ? `<div class="jr-call"><span class="jr-call-bubble">${esc(c.call)}</span><span class="jr-call-who">heard, not seen</span></div>` : ''}
+          <p class="jr-clue big">${dabsHTML(id)}<span>${esc(c.size)}, ${esc(c.colourLine)}</span></p>
+        </div>`; })()}`;
+    }
+
+    const stats = seen || listed ? `<div class="jr-stats">
+      <div class="jr-stat"><b>${st.visits || 0}</b><span>visit${st.visits === 1 ? '' : 's'} home</span></div>
+      <div class="jr-stat"><b>${st.firstSeenAt ? esc(fmtDate(st.firstSeenAt)) : '—'}</b><span>first at home</span></div>
+      <div class="jr-stat"><b>${st.seenAway ? esc(fmtDate(st.firstSeenAwayAt) || 'yes') : 'not yet'}</b><span>seen away</span></div>
+    </div>` : '';
+
+    let notesBlock = '';
+    if (st.seenHome) {
+      const pn = porchNotes(state, id);
+      const sub = pn.watched ? `from ${pn.watched} visit${pn.watched === 1 ? '' : 's'} I watched` : `${st.visits} visit${st.visits === 1 ? '' : 's'}`;
+      notesBlock = `<h3 class="jr-sec">Porch notes <small>${sub}</small></h3>
+        <ul class="jr-notes paper lined">${pn.notes.map((n, i) => `<li class="k-${n.kind}" style="--t:${tilt('pn' + id + i, 0.8)}deg">${esc(n.text)}</li>`).join('')}</ul>
+        ${pn.todo.length ? `<div class="jr-todo"><b>To try</b><ul>${pn.todo.map(t => `<li>${esc(t)}</li>`).join('')}</ul></div>` : ''}`;
+    } else if (seen) {
+      notesBlock = `<h3 class="jr-sec">Porch notes</h3><p class="jr-empty-slot">Only seen it on a trip. Once it visits home, I'll start keeping notes.</p>`;
+    }
+    const photos = (st.photos || []).slice(0, 4);
+    const photoBlock = seen ? `<h3 class="jr-sec">Best photos ${st.photoCount ? `<small>${st.photoCount} taken</small>` : ''}</h3>
+      ${photos.length ? `<div class="jr-photos">${photos.map((p, i) => polaroidHTML(id, p, i)).join('')}</div>`
+        : `<div class="jr-empty-slot">No photo yet. Tap a visitor on the porch to snap one.</div>`}` : '';
+
+    let keep;
+    if (st.hasKeepsake) {
+      keep = `<div class="jr-keep has" data-kview="${id}" role="button" tabindex="0" aria-label="Look closer at the ${esc(b.keepsake.name)}"><span class="jr-keep-box">${keepsakeSVG(b.keepsake.id, { size: 76 })}</span>
+        <div><b class="jr-keep-name">${esc(b.keepsake.name)}</b><p class="note">${esc(b.keepsake.note)}</p>${st.keepsakeAt ? `<p class="jr-keep-date">left on ${esc(fmtDate(st.keepsakeAt))}</p>` : ''}</div></div>`;
+    } else {
+      let hint = 'Keepsakes come from birds that visit home.';
+      if (listed && odds) {
+        hint = st.seenHome ? `It is ${MOOD_WORD[odds.mood] || 'getting to know you'}.` : 'It has to visit a few times first.';
+        const tip = (odds.tips || [])[0];
+        if (tip && st.seenHome) {
+          if (tip.kind === 'food') hint += ` Its favourite is ${lc(itemName(tip.seedId))}.`;
+          else if (tip.kind === 'seat') hint += ` A ${lc(itemName(tip.itemId))} on the porch would help.`;
+          else if (tip.kind === 'upgrade') hint += ` Sprucing up the ${lc(itemName(tip.itemId))} would help.`;
+        }
+      } else if (!listed) hint = 'Bring it home from a trip first; keepsakes are left on your own porch.';
+      keep = `<div class="jr-keep"><span class="jr-keep-box empty"><span class="jr-ghost">${keepsakeSVG(b.keepsake.id, { size: 64 })}</span><b>?</b></span><div><b class="jr-keep-name">Keepsake: not yet</b><p class="note">${esc(hint)}</p></div></div>`;
+    }
+
+    const foodChips = (needs ? needs.foods : []).map((f, i) => {
+      const show = seen || i === 0;
+      if (!show) return '';
+      return `<span class="jr-need ${f.loaded ? 'ok' : ''}">${itemSVG(f.seedId, { size: 30 })}<span>${esc(itemName(f.seedId))}${f.favourite && seen ? ' <em class="fav">♥ fav</em>' : ''}${f.loaded ? ' <em>out now</em>' : !f.feederOwned ? ' <em>needs a feeder</em>' : ''}</span></span>`;
+    }).join('');
+    const likeChips = seen ? (needs ? needs.likes : []).map(l =>
+      `<span class="jr-need ${l.placed ? 'ok' : ''}">${itemSVG(l.itemId, { size: 30 })}<span>${esc(itemName(l.itemId))}${l.placed ? ' <em>out</em>' : l.owned ? ' <em>owned</em>' : ''}</span></span>`).join('') : '';
+    const wants = `<h3 class="jr-sec">${seen ? 'What it eats & likes' : 'A clue'}</h3>
+      <div class="jr-needs">${foodChips}${likeChips}</div>`;
+
+    let toggle;
+    if (listed) {
+      const on = st.enabled;
+      toggle = `<button class="jr-toggle ${on ? 'on' : 'off'}" data-toggle="${id}" role="switch" aria-checked="${on}">
+        <span class="jr-tick" aria-hidden="true"><svg viewBox="0 0 32 32"><path class="jr-box" d="M5 7c7-1 15-1 21 0 1 6 1 13 0 19-7 1-14 1-21 0-1-6-1-13 0-19z"/><path class="jr-check" d="M8 17l6 6c3-8 8-15 15-20"/><path class="jr-cross" d="M10 10l12 12M22 10 10 22"/></svg></span>
+        <span class="jr-toggle-text"><b>${on ? 'Welcome on the porch' : 'Not today'}</b><small>${on ? 'tap to keep it away for a while' : 'tap to welcome it back'}</small></span>
+      </button><p class="jr-toggle-msg" aria-live="polite"></p>`;
+    } else {
+      toggle = `<div class="jr-notlisted note">Not on your visiting list. A trip to the ${esc(r.name)} could bring it home.
+        <button class="btn small secondary" data-go="travel">Plan a trip</button></div>`;
+    }
+
+    return `<div class="jr-sheet" data-id="${id}">
+      <button class="jr-close" aria-label="Close">${ICONS.close}</button>
+      <div class="jr-hero" style="--sky:${r.palette.sky};--ground:${r.palette.ground};--sil:url(#jr-sil-${b.region})">${hero}</div>
+      <h2 class="jr-name">${title}</h2>${nick ? `<p class="jr-nick big">known on the porch as "${esc(nick)}"</p>` : ''}${sci}
+      ${tagRow}
+      ${story}
+      ${stats}
+      ${notesBlock}
+      ${photoBlock}
+      <h3 class="jr-sec">Keepsake</h3>${keep}
+      ${wants}
+      <h3 class="jr-sec">Visiting</h3>${toggle}
+    </div>`;
+  }
+  function openDetail(id) {
+    const state = store.get();
+    if (!BIRD_BY_ID[id]) return;
+    markViewed(state, [id]);
+    const s = openSheet(sheetHTML(state, id), { onClose: () => { if (sheet && sheet.el === s.el) sheet = null; } });
+    s.el.classList.add('jr-sheet-wrap');
+    sheet = { id, el: s.el, close: s.close, sig: sheetSig(state, id) };
+    wireSheet(s.el);
+    refreshNow(true);
+  }
+  function rerenderSheet(state) {
+    if (!sheet || !sheet.el.isConnected) { sheet = null; return; }
+    const sig = sheetSig(state, sheet.id);
+    if (sig === sheet.sig) return;
+    sheet.sig = sig;
+    const top = sheet.el.scrollTop;
+    sheet.el.innerHTML = sheetHTML(state, sheet.id);
+    sheet.el.scrollTop = top;
+    wireSheet(sheet.el);
+  }
+  function wireSheet(sel) {
+    sel.querySelector('.jr-close').onclick = () => closeSheet();
+    const go = sel.querySelector('[data-go]');
+    if (go) go.onclick = () => { closeSheet(); ctx.go(go.dataset.go); };
+    const tg = sel.querySelector('[data-toggle]');
+    if (tg) tg.onclick = () => toggleBird(tg.dataset.toggle, tg);
+    for (const ph of sel.querySelectorAll('[data-photo]')) ph.onclick = () => openViewer(sheet ? sheet.id : sel.querySelector('.jr-sheet').dataset.id, +ph.dataset.photo);
+    const ks = sel.querySelector('.jr-keep[data-kview]');
+    if (ks) ks.onclick = () => openKeepsake(ks.dataset.kview);
+  }
+
+  // ---------------- photo viewer ----------------
+  // A full-screen look at one photo, laid over the open sheet (inside the shared overlay, so
+  // closing the sheet or leaving the screen removes it too). Swipe or use the arrows.
+  let viewer = null;
+  function closeViewer() { if (viewer) { viewer.el.remove(); viewer = null; } }
+  function viewerHTML(state, id, i) {
+    const b = BIRD_BY_ID[id];
+    const st = E.birdStatus(state, id);
+    const photos = (st.photos || []).slice(0, 4);
+    const p = photos[i];
+    if (!p) return '';
+    const where = p.itemId ? `on ${the(p.itemId)}` : p.spot === 'feeder' ? 'at the feeder' : 'on the porch';
+    const rank = i === 0 ? 'My best photo of it' : `Best photo no. ${i + 1}`;
+    return `<div class="jr-vcard">
+      <button class="jr-close" aria-label="Close photo">${ICONS.close}</button>
+      <figure class="jr-vpol polaroid" style="--t:${tilt('vw' + p.id, 1.6)}deg">
+        <i class="tape ${tapeFor(p.id)}"></i>
+        ${shotHTML(id, p, 300)}
+        <figcaption><span class="jr-vname">${esc(b.name)}</span>${stars(p.quality, 'big')}</figcaption>
+      </figure>
+      <div class="jr-vmeta">
+        <p class="jr-vline"><b>${esc(POSE_WORD[p.pose] || 'perched')}</b> ${esc(where)}</p>
+        <p class="jr-vline">${esc(fmtDate(p.at))}${p.timeOfDay ? `, ${esc(TOD_LONG[p.timeOfDay] || '')}` : ''}</p>
+        <p class="jr-vline small">${esc(rank)} · ${p.auto ? 'snapped by the trail cam' : 'taken by me'} · ${st.photoCount} taken in all</p>
+      </div>
+      ${photos.length > 1 ? `<div class="jr-vnav">
+        <button class="btn small secondary" data-vstep="-1" aria-label="Previous photo" ${i === 0 ? 'disabled' : ''}>&larr;</button>
+        <span class="jr-vdots">${photos.map((_, k) => `<i class="${k === i ? 'on' : ''}"></i>`).join('')}</span>
+        <button class="btn small secondary" data-vstep="1" aria-label="Next photo" ${i === photos.length - 1 ? 'disabled' : ''}>&rarr;</button>
+      </div>` : ''}
+    </div>`;
+  }
+  function openViewer(id, i) {
+    const host = document.getElementById('overlay');
+    if (!host || !BIRD_BY_ID[id]) return;
+    closeViewer();
+    const node = h(`<div class="jr-viewer" role="dialog" aria-modal="true" aria-label="Photo"></div>`);
+    viewer = { el: node, id, i };
+    const draw = () => {
+      const html = viewerHTML(store.get(), id, viewer.i);
+      if (!html) { closeViewer(); return; }
+      node.innerHTML = html;
+      node.querySelector('.jr-close').onclick = ev => { ev.stopPropagation(); closeViewer(); };
+      for (const btn of node.querySelectorAll('[data-vstep]')) btn.onclick = ev => { ev.stopPropagation(); step(+btn.dataset.vstep); };
+    };
+    const step = d => {
+      const n = Math.min(4, (E.birdStatus(store.get(), id).photos || []).length);
+      const k = viewer.i + d;
+      if (k < 0 || k >= n) return;
+      viewer.i = k; draw();
+      const card = node.querySelector('.jr-vpol'); if (card) card.classList.add(d > 0 ? 'in-r' : 'in-l');
+    };
+    node.addEventListener('click', ev => { if (ev.target === node) closeViewer(); });
+    let x0 = null;
+    node.addEventListener('pointerdown', ev => { x0 = ev.clientX; });
+    node.addEventListener('pointerup', ev => { if (x0 == null) return; const dx = ev.clientX - x0; x0 = null; if (Math.abs(dx) > 50) step(dx < 0 ? 1 : -1); });
+    draw();
+    host.appendChild(node);
+  }
+
+  // ---------------- keepsake close-up ----------------
+  function keepsakeViewHTML(state, id) {
+    const b = BIRD_BY_ID[id];
+    const st = E.birdStatus(state, id);
+    const known = kindOf(state, id) !== 'unknown';
+    const r = REGION_BY_ID[b.region];
+    const seen = st.seenHome || st.seenAway;
+    if (st.hasKeepsake) {
+      return `<div class="jr-kview has">
+        <button class="jr-close" aria-label="Close">${ICONS.close}</button>
+        <div class="jr-kbox"><span class="jr-kart">${keepsakeSVG(b.keepsake.id, { size: 150 })}</span></div>
+        <h2 class="jr-kname">${esc(b.keepsake.name)}</h2>
+        <p class="jr-knote">${esc(b.keepsake.note)}</p>
+        <div class="jr-kfrom">
+          <span class="jr-kbird">${birdSVG(id, { pose: 'perch', size: 56 })}</span>
+          <span><span class="jr-kwho">left by the <b>${esc(b.name)}</b>${nicknameOf(state, id) ? ` ("${esc(nicknameOf(state, id))}")` : ''}</span>
+          <span class="jr-kdate">${st.keepsakeAt ? `on ${esc(fmtDate(st.keepsakeAt))}, after ${st.visits} visit${st.visits === 1 ? '' : 's'}` : ''}</span></span>
+        </div>
+        <button class="btn small secondary jr-kopen" data-open="${id}">Open its journal page</button>
+      </div>`;
+    }
+    let hint;
+    if (st.onHomeList && st.seenHome) {
+      const odds = E.keepsakeOdds(state, id);
+      hint = `It is ${MOOD_WORD[odds && odds.mood] || 'getting to know you'}.`;
+      const tip = odds && (odds.tips || [])[0];
+      if (tip) hint += tip.kind === 'food' ? ` Its favourite food, ${lc(itemName(tip.seedId))}, would help.` : tip.kind === 'seat' ? ` A ${lc(itemName(tip.itemId))} on the porch would help.` : ` Sprucing up the ${lc(itemName(tip.itemId))} would help.`;
+    } else if (st.onHomeList) hint = 'It is on your list but has not visited yet. Keepsakes come after a few visits.';
+    else if (seen) hint = `You've seen it on a trip. Bring it home from the ${r.name} and let it visit for a while.`;
+    else hint = `It belongs to a bird from the ${r.name} you haven't met yet.`;
+    return `<div class="jr-kview">
+      <button class="jr-close" aria-label="Close">${ICONS.close}</button>
+      <div class="jr-kbox empty"><span class="jr-ghost">${keepsakeSVG(b.keepsake.id, { size: 130 })}</span><b>?</b></div>
+      <h2 class="jr-kname">${known ? `The ${esc(b.name)}'s keepsake` : 'An empty slot'}</h2>
+      <p class="jr-knote">${esc(hint)}</p>
+      <p class="jr-khow note">A bird leaves its keepsake once, on its own, after it has been visiting your porch for a while. Its favourite food and a favourite seat make it likelier.</p>
+      ${known ? `<button class="btn small secondary jr-kopen" data-open="${id}">Open its journal page</button>` : ''}
+    </div>`;
+  }
+  function openKeepsake(id) {
+    if (!BIRD_BY_ID[id]) return;
+    const state = store.get();
+    markViewed(state, [id]);
+    const s = openSheet(keepsakeViewHTML(state, id), { center: true });
+    s.el.classList.add('jr-kview-wrap');
+    s.el.querySelector('.jr-close').onclick = () => closeSheet();
+    const op = s.el.querySelector('[data-open]');
+    if (op) op.onclick = () => openDetail(op.dataset.open);
+    refreshNow(true);
+  }
+
+  // ---------------- show / hide ----------------
+  // Feedback lives on the page, in one place that is replaced (never stacked): the row itself,
+  // a single status strip on the list page, and a line under the toggle in a bird's sheet.
+  let statusTimer = 0;
+  function setStatus(text, warn) {
+    const st = body.querySelector('.jr-list-status');
+    if (!st) return;
+    st.textContent = text;
+    st.classList.toggle('warn', !!warn);
+    st.hidden = false;
+    st.classList.remove('flash'); void st.offsetWidth; st.classList.add('flash');
+    clearTimeout(statusTimer);
+    statusTimer = setTimeout(() => { if (st.isConnected) st.hidden = true; }, 4000);
+  }
+  function toggleBird(id, btn) {
+    const state = store.get();
+    const want = !isEnabled(state, id);
+    const res = store.dispatch('setBirdVisible', { speciesId: id, enabled: want });
+    const b = BIRD_BY_ID[id];
+    const inSheet = !!(btn && btn.closest && btn.closest('.jr-sheet'));
+    if (!res.ok) {
+      const msg = res.error === 'last_bird' ? `Someone has to stay welcome, so the ${b.name} stays on.`
+        : res.error === 'not_on_list' ? `The ${b.name} isn't on your visiting list yet.` : 'That did not work.';
+      const target = btn && btn.isConnected ? btn : body.querySelector(`.jr-row[data-id="${id}"]`);
+      if (target) { target.classList.remove('nope'); void target.offsetWidth; target.classList.add('nope'); }
+      if (inSheet) { const m = btn.parentElement.querySelector('.jr-toggle-msg'); if (m) { m.textContent = msg; m.classList.add('warn'); } }
+      else {
+        const note = target && target.querySelector('.jr-row-note');
+        if (note) { note.textContent = 'has to stay: someone must be welcome'; note.classList.add('warn'); }
+        setStatus(msg, true);
+      }
+      return;
+    }
+    refreshNow(true);
+    if (!res.changed) return;
+    const word = want ? 'welcome back' : 'not today';
+    if (inSheet && sheet) {
+      const m = sheet.el.querySelector('.jr-toggle-msg');
+      if (m) m.textContent = want ? `Welcome back! It can visit again.` : `Not today. It stays in the journal, it just won't drop by.`;
+    } else {
+      const on = store.get().homeList.filter(x => isEnabled(store.get(), x)).length;
+      setStatus(`${b.name}: ${word}. ${on} welcome now.`);
+    }
+  }
+
+  // ---------------- wiring ----------------
+  function render() {
+    const state = store.get();
+    sigs = {};
+    setTabs();
+    if (view === 'birds') renderCatalog(state);
+    else { if (io) { io.disconnect(); io = null; } if (view === 'list') renderList(state); else renderShelf(state); }
+    renderHead(state);
+  }
+  function switchView(v) {
+    if (v === view) return;
+    scrollMemo[view] = el.scrollTop;
+    commitViewed();
+    view = v;
+    render();
+    el.scrollTop = scrollMemo[v] || 0;
+  }
+  function commitViewed() {
+    if (!inView.size) return;
+    markViewed(store.get(), [...inView]);
+    inView.clear();
+  }
+  function refreshNow(force) {
+    const state = store.get();
+    if (force) lastHead = '';
+    if (view === 'birds') updateCatalog(state);
+    else if (view === 'list') updateList(state);
+    else updateShelf(state);
+    renderHead(state);
+    rerenderSheet(state);
+  }
+
+  root.addEventListener('click', e => {
+    const tab = e.target.closest('.jr-tab');
+    if (tab) { switchView(tab.dataset.view); return; }
+    const ex = e.target.closest('[data-expand]');
+    if (ex) {
+      expanded.add(ex.dataset.expand);
+      const sec = replaceSection(store.get(), ex.dataset.expand);
+      if (sec) sec.classList.add('jr-unfold');
+      return;
+    }
+    const fo = e.target.closest('[data-fold]');
+    if (fo) {
+      const rid = fo.dataset.fold;
+      expanded.delete(rid);
+      const sec = replaceSection(store.get(), rid);
+      if (sec && sec.getBoundingClientRect().top < 0) el.scrollTop += sec.getBoundingClientRect().top - 60;
+      return;
+    }
+    const goBtn = e.target.closest('.jr-body [data-go]');
+    if (goBtn) { ctx.go(goBtn.dataset.go); return; }
+    const row = e.target.closest('.jr-row');
+    if (row) { toggleBird(row.dataset.id, row); return; }
+    const cell = e.target.closest('.jr-cell');
+    if (cell) { openKeepsake(cell.dataset.id); return; }
+    const fc = e.target.closest('.jr-fchip');
+    if (fc) {
+      filter = fc.dataset.filter;
+      const msg = body.querySelector('.jr-filter-empty');
+      if (msg) msg.textContent = filter === 'keep' ? 'No keepsakes yet. They take weeks: keep the favourite food out.' : 'Nothing to show here yet.';
+      applyFilter();
+      const tools = body.querySelector('.jr-tools');
+      if (tools && el.scrollTop > tools.offsetTop) el.scrollTop = Math.max(0, tools.offsetTop - 70);
+      return;
+    }
+    const jc = e.target.closest('.jr-jchip');
+    if (jc) { jumpTo(jc.dataset.jump); return; }
+    const entry = e.target.closest('.jr-entry');
+    if (entry) openDetail(entry.dataset.id);
+  });
+
+  render();
+  if (scrollMemo[view] && !openFor) el.scrollTop = scrollMemo[view];
+  if (openFor && BIRD_BY_ID[openFor]) {
+    const target = body.querySelector(`.jr-entry[data-id="${openFor}"]`);
+    if (target) el.scrollTop = Math.max(0, target.offsetTop - 120);
+    openDetail(openFor);
+  }
+
+  const unsub = store.subscribe(() => refreshNow(false));
+  return () => {
+    unsub();
+    clearTimeout(statusTimer);
+    closeViewer();
+    scrollMemo[view] = el.scrollTop;
+    commitViewed();
+    if (io) io.disconnect();
+    if (sheet && sheet.el.isConnected) closeSheet();
+    sheet = null;
+  };
+}
