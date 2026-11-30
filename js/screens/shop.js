@@ -6,6 +6,7 @@ import { itemSVG } from '../art/items.js';
 import { birdSVG } from '../art/bird.js';
 import { ICONS } from '../art/icons.js';
 import { h, esc, openSheet, closeSheet, fmtNum, hash01 } from '../ui.js';
+import { grantWants, cameraStars, channelOutlook, fmtEta } from './studio.js';
 
 const CATS = [
   { id: 'feeder', label: 'Feeders', tape: '' },
@@ -73,24 +74,63 @@ function shortfall(state, price) {
   return out.length ? `need ${out.join(' + ')} more` : '';
 }
 const met = (state, id) => { const j = state.journal[id]; return !!(j && (j.seenHome || j.seenAway)); };
-function birdSticker(state, id, size, withName = false) {
+/**
+ * Who an item would bring, honestly: for each listed bird, 'new' (would start visiting), 'more' (comes more often),
+ * 'already' (comes anyway), 'no' (still would not come: needs something else) or 'off' (switched off).
+ */
+function bringsInfo(state, it) {
+  const ap = E.attractionPreview(state, it.id);
+  if (!ap) return null;
+  const per = rp => { const m = {}; for (const r of rp.rows) m[r.speciesId] = r.perHour; return m; };
+  let base = {}, alt = {}, via = '';
+  try {
+    base = per(E.ratePreview(state, {}));
+    if (it.category === 'furniture' || it.category === 'toy') {
+      const placed = state.porch.spots.filter(Boolean);
+      alt = placed.includes(it.id) ? base : per(E.ratePreview(state, { spots: [...placed, it.id] }));
+    } else if (it.category === 'seed') {
+      const hung = ITEM_BY_ID[state.porch.feeder.itemId];
+      if (hung.accepts.includes(it.id)) alt = per(E.ratePreview(state, { seedId: it.id }));
+      else {
+        const f = ITEMS.find(x => x.category === 'feeder' && state.owned[x.id] && x.accepts.includes(it.id))
+          || ITEMS.filter(x => x.category === 'feeder' && x.accepts.includes(it.id)).sort((a, b) => (a.price.coins || 0) - (b.price.coins || 0))[0];
+        if (f) { alt = per(E.ratePreview(state, { feederId: f.id, seedId: it.id })); via = f.name; }
+      }
+    } else if (it.category === 'feeder' && state.porch.feeder.itemId === it.id) {
+      alt = base;
+    } else if (it.category === 'feeder') {
+      for (const sd of it.accepts) { const m = per(E.ratePreview(state, { feederId: it.id, seedId: sd })); for (const k in m) alt[k] = Math.max(alt[k] || 0, m[k]); }
+    }
+  } catch {}
+  const tag = id => {
+    const b = base[id] || 0, a = alt[id] || 0;
+    if (a > 0.001 && b <= 0.001) return 'new';
+    if (a > b * 1.15 + 0.01) return 'more';
+    if (b > 0.001) return 'already';
+    return 'no';
+  };
+  const order = { new: 0, more: 1, already: 2, no: 3, off: 4 };
+  const rows = [...ap.listed.map(id => ({ id, tag: tag(id) })), ...ap.hidden.map(id => ({ id, tag: 'off' }))]
+    .sort((a, b) => (order[a.tag] - order[b.tag]) || (met(state, b.id) - met(state, a.id)) || ((BIRD_BY_ID[a.id]?.rarity || 0) - (BIRD_BY_ID[b.id]?.rarity || 0)));
+  const sum = m => Object.values(m).reduce((a, b) => a + b, 0);
+  const dVisits = Object.keys(alt).length ? sum(alt) - sum(base) : 0;
+  return { rows, elsewhere: ap.elsewhere || 0, hidden: ap.hidden.length, via, nNew: rows.filter(r => r.tag === 'new').length, nMore: rows.filter(r => r.tag === 'more').length, dVisits };
+}
+const TAG_WORD = { new: 'new visitor!', more: 'comes more', already: 'comes already', no: 'needs more', off: 'switched off' };
+function birdSticker(state, id, size, withName = false, tagName = '') {
   const known = met(state, id);
   const art = birdSVG(id, { size, pose: 'perch' });
   const name = known ? esc(BIRD_BY_ID[id]?.name || '') : '???';
-  return `<span class="sh-bird ${known ? '' : 'unknown'}" title="${name}" style="--rot:${(hash01(id) * 14 - 7).toFixed(1)}deg">${art}${known ? '' : '<i>?</i>'}${withName ? `<em>${name}</em>` : ''}</span>`;
+  return `<span class="sh-bird ${known ? '' : 'unknown'} ${tagName ? 'tag-' + tagName : ''}" title="${name}" style="--rot:${(hash01(id) * 14 - 7).toFixed(1)}deg">${art}${known ? '' : '<i>?</i>'}${tagName === 'new' && !withName ? '<b class="sh-newdot">+</b>' : ''}${withName ? `<em>${name}</em>${tagName ? `<small>${TAG_WORD[tagName]}</small>` : ''}` : ''}</span>`;
 }
-function attractRow(state, itemId, max = 4) {
-  const it = ITEM_BY_ID[itemId];
-  if (!it || it.category === 'camera') return '';
-  const ap = E.attractionPreview(state, itemId);
-  if (!ap) return '';
-  const ids = [...ap.listed, ...ap.hidden];
-  // known birds first, so the row reads as a promise not a mystery
-  ids.sort((a, b) => (met(state, b) - met(state, a)) || ((BIRD_BY_ID[a]?.rarity || 0) - (BIRD_BY_ID[b]?.rarity || 0)));
-  const shown = ids.slice(0, max);
-  const more = ids.length - shown.length + (ap.elsewhere || 0);
+function attractRow(state, bi, max = 4, tags = true) {
+  if (!bi) return '';
+  const shown = bi.rows.slice(0, max);
+  const more = bi.rows.length - shown.length + bi.elsewhere;
   if (!shown.length && !more) return `<div class="sh-birds none note">no takers yet</div>`;
-  return `<div class="sh-birds">${shown.map(id => birdSticker(state, id, 30)).join('')}${more ? `<span class="sh-more" title="more birds, some far from home">+${more}</span>` : ''}</div>`;
+  if (!shown.length) return `<div class="sh-birds none note">none of my birds yet</div><div class="sh-abroad">${bi.elsewhere} live out on my travels</div>`;
+  const over = bi.rows.length - shown.length;
+  return `<div class="sh-birds">${shown.map(r => birdSticker(state, r.id, 30, false, tags ? r.tag : '')).join('')}${over ? `<span class="sh-more" title="${over} more of your birds">+${over} more</span>` : ''}</div>${bi.elsewhere ? `<div class="sh-abroad">+${bi.elsewhere} more out on my travels</div>` : ''}`;
 }
 function tierStars(tier) {
   return `<span class="sh-tier" title="${tier ? TIER_NAMES[tier - 1] : 'not upgraded'}">${[1, 2, 3].map(i => `<i class="${i <= tier ? 'on' : ''}">${ICONS.star}</i>`).join('')}</span>`;
@@ -100,9 +140,9 @@ function feederShort(id) { return (ITEM_BY_ID[id]?.name || id).replace(/ Feeder$
 function statusOf(state, row) {
   const it = row.item;
   if (it.category === 'seed') {
-    if (it.free) return { cls: 'ok', text: row.loaded ? 'in the feeder' : 'free, never runs out' };
-    if (row.loaded) return { cls: 'ok', text: `in the feeder${row.stock ? ` · ${row.stock} spare` : ''}` };
-    if (row.stock) return { cls: 'ok', text: `${row.stock} in the pantry` };
+    if (it.free) return { cls: 'ok', text: row.loaded ? 'loaded' : 'always free' };
+    if (row.loaded) return { cls: 'ok', text: row.stock ? `loaded +${row.stock}` : 'loaded' };
+    if (row.stock) return { cls: 'ok', text: `${row.stock} in pantry` };
     return null;
   }
   if (!row.owned) return null;
@@ -111,7 +151,8 @@ function statusOf(state, row) {
   return row.placed != null ? { cls: 'on', text: 'on the porch' } : { cls: 'ok', text: 'in storage' };
 }
 
-function cardHTML(state, row) {
+function firstSentence(t) { const m = String(t).match(/^.*?[.!?](\s|$)/); return (m ? m[0] : t).trim(); }
+function cardHTML(state, row, wants) {
   const it = row.item;
   const st = statusOf(state, row);
   const tilt = (hash01(it.id + 'tilt') * 3 - 1.5).toFixed(2);
@@ -120,34 +161,67 @@ function cardHTML(state, row) {
   if (it.category === 'seed' && it.free) foot = `<span class="sh-price free">free</span>`;
   else if (owned) foot = `<span class="sh-owned">${it.starter ? 'starter kit' : 'yours'}</span>`;
   else foot = priceHTML(it.price) + (row.affordable ? '' : `<span class="sh-need">${esc(shortfall(state, it.price))}</span>`);
+  const bi = it.category === 'camera' ? null : bringsInfo(state, it);
   let extra = '';
   if (it.category === 'seed' && !it.free) {
     const fits = row.feeders || [];
     const ownedFit = fits.some(f => state.owned[f]);
-    extra = `<div class="sh-fits ${ownedFit ? '' : 'warn'}">${ownedFit ? 'fits' : 'needs'}: ${fits.map(feederShort).join(', ')}</div>`;
+    if (!ownedFit) extra = `<div class="sh-fits warn">needs: ${fits.map(feederShort).join(' or ')}</div>`;
   }
-  if (it.category === 'camera') extra = `<div class="sh-fits">${esc(gearEffect(it))}</div>`;
-  if ((it.category === 'furniture' || it.category === 'toy') && row.owned) extra = `<div class="sh-fits">${tierStars(row.tier)}</div>`;
+  if (it.category === 'camera') extra = `<div class="sh-fits">${esc(gearShort(state, it))}</div>`;
+  if ((it.category === 'furniture' || it.category === 'toy') && row.owned) extra += `<div class="sh-fits">${tierStars(row.tier)}</div>`;
+  const settled = owned || it.free || row.loaded || (it.category === 'seed' && row.stock > 0);
+  if (bi && !settled) {
+    const dv = bi.dVisits > 0.05 ? `<span class="sh-dv">+${bi.dVisits.toFixed(1)} visits/h</span>` : '';
+    if (bi.nNew) extra += `<div class="sh-brings new">+${bi.nNew} new visitor${bi.nNew === 1 ? '' : 's'}${dv}</div>`;
+    else if (bi.nMore) extra += `<div class="sh-brings">more visits from ${bi.nMore}${dv}</div>`;
+    else if (bi.rows.length) extra += `<div class="sh-brings dull">no new visitors yet</div>`;
+  }
+  const want = wants && wants.get(it.id);
   return `<button class="sh-card paper ${owned ? 'is-owned' : ''} ${!owned && !row.affordable && !(it.free) ? 'is-dear' : ''}" data-item="${it.id}" style="--tilt:${tilt}deg">
     <span class="sh-hole"></span>
     ${st ? `<span class="sh-status ${st.cls}">${esc(st.text)}</span>` : ''}
-    <span class="sh-art sticker">${itemSVG(it.id, { size: 76 })}</span>
+    ${want ? `<span class="sh-want" title="${esc(want)}">wanted for a grant</span>` : ''}
+    <span class="sh-art sticker">${itemSVG(it.id, { size: 60 })}</span>
     <span class="sh-name">${esc(it.name)}</span>
-    <span class="sh-desc">${esc(it.desc)}</span>
+    <span class="sh-desc">${esc(firstSentence(it.desc))}</span>
     ${extra}
-    ${attractRow(state, it.id)}
+    ${attractRow(state, bi, 4, !settled)}
     <span class="sh-foot">${foot}</span>
   </button>`;
 }
 
+function gearShort(state, it) {
+  if (it.photo?.body || it.photo?.lens || it.photo?.steady) {
+    const now = cameraStars(state), w = cameraStars(state, [it.id]);
+    const bits = [];
+    if (state.owned[it.id]) return it.photo.body ? `usually ${now.usual}★ · best ${now.best}★` : it.photo.lens ? `shy birds ${now.shyUsual}★` : 'steadier shots';
+    if (it.photo.lens) bits.push(`shy birds stay put: ${now.shyUsual}→${w.shyUsual}★`);
+    if (it.photo.steady) bits.push('no blurry tails');
+    if (it.photo.body) bits.push('sharper camera');
+    if (!it.photo.lens && w.shyUsual > now.shyUsual) bits.push(`shy birds ${now.shyUsual}→${w.shyUsual}★`);
+    if (w.usual > now.usual) bits.push(`usually ${now.usual}→${w.usual}★`);
+    if (w.best > now.best) bits.push(`best ${now.best}→${w.best}★`);
+    if (bits.length < 2) bits.push('no star change with my bag');
+    return bits.join(' · ');
+  }
+  if (it.stream) {
+    const now = channelOutlook(state), w = channelOutlook(state, state.owned[it.id] ? [] : [it.id]);
+    if (state.owned[it.id]) return `+${Math.round(it.stream * 100)}% fans per bird`;
+    const gain = w.fansPerHour - now.fansPerHour;
+    return `+${Math.round(it.stream * 100)}% fans${gain > 0.05 ? ` ≈ +${gain.toFixed(1)}/h` : ''} → milestones sooner${it.autoPhoto ? ' · snaps birds while I\'m away' : ''}`;
+  }
+  if (it.autoPhoto) return 'snaps birds while I\'m away';
+  return '';
+}
 function gearEffect(it) {
   const bits = [];
-  if (it.photo?.body) bits.push(`camera body ${it.photo.body}`);
-  if (it.photo?.lens) bits.push('sharper, shy birds stay');
-  if (it.photo?.steady) bits.push('steadier shots');
-  if (it.autoPhoto) bits.push('snaps birds while away');
-  if (it.stream) bits.push(`+${Math.round(it.stream * 100)}% new subscribers`);
-  return bits.join(' · ');
+  if (it.photo?.body) bits.push(it.photo.body > 1.6 ? 'A real camera body: about one more star on most photos' : 'The camera I always have with me');
+  if (it.photo?.lens) bits.push('Long lens: about one more star, and shy birds are far less likely to bolt');
+  if (it.photo?.steady) bits.push('Steady legs: about half a star more on every shot');
+  if (it.autoPhoto) bits.push(`Snaps ${Math.round(it.autoPhoto * 10)} in 10 birds I don't photograph myself, even while I'm away`);
+  if (it.stream) bits.push(`+${Math.round(it.stream * 100)}% new fans for every bird on the feeder cam`);
+  return bits.join('. ');
 }
 
 // ---------- porch tab (spots + decor upgrades) ----------
@@ -224,18 +298,27 @@ function openDetail(ctx, itemId) {
   const render = () => {
     const state = ctx.store.get();
     const row = E.shopCatalog(state, it.category).find(r => r.id === it.id);
-    const ap = it.category === 'camera' ? null : E.attractionPreview(state, it.id);
+    const bi = it.category === 'camera' ? null : bringsInfo(state, it);
     const isSeed = it.category === 'seed';
     const decor = it.category === 'furniture' || it.category === 'toy';
+    const mine = !isSeed && row.owned;
     let birds = '';
-    if (ap) {
-      const ids = [...ap.listed, ...ap.hidden].sort((a, b) => met(state, b) - met(state, a));
+    if (bi) {
+      let verdict = '';
+      if (it.free) verdict = '';
+      else if (bi.nNew) verdict = `<p class="sh-verdict new">Brings ${bi.nNew} bird${bi.nNew === 1 ? '' : 's'} that ${bi.nNew === 1 ? "doesn't" : "don't"} visit you now${bi.via ? ` (in a ${esc(bi.via)})` : it.category === 'feeder' ? ', once it holds the seed they eat' : ''}.</p>`;
+      else if (bi.nMore) verdict = `<p class="sh-verdict">No new faces, but ${bi.nMore} of your visitors would come more often.</p>`;
+      else if (!mine && !row.loaded && bi.rows.length && bi.rows.every(r => r.tag === 'already' || r.tag === 'off')) verdict = `<p class="sh-verdict warn">Heads up: everyone it attracts already visits. ${decor ? 'It still gives a bird a seat and longer stays.' : ''}</p>`;
+      else if (!mine && !bi.rows.length) verdict = `<p class="sh-verdict warn">None of the birds that love it are on your home list yet${bi.elsewhere ? ': they live in other regions' : ''}.${decor ? ' It still seats a bird and keeps it longer.' : ''}</p>`;
       birds = `<div class="sh-who"><div class="label">Who it brings</div>
-        <div class="sh-birdgrid">${ids.map(id => birdSticker(state, id, 46, true)).join('') || '<span class="note">Nobody on your list yet.</span>'}</div>
-        ${ap.elsewhere ? `<p class="note">…and ${ap.elsewhere} bird${ap.elsewhere === 1 ? '' : 's'} you haven't brought home from your travels yet.</p>` : ''}
-        ${ap.hidden.length ? `<p class="note">${ap.hidden.length} of them switched off in your journal.</p>` : ''}
+        ${verdict}
+        ${bi.rows.length ? `<div class="sh-birdgrid">${bi.rows.map(r => birdSticker(state, r.id, 46, true, r.tag)).join('')}</div>` : ''}
+        ${bi.elsewhere ? `<p class="note">${bi.rows.length ? '…and ' : ''}${bi.elsewhere} bird${bi.elsewhere === 1 ? '' : 's'} you haven't brought home from your travels yet.</p>` : ''}
       </div>`;
     }
+    const want = grantWants(state).get(it.id);
+    const wantHTML = want ? `<p class="sh-wantnote">${ICONS.journal ? `<span class="sh-ic">${ICONS.journal}</span>` : ''}<span>Wanted for the <b>${esc(want)}</b> grant (see Studio &gt; Grants).</span></p>` : '';
+    const camHTML = it.category === 'camera' ? cameraPreviewHTML(state, it, row) : '';
     let action = '';
     if (receipt) action = receiptHTML(it, receipt) + followUpHTML(state, it, row);
     else if (isSeed && it.free) action = `<p class="label center">On the house. It's always in the feeder sack.</p>`;
@@ -254,7 +337,9 @@ function openDetail(ctx, itemId) {
         <div class="grow"><h2>${esc(it.name)}</h2><p class="sh-hand">${esc(it.desc)}</p>
         ${decor && row.owned ? tierStars(row.tier) : ''}</div>
       </div>
+      ${wantHTML}
       ${effectsHTML(it)}
+      ${camHTML}
       ${previewLine(state, it)}
       ${birds}
       <div class="sh-action">${action}</div>`;
@@ -298,6 +383,36 @@ function openDetail(ctx, itemId) {
   current = { id: it.id, render };
   render();
 }
+function cameraPreviewHTML(state, it, row) {
+  const stars = n => `<span class="sh-stars">${[1, 2, 3, 4, 5].map(i => `<i class="${i <= n ? 'on' : ''}">${ICONS.star}</i>`).join('')}</span>`;
+  let out = '';
+  if (it.photo) {
+    const a = cameraStars(state), b = cameraStars(state, [it.id]);
+    const owned = row.owned;
+    out += `<div class="sh-campv"><div class="label">${owned ? 'My photos with it' : 'My photos, now → with it'}</div>
+      <div class="sh-camrow"><span>usually</span>${owned ? stars(a.usual) : `${stars(a.usual)}<span class="sh-arrow">→</span>${stars(b.usual)}`}</div>
+      <div class="sh-camrow"><span>best shot</span>${owned ? stars(a.best) : `${stars(a.best)}<span class="sh-arrow">→</span>${stars(b.best)}`}</div></div>`;
+  }
+  if (it.stream && !row.owned) {
+    const a = channelOutlook(state), b = channelOutlook(state, [it.id]);
+    const live = state.channel.started;
+    const nf = a.nextFeather, bf = b.nextFeather;
+    out += `<div class="sh-chpay"><div class="label">What it does for the feeder cam</div><ul>
+      <li>New fans an hour: <b>${a.fansPerHour.toFixed(1)}</b> → <b>${b.fansPerHour.toFixed(1)}</b> (with the feeder full)</li>
+      ${live && a.next[0] ? `<li>${fmtNum(a.next[0].subs)}-fan bonus (${rewardText(a.next[0])}): ${fmtEta(a.next[0].etaH)} → ${fmtEta(b.next[0].etaH)}</li>` : ''}
+      ${live && nf && bf && nf !== a.next[0] ? `<li>Next golden feather (${fmtNum(nf.subs)} fans): ${fmtEta(nf.etaH)} → ${fmtEta(bf.etaH)}</li>` : ''}
+      ${!live ? '<li>Start the feeder-cam channel in the Studio to put it to work.</li>' : ''}
+      <li>Every photo also brings ${Math.round((b.mult / a.mult - 1) * 100)}% more fans.</li></ul></div>`;
+  }
+  if (!row.owned && it.price.feathers) {
+    const have = Math.floor(state.feathers || 0), need = it.price.feathers;
+    out += `<div class="sh-feathers"><div class="row"><span class="sh-ic">${ICONS.feather}</span><b>${Math.min(have, need)} / ${need}</b><span class="note">golden feathers saved</span></div>
+      <div class="sh-fbar"><i style="width:${Math.min(100, have / need * 100).toFixed(0)}%"></i></div>
+      <p class="note">Golden feathers turn up in rarer birds' gifts, the first photo of a very rare bird, grants and channel milestones.</p></div>`;
+  }
+  return out;
+}
+const rewardText = m => [['coins', 'coins'], ['trinkets', 'trinkets'], ['feathers', m.feathers === 1 ? 'feather' : 'feathers']].filter(([k]) => m[k]).map(([k, w]) => `${m[k]} ${w}`).join(' + ');
 let current = null; // the open detail sheet, so store changes can refresh it
 let receiptNo = Math.floor(Math.random() * 400) + 100;
 
@@ -355,17 +470,26 @@ function errorText(code, state, price) {
   }
 }
 
+// When nothing (or almost nothing) is affordable, say plainly where money comes from.
+function moneyTipHTML(state) {
+  const can = ITEMS.some(it => !it.starter && !it.free && it.category !== 'seed' && !state.owned[it.id] && E.canAfford(state, it.price));
+  if (can) return '';
+  const gifts = state.gifts?.length || 0;
+  return `<div class="sh-tip" role="note">${icon('coin')}<span class="grow">Saving up? Birds leave <b>coins and trinkets</b> on the porch: ${gifts ? `<b>${gifts} gift${gifts === 1 ? ' is' : 's are'} waiting</b> there now, tap the pile to collect` : 'collect the gift pile whenever it grows'}. Science grants in the Studio pay well too, and the feeder cam pays bonuses at fan milestones.</span></div>`;
+}
+
 // ---------- screen ----------
 let refreshList = () => {};
 
 export function mount(el, ctx) {
   mounted = true;
   if (ctx.params?.category && CATS.some(c => c.id === ctx.params.category)) category = ctx.params.category;
+  else if (ctx.params?.item && ITEM_BY_ID[ctx.params.item]) category = ITEM_BY_ID[ctx.params.item].category;
   const state0 = ctx.store.get();
   markSeen(state0);
   el.innerHTML = `<div class="sh-screen">
     <header class="sh-sign">
-      <span class="sh-signboard"><span class="sh-signsmall">the</span> Seed &amp; Sundry<span class="sh-signsmall">general store · est. on my porch</span></span>
+      <span class="sh-signboard">Seed &amp; Sundry</span><span class="sh-signsmall">general store · est. on my porch</span>
     </header>
     <nav class="sh-tabs" role="tablist">${CATS.map((c, i) => `<button class="sh-tab" role="tab" data-cat="${c.id}" style="--i:${i}" aria-selected="${c.id === category}">${esc(c.label)}</button>`).join('')}</nav>
     <div class="sh-list"></div>
@@ -375,7 +499,7 @@ export function mount(el, ctx) {
   let sig = '';
   const signature = s => [category, Math.floor(s.coins), Math.floor(s.trinkets), Math.floor(s.feathers), JSON.stringify(s.owned), JSON.stringify(s.pantry),
     s.porch.feeder.itemId, s.porch.feeder.seedId, s.porch.spots.join(','), JSON.stringify(s.upgrades), s.homeList.length, Object.keys(s.hidden).length,
-    Object.keys(s.journal).length].join('|');
+    Object.keys(s.journal).length, s.grants.offers.map(g => g.id).join(','), s.grants.active.map(g => g.id + g.done).join(','), (s.gifts?.length || 0) > 0, Math.floor(s.channel?.subscribers || 0)].join('|');
   const render = (force) => {
     const s = ctx.store.get();
     const k = signature(s);
@@ -383,7 +507,7 @@ export function mount(el, ctx) {
     sig = k;
     const y = el.scrollTop;
     if (category === 'porch') list.innerHTML = porchHTML(s);
-    else list.innerHTML = `<div class="sh-grid">${E.shopCatalog(s, category).map(r => cardHTML(s, r)).join('')}</div>`;
+    else { const wants = grantWants(s); list.innerHTML = `${moneyTipHTML(s)}<div class="sh-grid">${E.shopCatalog(s, category).map(r => cardHTML(s, r, wants)).join('')}</div>`; }
     el.scrollTop = y;
     if (current) current.render();
   };
@@ -392,6 +516,7 @@ export function mount(el, ctx) {
     const b = e.target.closest('[data-cat]'); if (!b) return;
     category = b.dataset.cat;
     for (const t of tabs.children) t.setAttribute('aria-selected', String(t.dataset.cat === category));
+    try { b.scrollIntoView({ inline: 'nearest', block: 'nearest' }); } catch {}
     render(true);
     list.classList.remove('flip'); void list.offsetWidth; list.classList.add('flip');
     el.scrollTop = 0;
@@ -414,6 +539,8 @@ export function mount(el, ctx) {
     if (card) openDetail(ctx, card.dataset.item);
   });
   render(true);
+  try { tabs.querySelector('[aria-selected="true"]')?.scrollIntoView({ inline: 'nearest', block: 'nearest' }); } catch {}
+  if (ctx.params?.item && ITEM_BY_ID[ctx.params.item]) openDetail(ctx, ctx.params.item);
   const unsub = ctx.store.subscribe(() => { render(false); markSeen(ctx.store.get()); });
   return () => { unsub(); mounted = false; markSeen(ctx.store.get()); if (current) { closeSheet(); current = null; } refreshList = () => {}; };
 }
