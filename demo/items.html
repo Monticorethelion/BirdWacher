@@ -1,0 +1,152 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Porchlight Birds — item & backdrop contact sheet</title>
+<link rel="stylesheet" href="../styles/base.css">
+<style>
+  html, body { height: auto; overflow: auto; }
+  body { padding: 18px 10px 60px; -webkit-user-select: text; user-select: text; }
+  .sheet-wrap { max-width: 1180px; margin: 0 auto; }
+  header.top { text-align: center; margin: 4px auto 26px; max-width: 520px; padding: 14px 12px 10px; transform: rotate(-1deg); position: relative; }
+  header.top h1 { font-size: 2.4rem; margin: 0; }
+  section { margin: 0 0 34px; }
+  section > h2 { display: inline-block; padding: 4px 18px 6px; margin: 0 0 16px 6px; transform: rotate(-1.5deg); }
+  section > .note { color: #e6d7b8; margin-left: 12px; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(168px, 1fr)); gap: 20px 12px; }
+  .card { padding: 14px 8px 8px; text-align: center; position: relative; }
+  .card:nth-child(odd) { transform: rotate(-.6deg); } .card:nth-child(even) { transform: rotate(.7deg); }
+  .card .big { display: block; margin: 0 auto; }
+  .card .row { display: flex; align-items: center; justify-content: center; gap: 10px; margin-top: 4px; }
+  .card .chip48 { width: 56px; height: 56px; display: grid; place-items: center; background: var(--kraft) var(--grain); border-radius: 8px; box-shadow: var(--shadow-paper); }
+  .card .chip48.dark { background: #4f7566 var(--grain); }
+  .card .label { font-size: 1.25rem; line-height: 1.1; display: block; }
+  .card code { font-size: .78rem; color: var(--ink-soft); }
+  .drops { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 390px)); gap: 26px 18px; justify-content: center; }
+  .drop { margin: 0; padding: 8px 8px 30px; position: relative; }
+  .drop:nth-child(odd) { transform: rotate(-.5deg); } .drop:nth-child(even) { transform: rotate(.5deg); }
+  .drop .view { position: relative; width: 100%; aspect-ratio: 390 / 560; overflow: hidden; container-type: size; }
+  .drop .view.tall { aspect-ratio: 390 / 690; }
+  .drop .view > svg { position: absolute; inset: 0; }
+  .drop .placed { position: absolute; aspect-ratio: 1; }
+  .drop .placed svg { display: block; }
+  .chip.mount { font-size: .8rem; padding: 1px 8px; min-height: 0; display: inline-block; }
+  .chip.mount.hang { background: #cfe3ee; } .chip.mount.floor { background: #e6d3b0; }
+  .tod { display: grid; gap: 12px; }
+  .todrow { display: grid; grid-template-columns: 96px repeat(5, minmax(0, 1fr)); gap: 6px; align-items: center; padding: 8px; max-width: 760px; }
+  .todrow code { font-size: .72rem; overflow-wrap: anywhere; }
+  .todcell { position: relative; aspect-ratio: 1 / 1.12; display: grid; place-items: center; border-radius: 6px; overflow: hidden; }
+  .todcell .in { width: 78%; aspect-ratio: 1; display: block; margin-top: -8%; }
+  .todcell em { position: absolute; left: 0; right: 0; bottom: 2px; text-align: center; font: 700 .8rem var(--font-hand); color: #fffaf0; text-shadow: 0 1px 2px #0008; font-style: normal; }
+  @media (max-width: 480px) { .todrow { grid-template-columns: repeat(5, minmax(0, 1fr)); } .todrow code { grid-column: 1 / -1; } }
+  .drop figcaption { font-size: 1.15rem; }
+  .toggles { margin: 0 0 14px 8px; display: flex; gap: 8px; flex-wrap: wrap; }
+</style>
+</head>
+<body>
+<div class="sheet-wrap">
+  <header class="top paper"><i class="tape mint"></i>
+    <h1>Item &amp; backdrop sheet</h1>
+    <p class="note">every item at 160px and 48px · placed and stained for the time of day · every region furnished at four times of day</p>
+  </header>
+  <main id="sheet"></main>
+</div>
+<script type="module">
+import { itemSVG, ITEM_IDS, ITEM_PERCH, ITEM_MOUNT, ITEM_ANCHOR } from '../js/art/items.js';
+import { backdropSVG, porchSVG, porchPlacement, TIMES_OF_DAY, SCENERY_REGIONS, PORCH_ANCHORS, DESIGN_BOX_CSS } from '../js/art/scenery.js';
+
+const q = new URLSearchParams(location.search);
+const only = q.get('only') ? q.get('only').split(',') : null;   // ?only=lantern,trellis
+const regionOnly = q.get('region');                              // ?region=desert_canyon
+const showPerch = q.has('perch');                                // ?perch marks bird perch points
+const showAnchors = q.has('anchors');                            // ?anchors marks hook and floor points
+const plain = q.has('plain');                                    // ?plain = backdrops without porch or items
+const empty = q.has('empty');                                    // ?empty = porch with nothing placed
+const tall = q.has('tall');                                      // ?tall = a taller-than-design view (shows the slice crop)
+const names = {};
+let cats = { feeder: [], seed: [], furniture: [], toy: [], camera: [] };
+try {
+  const { ITEMS } = await import('../js/data/items.js');
+  for (const it of ITEMS) { names[it.id] = it.name; (cats[it.category] ||= []).push(it.id); }
+} catch { cats = { all: ITEM_IDS }; }
+const missing = Object.values(cats).flat().filter((id) => !ITEM_IDS.includes(id));
+const titles = { feeder: 'Feeders', seed: 'Seed & food', furniture: 'Porch furniture', toy: 'Toys', camera: 'Camera gear', all: 'Items' };
+const tapes = ['', 'pink', 'mint', 'blue'];
+let html = '';
+if (missing.length) html += `<p class="paper note" style="padding:8px">missing art: ${missing.join(', ')}</p>`;
+if (!regionOnly) for (const [cat, ids] of Object.entries(cats)) {
+  const list = ids.filter((id) => !only || only.includes(id));
+  if (!list.length) continue;
+  html += `<section><h2 class="paper kraft">${titles[cat] || cat}</h2><span class="note">${list.length} pieces</span><div class="grid">`;
+  list.forEach((id, i) => {
+    const p = ITEM_PERCH[id], a = ITEM_ANCHOR[id], m = ITEM_MOUNT[id];
+    let mark = showPerch && p ? `<i style="position:absolute;left:${p.x * 100}%;top:${p.y * 100}%;width:8px;height:8px;margin:-4px;border-radius:50%;background:#e0218a;outline:2px solid #fff"></i>` : '';
+    if (showAnchors && a) mark += `<i style="position:absolute;left:${a.x * 100}%;top:${a.y * 100}%;width:8px;height:8px;margin:-4px;border-radius:50%;background:#1d7fe0;outline:2px solid #fff"></i>`;
+    html += `<article class="card paper" id="${id}"><i class="tape ${tapes[i % 4]}"></i>
+      <span class="big sticker" style="position:relative;width:160px;height:160px">${itemSVG(id, { size: 160 })}${mark}</span>
+      <div class="row"><span class="chip48"><span class="sticker" style="display:grid">${itemSVG(id, { size: 48 })}</span></span><span class="chip48 dark"><span class="sticker" style="display:grid">${itemSVG(id, { size: 48 })}</span></span></div>
+      <span class="label">${names[id] || id}</span><code>${id}</code>${m ? ` <span class="chip mount ${m}">${m === 'hang' ? 'hangs from a hook' : 'stands on the boards'}</span>` : ''}</article>`;
+  });
+  html += '</div></section>';
+}
+
+// ── placed items: the same sticker, stained for each time of day, rim and shadow drawn in the SVG
+if (!regionOnly && !plain) {
+  const swatch = { dawn: '#c9a98f', day: '#c69a6c', dusk: '#8f6258', night: '#3b3a55' };
+  const picks = (only || ['bird_bath', 'flower_box', 'rocking_chair', 'lantern', 'tray_feeder', 'wool_ball']).filter((id) => ITEM_MOUNT[id]);
+  if (picks.length) {
+    html += `<section><h2 class="paper kraft">Placed in the scene</h2><span class="note">itemSVG(id, { placed: true, timeOfDay }) · last column: warm = 1 (next to a lantern)</span><div class="tod">`;
+    for (const id of picks) {
+      html += `<div class="todrow paper"><code>${id}</code>`;
+      for (const [tod, warm] of [['dawn', 0], ['day', 0], ['dusk', 0], ['night', 0], ['night', 1]]) html += `<span class="todcell" style="background:${swatch[tod]}"><span class="in">${itemSVG(id, { size: '100%', placed: true, timeOfDay: tod, warm })}</span><em>${tod}${warm ? ' + lamp' : ''}</em></span>`;
+      html += '</div>';
+    }
+    html += '</div></section>';
+  }
+}
+
+// ── furnished porches: every region at four times of day
+if (!only) {
+  const feeders = ['tray_feeder', 'tube_feeder', 'hopper_feeder', 'suet_cage', 'nectar_feeder', 'fruit_spike'];
+  // spot index -> item, a different mix per time of day (hanging and standing pieces together)
+  const sets = [
+    ['rocking_chair', 'wind_chime', 'flower_box', null, 'lantern', null],
+    ['bird_bath', 'welcome_mat', 'potted_fern', 'mirror_bell', 'pinwheel', 'mini_swing'],
+    ['lantern', 'porch_swing', 'rain_barrel', 'wool_ball', 'dust_bath', null],
+    ['nest_box', 'lantern', 'trellis', 'pinecone_puzzle', 'rope_perch', 'rocking_chair'],
+  ];
+  SCENERY_REGIONS.filter((r) => !regionOnly || r === regionOnly).forEach((rid, ri) => {
+    html += `<section><h2 class="paper kraft">${rid}</h2><span class="note">dawn · day · dusk · night${plain ? '' : ' · feeder on the bracket, hanging things on beam hooks, the rest on the boards'}</span><div class="drops">`;
+    TIMES_OF_DAY.forEach((tod, ti) => {
+      const split = ti % 2 === 1; // odd columns: backdropSVG(porch:false) + porchSVG layered on top
+      const dark = tod === 'dusk' || tod === 'night';
+      const set = sets[(ri + ti) % sets.length];
+      const placed = (plain || empty) ? [] : [[feeders[(ri * 2 + ti) % 6], 'feeder'], ...set.map((id, i) => [id, i]).filter(([id]) => id)]
+        .map(([id, spot]) => ({ id, spot, ...porchPlacement(id, spot) }));
+      const lamps = placed.filter((p) => p.id === 'lantern').map((p) => p.anchor);
+      // the porch draws hooks, swing chains and lantern pools only for what is placed
+      const opts = { timeOfDay: tod, items: placed.map(({ id, spot }) => ({ id, spot })) };
+      const layers = plain ? backdropSVG(rid, { timeOfDay: tod, porch: false })
+        : split ? backdropSVG(rid, { timeOfDay: tod, porch: false }) + porchSVG({ regionId: rid, ...opts })
+        : backdropSVG(rid, opts);
+      const items = placed.sort((a, b) => a.z - b.z || a.anchor.y - b.anchor.y).map((p) => {
+        // lamplight: items standing close to a lit lantern are warmed
+        const warm = dark ? Math.max(0, ...lamps.map((l) => 1 - Math.hypot((l.x - p.anchor.x) * 390, (l.y - p.anchor.y) * 560) / 210)) : 0;
+        return `<span class="placed" data-mount="${p.mount}" style="left:${(p.left * 100).toFixed(2)}%;top:${(p.top * 100).toFixed(2)}%;width:${p.width * 100}%;z-index:${p.z}">${itemSVG(p.id, { size: '100%', placed: true, timeOfDay: tod, warm })}</span>`;
+      }).join('');
+      let dots = '';
+      if (showAnchors) {
+        const d = (pt, c) => `<i style="position:absolute;z-index:9;left:${pt.x * 100}%;top:${pt.y * 100}%;width:8px;height:8px;margin:-4px;border-radius:50%;background:${c};outline:2px solid #fff"></i>`;
+        dots = d(PORCH_ANCHORS.feederHook, '#e0218a') + PORCH_ANCHORS.hooks.map((h) => d(h, '#1d7fe0')).join('') + PORCH_ANCHORS.floor.map((h) => d(h, '#18a058')).join('');
+      }
+      html += `<figure class="drop polaroid"><div class="view${tall ? ' tall' : ''}">${layers}<div style="${DESIGN_BOX_CSS}">${items}${dots}</div></div><figcaption>${rid} · ${tod}${split && !plain ? ' · split' : ''}</figcaption></figure>`;
+    });
+    html += '</div></section>';
+  });
+}
+document.getElementById('sheet').innerHTML = html;
+document.body.dataset.ready = '1';
+</script>
+</body>
+</html>

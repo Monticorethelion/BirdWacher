@@ -1,0 +1,97 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Porchlight Birds — bird sticker sheet</title>
+<link rel="stylesheet" href="../styles/base.css">
+<style>
+  html, body { height: auto; }
+  body { padding: 18px 10px 60px; -webkit-user-select: text; user-select: text; }
+  .sheet-wrap { max-width: 1180px; margin: 0 auto; }
+  header.top { text-align: center; margin: 4px auto 26px; max-width: 520px; transform: rotate(-1deg); }
+  header.top h1 { font-size: 2.6rem; }
+  .region { margin: 0 0 34px; }
+  .region > h2 { display: inline-block; padding: 4px 18px 6px; margin: 0 0 16px 6px; transform: rotate(-1.5deg); }
+  .region > .note { color: #e6d7b8; margin-left: 12px; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(340px, 1fr)); gap: 22px 16px; }
+  .card { padding: 16px 12px 12px; }
+  .card:nth-child(odd) { transform: rotate(-.5deg); } .card:nth-child(even) { transform: rotate(.6deg); }
+  .card .head { display: flex; align-items: baseline; gap: 8px; flex-wrap: wrap; }
+  .card .head .label { font-size: 1.55rem; line-height: 1; }
+  .card .head .sci { font-style: italic; color: var(--ink-soft); font-size: .9rem; }
+  .card .rar { margin-left: auto; color: var(--feather); letter-spacing: 1px; }
+  .top-row { display: flex; align-items: center; gap: 6px; margin: 6px 0 2px; }
+  .hero { flex: 0 0 auto; background: var(--paper) var(--grain); border-radius: 4px; box-shadow: var(--shadow-paper); padding: 2px; transform: rotate(-1.5deg); }
+  .side { flex: 1; min-width: 0; text-align: center; }
+  .keep { display: inline-flex; flex-direction: column; align-items: center; background: var(--cream); padding: 6px 8px 2px; box-shadow: var(--shadow-paper); transform: rotate(3deg); max-width: 110px; }
+  .keep .note { font-size: .98rem; line-height: 1; padding: 3px 0 4px; }
+  .call { font-family: var(--font-hand); font-size: 1.1rem; color: var(--berry); margin-top: 10px; transform: rotate(-3deg); }
+  .hero .sig { display: block; text-align: center; font-family: var(--font-hand); font-size: .95rem; line-height: 1; color: var(--pencil); padding: 0 0 3px; }
+  .looks { display: flex; gap: 10px; align-items: flex-end; margin: 6px 0 0; padding: 4px 6px 2px; border-top: 1.5px dashed rgba(59,47,42,.2); }
+  .looks figure { margin: 0; text-align: center; }
+  .looks figcaption { font-family: var(--font-hand); color: var(--pencil); font-size: .92rem; line-height: 1; }
+  .check { display: inline-block; margin-top: 8px; transform: rotate(-3deg); }
+  .check.bad { color: var(--berry); border-color: var(--berry); }
+  .problems { font-family: var(--font-body); font-size: .85rem; text-align: left; color: var(--berry); max-height: 160px; overflow: auto; }
+  .gift { display: flex; flex-direction: column; align-items: center; margin-top: 2px; font-family: var(--font-hand); font-size: .9rem; color: var(--pencil); line-height: 1; }
+  .blurb { font-family: var(--font-hand); font-size: 1.02rem; line-height: 1.1; color: var(--ink-soft); margin: 6px 4px 2px; }
+  .poses { display: grid; grid-template-columns: repeat(6, 1fr); gap: 2px; margin-top: 4px; }
+  .poses figure { margin: 0; text-align: center; }
+  .poses svg { width: 100%; height: auto; }
+  .poses figcaption { font-family: var(--font-hand); color: var(--pencil); font-size: .95rem; line-height: 1; }
+  .tiny { display: flex; justify-content: space-between; align-items: center; margin-top: 8px; padding: 4px 6px; background: var(--kraft) var(--grain); border-radius: 3px; }
+  .tiny.dark { background: #4f7566 var(--grain); margin-top: 4px; }
+</style>
+</head>
+<body>
+<div class="sheet-wrap">
+  <header class="top paper"><i class="tape pink"></i>
+    <h1>Bird sticker sheet</h1>
+    <p class="note">every species · signature hero · six poses · 48px &amp; 40px rows · keepsake · carrying its keepsake · second looks</p>
+    <div id="check"></div>
+  </header>
+  <main id="sheet"></main>
+</div>
+<script type="module">
+import { REGIONS, BIRDS } from '../js/data/birds.js';
+import { birdSVG, keepsakeSVG, BIRD_POSES, signaturePose, birdVariants, checkBirdArt } from '../js/art/bird.js';
+
+const only = new URLSearchParams(location.search).get('only'); // ?only=blue_jay,galah for close inspection
+const want = only ? only.split(',') : null;
+const tapes = ['', 'pink', 'mint', 'blue'];
+let html = '';
+for (const region of REGIONS) {
+  const birds = BIRDS.filter((b) => b.region === region.id && (!want || want.includes(b.id)));
+  if (!birds.length) continue;
+  html += `<section class="region"><h2 class="paper kraft">${region.name}</h2><span class="note">${region.tagline}</span><div class="grid">`;
+  birds.forEach((b, i) => {
+    html += `<article class="card paper" id="${b.id}"><i class="tape ${tapes[i % 4]}"></i>
+      <div class="head"><span class="label">${b.name}</span><span class="sci">${b.sci}</span><span class="rar">${'★'.repeat(b.rarity)}</span></div>
+      <div class="top-row">
+        <div class="hero"><div class="sticker">${birdSVG(b.id, { size: 220, pose: signaturePose(b.id) })}</div><span class="sig">signature: ${signaturePose(b.id)}</span></div>
+        <div class="side">
+          <div class="keep"><div class="sticker">${keepsakeSVG(b.keepsake.id, { size: 72 })}</div><span class="note">${b.keepsake.name}</span></div>
+          <div class="call">“${b.call}”</div>
+          <div class="gift"><div class="sticker">${birdSVG(b.id, { size: 84, gift: true, flip: true })}</div><span>bringing it over</span></div>
+        </div>
+      </div>
+      <p class="blurb">${b.blurb}</p>
+      <div class="poses">${BIRD_POSES.map((p) => `<figure><div class="sticker">${birdSVG(b.id, { pose: p, size: 96 })}</div><figcaption>${p}</figcaption></figure>`).join('')}</div>
+      <div class="tiny">${BIRD_POSES.map((p, j) => `<div class="sticker">${birdSVG(b.id, { pose: p, size: 48, flip: j % 2 === 1 })}</div>`).join('')}</div>
+      <div class="tiny dark">${BIRD_POSES.map((p, j) => birdSVG(b.id, { pose: p, size: 40, flip: j % 2 === 0 })).join('')}</div>
+      ${birdVariants(b.id).length ? `<div class="looks">${birdVariants(b.id).map((v) => ['perch', 'fly', 'sleep'].map((p, j) => `<figure><div class="sticker">${birdSVG(b.id, { pose: p, size: 72, variant: v.id, flip: j === 1 })}</div>${j ? '' : `<figcaption>${v.label}</figcaption>`}</figure>`).join('')).join('')}</div>` : ''}
+    </article>`;
+  });
+  html += '</div></section>';
+}
+document.getElementById('sheet').innerHTML = html;
+
+// contract self-check: 48 species x 6 poses x flip x sizes x looks, plus keepsakes
+const res = checkBirdArt(BIRDS);
+document.getElementById('check').innerHTML = `<span class="stamp check${res.ok ? '' : ' bad'}">${res.ok ? `art check ok · ${res.checked} drawings` : `${res.problems.length} art problems`}</span>` +
+  (res.ok ? '' : `<div class="problems">${res.problems.map((p) => `<div>${p}</div>`).join('')}</div>`);
+if (!res.ok) console.error('[bird art] self-check failed', res.problems);
+</script>
+</body>
+</html>

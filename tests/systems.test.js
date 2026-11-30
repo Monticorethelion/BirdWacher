@@ -1,0 +1,719 @@
+// Photos, journal, keepsakes, livestream channel, grants, travel, helpers, fuzzing and the long-run economy.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import * as E from '../js/engine.js';
+import { BIRDS, BIRD_BY_ID, REGIONS } from '../js/data/birds.js';
+import { ITEMS, ITEM_BY_ID } from '../js/data/items.js';
+import { simulate } from '../tools/sim.mjs';
+
+const T0 = 1_800_000_000_000;
+const MIN = 60000, HOUR = 60 * MIN, DAY = 24 * HOUR;
+function start(seed = 1, regionId = 'eastern_backyard') {
+  const s = E.createInitialState(T0, seed);
+  assert.equal(E.actions.chooseHome(s, { regionId }, T0).ok, true);
+  return s;
+}
+function rich(seed = 1, regionId) { const s = start(seed, regionId); s.coins = 1e6; s.trinkets = 1e5; s.feathers = 1e4; return s; }
+function until(s, pred, max = 8 * HOUR) {
+  for (let t = s.lastTick + 1000; t <= s.lastTick + max; t += 1000) { E.advance(s, t); if (pred(s)) return t; }
+  assert.fail('condition never met');
+}
+/** Checks that must hold after every step of any play-through. */
+function invariants(s) {
+  for (const c of ['coins', 'trinkets', 'feathers']) assert.ok(Number.isInteger(s[c]) && s[c] >= 0, `${c} = ${s[c]}`);
+  const feeder = ITEM_BY_ID[s.porch.feeder.itemId];
+  assert.equal(feeder.category, 'feeder');
+  assert.ok(s.owned[feeder.id]);
+  assert.ok(s.porch.feeder.amount >= 0 && s.porch.feeder.amount <= feeder.capacity + 1e-9, `seed ${s.porch.feeder.amount}`);
+  if (s.porch.feeder.seedId) assert.ok(feeder.accepts.includes(s.porch.feeder.seedId));
+  for (const [id, n] of Object.entries(s.pantry)) { assert.equal(ITEM_BY_ID[id].category, 'seed'); assert.ok(Number.isInteger(n) && n > 0, `pantry ${id}=${n}`); }
+  assert.ok(s.porch.spots.length >= 3 && s.porch.spots.length <= 6);
+  const placed = s.porch.spots.filter(Boolean);
+  assert.equal(new Set(placed).size, placed.length);
+  for (const id of placed) { assert.ok(s.owned[id]); assert.ok(['furniture', 'toy'].includes(ITEM_BY_ID[id].category)); }
+  assert.equal(new Set(s.homeList).size, s.homeList.length);
+  assert.ok(s.homeList.length >= 8 && s.homeList.length <= 48);
+  assert.ok(s.homeList.some(id => !s.hidden[id]), 'at least one bird enabled');
+  for (const id of BIRDS.filter(b => b.region === s.homeRegion)) assert.ok(s.homeList.includes(id.id));
+  const feederBirds = s.visitors.filter(v => v.spot === 'feeder');
+  assert.ok(feederBirds.length <= feeder.perches);
+  assert.equal(new Set(s.visitors.map(v => v.spot === 'feeder' ? 'f' + v.perch : v.spot)).size, s.visitors.length);
+  assert.equal(new Set(s.visitors.map(v => v.speciesId)).size, s.visitors.length);
+  for (const v of s.visitors) {
+    assert.ok(s.homeList.includes(v.speciesId));
+    assert.ok(v.leaveAt >= s.lastTick, 'no overdue visitors');
+    if (v.spot !== 'feeder') assert.ok(s.porch.spots[v.spot]);
+  }
+  assert.ok(s.gifts.length <= E.TUNING.giftPileCap);
+  for (const g of s.gifts) assert.ok(g.coins >= 1 && g.trinkets >= 0 && g.feathers >= 0);
+  for (const [id, e] of Object.entries(s.journal)) {
+    assert.ok(BIRD_BY_ID[id]);
+    assert.ok(e.photos.length <= E.TUNING.photosKept && e.photos.length <= e.photoCount);
+    for (let i = 0; i < e.photos.length; i++) { assert.ok(e.photos[i].quality >= 1 && e.photos[i].quality <= 5); if (i) assert.ok(e.photos[i - 1].quality >= e.photos[i].quality); }
+    if (e.visits > 0) assert.ok(e.seenHome && s.homeList.includes(id));
+    if (e.keepsakeAt) assert.ok(e.visits >= 2);
+  }
+  assert.ok(s.channel.subscribers >= 0 && s.channel.unclaimed >= 0);
+  assert.ok(s.grants.offers.length <= E.TUNING.grantSlots && s.grants.active.length <= E.TUNING.grantActiveMax);
+  for (const g of s.grants.active) assert.ok(g.progress >= 0 && g.progress <= g.goal);
+  if (s.trip) { assert.notEqual(s.trip.regionId, s.homeRegion); assert.ok(s.trip.sightings.length + s.trip.plan.length === E.TUNING.tripSightings); }
+  if (s.nextArrivalAt !== null) assert.ok(s.nextArrivalAt >= s.lastTick);
+}
+
+// ───────────── photos & journal ─────────────
+test('takePhoto: quality 1-5, discovery bonus once, shot limit, best photos kept in order', () => {
+  const s = start(3);
+  assert.equal(E.actions.takePhoto(s, { visitorId: 'v999' }, T0).error, 'bird_gone');
+  assert.equal(E.actions.takePhoto(s, {}, T0).error, 'bird_gone');
+  let t = until(s, st => st.visitors.length > 0) + 5000;
+  const v = s.visitors[0];
+  const bird = BIRD_BY_ID[v.speciesId];
+  const coins = s.coins;
+  const odds = E.photoOdds(s, v, t);
+  const r = E.actions.takePhoto(s, { visitorId: v.id }, t);
+  assert.equal(r.ok, true);
+  assert.ok(r.quality >= odds.min && r.quality <= odds.max && r.quality >= 1 && r.quality <= 5);
+  assert.equal(r.first, true); assert.equal(r.isBest, true);
+  assert.deepEqual(Object.keys(r.photo).sort(), ['at', 'auto', 'id', 'itemId', 'pose', 'quality', 'speciesId', 'spot', 'timeOfDay']);
+  assert.equal(r.photo.pose, E.visitorPose(v, t)); assert.equal(r.photo.at, t); assert.equal(r.photo.auto, false);
+  assert.equal(r.photo.itemId, v.itemId);
+  const types = r.events.map(e => e.type);
+  assert.ok(types.includes('photoTaken') && types.includes('discovery'));
+  const bonus = r.events.find(e => e.type === 'discovery').reward;
+  assert.equal(s.coins, coins + bonus.coins);
+  assert.equal(bonus.coins, Math.round(E.TUNING.discoveryCoins * E.TUNING.rarityCoin[bird.rarity - 1]));
+  const st = E.birdStatus(s, bird.id);
+  assert.equal(st.photoCount, 1); assert.equal(st.bestPhoto, r.photo); assert.equal(st.bestQuality, r.quality);
+  if (s.visitors.includes(v) && v.leaveAt > t + 3000) {
+    const r2 = E.actions.takePhoto(s, { visitorId: v.id }, t + 1000);
+    assert.ok(!r2.events.some(e => e.type === 'discovery'), 'discovery pays once');
+    assert.equal(s.coins, coins + bonus.coins);
+  }
+  // shot limit and journal cap, with a calm bird
+  const calm = start(11, 'english_hedgerow');
+  let shots = 0, tt = T0;
+  for (let i = 0; i < 400 && shots < 12; i++) {
+    tt = until(calm, st => st.visitors.some(x => x.speciesId === 'european_robin' && x.photos === 0)) + 3000;
+    const robin = calm.visitors.find(x => x.speciesId === 'european_robin');
+    for (let k = 0; k < 3; k++) if (calm.visitors.includes(robin)) { assert.equal(E.actions.takePhoto(calm, { visitorId: robin.id }, tt + k * 100).ok, true); shots++; }
+    if (calm.visitors.includes(robin)) assert.equal(E.actions.takePhoto(calm, { visitorId: robin.id }, tt + 400).error, 'no_more_shots');
+    if (calm.porch.feeder.amount < 30) E.actions.refillSeed(calm, {}, calm.lastTick);
+  }
+  const e = calm.journal.european_robin;
+  assert.equal(e.photoCount, shots);
+  assert.equal(e.photos.length, 4);
+  assert.equal(e.bestQuality, e.photos[0].quality);
+  invariants(calm);
+});
+
+function averageQuality(gear, speciesId, n = 300) {
+  const s = start(5, BIRD_BY_ID[speciesId].region);
+  for (const g of gear) s.owned[g] = 1;
+  let sum = 0;
+  const v = { id: 'vx', speciesId, spot: 'feeder', perch: 0, itemId: 'tray_feeder', seedId: 'mixed_seed', arrivedAt: T0, leaveAt: T0 + DAY, liked: false, photos: 0, poseSeed: 7 };
+  s.visitors.push(v);
+  for (let i = 0; i < n; i++) { v.photos = 0; v.leaveAt = T0 + DAY; const r = E.actions.takePhoto(s, { visitorId: v.id }, T0 + 2000 + i * 13000); assert.ok(r.ok); sum += r.quality; }
+  return sum / n;
+}
+test('photo quality: better gear helps, shy birds are harder, a zoom lens tames shyness', () => {
+  const phone = averageQuality([], 'european_robin');
+  const compact = averageQuality(['point_shoot'], 'european_robin');
+  const full = averageQuality(['point_shoot', 'zoom_lens', 'tripod'], 'european_robin');
+  assert.ok(phone < compact && compact < full, `${phone} < ${compact} < ${full}`);
+  assert.ok(phone >= 1.5 && phone <= 3.5); assert.ok(full >= 4.2);
+  const shyPhone = averageQuality([], 'bohemian_waxwing');
+  const shyZoom = averageQuality(['zoom_lens'], 'bohemian_waxwing');
+  assert.ok(shyPhone < phone - 0.6, `shy ${shyPhone} vs calm ${phone}`);
+  assert.ok(shyZoom > shyPhone + 1.2);
+  // phone alone can never get 5 stars; full kit can on anything
+  const s = start(1); const b = { speciesId: 'european_robin', spot: 0, arrivedAt: T0, leaveAt: T0 + DAY, photos: 0, poseSeed: 1 };
+  for (let k = 0; k < 50; k++) assert.ok(E.photoOdds(s, b, T0 + 5000 + k * 12000).max <= 4);
+  Object.assign(s.owned, { point_shoot: 1, zoom_lens: 1, tripod: 1 });
+  assert.equal(E.photoOdds(s, { ...b, speciesId: 'resplendent_quetzal' }, T0 + 60000).max, 5);
+});
+
+test('visitorPose: flies in and out, otherwise a stable pose per 12 s slot from the known set', () => {
+  const v = { spot: 'feeder', arrivedAt: T0, leaveAt: T0 + 10 * MIN, poseSeed: 12345 };
+  assert.equal(E.visitorPose(v, T0 + 500), 'fly');
+  assert.equal(E.visitorPose(v, T0 + 10 * MIN - 500), 'fly');
+  const seen = new Set();
+  for (let t = T0 + 2000; t < T0 + 10 * MIN - 2000; t += 1000) {
+    const p = E.visitorPose(v, t);
+    assert.ok(['perch', 'peck', 'sing', 'fluff', 'sleep'].includes(p));
+    assert.equal(p, E.visitorPose(v, Math.floor((t - T0) / 12000) * 12000 + T0 + 11999 > T0 + 10 * MIN - 1500 ? t : Math.max(T0 + 1500, Math.floor((t - T0) / 12000) * 12000 + T0)));
+    seen.add(p);
+  }
+  assert.ok(seen.size >= 3);
+  assert.ok(!seen.has('sleep'), 'nobody sleeps on the feeder');
+});
+
+test('spooking: photographing a very shy bird can flush it; it leaves at once and still leaves a gift', () => {
+  let spooks = 0, shots = 0;
+  for (let seed = 1; seed <= 60; seed++) {
+    const s = start(seed, 'rainforest_lodge');
+    const v = { id: 'vq', speciesId: 'resplendent_quetzal', spot: 'feeder', perch: 1, itemId: 'tray_feeder', seedId: 'mealworms', arrivedAt: T0, leaveAt: T0 + 10 * MIN, liked: false, photos: 0, poseSeed: seed };
+    s.visitors.push(v);
+    const r = E.actions.takePhoto(s, { visitorId: 'vq' }, T0 + 5000);
+    shots++;
+    if (r.spooked) {
+      spooks++;
+      assert.ok(r.events.some(e => e.type === 'birdSpooked'));
+      assert.equal(v.leaveAt, T0 + 6500);
+      const ev = E.advance(s, T0 + 7000);
+      assert.ok(ev.some(e => e.type === 'birdLeft' && e.visitorId === 'vq'));
+      assert.ok(ev.some(e => e.type === 'giftLeft' && e.speciesId === 'resplendent_quetzal'));
+    }
+  }
+  assert.ok(spooks > shots * 0.15 && spooks < shots * 0.55, `${spooks}/${shots}`);
+});
+
+test('trail cam: automatic photos of unphotographed visitors, never better than 3 stars, discovery still paid', () => {
+  const s = start(4);
+  s.owned.trail_cam = 1;
+  const ev = E.advance(s, T0 + 4 * HOUR);
+  const recap = ev.at(-1).recap;
+  assert.ok(recap.autoPhotos.length >= 2, `${recap.autoPhotos.length} auto photos`);
+  let photos = 0;
+  for (const e of Object.values(s.journal)) for (const p of e.photos) { photos++; assert.equal(p.auto, true); assert.ok(p.quality <= 3 && p.quality >= 1); }
+  assert.ok(photos >= 2);
+  assert.ok(s.coins > E.TUNING.start.coins, 'discovery bonuses arrived');
+  const without = start(4);
+  E.advance(without, T0 + 4 * HOUR);
+  assert.equal(without.stats.photos, 0);
+});
+
+test('journal: visits, first seen, completion counters and bird status', () => {
+  const s = start(2);
+  const before = E.journalCompletion(s);
+  assert.deepEqual([before.total, before.listed, before.seenHome, before.homeComplete, before.rosterComplete], [48, 8, 0, false, false]);
+  assert.equal(before.byRegion.eastern_backyard.listed, 8); assert.equal(before.byRegion.outback_station.listed, 0);
+  const t = until(s, st => st.stats.visits >= 4);
+  const c = E.journalCompletion(s);
+  assert.ok(c.seenHome >= 1 && c.seenHome <= 3);
+  let visits = 0;
+  for (const [id, e] of Object.entries(s.journal)) {
+    visits += e.visits;
+    assert.ok(e.firstSeenAt > T0 && e.firstSeenAt <= t && e.lastSeenAt >= e.firstSeenAt);
+    const st = E.birdStatus(s, id);
+    assert.deepEqual([st.onHomeList, st.enabled, st.seenHome, st.visits, st.hasKeepsake], [true, true, true, e.visits, false]);
+  }
+  assert.equal(visits, s.stats.visits);
+  const stranger = E.birdStatus(s, 'galah');
+  assert.deepEqual([stranger.onHomeList, stranger.known, stranger.seenHome, stranger.visits, stranger.bestPhoto], [false, false, false, 0, null]);
+  assert.equal(E.birdStatus(s, 'dodo'), null);
+});
+
+test('keepsakes: every species eventually gives its one keepsake, exactly once, never early', () => {
+  for (const region of REGIONS) {
+    const s = rich(7, region.id);
+    for (const id of ITEMS.filter(i => i.category === 'feeder' && !i.starter)) E.actions.buyItem(s, { itemId: id.id }, T0);
+    let t = T0; const got = {};
+    const plans = [['tray_feeder', 'mixed_seed'], ['tray_feeder', 'mealworms'], ['tube_feeder', 'nyjer'], ['tube_feeder', 'sunflower'], ['suet_cage', 'suet_cake'], ['nectar_feeder', 'nectar'], ['fruit_spike', 'orange_halves']];
+    for (let round = 0; round < 60 && Object.keys(got).length < 8; round++) {
+      for (const [feeder, seed] of plans) {
+        if (s.porch.feeder.itemId !== feeder) E.actions.placeItem(s, { itemId: feeder }, t);
+        E.actions.refillSeed(s, { seedId: seed, autoBuy: true }, t);
+        t += 6 * HOUR;
+        E.advance(s, t);
+        const r = E.actions.collectGifts(s, {}, t);
+        for (const k of r.keepsakes || []) { assert.equal(got[k.speciesId], undefined, 'never twice'); assert.equal(k.keepsakeId, BIRD_BY_ID[k.speciesId].keepsake.id); got[k.speciesId] = true; }
+      }
+    }
+    assert.equal(Object.keys(got).length, 8, `${region.id}: ${Object.keys(got).length}/8 keepsakes`);
+    for (const id of s.homeList) {
+      const e = s.journal[id];
+      assert.ok(e.keepsakeAt, id);
+      assert.ok(e.visits >= 2);
+      assert.ok(e.keepsakeAt - e.firstSeenAt >= E.TUNING.keepsakeMinHours * HOUR, `${id}: not within its first hours`);
+      assert.equal(E.keepsakeOdds(s, id).mood, 'given');
+    }
+    assert.ok((t - T0) / DAY > 3, 'a whole home set takes days, not hours');
+    assert.equal(E.journalCompletion(s).byRegion[region.id].keepsakes, 8);
+    assert.equal(E.journalCompletion(s).homeComplete, true);
+    invariants(s);
+  }
+});
+
+test('gifts: coins always, trinkets often, feathers rarely and more from rare birds; liked items attract', () => {
+  const s = rich(21, 'desert_canyon');
+  for (const id of ['dust_bath', 'welcome_mat', 'mirror_bell']) { E.actions.buyItem(s, { itemId: id }, T0); E.actions.placeItem(s, { itemId: id }, T0); }
+  const plain = rich(21, 'desert_canyon');
+  const by = {}; let t = T0;
+  for (let i = 0; i < 1200; i++) {
+    t += 2 * HOUR;
+    for (const st of [s, plain]) { E.advance(st, t); E.actions.refillSeed(st, { seedId: 'mealworms', autoBuy: true }, t); if (st.away) E.actions.dismissAway(st, {}, t); }
+    for (const g of s.gifts) { const r = BIRD_BY_ID[g.speciesId].rarity; const b = (by[r] ||= { n: 0, coins: 0, trinkets: 0, feathers: 0 }); b.n++; b.coins += g.coins; b.trinkets += g.trinkets > 0; b.feathers += g.feathers; assert.ok(g.coins >= 1); }
+    E.actions.collectGifts(s, {}, t); E.actions.collectGifts(plain, {}, t);
+  }
+  assert.ok(by[2].n > 300 && by[5].n > 50, JSON.stringify(by));
+  assert.ok(by[5].coins / by[5].n > 3 * by[2].coins / by[2].n, 'rare birds pay more');
+  assert.ok(by[2].trinkets / by[2].n > 0.15 && by[2].trinkets / by[2].n < 0.6, 'trinkets often');
+  assert.ok(by[5].feathers / by[5].n > 0.1 && by[5].feathers / by[5].n < 0.35, 'feathers from rare birds');
+  assert.ok(by[2].feathers / by[2].n < 0.04, 'feathers rarely from common birds');
+  // the roadrunner likes all three placed items: it visits clearly more often than on a bare porch
+  assert.ok(s.journal.greater_roadrunner.visits > 1.5 * plain.journal.greater_roadrunner.visits, `${s.journal.greater_roadrunner.visits} vs ${plain.journal.greater_roadrunner.visits}`);
+  const chances = E.visitChances(s).find(r => r.speciesId === 'greater_roadrunner');
+  assert.deepEqual(chances.likedPlaced.sort(), ['dust_bath', 'mirror_bell', 'welcome_mat']);
+});
+
+// ───────────── channel ─────────────
+test('channel: start, subscribers grow with traffic, passive coins accrue to a cap and are claimed', () => {
+  const s = start(6);
+  assert.equal(E.channelInfo(s).canStart, false);
+  assert.equal(E.actions.claimChannel(s, {}, T0).error, 'not_started');
+  assert.equal(E.channelIncomeRate(s), 0);
+  let t = until(s, st => st.stats.visits >= 1);
+  assert.ok(t - T0 < MIN, 'can go live within the first minute');
+  assert.equal(E.channelInfo(s).canStart, true);
+  const r = E.actions.startChannel(s, {}, t);
+  assert.equal(r.ok, true); assert.equal(r.name, 'Porchlight Feeder Cam');
+  assert.equal(E.actions.startChannel(s, {}, t).error, 'already_started');
+  assert.equal(E.actions.claimChannel(s, {}, t).error, 'nothing_to_claim');
+  const subs0 = s.channel.subscribers;
+  assert.ok(subs0 > 0);
+  t += 3 * HOUR; E.advance(s, t);
+  assert.ok(s.channel.subscribers > subs0 + 5);
+  assert.ok(s.channel.footageMs > 10 * MIN);
+  const info = E.channelInfo(s, t);
+  assert.ok(info.ratePerHour > 0 && info.unclaimed >= 1 && info.unclaimed <= info.cap);
+  assert.equal(info.unclaimed, Math.floor(s.channel.unclaimed));
+  const coins = s.coins;
+  const c = E.actions.claimChannel(s, {}, t);
+  assert.equal(c.coins, info.unclaimed); assert.equal(s.coins, coins + c.coins);
+  assert.ok(s.channel.unclaimed < 1);
+  // the cap: a month away pays no more than channelCapHours of income
+  E.advance(s, t + 30 * DAY);
+  const capped = E.channelInfo(s);
+  assert.equal(capped.full, true);
+  assert.ok(capped.unclaimed <= Math.max(10, capped.ratePerHour * E.TUNING.channelCapHours) + 1e-6);
+  assert.ok(E.actions.claimChannel(s, {}, s.lastTick).coins >= 1);
+});
+
+test('channel: milestones pay once each, in order; streaming gear multiplies growth', () => {
+  const plain = start(8), geared = start(8);
+  geared.owned.streaming_kit = 1; geared.owned.parabolic_mic = 1;
+  assert.ok(Math.abs(E.channelInfo(geared).gearMult - 1.9) < 1e-9); assert.equal(E.channelInfo(plain).gearMult, 1);
+  const got = [];
+  for (const s of [plain, geared]) {
+    let t = until(s, st => st.stats.visits >= 1);
+    E.actions.startChannel(s, {}, t);
+    for (let i = 0; i < 40; i++) {
+      t += 5 * MIN;
+      for (let k = 0; k < 48; k++) { t += 5 * MIN; for (const ev of E.advance(s, t)) if (ev.type === 'milestone' && s === plain) got.push(ev); }
+      E.actions.refillSeed(s, {}, t);
+    }
+  }
+  assert.ok(geared.channel.subscribers > 1.6 * plain.channel.subscribers, `${geared.channel.subscribers} vs ${plain.channel.subscribers}`);
+  assert.ok(got.length >= 4);
+  assert.deepEqual(got.map(e => e.subscribers), E.TUNING.milestones.slice(0, got.length).map(m => m.subs));
+  assert.equal(plain.channel.milestone, got.length);
+  const paid = got.reduce((a, e) => a + e.reward.coins, 0);
+  const gifts = E.giftPileTotal(plain).coins;
+  assert.equal(plain.coins, E.TUNING.start.coins + paid, 'milestone coins are paid straight in');
+  assert.ok(gifts > 0);
+  assert.equal(E.channelInfo(plain).nextMilestone.subs, E.TUNING.milestones[got.length].subs);
+});
+
+// ───────────── grants ─────────────
+test('grants: offers rotate over time, accept/abandon/claim and their refusals', () => {
+  const s = start(10);
+  assert.equal(s.grants.offers.length, 2);
+  assert.equal(E.actions.acceptGrant(s, { grantId: 'nope' }, T0).error, 'unknown_grant');
+  assert.equal(E.actions.claimGrant(s, { grantId: 'nope' }, T0).error, 'unknown_grant');
+  assert.equal(E.actions.abandonGrant(s, { grantId: 'nope' }, T0).error, 'unknown_grant');
+  for (const o of s.grants.offers) { const d = E.describeGrant(o); assert.ok(d.title && d.text && d.sponsor); assert.ok(o.reward.coins > 0); assert.equal(o.expiresAt, T0 + DAY); }
+  const [a, b] = s.grants.offers;
+  const acc = E.actions.acceptGrant(s, { grantId: a.id }, T0);
+  assert.equal(acc.ok, true); assert.deepEqual([acc.grant.progress, acc.grant.done, acc.grant.acceptedAt], [0, false, T0]);
+  assert.equal(E.actions.acceptGrant(s, { grantId: a.id }, T0).error, 'unknown_grant');
+  assert.equal(E.actions.claimGrant(s, { grantId: a.id }, T0).error, 'not_complete');
+  assert.equal(E.actions.acceptGrant(s, { grantId: b.id }, T0).ok, true);
+  E.advance(s, T0 + 4 * HOUR + 1);
+  assert.equal(s.grants.offers.length, 1, 'a new offer every tick');
+  assert.equal(E.actions.acceptGrant(s, { grantId: s.grants.offers[0].id }, s.lastTick).error, 'too_many_grants');
+  assert.equal(E.actions.abandonGrant(s, { grantId: b.id }, s.lastTick).ok, true);
+  assert.equal(s.grants.active.length, 1);
+  // offers fill up to the slot count, then old ones expire and are replaced
+  E.advance(s, T0 + 20 * HOUR);
+  assert.equal(s.grants.offers.length, 3);
+  const ids = s.grants.offers.map(o => o.id);
+  E.advance(s, T0 + 3 * DAY);
+  assert.equal(s.grants.offers.length, 3);
+  assert.ok(s.grants.offers.every(o => !ids.includes(o.id)), 'stale offers were replaced');
+  assert.ok(s.grants.offers.every(o => o.expiresAt > s.lastTick));
+  // an accepted grant has 4 days; one that is finished waits for its claim for ever, one that is not frees its slot
+  assert.equal(s.grants.active.length, 1);
+  assert.equal(s.grants.active[0].expiresAt, T0 + E.TUNING.grantActiveTtlMs);
+  const done = s.grants.active[0].done;
+  const ev = E.advance(s, T0 + 4 * DAY + 4 * HOUR + 1);
+  assert.equal(s.grants.active.length, done ? 1 : 0);
+  if (!done) assert.ok(s.away || ev.some(e => e.type === 'grantExpired'));
+});
+
+function withGrant(s, g) {
+  const grant = { id: 'gt' + s.nextId++, reward: { coins: 100, feathers: 1 }, progress: 0, species: [], done: false, acceptedAt: s.lastTick, goal: 1, params: {}, ...g };
+  s.grants.active = [grant];
+  return grant;
+}
+test('grant types: visits, group photos, quality photo and footage all track, complete and pay', () => {
+  // log_visits
+  let s = start(13);
+  let g = withGrant(s, { type: 'log_visits', params: { speciesId: 'mourning_dove' }, goal: 3 });
+  let done = [];
+  for (let t = T0 + 1000; !g.done; t += 1000) { for (const ev of E.advance(s, t)) if (ev.type === 'grantComplete') done.push(ev); if (t > T0 + 6 * HOUR) assert.fail('never completed'); }
+  assert.equal(done.length, 1); assert.equal(done[0].grantId, g.id);
+  assert.equal(s.journal.mourning_dove.visits, 3);
+  assert.deepEqual(E.grantProgress(g), { progress: 3, goal: 3, pct: 1, done: true });
+  const coins = s.coins, feathers = s.feathers;
+  const claim = E.actions.claimGrant(s, { grantId: g.id }, s.lastTick);
+  assert.deepEqual(claim.reward, { coins: 100, trinkets: 0, feathers: 1 });
+  assert.deepEqual([s.coins, s.feathers, s.grants.completed, s.grants.active.length], [coins + 100, feathers + 1, 1, 0]);
+
+  // photo_group: distinct species inside the group only
+  s = start(14);
+  g = withGrant(s, { type: 'photo_group', params: { group: { kind: 'size', value: 's' } }, goal: 2 });
+  const snapped = new Set();
+  for (let i = 0; i < 4000 && !g.done; i++) {
+    const t = s.lastTick + 5000; E.advance(s, t);
+    for (const v of s.visitors.slice()) if (v.photos === 0 && E.visitorPose(v, t) !== 'fly') { E.actions.takePhoto(s, { visitorId: v.id }, t); snapped.add(v.speciesId); }
+    if (s.porch.feeder.amount < 20) E.actions.refillSeed(s, {}, t);
+  }
+  assert.equal(g.done, true);
+  assert.equal(g.species.length, 2); assert.ok(g.species.every(id => BIRD_BY_ID[id].size === 's'));
+  assert.ok(E.describeGrant(g).text.includes('small'));
+
+  // quality_photo: needs the stars and the rarity
+  s = start(15);
+  g = withGrant(s, { type: 'quality_photo', params: { minQuality: 4, minRarity: 2 } });
+  Object.assign(s.owned, { point_shoot: 1, zoom_lens: 1, tripod: 1 });
+  const mk = (speciesId, id) => { const v = { id, speciesId, spot: 'feeder', perch: 0, itemId: 'tray_feeder', seedId: 'sunflower', arrivedAt: T0, leaveAt: T0 + HOUR, liked: false, photos: 0, poseSeed: 3 }; s.visitors.push(v); return v; };
+  mk('black_capped_chickadee', 'va');
+  for (let k = 0; k < 3; k++) E.actions.takePhoto(s, { visitorId: 'va' }, T0 + 5000 + k);
+  assert.equal(g.done, false, 'a common bird does not count');
+  mk('northern_cardinal', 'vb').perch = 1;
+  let res;
+  for (let k = 0; k < 3 && !g.done; k++) res = E.actions.takePhoto(s, { visitorId: 'vb' }, T0 + 6000 + k);
+  assert.equal(g.done, true);
+  assert.ok(res.events.some(e => e.type === 'grantComplete'));
+  assert.ok(res.quality >= 4);
+
+  // footage: only counts while the channel is live with a bird in frame
+  s = start(16);
+  let t = until(s, st => st.stats.visits >= 1);
+  g = withGrant(s, { type: 'footage', params: { hours: 1 }, goal: HOUR });
+  E.advance(s, t + 30 * MIN);
+  assert.equal(g.progress, 0, 'no channel, no footage');
+  E.actions.startChannel(s, {}, s.lastTick);
+  const f0 = s.channel.footageMs;
+  let completeAt = null;
+  for (t = s.lastTick + 1000; !completeAt; t += 1000) { for (const ev of E.advance(s, t)) if (ev.type === 'grantComplete') completeAt = ev.at; if (s.porch.feeder.amount < 20) E.actions.refillSeed(s, {}, t); }
+  assert.equal(s.channel.footageMs - f0 - (s.lastTick - completeAt) * (s.visitors.length ? 1 : 0) <= HOUR, true);
+  assert.equal(g.progress, HOUR); assert.equal(E.grantProgress(g).progress, 1);
+  assert.ok(completeAt - T0 > HOUR);
+});
+
+test('grant offers are always achievable with the current list and gear', () => {
+  for (let seed = 1; seed <= 25; seed++) {
+    const s = start(seed, REGIONS[seed % 6].id);
+    if (seed % 2) { E.advance(s, T0 + 2 * MIN); E.actions.startChannel(s, {}, s.lastTick); }
+    if (seed % 3 === 0) Object.assign(s.owned, { point_shoot: 1, zoom_lens: 1 });
+    for (let d = 1; d <= 12; d++) {
+      E.advance(s, T0 + d * 8 * HOUR);
+      for (const o of s.grants.offers) {
+        const list = s.homeList.map(id => BIRD_BY_ID[id]);
+        const d2 = E.describeGrant(o); assert.ok(d2.text.length > 10);
+        if (o.type === 'log_visits') { assert.ok(s.homeList.includes(o.params.speciesId)); assert.ok(o.goal >= 2 && o.goal <= 8); }
+        if (o.type === 'photo_group') {
+          const g = o.params.group;
+          const pool = list.filter(b => g.kind === 'any' || (g.kind === 'region' && b.region === g.value) || (g.kind === 'size' && b.size === g.value) || (g.kind === 'diet' && b.diet.includes(g.value)));
+          assert.ok(o.goal >= 2 && o.goal <= pool.length, `${JSON.stringify(g)} goal ${o.goal} pool ${pool.length}`);
+        }
+        if (o.type === 'quality_photo') { assert.ok(list.some(b => b.rarity >= o.params.minRarity)); if (!s.owned.point_shoot && !s.owned.zoom_lens) assert.equal(o.params.minQuality, 3); }
+        if (o.type === 'footage') { assert.ok(s.channel.started); assert.equal(o.goal, o.params.hours * HOUR); }
+        assert.ok(o.reward.coins >= 5 && (o.reward.feathers || 0) <= 2);
+      }
+      for (const o of s.grants.offers.slice()) E.actions.acceptGrant(s, { grantId: o.id }, s.lastTick);
+      for (const g of s.grants.active.slice()) E.actions.abandonGrant(s, { grantId: g.id }, s.lastTick);
+    }
+  }
+});
+
+// ───────────── travel ─────────────
+test('startTrip: costs coins, takes time, refuses bad requests', () => {
+  const s = start(1);
+  const fresh = E.createInitialState(T0, 1);
+  assert.equal(E.actions.startTrip(fresh, { regionId: 'pacific_coast' }, T0).error, 'no_home');
+  assert.equal(E.actions.startTrip(s, { regionId: 'moon' }, T0).error, 'unknown_region');
+  assert.equal(E.actions.startTrip(s, { regionId: 'eastern_backyard' }, T0).error, 'home_region');
+  assert.equal(E.actions.finishTrip(s, {}, T0).error, 'no_trip');
+  const opts = E.tripOptions(s);
+  assert.equal(opts.length, 5);
+  for (const o of opts) {
+    assert.equal(o.cost, E.tripCost(s, o.regionId)); assert.equal(o.durationMs, E.tripDuration(s, o.regionId));
+    assert.deepEqual([o.missing.length, o.owned.length, o.total, o.complete, o.affordable, o.available, o.reason], [8, 0, 8, false, false, false, 'cannot_afford']);
+    assert.ok(o.durationMs >= 2 * HOUR && o.durationMs <= 10 * HOUR && o.durationMs % (15 * MIN) === 0);
+  }
+  const poor = E.actions.startTrip(s, { regionId: 'pacific_coast' }, T0);
+  assert.equal(poor.error, 'cannot_afford'); assert.equal(poor.price.coins, E.tripCost(s, 'pacific_coast'));
+  s.coins = 5000;
+  const cost = E.tripCost(s, 'pacific_coast');
+  const r = E.actions.startTrip(s, { regionId: 'pacific_coast' }, T0);
+  assert.equal(r.ok, true); assert.equal(r.cost, cost); assert.equal(s.coins, 5000 - cost);
+  assert.equal(r.endsAt, T0 + E.tripDuration(s, 'pacific_coast'));
+  assert.equal(E.actions.startTrip(s, { regionId: 'desert_canyon' }, T0).error, 'trip_in_progress');
+  assert.ok(E.tripOptions(s).every(o => o.reason === 'trip_in_progress' && !o.available));
+  const early = E.actions.finishTrip(s, {}, T0 + HOUR);
+  assert.equal(early.error, 'trip_not_finished'); assert.equal(early.endsAt, r.endsAt);
+  const st = E.tripStatus(s, T0 + HOUR);
+  assert.deepEqual([st.regionId, st.ready, st.remainingMs], ['pacific_coast', false, r.endsAt - T0 - HOUR]);
+  assert.ok(st.progress > 0 && st.progress < 1);
+  assert.equal(E.tripStatus(start(2)), null);
+});
+
+test('trip costs: farther and richer regions cost more and take longer; later trips to a region cost more', () => {
+  const s = start(1, 'eastern_backyard');
+  const cost = id => E.tripCost(s, id), dur = id => E.tripDuration(s, id);
+  assert.ok(cost('outback_station') > cost('rainforest_lodge') && cost('rainforest_lodge') > cost('pacific_coast'));
+  assert.ok(cost('english_hedgerow') > cost('desert_canyon'));
+  assert.ok(dur('outback_station') > dur('english_hedgerow') && dur('english_hedgerow') > dur('desert_canyon'));
+  const first = cost('pacific_coast');
+  s.homeList.push('house_finch');
+  assert.ok(cost('pacific_coast') > first);
+  for (const home of REGIONS) { const h = start(1, home.id); for (const o of E.tripOptions(h)) assert.ok(o.cost >= 150 && o.cost <= 1000, `${home.id}->${o.regionId} ${o.cost}`); }
+});
+
+test('trips: home keeps running, sightings appear during the trip and are marked seen-away', () => {
+  const s = start(5);
+  s.coins = 5000;
+  E.actions.startTrip(s, { regionId: 'rainforest_lodge' }, T0);
+  const end = s.trip.endsAt;
+  const sightings = [];
+  let ready = 0;
+  for (let t = T0 + MIN; t <= end + MIN; t += MIN) {
+    for (const ev of E.advance(s, t)) {
+      if (ev.type === 'tripSighting') { sightings.push(ev); assert.equal(ev.regionId, 'rainforest_lodge'); assert.equal(ev.isNew, true); assert.ok(ev.at > T0 && ev.at < end); }
+      if (ev.type === 'tripReady') ready++;
+    }
+    if (t < end) assert.equal(E.tripStatus(s, t).sightings.length, sightings.length);
+  }
+  assert.equal(sightings.length, 4); assert.equal(ready, 1);
+  assert.equal(new Set(sightings.map(e => e.speciesId)).size, 4);
+  for (const ev of sightings) {
+    assert.equal(BIRD_BY_ID[ev.speciesId].region, 'rainforest_lodge');
+    const st = E.birdStatus(s, ev.speciesId);
+    assert.deepEqual([st.seenAway, st.seenHome, st.onHomeList, st.known], [true, false, false, true]);
+    assert.equal(st.firstSeenAwayAt, ev.at);
+  }
+  assert.ok(s.stats.visits > 10, 'home was busy meanwhile');
+  assert.equal(E.journalCompletion(s).seenAway, 4);
+  const status = E.tripStatus(s);
+  assert.deepEqual([status.ready, status.remainingMs, status.progress, status.newSightings.length], [true, 0, 1, 4]);
+  const r = E.actions.finishTrip(s, {}, s.lastTick);
+  assert.equal(r.ok, true);
+  assert.ok(sightings.some(e => e.speciesId === r.speciesId), 'the bird brought home was sighted on this trip');
+  assert.equal(s.homeList.length, 9); assert.equal(s.homeList[8], r.speciesId);
+  assert.equal(r.souvenir, null); assert.equal(s.trip, null);
+  assert.deepEqual(s.tripLog.at(-1), { regionId: 'rainforest_lodge', startedAt: T0, finishedAt: s.lastTick, speciesId: r.speciesId, sightings: sightings.map(e => e.speciesId), guide: false });
+  assert.equal(r.events.at(-1).type, 'tripFinished');
+  assert.equal(E.birdStatus(s, r.speciesId).enabled, true);
+});
+
+test('trips never repeat: 8 trips complete a region, 40 trips complete the roster, then souvenirs', () => {
+  for (const seed of [1, 2, 3]) for (const home of [REGIONS[seed % 6].id, REGIONS[(seed + 3) % 6].id]) {
+    const s = start(seed, home);
+    let t = T0, trips = 0;
+    const order = REGIONS.filter(r => r.id !== home);
+    while (E.journalCompletion(s).listed < 48) {
+      const region = order[(trips * 7 + seed) % 5].id;
+      const opt = E.tripOptions(s).find(o => o.regionId === region);
+      if (opt.complete) { trips++; order.push(order.shift()); continue; }
+      s.coins = opt.cost;
+      const before = s.homeList.slice();
+      assert.equal(E.actions.startTrip(s, { regionId: region }, t).ok, true);
+      assert.equal(s.coins, 0);
+      assert.ok(s.trip.plan.some(p => !before.includes(p.speciesId)), 'a missing bird is always among the sightings');
+      t = s.trip.endsAt + (trips % 3) * HOUR;
+      // sometimes the app stayed closed for the whole trip, sometimes it ticked along
+      if (trips % 2) for (let x = s.lastTick + 20 * MIN; x < t; x += 20 * MIN) E.advance(s, x);
+      const r = E.actions.finishTrip(s, {}, t);
+      assert.equal(r.ok, true);
+      assert.ok(r.speciesId, 'always a new bird while the region is incomplete');
+      assert.ok(!before.includes(r.speciesId), 'never a repeat');
+      assert.equal(BIRD_BY_ID[r.speciesId].region, region);
+      assert.ok(r.sightings.includes(r.speciesId));
+      assert.equal(s.homeList.length, before.length + 1);
+      assert.equal(opt.missing.includes(r.speciesId), true);
+      trips++;
+      assert.ok(trips < 400);
+    }
+    assert.equal(s.stats.trips, 40, 'exactly one bird per trip: 40 trips for 40 birds');
+    assert.equal(new Set(s.homeList).size, 48);
+    const done = E.journalCompletion(s);
+    assert.equal(done.rosterComplete, true);
+    assert.ok(E.tripOptions(s).every(o => o.complete && o.missing.length === 0));
+    // a fully collected region gives a souvenir instead
+    const region = order[0].id;
+    s.coins = E.tripCost(s, region);
+    const paid = s.coins;
+    E.actions.startTrip(s, { regionId: region }, t);
+    const r = E.actions.finishTrip(s, {}, s.trip.endsAt);
+    assert.equal(r.speciesId, null);
+    assert.ok(r.souvenir.coins > 0 && r.souvenir.coins < paid, 'souvenirs cannot be farmed for profit');
+    assert.deepEqual([s.coins, s.trinkets >= r.souvenir.trinkets, s.homeList.length], [r.souvenir.coins, true, 48]);
+    invariants(s);
+  }
+});
+
+test('trips: rarer birds are less likely to be the one that comes home first', () => {
+  const firstPick = { 1: 0, 2: 0, 3: 0, 4: 0, 5: 0 };
+  const N = 600;
+  for (let seed = 1; seed <= N; seed++) {
+    const s = start(seed, 'eastern_backyard');
+    s.coins = 5000;
+    E.actions.startTrip(s, { regionId: 'english_hedgerow' }, T0);
+    const r = E.actions.finishTrip(s, {}, s.trip.endsAt);
+    firstPick[BIRD_BY_ID[r.speciesId].rarity]++;
+  }
+  // per bird: three rarity-1 birds, two rarity-2, one each of 3, 4, 5
+  const per = { 1: firstPick[1] / 3, 2: firstPick[2] / 2, 3: firstPick[3], 4: firstPick[4], 5: firstPick[5] };
+  assert.ok(per[1] > per[3] && per[3] > per[5], JSON.stringify(per));
+  assert.ok(per[1] > 2.5 * per[5], JSON.stringify(per));
+  assert.ok(firstPick[5] > 0 && firstPick[4] > 0, 'but every bird can turn up');
+});
+
+test('trip birds visiting home still need the right food', () => {
+  const s = rich(4, 'eastern_backyard');
+  s.homeList.push('keel_billed_toucan', 'galah'); // as if brought home from trips
+  E.advance(s, T0 + 3 * DAY - 1);
+  let t = T0 + 3 * DAY;
+  for (let i = 0; i < 40; i++) { E.actions.refillSeed(s, {}, t); t += 4 * HOUR; E.advance(s, t); }
+  assert.ok(s.journal.galah.visits > 0, 'the galah eats mixed seed');
+  assert.equal(s.journal.keel_billed_toucan, undefined, 'the toucan does not');
+  const row = E.visitChances(s).find(r => r.speciesId === 'keel_billed_toucan');
+  E.actions.refillSeed(s, {}, t);
+  assert.equal(E.visitChances(s).find(r => r.speciesId === 'keel_billed_toucan').reason, 'wrong_food');
+  void row;
+  for (const id of ['fruit_spike']) { E.actions.buyItem(s, { itemId: id }, t); E.actions.placeItem(s, { itemId: id }, t); }
+  for (let i = 0; i < 60 && !s.journal.keel_billed_toucan; i++) { E.actions.refillSeed(s, { seedId: 'orange_halves', autoBuy: true }, t); t += 4 * HOUR; E.advance(s, t); }
+  assert.ok(s.journal.keel_billed_toucan.seenHome);
+});
+
+// ───────────── helpers ─────────────
+test('helpers: canAfford, attractionPreview, visitChances, refillOptions, shopCatalog, feederInfo', () => {
+  const s = start(1);
+  assert.equal(E.canAfford(s, {}), true); assert.equal(E.canAfford(s, undefined), true);
+  assert.equal(E.canAfford(s, { coins: 40 }), true); assert.equal(E.canAfford(s, { coins: 41 }), false);
+  assert.equal(E.canAfford(s, { coins: 1, trinkets: 6 }), true); assert.equal(E.canAfford(s, { coins: 1, feathers: 1 }), false);
+
+  const seed = E.attractionPreview(s, 'suet_cake');
+  assert.deepEqual(seed.listed.sort(), ['black_capped_chickadee', 'blue_jay', 'pileated_woodpecker']);
+  assert.equal(seed.total, BIRDS.filter(b => b.diet.includes('suet_cake')).length);
+  assert.equal(seed.elsewhere, seed.total - 3);
+  assert.deepEqual(seed.newToJournal.sort(), seed.listed);
+  E.actions.setBirdVisible(s, { speciesId: 'blue_jay', enabled: false }, T0);
+  const again = E.attractionPreview(s, 'suet_cake');
+  assert.deepEqual(again.hidden, ['blue_jay']); assert.equal(again.listed.length, 2);
+  assert.deepEqual(E.attractionPreview(s, 'flower_box').listed.sort(), ['american_goldfinch', 'ruby_throated_hummingbird']);
+  assert.ok(E.attractionPreview(s, 'nectar_feeder').listed.includes('ruby_throated_hummingbird'));
+  assert.equal(E.attractionPreview(s, 'nope'), null);
+  for (const it of ITEMS) if (it.category !== 'camera') assert.ok(E.attractionPreview(s, it.id).total > 0, `${it.id} attracts somebody`);
+
+  const chances = E.visitChances(s);
+  assert.equal(chances.length, 8);
+  assert.ok(Math.abs(chances.reduce((a, r) => a + r.share, 0) - 1) < 1e-9);
+  assert.equal(chances.find(r => r.speciesId === 'northern_cardinal').reason, 'wrong_food');
+  assert.equal(chances.find(r => r.speciesId === 'blue_jay').reason, 'hidden');
+  assert.equal(chances.find(r => r.speciesId === 'mourning_dove').reason, null);
+  // nobody is on the porch yet, so "right now" equals the formula: three regulars that eat mixed seed, gently crowded
+  const raw = 3 * E.TUNING.visitsPerHour[0], crowd = 1 / Math.cbrt(1 + (raw / E.TUNING.crowdCap) ** 3);
+  assert.ok(Math.abs(E.trafficRate(s) - raw * crowd) < 1e-9);
+  const dove = chances.find(r => r.speciesId === 'mourning_dove');
+  assert.deepEqual([dove.why, dove.present, dove.coolingUntil], ['food', false, null]);
+  assert.ok(dove.perHour > 0 && dove.perHour < dove.rate && Math.abs(dove.everyMs - HOUR / dove.perHour) < 1);
+
+  const refill = E.refillOptions(s);
+  assert.deepEqual(refill.map(r => r.seedId), ITEM_BY_ID.tray_feeder.accepts);
+  assert.deepEqual([refill[0].loaded, refill[0].need, refill[0].canRefill, refill[0].stock], [true, 0, false, Infinity]);
+  assert.deepEqual([refill[1].loaded, refill[1].need, refill[1].bagsNeeded, refill[1].buyCost, refill[1].canRefill], [false, 120, 2, 48, true]);
+
+  const shop = E.shopCatalog(s);
+  assert.equal(shop.length, ITEMS.length);
+  assert.equal(E.shopCatalog(s, 'toy').length, 8);
+  const tray = shop.find(r => r.id === 'tray_feeder');
+  assert.deepEqual([tray.owned, tray.placed, tray.canBuy], [true, 'feeder', false]);
+  assert.equal(shop.find(r => r.id === 'mixed_seed').loaded, true);
+  assert.deepEqual(shop.find(r => r.id === 'nyjer').feeders, ['tube_feeder']);
+  assert.equal(shop.find(r => r.id === 'sunflower').canBuy, true);
+
+  const f = E.feederInfo(s);
+  assert.deepEqual([f.itemId, f.seedId, f.amount, f.capacity, f.pct, f.empty, f.perches, f.perchesUsed], ['tray_feeder', 'mixed_seed', 120, 120, 1, false, 2, 0]);
+  assert.equal(f.emptyAt, T0 + 60 * HOUR, '120 units at 2 an hour with nobody eating');
+  assert.ok(E.seedAmount(s, T0 + 2 * HOUR) === 116);
+});
+
+// ───────────── fuzz & long-run ─────────────
+test('fuzz: random actions at random times never break an invariant or make a currency negative', () => {
+  const names = Object.keys(E.actions).filter(n => n !== 'chooseHome');
+  for (let seed = 1; seed <= 12; seed++) {
+    let x = seed * 2654435761 >>> 0;
+    const rnd = () => ((x = (Math.imul(x, 1664525) + 1013904223) >>> 0) / 4294967296);
+    const pick = a => a[Math.floor(rnd() * a.length)];
+    const s = start(seed, REGIONS[seed % 6].id);
+    let t = T0;
+    for (let i = 0; i < 2500; i++) {
+      t += pick([1000, 5000, 30000, 2 * MIN, 20 * MIN, 3 * HOUR, 11 * HOUR]);
+      E.advance(s, t);
+      invariants(s);
+      if (rnd() < 0.02) { s.coins += 2000; s.trinkets += 200; s.feathers += 20; } // a windfall, so every branch gets exercised
+      const name = pick(names);
+      const payload = {
+        itemId: pick(ITEMS).id, qty: pick([1, 1, 2, 30, -1]), spot: pick([undefined, 0, 1, 2, 3, 5, 'feeder', 9]), seedId: pick([undefined, ...ITEMS.filter(i => i.category === 'seed').map(i => i.id)]),
+        autoBuy: rnd() < 0.5, giftId: rnd() < 0.3 ? s.gifts[0]?.id : undefined, visitorId: pick(s.visitors)?.id, speciesId: pick(BIRDS).id, enabled: rnd() < 0.5,
+        grantId: pick([...s.grants.offers, ...s.grants.active])?.id, regionId: pick(REGIONS).id, name: 'Cam ' + i,
+      };
+      if (name === 'removeItem' && rnd() < 0.5) delete payload.itemId;
+      const r = E.actions[name](s, payload, t);
+      assert.equal(typeof r.ok, 'boolean');
+      if (!r.ok) assert.equal(typeof r.error, 'string');
+      invariants(s);
+    }
+    const copy = E.migrate(JSON.parse(JSON.stringify(s)));
+    assert.deepEqual(copy, JSON.parse(JSON.stringify(s)), 'fuzzed state survives save/load unchanged');
+    assert.ok(s.stats.visits > 50);
+  }
+});
+
+test('economy: a casual player reaches the pacing targets (simulated 50 days, 4 homes)', () => {
+  const reached = { home: [], trip: [], roster: [] };
+  for (const [i, home] of ['eastern_backyard', 'desert_canyon', 'rainforest_lodge', 'outback_station'].entries()) {
+    let steps = 0;
+    const r = simulate({ profile: 'casual', days: 50, seed: 100 + i, home, check: (s) => { if (steps++ % 7 === 0) invariants(s); } });
+    assert.ok(r.marks.firstBird * 24 * 3600 <= 62, `first bird within 45 s, seen at the next 20 s sim step (${home}: ${r.marks.firstBird * 24 * 3600})`);
+    assert.ok(r.marks.firstPurchase * 24 * 60 <= 3.5, `something bought in the first minutes (${home}: ${r.marks.firstPurchase * 24 * 60})`);
+    assert.ok(r.marks.channelStart * 24 * 60 <= 3, 'channel started in the first session');
+    assert.ok(r.marks.firstTripStart <= 2, `first trip by day 2 (${home}: ${r.marks.firstTripStart})`);
+    assert.ok(r.marks.homeComplete >= 0.25 && r.marks.homeComplete <= 9, `home region seen in days (${home}: ${r.marks.homeComplete})`);
+    assert.ok(r.marks.rosterComplete >= 21 && r.marks.rosterComplete <= 49, `48 birds listed in 3-7 weeks (${home}: ${r.marks.rosterComplete})`);
+    assert.ok(r.marks.allSeenAtHome <= 50, `all 48 seen at home (${home})`);
+    reached.home.push(r.marks.homeComplete); reached.trip.push(r.marks.firstTripStart); reached.roster.push(r.marks.rosterComplete);
+    const bad = r.errors.filter(e => !['cannot_afford', 'no_more_shots', 'bird_gone', 'feeder_full'].includes(e.error));
+    assert.deepEqual(bad, [], 'the scripted player never hits an unexpected refusal');
+    // an idle curve, not a wall: income per day keeps growing
+    assert.ok(r.days[29].earned - r.days[19].earned > r.days[9].earned - r.days[0].earned);
+  }
+  const avg = a => a.reduce((x, y) => x + y, 0) / a.length;
+  assert.ok(avg(reached.home) >= 1.5 && avg(reached.home) <= 5.5, `home complete on average in 3-5 days: ${avg(reached.home)}`);
+  assert.ok(avg(reached.roster) >= 26 && avg(reached.roster) <= 45, `roster on average in 4-7 weeks: ${avg(reached.roster)}`);
+});
+
+test('economy: obsessive players are faster, neglectful players still progress and never get stuck', () => {
+  const fast = simulate({ profile: 'obsessive', days: 40, seed: 7, home: 'pacific_coast', check: (s, now) => { if (now % 13 === 0) invariants(s); } });
+  const slow = simulate({ profile: 'neglectful', days: 40, seed: 7, home: 'pacific_coast' });
+  assert.ok(fast.marks.rosterComplete >= 12 && fast.marks.rosterComplete <= 35, `obsessive roster: ${fast.marks.rosterComplete}`);
+  assert.ok(fast.marks.firstTripStart <= 1.5);
+  assert.ok(slow.marks.firstTripStart <= 8, `neglectful first trip: ${slow.marks.firstTripStart}`);
+  assert.ok(slow.state.stats.trips >= 8 && slow.state.homeList.length < 48);
+  assert.ok(slow.marks.homeComplete <= 30);
+  invariants(slow.state); invariants(fast.state);
+  for (let d = 1; d < slow.days.length; d++) assert.ok(slow.days[d].earned >= slow.days[d - 1].earned);
+});
