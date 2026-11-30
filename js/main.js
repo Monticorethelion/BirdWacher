@@ -1,0 +1,94 @@
+// App shell: HUD, tab navigation, screen mounting. Owned by the foundation.
+import { store } from './store.js';
+import { now, skip } from './clock.js';
+import { h, toast, fmtNum } from './ui.js';
+import { ICONS } from './art/icons.js';
+
+const TABS = [
+  { id: 'porch', label: 'Porch', icon: 'porch' },
+  { id: 'shop', label: 'Shop', icon: 'shop' },
+  { id: 'studio', label: 'Studio', icon: 'studio' },
+  { id: 'journal', label: 'Journal', icon: 'journal' },
+  { id: 'travel', label: 'Travel', icon: 'travel' },
+];
+// Each screen module exports: mount(el, ctx) -> optional cleanup fn; optional badge(state) -> number|string|''.
+const LOADERS = {
+  porch: () => import('./screens/porch.js'),
+  shop: () => import('./screens/shop.js'),
+  studio: () => import('./screens/studio.js'),
+  journal: () => import('./screens/journal.js'),
+  travel: () => import('./screens/travel.js'),
+  onboarding: () => import('./screens/onboarding.js'),
+};
+const modules = {};
+let current = null, cleanup = null;
+const screenEl = document.getElementById('screen');
+const tabsEl = document.getElementById('tabs');
+const hudEl = document.getElementById('hud');
+
+const ctx = { store, now, toast, go, ICONS };
+
+async function loadModule(id) {
+  if (!modules[id]) {
+    try { modules[id] = await LOADERS[id](); }
+    catch (e) { console.warn(`screen "${id}" not available`, e); modules[id] = { mount(el) { el.innerHTML = `<div class="placeholder"><h2>${id}</h2><p class="note">This page of the scrapbook is still blank.</p></div>`; } }; }
+  }
+  return modules[id];
+}
+
+export async function go(id, params) {
+  const mod = await loadModule(id);
+  if (cleanup) { try { cleanup(); } catch (e) { console.error(e); } cleanup = null; }
+  current = id;
+  screenEl.innerHTML = ''; screenEl.scrollTop = 0; screenEl.dataset.screen = id;
+  const chrome = id !== 'onboarding';
+  hudEl.hidden = !chrome; tabsEl.hidden = !chrome;
+  cleanup = mod.mount(screenEl, { ...ctx, params: params || {} }) || null;
+  renderTabs();
+}
+
+function renderTabs() {
+  const s = store.get();
+  tabsEl.innerHTML = '';
+  for (const t of TABS) {
+    let badge = '';
+    try { badge = modules[t.id]?.badge?.(s) || ''; } catch {}
+    const b = h(`<button class="tab" role="tab" data-tab="${t.id}" aria-selected="${current === t.id}">${ICONS[t.icon] || ''}<span>${t.label}</span><span class="badge">${badge}</span></button>`);
+    b.onclick = () => { if (current !== t.id) go(t.id); };
+    tabsEl.appendChild(b);
+  }
+}
+
+let lastHud = '';
+function renderHud() {
+  const s = store.get();
+  const key = `${Math.floor(s.coins)}|${Math.floor(s.trinkets)}|${Math.floor(s.feathers)}`;
+  if (key === lastHud) return;
+  const prev = lastHud.split('|');
+  lastHud = key;
+  const vals = [['coins', s.coins, 'coin'], ['trinkets', s.trinkets, 'trinket'], ['feathers', s.feathers, 'feather']];
+  hudEl.innerHTML = vals.map(([k, v, icon], i) =>
+    `<span class="chip ${prev.length === 3 && prev[i] !== String(Math.floor(v)) ? 'bump' : ''}" data-currency="${k}" title="${k}">${ICONS[icon] || ''}<b>${fmtNum(v)}</b></span>`).join('');
+}
+
+function refreshBadges() {
+  const s = store.get();
+  for (const b of tabsEl.children) {
+    let badge = '';
+    try { badge = modules[b.dataset.tab]?.badge?.(s) || ''; } catch {}
+    const el = b.querySelector('.badge'); if (el.textContent !== String(badge)) el.textContent = badge;
+  }
+}
+
+async function start() {
+  const s = store.init();
+  store.subscribe(() => { renderHud(); refreshBadges(); });
+  renderHud();
+  // Preload tab modules so badges work everywhere.
+  await Promise.all(TABS.map(t => loadModule(t.id)));
+  await go(s.homeRegion ? 'porch' : 'onboarding');
+  // Debug hooks for testing: window.game.skip(ms), window.game.store, window.game.go('shop')
+  window.game = { store, go, now, skip: ms => { skip(ms); store.tick(); return now(); } };
+  if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
+}
+start();

@@ -1,0 +1,10 @@
+{
+  "name": "porchlight-birds",
+  "private": true,
+  "type": "module",
+  "description": "A cozy scrapbook birdwatching idle game (phone-first PWA, no build step).",
+  "scripts": {
+    "start": "python3 -m http.server 8080",
+    "test": "node --test tests/"
+  }
+}

@@ -1,0 +1,12 @@
+{
+  "name": "Porchlight Birds",
+  "short_name": "Porchlight",
+  "description": "A cozy scrapbook of the birds that visit your porch.",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#f4ead5",
+  "theme_color": "#c9a878",
+  "icons": [{ "src": "assets/icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any maskable" }]
+}
