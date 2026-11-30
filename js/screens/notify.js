@@ -6,43 +6,166 @@ import { BIRD_BY_ID, REGIONS } from '../data/birds.js';
 import { birdSVG } from '../art/bird.js';
 import { openSheet, esc, fmtNum, fmtDuration } from '../ui.js';
 import { ICONS } from '../art/icons.js';
-import { starsHTML } from './porch.js';
+import { starsHTML, aBird, porchHooks, flyToHud, showKeepsakeReveal } from './porch.js';
 
+const cap = t => t.charAt(0).toUpperCase() + t.slice(1);
 const birdName = id => (BIRD_BY_ID[id] && BIRD_BY_ID[id].name) || 'a bird';
 const regionName = id => (REGIONS.find(r => r.id === id) || {}).name || 'far away';
 const currentScreen = () => (document.getElementById('screen') || {}).dataset?.screen || '';
 const priceText = (p = {}) => [p.coins && `${fmtNum(p.coins)} coins`, p.trinkets && `${p.trinkets} trinkets`, p.feathers && `${p.feathers} feather${p.feathers > 1 ? 's' : ''}`].filter(Boolean).join(', ');
-const overlayBusy =() => { const o = document.getElementById('overlay'); return !!(o && o.children.length); };
 
 let installed = false;
+let lastRecap = null;
+/** The last away recap shown ({visits, newSpecies, shownAt (performance.now)}), so the porch can bring those birds back into view. */
+export function recentRecap() { return lastRecap; }
+
+// ───────────────────────── the note slot ─────────────────────────
+// ONE small paper note at a time, low on the screen: just above the porch's seed panel (or just above
+// the tab bar on other screens). It never covers the header, the Arrange button or an open sheet:
+// event notes wait while a sheet / recap is open, and a note that is replaced or finished is removed
+// at once (no fading copy is ever left behind).
+const SHOW_MS = 2900, GAP_MS = 500, STALE_MS = 30000;
+const queue = [];
+const lastByKey = new Map();
+let slotEl = null, hideTimer = null, pumpTimer = null, showingUntil = 0, getState = () => null;
+
+function slot() {
+  if (slotEl && slotEl.isConnected) return slotEl;
+  const app = document.getElementById('app') || document.body;
+  slotEl = document.createElement('div');
+  slotEl.className = 'nt-note';
+  slotEl.setAttribute('role', 'status');
+  slotEl.setAttribute('aria-live', 'polite');
+  slotEl.hidden = true;
+  app.appendChild(slotEl);
+  return slotEl;
+}
+/** Where the slot goes now. Returns false when there is no calm place for it. */
+function placeSlot(el, overSheet) {
+  const app = document.getElementById('app');
+  if (!app) return true;
+  const ar = app.getBoundingClientRect();
+  const ov = document.getElementById('overlay');
+  const sheet = ov && ov.firstElementChild;
+  let bottom;
+  if (sheet) {
+    if (!overSheet) return false;
+    // in the dimmed space above the open sheet, never on it
+    const sr = sheet.getBoundingClientRect();
+    const hud = document.getElementById('hud');
+    const topLimit = hud && !hud.hidden ? hud.getBoundingClientRect().bottom : ar.top;
+    if (sr.top - topLimit < 58) return false;
+    bottom = ar.bottom - sr.top + 10;
+  } else {
+    const panel = document.querySelector('.porch-panel');
+    const tabs = document.getElementById('tabs');
+    const anchor = panel && panel.offsetParent ? panel : (tabs && !tabs.hidden ? tabs : null);
+    bottom = anchor ? ar.bottom - anchor.getBoundingClientRect().top + 8 : 16;
+  }
+  el.style.bottom = Math.round(bottom) + 'px';
+  el.classList.toggle('over-sheet', !!sheet);
+  return true;
+}
+function clearNote() {
+  clearTimeout(hideTimer); hideTimer = null;
+  if (!slotEl) return;
+  slotEl.hidden = true;
+  slotEl.className = 'nt-note';
+  slotEl.textContent = '';
+}
+function showNote(text, { overSheet = false, ms = SHOW_MS } = {}) {
+  const el = slot();
+  clearNote();
+  if (!placeSlot(el, overSheet)) return false;
+  el.textContent = text;
+  el.style.setProperty('--tilt', ((text.length % 5) - 2) * 0.6 + 'deg');
+  el.hidden = false;
+  void el.offsetWidth;
+  el.classList.add('in');
+  showingUntil = performance.now() + ms;
+  hideTimer = setTimeout(() => {
+    el.classList.add('out');
+    hideTimer = setTimeout(clearNote, 320);
+  }, ms);
+  return true;
+}
+const overlayOpen = () => { const o = document.getElementById('overlay'); return !!(o && o.children.length); };
+function calm() {
+  if (overlayOpen()) return false;                       // never over a card, sheet or recap
+  const s = getState();
+  if (s && s.away) return false;                         // the recap comes first
+  return true;
+}
+function pump() {
+  clearTimeout(pumpTimer); pumpTimer = null;
+  const t = performance.now();
+  for (let i = queue.length - 1; i >= 0; i--) if (t - queue[i].at > (queue[i].prio >= 3 ? STALE_MS * 3 : STALE_MS)) queue.splice(i, 1);
+  if (!queue.length) return;
+  const wait = showingUntil + GAP_MS - t;
+  if (wait > 0) { pumpTimer = setTimeout(pump, wait + 20); return; }
+  if (!calm()) { pumpTimer = setTimeout(pump, 700); return; }
+  const next = queue.shift();
+  showNote(next.text);
+  if (queue.length) pumpTimer = setTimeout(pump, SHOW_MS + GAP_MS + 20);
+}
+/** Queue a note about something that happened (engine events). De-duplicated, never more than 3 waiting. */
+function say(text, { key = text, prio = 1, cooldown = 20000 } = {}) {
+  const t = performance.now();
+  if (lastByKey.has(key) && t - lastByKey.get(key) < cooldown) return;
+  lastByKey.set(key, t);
+  queue.push({ text, prio, at: t });
+  queue.sort((a, b) => b.prio - a.prio || a.at - b.at);
+  while (queue.length > 3) queue.pop();
+  pump();
+}
+/**
+ * Immediate feedback for something the player just did ("Topped up.", "Not enough coins").
+ * Replaces any note on screen. With a sheet open it sits in the dim space above the sheet, or is
+ * skipped when there is no room (the sheet itself shows the result).
+ */
+export function note(text) {
+  if (!text) return;
+  showNote(text, { overSheet: true, ms: 2400 });
+  if (queue.length) { clearTimeout(pumpTimer); pumpTimer = setTimeout(pump, 2400 + GAP_MS); }
+}
+
+function listNames(names) {
+  if (names.length <= 1) return names.join('');
+  if (names.length === 2) return names.join(' and ');
+  return names.slice(0, -1).join(', ') + ' and ' + names[names.length - 1];
+}
 
 export function install(ctx) {
   if (installed) return;
   installed = true;
   const { store } = ctx;
+  getState = () => store.get();
+  let lastTouch = -Infinity;
+  // a card or sheet opening takes the stage: a note placed for the open screen leaves at once
+  const ov = document.getElementById('overlay');
+  if (ov && 'MutationObserver' in window) new MutationObserver(() => {
+    if (slotEl && !slotEl.hidden && ov.children.length && !slotEl.classList.contains('over-sheet')) clearNote();
+    if (slotEl && !slotEl.hidden && !ov.children.length && slotEl.classList.contains('over-sheet')) clearNote();
+    if (!ov.children.length && queue.length) { clearTimeout(pumpTimer); pumpTimer = setTimeout(pump, 400); }
+  }).observe(ov, { childList: true });
+  document.addEventListener('pointerdown', () => { lastTouch = performance.now(); }, true);
 
-  // ── toast queue: one at a time, 1.5 s apart, same key at most once per 20 s, max 4 waiting ──
-  const queue = [];
-  const lastByKey = new Map();
-  let busyUntil = 0, timer = null;
-  function say(text, { key = text, prio = 1, cooldown = 20000 } = {}) {
-    const t = performance.now();
-    if (lastByKey.has(key) && t - lastByKey.get(key) < cooldown) return;
-    lastByKey.set(key, t);
-    queue.push({ text, prio });
-    queue.sort((a, b) => b.prio - a.prio);
-    while (queue.length > 4) queue.pop();
-    pump();
+  // arrivals close together become one note ("3 new visitors on the porch: ...")
+  const arrivals = { fresh: [], rare: [], timer: null };
+  function flushArrivals() {
+    arrivals.timer = null;
+    const fresh = [...new Set(arrivals.fresh)], rare = [...new Set(arrivals.rare)].filter(id => !fresh.includes(id));
+    arrivals.fresh = []; arrivals.rare = [];
+    if (currentScreen() === 'porch' || currentScreen() === 'onboarding') return;   // the scene itself marks them
+    if (fresh.length === 1) say(`New visitor! ${cap(aBird(fresh[0]))} is on the porch.`, { key: 'new:' + fresh[0], prio: 3 });
+    else if (fresh.length > 1) say(`${fresh.length} new visitors on the porch: ${listNames(fresh.map(birdName))}!`, { key: 'new:' + fresh.join(), prio: 3 });
+    else if (rare.length === 1) say(`${cap(aBird(rare[0]))} is on the porch right now.`, { key: 'rare:' + rare[0], prio: 2, cooldown: 120000 });
+    else if (rare.length > 1) say(`Rare company on the porch: ${listNames(rare.map(birdName))}.`, { key: 'rare:' + rare.join(), prio: 2, cooldown: 120000 });
   }
-  function pump() {
-    if (timer || !queue.length) return;
-    const wait = Math.max(0, busyUntil - performance.now());
-    timer = setTimeout(() => {
-      timer = null;
-      const next = queue.shift();
-      if (next) { ctx.toast(next.text); busyUntil = performance.now() + 1500; }
-      pump();
-    }, wait);
+  function noteArrival(kind, id) {
+    arrivals[kind].push(id);
+    clearTimeout(arrivals.timer);
+    arrivals.timer = setTimeout(flushArrivals, 1600);
   }
 
   // ── away recap ──
@@ -53,13 +176,17 @@ export function install(ctx) {
       const s = store.get();
       if (!s || !s.homeRegion || !s.away) return;
       if (currentScreen() === 'onboarding') return;
-      if (overlayBusy()) { maybeShowRecap(2500); return; }   // wait for the player's open card to close
+      // never in the middle of something: wait for an open card to close, for Arrange mode to end,
+      // and for a moment without taps
+      const busy = overlayOpen() || document.querySelector('.porch.arranging') || performance.now() - lastTouch < 2500;
+      if (busy) { maybeShowRecap(1200); return; }
       showRecap(s.away);
     }, delay);
   }
   function showRecap(away) {
     const recap = JSON.parse(JSON.stringify(away));
     store.dispatch('dismissAway');                 // shown once, whatever happens to the page next
+    lastRecap = { visits: recap.visits || {}, newSpecies: recap.newSpecies || [], shownAt: performance.now() };
     const span = fmtDuration(Math.max(0, recap.to - recap.from)).replace(/ \d+s$/, '');
     const visits = Object.entries(recap.visits || {}).sort((a, b) => b[1] - a[1]);
     const isNew = new Set(recap.newSpecies || []);
@@ -67,9 +194,9 @@ export function install(ctx) {
     const birds = visits.map(([id, n]) => `<div class="nt-bird">${isNew.has(id) ? '<span class="stamp">new</span>' : ''}
         ${birdSVG(id, { size: 60 })}<div class="nt-n">x${n}</div><span class="nt-name">${esc(birdName(id))}</span></div>`).join('');
     const loot = [];
-    if (recap.coins) loot.push(`<span class="chip">${ICONS.coin}<b>${fmtNum(recap.coins)}</b></span>`);
-    if (recap.trinkets) loot.push(`<span class="chip">${ICONS.trinket}<b>${fmtNum(recap.trinkets)}</b></span>`);
-    if (recap.feathers) loot.push(`<span class="chip">${ICONS.feather}<b>${fmtNum(recap.feathers)}</b></span>`);
+    if (recap.coins) loot.push(`<span class="chip" data-cur="coins">${ICONS.coin}<b>${fmtNum(recap.coins)}</b></span>`);
+    if (recap.trinkets) loot.push(`<span class="chip" data-cur="trinkets">${ICONS.trinket}<b>${fmtNum(recap.trinkets)}</b></span>`);
+    if (recap.feathers) loot.push(`<span class="chip" data-cur="feathers">${ICONS.feather}<b>${fmtNum(recap.feathers)}</b></span>`);
     const lines = [];
     if (isNew.size) lines.push(`First visit${isNew.size > 1 ? 's' : ''} ever: ${[...isNew].map(birdName).join(', ')}!`);
     if (kept.size) lines.push(`Something special is waiting on the boards: a keepsake from the ${[...kept].map(birdName).join(' and the ')}.`);
@@ -90,16 +217,43 @@ export function install(ctx) {
         <h2>While you were away</h2>
         <div class="note nt-when">${span} on the porch · ${recap.visitCount || 0} visit${recap.visitCount === 1 ? '' : 's'}</div>
         ${birds ? `<div class="nt-birds">${birds}</div>` : '<p class="note">Nobody came by. It was a quiet one.</p>'}
-        ${loot.length ? `<div class="note">left on the porch for you:</div><div class="nt-loot">${loot.join('')}</div>` : ''}
+        ${loot.length || gifts ? `<div class="nt-gifts paper kraft tilt-r"><div class="note">left on the porch for you${gifts ? ` · ${gifts} gift${gifts === 1 ? '' : 's'}` : ''}</div>
+          <div class="nt-loot">${loot.join('')}</div>
+          ${gifts ? `<button class="btn sun nt-gather" data-act="gather">${ICONS.coin}<span>Gather ${gifts === 1 ? 'it' : 'them all'}</span></button>` : ''}</div>` : ''}
         ${lines.length ? `<ul class="nt-lines">${lines.map(l => `<li>${l}</li>`).join('')}</ul>` : ''}
         <div class="nt-btns">
           ${recap.tripReady && currentScreen() !== 'travel' ? '<button class="btn secondary" data-go="travel">See the trip</button>' : ''}
-          ${gifts && currentScreen() !== 'porch' ? '<button class="btn secondary" data-go="porch">To the porch</button>' : ''}
-          <button class="btn sun" data-act="ok">${gifts ? 'Lovely' : 'Lovely'}</button>
+          ${currentScreen() !== 'porch' ? '<button class="btn secondary" data-go="porch">To the porch</button>' : ''}
+          <button class="btn ${gifts ? 'secondary' : 'sun'}" data-act="ok">${currentScreen() === 'porch' && visits.length ? 'Go and see' : 'Lovely'}</button>
         </div></div>`, { center: true });
     sh.el.classList.add('pb-sheet', 'nt-recap-sheet');
     sh.el.querySelector('[data-act="ok"]').onclick = () => sh.close();
+    const gather = sh.el.querySelector('[data-act="gather"]');
+    if (gather) gather.onclick = () => {
+      gather.disabled = true;
+      const res = porchHooks.collectAll ? porchHooks.collectAll({ quiet: true }) : store.dispatch('collectGifts', {});
+      if (!res || !res.ok) { gather.querySelector('span').textContent = 'Already gathered'; return; }
+      // the coins lift off the recap's own chips and fly up to the pockets
+      const from = cur => (sh.el.querySelector(`.nt-loot [data-cur="${cur}"]`) || gather).getBoundingClientRect();
+      if (res.coins) flyToHud(from('coins'), 'coins', Math.ceil(res.coins / 6));
+      if (res.trinkets) setTimeout(() => flyToHud(from('trinkets'), 'trinkets', res.trinkets), 140);
+      if (res.feathers) setTimeout(() => flyToHud(from('feathers'), 'feathers', res.feathers), 280);
+      sh.el.querySelectorAll('.nt-loot .chip').forEach(c => c.classList.add('gone'));
+      gather.querySelector('span').textContent = `Gathered: ${priceText(res) || 'all of it'}`;
+      gather.classList.add('done');
+      const ks = [...(res.keepsakes || [])];
+      setTimeout(() => {
+        if (sh.el.isConnected) sh.close();
+        const next = () => { const k = ks.shift(); if (k) showKeepsakeReveal(k.speciesId, k.keepsakeId, { onDone: next, go: ctx.go }); };
+        next();
+      }, ks.length ? 1100 : 1500);
+    };
+    const onKey = e => { if (e.key === 'Escape' && sh.el.isConnected) sh.close(); };
+    document.addEventListener('keydown', onKey);
+    const obs = new MutationObserver(() => { if (!sh.el.isConnected) { document.removeEventListener('keydown', onKey); obs.disconnect(); } });
+    obs.observe(document.getElementById('overlay') || document.body, { childList: true });
     sh.el.querySelectorAll('[data-go]').forEach(b => b.onclick = () => { sh.close(); ctx.go(b.dataset.go); });
+    clearNote();                                    // nothing sits over the recap
   }
 
   // ── engine events ──
@@ -108,20 +262,20 @@ export function install(ctx) {
     if (scr === 'onboarding') return;
     switch (ev.type) {
       case 'awayRecap': maybeShowRecap(); break;
-      case 'newSpecies': say(`New visitor! A ${birdName(ev.speciesId)} came to the porch.`, { key: 'new:' + ev.speciesId, prio: 3 }); break;
+      case 'newSpecies': noteArrival('fresh', ev.speciesId); break;
       case 'birdArrived': {
         const b = BIRD_BY_ID[ev.speciesId];
-        if (!ev.first && b && b.rarity >= 3 && scr !== 'porch') say(`A ${b.name} is on the porch right now.`, { key: 'rare:' + ev.speciesId, prio: 2, cooldown: 120000 });
+        if (!ev.first && b && b.rarity >= 3) noteArrival('rare', ev.speciesId);
         break;
       }
-      case 'keepsake': say(`The ${birdName(ev.speciesId)} left something precious on the porch...`, { key: 'ks:' + ev.speciesId, prio: 3 }); break;
-      case 'seedEmpty': say(scr === 'porch' ? 'The feeder is empty. Time for a refill?' : 'The feeder on the porch has run empty.', { key: 'empty', prio: 2, cooldown: 600000 }); break;
+      case 'keepsake': if (scr !== 'porch') say(`The ${birdName(ev.speciesId)} left something precious on the porch...`, { key: 'ks:' + ev.speciesId, prio: 3 }); break;
+      case 'seedEmpty': if (scr !== 'porch') say('The feeder on the porch has run empty.', { key: 'empty', prio: 2, cooldown: 600000 }); break;   // the porch shows it on the feeder
       case 'tripReady': say(`Your trip to ${regionName(ev.regionId)} is over. Who is coming home?`, { key: 'trip', prio: 3, cooldown: 60000 }); break;
-      case 'tripSighting': if (ev.isNew && scr !== 'travel') say(`Trip note: spotted a ${birdName(ev.speciesId)}!`, { key: 'sight:' + ev.speciesId, prio: 1 }); break;
+      case 'tripSighting': if (ev.isNew && scr !== 'travel') say(`Trip note: spotted ${aBird(ev.speciesId)}!`, { key: 'sight:' + ev.speciesId, prio: 1 }); break;
       case 'grantComplete': say(`Grant finished! Claim it in the studio.`, { key: 'grant:' + ev.grantId, prio: 2 }); break;
       case 'milestone': say(`The channel reached ${fmtNum(ev.subscribers)} subscribers!${ev.reward ? ' +' + priceText(ev.reward) : ''}`, { key: 'ms:' + ev.subscribers, prio: 2 }); break;
       case 'giftPileFull': say('The gift pile is full. Collect a few so birds can leave more.', { key: 'full', prio: 2, cooldown: 300000 }); break;
-      case 'autoPhoto': if (ev.first) say(`The trail cam caught your first photo of a ${birdName(ev.speciesId)}.`, { key: 'auto:' + ev.speciesId }); break;
+      case 'autoPhoto': if (ev.first) say(`The trail cam caught your first photo of ${aBird(ev.speciesId)}.`, { key: 'auto:' + ev.speciesId }); break;
       default: break;
     }
   });
