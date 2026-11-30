@@ -35,7 +35,7 @@ Target viewport: 390x844 portrait; must also work at 360x640. Tap targets at lea
 | `js/data/birds.js`, `js/art/bird.js`, `demo/birds.html` | birds | roster + bird illustrations |
 | `js/data/items.js`, `js/engine.js`, `tests/*.test.js`, `docs/ENGINE.md`, `tools/sim.mjs` | engine | rules, economy, simulation |
 | `js/art/items.js`, `js/art/scenery.js`, `demo/items.html` | item-art | item + backdrop illustrations |
-| `js/screens/porch.js`, `styles/porch.css` | porch | main porch scene |
+| `js/screens/porch.js`, `js/screens/notify.js`, `styles/porch.css` | porch | main porch scene; global event toasts / away recap / big moments (notify.js exports `install(ctx)`, called once at startup) |
 | `js/screens/shop.js`, `js/screens/studio.js`, `styles/shop.css` | shop | shop + livestream channel + grants |
 | `js/screens/journal.js`, `styles/journal.css` | journal | catalog, photos, show/hide list, keepsakes |
 | `js/screens/travel.js`, `js/screens/onboarding.js`, `styles/travel.css` | travel | home pick, trips, bring-home reveal |

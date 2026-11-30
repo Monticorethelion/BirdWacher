@@ -86,6 +86,8 @@ async function start() {
   renderHud();
   // Preload tab modules so badges work everywhere.
   await Promise.all(TABS.map(t => loadModule(t.id)));
+  // Optional global notifier (toasts for engine events on any screen, away recap, etc.).
+  try { const n = await import('./screens/notify.js'); n.install?.({ ...ctx }); } catch (e) { console.warn('notify not available', e); }
   await go(s.homeRegion ? 'porch' : 'onboarding');
   // Debug hooks for testing: window.game.skip(ms), window.game.store, window.game.go('shop')
   window.game = { store, go, now, skip: ms => { skip(ms); store.tick(); return now(); } };
