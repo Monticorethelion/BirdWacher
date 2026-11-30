@@ -17,10 +17,9 @@
 //   lamps: [{ x, y, r? }]  extra pools of lamplight on the boards (fractions of the design box).
 //   lights: string lights pinned along the beam face; default on at dusk and night.
 //
-// The view is composed as a calm stage: two or three big regional shapes (a tree, a lighthouse, a
-// butte...) sit on the LEFT and along the horizon, while the right-hand middle, behind the feeder
-// bracket, is open sky over a quiet distant band so the feeder always reads. Below the horizon there
-// are only a couple of broad paper bands.
+// Each region has its own composition (horizon height, landmark, middle-distance motifs, the railing
+// it is seen through and what grows beside the porch). In every one the top left under the beam,
+// where toys hang, and the right-hand middle behind the feeder bracket stay fairly quiet.
 //
 //   PORCH_ANCHORS -> every useful point as fractions of the 390x560 design box:
 //       feederHook {x,y}         where the feeder's hanging ring goes
@@ -55,9 +54,13 @@ const HOOKS = [[40, 52, 0], [112, 52, 0], [184, 52, 0], [76, 124, 1], [148, 124,
 // floor slots: front row (spots 0-2) and a back row (spots 3-5) standing just in front of the rail.
 // The back row's tops stay clear of the hanging zone and the front row's tops stay below the back
 // row's feet, so pieces never cover one another.
-const FLOOR = [[62, 552, 1], [196, 553, 1], [328, 552, 1], [104, 440, 0], [204, 441, 0], [304, 440, 0]];
-const BACK_SCALE = 0.8, FRONT_MAX = 0.31, BACK_MAX = 0.24;
-const SWING = { width: 0.42, seat: 422 }; // the porch swing: seat bottom just above the boards
+// The corner slots sit in from the edges so that a view a little taller than the design box (which
+// crops the sides under "slice") still shows them whole.
+const FLOOR = [[74, 552, 1], [196, 553, 1], [316, 552, 1], [100, 434, 0], [196, 435, 0], [290, 434, 0]];
+const BACK_SCALE = 0.8, FRONT_MAX = 0.28, BACK_MAX = 0.24;
+// the porch swing: seat bottom just above the boards; it hangs at one of three fixed places chosen so
+// it stays clear of the feeder and of the back-row slot beside it
+const SWING = { width: 0.36, seat: 422, x: [86, 86, 150, 86, 150, 250] };
 let UID = 0;
 
 export const TIMES_OF_DAY = ['dawn', 'day', 'dusk', 'night'];
@@ -104,7 +107,7 @@ export function porchPlacement(itemId, spot = 0, { width } = {}) {
   if (feeder) { pt = PORCH_ANCHORS.feederHook; z = 3; }
   else if (itemId === 'porch_swing') {
     // human-sized: hangs low on long chains from its beam hook, seat just above the far boards
-    const hx = clamp(HOOKS[i][0], 92, 262), wpx = w * W;
+    const hx = SWING.x[i], wpx = w * W;
     const ringY = SWING.seat - (96 - (ITEM_ANCHOR.porch_swing?.y ?? 0.03) * 120) / 120 * wpx;
     pt = { x: hx / W, y: ringY / H }; z = 3; chain = { x: hx / W, y: BEAM_Y / H };
   } else if (mount === 'hang') {
@@ -152,18 +155,18 @@ const MOOD = {
 };
 
 const REGION = {
-  eastern_backyard: { hz: 214, sunX: 314, sunY: 92, dawnX: 216, duskX: 214, sky: ['#8fbfe0', '#aed3ea', '#c9e3f0', '#e3f1f2'], skyMix: null, clouds: 2,
-    porch: { paint: '#f6efe0', wood: '#c69a6c', trim: 'scallop' } },
-  pacific_coast: { hz: 206, sky: ['#9fb9c2', '#b7cdd2', '#cddcdc', '#e2eae6'], skyMix: ['#b9c6c6', 0.28], clouds: 2, sunX: 314, sunY: 92, duskX: 214, dawnX: 210,
-    porch: { paint: '#8fa9b0', wood: '#a99a86', trim: 'shingle' } },
-  desert_canyon: { hz: 226, sky: ['#7fb9d9', '#a6d0e2', '#d3e3da', '#f4e3c4'], skyMix: ['#f0b98a', 0.08], clouds: 1, sunX: 314, sunY: 92, duskX: 214, dawnX: 212,
-    porch: { paint: '#d98a5c', wood: '#c9a070', trim: 'viga' } },
-  english_hedgerow: { hz: 208, sky: ['#93bfdd', '#b3d3e6', '#cfe3ec', '#e9f1ea'], skyMix: null, clouds: 3, sunX: 314, sunY: 92, dawnX: 210, duskX: 214,
-    porch: { paint: '#9dbb9a', wood: '#bf9a72', trim: 'thatch' } },
-  rainforest_lodge: { hz: 204, sunX: 314, sunY: 92, dawnX: 210, duskX: 214, sky: ['#8fcfc6', '#b3dfcf', '#d3ecd3', '#eef4d3'], skyMix: ['#bfe3c9', 0.12], clouds: 2,
-    porch: { paint: '#8a5f3f', wood: '#a87850', trim: 'palm' } },
-  outback_station: { hz: 222, sky: ['#6fb3df', '#98cbe6', '#c6e0e6', '#f3e2c6'], skyMix: ['#f2b68a', 0.06], clouds: 1, sunX: 314, sunY: 92, dawnX: 210, duskX: 214,
-    porch: { paint: '#b9a48a', wood: '#b88860', trim: 'tin' } },
+  eastern_backyard: { hz: 204, sunX: 318, sunY: 86, dawnX: 300, duskX: 214, sky: ['#8fbfe0', '#aed3ea', '#c9e3f0', '#e3f1f2'], skyMix: null, clouds: 2,
+    porch: { paint: '#f6efe0', wood: '#c69a6c', trim: 'scallop', rail: 'baluster', rug: ['#c8553d', '#f2c14e', '#5f9ea0', '#f4ead5'] } },
+  pacific_coast: { hz: 238, sky: ['#9fb9c2', '#b7cdd2', '#cddcdc', '#e2eae6'], skyMix: ['#b9c6c6', 0.28], clouds: 2, sunX: 250, sunY: 80, duskX: 200, dawnX: 120,
+    porch: { paint: '#8fa9b0', wood: '#a99a86', trim: 'shingle', rail: 'rope', rug: ['#3f6b78', '#eef2ea', '#c8553d', '#8fb0b8'] } },
+  desert_canyon: { hz: 254, sky: ['#7fb9d9', '#a6d0e2', '#d3e3da', '#f4e3c4'], skyMix: ['#f0b98a', 0.08], clouds: 1, sunX: 318, sunY: 78, duskX: 300, dawnX: 96,
+    porch: { paint: '#d98a5c', wood: '#c9a070', trim: 'viga', rail: 'adobe', rug: ['#b5402f', '#f4e3c4', '#2f6f78', '#e0a526'] } },
+  english_hedgerow: { hz: 176, sky: ['#93bfdd', '#b3d3e6', '#cfe3ec', '#e9f1ea'], skyMix: null, clouds: 3, sunX: 318, sunY: 70, dawnX: 250, duskX: 120,
+    porch: { paint: '#9dbb9a', wood: '#bf9a72', trim: 'thatch', rail: 'lattice', rug: ['#7d5a7a', '#eba59c', '#9dbb9a', '#fbf6ea'] } },
+  rainforest_lodge: { hz: 158, sunX: 300, sunY: 64, dawnX: 196, duskX: 196, sky: ['#8fcfc6', '#b3dfcf', '#d3ecd3', '#eef4d3'], skyMix: ['#bfe3c9', 0.12], clouds: 2,
+    porch: { paint: '#8a5f3f', wood: '#a87850', trim: 'palm', rail: 'bamboo', rug: ['#e9683f', '#2f7453', '#f2c14e', '#f4ead5'] } },
+  outback_station: { hz: 266, sky: ['#6fb3df', '#98cbe6', '#c6e0e6', '#f3e2c6'], skyMix: ['#f2b68a', 0.06], clouds: 1, sunX: 300, sunY: 76, dawnX: 250, duskX: 236,
+    porch: { paint: '#b9a48a', wood: '#b88860', trim: 'tin', rail: 'wire', rug: ['#c5683f', '#e9d6a8', '#6b8a7a', '#3b2f2a'] } },
 };
 
 // ───────────────────────── paper kit ─────────────────────────
@@ -395,179 +398,358 @@ function fireflies(k, n, col = '#f6f39a') {
 }
 
 // ───────────────────────── regions ─────────────────────────
-// Each region: two or three big shapes, on the left and along the horizon; a quiet right-hand middle
-// for the feeder; then a couple of broad, plain bands down to the porch.
+// Every region has its own composition: its own horizon height, where and how big its landmark is,
+// and a middle distance full of small cut-paper motifs. Two zones stay calm in every one: the top
+// left under the beam (where toys hang) and the right-hand middle behind the feeder bracket.
 const SCENE = {};
 
+function rock(k, x, y, w, h, col) {
+  k.cut([[x - w / 2, y, 1], [x - w * 0.44, y - h * 0.55], [x - w * 0.14, y - h], [x + w * 0.26, y - h * 0.88], [x + w / 2, y - h * 0.32], [x + w / 2, y, 1]], col, { jit: 0.7, so: 0.18 });
+  k.line([[x - w * 0.12, y - h * 0.86], [x + w * 0.02, y - h * 0.3]], mix(col, '#3b2f2a', 0.3), 0.8, { o: 0.5 });
+}
+// a pointed leaf with a mid-rib (P maps along / across the leaf)
+function leafCut(k, x, y, len, ang, col, vein, wid = 0.3, opt = {}) {
+  const r = ang * Math.PI / 180, c = Math.cos(r), s = Math.sin(r), w = len * wid;
+  const P = (t, u) => [x + c * len * t - s * w * u, y + s * len * t + c * w * u];
+  k.cut([[...P(0, 0), 1], P(0.2, 0.8), P(0.55, 1), P(0.85, 0.6), [...P(1, 0), 1], P(0.85, -0.6), P(0.55, -1), P(0.2, -0.8)], col, { jit: 0.8, ...opt });
+  if (vein) {
+    k.line([P(0.03, 0), P(0.95, 0)], vein, Math.max(0.8, len / 90));
+    if (len > 40) for (const t of [0.3, 0.55, 0.75]) { k.line([P(t, 0), P(t + 0.12, 0.7 * Math.sin(Math.PI * t))], vein, 0.8); k.line([P(t, 0), P(t + 0.12, -0.7 * Math.sin(Math.PI * t))], vein, 0.8); }
+  }
+}
+// a fern / palm frond: a rib with a zigzag of leaflets, drooping
+function frond(k, x, y, len, ang, col, droop = 0.25) {
+  const r = ang * Math.PI / 180, pts = [], L = [], Rr = [], n = 9;
+  for (let i = 0; i <= n; i++) {
+    const t = i / n, a = r + droop * t * t * (Math.cos(r) >= 0 ? 1 : -1);
+    const px = x + Math.cos(r) * len * t + Math.cos(a) * 0, py = y + Math.sin(r) * len * t + droop * len * t * t;
+    pts.push([px, py]);
+    const lw = len * 0.2 * Math.sin(Math.PI * Math.min(1, t * 1.1 + 0.05));
+    const nx = -Math.sin(a), ny = Math.cos(a);
+    L.push([px + nx * lw + Math.cos(a) * lw * 0.5, py + ny * lw + Math.sin(a) * lw * 0.5, 1]); L.push([px, py, 1]);
+    Rr.unshift([px - nx * lw + Math.cos(a) * lw * 0.5, py - ny * lw + Math.sin(a) * lw * 0.5, 1]); Rr.unshift([px, py, 1]);
+  }
+  k.cut([...L, ...Rr], col, { smooth: false, jit: 0.4, so: 0.14 });
+  k.line(pts, mix(col, '#1f1820', 0.25), 1, { smooth: true, o: 0.7 });
+}
+// a rounded tree: trunk + three or four lumpy paper crowns
+function roundTree(k, x, base, h, r, trunk, cols) {
+  k.cut([[x - r * 0.12, base, 1], [x - r * 0.08, base - h * 0.5], [x + r * 0.08, base - h * 0.5], [x + r * 0.14, base, 1]], trunk, { jit: 0.5 });
+  const cy = base - h + r * 0.8;
+  k.blob(x - r * 0.42, cy + r * 0.2, r * 0.7, r * 0.6, cols[0], { lump: 0.12 });
+  k.blob(x + r * 0.4, cy + r * 0.25, r * 0.66, r * 0.56, cols[1 % cols.length], { lump: 0.12 });
+  k.blob(x, cy - r * 0.15, r * 0.74, r * 0.62, cols[2 % cols.length], { lump: 0.12 });
+}
+function hydrangea(k, x, y, r, col) {
+  k.blob(x, y, r, r * 0.86, col, { lump: 0.16, n: 9 });
+  for (let i = 0; i < 6; i++) { const a = i * 1.05 + k.rnd(); k.dot(x + Math.cos(a) * r * 0.5, y + Math.sin(a) * r * 0.45, r * 0.13, mix(col, '#fffaf0', 0.45)); }
+}
+function stalkFlower(k, x, base, h, col, centre = '#f2c14e', lean = 0) {
+  k.line([[x, base], [x + lean * 0.5, base - h * 0.5], [x + lean, base - h]], '#4f7a4a', 2, { smooth: true });
+  leafCut(k, x, base - h * 0.2, 14, -150, '#5f8f55', null, 0.32, { sh: false });
+  leafCut(k, x, base - h * 0.32, 13, -30, '#6b9c5c', null, 0.32, { sh: false });
+  for (let i = 0; i < 4; i++) {
+    const t = 0.5 + i * 0.16, fx = x + lean * t, fy = base - h * t, rr = 5.6 - i * 0.8;
+    k.blob(fx, fy, rr, rr * 0.92, col, { n: 7, so: 0.16, lump: 0.08 });
+    k.dot(fx, fy, rr * 0.3, centre);
+  }
+}
+function tuftTall(k, x, y, s, col) {
+  for (const a of [-34, -16, -4, 10, 26, 40]) k.line([[x, y], [x + Math.sin(a * Math.PI / 180) * 10 * s, y - 9 * s], [x + Math.sin(a * Math.PI / 180) * 22 * s, y - Math.cos(a * Math.PI / 180) * 20 * s]], col, 1.3, { smooth: true });
+}
+
+// ── eastern woodland garden: a vegetable garden and clothesline in the middle, barn and silo far off,
+//    a white steeple in the trees, a picket fence and hydrangeas by the porch
 SCENE.eastern_backyard = (k, R) => {
   const hz = R.hz;
-  k.torn((x) => hz - 18 + bumps(x, 70, 8) + Math.sin(x / 90) * 4, '#a9c9a4', { jag: 1.1 });
-  k.torn((x) => hz + 2 + Math.sin(x / 120 + 2) * 5, '#93bd7a', { jag: 1.2 });
-  // a little red barn far off on the left
-  const bx = 124;
-  k.rect(bx, hz - 30, 44, 34, '#c8553d', { jit: 0.5 });
-  k.poly([[bx - 6, hz - 28], [bx + 22, hz - 48], [bx + 50, hz - 28]], '#5b4a44', { jit: 0.5 });
-  k.rect(bx + 16, hz - 16, 12, 20, '#f4ead5', { sh: false, jit: 0.3 });
-  k.line([[bx + 16, hz - 16], [bx + 28, hz + 4]], '#c8553d', 1.2); k.line([[bx + 28, hz - 16], [bx + 16, hz + 4]], '#c8553d', 1.2);
-  // picket fence: one clean run across the lawn, low enough to sit under the feeder
-  k.torn((x) => hz + 40 + Math.sin(x / 140 + 1) * 4, '#8ab86e', { jag: 1.2 });
-  for (let x = 4; x < W + 10; x += 16) k.poly([[x, hz + 58], [x + 5, hz + 51], [x + 10, hz + 58], [x + 10, hz + 88], [x, hz + 88]], '#f6efe0', { sh: x % 32 < 16, jit: 0.4, so: 0.1 });
-  k.rect(-4, hz + 64, W + 8, 4.5, '#e9dfc8', { sh: false, jit: 0.4 }); k.rect(-4, hz + 78, W + 8, 4.5, '#e9dfc8', { sh: false, jit: 0.4 });
-  // the big maple on the left
-  k.cut([[44, hz + 100, 1], [54, hz + 20], [46, hz - 40], [70, hz - 40], [68, hz + 20], [78, hz + 100, 1]], '#7a5a44');
-  k.line([[64, hz - 14], [94, hz - 36]], '#7a5a44', 6, { sh: true });
-  k.blob(30, hz - 88, 64, 52, '#5f8f55', { lump: 0.12 });
-  k.blob(98, hz - 104, 54, 44, '#76a565', { lump: 0.12 });
-  const leafy = k.pat('dots', '#6b9c5c', '#86b273', 10);
-  k.blob(54, hz - 134, 52, 38, leafy, { lump: 0.12 });
-  for (const [x, y] of [[20, hz - 62], [80, hz - 124], [118, hz - 92], [46, hz - 104]]) k.blob(x, y, 5, 4, '#d9703f', { sh: false, n: 6 });
-  // calm lawn down to the porch
-  k.torn((x) => hz + 96 + Math.sin(x / 130 + 3) * 6, '#80ad64', { jag: 1.2 });
-  for (const [x, y, c] of [[30, hz + 92, '#fbf6ea'], [118, hz + 94, '#f2c14e'], [220, hz + 92, '#eba59c'], [300, hz + 94, '#fbf6ea'], [362, hz + 92, '#f2c14e']]) { tuft(k, x, y + 2, 0.8, '#5f8f55'); k.dot(x, y - 6, 2.4, c); }
-  fireflies(k, 5);
+  // far tree line and the steeple
+  k.torn((x) => hz - 22 + bumps(x, 26, 9, 3) + Math.sin(x / 70) * 5, '#9cbf9a', { jag: 1.1 });
+  const sx = 196;
+  k.rect(sx - 5, hz - 44, 10, 28, '#f6efe0', { jit: 0.3 }); k.poly([[sx - 7, hz - 44], [sx, hz - 66], [sx + 7, hz - 44]], '#e9dfc8', { jit: 0.3 });
+  k.torn((x) => hz - 8 + bumps(x, 34, 8, 11) + Math.sin(x / 90 + 1) * 3, '#84ad80', { jag: 1.1 });
+  k.torn((x) => hz + 4 + Math.sin(x / 120 + 2) * 6, '#a2c77f', { jag: 1.2 });
+  // barn and silo, a size you can see
+  const bx = 92, by = hz + 26;
+  k.rect(bx - 12, by - 58, 16, 58, '#c9c5b8', { jit: 0.4 }); k.blob(bx - 4, by - 58, 8, 5, '#a5a091', { n: 8 });
+  for (let i = 1; i < 5; i++) k.line([[bx - 12, by - 58 + i * 12], [bx + 4, by - 58 + i * 12]], '#a5a091', 0.8);
+  k.rect(bx + 2, by - 38, 62, 38, '#c8553d', { jit: 0.5 });
+  k.poly([[bx - 3, by - 36], [bx + 12, by - 56], [bx + 54, by - 56], [bx + 69, by - 36]], '#5b4a44', { jit: 0.5 });
+  k.rect(bx + 22, by - 24, 22, 24, '#f4ead5', { sh: false, jit: 0.3 });
+  k.line([[bx + 22, by - 24], [bx + 44, by]], '#c8553d', 1.6); k.line([[bx + 44, by - 24], [bx + 22, by]], '#c8553d', 1.6);
+  k.rect(bx + 28, by - 34, 10, 7, '#f4ead5', { sh: false, jit: 0.2 });
+  for (const x of [bx + 8, bx + 50]) for (let i = 0; i < 4; i++) k.line([[x + i * 3, by - 34], [x + i * 3, by - 2]], '#a23f2c', 0.6, { o: 0.5 });
+  // mown lawn
+  const mown = k.pat('stripes', '#93bd7a', '#8ab86e', 26, 70);
+  k.torn((x) => hz + 30 + Math.sin(x / 130 + 1) * 4, mown, { jag: 1.2, raw: true });
+  // apple tree on the left, low, with the clothesline running from it
+  roundTree(k, 34, hz + 104, 98, 38, '#7a5a44', ['#5f8f55', '#76a565', k.pat('dots', '#6b9c5c', '#86b273', 10)]);
+  for (const [x, y] of [[14, hz + 30], [44, hz + 22], [58, hz + 40], [26, hz + 46], [36, hz + 8]]) k.blob(x, y, 4, 4, '#c8402f', { sh: false, n: 6 });
+  k.rect(160, hz + 40, 4, 66, '#8a6a4a', { jit: 0.3 });
+  const line = [[40, hz + 46], [100, hz + 56], [162, hz + 44]];
+  k.line(line, '#f6efe0', 1, { smooth: true, raw: true, o: 0.9 });
+  const wash = [['#eba59c', 14, 16], [k.pat('gingham', '#5f9ea0', '#f4ead5', 6), 18, 20], ['#f2c14e', 10, 13], ['#f4ead5', 16, 22]];
+  wash.forEach(([c, w, h], i) => { const x = 58 + i * 24, y = hz + 50 + Math.sin((x - 40) / 122 * Math.PI) * 6 - (x > 100 ? (x - 100) * 0.16 : 0); k.cut([[x, y, 1], [x + w, y, 1], [x + w + 1, y + h, 1], [x + w * 0.5, y + h - 3], [x - 1, y + h, 1]], c, { smooth: false, jit: 0.6, so: 0.16 }); k.dot(x + 2, y, 1.4, '#a9865a'); k.dot(x + w - 2, y, 1.4, '#a9865a'); });
+  // the vegetable garden: three raised beds, a bean teepee, sunflowers
+  for (const [x, y, w] of [[176, hz + 78, 92], [282, hz + 72, 88], [210, hz + 106, 120]]) {
+    k.poly([[x, y], [x + w, y - 2], [x + w + 4, y + 12], [x - 4, y + 14]], '#8a6040', { jit: 0.6, so: 0.2 });
+    k.poly([[x + 2, y + 1], [x + w - 2, y - 1], [x + w, y + 5], [x, y + 6]], '#5b4433', { sh: false, jit: 0.4 });
+    for (let i = 0; i < Math.floor(w / 16); i++) { const cx = x + 10 + i * 16, cy = y - 2; k.blob(cx, cy, 6.4, 4.6, i % 2 ? '#7fb06a' : '#a7cf8a', { n: 8, so: 0.14 }); k.line([[cx - 3, cy], [cx + 3, cy - 1]], '#5f8f55', 0.8); }
+  }
+  for (const [x, y] of [[300, hz + 34], [316, hz + 30], [332, hz + 35]]) k.line([[x, y + 34], [x + 2, y]], '#7a5a44', 1.6);
+  k.line([[300, hz + 68], [316, hz + 22], [332, hz + 68]], '#7a5a44', 1.4);
+  for (let i = 0; i < 7; i++) k.blob(302 + i * 5, hz + 62 - i * 6 + (i % 2) * 3, 3.6, 2.8, '#6b9c5c', { n: 6, sh: false });
+  for (const [x, h] of [[372, 64], [384, 56]]) { k.line([[x, hz + 92], [x - 2, hz + 92 - h]], '#5f8f55', 2); k.blob(x - 2, hz + 92 - h, 8, 8, '#f2c14e', { n: 10 }); k.dot(x - 2, hz + 92 - h, 3.4, '#6b4a33'); }
+  // picket fence just above the rail
+  k.torn((x) => hz + 112 + Math.sin(x / 140 + 1) * 3, '#80ad64', { jag: 1.2 });
+  for (let x = 4; x < W + 10; x += 15) k.poly([[x, hz + 118], [x + 4.5, hz + 111], [x + 9, hz + 118], [x + 9, hz + 150], [x, hz + 150]], '#f6efe0', { sh: x % 30 < 15, jit: 0.4, so: 0.12 });
+  k.rect(-4, hz + 122, W + 8, 4, '#e9dfc8', { sh: false, jit: 0.4 }); k.rect(-4, hz + 136, W + 8, 4, '#e9dfc8', { sh: false, jit: 0.4 });
+  k.torn((x) => hz + 150 + Math.sin(x / 100 + 3) * 3, '#76a35c', { jag: 1.2 });
+  fireflies(k, 6);
 };
 
+// ── misty pacific: a lighthouse on a rocky point mid-left, a big fir headland on the right, sea
+//    stacks, then a driftwood beach with dune grass and an upturned dory
 SCENE.pacific_coast = (k, R) => {
   const hz = R.hz;
-  // far headland with a lighthouse
-  k.cut([[-10, hz - 40, 1], [40, hz - 48], [96, hz - 34], [150, hz - 8], [176, hz + 4, 1], [-10, hz + 4, 1]], '#8fa9a6', { sh: false });
-  k.poly([[104, hz - 60], [113, hz - 60], [115, hz - 28], [102, hz - 28]], '#f6f1e3', { jit: 0.3 });
-  k.rect(103, hz - 50, 11, 5, '#c8553d', { sh: false, jit: 0.2 });
-  k.poly([[101, hz - 67], [116, hz - 67], [113, hz - 59], [104, hz - 59]], '#c8553d', { jit: 0.3, sh: false });
-  if (k.lit) k.glow(108, hz - 63, 22, k.m.glow, 0.85);
-  // sea: two plain bands and a few wave slivers
+  // far ridges in the mist
+  k.torn((x) => hz - 46 + Math.sin(x / 60) * 10 + Math.sin(x / 23 + 1) * 3, '#b4c6c6', { jag: 1.4, so: 0.06 });
+  k.torn((x) => hz - 24 + Math.sin(x / 45 + 2) * 7, '#9ab3b1', { jag: 1.3, so: 0.08 });
+  // the sea
   k.torn((x) => hz + Math.sin(x / 50) * 0.8, '#6f9fa8', { jag: 0.7, rimW: 1.2 });
-  k.cut([[150, hz + 22, 1], [156, hz - 14], [166, hz - 44], [178, hz - 40], [184, hz - 8], [192, hz + 22, 1]], '#4a5a5c', { jit: 1 });
-  k.blob(170, hz - 42, 7, 3.4, '#6f8f5b', { sh: false, n: 6 });
-  k.torn((x) => hz + 30 + Math.sin(x / 40) * 2, '#5f8f9c', { jag: 1.1 });
-  for (const [x, y, w] of [[210, hz + 14, 40], [300, hz + 10, 34], [250, hz + 42, 50]]) k.cut([[x, y, 1], [x + w * 0.5, y - 2.4], [x + w, y, 1], [x + w * 0.5, y + 1.2]], '#eef4ef', { sh: false, o: 0.8, jit: 0.5 });
-  // soft mist over the water
-  k.torn((x) => hz - 14 + Math.sin(x / 80) * 5, '#f2f4ee', { o: 0.35, rim: false, jag: 2, bottom: hz + 6 });
-  // mossy bluff and the dune grass below
-  k.torn((x) => hz + 62 + Math.sin(x / 120 + 2) * 6, '#7c9f86', { jag: 1.4 });
-  // framing firs on the left
-  fir(k, 70, hz + 92, 186, 42, '#4f7566');
-  fir(k, 22, hz + 110, 246, 56, '#35594c', 6);
-  k.torn((x) => hz + 108 + Math.sin(x / 90 + 4) * 5, '#6b9079', { jag: 1.3 });
-  for (const [x, y] of [[140, hz + 104], [250, hz + 100], [340, hz + 104]]) { tuft(k, x, y, 0.9, '#4f7566'); k.dot(x - 3, y - 9, 2.4, '#eba59c'); k.dot(x + 4, y - 10, 2.2, '#eba59c'); }
-  if (k.tod !== 'night') for (const [x, y, s] of [[200, 92, 1], [226, 104, 0.7]]) k.line([[x - 8 * s, y - 2 * s], [x - 3 * s, y - 5 * s], [x, y], [x + 3 * s, y - 5 * s], [x + 8 * s, y - 2 * s]], '#4a5a5c', 1.3, { smooth: true });
+  // sea stacks
+  k.cut([[40, hz + 16, 1], [46, hz - 14], [56, hz - 36], [70, hz - 32], [74, hz - 6], [80, hz + 16, 1]], '#4a5a5c', { jit: 1 });
+  k.blob(62, hz - 34, 8, 3.4, '#6f8f5b', { sh: false, n: 6 });
+  k.cut([[86, hz + 16, 1], [90, hz - 4], [98, hz - 14], [104, hz - 2], [108, hz + 16, 1]], '#566a6c', { jit: 0.8 });
+  // the lighthouse on its rocky point
+  k.cut([[118, hz + 26, 1], [136, hz + 2], [160, hz - 8], [196, hz - 4], [222, hz + 12], [232, hz + 26, 1]], '#6f7f78', { jit: 1 });
+  k.cut([[130, hz + 8], [160, hz - 6], [196, hz - 2], [210, hz + 8]], '#7c9f86', { jit: 0.8, sh: false });
+  const lx = 176, ly = hz - 6;
+  k.poly([[lx - 9, ly], [lx - 6, ly - 58], [lx + 6, ly - 58], [lx + 9, ly]], '#f6f1e3', { jit: 0.3 });
+  for (const y of [ly - 16, ly - 38]) k.poly([[lx - 8.4, y], [lx + 8.4, y], [lx + 7.6, y - 8], [lx - 7.6, y - 8]], '#c8553d', { sh: false, jit: 0.2 });
+  k.rect(lx - 6, ly - 68, 12, 10, k.lit ? '#ffe39a' : '#dce8e6', { jit: 0.3, raw: k.lit });
+  k.poly([[lx - 9, ly - 68], [lx, ly - 78], [lx + 9, ly - 68]], '#c8553d', { jit: 0.3 });
+  k.rect(lx + 9, ly - 14, 22, 14, '#f6f1e3', { jit: 0.3 }); k.poly([[lx + 7, ly - 14], [lx + 20, ly - 22], [lx + 33, ly - 14]], '#c8553d', { jit: 0.3 });
+  if (k.lit) { k.glow(lx, ly - 63, 34, k.m.glow, 0.9); k.raw(`<path d="M${lx} ${ly - 63}L${lx - 120} ${ly - 82}L${lx - 120} ${ly - 50}Z" fill="#fff3c4" opacity=".16"/>`); }
+  // swell lines
+  for (const [x, y, w] of [[240, hz + 10, 44], [300, hz + 16, 36], [20, hz + 26, 40], [200, hz + 34, 60], [320, hz + 40, 40]]) k.cut([[x, y, 1], [x + w * 0.5, y - 2.4], [x + w, y, 1], [x + w * 0.5, y + 1.2]], '#eef4ef', { sh: false, o: 0.8, jit: 0.5 });
+  k.torn((x) => hz - 12 + Math.sin(x / 80) * 5, '#f2f4ee', { o: 0.3, rim: false, jag: 2, bottom: hz + 6 });
+  // fir headland on the right edge, behind the corner post
+  k.cut([[260, hz + 40, 1], [300, hz + 8], [350, hz - 6], [W + 10, hz - 10, 1], [W + 10, hz + 40, 1]], '#56705f', { jit: 1 });
+  fir(k, 372, hz + 14, 190, 40, '#35594c', 6);
+  fir(k, 336, hz + 12, 120, 28, '#4f7566', 5);
+  // the beach: wet sand, dry sand, driftwood and dune grass
+  k.torn((x) => hz + 42 + Math.sin(x / 60) * 3, '#cdbf9f', { jag: 1.1 });
+  k.torn((x) => hz + 56 + Math.sin(x / 90 + 2) * 5, '#e3d6b4', { jag: 1.3 });
+  // upturned dory
+  k.cut([[212, hz + 88, 1], [218, hz + 72], [250, hz + 66], [286, hz + 70], [296, hz + 88, 1]], '#c8553d', { jit: 0.6 });
+  k.line([[216, hz + 80], [292, hz + 79]], '#f4ead5', 3); k.line([[226, hz + 70], [228, hz + 87]], '#a23f2c', 0.8, { o: 0.6 });
+  // driftwood logs, bleached
+  const log = (x1, y1, x2, y2, w) => { k.line([[x1, y1], [x2, y2]], '#cfc3ae', w, { sh: true }); k.line([[x1 + 4, y1 - w * 0.15], [x2 - 6, y2 - w * 0.15]], '#a5a091', 0.8, { o: 0.7 }); k.blob(x2, y2, w * 0.3, w * 0.42, '#b8ab94', { n: 7, sh: false }); k.line([[x1 + (x2 - x1) * 0.6, y1 + (y2 - y1) * 0.6], [x1 + (x2 - x1) * 0.6 + 10, y1 + (y2 - y1) * 0.6 - 9]], '#cfc3ae', w * 0.35); };
+  log(20, hz + 84, 120, hz + 78, 9); log(60, hz + 96, 168, hz + 102, 11);
+  rock(k, 196, hz + 104, 24, 14, '#7f8a84'); rock(k, 330, hz + 100, 30, 16, '#6f7a74');
+  // dune grass and sea-pink
+  for (const [x, y, s] of [[10, hz + 108, 1.1], [130, hz + 74, 0.8], [178, hz + 98, 0.9], [306, hz + 102, 1], [366, hz + 104, 1.2], [250, hz + 100, 0.8]]) tuftTall(k, x, y, s, '#9a9a5a');
+  for (const [x, y] of [[150, hz + 106], [276, hz + 96], [108, hz + 104]]) { k.dot(x, y - 3, 2.6, '#eba59c'); k.dot(x + 4, y - 1, 2.2, '#f3c3c6'); }
+  k.torn((x) => hz + 106 + Math.sin(x / 90 + 4) * 4, '#d8c9a4', { jag: 1.3 });
+  if (k.tod !== 'night') for (const [x, y, s] of [[96, 118, 1], [124, 132, 0.7], [222, 100, 0.8]]) k.line([[x - 8 * s, y - 2 * s], [x - 3 * s, y - 5 * s], [x, y], [x + 3 * s, y - 5 * s], [x + 8 * s, y - 2 * s]], '#4a5a5c', 1.3, { smooth: true });
 };
 
+// ── red-rock desert: a big sky, a long flat mesa, a striped cliff on the left edge, a dry wash
+//    winding up to the porch past cholla, barrel cactus, ocotillo and one tall saguaro
 SCENE.desert_canyon = (k, R) => {
   const hz = R.hz;
-  // a pale distant mesa line
-  const step = (x) => (x < 70 ? -24 : x < 150 ? -40 : x < 215 ? -18 : x < 300 ? -30 : -22);
-  k.torn((x) => hz - 6 + step(x) + Math.sin(x / 20) * 1.2, '#e3b89f', { jag: 1.4 });
-  // the big striped butte on the left
-  const strata = k.pat('stripes', '#c8603f', '#d4744e', 22, 90);
-  k.cut([[-10, hz + 14, 1], [6, hz - 44, 1], [22, hz - 60, 1], [28, hz - 112, 1], [96, hz - 118, 1], [104, hz - 100, 1], [140, hz - 96, 1], [146, hz - 54, 1], [174, hz - 40, 1], [190, hz + 14, 1]], strata, { smooth: false, jit: 1.2 });
-  k.cut([[28, hz - 112, 1], [96, hz - 118, 1], [104, hz - 100, 1], [100, hz - 60, 1], [72, hz - 42, 1], [50, hz - 62, 1], [34, hz - 60, 1]], '#b5502f', { smooth: false, jit: 1, sh: false, o: 0.45 });
+  // distant buttes
+  const step = (x) => (x < 40 ? -14 : x < 96 ? -30 : x < 112 ? -18 : x < 300 ? -48 : x < 330 ? -26 : -16);
+  k.torn((x) => hz + step(x) + Math.sin(x / 20) * 1.2, '#e8bfa6', { jag: 1.2 });
+  const strata = k.pat('stripes', '#d0805c', '#da9068', 12, 90);
+  k.cut([[100, hz + 4, 1], [118, hz - 30, 1], [134, hz - 36, 1], [138, hz - 54, 1], [276, hz - 58, 1], [282, hz - 40, 1], [300, hz - 34, 1], [318, hz + 4, 1]], strata, { smooth: false, jit: 1 });
+  k.cut([[138, hz - 54, 1], [276, hz - 58, 1], [274, hz - 50, 1], [140, hz - 47, 1]], '#c06a48', { smooth: false, sh: false, o: 0.6 });
+  // the striped cliff on the left edge
+  const cliff = k.pat('stripes', '#c25a3a', '#cf6c48', 16, 90);
+  k.cut([[-10, hz + 30, 1], [-10, hz - 66, 1], [20, hz - 70, 1], [26, hz - 56, 1], [48, hz - 52, 1], [54, hz - 24, 1], [70, hz - 14, 1], [80, hz + 30, 1]], cliff, { smooth: false, jit: 1.2 });
+  k.cut([[-10, hz - 66, 1], [20, hz - 70, 1], [26, hz - 56, 1], [12, hz - 20, 1], [-10, hz - 10, 1]], '#a9472c', { smooth: false, sh: false, o: 0.5 });
   // desert floor
-  k.torn((x) => hz + 6 + Math.sin(x / 100) * 4, '#e6b987', { jag: 1.3 });
-  saguaro(k, 318, hz + 20, 0.24);
-  k.torn((x) => hz + 54 + Math.sin(x / 140 + 2) * 5, '#dfa973', { jag: 1.3 });
-  // one tall saguaro in the left foreground
-  saguaro(k, 84, hz + 116, 0.9, '#6b9a68');
-  // a prickly pear in fruit
-  for (const [x, y, rx, ry] of [[312, hz + 96, 12, 15], [328, hz + 80, 9, 12], [296, hz + 82, 8, 11]]) { k.blob(x, y, rx, ry, '#6fa070', { lump: 0.06, n: 9, so: 0.18 }); k.dot(x - 3, y - 2, 0.8, '#fbf6ea'); k.dot(x + 3, y + 3, 0.8, '#fbf6ea'); }
-  for (const [x, y] of [[324, hz + 67], [333, hz + 70], [292, hz + 70]]) k.blob(x, y, 3.2, 3.8, '#d6477a', { n: 6, sh: false });
-  k.torn((x) => hz + 108 + Math.sin(x / 120 + 4) * 6, '#d69b66', { jag: 1.3 });
+  k.torn((x) => hz + 6 + Math.sin(x / 100) * 3, '#e6b987', { jag: 1.3 });
+  saguaro(k, 92, hz + 18, 0.22); saguaro(k, 346, hz + 14, 0.18);
+  // the dry wash: a pale sandy ribbon winding up from the porch to the mesa
+  k.cut([[196, hz + 10, 1], [210, hz + 10], [226, hz + 30], [218, hz + 52], [250, hz + 78], [280, hz + 100, 1], [196, hz + 100, 1], [196, hz + 80], [178, hz + 52], [194, hz + 30]], '#f3dcb6', { sh: false, jit: 1 });
+  for (const [x, y, w, h, c] of [[170, hz + 40, 20, 12, '#b5704a'], [236, hz + 60, 16, 9, '#c88a5a'], [290, hz + 86, 30, 16, '#a9603e'], [36, hz + 74, 26, 14, '#b5704a'], [150, hz + 82, 14, 8, '#c88a5a']]) rock(k, x, y, w, h, c);
+  // tall saguaro (centre-left, a real size), cholla, barrel cactus, ocotillo
+  saguaro(k, 150, hz + 76, 0.78, '#5f9163');
+  const cholla = (x, y, s) => {
+    const st = [[[x, y], [x, y - 22 * s]], [[x, y - 14 * s], [x - 9 * s, y - 24 * s]], [[x, y - 18 * s], [x + 10 * s, y - 30 * s]], [[x - 9 * s, y - 24 * s], [x - 12 * s, y - 32 * s]]];
+    for (const p of st) k.line(p, '#9ab07a', 5.4 * s, { sh: true });
+    for (const p of st) k.line(p, '#f1ead0', 5.4 * s, { o: 0.45, dash: '1 2' });
+  };
+  cholla(56, hz + 92, 1.1); cholla(332, hz + 62, 0.9); cholla(262, hz + 32, 0.6);
+  for (const [x, y, r] of [[96, hz + 96, 9], [114, hz + 98, 6], [358, hz + 92, 8]]) {
+    k.blob(x, y - r, r, r * 1.1, '#6f9a68', { n: 10, lump: 0.04 });
+    for (let i = -2; i <= 2; i++) k.line([[x + i * r * 0.35, y - r * 2], [x + i * r * 0.42, y]], '#4f7a4a', 0.7);
+    k.blob(x, y - r * 2.05, r * 0.5, r * 0.3, '#f2c14e', { n: 7, sh: false });
+  }
+  const oco = (x, y) => { for (const [dx, h] of [[-12, 66], [-6, 80], [0, 86], [7, 74], [13, 60]]) { k.line([[x, y], [x + dx * 0.5, y - h * 0.5], [x + dx, y - h]], '#6e5a44', 1.6, { smooth: true }); k.line([[x + dx * 0.95, y - h * 0.92], [x + dx, y - h]], '#d6402f', 3.4); } };
+  oco(380, hz + 74);
+  k.torn((x) => hz + 100 + Math.sin(x / 120 + 4) * 4, '#d69b66', { jag: 1.3 });
+  for (const [x, y] of [[20, hz + 104], [190, hz + 106], [300, hz + 104]]) tuft(k, x, y, 0.9, '#b8963f');
 };
 
+// ── english hedgerow: a high horizon of patchwork fields stitched with hedges, a church tower,
+//    sheep in the near field, a dry-stone wall with a five-bar gate, a lane and a thatched cottage
 SCENE.english_hedgerow = (k, R) => {
   const hz = R.hz;
-  k.torn((x) => hz - 30 + Math.sin(x / 80 + 1) * 9, '#b7d3aa', { jag: 1.1 });
-  // patchwork hill: three soft fields
-  const hill = (x) => hz - 4 - Math.sin((x + 40) / 420 * Math.PI) * 24;
-  k.torn(hill, '#9cc47a', { jag: 1.1 });
-  const p1 = k.pat('stripes', '#e3cf7a', '#dac46c', 7, 68), p2 = k.pat('stripes', '#a9cf88', '#9cc47a', 8, -30);
-  k.poly([[150, hill(150) + 5], [236, hill(236) + 4], [246, hz + 34], [138, hz + 34]], p1, { sh: false, jit: 1 });
-  k.poly([[244, hill(244) + 4], [W + 10, hill(W) + 6], [W + 10, hz + 34], [256, hz + 34]], p2, { sh: false, jit: 1 });
-  for (const pts of [[[240, hill(240) + 2], [250, hz + 34]], [[146, hill(146) + 3], [136, hz + 34]]]) k.line(pts, '#4f7a4a', 3.2, { dash: '5 2.5' });
-  // the thatched cottage on the left
-  const cx = 40, cy = hz - 30;
-  k.rect(cx + 44, cy - 34, 11, 26, '#b9735a', { jit: 0.4 });
-  if (k.tod !== 'night') { k.blob(cx + 54, cy - 46, 7, 5, '#fbf6ea', { o: 0.8, sh: false, n: 7 }); k.blob(cx + 64, cy - 58, 9, 6, '#fbf6ea', { o: 0.65, sh: false, n: 7 }); }
-  k.rect(cx, cy, 76, 50, '#f6efe0', { jit: 0.5 });
-  windowGlow(k, cx + 8, cy + 24, 13, 13); windowGlow(k, cx + 54, cy + 24, 13, 13);
-  k.cut([[cx + 32, cy + 50, 1], [cx + 32, cy + 30], [cx + 39, cy + 25], [cx + 46, cy + 30], [cx + 46, cy + 50, 1]], '#5f9ea0', { sh: false, jit: 0.3 });
-  k.cut([[cx - 9, cy + 8, 1], [cx - 2, cy - 14], [cx + 20, cy - 30], [cx + 58, cy - 30], [cx + 80, cy - 14], [cx + 86, cy + 8, 1], [cx + 60, cy + 4], [cx + 38, cy + 10], [cx + 16, cy + 4]], '#c39a62', { jit: 0.6 });
-  for (let i = 0; i < 7; i++) k.line([[cx + 4 + i * 11, cy - 12 + Math.abs(3 - i) * 2], [cx + 2 + i * 11.5, cy + 2]], '#a17a45', 0.9, { o: 0.6 });
-  // the hedgerow, with dog-roses
-  k.torn((x) => hz + 40 + bumps(x, 30, 7, 5) + Math.sin(x / 70) * 3, '#4f7a4a', { jag: 1.3 });
-  for (let i = 0; i < 14; i++) { const x = 10 + i * 27 + k.rnd() * 10; k.dot(x, hz + 44 + k.rnd() * 14, 2, i % 3 ? '#f3c3c6' : '#fbf6ea'); }
-  // meadow down to the porch
-  k.torn((x) => hz + 70 + Math.sin(x / 120 + 2) * 5, '#9cc47a', { jag: 1.2 });
-  for (let i = 0; i < 8; i++) { const x = 20 + i * 46 + k.rnd() * 14, y = hz + 84 + k.rnd() * 26; k.dot(x, y, 2.1, ['#fbf6ea', '#f2c14e', '#c9a0d0'][i % 3]); }
-  k.torn((x) => hz + 116 + Math.sin(x / 100 + 5) * 5, '#8ab86c', { jag: 1.2 });
+  k.torn((x) => hz - 18 + Math.sin(x / 80 + 1) * 8, '#b7d3aa', { jag: 1.1 });
+  // church tower in the far trees
+  k.rect(150, hz - 46, 14, 34, '#c9c5b8', { jit: 0.4 }); for (let i = 0; i < 3; i++) k.rect(150 + i * 5, hz - 50, 3, 4, '#c9c5b8', { sh: false, jit: 0.2 });
+  for (let i = 0; i < 9; i++) k.blob(110 + i * 12, hz - 14 - (i % 3) * 3, 9, 8, i % 2 ? '#7fa874' : '#6f9a68', { sh: false, n: 8 });
+  // patchwork fields: rows of fields, each with its own paper, hedges between them
+  const rows = [hz - 8, hz + 18, hz + 48, hz + 84];
+  const papers = [
+    [k.pat('stripes', '#a9cf88', '#9cc47a', 7, -20), '#e3cf7a', k.pat('stripes', '#bcd99a', '#b0d08c', 6, 30), '#9cc47a', k.pat('stripes', '#e3cf7a', '#dac46c', 6, 70)],
+    ['#8fbf6e', k.pat('stripes', '#e8d58a', '#ddc777', 7, 10), '#a9cf88', k.pat('gingham', '#9cc47a', '#b5d696', 8), '#c8d98a'],
+    [k.pat('stripes', '#9cc47a', '#8fbf6e', 9, -40), '#b5d696', '#e3cf7a', k.pat('stripes', '#a2c77f', '#94bd72', 8, 50)],
+  ];
+  for (let r = 0; r < 3; r++) {
+    const y0 = rows[r], y1 = rows[r + 1], cols = papers[r], n = cols.length;
+    let x0 = -10;
+    for (let i = 0; i < n; i++) {
+      const x1 = i === n - 1 ? W + 10 : x0 + (W + 20) / n + k.J(18);
+      const s0 = (r + 1) * 6, s1 = (r + 1) * 12;
+      k.poly([[x0 + (x0 - 195) * 0.02, y0], [x1 + (x1 - 195) * 0.02, y0], [x1 + (x1 - 195) * 0.12 + s0, y1], [x0 + (x0 - 195) * 0.12 + s0, y1]], cols[i], { sh: false, jit: 1 });
+      if (i < n - 1) k.line([[x1 + (x1 - 195) * 0.02, y0], [x1 + (x1 - 195) * 0.12 + s0, y1]], '#4f7a4a', 2.4 + r, { dash: '4 2' });
+      x0 = x1; void s1;
+    }
+    k.torn((x) => y1 + bumps(x, 14 + r * 6, 2.5 + r * 1.5, r * 9), '#4f7a4a', { jag: 1, bottom: y1 + 3 + r * 2, so: 0.12 });
+    for (let i = 0; i < 4 + r; i++) { const x = 20 + k.rnd() * 350; k.blob(x, y1 - 4 - r * 2, 5 + r * 3, 5 + r * 3, '#5f8f55', { n: 8, so: 0.12 }); }
+  }
+  // the cottage, sat in the middle field
+  const cx = 186, cy = hz + 40;
+  k.rect(cx + 34, cy - 24, 8, 18, '#b9735a', { jit: 0.4 });
+  k.rect(cx, cy, 56, 34, '#f6efe0', { jit: 0.5 });
+  windowGlow(k, cx + 6, cy + 14, 10, 10); windowGlow(k, cx + 40, cy + 14, 10, 10);
+  k.cut([[cx + 23, cy + 34, 1], [cx + 23, cy + 20], [cx + 28, cy + 16], [cx + 33, cy + 20], [cx + 33, cy + 34, 1]], '#5f9ea0', { sh: false, jit: 0.3 });
+  k.cut([[cx - 7, cy + 6, 1], [cx - 2, cy - 10], [cx + 14, cy - 22], [cx + 42, cy - 22], [cx + 58, cy - 10], [cx + 63, cy + 6, 1], [cx + 44, cy + 3], [cx + 28, cy + 8], [cx + 12, cy + 3]], '#c39a62', { jit: 0.5 });
+  for (let i = 0; i < 6; i++) k.line([[cx + 3 + i * 10, cy - 8], [cx + 2 + i * 10.5, cy + 2]], '#a17a45', 0.8, { o: 0.6 });
+  if (k.tod !== 'night') k.blob(cx + 42, cy - 34, 6, 4, '#fbf6ea', { o: 0.75, sh: false, n: 7 });
+  // sheep in the near field
+  for (const [x, y] of [[36, hz + 74], [64, hz + 70], [92, hz + 78], [130, hz + 72]]) { k.blob(x, y, 9, 6, '#fbf6ea', { n: 9, lump: 0.16, so: 0.18 }); k.blob(x + 8, y - 2, 3.4, 3.8, '#3b2f2a', { n: 6, sh: false }); k.line([[x - 4, y + 5], [x - 4, y + 9]], '#3b2f2a', 1.2); k.line([[x + 4, y + 5], [x + 4, y + 9]], '#3b2f2a', 1.2); }
+  // dry-stone wall with a five-bar gate
+  const wy = hz + 112;
+  k.torn((x) => wy + 2 + Math.sin(x / 100) * 2, '#9cc47a', { jag: 1.2 });
+  for (let row = 0; row < 3; row++) for (let x = -6 + row * 7; x < W + 8; x += 15) {
+    if (x > 262 && x < 324) continue;
+    k.blob(x, wy - 6 - row * 8, 8, 4.6, ['#b9b4a6', '#a5a091', '#c9c5b8'][(x + row) % 3 | 0], { n: 7, lump: 0.12, so: 0.16 });
+  }
+  k.rect(260, wy - 34, 6, 36, '#7a5a44', { jit: 0.3 }); k.rect(322, wy - 34, 6, 36, '#7a5a44', { jit: 0.3 });
+  for (let i = 0; i < 5; i++) k.rect(266, wy - 30 + i * 6.4, 56, 2.8, '#d9c49a', { jit: 0.3, so: 0.2 });
+  k.line([[266, wy - 2], [322, wy - 30]], '#d9c49a', 2.8);
+  // meadow and wildflowers up to the porch
+  k.torn((x) => wy + 20 + Math.sin(x / 120 + 2) * 4, '#8ab86c', { jag: 1.2 });
+  k.cut([[268, wy + 2, 1], [320, wy + 2, 1], [346, wy + 40], [384, H + 8, 1], [236, H + 8, 1], [282, wy + 40]], '#d9c49a', { sh: false, jit: 1 });
+  k.line([[294, wy + 6], [300, wy + 40], [312, H]], '#8ab86c', 3, { smooth: true, o: 0.7 });
+  for (let i = 0; i < 12; i++) { const x = 10 + i * 32 + k.rnd() * 12, y = wy + 28 + k.rnd() * 16; k.dot(x, y, 2.4, ['#d6402f', '#fbf6ea', '#c9a0d0', '#f2c14e'][i % 4]); }
 };
 
+// ── rainforest lodge: a gorge full of layered canopy, a tall waterfall into a pool with lily pads,
+//    tree ferns, hanging vines with bromeliads, heliconia and broad leaves either side of the porch
 SCENE.rainforest_lodge = (k, R) => {
   const hz = R.hz;
-  k.torn((x) => hz - 56 + Math.sin(x / 70) * 14 + Math.sin(x / 23) * 3, '#a9d2c2', { jag: 1.3 });
-  k.torn((x) => hz - 26 + Math.sin(x / 52 + 2) * 10 + (x > 126 && x < 176 ? -8 : 0), '#7fb8a0', { jag: 1.3 });
-  // waterfall in the notch
-  k.poly([[146, hz - 36], [158, hz - 36], [162, hz + 14], [144, hz + 14]], '#f2f7f0', { sh: false, jit: 1 });
-  k.line([[150, hz - 30], [151, hz + 8]], '#bfe0dc', 1.2, { dash: '6 4' }); k.line([[155, hz - 32], [157, hz + 8]], '#bfe0dc', 1.2, { dash: '4 5' });
-  k.torn((x) => hz - 8 + Math.sin(x / 70 + 1) * 5, '#f2f6e8', { o: 0.32, rim: false, jag: 2, bottom: hz + 12 });
-  // the canopy, with one palm
-  k.torn((x) => hz + 10 + bumps(x, 40, 11, 8) + Math.sin(x / 80) * 4, '#4a9a6c', { jag: 1.3 });
-  {
-    const x = 86, y = hz - 6, s = 1;
-    k.line([[x, y + 34 * s], [x + 3 * s, y]], '#6e5a44', 3 * s, { sh: true });
-    for (const a of [-160, -125, -90, -55, -20, 15, 195]) { const r = a * Math.PI / 180, l = 26 * s; k.cut([[x + 3 * s, y, 1], [x + 3 * s + Math.cos(r - 0.25) * l * 0.6, y + Math.sin(r - 0.25) * l * 0.6], [x + 3 * s + Math.cos(r) * l, y + Math.sin(r) * l + 5 * s, 1], [x + 3 * s + Math.cos(r + 0.25) * l * 0.6, y + Math.sin(r + 0.25) * l * 0.6]], '#2f7453', { sh: false, jit: 0.5 }); }
+  // misty far ridges
+  k.torn((x) => hz - 34 + Math.sin(x / 50) * 16 + Math.sin(x / 19) * 3, '#a9d2c2', { jag: 1.3 });
+  k.torn((x) => hz - 8 + Math.sin(x / 40 + 2) * 9, '#8cc0a8', { jag: 1.3 });
+  // gorge walls and the waterfall between them
+  k.cut([[-10, hz + 140, 1], [-10, hz - 4], [40, hz + 6], [96, hz + 2], [150, hz + 16], [170, hz + 30], [168, hz + 140, 1]], '#5c8f6e', { jit: 1.2 });
+  k.cut([[W + 10, hz + 140, 1], [W + 10, hz - 10], [330, hz - 2], [270, hz + 8], [226, hz + 14], [206, hz + 30], [208, hz + 140, 1]], '#507f63', { jit: 1.2 });
+  k.poly([[170, hz + 26], [206, hz + 26], [212, hz + 112], [164, hz + 112]], '#eef6f1', { jit: 1, so: 0.1 });
+  for (const [x, d] of [[176, '8 5'], [184, '5 6'], [192, '9 4'], [200, '6 5']]) k.line([[x, hz + 30], [x + (x - 188) * 0.12, hz + 108]], '#bfe0dc', 1.4, { dash: d });
+  k.torn((x) => hz + 60 + Math.sin(x / 70 + 1) * 5, '#f2f6e8', { o: 0.28, rim: false, jag: 2, bottom: hz + 120 });
+  // canopy crowns on the gorge walls (kept below the hanging toys)
+  for (const [x, y, r, c] of [[20, hz + 40, 34, '#3f8f62'], [76, hz + 36, 30, '#4fa06a'], [126, hz + 52, 26, '#2f7453'], [252, hz + 48, 28, '#4fa06a'], [306, hz + 40, 32, '#3f8f62'], [368, hz + 38, 30, '#2f7453']]) {
+    k.blob(x, y, r, r * 0.7, c, { lump: 0.14, n: 11 }); k.blob(x + r * 0.3, y - r * 0.3, r * 0.6, r * 0.4, mix(c, '#d3ecd3', 0.25), { lump: 0.14, n: 9, sh: false });
   }
-  // the clearing in front of the lodge
-  k.torn((x) => hz + 62 + Math.sin(x / 110) * 6, '#5fa877', { jag: 1.2 });
-  // big leaves framing the top-left corner
-  const leafBig = (x, y, len, ang, col, vein) => {
-    const r = ang * Math.PI / 180, c = Math.cos(r), s = Math.sin(r), w = len * 0.3;
-    const P = (t, u) => [x + c * len * t - s * w * u, y + s * len * t + c * w * u];
-    k.cut([[...P(0, 0), 1], P(0.2, 0.8), P(0.55, 1), P(0.85, 0.6), [...P(1, 0), 1], P(0.85, -0.6), P(0.55, -1), P(0.2, -0.8)], col, { jit: 1 });
-    k.line([P(0.03, 0), P(0.95, 0)], vein, 1.4);
-    for (const t of [0.3, 0.55, 0.75]) { k.line([P(t, 0), P(t + 0.12, 0.7 * Math.sin(Math.PI * t))], vein, 0.9); k.line([P(t, 0), P(t + 0.12, -0.7 * Math.sin(Math.PI * t))], vein, 0.9); }
+  // tree ferns
+  const treeFern = (x, base, h, s) => {
+    k.line([[x, base], [x + 2, base - h]], '#6e5a44', 4 * s, { sh: true });
+    for (const a of [-170, -140, -110, -70, -40, -10]) frond(k, x + 2, base - h, 40 * s, a, a < -90 ? '#3f8f62' : '#4fa06a', 0.35);
   };
-  leafBig(-14, 150, 120, -18, '#2f7453', '#4a9a6c');
-  leafBig(-10, 96, 104, 14, '#4fa06a', '#2f7453');
-  leafBig(-8, 60, 92, 40, '#3f8f62', '#2f7453');
-  // heliconia and a bromeliad low on the left, a fern on the right
-  {
-    const x = 40, b = hz + 116;
-    k.line([[x, b], [x - 2, b - 64]], '#2f7453', 2.4);
-    for (let i = 0; i < 5; i++) { const y = b - 62 + i * 10, s = i % 2 ? 1 : -1; k.cut([[x - 2, y + 4, 1], [x - 2 + s * 13, y - 2], [x - 2 + s * 16, y - 8, 1], [x - 2 + s * 4, y - 3]], i % 2 ? '#e9683f' : '#f2a03a', { sh: false, jit: 0.4 }); }
-    k.cut([[x, b, 1], [x + 18, b - 28], [x + 32, b - 58, 1], [x + 11, b - 30]], '#2f7453', { jit: 0.6 });
+  treeFern(104, hz + 128, 54, 0.9); treeFern(280, hz + 126, 46, 0.8);
+  // the pool, with lily pads and a flowering one
+  k.cut([[130, hz + 112, 1], [170, hz + 104], [220, hz + 106], [252, hz + 116, 1], [226, hz + 132], [160, hz + 134]], '#7fbcb4', { jit: 0.8 });
+  k.cut([[140, hz + 114], [180, hz + 108], [236, hz + 114], [214, hz + 120], [156, hz + 122]], '#a6d6cc', { sh: false, jit: 0.6, o: 0.7 });
+  for (const [x, y, r] of [[150, hz + 124, 7], [168, hz + 128, 5], [228, hz + 122, 6], [208, hz + 128, 5]]) k.cut([[x, y, 1], [x + r * 0.9, y - r * 0.5], [x + r, y + r * 0.3], [x, y + r * 0.6], [x - r, y + r * 0.3], [x - r * 0.9, y - r * 0.5]], '#4fa06a', { jit: 0.3, so: 0.14 });
+  k.blob(228, hz + 120, 3, 2.4, '#f3c3c6', { n: 6, sh: false });
+  for (const [x, y, w, h, c] of [[132, hz + 118, 20, 12, '#6f7f78'], [250, hz + 120, 22, 13, '#5f6f68']]) rock(k, x, y, w, h, c);
+  // hanging vines from the top corners, with a bromeliad on the left branch
+  k.line([[-6, hz - 70], [30, hz - 66], [64, hz - 78]], '#6e5a44', 5, { smooth: true, sh: true });
+  for (const [x0, y0, len] of [[14, hz - 68, 70], [40, hz - 68, 52], [380, hz - 70, 96], [356, hz - 70, 60]]) {
+    const pts = []; for (let i = 0; i <= 6; i++) pts.push([x0 + Math.sin(i * 1.3) * 4, y0 + len * i / 6]);
+    k.line(pts, '#2f7453', 1.4, { smooth: true });
+    for (let i = 1; i <= 6; i++) leafCut(k, pts[i][0], pts[i][1], 9, i % 2 ? 30 : 150, i % 2 ? '#4fa06a' : '#3f8f62', null, 0.4, { sh: false });
   }
-  for (const a of [-70, -40, -12, 12, 40, 70]) { const x = 352, y = hz + 112, r = (a - 90) * Math.PI / 180; k.cut([[x - 3, y, 1], [x + Math.cos(r) * 24, y + Math.sin(r) * 20, 1], [x + 3, y, 1]], '#3f8f62', { smooth: false, jit: 0.4, so: 0.14 }); }
-  k.torn((x) => hz + 112 + Math.sin(x / 90 + 2) * 5, '#4c9567', { jag: 1.2 });
-  fireflies(k, 6, '#d8f6a0');
+  for (const a of [-150, -120, -90, -60, -30]) leafCut(k, 50, hz - 72, 16, a, a % 60 ? '#5fa877' : '#3f8f62', null, 0.28, { so: 0.16 });
+  k.blob(50, hz - 74, 3.6, 4, '#e9683f', { n: 6, sh: false });
+  k.line([[W + 6, hz - 72], [356, hz - 70], [330, hz - 80]], '#6e5a44', 4, { smooth: true, sh: true });
+  // the clearing up to the porch, heliconia and a fern
+  k.torn((x) => hz + 132 + Math.sin(x / 110) * 4, '#4f9a6a', { jag: 1.2 });
+  for (const [x, b] of [[60, hz + 182], [334, hz + 178]]) {
+    k.line([[x, b], [x - 2, b - 50]], '#2f7453', 2.4);
+    for (let i = 0; i < 5; i++) { const y = b - 48 + i * 9, s = i % 2 ? 1 : -1; k.cut([[x - 2, y + 4, 1], [x - 2 + s * 12, y - 2], [x - 2 + s * 15, y - 8, 1], [x - 2 + s * 4, y - 3]], i % 2 ? '#e9683f' : '#f2a03a', { sh: false, jit: 0.4 }); }
+  }
+  for (const [fx, fy] of [[118, hz + 160], [250, hz + 164]]) for (const a of [-160, -130, -100, -80, -50, -20]) frond(k, fx, fy, 30, a, a % 20 ? '#3f8f62' : '#5fa877', 0.3);
+  for (const [bx, by] of [[176, hz + 168], [302, hz + 158]]) { for (const a of [-160, -130, -105, -75, -50, -20]) leafCut(k, bx, by, 18, a, '#7fb86a', null, 0.26, { so: 0.16 }); k.blob(bx, by - 6, 4, 6, '#d6477a', { n: 7 }); }
+  k.torn((x) => hz + 172 + Math.sin(x / 90 + 2) * 4, '#438e5f', { jag: 1.2 });
+  fireflies(k, 8, '#d8f6a0');
 };
 
+// ── outback station: a low horizon under a huge sky, a windmill and round tank in the middle,
+//    a red-dirt track winding off, termite mounds, a wire stock fence and a ghost gum
 SCENE.outback_station = (k, R) => {
   const hz = R.hz;
-  k.torn((x) => hz - 14 + Math.sin(x / 130 + 1) * 4 + (x > 60 && x < 170 ? -10 : 0), '#c79aae', { jag: 1.1 });
+  // far range and a flat-topped hill
+  k.torn((x) => hz - 10 + Math.sin(x / 70 + 1) * 5 + (x > 230 ? -Math.sin((x - 230) / 160 * Math.PI) * 18 : 0), '#c79aae', { jag: 1.1 });
+  k.cut([[20, hz + 2, 1], [40, hz - 22, 1], [104, hz - 24, 1], [124, hz + 2, 1]], '#c97b5a', { smooth: false, jit: 0.8 });
   k.torn((x) => hz + Math.sin(x / 150) * 2, '#dd8a58', { jag: 1.1 });
-  // windmill
-  const wx = 160, wy = hz - 80;
-  k.line([[wx, wy], [wx - 15, hz + 14]], '#6b6a68', 2, { sh: true }); k.line([[wx, wy], [wx + 15, hz + 14]], '#6b6a68', 2, { sh: true });
-  for (let i = 1; i <= 4; i++) { const y = wy + i * 19, w = i * 3; k.line([[wx - w, y], [wx + w, y]], '#6b6a68', 1.1); }
-  for (let i = 0; i < 12; i++) { const a = (i * 30 + 10) * Math.PI / 180; k.cut([[wx + Math.cos(a) * 5, wy + Math.sin(a) * 5, 1], [wx + Math.cos(a - 0.17) * 24, wy + Math.sin(a - 0.17) * 24, 1], [wx + Math.cos(a + 0.17) * 24, wy + Math.sin(a + 0.17) * 24, 1]], i % 2 ? '#c9cfcc' : '#aab3b0', { smooth: false, sh: i % 3 === 0, jit: 0.4, so: 0.12 }); }
+  // windmill and its round corrugated tank, a proper size, centre-left
+  const wx = 128, wy = hz - 86;
+  k.line([[wx, wy], [wx - 18, hz + 30]], '#6b6a68', 2.2, { sh: true }); k.line([[wx, wy], [wx + 18, hz + 30]], '#6b6a68', 2.2, { sh: true });
+  for (let i = 1; i <= 5; i++) { const y = wy + i * 19, w = i * 3.4; k.line([[wx - w, y], [wx + w, y]], '#6b6a68', 1.1); }
+  for (let i = 0; i < 12; i++) { const a = (i * 30 + 10) * Math.PI / 180; k.cut([[wx + Math.cos(a) * 5, wy + Math.sin(a) * 5, 1], [wx + Math.cos(a - 0.17) * 26, wy + Math.sin(a - 0.17) * 26, 1], [wx + Math.cos(a + 0.17) * 26, wy + Math.sin(a + 0.17) * 26, 1]], i % 2 ? '#c9cfcc' : '#aab3b0', { smooth: false, sh: i % 3 === 0, jit: 0.4, so: 0.12 }); }
   k.dot(wx, wy, 3.4, '#6b6a68');
-  k.poly([[wx + 6, wy - 2], [wx + 38, wy - 9], [wx + 38, wy + 8], [wx + 6, wy + 2]], '#c8553d', { jit: 0.5, so: 0.12 });
-  // red earth
-  k.torn((x) => hz + 16 + Math.sin(x / 120 + 2) * 4, '#d67c4b', { jag: 1.2 });
-  // the ghost gum on the left
+  k.poly([[wx + 6, wy - 2], [wx + 40, wy - 9], [wx + 40, wy + 8], [wx + 6, wy + 2]], '#c8553d', { jit: 0.5, so: 0.12 });
+  const tank = k.pat('stripes', '#b9c0bd', '#9aa3a1', 5, 0);
+  k.rect(150, hz + 2, 50, 28, tank, { jit: 0.4 }); k.poly([[148, hz + 2], [175, hz - 8], [202, hz + 2]], '#aab3b0', { jit: 0.4 });
+  for (const [x, y, r] of [[160, hz + 14, 4], [188, hz + 22, 3]]) k.blob(x, y, r * 1.4, r, '#b9623a', { n: 7, sh: false, o: 0.45 });
+  // red earth and the track winding off to the horizon
+  k.torn((x) => hz + 28 + Math.sin(x / 120 + 2) * 3, '#d67c4b', { jag: 1.2 });
+  k.cut([[268, hz + 26, 1], [276, hz + 26], [262, hz + 44], [226, hz + 66], [214, hz + 96], [232, hz + 130, 1], [168, hz + 130, 1], [186, hz + 96], [206, hz + 64], [252, hz + 42]], '#e6a878', { sh: false, jit: 1 });
+  for (const dx of [-1, 1]) k.line([[262 + dx * 2, hz + 34], [222 + dx * 6, hz + 64], [200 + dx * 12, hz + 128]], '#c5683f', 1.4, { smooth: true, o: 0.6, dash: '6 4' });
+  // termite mounds
+  const mound = (x, y, h, w) => { k.cut([[x - w, y, 1], [x - w * 0.7, y - h * 0.4], [x - w * 0.5, y - h * 0.8], [x - w * 0.15, y - h], [x + w * 0.2, y - h * 0.86], [x + w * 0.4, y - h * 0.55], [x + w * 0.5, y - h * 0.62], [x + w * 0.75, y - h * 0.3], [x + w, y, 1]], '#c2733f', { jit: 0.8, so: 0.2 }); k.line([[x - w * 0.3, y - h * 0.7], [x - w * 0.2, y - h * 0.2]], '#a85d30', 1, { o: 0.6 }); };
+  mound(296, hz + 48, 40, 12); mound(318, hz + 42, 24, 8); mound(120, hz + 70, 50, 15); mound(356, hz + 60, 30, 10);
+  // ghost gum, white-trunked, at the far left edge
   const tr = '#f1e9d6';
-  k.cut([[38, hz + 96, 1], [46, hz + 30], [38, hz - 20], [32, hz - 70], [44, hz - 72], [52, hz - 24], [62, hz + 28], [66, hz + 96, 1]], tr, { jit: 0.8 });
-  k.line([[46, hz - 10], [82, hz - 52], [100, hz - 88]], tr, 6.5, { sh: true, smooth: true });
-  k.line([[40, hz - 34], [12, hz - 70], [2, hz - 104]], tr, 5.5, { sh: true, smooth: true });
-  for (const [x, y] of [[48, hz + 10], [54, hz + 50]]) k.blob(x, y, 3, 5, '#cfc3ae', { sh: false, n: 6 });
-  for (const [x, y, rx, ry, c] of [[40, hz - 106, 46, 22, '#8fa58a'], [104, hz - 102, 34, 18, '#a3b596'], [0, hz - 118, 30, 16, '#a3b596'], [70, hz - 134, 36, 16, '#7f9a80']]) k.blob(x, y, rx, ry, c, { lump: 0.18, n: 11, so: 0.12 });
-  // calm red plain down to the porch, a faint track and two clumps of spinifex
-  k.torn((x) => hz + 60 + Math.sin(x / 140 + 4) * 5, '#cf7145', { jag: 1.2 });
-  for (const dx of [0, 1]) k.line([[226 + dx * 14, hz + 62], [210 + dx * 26, hz + 90], [196 + dx * 40, hz + 124]], '#e6a878', 3.4 + dx * 1.4, { smooth: true, o: 0.6 });
-  for (const [x, y, s] of [[120, hz + 86, 1.1], [330, hz + 92, 1.2]]) { k.blob(x, y, 11 * s, 5 * s, '#d9b866', { lump: 0.2, so: 0.12 }); tuft(k, x - 4 * s, y - 2, s, '#b8963f'); tuft(k, x + 5 * s, y - 2, s, '#b8963f'); }
-  k.torn((x) => hz + 114 + Math.sin(x / 110 + 1) * 5, '#c5683f', { jag: 1.2 });
+  k.cut([[22, hz + 96, 1], [30, hz + 30], [24, hz - 20], [34, hz - 22], [42, hz + 26], [52, hz + 96, 1]], tr, { jit: 0.8 });
+  k.line([[32, hz - 6], [60, hz - 34], [78, hz - 56]], tr, 5, { sh: true, smooth: true });
+  k.line([[28, hz - 14], [8, hz - 40]], tr, 4, { sh: true, smooth: true });
+  for (const [x, y] of [[38, hz + 20], [42, hz + 60]]) k.blob(x, y, 3, 5, '#cfc3ae', { sh: false, n: 6 });
+  for (const [x, y, rx, ry, c] of [[34, hz - 52, 36, 16, '#8fa58a'], [80, hz - 64, 28, 13, '#a3b596'], [4, hz - 44, 24, 13, '#7f9a80'], [52, hz - 74, 22, 11, '#9cb08f']]) k.blob(x, y, rx, ry, c, { lump: 0.18, n: 11, so: 0.12 });
+  // spinifex and saltbush
+  for (const [x, y, s] of [[110, hz + 64, 1.1], [270, hz + 92, 1.2], [360, hz + 102, 1], [86, hz + 110, 1.2]]) { k.blob(x, y, 12 * s, 5 * s, '#d9b866', { lump: 0.2, so: 0.12 }); tuft(k, x - 4 * s, y - 2, s, '#b8963f'); tuft(k, x + 5 * s, y - 2, s, '#b8963f'); }
+  // wire stock fence with star pickets
+  k.torn((x) => hz + 74 + Math.sin(x / 140 + 4) * 3, '#cf7145', { jag: 1.2 });
+  const fy = hz + 76;
+  for (let x = 6; x < W; x += 44) k.poly([[x, fy - 26], [x + 3, fy - 26], [x + 3.4, fy + 4], [x - 0.4, fy + 4]], x % 132 === 6 ? '#8a6a4a' : '#4a4f55', { jit: 0.3, so: 0.2 });
+  for (const dy of [-22, -14, -6]) k.line([[-6, fy + dy], [W + 6, fy + dy + 1]], '#6b6a68', 0.8, { o: 0.8 });
+  k.torn((x) => hz + 118 + Math.sin(x / 110 + 1) * 4, '#c5683f', { jag: 1.2 });
+  k.cut([[208, fy + 4, 1], [230, fy + 4, 1], [252, hz + 120], [290, H + 8, 1], [140, H + 8, 1], [190, hz + 120]], '#e3a074', { sh: false, jit: 1 });
+  for (const [x, y] of [[60, hz + 104], [300, hz + 110], [340, hz + 96]]) rock(k, x, y, 18, 9, '#a85d30');
 };
+
+// near ground for views without the porch (photo backgrounds): what grows beside the porch, lowered
+function foreground(k, R) {
+  const kind = R.porch.rail, cols = { baluster: '#5f8f55', rope: '#a6a46a', adobe: '#b8963f', lattice: '#5f8f55', bamboo: '#2f7453', wire: '#b8963f' };
+  for (let i = 0; i < 9; i++) { const x = 20 + i * 44 + k.J(10), y = 420 + k.rnd() * 110; tuftTall(k, x, y, 0.9 + k.rnd() * 0.5, cols[kind]); }
+  k.raw('<g transform="translate(0 140)">'); beside(k, kind); k.raw('</g>');
+}
 
 // ───────────────────────── porch foreground ─────────────────────────
 const IRON = '#3b3f45';
@@ -659,6 +841,105 @@ function swingChains(k, x, ringY, wpx) {
   k.raw(`<g opacity=".2" transform="translate(1.6 2.6)">${s.replaceAll(col, '#1f1820')}</g>${s}`);
 }
 
+// what grows right beside the porch, seen through and over the railing
+function beside(k, kind) {
+  const b = FLOOR_Y - 4;
+  if (kind === 'baluster') {        // hydrangeas
+    for (const [x, y, r, c] of [[-4, 330, 22, '#8fb3dd'], [26, 318, 18, '#a9c3e6'], [52, 334, 16, '#c9a0d0'], [320, 326, 18, '#eba59c'], [342, 314, 16, '#f3c3c6'], [372, 330, 20, '#eba59c']]) {
+      k.blob(x, y + 18, r * 1.1, r * 0.9, '#5f8f55', { lump: 0.15 });
+      hydrangea(k, x, y, r * 0.8, c);
+    }
+  } else if (kind === 'rope') {     // salal and tall dune grass
+    for (const [x, y, s] of [[8, b, 1.6], [34, b, 1.3], [326, b, 1.4], [372, b, 1.7]]) tuftTall(k, x, y - 40, s * 1.3, '#a6a46a');
+    for (const [x, a] of [[20, -120], [20, -70], [44, -100], [352, -110], [362, -60]]) leafCut(k, x, 372, 22, a, '#4f7566', '#35594c', 0.42);
+  } else if (kind === 'adobe') {    // agave and a prickly pear in bloom
+    for (const a of [-160, -135, -110, -90, -70, -45, -20]) leafCut(k, 36, 342, 46 - Math.abs(a + 90) * 0.18, a, '#7fa08a', '#5f8070', 0.18);
+    for (const [x, y, rx, ry] of [[340, 318, 14, 18], [360, 300, 11, 14], [322, 300, 10, 13]]) { k.blob(x, y, rx, ry, '#6fa070', { lump: 0.06, n: 9, so: 0.18 }); k.dot(x - 3, y - 2, 0.9, '#fbf6ea'); k.dot(x + 4, y + 4, 0.9, '#fbf6ea'); }
+    for (const [x, y] of [[358, 284], [326, 286], [342, 298]]) k.blob(x, y, 4, 4.4, '#f2c14e', { n: 7, sh: false });
+  } else if (kind === 'lattice') {  // hollyhocks and foxgloves
+    stalkFlower(k, 18, b, 120, '#eba59c', '#f2c14e', 4); stalkFlower(k, 44, b, 96, '#c9a0d0', '#fbf6ea', -3);
+    stalkFlower(k, 330, b, 104, '#d6402f', '#f2c14e', -4); stalkFlower(k, 372, b, 128, '#f3c3c6', '#c8553d', 2);
+  } else if (kind === 'bamboo') {   // big elephant-ear and banana leaves
+    for (const [x, y, l, a, c] of [[-10, 380, 104, -58, '#3f8f62'], [0, 390, 84, -28, '#6fb86a'], [14, 390, 70, -92, '#8cc56e'], [400, 380, 104, -124, '#3f8f62'], [392, 392, 78, -154, '#6fb86a'], [376, 392, 64, -88, '#8cc56e']]) leafCut(k, x, y, l, a, c, mix(c, '#d3ecd3', 0.35), 0.34);
+    for (const [x, y] of [[62, 312], [330, 304]]) { k.blob(x, y, 5, 4, '#d6477a', { n: 7 }); k.dot(x, y, 1.6, '#f2c14e'); }
+  } else if (kind === 'wire') {     // saltbush and a stray rusty drum
+    for (const [x, y, r] of [[10, 348, 26], [40, 356, 20], [350, 350, 24], [380, 340, 22]]) { k.blob(x, y, r, r * 0.7, '#9aa88a', { lump: 0.2, n: 11 }); k.blob(x + 4, y - 6, r * 0.6, r * 0.4, '#b6c2a6', { lump: 0.2, n: 9, sh: false }); }
+  }
+}
+
+// the railing; its top is always at RAIL_Y, where birds can stand
+function railing(k, kind, paint, paintD, paintL) {
+  const top = (col = paint) => {
+    k.poly([[-8, RAIL_Y], [W + 8, RAIL_Y - 1], [W + 8, RAIL_Y + 10], [-8, RAIL_Y + 11]], col, { jit: 0.6, so: 0.2 });
+    k.line([[-8, RAIL_Y + 2.4], [W + 8, RAIL_Y + 1.6]], '#fffaf0', 1.2, { o: 0.35, raw: true });
+  };
+  const bottom = (col = paint) => k.poly([[-8, FLOOR_Y - 13], [W + 8, FLOOR_Y - 13], [W + 8, FLOOR_Y - 5], [-8, FLOOR_Y - 5]], col, { jit: 0.6 });
+  if (kind === 'rope') {
+    // driftwood posts, a bleached log on top, two rope swags
+    const posts = [10, 112, 214, 316], drift = '#b9ad9a', driftD = '#8f846f';
+    for (const x of posts) { k.poly([[x - 6, RAIL_Y + 4], [x + 6, RAIL_Y + 4], [x + 7, FLOOR_Y], [x - 7, FLOOR_Y]], drift, { jit: 0.6, so: 0.22 }); k.line([[x - 2, RAIL_Y + 12], [x - 1, FLOOR_Y - 6]], driftD, 0.9, { o: 0.6 }); }
+    for (const dy of [26, 56]) for (let i = 0; i < posts.length; i++) {
+      const x0 = posts[i] + 6, x1 = (posts[i + 1] ?? W + 30) - 6, y = RAIL_Y + dy;
+      const pts = [[x0, y], [(x0 + x1) / 2, y + 12], [x1, y]];
+      k.line(pts, '#d8c39a', 3.4, { smooth: true, sh: true }); k.line(pts, '#a9865a', 3.4, { smooth: true, dash: '1.4 2.4', cap: 'butt' });
+    }
+    top(drift); k.line([[30, RAIL_Y + 5], [140, RAIL_Y + 4.6]], driftD, 0.8, { o: 0.5 }); k.line([[220, RAIL_Y + 6], [330, RAIL_Y + 5]], driftD, 0.8, { o: 0.5 });
+  } else if (kind === 'adobe') {
+    // a plastered half wall with a terracotta tile cap and little breeze holes
+    const stucco = '#e8bd94';
+    k.poly([[-8, RAIL_Y + 6], [W + 8, RAIL_Y + 5], [W + 8, FLOOR_Y + 2], [-8, FLOOR_Y + 2]], stucco, { jit: 0.8, so: 0.2 });
+    for (let i = 0; i < 14; i++) k.blob(k.rnd() * W, RAIL_Y + 18 + k.rnd() * 60, 8 + k.rnd() * 10, 3 + k.rnd() * 3, mix(stucco, '#c98a5c', 0.35), { sh: false, o: 0.45, n: 8 });
+    for (const x of [60, 150, 240]) { k.cut([[x, RAIL_Y + 66, 1], [x, RAIL_Y + 36], [x + 8, RAIL_Y + 28], [x + 16, RAIL_Y + 36], [x + 16, RAIL_Y + 66, 1]], '#8a4a33', { jit: 0.3, sh: false }); k.dot(x + 8, RAIL_Y + 60, 4, '#3f8f62'); }
+    for (let x = -8; x < W + 8; x += 13) k.blob(x + 6.5, RAIL_Y + 4, 7.2, 5.6, (x / 13 | 0) % 2 ? '#c8603f' : '#b5502f', { n: 9, lump: 0.04, so: 0.2 });
+    k.line([[-8, RAIL_Y - 0.6], [W + 8, RAIL_Y - 1.2]], '#d4744e', 2.4);
+  } else if (kind === 'lattice') {
+    bottom();
+    for (let x = -100; x < W + 10; x += 22) {
+      k.line([[x, FLOOR_Y - 9], [x + 84, RAIL_Y + 6]], paintD, 3.4, { cap: 'butt', sh: true });
+      k.line([[x + 84, FLOOR_Y - 9], [x, RAIL_Y + 6]], paint, 3.4, { cap: 'butt' });
+    }
+    for (const x of [12, 130, 248]) k.poly([[x - 4, RAIL_Y + 6], [x + 4, RAIL_Y + 6], [x + 4, FLOOR_Y - 6], [x - 4, FLOOR_Y - 6]], paint, { jit: 0.4, so: 0.18 });
+    top();
+  } else if (kind === 'bamboo') {
+    const cane = '#c9a868', caneD = '#9a7a3e';
+    for (const x of [12, 98, 184, 270]) { k.poly([[x - 5, RAIL_Y + 4], [x + 5, RAIL_Y + 4], [x + 5.4, FLOOR_Y], [x - 5.4, FLOOR_Y]], cane, { jit: 0.4, so: 0.22 }); for (const y of [RAIL_Y + 30, RAIL_Y + 62]) k.line([[x - 5, y], [x + 5, y + 0.4]], caneD, 1.6); }
+    for (const [y, w] of [[RAIL_Y + 36, 6.4], [RAIL_Y + 58, 6.4]]) {
+      k.poly([[-8, y], [W + 8, y - 0.6], [W + 8, y + w], [-8, y + w + 0.4]], cane, { jit: 0.4, so: 0.2 });
+      for (let x = 46; x < W; x += 86) k.line([[x, y], [x + 0.4, y + w]], caneD, 1.4);
+    }
+    top(cane);
+    for (let x = 40; x < W; x += 86) k.line([[x, RAIL_Y], [x + 0.4, RAIL_Y + 10]], caneD, 1.6);
+    for (const x of [12, 98, 184, 270]) for (const y of [RAIL_Y + 39, RAIL_Y + 61]) { k.line([[x - 6, y - 4], [x + 6, y + 4]], '#6e5a44', 1.2); k.line([[x - 6, y + 4], [x + 6, y - 4]], '#6e5a44', 1.2); }
+  } else if (kind === 'wire') {
+    const timber = '#a89478', timberD = '#7a6a56';
+    for (const x of [10, 120, 230]) { k.poly([[x - 5, RAIL_Y + 4], [x + 5, RAIL_Y + 4], [x + 5.6, FLOOR_Y], [x - 5.6, FLOOR_Y]], timber, { jit: 0.7, so: 0.22 }); k.line([[x - 1, RAIL_Y + 14], [x + 1, FLOOR_Y - 8]], timberD, 0.8, { o: 0.6 }); }
+    for (const dy of [26, 46, 66]) k.line([[-8, RAIL_Y + dy], [W / 2, RAIL_Y + dy + 2], [W + 8, RAIL_Y + dy]], '#4a4f55', 1.1, { smooth: true });
+    bottom(timber); top(timber);
+    k.line([[20, RAIL_Y + 4], [110, RAIL_Y + 3.4]], timberD, 0.8, { o: 0.5 });
+  } else {
+    // turned balusters
+    for (let x = 12; x < W; x += 30.5) {
+      k.poly([[x, RAIL_Y + 6], [x + 7, RAIL_Y + 6], [x + 7.4, FLOOR_Y - 6], [x - 0.4, FLOOR_Y - 6]], paintD, { jit: 0.5, so: 0.12 });
+      k.blob(x + 3.6, RAIL_Y + 30, 5.4, 4, paintD, { n: 8, sh: false }); k.blob(x + 3.6, FLOOR_Y - 26, 5, 3.6, paintD, { n: 8, sh: false });
+    }
+    bottom(); top();
+  }
+  void paintL;
+}
+
+// a braided rag rug on the boards between the back and front rows: a depth cue and a bit of home
+function rug(k, cols) {
+  const cx = 194, cy = 494, rx = 118, ry = 22;
+  cols = cols.map((c) => mix(c, '#e6d6bc', 0.38));
+  k.raw(`<ellipse cx="${cx + 2}" cy="${cy + 3}" rx="${rx + 2}" ry="${ry + 2}" fill="#1f1820" opacity=".18"/>`);
+  for (let i = 0; i < 4; i++) {
+    const t = 1 - i * 0.22;
+    k.blob(cx, cy, rx * t, ry * t, cols[i % cols.length], { lump: 0.015, n: 18, sh: false });
+    const pts = []; for (let j = 0; j <= 40; j++) { const a = j / 40 * Math.PI * 2; pts.push([cx + Math.cos(a) * rx * (t - 0.09), cy + Math.sin(a) * ry * (t - 0.09)]); }
+    k.line(pts, mix(cols[i % cols.length], '#3b2f2a', 0.25), 1, { dash: '2.4 2.6', o: 0.55 });
+  }
+}
+
 function porch(k, R, { rail = true, lights, lamps, items, hooks } = {}) {
   const paint = R.porch.paint, wood = R.porch.wood, kind = R.porch.trim;
   const paintD = mix(paint, '#3b2f2a', 0.18), paintL = mix(paint, '#fffaf0', 0.3), woodD = mix(wood, '#3b2f2a', 0.28), woodL = mix(wood, '#fffaf0', 0.22);
@@ -674,12 +955,8 @@ function porch(k, R, { rail = true, lights, lamps, items, hooks } = {}) {
   }
   for (const i of hooks || []) { const h = HOOKS[((Number(i) | 0) % 6 + 6) % 6]; hard.push({ x: h[0], y: h[1] }); }
 
-  if (rail) {
-    for (let x = 12; x < W; x += 30.5) k.poly([[x, RAIL_Y + 6], [x + 7, RAIL_Y + 6], [x + 7.4, FLOOR_Y - 6], [x - 0.4, FLOOR_Y - 6]], paintD, { jit: 0.5, so: 0.12 });
-    k.poly([[-8, FLOOR_Y - 13], [W + 8, FLOOR_Y - 13], [W + 8, FLOOR_Y - 5], [-8, FLOOR_Y - 5]], paint, { jit: 0.6 });
-    k.poly([[-8, RAIL_Y], [W + 8, RAIL_Y - 1], [W + 8, RAIL_Y + 10], [-8, RAIL_Y + 11]], paint, { jit: 0.6, so: 0.2 });
-    k.line([[-8, RAIL_Y + 2.4], [W + 8, RAIL_Y + 1.6]], '#fffaf0', 1.2, { o: 0.35, raw: true });
-  }
+  beside(k, R.porch.rail);
+  if (rail) railing(k, R.porch.rail, paint, paintD, paintL);
   // boards
   k.poly([[-8, FLOOR_Y], [W + 8, FLOOR_Y], [W + 8, H + 8], [-8, H + 8]], wood, { sh: false, jit: 0.5 });
   const boards = 9;
@@ -691,6 +968,11 @@ function porch(k, R, { rail = true, lights, lamps, items, hooks } = {}) {
   }
   k.poly([[-8, FLOOR_Y - 2], [W + 8, FLOOR_Y - 2], [W + 8, FLOOR_Y + 5], [-8, FLOOR_Y + 5]], woodD, { sh: false, jit: 0.5 });
   k.raw(`<path d="M-8 ${FLOOR_Y + 5}H${W + 8}V${FLOOR_Y + 13}L-8 ${FLOOR_Y + 16}Z" fill="#1f1820" opacity=".12"/>`);
+  // depth: the far boards sit a little in the porch's shade
+  { const g = `${k.uid}d`; k.def(`<linearGradient id="${g}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#1f1820" stop-opacity=".16"/><stop offset="1" stop-color="#1f1820" stop-opacity="0"/></linearGradient>`); k.raw(`<rect x="-8" y="${FLOOR_Y + 5}" width="${W + 16}" height="60" fill="url(#${g})"/>`); }
+  rug(k, R.porch.rug);
+  // the porch swing's shadow on the boards, so it hangs over the porch rather than in the air
+  for (const h of hard) if (h.swing) k.raw(`<ellipse cx="${f(h.x + 4)}" cy="${FLOOR_Y + 12}" rx="${f(h.w * 0.44)}" ry="7" fill="#1f1820" opacity=".22"/>`);
   // lamplight on the boards (dusk and night)
   if (k.lit) {
     if (lit) { const g = `${k.uid}w`; k.def(`<linearGradient id="${g}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffd98a" stop-opacity=".18"/><stop offset="1" stop-color="#ffd98a" stop-opacity="0"/></linearGradient>`); k.raw(`<rect x="-8" y="${FLOOR_Y + 5}" width="${W + 16}" height="80" fill="url(#${g})"/>`); }
@@ -739,6 +1021,7 @@ export function backdropSVG(regionId, { timeOfDay = 'day', porch: withPorch = tr
   SCENE[rid](k, R);
   // night: a soft veil so the ground sits back behind the porch
   if (tod === 'night') k.raw(`<rect x="-8" y="${R.hz + 40}" width="${W + 16}" height="${H}" fill="#0f1530" opacity=".1"/>`);
+  if (!withPorch) foreground(k, R);
   fibres(k);
   if (withPorch) { const kp = kit(rid + ':porch', tod); porch(kp, R, { rail, lights, lamps, items, hooks }); const p = kp.out(); k.raw((p.defs ? `<defs>${p.defs}</defs>` : '') + p.body); }
   const { defs, body } = k.out();

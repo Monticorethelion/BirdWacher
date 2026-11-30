@@ -312,40 +312,52 @@ DRAW.fruit_spike = (k) => {
 
 // ───────────────────────── seed & food ─────────────────────────
 DRAW.mixed_seed = (k) => {
+  // a kraft sack with a gingham band; the mark is a big golden wheat ear on a white tag
   k.P([[26, 32], [94, 32], [100, 108], [20, 108]], C.kraft);
   k.L([[30, 40], [26, 104]], C.kraftD, 0.8, { o: 0.5 }); k.L([[90, 40], [94, 104]], C.kraftD, 0.8, { o: 0.5 });
   k.P([[27, 34], [93, 34], [90, 16], [30, 14]], C.kraftD);
   k.stitch([[32, 28], [88, 28]], C.W, 1.1);
   const g = k.pat('gingham', C.red, C.W, 7);
   k.P([[25, 38], [95, 38], [96, 49], [24, 49]], g, { st: C.redD });
-  k.R(33, 57, 54, 38, C.W, { tf: 'rotate(-3 60 76)' });
-  k.G('rotate(-3 60 76)', () => {
-    k.T(60, 79, 'SEED', 24, C.ink, { ls: 1 });
-    k.T(60, 90, '~ mixed ~', 10.5, C.redD);
+  k.R(31, 53, 58, 48, C.W, { r: 4, tf: 'rotate(-3 60 77)' });
+  k.G('rotate(-3 60 77)', () => {
+    // wheat ear: a stalk with fat kernels in pairs, plus two long awns
+    k.L([[60, 97], [60, 60]], C.gold, 3, { edge: true });
+    for (let i = 0; i < 4; i++) {
+      const y = 86 - i * 8.5, s = 1 - i * 0.08;
+      k.E(54.5, y, 5.2 * s, 3.4 * s, C.sun, { rot: -35 });
+      k.E(65.5, y, 5.2 * s, 3.4 * s, C.sun, { rot: 35 });
+    }
+    k.E(60, 57, 3.6, 5, C.sun);
+    k.L([[54, 60], [48, 52]], C.gold, 1); k.L([[66, 60], [72, 52]], C.gold, 1);
+    // a black seed and a red millet tucked beside it
+    k.E(42, 90, 4.4, 2.6, C.black, { rot: -30 }); k.dot(79, 90, 3, C.red, { st: C.redD });
   });
-  // spilled seed: one solid little heap tucked against the bag (no loose specks)
+  // spilled seed: one solid little heap tucked against the bag
   k.S([[82, 109, 1], [88, 101], [98, 98], [108, 102], [113, 109, 1]], C.seed);
   k.dots(88, 101, 19, 6, 9, [C.black, C.woodD, C.W, C.orange], 1.2);
 };
 
 DRAW.sunflower = (k) => {
   const st = k.pat('stripes', C.sun, '#f6d27a', 8, 0);
-  k.P([[27, 16], [91, 13], [96, 108], [24, 106]], st, { st: C.gold });
+  k.P([[27, 16], [91, 13], [94, 108], [26, 106]], st, { st: C.gold });
   // pinked top edge
   const z = []; for (let i = 0; i <= 8; i++) z.push([27 + i * 8, i % 2 ? 11 : 17]);
   k.P([...z, [91, 24], [27, 26]].map((p) => p), C.W);
   k.stitch([[30, 22], [89, 20.5]], C.gold, 1);
   for (let i = 0; i < 13; i++) {
     const a = (i / 13) * 360;
-    k.E(60 + Math.cos(a * Math.PI / 180) * 20, 57 + Math.sin(a * Math.PI / 180) * 20, 8.5, 4.6, i % 2 ? C.orange : '#f7a83a', { rot: a, sh: i === 0 ? undefined : false, sw: 0.5 });
+    k.E(60 + Math.cos(a * Math.PI / 180) * 21, 60 + Math.sin(a * Math.PI / 180) * 21, 9, 4.8, i % 2 ? C.orange : '#f7a83a', { rot: a, sh: i === 0 ? undefined : false, sw: 0.5 });
   }
-  k.E(60, 57, 13.5, 13.5, '#5b3d2a');
-  k.dots(51, 48, 18, 18, 18, ['#8a6242', C.black], 1);
-  k.R(27, 83, 64, 20, C.W, { tf: 'rotate(1.5 60 92)' });
-  k.T(59, 99, 'sunflower', 17.5, C.ink, { rot: 1.5 });
-  // three fat striped seeds leaning on the packet's corner (they overlap it, so the die-cut rim stays whole)
-  for (const [x, y, r] of [[93, 101, 62], [101, 104, 20], [96, 109, -8]]) {
-    k.E(x, y, 7, 3.9, C.black, { rot: r }); k.L([[x - 4 * Math.cos(r * Math.PI / 180), y - 4 * Math.sin(r * Math.PI / 180)], [x + 4 * Math.cos(r * Math.PI / 180), y + 4 * Math.sin(r * Math.PI / 180)]], C.W, 0.9, { o: 0.85, smooth: false });
+  k.E(60, 60, 14.5, 14.5, '#5b3d2a');
+  k.dots(50, 50, 20, 20, 18, ['#8a6242', C.black], 1);
+  // a big striped black seed on the face: the mark that reads at shop size
+  k.G('rotate(-30 60 60)', () => { k.E(60, 60, 9.5, 5.4, C.black, { st: C.W, sw: 1.2 }); k.L([[53, 60], [67, 60]], C.W, 1.3, { smooth: false }); });
+  k.R(32, 88, 54, 15, C.W, { tf: 'rotate(1.5 59 95)' });
+  k.T(59, 99.5, 'sunflower', 13.5, C.ink, { rot: 1.5 });
+  // two fat seeds leaning on the packet's corner, clear of the label
+  for (const [x, y, r] of [[101, 101, 62], [106, 109, 10]]) {
+    k.E(x, y, 6.4, 3.7, C.black, { rot: r }); k.L([[x - 3.6 * Math.cos(r * Math.PI / 180), y - 3.6 * Math.sin(r * Math.PI / 180)], [x + 3.6 * Math.cos(r * Math.PI / 180), y + 3.6 * Math.sin(r * Math.PI / 180)]], C.W, 0.9, { o: 0.85, smooth: false });
   }
 };
 
@@ -355,26 +367,32 @@ DRAW.nyjer = (k) => {
   k.S([[40, 18, 1], [50, 22], [60, 17], [70, 22], [80, 18, 1], [78, 36, 1], [42, 36, 1]], C.plumD);
   k.L([[40, 37], [80, 36]], C.sand, 2.6, { sh: true });
   k.S([[60, 37, 1], [50, 30], [45, 40], [52, 44]], C.sand, { sw: 0.5 }); k.S([[60, 37, 1], [71, 31], [76, 41], [68, 44]], C.sand, { sw: 0.5 });
-  k.L([[58, 38], [54, 52]], C.sand, 1.8); k.L([[62, 38], [67, 51]], C.sand, 1.8);
-  k.E(60, 76, 26, 16, C.W, { rot: -4 });
-  k.T(60, 82, 'nyjer', 22, C.plumD, { rot: -4 });
-  // a little drift of spilled nyjer on a scrap of paper, tucked under the sack
+  // the mark: a thistle flower (where nyjer's finches feed) on a white oval
+  k.E(60, 75, 25, 25, C.W, { rot: -4 });
+  k.L([[60, 98], [60, 80]], C.mossD, 2.4);
+  leaf(k, 60, 93, 13, -30, C.moss); leaf(k, 60, 93, 13, -150, C.moss);
+  k.S([[49, 78, 1], [52, 70], [60, 66], [68, 70], [71, 78, 1], [60, 84]], C.moss);
+  for (let i = 0; i < 4; i++) k.L([[51 + i * 6, 79 - (i % 3) * 1.5], [54 + i * 5, 72]], C.mossD, 0.8);
+  const tuftC = ['#b05aa6', '#c97bc0', '#9a4790'];
+  for (let i = 0; i < 9; i++) { const x = 49 + i * 2.75; k.L([[x + (x - 60) * 0.1, 68], [x + (x - 60) * 0.45, 53 + Math.abs(x - 60) * 0.45]], tuftC[i % 3], 3, { cap: 'round' }); }
+  // a little drift of spilled nyjer, tucked under the sack
   k.S([[78, 110, 1], [84, 103], [96, 100], [106, 104], [111, 110, 1]], '#4a3a33');
   k.dots(85, 103, 20, 5, 8, ['#8a7468', '#2d2826'], 0.9);
 };
 
 DRAW.suet_cake = (k) => {
-  k.P([[18, 52], [102, 52], [100, 104], [20, 104]], C.cream);
-  k.P([[18, 52], [102, 52], [90, 36], [30, 36]], '#fbf1d8');
-  k.dots(22, 56, 76, 44, 28, [C.red, C.seed, C.woodD, C.orange, C.black], 1.7);
-  k.dots(34, 39, 52, 10, 9, [C.red, C.seed, C.woodD], 1.3);
-  // wax-paper band
-  k.P([[17, 66], [103, 66], [102, 92], [18, 92]], C.W, { o: 0.92 });
-  k.T(60, 86, 'suet', 23, C.redD, { ls: 0.5 });
-  k.stitch([[21, 69.5], [99, 69.5]], C.pinkD); k.stitch([[21, 89], [99, 89]], C.pinkD);
-  k.L([[60, 37], [60, 66]], C.red, 2.2, { smooth: false }); k.L([[60, 92], [60, 104]], C.red, 2.2, { smooth: false });
-  k.S([[60, 38, 1], [47, 27], [41, 38], [50, 44]], C.red, { sw: 0.5 }); k.S([[60, 38, 1], [73, 27], [79, 38], [70, 44]], C.red, { sw: 0.5 });
-  k.dot(60, 38, 3, C.redD);
+  // a chunky suet block in a red wire tray: big peanuts and berries pressed in, read as a shape
+  k.P([[16, 50], [104, 50], [100, 104], [20, 104]], C.cream);
+  k.P([[16, 50], [104, 50], [92, 32], [28, 32]], '#fbf1d8');
+  // big peanut halves and berries
+  const nut = (x, y, r) => k.G(`rotate(${r} ${x} ${y})`, () => { k.S([[x - 8, y, 1], [x - 5, y - 4.4], [x, y - 3], [x + 5, y - 4.4], [x + 8, y, 1], [x + 5, y + 4.4], [x, y + 3], [x - 5, y + 4.4]], C.woodL, { sw: 0.7 }); k.L([[x - 4, y], [x + 4, y]], C.woodD, 0.7, { o: 0.6 }); });
+  nut(36, 64, -20); nut(70, 78, 25); nut(44, 92, 10); nut(86, 62, -8); nut(60, 40, 6);
+  for (const [x, y, r] of [[56, 62, 4.6], [84, 92, 4.2], [28, 82, 3.6], [42, 38, 3.4], [78, 40, 3.4]]) { k.E(x, y, r, r, C.red); k.dot(x - r * 0.3, y - r * 0.35, r * 0.28, '#ffffff', { o: 0.6 }); }
+  k.dots(22, 54, 76, 46, 16, [C.seed, C.black, C.orange], 1.4);
+  // red wire cage strips over the block
+  for (const x of [32, 60, 88]) k.L([[x, 50], [x - (x - 60) * 0.05, 104]], C.red, 2.2, { smooth: false, sh: true });
+  k.L([[17, 77], [103, 77]], C.red, 2.2, { smooth: false, sh: true });
+  k.L([[16, 50], [104, 50]], C.redD, 2.4, { smooth: false });
 };
 
 DRAW.nectar = (k) => {
@@ -384,8 +402,14 @@ DRAW.nectar = (k) => {
   k.R(44.5, 25, 31, 6, C.metal, { r: 2.5 });
   k.R(50, 13, 20, 13, C.kraft, { r: 2 });
   k.L([[37, 58], [36, 96]], '#ffffff', 3, { o: 0.5 });
-  k.R(36, 69, 50, 28, C.W, { tf: 'rotate(-2 62 83)' });
-  k.T(62, 89.5, 'nectar', 19, C.redD, { rot: -2 });
+  // the mark: a big trumpet flower on a white round label
+  k.E(61, 84, 20, 20, C.W);
+  k.G('rotate(-25 61 84)', () => {
+    k.S([[61, 98, 1], [57, 86], [50, 76], [54, 72], [61, 75], [68, 72], [72, 76], [65, 86]], C.red, { sw: 0.7 });
+    k.S([[61, 75, 1], [55, 70], [61, 67], [67, 70]], '#e05a6a', { sw: 0.5 });
+    k.L([[61, 75], [61, 64]], C.sun, 1.2);
+    leaf(k, 61, 98, 10, -40, C.moss);
+  });
   k.L([[60, 40], [86, 36], [98, 50]], C.kraftD, 1, {});
   k.G('rotate(14 100 60)', () => { k.P([[92, 50], [108, 50], [108, 70], [92, 70]], C.sun); flower(k, 100, 60, 5.5, C.red, C.W); });
 };
@@ -396,16 +420,17 @@ DRAW.mealworms = (k) => {
   k.R(22, 52, 76, 54, C.teal, { r: 5 });
   k.E(60, 52, 38, 10, C.tealD);
   k.E(60, 51, 33, 7.5, '#6b4a33', { sh: false, st: 0 });
-  // worm heap
-  const worm = (pts) => { k.L(pts, '#e5b574', 4.4, { edge: true }); k.L(pts, '#c98d4a', 4.4, { dash: '0.8 2.6', cap: 'butt' }); };
+  const worm = (pts, w = 4.4) => { k.L(pts, '#e5b574', w, { edge: true }); k.L(pts, '#c98d4a', w, { dash: '0.8 2.6', cap: 'butt' }); };
   worm([[34, 50], [42, 43], [52, 47], [58, 41]]);
   worm([[50, 53], [60, 46], [72, 50], [80, 44]]);
   worm([[62, 42], [70, 34], [80, 37]]);
   worm([[38, 56], [48, 52], [56, 57]]);
   worm([[68, 55], [78, 52], [86, 56]]);
+  // the mark: one big wriggly worm across a white band
   const g = k.pat('gingham', C.W, C.teal, 6);
-  k.R(22, 70, 76, 24, C.W, { st: C.tealD });
-  k.T(60, 89.5, 'worms', 23, C.tealD);
+  k.R(22, 68, 76, 28, C.W, { st: C.tealD });
+  worm([[30, 86], [40, 76], [52, 86], [64, 76], [76, 86], [86, 78]], 7.4);
+  k.dot(87, 77.6, 1.2, C.ink);
   k.R(22, 96, 76, 4, g, { sh: false, st: 0 });
 };
 
@@ -797,7 +822,7 @@ DRAW.point_shoot = (k) => {
 
 DRAW.zoom_lens = (k) => {
   // flat side elevation, cut from five papers
-  k.G('rotate(-14 60 62)', () => {
+  k.G('translate(57 61) scale(.86) rotate(-14) translate(-60 -62)', () => {
     k.R(50, 78, 18, 14, '#3d4450', { r: 2 });                 // tripod foot
     k.R(4, 46, 9, 32, C.metal, { r: 2 });                     // mount
     k.R(11, 41, 24, 42, '#3d4450', { r: 2 });
@@ -832,9 +857,9 @@ DRAW.tripod = (k) => {
   k.dot(60, 15.5, 2.2, C.sun);
 };
 
-DRAW.trail_cam = (k) => {
+DRAW.trail_cam = (k) => k.G('translate(60 61) scale(.82) translate(-60 -60)', () => {
   // strapped to a rough tree trunk with a leafy branch: a mossy case, one big lens, a flash window
-  k.S([[22, 0, 1], [98, 0, 1], [96, 40], [102, 84], [108, 120, 1], [12, 120, 1], [20, 80], [18, 36]], '#9a7655', { st: '#6e4f37' });
+  k.S([[22, 2, 1], [40, -2], [62, 3], [82, -1], [98, 2, 1], [96, 40], [102, 84], [108, 120, 1], [12, 120, 1], [20, 80], [18, 36]], '#9a7655', { st: '#6e4f37' });
   for (const [x, y, l] of [[30, 6, 18], [88, 10, 14], [26, 92, 16], [92, 96, 14], [60, 104, 12], [58, 2, 10]]) k.L([[x, y], [x + 1.5, y + l], [x - 0.5, y + l * 1.6]], '#6e4f37', 1.1, { o: 0.75 });
   k.L([[94, 30], [108, 18], [118, 8]], '#8a6747', 4.4, { sh: true, edge: true });
   leaf(k, 106, 18, 14, -150, C.leaf); leaf(k, 112, 12, 13, -60, C.moss); leaf(k, 116, 8, 11, -110, C.leaf);
@@ -850,7 +875,7 @@ DRAW.trail_cam = (k) => {
   // flash window + red record light
   k.R(70, 38, 15, 10, '#e8eef0', { r: 2, st: '#2d3138', sw: 1.3 });
   k.dot(78, 76, 3, C.red, { st: C.redD });
-};
+});
 
 DRAW.streaming_kit = (k) => {
   // broadcast waves
