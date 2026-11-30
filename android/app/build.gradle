@@ -1,0 +1,79 @@
+apply plugin: 'com.android.application'
+
+// ---------------------------------------------------------------------------
+// Upgrade safety (do not change without reading docs/ANDROID.md):
+// - applicationId must never change, or Android treats it as a different app.
+// - Every build must be signed with the SAME release key, or Android refuses
+//   to install it over the previous version.
+// - versionCode must always go up. It is the number of minutes since
+//   2026-01-01 UTC at build time, so any later build is always higher.
+// ---------------------------------------------------------------------------
+def buildVersionCode = (int) ((System.currentTimeMillis() / 1000L - 1767225600L) / 60L)
+def webVersion = new groovy.json.JsonSlurper().parse(file('../../package.json')).version
+def keystorePath = System.getenv('PORCHLIGHT_KEYSTORE_PATH')
+
+android {
+    namespace "com.monticore.porchlightbirds"
+    compileSdk rootProject.ext.compileSdkVersion
+    defaultConfig {
+        applicationId "com.monticore.porchlightbirds"
+        minSdkVersion rootProject.ext.minSdkVersion
+        targetSdkVersion rootProject.ext.targetSdkVersion
+        versionCode buildVersionCode
+        versionName webVersion
+        testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
+        aaptOptions {
+             // Files and dirs to omit from the packaged assets dir, modified to accommodate modern web apps.
+             // Default: https://android.googlesource.com/platform/frameworks/base/+/282e181b58cf72b6ca770dc7ca5f91f135444502/tools/aapt/AaptAssets.cpp#61
+            ignoreAssetsPattern '!.svn:!.git:!.ds_store:!*.scc:.*:!CVS:!thumbs.db:!picasa.ini:!*~'
+        }
+    }
+    signingConfigs {
+        release {
+            if (keystorePath) {
+                storeFile file(keystorePath)
+                storePassword System.getenv('PORCHLIGHT_KEYSTORE_PASSWORD')
+                keyAlias System.getenv('PORCHLIGHT_KEY_ALIAS') ?: 'porchlight'
+                keyPassword System.getenv('PORCHLIGHT_KEY_PASSWORD') ?: System.getenv('PORCHLIGHT_KEYSTORE_PASSWORD')
+            }
+        }
+    }
+    buildTypes {
+        release {
+            if (keystorePath) {
+                signingConfig signingConfigs.release
+            }
+            minifyEnabled false
+            proguardFiles getDefaultProguardFile('proguard-android.txt'), 'proguard-rules.pro'
+        }
+    }
+}
+
+repositories {
+    flatDir{
+        dirs '../capacitor-cordova-android-plugins/src/main/libs', 'libs'
+    }
+}
+
+dependencies {
+    implementation fileTree(include: ['*.jar'], dir: 'libs')
+    implementation "androidx.appcompat:appcompat:$androidxAppCompatVersion"
+    implementation "androidx.coordinatorlayout:coordinatorlayout:$androidxCoordinatorLayoutVersion"
+    implementation "androidx.core:core-splashscreen:$coreSplashScreenVersion"
+    implementation project(':capacitor-android')
+    testImplementation "junit:junit:$junitVersion"
+    androidTestImplementation "androidx.test.ext:junit:$androidxJunitVersion"
+    androidTestImplementation "androidx.test.espresso:espresso-core:$androidxEspressoCoreVersion"
+    implementation project(':capacitor-cordova-android-plugins')
+}
+
+apply from: 'capacitor.build.gradle'
+
+try {
+    def servicesJSON = file('google-services.json')
+    if (servicesJSON.text) {
+        apply plugin: 'com.google.gms.google-services'
+    }
+} catch(Exception e) {
+    logger.info("google-services.json not found, google-services plugin not applied. Push Notifications won't work")
+}

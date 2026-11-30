@@ -1,0 +1,74 @@
+name: Android APK
+
+on:
+  push:
+    branches: ['**']
+  workflow_dispatch:
+
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+
+      - name: Install
+        run: npm ci
+
+      - name: Game tests (includes save-upgrade tests)
+        run: npm test
+
+      - name: Check the release signing key is configured
+        env:
+          KEYSTORE_B64: ${{ secrets.PORCHLIGHT_KEYSTORE_B64 }}
+        run: |
+          if [ -z "$KEYSTORE_B64" ]; then
+            echo "::error::The PORCHLIGHT_KEYSTORE_B64 secret is not set. Every APK must be signed with the same key so it can install over older versions. See docs/ANDROID.md."
+            exit 1
+          fi
+
+      - name: Build web files and sync Android project
+        run: |
+          node tools/build-web.mjs
+          npx cap sync android
+
+      - name: Build signed release APK
+        env:
+          KEYSTORE_B64: ${{ secrets.PORCHLIGHT_KEYSTORE_B64 }}
+          PORCHLIGHT_KEYSTORE_PASSWORD: ${{ secrets.PORCHLIGHT_KEYSTORE_PASSWORD }}
+          PORCHLIGHT_KEY_ALIAS: porchlight
+        run: |
+          echo "$KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/porchlight.jks"
+          export PORCHLIGHT_KEYSTORE_PATH="$RUNNER_TEMP/porchlight.jks"
+          cd android
+          chmod +x gradlew
+          ./gradlew --no-daemon assembleRelease
+          rm -f "$RUNNER_TEMP/porchlight.jks"
+
+      - name: Verify signature matches the expected key
+        env:
+          # Fingerprint of the one permanent release certificate (public, not a secret).
+          EXPECTED_SHA256: 2c4de9a3a6413cf852119b5d8f8ba38f3a6ed1ee38fd6005788cdf5969b43db1
+        run: |
+          APK=android/app/build/outputs/apk/release/app-release.apk
+          APKSIGNER=$(ls "$ANDROID_HOME"/build-tools/*/apksigner | sort -V | tail -1)
+          "$APKSIGNER" verify --print-certs "$APK" | tee certs.txt
+          if ! grep -qi "SHA-256 digest: $EXPECTED_SHA256" certs.txt; then
+            echo "::error::APK was signed with a different key than expected. It would not install over the existing app."
+            exit 1
+          fi
+          cp "$APK" "porchlight-birds-$(node -p "require('./package.json').version")-${{ github.run_number }}.apk"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: porchlight-birds-apk
+          path: porchlight-birds-*.apk
+          retention-days: 30

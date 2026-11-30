@@ -1,0 +1,12 @@
+{
+  "appId": "com.monticore.porchlightbirds",
+  "appName": "Porchlight Birds",
+  "webDir": "www",
+  "server": {
+    "androidScheme": "https",
+    "hostname": "localhost"
+  },
+  "android": {
+    "allowMixedContent": false
+  }
+}

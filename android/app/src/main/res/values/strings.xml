@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">Porchlight Birds</string>
+    <string name="title_activity_main">Porchlight Birds</string>
+    <string name="package_name">com.monticore.porchlightbirds</string>
+    <string name="custom_url_scheme">com.monticore.porchlightbirds</string>
+</resources>
