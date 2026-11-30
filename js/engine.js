@@ -11,7 +11,7 @@
 import { BIRDS, BIRD_BY_ID, REGIONS } from './data/birds.js';
 import { ITEMS, ITEM_BY_ID } from './data/items.js';
 
-export const VERSION = 3;
+export const VERSION = 4;
 const MIN = 60 * 1000, HOUR = 60 * MIN, DAY = 24 * HOUR;
 
 // ───────────────────────────── tuning ─────────────────────────────
@@ -19,10 +19,11 @@ export const TUNING = {
   start: { coins: 40, trinkets: 6, feathers: 0 },
   // porch
   startSpots: 3,
-  spotPrices: [{ trinkets: 40 }, { trinkets: 100 }, { trinkets: 180, feathers: 5 }], // 4th, 5th, 6th spot
-  giftPileCap: 240,                      // >= biggest feeder capacity / smallest bite: one unattended fill never overflows
+  // 4th, 5th, 6th spot: mostly coins (porch growth is where coins go once fares stop climbing), a few trinkets
+  spotPrices: [{ coins: 120, trinkets: 15 }, { coins: 450, trinkets: 40 }, { coins: 1100, trinkets: 80, feathers: 3 }],
+  giftPileCap: 360,                      // >= biggest feeder capacity / smallest bite: one unattended fill never overflows
   // seed
-  spoilPerHour: 2,                       // units lost to wind, damp and squirrels per hour
+  spoilPerHour: 1,                       // units lost to wind, damp and squirrels per hour
   biteBySize: { s: 1, m: 2, l: 3 },      // units used up per visit (every visitor, whatever drew it in)
   flurryMs: 4 * MIN, flurryMult: 4, flurryCooldownMs: 20 * MIN, flurryBelow: 0.5,
   // arrivals: every species has its own rate; nobody's rate ever goes UP because others are missing
@@ -31,25 +32,30 @@ export const TUNING = {
   // "settling in": after the scripted opening, until openingMs after chooseHome, a free regular drops by
   // every settleGapMs and stays settleStayMs, so a new player who keeps watching never sits at an empty porch
   openingMs: 30 * MIN, settleGapMs: [45000, 110000], settleStayMs: [150000, 330000], settleHandoffMs: 10 * MIN,
-  visitsPerHour: [3.6, 1.5, 0.5, 0.2, 0.085], // own rate by rarity 1..5 with the right food out
+  visitsPerHour: [3.6, 1.5, 0.45, 0.16, 0.065], // own rate by rarity 1..5 with the right food out
   regularMaxRarity: 2,                   // rarity 1-2 are "regulars": they crowd each other and join flurries
   crowdCap: 12,                          // regulars together never exceed this many arrivals/h (x feeder.draw)
   likeBonus: 0.8,                        // rate x (1 + likeBonus * liked items placed)
   scatter: 0.5,                          // mixed-seed eaters still come at this share when other food is loaded
   decorDraw: 0.25,                        // a bird whose food is not out still drops by for each liked item, at this share
+  // word gets around: on a brand-new porch the rarest birds (rarity >= newPorchRarity) come at newPorchShare of
+  // their rate, rising evenly to the full rate over newPorchDays after chooseHome
+  newPorchRarity: 3, newPorchShare: 0.1, newPorchDays: 4,
+  localDraw: 0.15,                        // a bird of the home region with nothing out for it still looks in now and then, at this share
   revisitMs: [90000, 3 * MIN, 15 * MIN, 45 * MIN, 2 * HOUR], // after leaving, a species stays away this long (by rarity)
   minGapMs: 5000,
+  waitMs: 20 * MIN, waitMax: 3,          // a bird that finds no free seat waits on the railing this long for one (at most 3 wait)
   // stays
-  stayMs: [9 * MIN, 22 * MIN], shyStay: 0.65, likedStay: 1.25, minStayMs: 45000,
+  stayMs: [12 * MIN, 28 * MIN], shyStay: 0.65, likedStay: 1.25, minStayMs: 45000,
   // gifts
-  coinBase: [2, 6], rarityCoin: [1, 1.6, 2.6, 4.5, 8], likedGift: 1.2,
+  coinBase: [1, 3], rarityCoin: [1, 1.6, 2.6, 4.5, 8], likedGift: 1.2,
   trinketChance: 0.15, likedTrinket: 0.1,
   featherChance: [0.004, 0.01, 0.03, 0.08, 0.2],
   // a bird that leaves before its stay is up (photo spook, feeder swap, decor moved) leaves a smaller gift
   cutShort: 0.2,                         // gift share at least this; otherwise the share of the stay it got
   // keepsakes: a rare, long-tail memento. A small chance on each visit (from the 2nd, and never in the first
   // keepsakeMinHours after its first home visit), raised by the right setup, with a soft pity in DAYS
-  keepsakeBase: [0.004, 0.007, 0.011, 0.02, 0.032],  // per-visit chance by rarity on a plain visit for its food
+  keepsakeBase: [0.0045, 0.008, 0.013, 0.025, 0.042],  // per-visit chance by rarity on a plain visit for its food
   keepsakeMinHours: 4,
   keepsakeSideDish: 0.6,                 // x when it only came for the spill ('scatter') or the decor ('decor')
   keepsakeFavFood: 1.6,                  // x when its favourite food (diet[0]) is what it ate
@@ -63,7 +69,7 @@ export const TUNING = {
   discoveryCoins: 12, autoPhotoMax: 3,
   // channel
   hype: [0.6, 1.2, 2.5, 6, 14], photoSubs: 0.5,
-  incomePerRootSub: 0.18, channelCapHours: 8,
+  incomePerRootSub: 0.3, channelCapHours: 12,
   milestones: [
     { subs: 10, coins: 20 }, { subs: 25, coins: 30, trinkets: 5 }, { subs: 50, coins: 50 },
     { subs: 100, coins: 80, feathers: 1 }, { subs: 250, coins: 150, trinkets: 10 },
@@ -73,6 +79,7 @@ export const TUNING = {
     { subs: 50000, coins: 4000, feathers: 4 }, { subs: 100000, coins: 6000, feathers: 5 },
   ],
   // grants
+  grantCoins: 0.5,                       // scales every grant's coin reward
   grantSlots: 3, grantActiveMax: 2, grantTickMs: 4 * HOUR, grantOfferTtlMs: 24 * HOUR, grantActiveTtlMs: 4 * DAY,
   // travel
   travel: {
@@ -83,15 +90,20 @@ export const TUNING = {
     rainforest_lodge: { x: 2.5, y: -3.5, rich: 1.4 },
     outback_station: { x: 9, y: -5, rich: 1.5 },
   },
-  tripCostBase: 220, tripCostPerDist: 65, tripCostGrowth: 0.9,
-  tripMsBase: 2 * HOUR, tripMsPerDist: 1 * HOUR,
+  // fare = (tripCostBase + tripCostPerDist x distance rank) x rich, rounded to 5, + tripCostStep x birds already brought home FROM THAT REGION
+  // (distance decides the fare; a region gets a little dearer as you collect it, so no single cheap region is farmed)
+  tripCostBase: 100, tripCostPerDist: 35, tripCostStep: 40,
+  // standing invitations: a bird brought home from a trip has to be lured to the porch (its food or a liked item out).
+  // Until its first home visit it comes `eager` x as often as usual; while `max` invitations are open no new trip can start.
+  invite: { max: 2, eager: 3 },
+  tripMsBase: 2.5 * HOUR, tripMsPerDist: 1 * HOUR,
   tripSightings: 4, tripPickWeight: [10, 7, 4, 2.5, 1.5],
   // a local guide, paid in trinkets: the trip is shorter and rarer birds are likelier to come home
   guide: { trinketsBase: 15, trinketsPerDist: 10, durationMult: 0.6, rareBoost: 2 },
   // decor upgrades, paid in trinkets: each tier makes an item better at its job
   upgrade: { maxTier: 3, costMult: [0.75, 1.5, 2.5], minCost: 10, attract: 0.25, comfort: 0.08, play: 0.04,
     names: ['Spruced up', 'Hand-painted', 'Heirloom'] },
-  souvenir: { coinShare: 0.4, trinkets: 20, feathers: 1 },
+  souvenir: { coinShare: 1, trinkets: 20, feathers: 1 },   // the fare back, plus the trinkets and a feather
   // reserves (long-term sink): sponsor a region's habitat, its birds visit home a little more often
   reserve: { maxLevel: 10, coinBase: 780, coinGrowth: 1.55, trinketsPerLevel: 15, feathersPerLevel: 2, bonus: 0.05 },
   // away
@@ -99,9 +111,9 @@ export const TUNING = {
 };
 
 const T = TUNING;
-const BIRDS_IN = {};
+const BIRDS_IN = Object.create(null);
 for (const b of BIRDS) (BIRDS_IN[b.region] ||= []).push(b);
-const REGION_BY_ID = Object.fromEntries(REGIONS.map(r => [r.id, r]));
+const REGION_BY_ID = Object.assign(Object.create(null), Object.fromEntries(REGIONS.map(r => [r.id, r])));
 const SIZE_NAME = { s: 'small', m: 'medium', l: 'large' };
 
 // ───────────────────────────── rng ─────────────────────────────
@@ -151,6 +163,7 @@ export function createInitialState(now = 0, seed) {
     hidden: {},
     visitors: [],
     cooldowns: {},
+    waiting: [],
     nextArrivalAt: null,
     gifts: [],
     journal: {},
@@ -218,14 +231,22 @@ export function migrate(saved) {
     if (!v || !BIRD_BY_ID[v.speciesId] || typeof v.id !== 'string') continue;
     const onFeeder = v.spot === 'feeder';
     if (!onFeeder && !(Number.isInteger(v.spot) && s.porch.spots[v.spot])) continue;
-    s.visitors.push({ id: v.id, speciesId: v.speciesId, spot: v.spot, perch: onFeeder ? Math.max(0, Math.floor(num(v.perch))) : 0,
+    const seatN = onFeeder ? Infinity : seatsOf(s.porch.spots[v.spot]);
+    const perch = Math.max(0, Math.floor(num(v.perch)));
+    if (!onFeeder && (perch >= seatN || s.visitors.some(x => x.spot === v.spot && x.perch === perch))) continue;
+    s.visitors.push({ id: v.id, speciesId: v.speciesId, spot: v.spot, perch,
       itemId: onFeeder ? s.porch.feeder.itemId : s.porch.spots[v.spot], seedId: ITEM_BY_ID[v.seedId] ? v.seedId : 'mixed_seed',
-      arrivedAt: Math.floor(num(v.arrivedAt, s.lastTick)), leaveAt: Math.floor(num(v.leaveAt, s.lastTick)), stay: 0, liked: !!v.liked, why: ['food', 'scatter', 'decor'].includes(v.why) ? v.why : 'food', photos: Math.floor(num(v.photos)), poseSeed: num(v.poseSeed) >>> 0 });
+      arrivedAt: Math.floor(num(v.arrivedAt, s.lastTick)), leaveAt: Math.floor(num(v.leaveAt, s.lastTick)), stay: 0, liked: !!v.liked, why: ['food', 'scatter', 'decor', 'local'].includes(v.why) ? v.why : 'food', photos: Math.floor(num(v.photos)), poseSeed: num(v.poseSeed) >>> 0 });
     const nv = s.visitors[s.visitors.length - 1];
     nv.stay = Math.max(1, Math.floor(num(v.stay, nv.leaveAt - nv.arrivedAt)));
   }
   s.cooldowns = {};
   if (saved.cooldowns && typeof saved.cooldowns === 'object') for (const id of Object.keys(saved.cooldowns)) if (BIRD_BY_ID[id] && num(saved.cooldowns[id]) > 0) s.cooldowns[id] = Math.floor(saved.cooldowns[id]);
+  s.waiting = [];
+  if (Array.isArray(saved.waiting)) for (const w of saved.waiting.slice(0, T.waitMax)) {
+    if (!w || !BIRD_BY_ID[w.speciesId] || !s.homeList.includes(w.speciesId) || s.waiting.some(x => x.speciesId === w.speciesId)) continue;
+    s.waiting.push({ speciesId: w.speciesId, why: ['food', 'scatter', 'decor', 'local'].includes(w.why) ? w.why : 'food', since: Math.floor(num(w.since, s.lastTick)), until: Math.floor(num(w.until, s.lastTick)) });
+  }
   s.reserves = {};
   if (saved.reserves && typeof saved.reserves === 'object') for (const r of REGIONS) { const lv = Math.min(T.reserve.maxLevel, Math.floor(num(saved.reserves[r.id]))); if (lv > 0) s.reserves[r.id] = lv; }
   s.upgrades = {};
@@ -247,6 +268,7 @@ export function migrate(saved) {
     if (!BIRD_BY_ID[id] || !e || typeof e !== 'object') continue;
     const ne = { ...blankEntry(), ...e };
     ne.visits = Math.max(0, Math.floor(num(e.visits)));
+    if (ne.keepsakeVisits !== undefined) { if (typeof e.keepsakeVisits === 'number' && isFinite(e.keepsakeVisits) && ne.keepsakeAt) ne.keepsakeVisits = Math.max(1, Math.min(ne.visits, Math.floor(e.keepsakeVisits))); else delete ne.keepsakeVisits; }
     ne.photos = Array.isArray(e.photos) ? e.photos.filter(p => p && typeof p === 'object').slice(0, T.photosKept) : [];
     ne.photoCount = Math.max(ne.photos.length, Math.floor(num(e.photoCount)));
     ne.bestQuality = ne.photos.reduce((m, p) => Math.max(m, num(p.quality)), 0);
@@ -359,6 +381,9 @@ function likedPlaced(bird, spots, upgrades = {}) {
   return n;
 }
 const isPresent = (state, id) => state.visitors.some(v => v.speciesId === id);
+const seatsOf = itemId => (ITEM_BY_ID[itemId] && ITEM_BY_ID[itemId].seats) || 1;
+/** A trip bird on the home list that has not visited the porch yet: a standing invitation. */
+const isInvited = (state, bird) => bird.region !== state.homeRegion && !state.journal[bird.id]?.seenHome;
 const isCooling = (state, id, t) => (state.cooldowns[id] || 0) > t;
 /**
  * The arrival model. Every enabled home-list species gets its OWN arrivals-per-hour:
@@ -377,6 +402,7 @@ function poolRates(state, t, over) {
   const rows = [];
   if (!seedId) return { rows, total: 0, regular: 0, rare: 0 };
   let regSum = 0;
+  const fame = porchFame(state, t);
   for (const id of state.homeList) {
     if (!isEnabled(state, id)) continue;
     const bird = BIRD_BY_ID[id];
@@ -385,9 +411,11 @@ function poolRates(state, t, over) {
     if (bird.diet.includes(seedId)) { m = 1 + T.likeBonus * liked; why = 'food'; }
     else if (bird.diet.includes('mixed_seed')) { m = T.scatter * (1 + T.likeBonus * liked); why = 'scatter'; }
     else if (liked) { m = T.decorDraw * liked; why = 'decor'; }
+    if (bird.region === state.homeRegion && m < T.localDraw) { m = T.localDraw; why = 'local'; }   // a local looks in now and then
     if (!m) continue;
     const regular = bird.rarity <= T.regularMaxRarity;
-    const raw = T.visitsPerHour[bird.rarity - 1] * m * (1 + T.reserve.bonus * (state.reserves[bird.region] || 0));
+    const eager = isInvited(state, bird) ? T.invite.eager : 1;   // a standing invitation: keen to see the place
+    const raw = T.visitsPerHour[bird.rarity - 1] * m * eager * (1 + T.reserve.bonus * (state.reserves[bird.region] || 0)) * (bird.rarity >= T.newPorchRarity ? fame : 1);
     if (regular) regSum += raw;
     rows.push({ bird, why, regular, liked, raw, base: 0, rate: 0 });
   }
@@ -400,6 +428,12 @@ function poolRates(state, t, over) {
     if (r.regular) regular += r.base; else rare += r.base;
   }
   return { rows, total: regular * flurry + rare, regular, rare };
+}
+/** 0..1: how well known a new porch is to the rarest birds (see TUNING.newPorchDays). */
+export function porchFame(state, t = state.lastTick) {
+  if (!state.openingUntil) return 1;
+  const age = t - (state.openingUntil - T.openingMs);
+  return Math.min(1, T.newPorchShare + (1 - T.newPorchShare) * Math.max(0, age) / (T.newPorchDays * DAY));
 }
 /**
  * The scripted opening, regulars (rarity 1-2) only: 'warm' for the first few visits (quick, short stays),
@@ -516,7 +550,7 @@ function makeOffer(state, t) {
     const bird = pickWeighted(state, list, b => [6, 5, 3, 1.5, 0.6][b.rarity - 1]);
     g.params = { speciesId: bird.id };
     g.goal = [8, 6, 4, 3, 2][bird.rarity - 1];
-    g.reward = { coins: round5(45 * T.rarityCoin[bird.rarity - 1] * scale) };
+    g.reward = { coins: round5(45 * T.grantCoins * T.rarityCoin[bird.rarity - 1] * scale) };
     if (bird.rarity >= 3) g.reward.feathers = 1; else g.reward.trinkets = 6;
   } else if (type === 'photo_group') {
     const groups = [{ kind: 'any' }];
@@ -531,17 +565,17 @@ function makeOffer(state, t) {
     const pool = list.filter(b => groupHas(group, b)).length;
     g.params = { group };
     g.goal = Math.max(1, Math.min(pool, 2 + Math.floor(rnd(state) * 3)));
-    g.reward = { coins: round5(35 * g.goal * scale) };
+    g.reward = { coins: round5(35 * T.grantCoins * g.goal * scale) };
     if (g.goal >= 3) g.reward.feathers = 1; else g.reward.trinkets = 8;
   } else if (type === 'quality_photo') {
     const minQuality = bestShot >= 5 ? (rnd(state) < 0.4 ? 5 : 4) : Math.min(4, bestShot);
     g.params = { minQuality, minRarity };
-    g.reward = { coins: round5(40 * (minQuality - 1) * scale), feathers: minQuality >= 4 ? 2 : 1 };
+    g.reward = { coins: round5(40 * T.grantCoins * (minQuality - 1) * scale), feathers: minQuality >= 4 ? 2 : 1 };
   } else {
     const hours = 2 + Math.floor(rnd(state) * 4);
     g.params = { hours };
     g.goal = hours * HOUR;
-    g.reward = { coins: round5(30 * hours * scale), feathers: hours >= 4 ? 1 : 0, trinkets: hours >= 4 ? 0 : 5 };
+    g.reward = { coins: round5(30 * T.grantCoins * hours * scale), feathers: hours >= 4 ? 1 : 0, trinkets: hours >= 4 ? 0 : 5 };
   }
   return g;
 }
@@ -586,14 +620,22 @@ function pickSpot(state, bird, why) {
   const usedPerches = new Set(state.visitors.filter(v => v.spot === 'feeder').map(v => v.perch));
   let perch = -1;
   for (let i = 0; i < feeder.perches; i++) if (!usedPerches.has(i)) { perch = i; break; }
-  const usedSpots = new Set(state.visitors.filter(v => v.spot !== 'feeder').map(v => v.spot));
   const liked = [], other = [];
-  state.porch.spots.forEach((id, i) => { if (id && !usedSpots.has(i)) (bird.likes.includes(id) ? liked : other).push(i); });
+  state.porch.spots.forEach((id, i) => { if (id && freeSeat(state, i) >= 0) (bird.likes.includes(id) ? liked : other).push(i); });
+  const seat = spot => ({ spot, perch: freeSeat(state, spot) });
   // a bird that came for the decor goes straight to it; one that came to eat still prefers a favourite seat
-  if (liked.length && (perch < 0 || why === 'decor' || rnd(state) < 0.7)) return { spot: liked[Math.floor(rnd(state) * liked.length)], liked: true };
+  if (liked.length && (perch < 0 || why === 'decor' || rnd(state) < 0.7)) return { ...seat(liked[Math.floor(rnd(state) * liked.length)]), liked: true };
   if (perch >= 0) return { spot: 'feeder', perch, liked: false };
-  if (other.length) return { spot: other[Math.floor(rnd(state) * other.length)], liked: false };
+  if (other.length) return { ...seat(other[Math.floor(rnd(state) * other.length)]), liked: false };
   return null;
+}
+/** The first free seat on porch spot i (benches, baths and mats seat two), or -1. */
+function freeSeat(state, i) {
+  const id = state.porch.spots[i];
+  if (!id) return -1;
+  const used = new Set(state.visitors.filter(v => v.spot === i).map(v => v.perch || 0));
+  for (let k = 0; k < seatsOf(id); k++) if (!used.has(k)) return k;
+  return -1;
 }
 function arrive(state, t, events) {
   state.nextArrivalAt = null;
@@ -603,16 +645,47 @@ function arrive(state, t, events) {
   const phase = openingPhase(state, pool, t), warm = phase !== null;
   let rows = pool.rows;
   // the scripted opening lands a regular whenever one is free (while settling in, one past its revisit pause)
-  if (warm) rows = rows.filter(r => r.regular && !isPresent(state, r.bird.id) && (phase === 'warm' || !isCooling(state, r.bird.id, t)));
+  if (warm) rows = rows.filter(r => r.regular && !isPresent(state, r.bird.id) && !isWaiting(state, r.bird.id, t) && (phase === 'warm' || !isCooling(state, r.bird.id, t)));
   if (rows.length) {
     const row = pickWeighted(state, rows, r => r.rate);
     const bird = row.bird;
     // The draw is over the whole pool. If the bird drawn is already here or was here too recently, nobody
     // comes this time: that is what keeps each species at (or under) its own rate however few are eligible.
-    const blocked = !warm && (isPresent(state, bird.id) || isCooling(state, bird.id, t));
+    const blocked = !warm && (isPresent(state, bird.id) || isCooling(state, bird.id, t) || isWaiting(state, bird.id, t));
     const place = blocked ? null : pickSpot(state, bird, row.why);
-    if (!blocked && !place) state.stats.missed++;
-    if (place) {
+    // no free seat: it waits on the railing for a while and takes the next seat that comes free
+    if (!blocked && !place) {
+      dropStaleWaiting(state, t);
+      if (state.waiting.length < T.waitMax) state.waiting.push({ speciesId: bird.id, why: row.why, since: t, until: t + T.waitMs });
+      else state.stats.missed++;
+    }
+    if (place) land(state, bird, row.why, place, phase, t, events);
+  }
+  scheduleArrival(state, t);
+}
+const isWaiting = (state, id, t) => state.waiting.some(w => w.speciesId === id && w.until > t);
+function dropStaleWaiting(state, t) {
+  const keep = state.waiting.filter(w => w.until > t);
+  state.stats.missed += state.waiting.length - keep.length;
+  state.waiting = keep;
+}
+/** A seat just came free: the longest-waiting bird on the railing takes it. */
+function seatWaiting(state, t, events) {
+  dropStaleWaiting(state, t);
+  if (!state.waiting.length || seedAmount(state, t) <= 0) return;
+  for (const w of state.waiting) {
+    const bird = BIRD_BY_ID[w.speciesId];
+    if (isPresent(state, bird.id) || !isEnabled(state, bird.id) || !state.homeList.includes(bird.id)) continue;
+    const place = pickSpot(state, bird, w.why);
+    if (!place) return;
+    state.waiting.splice(state.waiting.indexOf(w), 1);
+    land(state, bird, w.why, place, openingPhase(state, poolRates(state, t), t), t, events);
+    return;
+  }
+}
+function land(state, bird, why, place, phase, t, events) {
+  {
+    {
       const f = state.porch.feeder;
       const onFeeder = place.spot === 'feeder';
       const itemId = onFeeder ? f.itemId : state.porch.spots[place.spot];
@@ -620,9 +693,12 @@ function arrive(state, t, events) {
       let stay = Math.max(T.minStayMs, between(state, T.stayMs) * (1 - T.shyStay * bird.shy) * itemComfort(state, itemId) * (place.liked ? T.likedStay : 1));
       if (phase === 'warm') stay = Math.min(stay, between(state, T.warmupStayMs) * (1 + T.warmupStayGrow * state.stats.visits));
       // while settling in, short stays; near the end they stretch so the porch is not empty at the hand-off
-      else if (phase === 'settle') stay = Math.min(stay, Math.max(between(state, T.settleStayMs), state.openingUntil + T.settleHandoffMs - t));
+      else if (phase === 'settle') {
+        const short = between(state, T.settleStayMs);
+        stay = Math.min(stay, t + short < state.openingUntil ? short : Math.max(short, state.openingUntil + T.settleHandoffMs - t));
+      }
       stay = Math.round(stay);
-      const v = { id: nextId(state, 'v'), speciesId: bird.id, spot: place.spot, perch: onFeeder ? place.perch : 0, itemId, seedId: f.seedId, why: row.why,
+      const v = { id: nextId(state, 'v'), speciesId: bird.id, spot: place.spot, perch: place.perch || 0, itemId, seedId: f.seedId, why,
         arrivedAt: t, leaveAt: t + stay, stay, liked: place.liked, photos: 0, poseSeed: Math.floor(rnd(state) * 4294967296) >>> 0 };
       state.visitors.push(v);
       state.stats.visits++;
@@ -630,7 +706,7 @@ function arrive(state, t, events) {
       const first = !e.seenHome;
       e.visits++; e.lastSeenAt = t;
       if (first) { e.seenHome = true; e.firstSeenAt = t; }
-      events.push({ type: 'birdArrived', at: t, speciesId: bird.id, visitorId: v.id, spot: v.spot, itemId, first, why: row.why });
+      events.push({ type: 'birdArrived', at: t, speciesId: bird.id, visitorId: v.id, spot: v.spot, itemId, first, why });
       if (first) events.push({ type: 'newSpecies', at: t, speciesId: bird.id });
       addSubs(state, T.hype[bird.rarity - 1] * streamMult(state), t, events);
       grantsOnVisit(state, bird.id, t, events);
@@ -640,7 +716,6 @@ function arrive(state, t, events) {
       else setSeed(state, left, t);
     }
   }
-  scheduleArrival(state, t);
 }
 function photoScore(state, bird, pose, luck, auto) {
   let body = 0, lens = 0, steady = 0;
@@ -711,7 +786,10 @@ function depart(state, v, t, events, reason = 'left') {
     // a bird hurried off before its stay was up leaves a smaller gift (no farming by spooking or reshuffling)
     const share = Math.min(1, Math.max(T.cutShort, (t - v.arrivedAt) / Math.max(1, v.stay || (v.leaveAt - v.arrivedAt))));
     const mult = T.rarityCoin[r] * (v.why === 'food' || !v.why ? ITEM_BY_ID[v.seedId]?.giftMult || 1 : 1) * (v.liked ? T.likedGift : 1);
-    const gift = { id: nextId(state, 'g'), speciesId: bird.id, at: t, coins: Math.max(1, Math.round(between(state, T.coinBase) * mult * share)), trinkets: 0, feathers: 0, keepsake: null, itemId: v.itemId };
+    // a full stay always leaves at least a coin; a cut-short one rounds by chance, so hurrying birds never earns more
+    const rawCoins = between(state, T.coinBase) * mult * share;
+    const coins = share < 1 ? Math.floor(rawCoins + rnd(state)) : Math.max(1, Math.round(rawCoins));
+    const gift = { id: nextId(state, 'g'), speciesId: bird.id, at: t, coins, trinkets: 0, feathers: 0, keepsake: null, itemId: v.itemId };
     const early = state.stats.visits <= 3 && state.stats.trinketsEarned === 0 && !state.gifts.some(g => g.trinkets);
     if (early || rnd(state) < (T.trinketChance + itemPlay(state, v.itemId) + (v.liked ? T.likedTrinket : 0)) * share) {
       gift.trinkets = 1 + (rnd(state) < 0.2 * bird.rarity ? 1 : 0) + (bird.rarity >= 4 ? 1 : 0) + (early ? 1 : 0);
@@ -720,7 +798,7 @@ function depart(state, v, t, events, reason = 'left') {
     if (!e.keepsakeAt) {
       const chance = keepsakeVisitChance(state, bird, v, t) * share;
       if (chance > 0 && rnd(state) < chance) {
-        e.keepsakeAt = t; gift.keepsake = bird.keepsake.id;
+        e.keepsakeAt = t; e.keepsakeVisits = e.visits; gift.keepsake = bird.keepsake.id;
         events.push({ type: 'keepsake', at: t, speciesId: bird.id, keepsakeId: bird.keepsake.id });
       }
     }
@@ -803,7 +881,7 @@ export function advance(state, now) {
       accrue(state, t - state.lastTick);
       state.lastTick = t;
       switch (nx.kind) {
-        case 'leave': depart(state, nx.ref, t, events); break;
+        case 'leave': depart(state, nx.ref, t, events); seatWaiting(state, t, events); break;
         case 'empty': {
           const seedId = state.porch.feeder.seedId;
           setSeed(state, 0, t); state.nextArrivalAt = null;
@@ -881,8 +959,7 @@ export const actions = {
     if (!it) return fail('unknown_item');
     if (it.category === 'seed') {
       if (it.free) return fail('free_item');
-      qty = Math.floor(qty);
-      if (!(qty >= 1 && qty <= 20)) return fail('bad_quantity');
+      if (!Number.isInteger(qty) || qty < 1 || qty > 20) return fail('bad_quantity');
       const price = { coins: (it.price.coins || 0) * qty };
       if (!canAfford(state, price)) return fail('cannot_afford', { price });
       pay(state, price);
@@ -1061,7 +1138,7 @@ export const actions = {
     enabled = !!enabled;
     if (enabled === isEnabled(state, speciesId)) return { speciesId, enabled, changed: false };
     if (!enabled && state.homeList.filter(id => isEnabled(state, id)).length <= 1) return fail('last_bird');
-    if (enabled) delete state.hidden[speciesId]; else state.hidden[speciesId] = true;
+    if (enabled) delete state.hidden[speciesId]; else { state.hidden[speciesId] = true; state.waiting = state.waiting.filter(w => w.speciesId !== speciesId); }
     scheduleArrival(state, now);
     events.push({ type: 'birdVisibility', at: now, speciesId, enabled });
     return { speciesId, enabled, changed: true };
@@ -1144,6 +1221,8 @@ export const actions = {
     if (!REGION_BY_ID[regionId]) return fail('unknown_region');
     if (regionId === state.homeRegion) return fail('home_region');
     if (state.trip) return fail('trip_in_progress');
+    const invited = openInvites(state);
+    if (invited.length >= T.invite.max) return fail('invites_waiting', { waiting: invited });
     guide = !!guide;
     const cost = tripCost(state, regionId), duration = tripDuration(state, regionId, guide);
     const price = { coins: cost, ...(guide ? guidePrice(state, regionId) : {}) };
@@ -1152,7 +1231,7 @@ export const actions = {
     const birds = BIRDS_IN[regionId];
     const missing = birds.filter(b => !state.homeList.includes(b.id));
     const seen = [];
-    const w = b => T.tripPickWeight[b.rarity - 1];
+    const w = b => T.tripPickWeight[b.rarity - 1] * (guide && b.rarity >= 3 ? T.guide.rareBoost : 1);   // a guide finds the rarer birds
     if (missing.length) seen.push(pickWeighted(state, missing, w));   // guarantee: a not-yet-listed bird is always sighted
     while (seen.length < Math.min(T.tripSightings, birds.length)) seen.push(pickWeighted(state, birds.filter(b => !seen.includes(b)), w));
     for (let i = seen.length - 1; i > 0; i--) { const j = Math.floor(rnd(state) * (i + 1)); [seen[i], seen[j]] = [seen[j], seen[i]]; }
@@ -1162,20 +1241,33 @@ export const actions = {
     return { cost, price, guide, endsAt: now + duration };
   }),
 
-  /** Come home from a finished trip and bring exactly one new bird along. No payload. */
-  finishTrip: action((state, _p, now, events) => {
+  /**
+   * Come home from a finished trip and bring exactly one new bird along. Payload {speciesId?}: the player may
+   * choose any sighted bird of this trip that is not on the home list yet; without a choice one is picked at random.
+   */
+  finishTrip: action((state, { speciesId: wanted }, now, events) => {
     const trip = state.trip;
     if (!trip) return fail('no_trip');
     if (now < trip.endsAt) return fail('trip_not_finished', { endsAt: trip.endsAt });
+    const freshNow = () => [...new Set([...trip.sightings, ...trip.plan.map(p => p.speciesId)])].filter(id => !state.homeList.includes(id));
+    if (wanted !== undefined && wanted !== null && !freshNow().includes(wanted)) return fail('not_sighted', { choices: freshNow() });
     // normally advance() has already revealed everything; be tolerant if it has not
     for (const p of trip.plan) { trip.sightings.push(p.speciesId); const e = entry(state, p.speciesId); if (!e.seenAway) { e.seenAway = true; e.firstSeenAwayAt = now; } }
-    const fresh = [...new Set(trip.sightings)].filter(id => !state.homeList.includes(id)).map(id => BIRD_BY_ID[id]);
+    trip.plan = [];
+    // guarantee (also for trips planned by an older version): a new bird is sighted while the region has any left
+    const missing = BIRDS_IN[trip.regionId].filter(b => !state.homeList.includes(b.id));
+    if (missing.length && !freshNow().length) {
+      const b = pickWeighted(state, missing, x => T.tripPickWeight[x.rarity - 1]);
+      trip.sightings.push(b.id);
+      const e = entry(state, b.id); if (!e.seenAway) { e.seenAway = true; e.firstSeenAwayAt = now; }
+    }
+    const fresh = freshNow().map(id => BIRD_BY_ID[id]);
     let speciesId = null, souvenir = null;
     if (fresh.length) {
-      speciesId = pickWeighted(state, fresh, b => T.tripPickWeight[b.rarity - 1] * (trip.guide && b.rarity >= 3 ? T.guide.rareBoost : 1)).id;
+      speciesId = wanted || pickWeighted(state, fresh, b => T.tripPickWeight[b.rarity - 1] * (trip.guide && b.rarity >= 3 ? T.guide.rareBoost : 1)).id;
       state.homeList.push(speciesId);
     } else {
-      souvenir = { coins: round5(trip.cost * T.souvenir.coinShare), trinkets: T.souvenir.trinkets, feathers: T.souvenir.feathers };
+      souvenir = souvenirFor(trip.cost);
       gain(state, souvenir);
     }
     const sightings = trip.sightings.slice();
@@ -1183,8 +1275,8 @@ export const actions = {
     state.stats.trips++;
     state.trip = null;
     scheduleArrival(state, now);
-    events.push({ type: 'tripFinished', at: now, regionId: trip.regionId, speciesId, sightings, souvenir });
-    return { regionId: trip.regionId, speciesId, sightings, souvenir };
+    events.push({ type: 'tripFinished', at: now, regionId: trip.regionId, speciesId, sightings, souvenir, chosen: !!wanted });
+    return { regionId: trip.regionId, speciesId, sightings, souvenir, chosen: !!wanted };
   }),
 
   /** Sponsor a region's habitat reserve one level up: its birds visit home more often. Payload {regionId}. */
@@ -1210,6 +1302,7 @@ export const actions = {
     return {};
   }),
 };
+function souvenirFor(cost) { return { coins: Math.floor(cost * T.souvenir.coinShare / 5) * 5, trinkets: T.souvenir.trinkets, feathers: T.souvenir.feathers }; }
 function cleanName(name) { return typeof name === 'string' ? name.replace(/[\u0000-\u001f<>]/g, '').trim().slice(0, 28) : ''; }
 
 // ───────────────────────────── selectors / UI helpers ─────────────────────────────
@@ -1280,6 +1373,10 @@ export function birdNeeds(state, speciesId, now = state.lastTick) {
   return { speciesId, foods, likes, eatsFreeSeed: bird.diet.includes('mixed_seed'), onHomeList: state.homeList.includes(speciesId),
     comesNow: !!row, why: row ? row.why : null };
 }
+/** Birds waiting on the railing for a seat right now: [{speciesId, why, since, until}] (real birds: one lands as soon as a seat frees). */
+export function waitingBirds(state, now = state.lastTick) {
+  return state.waiting.filter(w => w.until > now && !isPresent(state, w.speciesId));
+}
 /** Price of the next porch spot, or null when all are unlocked. */
 export function nextSpotPrice(state) {
   return T.spotPrices[state.porch.spots.length - T.startSpots] || null;
@@ -1299,14 +1396,15 @@ export function availableSpots(state) {
   const feeder = ITEM_BY_ID[state.porch.feeder.itemId];
   const onFeeder = state.visitors.filter(v => v.spot === 'feeder');
   const porch = state.porch.spots.map((itemId, index) => {
-    const v = state.visitors.find(x => x.spot === index);
-    return { index, itemId, visitorId: v ? v.id : null, free: !!itemId && !v };
+    const vs = state.visitors.filter(x => x.spot === index);
+    const seats = itemId ? seatsOf(itemId) : 0;
+    return { index, itemId, visitorId: vs[0] ? vs[0].id : null, visitorIds: vs.map(v => v.id), seats, freeSeats: Math.max(0, seats - vs.length), free: !!itemId && vs.length < seats };
   });
   return {
     feeder: { itemId: feeder.id, perches: feeder.perches, used: onFeeder.length, free: Math.max(0, feeder.perches - onFeeder.length), visitorIds: onFeeder.map(v => v.id) },
     porch,
     emptySpots: porch.filter(p => !p.itemId).map(p => p.index),
-    freeSeats: Math.max(0, feeder.perches - onFeeder.length) + porch.filter(p => p.free).length,
+    freeSeats: Math.max(0, feeder.perches - onFeeder.length) + porch.reduce((n, p) => n + p.freeSeats, 0),
     unlocked: state.porch.spots.length, max: T.startSpots + T.spotPrices.length, nextPrice: nextSpotPrice(state),
   };
 }
@@ -1386,9 +1484,8 @@ export function visitChances(state, now = state.lastTick) {
  * minute (not already here, not inside its revisit pause, a seat free). 0 when the feeder is empty.
  */
 export function trafficRate(state, now = state.lastTick) {
-  if (availableSpots(state).freeSeats <= 0) return 0;
-  let sum = 0;
-  for (const r of poolRates(state, now).rows) if (!isPresent(state, r.bird.id) && !isCooling(state, r.bird.id, now)) sum += r.rate;
+  let sum = 0;   // (with every seat taken a newcomer waits on the railing for the next free one, so it still counts)
+  for (const r of poolRates(state, now).rows) if (!isPresent(state, r.bird.id) && !isCooling(state, r.bird.id, now) && !isWaiting(state, r.bird.id, now)) sum += r.rate;
   return sum;
 }
 /**
@@ -1431,7 +1528,7 @@ export function birdStatus(state, speciesId) {
   const onHomeList = state.homeList.includes(speciesId);
   return { speciesId, bird, onHomeList, enabled: onHomeList && isEnabled(state, speciesId), known: e.seenHome || e.seenAway || onHomeList,
     seenHome: e.seenHome, seenAway: e.seenAway, visits: e.visits, firstSeenAt: e.firstSeenAt, firstSeenAwayAt: e.firstSeenAwayAt, lastSeenAt: e.lastSeenAt,
-    hasKeepsake: !!e.keepsakeAt, keepsakeAt: e.keepsakeAt, keepsakeMood: keepsakeOdds(state, speciesId).mood, photos: e.photos, bestPhoto: e.photos[0] || null, bestQuality: e.bestQuality, photoCount: e.photoCount,
+    hasKeepsake: !!e.keepsakeAt, keepsakeAt: e.keepsakeAt, keepsakeVisits: typeof e.keepsakeVisits === 'number' ? e.keepsakeVisits : null, keepsakeMood: keepsakeOdds(state, speciesId).mood, photos: e.photos, bestPhoto: e.photos[0] || null, bestQuality: e.bestQuality, photoCount: e.photoCount,
     present: state.visitors.some(v => v.speciesId === speciesId) };
 }
 /** Journal progress counters, overall and per region. */
@@ -1462,8 +1559,32 @@ export function tripDistance(state, regionId) {
 }
 /** Coin cost of a trip to `regionId` right now. */
 export function tripCost(state, regionId) {
-  const owned = BIRDS_IN[regionId].filter(b => state.homeList.includes(b.id)).length;
-  return round5((T.tripCostBase + T.tripCostPerDist * tripDistance(state, regionId)) * T.travel[regionId].rich * (1 + T.tripCostGrowth * Math.min(owned, 7)));
+  return tripBaseFare(state, regionId) + T.tripCostStep * BIRDS_IN[regionId].filter(b => state.homeList.includes(b.id)).length;
+}
+/** The fare to a region before any of its birds are home: distance and how dear the region is. */
+export function tripBaseFare(state, regionId) {
+  return round5((T.tripCostBase + T.tripCostPerDist * tripDistance(state, regionId)) * T.travel[regionId].rich);
+}
+/** Birds brought home from trips so far. */
+export function tripBirds(state) {
+  return state.homeList.filter(id => BIRD_BY_ID[id].region !== state.homeRegion).length;
+}
+/**
+ * Standing invitations: trip birds on the home list (enabled) that have not visited the porch yet, oldest first.
+ * While TUNING.invite.max are open, no new trip can start: the porch has to bring them in.
+ */
+export function openInvites(state) {
+  return state.homeList.filter(id => !state.hidden[id] && isInvited(state, BIRD_BY_ID[id]));
+}
+/** One row per open invitation: what would lure it, and whether the porch already does. */
+export function inviteInfo(state, now = state.lastTick) {
+  const rows = poolRates(state, now).rows;
+  return openInvites(state).map(id => {
+    const row = rows.find(r => r.bird.id === id);
+    const log = state.tripLog.slice().reverse().find(x => x.speciesId === id);
+    return { speciesId: id, since: log ? log.finishedAt : null, lured: !!row, why: row ? row.why : null,
+      perHour: row ? landsPerHour(row.bird, row.base) : 0, everyMs: row ? HOUR / landsPerHour(row.bird, row.base) : null, needs: birdNeeds(state, id, now) };
+  });
 }
 /** Real-time length of a trip to `regionId`, in ms. */
 export function tripDuration(state, regionId, guide = false) {
@@ -1476,16 +1597,18 @@ export function guidePrice(state, regionId) {
 /** One row per region other than home: cost, duration, which birds are still missing, whether you can go. */
 export function tripOptions(state) {
   if (!state.homeRegion) return [];
+  const invites = openInvites(state).length;
   return REGIONS.filter(r => r.id !== state.homeRegion).map(r => {
     const birds = BIRDS_IN[r.id];
     const owned = birds.filter(b => state.homeList.includes(b.id)).map(b => b.id);
     const missing = birds.filter(b => !state.homeList.includes(b.id)).map(b => b.id);
     const cost = tripCost(state, r.id);
-    const reason = state.trip ? 'trip_in_progress' : state.coins < cost ? 'cannot_afford' : null;
+    const reason = state.trip ? 'trip_in_progress' : invites >= T.invite.max ? 'invites_waiting' : state.coins < cost ? 'cannot_afford' : null;
     const gPrice = guidePrice(state, r.id);
     return { regionId: r.id, region: r, cost, durationMs: tripDuration(state, r.id), owned, missing,
       guidePrice: gPrice, guideDurationMs: tripDuration(state, r.id, true), guideAffordable: !reason && canAfford(state, { coins: cost, ...gPrice }),
       seenAway: missing.filter(id => state.journal[id]?.seenAway), total: birds.length, complete: missing.length === 0,
+      fareStep: missing.length ? T.tripCostStep : 0, souvenir: missing.length ? null : souvenirFor(cost),
       affordable: state.coins >= cost, available: !reason, reason };
   });
 }

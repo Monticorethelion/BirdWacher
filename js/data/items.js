@@ -3,8 +3,8 @@
 // Effect fields by category (see docs/ENGINE.md, "Items"):
 //   feeder:    capacity (seed units it holds), perches (birds it seats), accepts (seed ids), draw (traffic multiplier)
 //   seed:      bagUnits (units per purchase), giftMult (birds leave more after good food), free (never runs out)
-//   furniture: comfort (stay-time multiplier for a bird sitting on it)
-//   toy:       play (extra chance of a trinket from a bird that sat on it)
+//   furniture: comfort (stay-time multiplier for a bird sitting on it), seats (birds it seats, default 1)
+//   toy:       play (extra chance of a trinket from a bird that sat on it), seats (default 1)
 //   camera:    photo {body, lens, steady} quality parts, autoPhoto (trail cam), stream (subscriber-gain bonus)
 // Price keys: coins, trinkets, feathers. A missing key means 0. An empty price is free.
 
@@ -12,22 +12,22 @@ export const ITEMS = [
   // ───────────── feeders (coins) ─────────────
   { id: 'tray_feeder', category: 'feeder', name: 'Tray Feeder', starter: true,
     desc: 'A plain cedar tray on a chain. Nothing fancy, everybody welcome.',
-    price: {}, capacity: 120, perches: 2, draw: 1, accepts: ['mixed_seed', 'sunflower', 'mealworms'] },
+    price: {}, capacity: 180, perches: 2, draw: 1, accepts: ['mixed_seed', 'sunflower', 'mealworms'] },
   { id: 'tube_feeder', category: 'feeder', name: 'Tube Feeder',
     desc: 'Six little ports and six little perches. The finches queue like it is a bakery.',
-    price: { coins: 200 }, capacity: 180, perches: 3, draw: 1.1, accepts: ['mixed_seed', 'sunflower', 'nyjer'] },
+    price: { coins: 200 }, capacity: 240, perches: 3, draw: 1.1, accepts: ['mixed_seed', 'sunflower', 'nyjer'] },
   { id: 'suet_cage', category: 'feeder', name: 'Suet Cage',
     desc: 'A wire cage for the greasy good stuff. Woodpeckers hang off it upside down.',
-    price: { coins: 380 }, capacity: 180, perches: 2, draw: 1.05, accepts: ['suet_cake'] },
+    price: { coins: 380 }, capacity: 240, perches: 2, draw: 1.05, accepts: ['suet_cake'] },
   { id: 'fruit_spike', category: 'feeder', name: 'Fruit Spike',
     desc: 'Two pegs for orange halves and a dish underneath. Sticky, cheerful, worth it.',
-    price: { coins: 450 }, capacity: 160, perches: 2, draw: 1.05, accepts: ['orange_halves', 'mealworms'] },
+    price: { coins: 450 }, capacity: 220, perches: 2, draw: 1.05, accepts: ['orange_halves', 'mealworms'] },
   { id: 'nectar_feeder', category: 'feeder', name: 'Nectar Feeder',
     desc: 'Red glass, four tiny flowers. I rinse it out more often than my own teacup.',
-    price: { coins: 520 }, capacity: 180, perches: 3, draw: 1.05, accepts: ['nectar'] },
+    price: { coins: 520 }, capacity: 240, perches: 3, draw: 1.05, accepts: ['nectar'] },
   { id: 'hopper_feeder', category: 'feeder', name: 'Hopper Feeder',
     desc: 'A little barn with a roof that lifts. Holds enough to last me through a long lie-in.',
-    price: { coins: 820 }, capacity: 240, perches: 4, draw: 1.2, accepts: ['mixed_seed', 'sunflower', 'mealworms'] },
+    price: { coins: 820 }, capacity: 360, perches: 4, draw: 1.2, accepts: ['mixed_seed', 'sunflower', 'mealworms'] },
 
   // ───────────── seed (coins, consumable; one purchase = bagUnits) ─────────────
   { id: 'mixed_seed', category: 'seed', name: 'Mixed Seed', starter: true, free: true,
@@ -55,7 +55,7 @@ export const ITEMS = [
   // ───────────── furniture (trinkets; one bird can sit on each) ─────────────
   { id: 'welcome_mat', category: 'furniture', name: 'Welcome Mat',
     desc: 'Bristly, a bit faded, says HELLO. The ground-feeders take it personally.',
-    price: { trinkets: 8 }, comfort: 1.1 },
+    price: { trinkets: 8 }, comfort: 1.1, seats: 2 },
   { id: 'potted_fern', category: 'furniture', name: 'Potted Fern',
     desc: 'Big and floppy and good to hide under. I water it when I remember.',
     price: { trinkets: 20 }, comfort: 1.2 },
@@ -76,13 +76,13 @@ export const ITEMS = [
     price: { trinkets: 75 }, comfort: 1.2 },
   { id: 'trellis', category: 'furniture', name: 'Trellis',
     desc: 'White lattice with a climbing rose that is slowly winning. A hundred places to perch.',
-    price: { trinkets: 90 }, comfort: 1.25 },
+    price: { trinkets: 90 }, comfort: 1.25, seats: 2 },
   { id: 'bird_bath', category: 'furniture', name: 'Bird Bath',
     desc: 'A stone dish on a pedestal. Bathers stay ages and leave the porch soaked.',
-    price: { trinkets: 110 }, comfort: 1.45 },
+    price: { trinkets: 110 }, comfort: 1.45, seats: 2 },
   { id: 'porch_swing', category: 'furniture', name: 'Porch Swing',
     desc: 'Creaks on the back-swing. The big birds like the height and the view.',
-    price: { trinkets: 140 }, comfort: 1.4 },
+    price: { trinkets: 140 }, comfort: 1.4, seats: 2 },
 
   // ───────────── toys (trinkets; one bird can play on each) ─────────────
   { id: 'pinwheel', category: 'toy', name: 'Pinwheel',
@@ -105,7 +105,7 @@ export const ITEMS = [
     price: { trinkets: 60 }, play: 0.2 },
   { id: 'dust_bath', category: 'toy', name: 'Dust Bath',
     desc: 'A shallow tray of fine dry sand. Looks like nothing. Causes absolute joy.',
-    price: { trinkets: 70 }, play: 0.22 },
+    price: { trinkets: 70 }, play: 0.22, seats: 2 },
   { id: 'nest_box', category: 'toy', name: 'Nest Box',
     desc: 'A little cedar house with a round door. Everybody pops in to inspect the property.',
     price: { trinkets: 95 }, play: 0.25 },
@@ -116,7 +116,7 @@ export const ITEMS = [
     price: {}, photo: { body: 1.6 } },
   { id: 'point_shoot', category: 'camera', name: 'Point-and-Shoot',
     desc: 'A proper little camera with a wrist strap. Suddenly the feathers have edges.',
-    price: { feathers: 5 }, photo: { body: 2.4 } },
+    price: { feathers: 2 }, photo: { body: 2.4 } },
   { id: 'tripod', category: 'camera', name: 'Tripod',
     desc: 'Three wobbly legs that somehow stop the wobble. No more blurry tails.',
     price: { feathers: 8 }, photo: { steady: 0.6 } },
@@ -134,5 +134,6 @@ export const ITEMS = [
     price: { feathers: 26 }, stream: 0.4 },
 ];
 
-export const ITEM_BY_ID = Object.fromEntries(ITEMS.map(it => [it.id, it]));
+// null-prototype lookups: ids like '__proto__' or 'constructor' are simply unknown
+export const ITEM_BY_ID = Object.assign(Object.create(null), Object.fromEntries(ITEMS.map(it => [it.id, it])));
 export const ITEMS_BY_CATEGORY = ITEMS.reduce((m, it) => { (m[it.category] ||= []).push(it); return m; }, {});

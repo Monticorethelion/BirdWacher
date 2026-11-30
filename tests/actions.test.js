@@ -128,14 +128,16 @@ test('feeders: swapping returns unsuitable seed to the pantry and trims overflow
   const s = rich(1);
   for (const id of ['hopper_feeder', 'suet_cage', 'tube_feeder']) E.actions.buyItem(s, { itemId: id }, T0);
   assert.equal(E.actions.placeItem(s, { itemId: 'hopper_feeder' }, T0).replaced, 'tray_feeder');
-  assert.equal(s.porch.feeder.amount, 120, 'mixed seed carries over');
-  assert.equal(E.actions.refillSeed(s, { seedId: 'sunflower', autoBuy: true }, T0).bought, 3);
-  assert.equal(s.porch.feeder.amount, 240); assert.equal(s.pantry.sunflower, 60);
+  const cap = id => ITEM_BY_ID[id].capacity;
+  assert.equal(s.porch.feeder.amount, cap('tray_feeder'), 'mixed seed carries over');
+  const bags = Math.ceil(cap('hopper_feeder') / 100);
+  assert.equal(E.actions.refillSeed(s, { seedId: 'sunflower', autoBuy: true }, T0).bought, bags);
+  assert.equal(s.porch.feeder.amount, cap('hopper_feeder')); assert.equal(s.pantry.sunflower, bags * 100 - cap('hopper_feeder'));
   E.actions.placeItem(s, { itemId: 'tube_feeder' }, T0);
-  assert.equal(s.porch.feeder.amount, 180); assert.equal(s.pantry.sunflower, 60 + 60, 'overflow goes back');
+  assert.equal(s.porch.feeder.amount, cap('tube_feeder')); assert.equal(s.pantry.sunflower, bags * 100 - cap('tube_feeder'), 'overflow goes back');
   E.actions.placeItem(s, { itemId: 'suet_cage' }, T0);
   assert.equal(s.porch.feeder.seedId, null); assert.equal(s.porch.feeder.amount, 0);
-  assert.equal(s.pantry.sunflower, 300, 'nothing is lost');
+  assert.equal(s.pantry.sunflower, bags * 100, 'nothing is lost');
   assert.equal(s.nextArrivalAt, null);
   assert.equal(E.feederInfo(s).empty, true);
   assert.equal(E.actions.refillSeed(s, {}, T0).error, 'no_seed', 'defaults to suet, none in the pantry');
@@ -167,7 +169,7 @@ test('refillSeed: free seed, pantry seed, auto-buy, flurry and refusals', () => 
   assert.equal(top.added, 10); assert.ok(Math.abs(s.porch.feeder.amount - (left + 10)) < 1e-9);
   // switching back to the free seed keeps the leftovers
   const back = E.actions.refillSeed(s, { seedId: 'mixed_seed' }, T0 + 3 * HOUR);
-  assert.equal(back.added, 120); assert.equal(s.pantry.sunflower, Math.floor(left + 10));
+  assert.equal(back.added, ITEM_BY_ID.tray_feeder.capacity); assert.equal(s.pantry.sunflower, Math.floor(left + 10));
   assert.equal(s.coins, 6);
 });
 
@@ -194,13 +196,15 @@ test('refill flurry: fresh seed brings a bird quickly, but cannot be farmed', ()
 test('unlockSpot: three extra spots, then no more', () => {
   const s = start(1);
   assert.equal(E.actions.unlockSpot(s, {}, T0).error, 'cannot_afford');
-  s.trinkets = 1000;
+  s.trinkets = 1000; s.coins = 5000;
+  const [p4, p5, p6] = E.TUNING.spotPrices;
   assert.equal(E.actions.unlockSpot(s, {}, T0).spots, 4);
   assert.equal(E.actions.unlockSpot(s, {}, T0).spots, 5);
   assert.equal(E.actions.unlockSpot(s, {}, T0).error, 'cannot_afford', 'the sixth needs feathers');
-  s.feathers = 5;
+  s.feathers = p6.feathers;
   assert.equal(E.actions.unlockSpot(s, {}, T0).spots, 6);
-  assert.equal(s.feathers, 0); assert.equal(s.trinkets, 1000 - 40 - 100 - 180);
+  assert.equal(s.feathers, 0); assert.equal(s.trinkets, 1000 - p4.trinkets - p5.trinkets - p6.trinkets);
+  assert.equal(s.coins, 5000 - p4.coins - p5.coins - p6.coins);
   assert.equal(E.actions.unlockSpot(s, {}, T0).error, 'max_spots');
   assert.equal(E.nextSpotPrice(s), null);
   const spots = E.availableSpots(s);
@@ -263,45 +267,49 @@ test('setBirdVisible: toggles, refuses strangers and the last enabled bird', () 
 });
 
 test('show/hide and diet are respected: hidden birds never arrive, and every arrival has a reason to be there', () => {
-  const s = rich(6);
-  for (const id of ['black_capped_chickadee', 'american_goldfinch']) E.actions.setBirdVisible(s, { speciesId: id, enabled: false }, T0);
-  let t = T0;
-  const visited = () => Object.keys(s.journal).filter(id => s.journal[id].visits > 0).sort();
-  for (let i = 0; i < 80; i++) { t += 30 * MIN; E.advance(s, t); E.actions.refillSeed(s, {}, t); if (s.away) E.actions.dismissAway(s, {}, t); }
-  assert.ok(s.stats.visits > 20);
-  assert.deepEqual(visited(), ['mourning_dove'], 'the only enabled mixed-seed eater');
-  // switch food: sunflower eaters arrive, the dove keeps coming for the scatter, hidden ones still stay away
-  E.actions.refillSeed(s, { seedId: 'sunflower', autoBuy: true }, t);
-  const doves = s.journal.mourning_dove.visits;
-  const whys = {};
-  for (let i = 0; i < 160; i++) { t += 30 * MIN; for (const ev of E.advance(s, t)) if (ev.type === 'awayRecap') E.actions.dismissAway(s, {}, t); E.actions.refillSeed(s, { autoBuy: true }, t); for (const v of s.visitors) whys[v.speciesId] = v.why; }
-  assert.deepEqual(visited(), ['blue_jay', 'mourning_dove', 'northern_cardinal']);
-  assert.ok(s.journal.mourning_dove.visits > doves, 'mixed-seed eaters still come for the scatter');
-  assert.deepEqual(whys, { blue_jay: 'food', mourning_dove: 'scatter', northern_cardinal: 'food' });
-  assert.ok(s.journal.mourning_dove.visits - doves < s.journal.northern_cardinal.visits + s.journal.blue_jay.visits + doves, 'scatter is a trickle, not the main draw');
-  // decor draws in a bird whose food is not out; nothing draws in a hidden one
-  for (const id of ['flower_box', 'pinwheel']) { E.actions.buyItem(s, { itemId: id }, t); E.actions.placeItem(s, { itemId: id }, t); }
-  const row = E.visitChances(s, t).find(r => r.speciesId === 'ruby_throated_hummingbird');
-  assert.deepEqual([row.why, row.reason, row.likedPlaced.length], ['decor', null, 2]);
-  assert.ok(Math.abs(row.rate - E.TUNING.visitsPerHour[3] * E.TUNING.decorDraw * 2) < 1e-9);
-  assert.equal(E.visitChances(s, t).find(r => r.speciesId === 'american_goldfinch').rate, 0, 'hidden: likes the flower box, still stays away');
-  for (let i = 0; i < 400 && !s.journal.ruby_throated_hummingbird?.visits; i++) { t += 30 * MIN; E.advance(s, t); E.actions.refillSeed(s, { autoBuy: true }, t); }
-  assert.ok(s.journal.ruby_throated_hummingbird.visits >= 1, 'the hummingbird came for the flowers');
-  assert.equal(s.journal.american_goldfinch, undefined); assert.equal(s.journal.black_capped_chickadee, undefined);
-  // a porch with nothing any enabled bird wants attracts nobody, and re-enabling fixes it
-  E.actions.removeItem(s, { itemId: 'flower_box' }, t); E.actions.removeItem(s, { itemId: 'pinwheel' }, t);
-  for (const id of ['blue_jay', 'northern_cardinal', 'mourning_dove']) E.actions.setBirdVisible(s, { speciesId: id, enabled: false }, t);
-  t += HOUR; E.advance(s, t);    // let whoever is on the porch leave
-  const visits = s.stats.visits;
-  assert.equal(s.nextArrivalAt, null, 'nothing is scheduled: there is no fake "retry" arrival');
-  t += 12 * HOUR; E.advance(s, t);
-  assert.equal(s.stats.visits, visits);
-  assert.equal(E.trafficRate(s), 0);
-  E.actions.setBirdVisible(s, { speciesId: 'american_goldfinch', enabled: true }, t);
-  E.actions.refillSeed(s, { autoBuy: true }, t);
-  assert.ok(s.nextArrivalAt > t);
-  t += 3 * HOUR; E.advance(s, t);
-  assert.ok(s.journal.american_goldfinch?.seenHome);
+  // the locals' occasional drop-ins (localDraw) are switched off here; they have their own test
+  const localDraw = E.TUNING.localDraw; E.TUNING.localDraw = 0;
+  try {
+    const s = rich(6);
+    for (const id of ['black_capped_chickadee', 'american_goldfinch']) E.actions.setBirdVisible(s, { speciesId: id, enabled: false }, T0);
+    let t = T0;
+    const visited = () => Object.keys(s.journal).filter(id => s.journal[id].visits > 0).sort();
+    for (let i = 0; i < 80; i++) { t += 30 * MIN; E.advance(s, t); E.actions.refillSeed(s, {}, t); if (s.away) E.actions.dismissAway(s, {}, t); }
+    assert.ok(s.stats.visits > 20);
+    assert.deepEqual(visited(), ['mourning_dove'], 'the only enabled mixed-seed eater');
+    // switch food: sunflower eaters arrive, the dove keeps coming for the scatter, hidden ones still stay away
+    E.actions.refillSeed(s, { seedId: 'sunflower', autoBuy: true }, t);
+    const doves = s.journal.mourning_dove.visits;
+    const whys = {};
+    for (let i = 0; i < 160; i++) { t += 30 * MIN; for (const ev of E.advance(s, t)) if (ev.type === 'awayRecap') E.actions.dismissAway(s, {}, t); E.actions.refillSeed(s, { autoBuy: true }, t); for (const v of s.visitors) whys[v.speciesId] = v.why; }
+    assert.deepEqual(visited(), ['blue_jay', 'mourning_dove', 'northern_cardinal']);
+    assert.ok(s.journal.mourning_dove.visits > doves, 'mixed-seed eaters still come for the scatter');
+    assert.deepEqual(whys, { blue_jay: 'food', mourning_dove: 'scatter', northern_cardinal: 'food' });
+    assert.ok(s.journal.mourning_dove.visits - doves < s.journal.northern_cardinal.visits + s.journal.blue_jay.visits + doves, 'scatter is a trickle, not the main draw');
+    // decor draws in a bird whose food is not out; nothing draws in a hidden one
+    for (const id of ['flower_box', 'pinwheel']) { E.actions.buyItem(s, { itemId: id }, t); E.actions.placeItem(s, { itemId: id }, t); }
+    const row = E.visitChances(s, t).find(r => r.speciesId === 'ruby_throated_hummingbird');
+    assert.deepEqual([row.why, row.reason, row.likedPlaced.length], ['decor', null, 2]);
+    assert.ok(Math.abs(row.rate - E.TUNING.visitsPerHour[3] * E.TUNING.decorDraw * 2) < 1e-9);
+    assert.equal(E.visitChances(s, t).find(r => r.speciesId === 'american_goldfinch').rate, 0, 'hidden: likes the flower box, still stays away');
+    for (let i = 0; i < 400 && !s.journal.ruby_throated_hummingbird?.visits; i++) { t += 30 * MIN; E.advance(s, t); E.actions.refillSeed(s, { autoBuy: true }, t); }
+    assert.ok(s.journal.ruby_throated_hummingbird.visits >= 1, 'the hummingbird came for the flowers');
+    assert.equal(s.journal.american_goldfinch, undefined); assert.equal(s.journal.black_capped_chickadee, undefined);
+    // a porch with nothing any enabled bird wants attracts nobody, and re-enabling fixes it
+    E.actions.removeItem(s, { itemId: 'flower_box' }, t); E.actions.removeItem(s, { itemId: 'pinwheel' }, t);
+    for (const id of ['blue_jay', 'northern_cardinal', 'mourning_dove']) E.actions.setBirdVisible(s, { speciesId: id, enabled: false }, t);
+    t += HOUR; E.advance(s, t);    // let whoever is on the porch leave
+    const visits = s.stats.visits;
+    assert.equal(s.nextArrivalAt, null, 'nothing is scheduled: there is no fake "retry" arrival');
+    t += 12 * HOUR; E.advance(s, t);
+    assert.equal(s.stats.visits, visits);
+    assert.equal(E.trafficRate(s), 0);
+    E.actions.setBirdVisible(s, { speciesId: 'american_goldfinch', enabled: true }, t);
+    E.actions.refillSeed(s, { autoBuy: true }, t);
+    assert.ok(s.nextArrivalAt > t);
+    t += 3 * HOUR; E.advance(s, t);
+    assert.ok(s.journal.american_goldfinch?.seenHome);
+  } finally { E.TUNING.localDraw = localDraw; }
 });
 
 test('porch seats: never more birds than perches + placed items, one species at a time, one bird per item', () => {

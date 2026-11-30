@@ -95,7 +95,7 @@ function startHTML(state, info) {
   return `<section class="st-start paper lined tilt-l">
     <i class="tape pink"></i>
     <h2>Start a feeder-cam channel</h2>
-    <p>Point a camera at the feeder and let the internet watch. Every bird that lands brings new subscribers, subscribers pay a trickle of coins, and the birds never ask for a cut.</p>
+    <p>Point a camera at the feeder and let the internet watch. Every bird that lands brings new fans, fans bring in ad money (a second income next to the gifts), and the birds never ask for a cut.</p>
     ${info.canStart ? `
       <label class="label" for="st-name">Call it…</label>
       <input id="st-name" class="st-input" maxlength="28" autocomplete="off" placeholder="${esc(ideas[0])}" value="">
@@ -167,7 +167,7 @@ function channelHTML(state, now) {
   }).join('');
   const notes = chatNotes(state, now);
   const upcoming = out.next.slice(0, 4);
-  const ms = T.milestones.map((m, i) => `<span class="st-ms ${i < info.milestonesReached ? 'got' : i === info.milestonesReached ? 'next' : ''} ${m.feathers ? 'gold' : ''}" title="${m.subs} subscribers">${subsLabel(m.subs)}</span>`).join('');
+  const ms = T.milestones.map((m, i) => `<span class="st-ms ${i < info.milestonesReached ? 'got' : i === info.milestonesReached ? 'next' : ''} ${m.feathers ? 'gold' : ''}" title="${m.subs} fans">${subsLabel(m.subs)}</span>`).join('');
   const paid = channelPaid(state);
   // golden feathers are what camera gear costs: show the next piece they bring closer
   const wantGear = ITEMS.filter(it => it.category === 'camera' && !state.owned[it.id] && it.price.feathers).sort((a, b) => a.price.feathers - b.price.feathers)[0];
@@ -175,7 +175,7 @@ function channelHTML(state, now) {
   const footOffer = [...state.grants.offers, ...state.grants.active].find(g => g.type === 'footage');
   const footHTML = `<div class="st-footage ${footOffer ? 'has' : ''}"><span class="sticker">${sealSVG(SPONSOR_INK['Ornithology Lab'])}</span><span class="grow">${footOffer
       ? `The Ornithology Lab pays <b>${rewardHTML(footOffer.reward)}</b> for ${fmtNum(footOffer.params?.hours || 0)} hours of this footage.`
-      : 'The Ornithology Lab buys feeder-cam footage: watch the post for a footage grant (about 30 coins an hour of birds on air).'}</span>
+      : `The Ornithology Lab buys feeder-cam footage: watch the post for a footage grant (about ${Math.round(30 * (T.grantCoins ?? 1))} coins an hour of birds on air).`}</span>
       <button class="btn small secondary" data-act="tab" data-id="grants">Grants</button></div>`;
   return `
   <section class="st-channel paper">
@@ -198,7 +198,7 @@ function channelHTML(state, now) {
 
   <section class="st-milestones paper lined">
     <i class="tape corner-l"></i>
-    <h3 class="st-mtitle">Fan milestones <small>the channel's real payday</small></h3>
+    <h3 class="st-mtitle">Fan milestones <small>bonus paydays, on top of ads</small></h3>
     ${nm ? `<div class="row st-mrow"><span class="label">Next: ${fmtNum(nm.subs)} fans</span><span class="grow"></span><span class="note"><span data-t="subs2">${fmtNum(info.subscribers)}</span> / ${fmtNum(nm.subs)}</span></div>
     <div class="st-bar mile"><i data-t="mile" style="width:${(mPct * 100).toFixed(1)}%"></i></div>` : '<div class="label">Every milestone reached!</div>'}
     ${upcoming.length ? `<div class="st-mup">${upcoming.map(m => `<span class="st-mcard ${m.feathers ? 'gold' : ''}"><b>${subsLabel(m.subs)}</b><small>fans</small><span class="st-mrew">${rewardHTML(m)}</span><em>${fmtEta(m.etaH)}</em></span>`).join('')}</div>` : ''}
@@ -210,7 +210,7 @@ function channelHTML(state, now) {
   <section class="st-tipjar paper kraft tilt-r">
     <div class="row">
       <div class="grow">
-        <div class="label">Ad pennies</div>
+        <div class="label">Ad money</div>
         <div class="st-pending">${icon('coin')}<b data-t="unclaimed">${fmtNum(info.unclaimed)}</b><span class="note">/ ${fmtNum(info.cap)} max · <span data-t="rate">${info.ratePerHour.toFixed(1)}</span>/h</span></div>
         <div class="st-bar"><i data-t="jar" style="width:${(Math.min(1, info.unclaimed / Math.max(1, info.cap)) * 100).toFixed(1)}%"></i></div>
         <div class="note" data-t="jarnote">${jarNote(info)}</div>
@@ -236,7 +236,9 @@ function channelHTML(state, now) {
   </section>
   ${cameraHTML(state)}`;
 }
-const jarNote = info => info.full ? 'The jar is full: tip it out so it keeps filling.' : 'Small change from ads, up to 8 hours of it. The big money is the milestones.';
+const jarNote = info => info.full
+  ? 'The jar is full: tip it out so it keeps filling.'
+  : `About ${fmtNum(info.ratePerHour * 24)} coins a day at this size, and it grows with every fan. The jar holds ${E.TUNING.channelCapHours || 12} hours of it.`;
 
 function cameraHTML(state) {
   const c = cameraStars(state);
@@ -500,9 +502,9 @@ function helpHTML(state, g, now, kind) {
     return `<span class="st-hb ${x.comes ? 'comes' : 'no'} ${x.done ? 'done' : ''}" title="${esc(known ? birdName(x.id) : 'not met yet')}">${birdSVG(x.id, { size: 34 })}${x.done ? '<i>✓</i>' : x.comes ? '' : '<i>?</i>'}</span>`;
   }).join('')}${help.birds.length > 8 ? `<span class="st-hmore">+${help.birds.length - 8}</span>` : ''}</div>` : '';
   return `<div class="st-help ${help.ready ? 'ok' : 'todo'}">
-    <div class="st-hhead">${help.ready ? 'Field notes: you can do this now' : 'Field notes: what it needs'}</div>
+    <div class="st-hhead">${help.ready ? 'Doable now' : 'What it needs'}</div>
     ${birds}
-    ${help.lines.map(t => `<p>${esc(t)}</p>`).join('')}
+    ${help.lines.slice(0, help.ready ? 1 : 2).map(t => `<p>${esc(t)}</p>`).join('')}
     ${help.steps.length ? `<ul class="st-steps">${help.steps.map(s => stepHTML(state, s)).join('')}</ul>` : ''}
   </div>`;
 }
@@ -560,7 +562,7 @@ function grantsHTML(state, now) {
   const done = gr.active.filter(g => g.done);
   const going = gr.active.filter(g => !g.done);
   const parts = [];
-  parts.push(`<div class="st-ghead paper kraft tilt-l"><h2>Science grants</h2><p>Researchers pay for good porch data. Accept up to two at once; each gives you four days. Every letter comes with field notes saying what to put out.</p>
+  parts.push(`<div class="st-ghead paper kraft tilt-l"><h2>Science grants</h2><p>Paid porch research. Two at a time, four days each.</p>
     <div class="st-gstats"><span><b>${gr.completed}</b> funded</span><span><b>${gr.active.length}</b>/${E.TUNING.grantActiveMax} on the go</span></div></div>`);
   for (const f of funded) parts.push(grantHTML(state, f.grant, now, 'funded', f.reward));
   for (const g of done) parts.push(grantHTML(state, g, now, 'active'));

@@ -1,0 +1,108 @@
+// Save safety: reading, upgrading, exporting and importing the one save slot.
+// Pure apart from the `storage` object passed in (localStorage in the browser, a stub in tests).
+//
+// Rules:
+//  - The save lives under SAVE_KEY forever. The key never changes; engine.migrate upgrades old shapes.
+//  - Before an older-version save is rewritten in the new shape, the original text is copied to BACKUP_KEY.
+//  - A save that cannot be read is never silently overwritten: its text is kept under CORRUPT_KEY first.
+//    If even that copy cannot be written, the store goes read-only for this session.
+import * as engine from './engine.js';
+
+export const SAVE_KEY = 'porchlight.save.v1';
+export const BACKUP_KEY = 'porchlight.save.backup';
+export const CORRUPT_KEY = 'porchlight.save.corrupt';
+export const GAME_VERSION = '1.5.0';
+/**
+ * Per-save notes kept by screens outside the engine state (the journal's porch-notes field log).
+ * An export carries them under EXTRAS_FIELD so a save moved to another phone keeps its porch notes.
+ */
+export const EXTRA_KEYS = ['porchlight.journal.ledger'];
+export const EXTRAS_FIELD = 'porchlightExtras';
+const defaultStorage = () => { try { return typeof localStorage !== 'undefined' ? localStorage : null; } catch { return null; } };
+
+function get(storage, key) { try { return storage.getItem(key); } catch { return null; } }
+function put(storage, key, value) { try { storage.setItem(key, value); return true; } catch { return false; } }
+
+/** True when the parsed value looks like a Porchlight save at all (not just any JSON). */
+export function looksLikeSave(v) {
+  return !!v && typeof v === 'object' && !Array.isArray(v)
+    && (typeof v.lastTick === 'number' || typeof v.createdAt === 'number')
+    && ('homeRegion' in v || 'coins' in v || 'journal' in v);
+}
+
+/**
+ * Read the save from storage.
+ * Returns {state, notice, readOnly}:
+ *   notice: null | 'upgraded' | 'corrupt' | 'corrupt-unsaved'
+ *   readOnly: true when the unreadable save could not be set aside (the caller must not overwrite it).
+ */
+export function loadSave(storage, nowMs) {
+  const raw = get(storage, SAVE_KEY);
+  if (raw === null || raw === undefined || raw === '') return { state: engine.createInitialState(nowMs), notice: null, readOnly: false };
+  let parsed = null;
+  try { parsed = JSON.parse(raw); } catch { parsed = null; }
+  if (!looksLikeSave(parsed)) {
+    const kept = put(storage, CORRUPT_KEY, raw);
+    return { state: engine.createInitialState(nowMs), notice: kept ? 'corrupt' : 'corrupt-unsaved', readOnly: !kept };
+  }
+  const oldVersion = typeof parsed.version === 'number' ? parsed.version : 0;
+  let notice = null;
+  if (oldVersion < engine.VERSION) {
+    put(storage, BACKUP_KEY, raw);
+    notice = 'upgraded';
+  }
+  try { return { state: engine.migrate(parsed), notice, readOnly: false }; }
+  catch (e) {
+    const kept = put(storage, CORRUPT_KEY, raw);
+    return { state: engine.createInitialState(nowMs), notice: kept ? 'corrupt' : 'corrupt-unsaved', readOnly: !kept };
+  }
+}
+
+/** The save as JSON text, ready to copy or download, with the screens' per-save notes (EXTRA_KEYS) riding along. */
+export function exportSave(state, storage = defaultStorage()) {
+  const extras = {};
+  if (storage) for (const k of EXTRA_KEYS) { const v = get(storage, k); if (typeof v === 'string' && v) extras[k] = v; }
+  return JSON.stringify(Object.keys(extras).length ? { ...state, [EXTRAS_FIELD]: extras } : state);
+}
+/** Only known keys, only strings, nothing huge. */
+function cleanExtras(x) {
+  const out = {};
+  if (x && typeof x === 'object' && !Array.isArray(x)) for (const k of EXTRA_KEYS) if (typeof x[k] === 'string' && x[k].length < 2_000_000) out[k] = x[k];
+  return out;
+}
+
+/**
+ * Check pasted text before importing it. Never touches storage.
+ * Returns {ok:true, state, summary} or {ok:false, error}.
+ */
+export function readImport(text) {
+  let parsed;
+  try { parsed = JSON.parse(String(text || '').trim()); } catch { return { ok: false, error: 'That text is not a save (it does not parse).' }; }
+  if (!looksLikeSave(parsed)) return { ok: false, error: 'That text parses, but it is not a Porchlight save.' };
+  const extras = cleanExtras(parsed[EXTRAS_FIELD]);
+  delete parsed[EXTRAS_FIELD];
+  let state;
+  try { state = engine.migrate(parsed); } catch { return { ok: false, error: 'That save is damaged and cannot be loaded.' }; }
+  if (!state.homeRegion) return { ok: false, error: 'That save never chose a home porch, so there is nothing to bring over.' };
+  return { ok: true, state, extras, summary: summarize(state) };
+}
+
+/** A few numbers that let the player recognise a save before they swap to it. */
+export function summarize(state) {
+  const journal = state.journal || {};
+  let photos = 0, keepsakes = 0;
+  for (const id of Object.keys(journal)) { photos += journal[id].photoCount || 0; if (journal[id].keepsakeAt) keepsakes++; }
+  return {
+    homeRegion: state.homeRegion, coins: Math.floor(state.coins), trinkets: Math.floor(state.trinkets), feathers: Math.floor(state.feathers),
+    birds: (state.homeList || []).length, photos, keepsakes, lastTick: state.lastTick,
+  };
+}
+
+/** Swap in an imported save (and its per-save notes, if it carried any). The save it replaces is kept under BACKUP_KEY. */
+export function writeImport(storage, state, extras) {
+  const current = get(storage, SAVE_KEY);
+  if (current) put(storage, BACKUP_KEY, current);
+  const ok = put(storage, SAVE_KEY, JSON.stringify(state));
+  if (ok) for (const [k, v] of Object.entries(cleanExtras(extras))) put(storage, k, v);
+  return ok;
+}

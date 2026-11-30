@@ -406,3 +406,47 @@
   .pb-item.is-feeder, .pb-bird-bob, .pb-bird-art, .pb-spot, .pb-refill.nudge, .pb-reveal-rays, .pb-gift.keepsake svg { animation: none !important; }
   .pb-bird { transition: none; }
 }
+
+/* the gift pile: one basket with a count, in a clear gap on the boards */
+.pb-gift.pb-pile { width: 56px; height: 56px; margin: -28px 0 0 -28px; transition: left .4s ease, top .4s ease; }
+.pb-pile .pb-pile-art { display: block; width: 52px; height: 52px; }
+.pb-pile .pb-pile-art svg { width: 100%; height: 100%; display: block; overflow: visible; }
+.pb-pile-n { position: absolute; top: -4px; right: -8px; min-width: 24px; height: 24px; padding: 0 6px; border-radius: 12px;
+  background: var(--berry); color: #fff; font: 700 15px/24px var(--font-body); text-align: center; box-shadow: 0 1px 0 rgba(59,47,42,.35); }
+.pb-gift.pb-pile.keepsake .pb-pile-art { animation: pb-glint 2.4s ease-in-out infinite; }
+.pb-gift.pb-pile.bump .pb-pile-art { animation: pb-pilebump .45s cubic-bezier(.3,1.6,.5,1); }
+@keyframes pb-pilebump { 40% { transform: scale(1.15) translateY(-4px); } }
+@media (prefers-reduced-motion: reduce) { .pb-gift.pb-pile .pb-pile-art { animation: none !important; } }
+.nt-note.in-sheet { position: relative; left: auto; top: auto; bottom: auto; display: block; margin: 0 auto 10px; transform: rotate(var(--tilt, -1deg)); }
+.nt-note.in-sheet.in { animation: none; }
+
+/* a rare visitor hushes the porch: soft light on it, a pencilled line at the top of the scene */
+.pb-hush { position: absolute; inset: 0; pointer-events: none; z-index: 1; }
+.pb-hush.on { animation: pb-hush-in 1.6s ease-out both; background: radial-gradient(circle at var(--hx, 50%) var(--hy, 50%), rgba(255, 236, 170, .38) 0, rgba(255, 236, 170, .12) 16%, rgba(40, 30, 20, .14) 46%, rgba(40, 30, 20, .2) 100%); }
+.pb-hush-tag { position: absolute; left: 50%; top: 25%; transform: translateX(-50%) rotate(-1.5deg); white-space: nowrap;
+  background: var(--cream); color: var(--ink); font-family: var(--font-hand); font-size: 17px; font-weight: 700; padding: 2px 10px; border-radius: 3px; box-shadow: var(--shadow-paper); }
+@keyframes pb-hush-in { from { opacity: 0; } to { opacity: 1; } }
+/* neighbours trading a note */
+.pb-chat { position: absolute; transform: translate(-50%, -100%); z-index: 60; pointer-events: none; font-family: var(--font-hand); font-weight: 700; font-size: 18px; color: var(--ink);
+  background: var(--cream); padding: 1px 7px; border-radius: 10px; box-shadow: var(--shadow-paper); animation: pb-chat 2.4s ease-out forwards; }
+@keyframes pb-chat { 0% { opacity: 0; transform: translate(-50%, -80%) scale(.6); } 15% { opacity: 1; transform: translate(-50%, -110%) scale(1); } 80% { opacity: 1; } 100% { opacity: 0; transform: translate(-50%, -150%); } }
+.pb-bird.chirp .pb-bird-art { animation: pb-chirp .5s ease-in-out 2; }
+@keyframes pb-chirp { 50% { transform: translateY(-5%) rotate(-4deg); } }
+
+/* invited trip birds the porch is still expecting */
+.pb-guests { position: absolute; left: 6px; top: 6px; z-index: 30; display: flex; align-items: center; gap: 2px; min-height: 44px;
+  padding: 2px 6px 2px 8px; border: 0; border-radius: 4px; background: var(--cream) var(--grain); box-shadow: var(--shadow-paper); transform: rotate(-2deg); cursor: pointer; }
+.pb-guests[hidden] { display: none; }
+.pb-guests-k { font-family: var(--font-hand); font-size: 15px; font-weight: 700; color: var(--ink-soft); margin-right: 2px; }
+.pb-guest { position: relative; width: 36px; height: 36px; display: grid; place-items: center; }
+.pb-guest svg { width: 34px; height: 34px; }
+.pb-guest i { position: absolute; right: -2px; top: -2px; min-width: 15px; height: 15px; border-radius: 8px; background: var(--pencil, #8a7a6a); color: #fff; font: 700 11px/15px var(--font-body); font-style: normal; text-align: center; }
+.pb-guest.lured i { background: var(--berry); }
+.pb-guests-card { padding-top: 6px; }
+.pb-guest-row { display: flex; gap: 10px; align-items: center; padding: 6px 0; border-top: 1px dashed rgba(59,47,42,.2); }
+.pb-guest-row b { font-family: var(--font-hand); font-size: 1.3rem; }
+.pb-guest-row .note { margin: 0; font-size: .95rem; line-height: 1.2; }
+.pb-card-btns { display: flex; gap: 8px; justify-content: flex-end; flex-wrap: wrap; margin-top: 10px; }
+.pb-guest-row { text-align: left; }
+.pb-guest-art { flex: 0 0 56px; width: 56px; height: 56px; display: grid; place-items: center; }
+.pb-guest-art svg { width: 52px; height: 52px; }

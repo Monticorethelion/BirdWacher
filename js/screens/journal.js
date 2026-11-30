@@ -41,8 +41,9 @@ function markViewed(state, ids) {
 }
 
 /** Tab badge: species with a new sighting, photo or keepsake the player has not looked at yet. */
+let journalOpen = false;
 export function badge(state) {
-  if (!state || !state.journal) return '';
+  if (!state || !state.journal || journalOpen) return '';
   let n = 0;
   for (const b of BIRDS) if (newBits(state, b.id)) n++;
   return n || '';
@@ -249,25 +250,42 @@ function loadLedger(state) {
 }
 function flushLedger() {
   clearTimeout(ledgerTimer); ledgerTimer = 0;
-  try { if (ledger) localStorage.setItem(LEDGER_KEY, JSON.stringify(ledger)); } catch {}
+  // never while the store is read-only: an import (or a protected damaged save) is being swapped in, and the
+  // imported notes must not be overwritten by this page's old ones on its way out
+  try { if (ledger && !STORE.readOnly) localStorage.setItem(LEDGER_KEY, JSON.stringify(ledger)); } catch {}
 }
 function recOf(state, id) {
   const L = loadLedger(state);
   return L.b[id] || (L.b[id] = { n: 0, seat: {}, saw: {}, why: {}, food: {}, tod: {}, with: {}, spook: 0, shots: 0, gifts: 0, coins: 0, trinkets: 0, feathers: 0, longest: 0, longestOn: '', away: 0 });
 }
 const bump = (o, k, n = 1) => { if (k != null && k !== '') o[k] = (o[k] || 0) + n; };
+/**
+ * Count a visit as watched once (by visitor id): a live arrival, a bird already on the porch when I open the
+ * game, or one I photograph. So a bird I photographed 24 times is never "barely watched".
+ */
+function watchVisit(state, v, at) {
+  const L = loadLedger(state);
+  const seen = Array.isArray(L.seen) ? L.seen : (L.seen = []);
+  if (!v || !v.id || seen.includes(v.id)) return false;
+  seen.push(v.id); if (seen.length > 60) seen.splice(0, seen.length - 60);
+  const r = recOf(state, v.speciesId);
+  r.n++;
+  bump(r.seat, v.itemId);
+  bump(r.why, v.why);
+  if (v.why === 'food') bump(r.food, v.seedId);
+  bump(r.tod, E.timeOfDay(at));
+  // a visit counted here after it happened while I was away is no longer an "away" visit
+  if (r.away > 0 && at - (v.arrivedAt || at) > 1000) r.away--;
+  return true;
+}
 function onLedgerEvent(ev, state) {
   if (!ev || !state || !ev.speciesId && ev.type !== 'awayRecap') return;
   let touched = true;
   switch (ev.type) {
     case 'birdArrived': {
       const r = recOf(state, ev.speciesId);
-      r.n++;
-      bump(r.seat, ev.itemId);
-      bump(r.why, ev.why);
       const vis = state.visitors.find(v => v.id === ev.visitorId);
-      if (ev.why === 'food') bump(r.food, (vis && vis.seedId) || state.porch.feeder.seedId);
-      bump(r.tod, E.timeOfDay(ev.at));
+      watchVisit(state, { id: ev.visitorId, speciesId: ev.speciesId, itemId: ev.itemId, why: ev.why, seedId: (vis && vis.seedId) || state.porch.feeder.seedId, arrivedAt: ev.at }, ev.at);
       // Every placed decor item it could have chosen this time (to tell "ignores the fern" honestly).
       for (const it of state.porch.spots) if (it && it !== ev.itemId) bump(r.saw, it);
       const others = new Set(state.visitors.filter(v => v.id !== ev.visitorId && v.speciesId !== ev.speciesId).map(v => v.speciesId));
@@ -286,7 +304,11 @@ function onLedgerEvent(ev, state) {
       break;
     }
     case 'birdSpooked': recOf(state, ev.speciesId).spook++; break;
-    case 'photoTaken': recOf(state, ev.speciesId).shots++; break;
+    case 'photoTaken': {
+      recOf(state, ev.speciesId).shots++;
+      watchVisit(state, state.visitors.find(v => v.id === ev.visitorId), ev.at);
+      break;
+    }
     case 'giftLeft': {
       const r = recOf(state, ev.speciesId);
       r.gifts++; r.coins += ev.coins || 0; r.trinkets += ev.trinkets || 0; r.feathers += ev.feathers || 0;
@@ -312,8 +334,15 @@ function installLedger() {
   try {
     STORE.onEvent(onLedgerEvent);
     const s = STORE.get();
-    if (s) { loadLedger(s); for (const v of s.visitors || []) arrivals.set(v.id, { at: v.arrivedAt, itemId: v.itemId }); }
+    if (s) {
+      loadLedger(s);
+      for (const v of s.visitors || []) arrivals.set(v.id, { at: v.arrivedAt, itemId: v.itemId });
+      // the birds on the porch when I open the game are visits I am watching (after the away recap has been folded in)
+      const watchPresent = () => { const st = STORE.get(); let any = false; if (st && st.homeRegion) for (const v of st.visitors || []) any = watchVisit(st, v, st.lastTick) || any; if (any && !ledgerTimer) ledgerTimer = setTimeout(flushLedger, 1500); };
+      setTimeout(watchPresent, 2500);
+    }
     window.addEventListener('pagehide', flushLedger);
+    window.addEventListener('porchlight:flush', flushLedger);   // Settings asks before an export, so the notes travel with it
     document.addEventListener('visibilitychange', () => { if (document.hidden) flushLedger(); });
   } catch {}
 }
@@ -419,7 +448,7 @@ function porchNotes(state, id) {
   }
   // 10. Visits nobody watched.
   const unseen = Math.max(0, (e.visits || 0) - n);
-  if (e.seenHome && unseen > 0 && unseen >= n) add(n ? `${unseen} more visit${unseen === 1 ? '' : 's'} happened while I wasn't looking.` : `All ${unseen} of its visit${unseen === 1 ? '' : 's'} so far happened while I wasn't looking. Next time I'll take notes.`, 'away');
+  if (e.seenHome && unseen > 0 && unseen >= n) add(n ? `It came by ${unseen} more time${unseen === 1 ? '' : 's'} while I was out.` : `All ${unseen} of its visit${unseen === 1 ? '' : 's'} so far came while I was out. Next time I'll take notes.`, 'away');
   // 11. The name I gave it, and the keepsake.
   if ((e.visits || 0) >= NICK_AT) add(`After ${NICK_AT} visits I started calling it ${NICK_BY_ID[id]}.`, 'nick');
   if (e.keepsakeAt) add(`Left me its ${lc(b.keepsake.name)} on ${fmtDate(e.keepsakeAt)}. It's on the shelf.`, 'keep');
@@ -1054,7 +1083,7 @@ export function mount(el, ctx) {
   // A full-screen look at one photo, laid over the open sheet (inside the shared overlay, so
   // closing the sheet or leaving the screen removes it too). Swipe or use the arrows.
   let viewer = null;
-  function closeViewer() { if (viewer) { viewer.el.remove(); viewer = null; } }
+  function closeViewer() { if (viewer) { viewer.el.remove(); if (viewer.onKey) document.removeEventListener('keydown', viewer.onKey); viewer = null; } }
   function viewerHTML(state, id, i) {
     const b = BIRD_BY_ID[id];
     const st = E.birdStatus(state, id);
@@ -1106,6 +1135,13 @@ export function mount(el, ctx) {
     let x0 = null;
     node.addEventListener('pointerdown', ev => { x0 = ev.clientX; });
     node.addEventListener('pointerup', ev => { if (x0 == null) return; const dx = ev.clientX - x0; x0 = null; if (Math.abs(dx) > 50) step(dx < 0 ? 1 : -1); });
+    viewer.onKey = ev => {
+      if (!node.isConnected) { closeViewer(); return; }
+      if (ev.key === 'Escape') { ev.preventDefault(); ev.stopPropagation(); closeViewer(); }
+      else if (ev.key === 'ArrowRight') step(1);
+      else if (ev.key === 'ArrowLeft') step(-1);
+    };
+    document.addEventListener('keydown', viewer.onKey);
     draw();
     host.appendChild(node);
   }
@@ -1126,7 +1162,7 @@ export function mount(el, ctx) {
         <div class="jr-kfrom">
           <span class="jr-kbird">${birdSVG(id, { pose: 'perch', size: 56 })}</span>
           <span><span class="jr-kwho">left by the <b>${esc(b.name)}</b>${nicknameOf(state, id) ? ` ("${esc(nicknameOf(state, id))}")` : ''}</span>
-          <span class="jr-kdate">${st.keepsakeAt ? `on ${esc(fmtDate(st.keepsakeAt))}, after ${st.visits} visit${st.visits === 1 ? '' : 's'}` : ''}</span></span>
+          <span class="jr-kdate">${st.keepsakeAt ? `on ${esc(fmtDate(st.keepsakeAt))}${st.keepsakeVisits ? `, after ${st.keepsakeVisits} visit${st.keepsakeVisits === 1 ? '' : 's'}` : ''}` : ''}</span></span>
         </div>
         <button class="btn small secondary jr-kopen" data-open="${id}">Open its journal page</button>
       </div>`;
@@ -1189,7 +1225,7 @@ export function mount(el, ctx) {
       if (inSheet) { const m = btn.parentElement.querySelector('.jr-toggle-msg'); if (m) { m.textContent = msg; m.classList.add('warn'); } }
       else {
         const note = target && target.querySelector('.jr-row-note');
-        if (note) { note.textContent = 'has to stay: someone must be welcome'; note.classList.add('warn'); }
+        if (note) { note.textContent = 'has to stay'; note.classList.add('warn'); }
         setStatus(msg, true);
       }
       return;
@@ -1286,9 +1322,18 @@ export function mount(el, ctx) {
     openDetail(openFor);
   }
 
+  // Opening the journal counts as looking: the tab count clears now. The "new" stickers already drawn on
+  // this visit stay until I leave, so I can still find what changed.
+  journalOpen = true;
+  const fresh = BIRDS.map(b => b.id).filter(id => newBits(store.get(), id));
   const unsub = store.subscribe(() => refreshNow(false));
+  const onKey = e => { if (e.key === 'Escape' && !viewer && sheet && sheet.el.isConnected) closeSheet(); };
+  document.addEventListener('keydown', onKey);
   return () => {
     unsub();
+    journalOpen = false;
+    document.removeEventListener('keydown', onKey);
+    markViewed(store.get(), fresh);
     clearTimeout(statusTimer);
     closeViewer();
     scrollMemo[view] = el.scrollTop;

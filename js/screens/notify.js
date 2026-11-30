@@ -4,7 +4,7 @@
 import * as E from '../engine.js';
 import { BIRD_BY_ID, REGIONS } from '../data/birds.js';
 import { birdSVG } from '../art/bird.js';
-import { openSheet, esc, fmtNum, fmtDuration } from '../ui.js';
+import { openSheet, esc, fmtNum, fmtDuration, setToastHandler } from '../ui.js';
 import { ICONS } from '../art/icons.js';
 import { starsHTML, aBird, porchHooks, flyToHud, showKeepsakeReveal } from './porch.js';
 
@@ -20,18 +20,19 @@ let lastRecap = null;
 export function recentRecap() { return lastRecap; }
 
 // ───────────────────────── the note slot ─────────────────────────
-// ONE small paper note at a time, low on the screen: just above the porch's seed panel (or just above
-// the tab bar on other screens). It never covers the header, the Arrange button or an open sheet:
-// event notes wait while a sheet / recap is open, and a note that is replaced or finished is removed
-// at once (no fading copy is ever left behind).
+// ONE small paper note at a time. On the porch it hangs in the sky just under the porch header (never
+// over the floor spots, the gift pile or the seed panel); on other screens just above the tab bar. It
+// never covers the HUD, a header, the tabs or an open sheet: event notes wait while a sheet / recap is
+// open, and a note for something the player just did sits in the dim space above the sheet (or, with
+// no room there, tucked into the top of the sheet's own content). Every ctx.toast goes through here.
 const SHOW_MS = 2900, GAP_MS = 500, STALE_MS = 30000;
 const queue = [];
 const lastByKey = new Map();
 let slotEl = null, hideTimer = null, pumpTimer = null, showingUntil = 0, getState = () => null;
 
 function slot() {
-  if (slotEl && slotEl.isConnected) return slotEl;
   const app = document.getElementById('app') || document.body;
+  if (slotEl && slotEl.isConnected) { if (slotEl.parentElement !== app) { slotEl.remove(); slotEl.classList.remove('in-sheet'); app.appendChild(slotEl); } return slotEl; }
   slotEl = document.createElement('div');
   slotEl.className = 'nt-note';
   slotEl.setAttribute('role', 'status');
@@ -47,23 +48,30 @@ function placeSlot(el, overSheet) {
   const ar = app.getBoundingClientRect();
   const ov = document.getElementById('overlay');
   const sheet = ov && ov.firstElementChild;
-  let bottom;
+  el.style.top = ''; el.style.bottom = '';
   if (sheet) {
     if (!overSheet) return false;
     // in the dimmed space above the open sheet, never on it
     const sr = sheet.getBoundingClientRect();
     const hud = document.getElementById('hud');
     const topLimit = hud && !hud.hidden ? hud.getBoundingClientRect().bottom : ar.top;
-    if (sr.top - topLimit < 58) return false;
-    bottom = ar.bottom - sr.top + 10;
-  } else {
-    const panel = document.querySelector('.porch-panel');
-    const tabs = document.getElementById('tabs');
-    const anchor = panel && panel.offsetParent ? panel : (tabs && !tabs.hidden ? tabs : null);
-    bottom = anchor ? ar.bottom - anchor.getBoundingClientRect().top + 8 : 16;
+    el.classList.add('over-sheet');
+    if (sr.top - topLimit >= 58) { el.style.bottom = Math.round(ar.bottom - sr.top + 10) + 'px'; return true; }
+    // no room above a tall sheet: the note goes into the top of the sheet's content instead of over it
+    el.classList.add('in-sheet');
+    sheet.insertBefore(el, sheet.firstChild);
+    return true;
   }
-  el.style.bottom = Math.round(bottom) + 'px';
-  el.classList.toggle('over-sheet', !!sheet);
+  el.classList.remove('over-sheet');
+  const porchScene = document.querySelector('.porch-scene');
+  if (porchScene && porchScene.offsetParent) {
+    el.style.top = Math.round(porchScene.getBoundingClientRect().top - ar.top + 14) + 'px';
+    return true;
+  }
+  const tabs = document.getElementById('tabs');
+  // no tab bar (onboarding): the bottom holds the big next-step button, so the note sits at the top
+  if (!tabs || tabs.hidden) { el.style.top = '12px'; return true; }
+  el.style.bottom = Math.round(ar.bottom - tabs.getBoundingClientRect().top + 8) + 'px';
   return true;
 }
 function clearNote() {
@@ -72,6 +80,8 @@ function clearNote() {
   slotEl.hidden = true;
   slotEl.className = 'nt-note';
   slotEl.textContent = '';
+  const app = document.getElementById('app');
+  if (app && slotEl.parentElement && slotEl.parentElement !== app) { slotEl.remove(); app.appendChild(slotEl); }
 }
 function showNote(text, { overSheet = false, ms = SHOW_MS } = {}) {
   const el = slot();
@@ -138,6 +148,7 @@ function listNames(names) {
 export function install(ctx) {
   if (installed) return;
   installed = true;
+  setToastHandler(note);
   const { store } = ctx;
   getState = () => store.get();
   let lastTouch = -Infinity;
@@ -198,7 +209,10 @@ export function install(ctx) {
     if (recap.trinkets) loot.push(`<span class="chip" data-cur="trinkets">${ICONS.trinket}<b>${fmtNum(recap.trinkets)}</b></span>`);
     if (recap.feathers) loot.push(`<span class="chip" data-cur="feathers">${ICONS.feather}<b>${fmtNum(recap.feathers)}</b></span>`);
     const lines = [];
-    if (isNew.size) lines.push(`First visit${isNew.size > 1 ? 's' : ''} ever: ${[...isNew].map(birdName).join(', ')}!`);
+    const home = store.get().homeRegion;
+    const guests = [...isNew].filter(id => BIRD_BY_ID[id] && BIRD_BY_ID[id].region !== home), locals = [...isNew].filter(id => !guests.includes(id));
+    if (guests.length) lines.push(`Invitation accepted: the ${guests.map(birdName).join(' and the ')} found your porch!`);
+    if (locals.length) lines.push(`First visit${locals.length > 1 ? 's' : ''} ever: ${locals.map(birdName).join(', ')}!`);
     if (kept.size) lines.push(`Something special is waiting on the boards: a keepsake from the ${[...kept].map(birdName).join(' and the ')}.`);
     if (recap.autoPhotos && recap.autoPhotos.length) {
       const best = recap.autoPhotos.reduce((a, b) => (b.quality > a.quality ? b : a));
@@ -262,7 +276,13 @@ export function install(ctx) {
     if (scr === 'onboarding') return;
     switch (ev.type) {
       case 'awayRecap': maybeShowRecap(); break;
-      case 'newSpecies': noteArrival('fresh', ev.speciesId); break;
+      case 'newSpecies': {
+        // a trip bird answering its invitation is the payoff of setting up the porch: say so, wherever we are
+        const b = BIRD_BY_ID[ev.speciesId], st = store.get();
+        if (b && st && b.region !== st.homeRegion) say(`Invitation accepted! The ${b.name} found your porch.`, { key: 'inv:' + ev.speciesId, prio: 3 });
+        else noteArrival('fresh', ev.speciesId);
+        break;
+      }
       case 'birdArrived': {
         const b = BIRD_BY_ID[ev.speciesId];
         if (!ev.first && b && b.rarity >= 3) noteArrival('rare', ev.speciesId);

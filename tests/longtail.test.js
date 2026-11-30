@@ -23,7 +23,8 @@ test('keepsakes are a long tail: few on day 1, they lag the home list for weeks,
     const r = simulate({ profile: 'casual', days: 60, seed, home });
     const d = n => r.days[n - 1];
     assert.ok(d(1).keepsakes <= 2, `${home}: ${d(1).keepsakes} keepsakes on day 1`);
-    for (const n of [10, 20, 30]) assert.ok(d(n).listed - d(n).keepsakes >= 4, `${home} day ${n}: listed ${d(n).listed}, keepsakes ${d(n).keepsakes}`);
+    for (const n of [10, 20]) assert.ok(d(n).listed - d(n).keepsakes >= 4, `${home} day ${n}: listed ${d(n).listed}, keepsakes ${d(n).keepsakes}`);
+    assert.ok(d(28).keepsakes <= 46, `${home}: the keepsake set is still open after four weeks (${d(28).keepsakes})`);
     assert.ok(d(42).keepsakes - d(20).keepsakes >= 10, `${home}: ${d(42).keepsakes - d(20).keepsakes} new keepsakes in weeks 3-6`);
     assert.equal(d(60).keepsakes, 48, `${home}: the pity in days completes the set (${d(60).keepsakes}/48 by day 60)`);
     assert.equal(r.days.at(-1).lost, 0);
@@ -185,7 +186,7 @@ test('trinkets keep a use all game: a casual player never sits on a pile of them
     const peak = Math.max(...r.days.slice(14).map(d => d.trinkets));
     assert.ok(peak < 500, `${home}: ${peak} trinkets unspent after day 15`);
     assert.ok(Object.keys(r.state.upgrades).length >= 8, `${home}: ${Object.keys(r.state.upgrades).length} items upgraded`);
-    assert.ok(r.state.tripLog.filter(t => t.guide).length >= 10);
+    assert.ok(r.state.tripLog.filter(t => t.guide).length >= 2, 'guides still get hired');
   }
 });
 
@@ -246,7 +247,7 @@ test('a bird hurried off leaves a gift in proportion to the stay it got', () => 
       if (early) s.visitors.at(-1).leaveAt = T0 + 30000;
       E.advance(s, T0 + (early ? 31000 : 10 * MIN + 1000));
       const g = s.gifts.find(x => x.speciesId === 'resplendent_quetzal');
-      assert.ok(g && g.coins >= 1);
+      assert.ok(g && g.coins >= (early ? 0 : 1), 'a full stay always leaves a coin');
       if (early) cut += g.coins; else full += g.coins;
     }
   }

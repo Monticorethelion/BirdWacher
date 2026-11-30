@@ -1,0 +1,129 @@
+// Settings sheet (gear in the HUD): back up, move or restore a save, and see the game version.
+import { openSheet, esc, fmtNum, toast } from './ui.js';
+import * as engine from './engine.js';
+import { REGIONS } from './data/birds.js';
+import { BACKUP_KEY, CORRUPT_KEY, GAME_VERSION, exportSave, readImport, summarize } from './save.js';
+
+export const GEAR_SVG = `<svg viewBox="0 0 32 32" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="16" cy="16" r="4.2"/><path d="M16 3.5v4M16 24.5v4M3.5 16h4M24.5 16h4M7.2 7.2l2.8 2.8M22 22l2.8 2.8M7.2 24.8 10 22M22 10l2.8-2.8"/><circle cx="16" cy="16" r="8.6"/></svg>`;
+
+function storageGet(key) { try { return localStorage.getItem(key); } catch { return null; } }
+function regionName(id) { return REGIONS.find(r => r.id === id)?.name || 'no porch yet'; }
+function fmtWhen(t) { try { return new Date(t).toLocaleString([], { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }); } catch { return ''; } }
+function summaryHTML(sum) {
+  return `<ul class="set-sum">
+    <li><b>${esc(regionName(sum.homeRegion))}</b> porch</li>
+    <li><b>${sum.birds}</b> birds on the list · <b>${sum.photos}</b> photos · <b>${sum.keepsakes}</b> keepsakes</li>
+    <li><b>${fmtNum(sum.coins)}</b> coins · <b>${fmtNum(sum.trinkets)}</b> trinkets · <b>${fmtNum(sum.feathers)}</b> feathers</li>
+    <li class="note">last played ${esc(fmtWhen(sum.lastTick))}</li>
+  </ul>`;
+}
+
+async function copyText(text, ta) {
+  try { await navigator.clipboard.writeText(text); return true; } catch {}
+  try { ta.hidden = false; ta.value = text; ta.focus(); ta.select(); return document.execCommand('copy'); } catch { return false; }
+}
+function download(text) {
+  const d = new Date();
+  const name = `porchlight-save-${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}.json`;
+  const url = URL.createObjectURL(new Blob([text], { type: 'application/json' }));
+  const a = document.createElement('a'); a.href = url; a.download = name; document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 2000);
+}
+
+/** Open the settings sheet. ctx: {store}. */
+export function openSettings(ctx) {
+  const { store } = ctx;
+  const state = store.get();
+  const backup = storageGet(BACKUP_KEY);
+  const corrupt = storageGet(CORRUPT_KEY);
+  const backupCheck = backup ? readImport(backup) : null;
+  const sheet = openSheet(`
+    <button class="set-x" data-act="close" aria-label="Close">×</button>
+    <h2 class="set-h">Settings</h2>
+    ${store.readOnly ? `<p class="set-warn">Your save could not be read, so nothing is being saved right now to keep it safe. Copy the damaged save below before closing the game.</p>` : ''}
+    <section class="paper set-card">
+      <span class="tape"></span>
+      <div class="label">Your scrapbook</div>
+      ${summaryHTML(summarize(state))}
+      <div class="set-btns">
+        <button class="btn secondary" data-act="copy">Copy save</button>
+        <button class="btn secondary" data-act="download">Download .json</button>
+        <button class="btn secondary" data-act="show">Show text</button>
+      </div>
+      <textarea class="set-ta" data-ta="out" readonly hidden aria-label="Save text"></textarea>
+      <p class="note">Keep a copy somewhere safe, or use it to carry your porch to another phone.</p>
+    </section>
+    <section class="paper set-card">
+      <span class="tape pink"></span>
+      <div class="label">Bring in a save</div>
+      <textarea class="set-ta" data-ta="in" placeholder="Paste a save here" aria-label="Paste a save"></textarea>
+      <div class="set-btns">
+        <button class="btn secondary" data-act="file">Open a .json file</button>
+        <button class="btn" data-act="check">Check it</button>
+      </div>
+      <input type="file" accept="application/json,.json,text/plain" data-file hidden>
+      <div data-out="check"></div>
+    </section>
+    ${backupCheck?.ok || corrupt ? `<section class="paper set-card">
+      <span class="tape mint"></span>
+      <div class="label">Kept copies</div>
+      ${backupCheck?.ok ? `<p class="note">An earlier save was set aside (before an update or an import).</p>${summaryHTML(backupCheck.summary)}
+        <div class="set-btns"><button class="btn secondary" data-act="restore">Put this one back</button></div>` : ''}
+      ${corrupt ? `<p class="note">A save that could not be read is kept here, untouched.</p>
+        <div class="set-btns"><button class="btn secondary" data-act="copy-corrupt">Copy damaged save</button></div>` : ''}
+    </section>` : ''}
+    <p class="set-ver note">Porchlight Birds v${esc(GAME_VERSION)} · save format ${engine.VERSION}</p>
+  `);
+  const el = sheet.el;
+  el.classList.add('set-sheet');
+  const out = el.querySelector('[data-ta="out"]');
+  const inp = el.querySelector('[data-ta="in"]');
+  const checkOut = el.querySelector('[data-out="check"]');
+  const fileInput = el.querySelector('[data-file]');
+  let pending = null;
+
+  function check(text) {
+    const r = readImport(text);
+    pending = r.ok ? r : null;
+    checkOut.innerHTML = r.ok
+      ? `<div class="set-confirm">${summaryHTML(r.summary)}
+          <p class="set-warn">This replaces the porch you have now. Your current save is kept as a backup.</p>
+          <div class="set-btns"><button class="btn berry" data-act="apply">Replace my porch</button><button class="btn secondary" data-act="cancel">Not now</button></div></div>`
+      : `<p class="set-warn">${esc(r.error)}</p>`;
+  }
+  function swapIn(next) {
+    if (!next || !next.state) return;
+    if (!store.replace(next.state, next.extras)) toast('Could not save that here (storage is full or blocked).');
+  }
+
+  fileInput.onchange = async () => {
+    const f = fileInput.files?.[0]; if (!f) return;
+    try { const text = await f.text(); inp.value = text.slice(0, 2_000_000); check(text); } catch { checkOut.innerHTML = `<p class="set-warn">That file could not be opened.</p>`; }
+  };
+  el.addEventListener('click', async e => {
+    const b = e.target.closest('[data-act]'); if (!b) return;
+    const act = b.dataset.act;
+    const text = () => { try { window.dispatchEvent(new Event('porchlight:flush')); } catch {} return exportSave(store.get()); };
+    if (act === 'close') sheet.close();
+    else if (act === 'copy') toast(await copyText(text(), out) ? 'Save copied. Paste it somewhere safe.' : 'Could not copy. Use "Show text" and copy it by hand.');
+    else if (act === 'download') { try { download(text()); toast('Save downloaded.'); } catch { toast('Download is blocked here. Try "Copy save".'); } }
+    else if (act === 'show') { out.hidden = !out.hidden; if (!out.hidden) { out.value = text(); out.focus(); out.select(); } }
+    else if (act === 'file') fileInput.click();
+    else if (act === 'check') check(inp.value);
+    else if (act === 'cancel') { pending = null; checkOut.innerHTML = ''; }
+    else if (act === 'apply') swapIn(pending);
+    else if (act === 'restore') {
+      if (b.dataset.sure) swapIn(backupCheck);
+      else { b.dataset.sure = '1'; b.textContent = 'Tap again to swap them'; b.classList.replace('secondary', 'berry'); }
+    }
+    else if (act === 'copy-corrupt') toast(await copyText(corrupt, out) ? 'Damaged save copied.' : 'Could not copy it.');
+  });
+  return sheet;
+}
+
+/** The one-off toast after loading, if the save needed care. */
+export function noticeText(notice) {
+  if (notice === 'corrupt') return 'Your old save could not be read, so a fresh porch was started. The old one is set aside safely, behind the gear button up top.';
+  if (notice === 'corrupt-unsaved') return 'Your save could not be read. Nothing will be saved this visit, so it stays safe. See Settings.';
+  return '';
+}

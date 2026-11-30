@@ -14,8 +14,10 @@ your starting regional birds), put out a feeder and seed, and wait. Birds arrive
 even while the app is closed. They leave coins, trinkets and (rarely) golden feathers, plus one
 signature keepsake per species. You photograph them for your journal, run a feeder livestream
 channel, and win science grants for footage. Money buys better seed, feeders, porch furniture,
-toys and camera gear, and pays for trips to other regions. Every trip brings exactly one bird you
-saw there (never a repeat) home to your visiting list, so every species is eventually collectible.
+toys and camera gear, and pays for trips to other regions. Every trip lets you invite one bird you
+saw there (never a repeat) onto your visiting list; it then has to be lured to the porch with its food or
+a favourite thing before the next trips open up, so every species is eventually collectible and the
+porch stays the engine of discovery.
 A show/hide list controls which species are allowed to visit home.
 
 ## Look: cozy scrapbook
@@ -31,7 +33,7 @@ Target viewport: 390x844 portrait; must also work at 360x640. Tap targets at lea
 
 | Path | Owner part | What |
 | --- | --- | --- |
-| `index.html`, `styles/base.css`, `js/main.js`, `js/store.js`, `js/clock.js`, `js/ui.js`, `js/art/icons.js`, `sw.js`, `manifest.webmanifest` | foundation | shell. **Do not edit** from another part. |
+| `index.html`, `styles/base.css`, `js/main.js`, `js/store.js`, `js/clock.js`, `js/ui.js`, `js/save.js`, `js/settings.js`, `js/art/icons.js`, `sw.js`, `manifest.webmanifest` | foundation | shell. **Do not edit** from another part. |
 | `js/data/birds.js`, `js/art/bird.js`, `demo/birds.html` | birds | roster + bird illustrations |
 | `js/data/items.js`, `js/engine.js`, `tests/*.test.js`, `docs/ENGINE.md`, `tools/sim.mjs` | engine | rules, economy, simulation |
 | `js/art/items.js`, `js/art/scenery.js`, `demo/items.html` | item-art | item + backdrop illustrations |
@@ -47,7 +49,10 @@ contract below and report the gap in your summary.
 
 - `js/store.js`: `store.get()` (read-only state), `store.dispatch(name, payload)` -> `{ok, error?, events?, ...}`,
   `store.subscribe(fn)` (fires on every change and every 1s tick; returns unsubscribe),
-  `store.onEvent(fn(event, state))` (engine events), `store.reset()`.
+  `store.onEvent(fn(event, state))` (engine events), `store.reset()`, `store.replace(state)` (import),
+  `store.takeNotice()`, `store.readOnly`.
+- `js/save.js`: the save slot rules (key `porchlight.save.v1` never changes; backup and corrupt slots),
+  `loadSave`, `readImport`, `writeImport`, `exportSave`. `js/settings.js`: the Settings sheet behind the HUD gear.
 - `js/clock.js`: `now()`. **Never call `Date.now()` in game code.**
 - `js/ui.js`: `h(html)`, `esc`, `toast(text)`, `openSheet(html, {center, modal, onClose})` -> `{el, close}`,
   `closeSheet()`, `fmtNum`, `fmtDuration(ms)`, `hash01(str)`.

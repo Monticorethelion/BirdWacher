@@ -56,7 +56,7 @@ Treat the state as read-only outside the engine. It is plain JSON (safe to `JSON
 
 ```js
 {
-  version: 3,
+  version: 4,                     // migrate() upgrades any older save; the storage key never changes (see "Saves")
   createdAt, lastTick,            // ms
   rng,                            // uint32 PRNG state
   nextId,                         // counter behind every generated id
@@ -90,21 +90,23 @@ Treat the state as read-only outside the engine. It is plain JSON (safe to `JSON
     seedId,                       // what was loaded when it came
     arrivedAt, leaveAt,           // ms (leaveAt moves earlier if the bird is spooked)
     stay,                         // ms it planned to stay when it came; a bird hurried off leaves a smaller gift
-    why,                          // what drew it in: 'food' (eats the loaded seed) | 'scatter' (mixed-seed eater picking up spill) | 'decor' (came for a liked item)
+    why,                          // what drew it in: 'food' (eats the loaded seed) | 'scatter' (mixed-seed eater picking up spill) | 'decor' (came for a liked item) | 'local' (a home bird just passing by, see "Locals")
     liked,                        // true when it sits on an item it likes
     photos,                       // shots taken of this visit (max 3)
     poseSeed,                     // use E.visitorPose(visitor, now)
   }],
   cooldowns: { [speciesId]: ms }, // revisit pause: that species cannot land again before this time (stale entries are harmless)
+  waiting: [{ speciesId, why, since, until }],  // up to 3 birds on the railing waiting for a free seat (see "Seats"); use E.waitingBirds
   nextArrivalAt: null | ms,       // next arrival attempt; null while the feeder is empty or nobody could come
 
-  gifts: [{ id, speciesId, at, coins, trinkets, feathers, keepsake: null | keepsakeId, itemId }],  // the pile, max 240
+  gifts: [{ id, speciesId, at, coins, trinkets, feathers, keepsake: null | keepsakeId, itemId }],  // the pile, max 360
 
   journal: { [speciesId]: {       // only species the player has met; use E.birdStatus for a safe view
     seenHome, seenAway,           // booleans
     visits,                       // home visits
     firstSeenAt, firstSeenAwayAt, lastSeenAt,   // ms or null
     keepsakeAt,                   // ms when the keepsake was left, or null
+    keepsakeVisits,               // home visits at that moment (absent on saves older than v4)
     photos: [photo, ...],         // best 4, best first
     photoCount, bestQuality,
   } },
@@ -177,12 +179,20 @@ Every such species has **its own arrival rate**, in arrivals per hour:
 
 ```
 rate = visitsPerHour[rarity] x drawIn x (1 + 0.05 x reserve level of its region) x feeder.draw
-visitsPerHour = 3.6 / 1.5 / 0.5 / 0.2 / 0.085   for rarity 1..5
+visitsPerHour = 3.6 / 1.5 / 0.45 / 0.16 / 0.065   for rarity 1..5
 drawIn = 1 + 0.8 x (liked items placed)             it eats the loaded seed              why 'food'
        = 0.5 x (1 + 0.8 x liked items placed)       it eats mixed seed, other food is loaded   why 'scatter'
        = 0.25 x (liked items placed)                its food is not out, a liked item is       why 'decor'
+       = 0.15                                       a home-region bird whose food is not out   why 'local'
        = 0                                          otherwise (visitChances reason 'wrong_food')
 ```
+
+- *Locals*: a bird of the home region always passes by now and then (`localDraw` 0.15 of its rate),
+  even when nothing on the porch is for it. A new player therefore meets the whole home region on
+  free seed alone; the right food or decor is still what makes a bird a regular.
+- *New porch* (`porchFame`): rarity 3-5 birds have to discover a new porch. Their rate starts at
+  10% and climbs linearly to 100% over the first 4 days after `chooseHome` (`newPorchShare`,
+  `newPorchDays`). Regulars are unaffected. Saves without `openingUntil` count as established.
 
 - *Scatter*: mixed seed is always spilled about the porch, so mixed-seed eaters keep trickling in at
   half rate when the feeder holds special food. Paid seed never empties the porch.
@@ -211,11 +221,17 @@ this instead"; `trafficRate` is the summed rate of everybody who could land this
 Measured on the starter porch (free seed, no decor): about 4.8 visits an hour and a bird present
 75% of the time, on every home.
 
-**Seats.** A visitor sits on a feeder perch or on a placed furniture/toy item (one bird per item).
+**Seats.** A visitor sits on a feeder perch or on a placed furniture/toy item. Most items seat one
+bird; the porch swing, bird bath, trellis, welcome mat and dust bath (`item.seats: 2`) seat two, so a
+grown porch shows more birds at once. A bird on an item has `perch` 0 or 1 (its seat on that item).
 Empty porch spots seat nobody. A bird prefers a free item it likes (70%; always when it came for the
-decor), then the feeder, then any free item. No free seat: that arrival is skipped (`stats.missed`).
+decor), then the feeder, then any free item. No free seat: it waits on the railing (`state.waiting`,
+at most 3 birds, for up to 20 minutes) and takes the next seat that frees up, before any new arrival.
+A bird that gives up waiting, or finds the railing full, counts in `stats.missed`. A waiting species
+is not drawn again while it waits (so traffic numbers stay honest). The porch draws waiting birds on
+the railing; that is the only "yard" bird the porch should show.
 
-**Stay.** 9-22 minutes, shorter for shy birds (`x (1 - 0.65 * shy)`), longer on comfy furniture
+**Stay.** 12-28 minutes, shorter for shy birds (`x (1 - 0.65 * shy)`), longer on comfy furniture
 (`item.comfort`, +0.08 per upgrade tier) and on a liked item (x1.25). The very first bird arrives
 30-42 s after `chooseHome`. The opening is scripted to feel alive, and only ever lands regulars
 (rarity 1-2), so it cannot be used to summon a rare bird:
@@ -231,18 +247,19 @@ decor), then the feeder, then any free item. No free seat: that arrival is skipp
 
 Then normal rules apply.
 
-**Gifts.** On leaving, a bird drops a gift in the pile: coins always (`2-6 x rarityCoin`, x
+**Gifts.** On leaving, a bird drops a gift in the pile: coins always (`1-3 x rarityCoin`, x
 `seed.giftMult` when it came for the food, x1.2 from a liked item), trinkets often (15% base, +10% on
 a liked item, + the toy's `play`, +0.04 per toy upgrade tier), a golden feather rarely (0.4% / 1% /
 3% / 8% / 20% by rarity), and very occasionally its keepsake (see "Keepsakes").
 
 *Cut short*: a bird that leaves before its planned `stay` is up (spooked by a photo, flushed by a
 feeder swap, or its item moved or removed) scales its coins and its trinket, feather and keepsake
-chances by the share of the stay it got (at least 20%). Hurrying birds along therefore never pays:
+chances by the share of the stay it got (at least 20%). Cut-short coins are rounded stochastically
+(floor + chance of the fraction), so a hurried bird can leave 0 coins and spam never earns a minimum. Hurrying birds along therefore never pays:
 measured over 6 h on 6 seeds, gift coins were honest 1,320, photo-spam 1,052, decor shuffling 853,
 feeder swapping 931 (tested: none may beat honest play by more than 5%).
 
-The pile holds 240 gifts, which
+The pile holds 360 gifts, which
 is at least `capacity / smallest bite` for every feeder: **one unattended fill can never overflow it**
 (tested). Only a player who keeps refilling without collecting can fill it; then birds still visit
 but leave nothing (and no keepsake is spent). The journal marks the keepsake (`keepsakeAt`) when it
@@ -254,7 +271,7 @@ keepsake,
 
 ```
 chance = keepsakeBase[rarity] x food x seat x pity x (share of its stay, see "Cut short")
-keepsakeBase = 0.4% / 0.7% / 1.1% / 2% / 3.2%   (rarity 1..5; commoner birds visit far more often)
+keepsakeBase = 0.45% / 0.8% / 1.3% / 2.5% / 4.2%   (rarity 1..5; commoner birds visit far more often)
 food = 1 when it came for the loaded food, 0.6 when it only came for the spill or the decor,
        x1.6 more when the loaded food is its favourite (bird.diet[0])
 seat = 1.6 + 0.3 x upgrade tier when it sat on an item it likes, else 1
@@ -284,8 +301,9 @@ as it leaves (1-3 stars, `auto: true`); this is what fills the journal while awa
 **Channel.** `startChannel` is possible after the first visit. Each arrival adds
 `hype[rarity] (0.6, 1.2, 2.5, 6, 14) x gear` subscribers, each player photo adds `0.5 x stars x rarity x gear`.
 Gear multiplier = 1 + trail cam 0.1 + streaming kit 0.5 + parabolic mic 0.4. The channel pays
-`0.18 x sqrt(subscribers)` coins an hour, banked up to 8 hours' worth (minimum cap 10), collected with
-`claimChannel`. Subscriber milestones pay their bonus automatically (event `milestone`).
+`0.3 x sqrt(subscribers)` coins an hour, banked up to 12 hours' worth (minimum cap 10), collected with
+`claimChannel`. It is a real second income: about a third of a casual player's coins (measured: gifts
+264k, channel 189k, grants 90k over 50 days). Subscriber milestones pay their bonus automatically (event `milestone`).
 
 **Grants.** Up to 3 offers; a new one appears every 4 h while a slot is free, unaccepted offers expire
 after 24 h. Up to 2 accepted at a time. An accepted grant has 4 days (`expiresAt`): if it is not
@@ -294,15 +312,42 @@ is free again. A finished grant waits for its claim for ever. Progress counts fr
 
 **Travel.** One trip at a time; home keeps running. A trip sights 4 different birds of the region
 at moments spread over the trip (`tripSighting` events, journal `seenAway`). At least one sighted bird
-is always one that is not yet on the home list. `finishTrip` (once `now >= endsAt`) picks exactly one
-of the sighted, not-yet-listed birds (weights 10 / 7 / 4 / 2.5 / 1.5 by rarity) and appends it to
-`homeList`: never a repeat, always a new bird while the region has any left, so 8 trips complete a
-region and 40 trips complete the roster. A fully collected region gives a souvenir instead
-(40% of the fare back in coins, 20 trinkets, 1 feather).
+is always one that is not yet on the home list (`finishTrip` re-checks this, so even an old save's
+plan cannot come back empty-handed). `finishTrip({speciesId?})` (once `now >= endsAt`) brings exactly
+one new bird home:
+
+- with `speciesId`: **the player's choice** among the sighted birds not yet on the home list; any other
+  id (already home, not sighted, unknown, `__proto__`) fails with `not_sighted` plus `choices` and
+  changes nothing;
+- without it: a weighted random pick among those birds (weights 10 / 7 / 4 / 2.5 / 1.5 by rarity).
+
+Either way it is appended to `homeList`: never a repeat, always a new bird while the region has any
+left, so 8 trips complete a region and 40 trips complete the roster.
+
+**Standing invitations (the porch brings trip birds home).** A trip bird on the home list that has not
+visited the porch yet is *invited* (`openInvites(state)`; hidden birds are left out). It only comes the
+usual ways (its food out, the spill if it eats mixed seed, or a liked item placed; trip birds never pass
+by as locals), but while invited it comes `TUNING.invite.eager` (x3) as often, so setting the porch up for
+it pays off within hours (a rarity-5 bird with its food out: about 4-5 h; with only a liked item: much
+longer). While `TUNING.invite.max` (2) invitations are open, `startTrip` fails with `invites_waiting`
+(+`waiting`: the ids) and every `tripOptions` row has `reason: 'invites_waiting'`. Picking the rarest bird
+on the reveal is therefore a real trade: it holds a slot until it finally finds the porch.
+`inviteInfo(state)` gives one row per invitation: `{speciesId, since, lured, why, perHour, everyMs, needs}`
+(`needs` = `birdNeeds`). The result and the
+`tripFinished` event carry `chosen: true|false`. A fully collected region gives a souvenir instead
+that **pays the fare back** (coins rounded down to 5, so never more than the fare, never 5 or more
+short) plus 20 trinkets and 1 feather.
+
+**Fares.** `tripCost = round5((100 + 35 x distance rank) x rich) + 40 x (birds of THAT region already on
+the home list)` (`tripBaseFare` is the first part). Distance decides a fare; a region only gets a little
+dearer as you collect it (at most +280), so there is no global treadmill and no single cheap region to
+farm. First fares are 135-415 (`tripOptions` rows carry `fareStep`). All 40 trips cost about 16,000 coins;
+the coins that used to go on fares go into porch growth (spots, feeders, reserves).
 
 **Trip guides (trinkets).** `startTrip({regionId, guide: true})` also pays a local guide in trinkets
 (`15 + 10 x distance rank`, rounded to 5: 25 / 35 / 45 / 55 / 65). The trip takes 60% as long (rounded
-to 15 min) and, when the bird to bring home is picked, rarity 3-5 birds weigh double. Optional; a
+to 15 min) and rarity 3-5 birds are twice as likely to be among the sightings (and, for a random pick,
+weigh double). Optional; a
 guide never changes the "always a new bird" guarantee. About 1,800 trinkets over 40 trips.
 
 **Decor upgrades (trinkets).** `upgradeItem({itemId})` raises an owned furniture/toy item one tier
@@ -345,8 +390,8 @@ Failure: `{ ok: false, error: 'code', ... }` and the state is unchanged (apart f
 | `acceptGrant` | `{grantId}` (an offer) | `grant` | `unknown_grant`, `too_many_grants` |
 | `abandonGrant` | `{grantId}` (active) | — | `unknown_grant` |
 | `claimGrant` | `{grantId}` (active and done) | `reward` | `unknown_grant`, `not_complete` |
-| `startTrip` | `{regionId, guide?}` (`guide: true` hires a guide for trinkets) | `cost` (coins), `price` (`{coins, trinkets?}` paid), `guide`, `endsAt` | `no_home`, `unknown_region`, `home_region`, `trip_in_progress`, `cannot_afford` (+`price`: the coins, plus the guide's trinkets when asked) |
-| `finishTrip` | — | `regionId`, `speciesId` (the new bird, or null), `sightings`, `souvenir` (`{coins, trinkets, feathers}` or null) | `no_trip`, `trip_not_finished` (+`endsAt`) |
+| `startTrip` | `{regionId, guide?}` (`guide: true` hires a guide for trinkets) | `cost` (coins), `price` (`{coins, trinkets?}` paid), `guide`, `endsAt` | `no_home`, `unknown_region`, `home_region`, `trip_in_progress`, `invites_waiting` (+`waiting`), `cannot_afford` (+`price`: the coins, plus the guide's trinkets when asked) |
+| `finishTrip` | `{speciesId?}` (the player's pick among the new birds sighted; omit for a random pick) | `regionId`, `speciesId` (the new bird, or null), `chosen` (true when the pick was the player's), `sightings`, `souvenir` (`{coins, trinkets, feathers}` or null) | `no_trip`, `trip_not_finished` (+`endsAt`), `not_sighted` (+`choices`: the ids that may be picked) |
 | `sponsorReserve` | `{regionId}` | `regionId`, `level` (new), `price` | `no_home`, `unknown_region`, `max_level`, `no_birds` (no bird of that region on the home list), `cannot_afford` (+`price`) |
 | `dismissAway` | — | — | `no_recap` |
 
@@ -399,7 +444,7 @@ Returned by `advance` and inside action results; delivered to `store.onEvent(fn)
 | `tripStarted` | `regionId`, `cost`, `price`, `guide`, `endsAt` | `startTrip` |
 | `tripSighting` | `regionId`, `speciesId`, `isNew` (not on the home list) | during a trip |
 | `tripReady` | `regionId` | the trip is over; call `finishTrip` |
-| `tripFinished` | `regionId`, `speciesId` (or null), `sightings`, `souvenir` (or null) | `finishTrip` |
+| `tripFinished` | `regionId`, `speciesId` (or null), `chosen`, `sightings`, `souvenir` (or null) | `finishTrip` |
 | `itemBought` | `itemId`, `qty`, `price` | `buyItem` |
 | `itemPlaced` | `itemId`, `spot`, `replaced` | `placeItem` |
 | `itemRemoved` | `itemId`, `spot` | `removeItem` |
@@ -424,7 +469,7 @@ Returned by `advance` and inside action results; delivered to `store.onEvent(fn)
 | `seedAmount(state, now?)` | units of seed in the feeder at `now` |
 | `feederInfo(state, now?)` | `{itemId, item, seedId, seed, amount, capacity, pct (0..1), empty, perches, perchesUsed, accepts, flurry, emptyAt}` (`emptyAt`: when it runs dry if nobody eats, or null) |
 | `refillOptions(state, now?)` | per accepted seed: `{seedId, seed, loaded, need, stock, bagsNeeded, buyCost, canRefill, birds}` (`birds` = enabled listed species that eat it; `stock` is `Infinity` for mixed seed) |
-| `availableSpots(state)` | `{feeder: {itemId, perches, used, free, visitorIds}, porch: [{index, itemId, visitorId, free}], emptySpots: [index], freeSeats, unlocked, max, nextPrice}` |
+| `availableSpots(state)` | `{feeder: {itemId, perches, used, free, visitorIds}, porch: [{index, itemId, visitorId (first), visitorIds, seats, freeSeats, free}], emptySpots: [index], freeSeats, unlocked, max, nextPrice}` |
 | `nextSpotPrice(state)` | price of the next porch spot or `null` |
 | `visitorPose(visitor, now)` | `'perch' \| 'peck' \| 'sing' \| 'fluff' \| 'fly' \| 'sleep'`. Stable for 12 s slots; `'fly'` for the first and last 1.5 s. Feeder birds peck/perch/sing/fluff; birds on items perch/sing/fluff/sleep. The pose at the moment of `takePhoto` is the pose in the photo and affects its stars. |
 | `photoOdds(state, visitor, now?)` | `{pose, min, max, shotsLeft}`: star range a shot would get right now |
@@ -434,7 +479,7 @@ Returned by `advance` and inside action results; delivered to `store.onEvent(fn)
 | `keepsakeOdds(state, speciesId, now?)` | `null` for an unknown id, else `{speciesId, has, keepsakeAt, eligible, eligibleAt, daysKnown, perVisit, perDay, mood, factors: {food, seat, pity} \| null, tips}`. `perVisit`: chance if it came now (best free liked seat assumed); `perDay`: over a day of its usual visits with the porch as it is. `mood`: `'given'`, `'stranger'` (not met yet, or in its first 4 h), `'wary'` (perDay < 4%), `'curious'` (< 12%), `'fond'` (< 30%), `'devoted'`. `tips`, best first: `{kind: 'food', seedId}` (its favourite food is not out), `{kind: 'seat', itemId, owned}` (a liked item not placed), `{kind: 'upgrade', itemId, tier}` (a placed liked item below tier 3). Show the mood as a warm word ("getting fond of you"), not as a percentage. |
 | `birdNeeds(state, speciesId, now?)` | `null` for an unknown id, else `{speciesId, foods: [{seedId, favourite, feeders: [feederId], feederOwned, loaded}], likes: [{itemId, owned, placed, tier}], eatsFreeSeed, onHomeList, comesNow, why}`: the plain "what this bird wants" card. `comesNow` = it can arrive with the porch as it is. |
 | `attractionPreview(state, itemId)` | who an item brings: `{itemId, listed: [speciesId], hidden: [speciesId], newToJournal: [speciesId], elsewhere, total}`. Seed: birds that eat it. Furniture/toy: birds that like it. Feeder: birds that eat anything it accepts. `listed` = on the home list and enabled; `elsewhere` = count of matching birds not yet brought home. |
-| `visitChances(state, now?)` | per home-list bird: `{speciesId, enabled, eats, likedPlaced: [itemId], why, rate, perHour, everyMs, weight, share (0..1), reason, present, coolingUntil}`. `why` is `'food'`, `'scatter'`, `'decor'` or `null`; `rate` is its own arrivals/h (what the simulation draws from); `perHour` the visits/h that really works out to (stay and revisit pause counted) and `everyMs` the same as "one visit every ..."; `weight` = `rate`, `share` = its part of the summed rates; `reason` is `null`, `'hidden'`, `'no_seed'` or `'wrong_food'` (nothing out that it wants); `coolingUntil` is the end of its revisit pause or `null`. Show `everyMs` / `perHour` to players. |
+| `visitChances(state, now?)` | per home-list bird: `{speciesId, enabled, eats, likedPlaced: [itemId], why, rate, perHour, everyMs, weight, share (0..1), reason, present, coolingUntil}`. `why` is `'food'`, `'scatter'`, `'decor'`, `'local'` or `null`; `rate` is its own arrivals/h (what the simulation draws from); `perHour` the visits/h that really works out to (stay and revisit pause counted) and `everyMs` the same as "one visit every ..."; `weight` = `rate`, `share` = its part of the summed rates; `reason` is `null`, `'hidden'`, `'no_seed'` or `'wrong_food'` (nothing out that it wants); `coolingUntil` is the end of its revisit pause or `null`. Show `everyMs` / `perHour` to players. |
 | `trafficRate(state, now?)` | expected arrivals per hour **right now**: the summed rates of every species that could land this minute (not present, not pausing, a seat free; flurry included). 0 with an empty feeder. Its time average equals the measured arrival rate (tested). |
 | `ratePreview(state, {feederId?, seedId?, spots?})` | "what if": `{feederId, seedId, rate, perHour, rows: [{speciesId, rate, perHour, why}]}` for a feeder / seed / array of placed item ids (each defaults to what is out now). `perHour` is the honest steady visits/h (within about 20% of a long measurement, tested). Ignores who is present, pauses and flurries. Use it for "who would this bring" on seed, feeder and decor cards. |
 | `reserveOptions(state)` | one row per region (home included): `{regionId, region, level, maxLevel, bonus (0.05 x level), nextBonus, price ({coins, trinkets, feathers} or null), listed (birds of that region on the home list), affordable, available, reason}`; `reason` is `null`, `'max_level'`, `'no_birds'` or `'cannot_afford'` |
@@ -442,7 +487,13 @@ Returned by `advance` and inside action results; delivered to `store.onEvent(fn)
 | `birdStatus(state, speciesId)` | `{speciesId, bird, onHomeList, enabled, known, seenHome, seenAway, visits, firstSeenAt, firstSeenAwayAt, lastSeenAt, hasKeepsake, keepsakeAt, keepsakeMood (see keepsakeOdds), photos, bestPhoto, bestQuality, photoCount, present}`, safe for any species; `null` for an unknown id. `known` = worth showing in the journal (listed or seen anywhere). |
 | `journalCompletion(state)` | `{total: 48, listed, seenHome, seenAway, photographed, keepsakes, fiveStar, byRegion: {[regionId]: same counters}, homeComplete, rosterComplete, complete}` |
 | `giftPileTotal(state)` | `{count, coins, trinkets, feathers, keepsakes, cap (240), full}` |
-| `tripOptions(state)` | one row per other region: `{regionId, region, cost, durationMs, owned: [speciesId], missing: [speciesId], seenAway: [speciesId] (missing ones already sighted), total: 8, complete, affordable, available, reason, guidePrice: {trinkets}, guideDurationMs, guideAffordable}`; `reason` is `null`, `'trip_in_progress'` or `'cannot_afford'` |
+| `tripBirds(state)` | birds on the home list that came from trips |
+| `tripBaseFare(state, regionId)` | a region's fare before any of its birds are home |
+| `openInvites(state)` | trip birds on the home list (enabled) that have not visited the porch yet, oldest first (see "Standing invitations") |
+| `inviteInfo(state, now?)` | per open invitation: `{speciesId, since, lured, why, perHour, everyMs, needs}` |
+| `waitingBirds(state, now?)` | `[{speciesId, why, since, until}]`: birds on the railing waiting for a seat |
+| `porchFame(state, t?)` | 0.1 .. 1: how far rarity 3-5 birds have discovered this porch (1 after 4 days, and for old saves) |
+| `tripOptions(state)` | one row per other region: `{regionId, region, cost, durationMs, owned: [speciesId], missing: [speciesId], seenAway: [speciesId] (missing ones already sighted), total: 8, complete, affordable, available, reason, guidePrice: {trinkets}, guideDurationMs, guideAffordable, fareStep (coins each new bird adds to every fare; 0 once complete), souvenir ({coins, trinkets, feathers} when complete, else null)}`; `reason` is `null`, `'trip_in_progress'` or `'cannot_afford'` |
 | `tripCost(state, regionId)`, `tripDuration(state, regionId, guide?)`, `tripDistance(state, regionId)`, `guidePrice(state, regionId)` | coins, ms (shorter with a guide), distance rank 1 (nearest) .. 5, `{trinkets}` for a guide |
 | `tripStatus(state, now?)` | `null` or `{regionId, region, startedAt, endsAt, remainingMs, progress (0..1), ready, guide, sightings, newSightings, sightingsToCome}` |
 | `channelIncomeRate(state)` | coins per hour (0 before the channel starts) |
@@ -531,34 +582,38 @@ toy `play` (added trinket chance for the bird on it); camera `photo: {body?, len
 seats one bird and attracts the birds that list it in `likes` (see "Who visits"). Each can be owned once
 and upgraded three times (see "Decor upgrades"); the tier lives in `state.upgrades`, not on the item.
 
-Porch spots: 3 to start; the 4th costs 40 trinkets, the 5th 100 trinkets, the 6th 180 trinkets + 5 feathers.
+Porch spots: 3 to start; the 4th costs 120 coins + 15 trinkets, the 5th 450 coins + 40 trinkets, the 6th
+1,100 coins + 80 trinkets + 3 feathers (porch growth is a coin sink now that fares no longer climb).
 
 ## Tuning table (`E.TUNING`)
 
 | Key | Value | Meaning |
 | --- | --- | --- |
 | `start` | 40 coins, 6 trinkets, 0 feathers | starting purse |
-| `startSpots` / `spotPrices` | 3 / see above | porch spots |
-| `giftPileCap` | 240 | gifts that can wait (>= biggest feeder capacity / smallest bite) |
-| `spoilPerHour` | 2 | seed units lost per hour |
+| `startSpots` / `spotPrices` | 3 / see Items | porch spots |
+| `giftPileCap` | 360 | gifts that can wait (>= biggest feeder capacity / smallest bite) |
+| `spoilPerHour` | 1 | seed units lost per hour |
 | `biteBySize` | s 1, m 2, l 3 | seed units per visit |
 | `flurryMs`, `flurryMult`, `flurryCooldownMs`, `flurryBelow` | 4 min, x4 (regulars only), 20 min, 0.5 | fresh-seed flurry |
 | `firstArrivalMs` | 30-42 s | the very first bird |
 | `warmupVisits`, `warmupGapMs`, `warmupStayMs`, `warmupStayGrow` | 6, 30-75 s, 70-130 s, 0.45 | scripted opening (regulars only) |
 | `openingMs`, `settleGapMs`, `settleStayMs`, `settleHandoffMs` | 30 min, 45-110 s, 150-330 s, 10 min | "settling in" after the warm-up (regulars only) |
-| `visitsPerHour` | 3.6, 1.5, 0.5, 0.2, 0.085 | a species' own arrivals/h by rarity 1..5 with its food out |
+| `visitsPerHour` | 3.6, 1.5, 0.45, 0.16, 0.065 | a species' own arrivals/h by rarity 1..5 with its food out |
 | `regularMaxRarity`, `crowdCap` | 2, 12 | regulars (rarity 1-2) together never exceed 12 arrivals/h x draw |
 | `likeBonus` | 0.8 | rate x (1 + 0.8 x placed liked items) |
 | `scatter` | 0.5 | share of its rate a mixed-seed eater keeps when other food is loaded |
 | `decorDraw` | 0.25 | share of its rate per placed liked item when its food is not out |
 | `revisitMs` | 1.5 min, 3 min, 15 min, 45 min, 2 h | pause before a species can land again, by rarity |
 | `minGapMs` | 5 s | shortest gap between two arrival attempts |
-| `stayMs`, `shyStay`, `likedStay`, `minStayMs` | 9-22 min, 0.65, 1.25, 45 s | visit length |
-| `coinBase`, `rarityCoin`, `likedGift` | 2-6, [1, 1.6, 2.6, 4.5, 8], 1.2 | gift coins |
+| `waitMs`, `waitMax` | 20 min, 3 | railing queue: how long a bird waits for a seat, how many can wait |
+| `localDraw` | 0.15 | share of its rate a home-region bird keeps when nothing on the porch is for it |
+| `newPorchRarity`, `newPorchShare`, `newPorchDays` | 3, 0.1, 4 | new-porch fame ramp for rarity 3+ |
+| `stayMs`, `shyStay`, `likedStay`, `minStayMs` | 12-28 min, 0.65, 1.25, 45 s | visit length |
+| `coinBase`, `rarityCoin`, `likedGift` | 1-3, [1, 1.6, 2.6, 4.5, 8], 1.2 | gift coins |
 | `cutShort` | 0.2 | a bird hurried off scales its gift by the share of its stay, at least this |
 | `trinketChance`, `likedTrinket` | 0.15, 0.1 | gift trinkets (1, +1 with chance 0.2 x rarity, +1 for rarity 4-5) |
 | `featherChance` | 0.004, 0.01, 0.03, 0.08, 0.2 | golden feather by rarity |
-| `keepsakeBase` | 0.004, 0.007, 0.011, 0.02, 0.032 | keepsake chance per visit by rarity |
+| `keepsakeBase` | 0.0045, 0.008, 0.013, 0.025, 0.042 | keepsake chance per visit by rarity |
 | `keepsakeMinHours` | 4 | no keepsake this soon after a species' first home visit |
 | `keepsakeSideDish`, `keepsakeFavFood` | 0.6, 1.6 | x for a spill/decor visit; x for its favourite food (diet[0]) |
 | `keepsakeLikedSeat`, `keepsakeTier` | 1.6, 0.3 | x for sitting on a liked item, + per upgrade tier of it |
@@ -567,14 +622,16 @@ Porch spots: 3 to start; the 4th costs 40 trinkets, the 5th 100 trinkets, the 6t
 | `poseBonus`, `photoLuck`, `shyPhoto`, `zoomShy`, `spookChance` | see Photos | photo quality |
 | `discoveryCoins`, `autoPhotoMax` | 12, 3 | discovery bonus base, trail cam star cap |
 | `hype`, `photoSubs` | [0.6, 1.2, 2.5, 6, 14], 0.5 | subscriber gains |
-| `incomePerRootSub`, `channelCapHours` | 0.18, 8 | channel income and bank cap |
+| `incomePerRootSub`, `channelCapHours` | 0.3, 12 | channel income and bank cap |
 | `milestones` | 10: 20c · 25: 30c+5t · 50: 50c · 100: 80c+1f · 250: 150c+10t · 500: 300c+1f · 1k: 450c+2f · 2.5k: 700c+20t · 5k: 1000c+2f · 10k: 1500c+3f · 25k: 2500c+3f · 50k: 4000c+4f · 100k: 6000c+5f | subscriber milestones |
 | `grantSlots`, `grantActiveMax`, `grantTickMs`, `grantOfferTtlMs`, `grantActiveTtlMs` | 3, 2, 4 h, 24 h, 4 days | grants |
 | `travel` | map position `x, y` and `rich` per region (1, 1.05, 1.1, 1.25, 1.4, 1.5 in region order) | trip pricing inputs |
-| `tripCostBase`, `tripCostPerDist`, `tripCostGrowth` | 220, 65, 0.9 | cost = (220 + 65 x rank) x rich x (1 + 0.9 x birds already brought from that region), rounded to 5 |
-| `tripMsBase`, `tripMsPerDist` | 2 h, 1 h | duration = 2 h + 1 h x rank (3-7 h) |
+| `tripCostBase`, `tripCostPerDist`, `tripCostStep` | 100, 35, 40 | cost = round5((100 + 35 x rank) x rich) + 40 x birds of that region already home |
+| `invite` | max 2, eager 3 | standing invitations: open ones block a new trip at `max`; invited birds come x`eager` |
+| `grantCoins` | 0.5 | scale on every grant's coin reward |
+| `tripMsBase`, `tripMsPerDist` | 2.5 h, 1 h | duration = 2.5 h + 1 h x rank (3.5-7.5 h) |
 | `tripSightings`, `tripPickWeight` | 4, [10, 7, 4, 2.5, 1.5] | sightings per trip, bring-home weights |
-| `souvenir` | 40% of fare, 20 trinkets, 1 feather | fully collected region |
+| `souvenir` | the fare back (rounded down to 5), 20 trinkets, 1 feather | fully collected region |
 | `guide` | trinketsBase 15, trinketsPerDist 10, durationMult 0.6, rareBoost 2 | trip guide (see "Trip guides") |
 | `upgrade` | maxTier 3, costMult [0.75, 1.5, 2.5], minCost 10, attract 0.25, comfort 0.08, play 0.04, names | decor upgrades (see "Decor upgrades") |
 | `reserve` | maxLevel 10, coinBase 780, coinGrowth 1.55, trinketsPerLevel 15, feathersPerLevel 2, bonus 0.05 | habitat sponsorship (see "Reserves") |
@@ -585,35 +642,41 @@ First-trip fare / duration by home, nearest first (with a guide: 25 / 35 / 45 / 
 
 | Home | | | | | |
 | --- | --- | --- | --- | --- | --- |
-| `eastern_backyard` | desert 315 / 3h | pacific 370 / 4h | rainforest 580 / 5h | english 600 / 6h | outback 820 / 7h |
-| `pacific_coast` | desert 315 / 3h | eastern 350 / 4h | rainforest 580 / 5h | english 600 / 6h | outback 820 / 7h |
-| `desert_canyon` | eastern 285 / 3h | pacific 370 / 4h | rainforest 580 / 5h | english 600 / 6h | outback 820 / 7h |
-| `english_hedgerow` | eastern 285 / 3h | desert 385 / 4h | rainforest 580 / 5h | pacific 505 / 6h | outback 820 / 7h |
-| `rainforest_lodge` | desert 315 / 3h | eastern 350 / 4h | pacific 435 / 5h | english 600 / 6h | outback 820 / 7h |
-| `outback_station` | rainforest 400 / 3h | english 440 / 4h | eastern 415 / 5h | desert 530 / 6h | pacific 570 / 7h |
+| `eastern_backyard` | desert 150 / 3h | pacific 180 / 4h | rainforest 285 / 5h | english 300 / 6h | outback 415 / 7h |
+| `pacific_coast` | desert 150 / 3h | eastern 170 / 4h | rainforest 285 / 5h | english 300 / 6h | outback 415 / 7h |
+| `desert_canyon` | eastern 135 / 3h | pacific 180 / 4h | rainforest 285 / 5h | english 300 / 6h | outback 415 / 7h |
+| `english_hedgerow` | eastern 135 / 3h | desert 185 / 4h | rainforest 285 / 5h | pacific 250 / 6h | outback 415 / 7h |
+| `rainforest_lodge` | desert 150 / 3h | eastern 170 / 4h | pacific 215 / 5h | english 300 / 6h | outback 415 / 7h |
+| `outback_station` | rainforest 190 / 3h | english 215 / 4h | eastern 205 / 5h | desert 265 / 6h | pacific 290 / 7h |
 
-Each bird already brought home from a region adds 90% of the first fare: a 370-coin region costs
-370, 700, 1030, 1360, 1690, 2020, 2350, 2685 over its eight trips. All 40 trips cost about 89,000 coins
-(gift coins were raised by the same factor, so the pace is unchanged).
+Durations are now 3.5-7.5 h (2.5 h + 1 h x rank). Each bird brought home from a region adds 40 coins to
+that region's fare only (`fareStep`). All 40 trips cost about 16,000 coins. The nearest first fare is always 200 or
+less, so the first trip is affordable inside the first session or two.
 
 ## Pacing (measured with `tools/sim.mjs`)
 
 `node tools/sim.mjs [profile|all] [days] [seed] [homeRegion] [--runs N]` plays the real engine with a
-scripted player and prints a day-by-day timeline and milestone days. Median of 18 runs (homes rotate),
-current tuning:
+scripted player and prints a day-by-day timeline and milestone days. "day N" is the calendar day (day 1
+is the day the game starts). Medians of 6 runs (homes rotate), current tuning (v4 save shape; invitations,
+region-only fare steps and two-seat items):
 
 | Milestone | casual (4 check-ins/day, 3 min) | obsessive (every 45 min, 6 min) | neglectful (≤ 1 check-in/day) |
 | --- | --- | --- | --- |
 | first bird | 30-42 s | 30-42 s | 30-42 s |
-| first purchase (welcome mat, after the first gift) | 2 min | 2 min | 2 min .. day 4 |
+| first purchase | 2 min | 2 min | 2 min .. day 2 |
 | channel started | first minute | first minute | first minute |
-| first trip started | 4.7 h (range 4 h .. 10 h) | 3 h | day 2 (.. day 4) |
-| home region: all 8 seen at home | day 2.6 (range 1 .. 8.4) | day 2.6 | day 6.5 (.. 13.5) |
-| all 48 on the home list | day 36 (range 34 .. 40) | day 31.6 (range 29 .. 36) | not within 50 days |
-| all 48 seen at home | day 36 | day 32 | — |
-| all 48 keepsakes | day 47 (range 45 .. 51+; 12 of 18 runs by day 50) | day 46 | — |
-| every item bought | day 26 | day 20 | — |
+| first trip started | 4.5 h (range 3 min .. 4.6 h) | 5 min (.. 1.4 h) | day 2 |
+| home region: all 8 seen at home | day 4.2 (range day 2.4 .. 6.2) | day 3.5 (2.2 .. 4.4) | day 4.5 (2.5 .. 6) |
+| all 48 on the home list | day 19.4 (18.4 .. 20.2) | day 15.7 (15.3 .. 17.3) | 36-45 of 48 by day 45 (was 34) |
+| all 48 seen at home | day 19.6 | day 16.0 | — |
+| all 48 keepsakes | day 39.4 (36.6 .. 42.4) | day 39.2 | — |
+| every item bought | day 25 | day 20 | — |
 | gifts lost to a full pile | 0 | 0 | 0 |
+
+Coin sources, casual bot over 50 days: gifts 264k, channel 189k, grants 90k (the channel is about a
+third). Opening the app shows 3.6 birds on average (casual), the feeder is dry at almost no casual
+opening and at about half of a neglectful player's. Long quiet stretches in the news only appear
+after the roster is complete (2-5 days around day 39+).
 
 Keepsakes against the home list, casual bot (`list/keepsakes`, 6 runs, homes rotate; before this
 tuning they tracked the list one for one):
@@ -627,7 +690,7 @@ when it can afford to), so real casual players will land later inside the 4-7 we
 Something is affordable from the first second (a bag of sunflower seed, 24 of the 40 starting coins)
 and the welcome mat after the first gift, which always carries at least 2 trinkets.
 
-What the porch feels like (measured, feeder kept topped up):
+What the porch feels like (measured with v3 tuning, feeder kept topped up; v4 stays are longer and home birds also pass by as locals, so presence is a little higher now):
 
 | Setup | Visits/h | Bird present | Notes |
 | --- | --- | --- | --- |
@@ -640,6 +703,20 @@ Chasing a rarity-5 bird honestly (its food kept out, median): first visit after 
 keepsake 6-13 days after that first visit; with two of its favourite things placed and upgraded to
 Heirloom, first visit after about 2.5 h and keepsake after about 1.5-2.5 days. Hiding every other bird changes none of that: the lone rarity-5 bird
 still comes about 0.07 times an hour and the porch earns about a tenth of what it does unhidden.
+
+## Saves (`js/save.js`, `js/store.js`)
+
+- The save lives under `porchlight.save.v1` for ever; the key never changes. `engine.migrate` takes any
+  older shape (tested with hand-built v1, v2 and v3 saves in `tests/save-upgrade.test.js`: purse, home
+  list, journal, photos and keepsakes all survive) and never throws.
+- Loading a save whose `version` is older than `VERSION` first copies the original text to
+  `porchlight.save.backup`.
+- A save that does not parse, or is not a Porchlight save, is copied to `porchlight.save.corrupt`
+  before a fresh game starts, and the player gets a toast. If even that copy cannot be written, the
+  store goes read-only for the session so the damaged save is never overwritten.
+- Settings (the gear in the HUD): export (copy, show text, download .json), import (paste or open a
+  file; checked with `readImport`, which runs `migrate`, then confirmed; the save it replaces goes to
+  the backup slot), "put back" for the backup, a copy button for a damaged save, and the game version.
 
 ## Known gaps and notes for other parts
 
@@ -662,6 +739,6 @@ still comes about 0.07 times an hour and the porch earns about a tenth of what i
   panel for it (`reserveOptions`); until one exists the action is simply unused and nothing breaks.
 - `visitor.why` and `birdArrived.why` let the porch say why a bird came ("for the mealworms",
   "pecking at the spill", "for the bird bath"). Optional.
-- The gift pile can now hold 240 gifts (was 48). Draw it as a heap with a count, not 240 sprites.
+- The gift pile can hold 360 gifts. The porch draws it as one tappable basket with a count.
 - `npm test` is `node --test tests/`; on Node 22 a directory argument resolves to `tests/index.js`,
   which imports every `*.test.js`.

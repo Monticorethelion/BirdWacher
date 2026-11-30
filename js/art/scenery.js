@@ -632,20 +632,20 @@ SCENE.english_hedgerow = (k, R) => {
   if (k.tod !== 'night') k.blob(cx + 42, cy - 34, 6, 4, '#fbf6ea', { o: 0.75, sh: false, n: 7 });
   // sheep in the near field
   for (const [x, y] of [[36, hz + 74], [64, hz + 70], [92, hz + 78], [130, hz + 72]]) { k.blob(x, y, 9, 6, '#fbf6ea', { n: 9, lump: 0.16, so: 0.18 }); k.blob(x + 8, y - 2, 3.4, 3.8, '#3b2f2a', { n: 6, sh: false }); k.line([[x - 4, y + 5], [x - 4, y + 9]], '#3b2f2a', 1.2); k.line([[x + 4, y + 5], [x + 4, y + 9]], '#3b2f2a', 1.2); }
-  // dry-stone wall with a five-bar gate
-  const wy = hz + 112;
+  // dry-stone wall with a five-bar gate (left of centre, so the feeder on the bracket hangs over open meadow)
+  const wy = hz + 112, gx = 130;
   k.torn((x) => wy + 2 + Math.sin(x / 100) * 2, '#9cc47a', { jag: 1.2 });
   for (let row = 0; row < 3; row++) for (let x = -6 + row * 7; x < W + 8; x += 15) {
-    if (x > 262 && x < 324) continue;
+    if (x > gx + 2 && x < gx + 64) continue;
     k.blob(x, wy - 6 - row * 8, 8, 4.6, ['#b9b4a6', '#a5a091', '#c9c5b8'][(x + row) % 3 | 0], { n: 7, lump: 0.12, so: 0.16 });
   }
-  k.rect(260, wy - 34, 6, 36, '#7a5a44', { jit: 0.3 }); k.rect(322, wy - 34, 6, 36, '#7a5a44', { jit: 0.3 });
-  for (let i = 0; i < 5; i++) k.rect(266, wy - 30 + i * 6.4, 56, 2.8, '#d9c49a', { jit: 0.3, so: 0.2 });
-  k.line([[266, wy - 2], [322, wy - 30]], '#d9c49a', 2.8);
-  // meadow and wildflowers up to the porch
+  k.rect(gx, wy - 34, 6, 36, '#7a5a44', { jit: 0.3 }); k.rect(gx + 62, wy - 34, 6, 36, '#7a5a44', { jit: 0.3 });
+  for (let i = 0; i < 5; i++) k.rect(gx + 6, wy - 30 + i * 6.4, 56, 2.8, '#d9c49a', { jit: 0.3, so: 0.2 });
+  k.line([[gx + 6, wy - 2], [gx + 62, wy - 30]], '#d9c49a', 2.8);
+  // meadow and wildflowers up to the porch, a lane from the gate
   k.torn((x) => wy + 20 + Math.sin(x / 120 + 2) * 4, '#8ab86c', { jag: 1.2 });
-  k.cut([[268, wy + 2, 1], [320, wy + 2, 1], [346, wy + 40], [384, H + 8, 1], [236, H + 8, 1], [282, wy + 40]], '#d9c49a', { sh: false, jit: 1 });
-  k.line([[294, wy + 6], [300, wy + 40], [312, H]], '#8ab86c', 3, { smooth: true, o: 0.7 });
+  k.cut([[gx + 8, wy + 2, 1], [gx + 60, wy + 2, 1], [gx + 86, wy + 40], [gx + 124, H + 8, 1], [gx - 24, H + 8, 1], [gx + 22, wy + 40]], '#d9c49a', { sh: false, jit: 1 });
+  k.line([[gx + 34, wy + 6], [gx + 40, wy + 40], [gx + 52, H]], '#8ab86c', 3, { smooth: true, o: 0.7 });
   for (let i = 0; i < 12; i++) { const x = 10 + i * 32 + k.rnd() * 12, y = wy + 28 + k.rnd() * 16; k.dot(x, y, 2.4, ['#d6402f', '#fbf6ea', '#c9a0d0', '#f2c14e'][i % 4]); }
 };
 

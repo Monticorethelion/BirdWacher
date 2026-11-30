@@ -46,6 +46,7 @@ function markSeen(state) {
   const s = loadSeen(); let changed = false;
   for (const id of buyableNow(state)) if (!s.has(id)) { s.add(id); changed = true; }
   if (changed) saveSeen();
+  badgeCache = { key: '', val: '' };   // the dot must clear as soon as the shop has been looked at
 }
 let badgeCache = { key: '', val: '' };
 export function badge(state) {
@@ -78,29 +79,43 @@ const met = (state, id) => { const j = state.journal[id]; return !!(j && (j.seen
  * Who an item would bring, honestly: for each listed bird, 'new' (would start visiting), 'more' (comes more often),
  * 'already' (comes anyway), 'no' (still would not come: needs something else) or 'off' (switched off).
  */
+/**
+ * The one "what if" both the catalog card and the detail sheet use: the porch now (base) against the porch
+ * with this item (alt). Furniture/toys: placed in a free spot. Seed: loaded in the hung feeder, or in the
+ * cheapest feeder that takes it (via). Feeder: hung up with the ONE seed you would load in it (the
+ * one bringing the most visits, named in seedName), never a sum over seeds that cannot be out together.
+ */
+function scenario(state, it) {
+  const base = E.ratePreview(state, {});
+  let alt = null, via = '', seedName = '';
+  if (it.category === 'furniture' || it.category === 'toy') {
+    const placed = state.porch.spots.filter(Boolean);
+    alt = placed.includes(it.id) ? base : E.ratePreview(state, { spots: [...placed, it.id] });
+  } else if (it.category === 'seed') {
+    const hung = ITEM_BY_ID[state.porch.feeder.itemId];
+    if (hung.accepts.includes(it.id)) alt = E.ratePreview(state, { seedId: it.id });
+    else {
+      const f = ITEMS.find(x => x.category === 'feeder' && state.owned[x.id] && x.accepts.includes(it.id))
+        || ITEMS.filter(x => x.category === 'feeder' && x.accepts.includes(it.id)).sort((a, b) => (a.price.coins || 0) - (b.price.coins || 0))[0];
+      if (f) { alt = E.ratePreview(state, { feederId: f.id, seedId: it.id }); via = f.name; }
+    }
+  } else if (it.category === 'feeder') {
+    if (state.porch.feeder.itemId === it.id) alt = base;
+    else for (const sd of it.accepts) {
+      const pv = E.ratePreview(state, { feederId: it.id, seedId: sd });
+      if (!alt || pv.perHour > alt.perHour + 1e-9) { alt = pv; seedName = ITEM_BY_ID[sd]?.name || sd; }
+    }
+  }
+  return { base, alt, via, seedName, delta: alt ? alt.perHour - base.perHour : 0 };
+}
 function bringsInfo(state, it) {
   const ap = E.attractionPreview(state, it.id);
   if (!ap) return null;
-  const per = rp => { const m = {}; for (const r of rp.rows) m[r.speciesId] = r.perHour; return m; };
-  let base = {}, alt = {}, via = '';
+  const per = rp => { const m = {}; if (rp) for (const r of rp.rows) m[r.speciesId] = r.perHour; return m; };
+  let base = {}, alt = {}, via = '', seedName = '', delta = 0;
   try {
-    base = per(E.ratePreview(state, {}));
-    if (it.category === 'furniture' || it.category === 'toy') {
-      const placed = state.porch.spots.filter(Boolean);
-      alt = placed.includes(it.id) ? base : per(E.ratePreview(state, { spots: [...placed, it.id] }));
-    } else if (it.category === 'seed') {
-      const hung = ITEM_BY_ID[state.porch.feeder.itemId];
-      if (hung.accepts.includes(it.id)) alt = per(E.ratePreview(state, { seedId: it.id }));
-      else {
-        const f = ITEMS.find(x => x.category === 'feeder' && state.owned[x.id] && x.accepts.includes(it.id))
-          || ITEMS.filter(x => x.category === 'feeder' && x.accepts.includes(it.id)).sort((a, b) => (a.price.coins || 0) - (b.price.coins || 0))[0];
-        if (f) { alt = per(E.ratePreview(state, { feederId: f.id, seedId: it.id })); via = f.name; }
-      }
-    } else if (it.category === 'feeder' && state.porch.feeder.itemId === it.id) {
-      alt = base;
-    } else if (it.category === 'feeder') {
-      for (const sd of it.accepts) { const m = per(E.ratePreview(state, { feederId: it.id, seedId: sd })); for (const k in m) alt[k] = Math.max(alt[k] || 0, m[k]); }
-    }
+    const sc = scenario(state, it);
+    base = per(sc.base); alt = per(sc.alt); via = sc.via; seedName = sc.seedName; delta = sc.alt ? sc.delta : 0;
   } catch {}
   const tag = id => {
     const b = base[id] || 0, a = alt[id] || 0;
@@ -112,9 +127,7 @@ function bringsInfo(state, it) {
   const order = { new: 0, more: 1, already: 2, no: 3, off: 4 };
   const rows = [...ap.listed.map(id => ({ id, tag: tag(id) })), ...ap.hidden.map(id => ({ id, tag: 'off' }))]
     .sort((a, b) => (order[a.tag] - order[b.tag]) || (met(state, b.id) - met(state, a.id)) || ((BIRD_BY_ID[a.id]?.rarity || 0) - (BIRD_BY_ID[b.id]?.rarity || 0)));
-  const sum = m => Object.values(m).reduce((a, b) => a + b, 0);
-  const dVisits = Object.keys(alt).length ? sum(alt) - sum(base) : 0;
-  return { rows, elsewhere: ap.elsewhere || 0, hidden: ap.hidden.length, via, nNew: rows.filter(r => r.tag === 'new').length, nMore: rows.filter(r => r.tag === 'more').length, dVisits };
+  return { rows, elsewhere: ap.elsewhere || 0, hidden: ap.hidden.length, via, seedName, nNew: rows.filter(r => r.tag === 'new').length, nMore: rows.filter(r => r.tag === 'more').length, dVisits: delta };
 }
 const TAG_WORD = { new: 'new visitor!', more: 'comes more', already: 'comes already', no: 'needs more', off: 'switched off' };
 function birdSticker(state, id, size, withName = false, tagName = '') {
@@ -128,9 +141,9 @@ function attractRow(state, bi, max = 4, tags = true) {
   const shown = bi.rows.slice(0, max);
   const more = bi.rows.length - shown.length + bi.elsewhere;
   if (!shown.length && !more) return `<div class="sh-birds none note">no takers yet</div>`;
-  if (!shown.length) return `<div class="sh-birds none note">none of my birds yet</div><div class="sh-abroad">${bi.elsewhere} live out on my travels</div>`;
+  if (!shown.length) return `<div class="sh-birds none note">none of my birds yet</div><div class="sh-abroad">${bi.elsewhere} abroad</div>`;
   const over = bi.rows.length - shown.length;
-  return `<div class="sh-birds">${shown.map(r => birdSticker(state, r.id, 30, false, tags ? r.tag : '')).join('')}${over ? `<span class="sh-more" title="${over} more of your birds">+${over} more</span>` : ''}</div>${bi.elsewhere ? `<div class="sh-abroad">+${bi.elsewhere} more out on my travels</div>` : ''}`;
+  return `<div class="sh-birds">${shown.map(r => birdSticker(state, r.id, 30, false, tags ? r.tag : '')).join('')}${over ? `<span class="sh-more" title="${over} more of your birds">+${over} more</span>` : ''}</div>${bi.elsewhere ? `<div class="sh-abroad">+${bi.elsewhere} abroad</div>` : ''}`;
 }
 function tierStars(tier) {
   return `<span class="sh-tier" title="${tier ? TIER_NAMES[tier - 1] : 'not upgraded'}">${[1, 2, 3].map(i => `<i class="${i <= tier ? 'on' : ''}">${ICONS.star}</i>`).join('')}</span>`;
@@ -170,9 +183,10 @@ function cardHTML(state, row, wants) {
   }
   if (it.category === 'camera') extra = `<div class="sh-fits">${esc(gearShort(state, it))}</div>`;
   if ((it.category === 'furniture' || it.category === 'toy') && row.owned) extra += `<div class="sh-fits">${tierStars(row.tier)}</div>`;
+  else if (it.seats > 1) extra += `<div class="sh-fits">seats two</div>`;
   const settled = owned || it.free || row.loaded || (it.category === 'seed' && row.stock > 0);
   if (bi && !settled) {
-    const dv = bi.dVisits > 0.05 ? `<span class="sh-dv">+${bi.dVisits.toFixed(1)} visits/h</span>` : '';
+    const dv = bi.dVisits > 0.05 ? `<span class="sh-dv">+${bi.dVisits.toFixed(1)} visits/h${bi.seedName ? ` with ${esc(bi.seedName.toLowerCase())}` : ''}</span>` : '';
     if (bi.nNew) extra += `<div class="sh-brings new">+${bi.nNew} new visitor${bi.nNew === 1 ? '' : 's'}${dv}</div>`;
     else if (bi.nMore) extra += `<div class="sh-brings">more visits from ${bi.nMore}${dv}</div>`;
     else if (bi.rows.length) extra += `<div class="sh-brings dull">no new visitors yet</div>`;
@@ -233,7 +247,7 @@ function porchHTML(state) {
   const spotCard = `<section class="sh-porchcard paper lined tilt-l">
     <i class="tape mint"></i>
     <h3>Porch spots</h3>
-    <p class="note">Every spot seats one bird on a chair, toy or tub. ${spots.length} of 6 cleared.</p>
+    <p class="note">One piece per spot; swings, baths and mats seat two birds. ${spots.length} of 6 cleared.</p>
     <div class="sh-spots">${spotCells}</div>
     ${next ? `<div class="sh-buyrow">${priceHTML(next)}<button class="btn ${E.canAfford(state, next) ? '' : 'secondary'}" data-act="unlock" ${E.canAfford(state, next) ? '' : 'disabled'}>Clear spot ${spots.length + 1}</button></div>
       ${E.canAfford(state, next) ? '' : `<div class="sh-need">${esc(shortfall(state, next))}</div>`}` : `<p class="label">The whole porch is cleared!</p>`}
@@ -260,22 +274,18 @@ function porchHTML(state) {
 // ---------- detail sheet ----------
 function previewLine(state, it) {
   try {
-    const base = E.ratePreview(state, {});
-    let alt = null, label = '';
-    if (it.category === 'feeder') { alt = E.ratePreview(state, { feederId: it.id }); label = 'with this feeder up'; }
-    else if (it.category === 'seed') {
-      const fi = ITEM_BY_ID[state.porch.feeder.itemId];
-      if (!fi.accepts.includes(it.id)) return `<p class="note">Your ${esc(fi.name.toLowerCase())} can't hold this. It fits: ${(ITEMS.filter(f => f.category === 'feeder' && f.accepts.includes(it.id)).map(f => esc(f.name))).join(', ')}.</p>`;
-      alt = E.ratePreview(state, { seedId: it.id }); label = 'with this in the feeder';
-    } else if (it.category === 'furniture' || it.category === 'toy') {
-      const placed = state.porch.spots.filter(Boolean);
-      if (placed.includes(it.id)) return '';
-      alt = E.ratePreview(state, { spots: [...placed, it.id] }); label = 'with this on the porch';
-    }
-    if (!alt) return '';
-    const d = alt.perHour - base.perHour;
+    if (it.category === 'furniture' || it.category === 'toy') { if (state.porch.spots.includes(it.id)) return ''; }
+    if (it.category === 'feeder' && state.porch.feeder.itemId === it.id) return '';
+    const sc = scenario(state, it);
+    if (!sc.alt) return '';
+    const fi = ITEM_BY_ID[state.porch.feeder.itemId];
+    const note = it.category === 'seed' && sc.via ? `<p class="note">Your ${esc(fi.name.toLowerCase())} can't hold this. It fits: ${(ITEMS.filter(f => f.category === 'feeder' && f.accepts.includes(it.id)).map(f => esc(f.name))).join(', ')}.</p>` : '';
+    const label = it.category === 'feeder' ? `with this feeder up and ${esc(sc.seedName.toLowerCase())} in it`
+      : it.category === 'seed' ? (sc.via ? `in a ${esc(sc.via.toLowerCase())}` : 'with this in the feeder')
+      : 'with this on the porch';
+    const d = sc.delta;
     const ds = Math.abs(d) < 0.05 ? 'about the same as now' : `${d > 0 ? '+' : ''}${d.toFixed(1)} on now`;
-    return `<p class="sh-rate">About <b>${alt.perHour.toFixed(1)}</b> visits an hour ${label} <span class="note">(${ds})</span></p>`;
+    return `${note}<p class="sh-rate">About <b>${sc.alt.perHour.toFixed(1)}</b> visits an hour ${label} <span class="note">(${ds})</span></p>`;
   } catch { return ''; }
 }
 function effectsHTML(it) {
@@ -284,6 +294,7 @@ function effectsHTML(it) {
   if (it.category === 'seed') { li.push(it.free ? 'Free and endless: the big sack by the door' : `One bag = ${it.bagUnits} scoops`); if (it.giftMult > 1) li.push(`Birds who came for it leave ${Math.round((it.giftMult - 1) * 100)}% more coins`); }
   if (it.category === 'furniture') li.push(`A comfy seat: birds stay ${Math.round((it.comfort - 1) * 100)}% longer`);
   if (it.category === 'toy') li.push(`A fun perch: +${Math.round(it.play * 100)}% chance of a trinket gift`);
+  if (it.seats > 1) li.push(`Room for ${it.seats} birds at once`);
   if (it.category === 'camera') li.push(gearEffect(it));
   return li.length ? `<ul class="sh-fx">${li.map(t => `<li>${esc(t)}</li>`).join('')}</ul>` : '';
 }
@@ -313,7 +324,7 @@ function openDetail(ctx, itemId) {
       birds = `<div class="sh-who"><div class="label">Who it brings</div>
         ${verdict}
         ${bi.rows.length ? `<div class="sh-birdgrid">${bi.rows.map(r => birdSticker(state, r.id, 46, true, r.tag)).join('')}</div>` : ''}
-        ${bi.elsewhere ? `<p class="note">${bi.rows.length ? '…and ' : ''}${bi.elsewhere} bird${bi.elsewhere === 1 ? '' : 's'} you haven't brought home from your travels yet.</p>` : ''}
+        ${bi.elsewhere ? `<p class="note">${bi.rows.length ? '…and ' : ''}${bi.elsewhere} more abroad.</p>` : ''}
       </div>`;
     }
     const want = grantWants(state).get(it.id);
@@ -327,6 +338,7 @@ function openDetail(ctx, itemId) {
       const total = isSeed ? scalePrice(it.price, qty) : it.price;
       const ok = E.canAfford(state, total);
       action = `${isSeed ? `<div class="sh-qty"><button class="btn secondary" data-act="minus" aria-label="one bag fewer" ${qty <= 1 ? 'disabled' : ''}>−</button><span class="sh-qtyv"><b>${qty}</b> bag${qty === 1 ? '' : 's'}<small>${qty * it.bagUnits} scoops${row.stock ? ` · ${row.stock} in pantry` : ''}</small></span><button class="btn secondary" data-act="plus" aria-label="one more bag" ${qty >= 20 ? 'disabled' : ''}>+</button></div>` : ''}
+        ${decor && !state.porch.spots.includes(null) ? `<p class="sh-verdict warn">Porch full: it waits in storage until you clear a spot (Porch tab) or swap something out.</p>` : ''}
         <div class="sh-buyrow big">${priceHTML(total)}<button class="btn ${ok ? '' : 'secondary'}" data-act="buy" ${ok ? '' : 'disabled'}>Buy${isSeed ? '' : ' it'}</button></div>
         ${ok ? '' : `<div class="sh-need center">${esc(shortfall(state, total))}</div>`}`;
     }

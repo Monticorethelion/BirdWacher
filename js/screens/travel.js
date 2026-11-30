@@ -50,26 +50,24 @@ const revealPose = id => (UPSIDE_DOWN_SING.has(id) ? 'perch' : 'sing');
 const RARITY = ['', 'common', 'uncommon', 'scarce', 'rare', 'very rare'];
 const T = E.TUNING || {};
 const round5 = n => Math.round(n / 5) * 5;
-/** Why a fare is what it is: the first fare to a region and how much each bird brought home adds. */
+/** Why a fare is what it is: every bird brought home (from anywhere) adds the same small step to every fare. */
 function fareInfo(state, o) {
-  const tr = (T.travel && T.travel[o.regionId]) || { rich: 1 };
-  const first = round5(((T.tripCostBase ?? 220) + (T.tripCostPerDist ?? 65) * E.tripDistance(state, o.regionId)) * tr.rich);
-  const step = round5(first * (T.tripCostGrowth ?? 0.9));
-  const sv = T.souvenir || { coinShare: 0.4, trinkets: 20, feathers: 1 };
-  const souvenir = { coins: round5(o.cost * sv.coinShare), trinkets: sv.trinkets, feathers: sv.feathers };
-  return { first, step, souvenir };
+  const step = T.tripCostStep || 0;
+  const sv = T.souvenir || { coinShare: 1, trinkets: 20, feathers: 1 };
+  const souvenir = o.souvenir || { coins: Math.floor(o.cost * sv.coinShare / 5) * 5, trinkets: sv.trinkets, feathers: sv.feathers };
+  return { step, souvenir };
 }
 function rarityDots(r) {
   return `<span class="tv-rar r${r}" aria-label="${RARITY[r]}">${'<i></i>'.repeat(r)}</span>`;
 }
 const timeIcon = `<svg viewBox="0 0 32 32" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="16" cy="17" r="11"/><path d="M16 10v7l5 3"/></svg>`;
 
-// ───────────────────────── bring-home odds ─────────────────────────
+// ───────────────────────── spotting odds ─────────────────────────
 // The engine's own rules, worked out exactly (no peeking at the hidden trip plan): a trip sights
 // `tripSightings` different birds of the region, the first always one not yet home, the rest drawn by
-// rarity weight; `finishTrip` then takes one of the sighted new birds by the same weights (rare ones
-// doubled with a guide). Enumerating every ordered draw (8x7x6x5 at most) gives exact odds, and
-// conditioning on the birds already sighted gives live odds while the trip runs.
+// rarity weight (rare ones doubled with a guide). Any new bird you spot can be the one you bring home:
+// you choose in the suitcase. Enumerating every ordered draw (8x7x6x5 at most) gives the exact chance
+// each missing bird is spotted; conditioning on the birds already sighted gives live odds during a trip.
 const ODDS = new Map();
 export function bringHomeOdds(state, regionId, guide = false, observed = []) {
   const birds = BIRDS_BY_REGION[regionId] || [];
@@ -81,8 +79,7 @@ export function bringHomeOdds(state, regionId, guide = false, observed = []) {
   const W = T.tripPickWeight || [10, 7, 4, 2.5, 1.5];
   const boost = (T.guide && T.guide.rareBoost) || 2;
   const n = Math.min(T.tripSightings || 4, birds.length);
-  const w = b => W[b.rarity - 1];
-  const fw = b => w(b) * (guide && b.rarity >= 3 ? boost : 1);
+  const w = b => W[b.rarity - 1] * (guide && b.rarity >= 3 ? boost : 1);
   const obs = [...new Set(observed)];
   const out = {}; let total = 0;
   const seq = [];
@@ -90,9 +87,7 @@ export function bringHomeOdds(state, regionId, guide = false, observed = []) {
     if (seq.length === n) {
       if (!obs.every(id => seq.some(b => b.id === id))) return;
       total += p;
-      const fresh = seq.filter(b => !listed.has(b.id));
-      const sum = fresh.reduce((a, b) => a + fw(b), 0);
-      for (const b of fresh) out[b.id] = (out[b.id] || 0) + p * fw(b) / sum;
+      for (const b of seq) if (!listed.has(b.id)) out[b.id] = (out[b.id] || 0) + p;
       return;
     }
     const pool = seq.length ? birds.filter(b => !seq.includes(b)) : missing;
@@ -147,18 +142,45 @@ function headHTML(state) {
       <i class="tape mint"></i>
       <p class="label">Saving for a first ticket</p>
       <div class="tv-tally"><span class="tv-bar sun"><i data-jar style="width:${p.toFixed(1)}%"></i></span><b>${ICONS.coin}<span data-jar-n>${fmtNum(state.coins)}</span> / ${fmtNum(cheapest.cost)}</b></div>
-      <p class="tv-jar-note">Nearest is ${esc(cheapest.region.name)}. Gifts on the porch and studio grants fill the jar; a first ticket usually takes most of a day. Mixed seed is free, so the porch keeps going while you save.</p>
+      <p class="tv-jar-note">Nearest: ${esc(cheapest.region.name)}. Porch gifts and the channel fill the jar in a few hours.</p>
     </div>`;
     }
   }
   return `
     <h1>Travel desk</h1>
-    <p class="tv-rule">Every trip brings <b>one new bird you spotted there</b> home to your porch. Never a repeat.</p>
+    <p class="tv-rule">Spot birds abroad, <b>invite one home</b>, then lure it to your porch.</p>
     <div class="tv-tally">
       <span class="label">Brought home</span>
       <span class="tv-bar"><i style="width:${(brought / total * 100).toFixed(1)}%"></i></span>
       <b>${brought} / ${total}</b>
     </div>${jar}`;
+}
+
+/** Standing invitations: trip birds that still have to find the porch. The porch setup is what brings them. */
+function invitesHTML(state, now) {
+  const rows = E.inviteInfo(state, now);
+  if (!rows.length) return '';
+  const max = (T.invite && T.invite.max) || 2;
+  const full = rows.length >= max;
+  return `
+  <div class="tv-inv paper">
+    <i class="tape pink"></i>
+    <p class="label">Invited home <span class="note">${rows.length}/${max}</span></p>
+    ${rows.map(x => {
+      const n = x.needs, b = BIRD_BY_ID[x.speciesId];
+      let how;
+      if (x.lured) how = `Tempted! Expect it about every <b>${shortTime(x.everyMs)}</b>${b.rarity >= 4 ? ' (rare: be patient)' : ''}.`;
+      else {
+        const fav = n.foods.find(f => f.feederOwned) || n.foods[0];
+        const like = n.likes.find(l => l.owned) || n.likes[0];
+        const food = fav ? `${esc(iName(fav.seedId).toLowerCase())}${fav.feederOwned || fav.seedId === 'mixed_seed' ? '' : ` (in a ${esc(iName(fav.feeders[0]).toLowerCase())})`}` : '';
+        how = `Not tempted yet. Put out ${food}${like ? ` or ${like.owned ? 'your' : 'a'} ${esc(iName(like.itemId).toLowerCase())}` : ''}.`;
+      }
+      return `<div class="tv-inv-row ${x.lured ? 'lured' : ''}"><span class="sticker">${bird(x.speciesId, 44)}</span><span><b>${esc(b.name)}</b>${rarityDots(b.rarity)}<br><small>${how}</small></span></div>`;
+    }).join('')}
+    ${full ? `<p class="tv-inv-full">Your guests need to visit before the next trip.</p>` : ''}
+    <button class="btn small secondary" data-go="porch">Set up the porch</button>
+  </div>`;
 }
 
 function nextNoteMs(state, now) {
@@ -184,17 +206,19 @@ function tripHTML(state, now, freshFrom) {
         <span class="sticker">${bird(id, 58)}</span>
         <figcaption>${esc(bName(id))}</figcaption>
         ${id === want ? '<span class="tv-new want">wanted!</span>' : isNew ? '<span class="tv-new">new!</span>' : '<span class="tv-old">already home</span>'}
-        ${isNew ? `<span class="tv-case-odds" title="chance it is the one in your suitcase">${ICONS.travel}<b>${pct(odds[id])}</b></span>` : ''}
+        ${isNew ? `<span class="tv-case-odds" title="spotted: you can bring it home">${ICONS.travel}<b>yours to pick</b></span>` : ''}
       </figure>`);
     } else stickers.push(`<figure class="tv-seen empty"><span class="tv-q">?</span><figcaption>${t.ready ? '' : 'keep looking'}</figcaption></figure>`);
   }
-  const unpack = `<button class="btn berry tv-unpack" data-act="finish">${ICONS.travel}<span>Open the suitcase</span></button>`;
+  const holiday = !(BIRDS_BY_REGION[t.regionId] || []).some(b => !state.homeList.includes(b.id));
+  const fresh = t.newSightings;
+  const unpack = `<button class="btn berry tv-unpack" data-act="finish">${ICONS.travel}<span>${holiday ? 'Unpack the souvenirs' : fresh.length > 1 ? 'Choose who comes home' : 'Open the suitcase'}</span></button>`;
   // what to check back for
   let oddsLine = '';
-  const fresh = t.newSightings;
-  if (fresh.length === 1) oddsLine = t.ready || !t.sightingsToCome ? `Only one new bird spotted, so the <b>${esc(bName(fresh[0]))}</b> is coming home.` : `So far the <b>${esc(bName(fresh[0]))}</b> is the only new bird. ${t.sightingsToCome} more ${t.sightingsToCome === 1 ? 'sighting' : 'sightings'} could change that.`;
-  else if (fresh.length > 1) oddsLine = `${fresh.length} new birds spotted. The suitcase has room for one: the ${ICONS.travel} odds show who is likeliest${t.guide ? ' (your guide favours the rare ones)' : ''}.`;
-  const wantOn = want && odds[want] !== undefined && !t.sightings.includes(want) && !t.ready ? `<p class="tv-want-line">Still hoping for your wanted bird: <b>${pct(odds[want])}</b> it turns up and comes home.</p>` : '';
+  if (holiday) oddsLine = '';
+  else if (fresh.length === 1) oddsLine = t.ready || !t.sightingsToCome ? `One new bird spotted: the <b>${esc(bName(fresh[0]))}</b> is coming home with you.` : `So far the <b>${esc(bName(fresh[0]))}</b> is the only new bird. ${t.sightingsToCome} more ${t.sightingsToCome === 1 ? 'sighting' : 'sightings'} could add another to choose from.`;
+  else if (fresh.length > 1) oddsLine = `${fresh.length} new birds spotted. The suitcase has room for one, and <b>you pick which</b> when you get home${t.guide ? ' (your guide is good at finding the rare ones)' : ''}.`;
+  const wantOn = want && odds[want] !== undefined && !t.sightings.includes(want) && !t.ready ? `<p class="tv-want-line">Still hoping for your wanted bird: <b>${pct(odds[want])}</b> it is spotted on the rest of this trip.</p>` : '';
   const nn = t.ready ? null : nextNoteMs(state, now);
   return `
   <article class="tv-card ${t.ready ? 'ready' : ''}" style="--accent:${r.palette.accent}">
@@ -206,7 +230,7 @@ function tripHTML(state, now, freshFrom) {
     </div>
     <div class="tv-back paper">
       <i class="tape corner-l"></i>
-      <p class="tv-wish">${t.ready ? 'Home again! Someone came with you...' : 'Wish you were here!'}</p>
+      <p class="tv-wish">${t.ready ? (holiday ? 'Home again, with a bag of souvenirs.' : fresh.length > 1 ? 'Home again! Who gets the seat in the suitcase?' : 'Home again! Someone came with you...') : 'Wish you were here!'}</p>
       ${t.ready ? unpack : `
       <p class="tv-pencil">${esc(r.travelNote)}</p>
       <div class="tv-route" aria-label="trip progress"><i style="width:${(t.progress * 100).toFixed(1)}%"></i><span class="tv-plane" style="left:${(t.progress * 100).toFixed(1)}%">&#9992;</span></div>
@@ -226,7 +250,7 @@ function hookHTML(state, o) {
   const b = f.b, seen = seenAway(state, b.id);
   const plain = bringHomeOdds(state, o.regionId, false) || {};
   const guided = bringHomeOdds(state, o.regionId, true) || {};
-  const kicker = f.wanted ? 'Your wanted bird' : seen ? 'Spotted here, not home yet' : f.likeliest ? 'Likeliest to come home' : 'Still out there';
+  const kicker = f.wanted ? 'Your wanted bird' : seen ? 'Spotted here, not home yet' : f.likeliest ? 'Likeliest to be spotted' : 'Still out there';
   const who = seen ? esc(b.name) : `a ${RARITY[b.rarity]} ${{ s: 'little', m: 'mid-sized', l: 'big' }[b.size] || ''} bird`;
   const gBetter = Math.round((guided[b.id] || 0) * 100) > Math.round((plain[b.id] || 0) * 100);
   return `
@@ -236,7 +260,7 @@ function hookHTML(state, o) {
       <span class="tv-hook-k">${kicker}${rarityDots(b.rarity)}</span>
       <b class="tv-hook-who">${who}</b>
       ${b.call ? `<span class="tv-hook-call">listen for &ldquo;${esc(b.call)}&rdquo;</span>` : ''}
-      <span class="tv-hook-odds">Comes home next trip: <b>${pct(plain[b.id])}</b>${gBetter ? ` &middot; with a guide <b>${pct(guided[b.id])}</b>` : ''}</span>
+      <span class="tv-hook-odds">Spotted next trip: <b>${pct(plain[b.id])}</b>${gBetter ? ` &middot; with a guide <b>${pct(guided[b.id])}</b>` : ''}</span>
     </div>
   </div>`;
 }
@@ -259,6 +283,7 @@ function destCardHTML(state, o, i) {
   let action;
   if (here) action = `<span class="stamp tv-here">You're here</span>`;
   else if (trip) action = `<button class="btn secondary small" disabled>One trip at a time</button>`;
+  else if (o.reason === 'invites_waiting') action = `<span class="tv-short">guests first</span>`;
   else if (!o.affordable) action = `<span class="tv-short">need ${shortfall(state, { coins: o.cost })} more</span>`;
   else action = `<button class="btn" data-book="${o.regionId}">Book trip</button>`;
   const seenCount = o.seenAway.length;
@@ -276,7 +301,7 @@ function destCardHTML(state, o, i) {
     <div class="tv-slots">${slots}</div>
     <p class="tv-slots-note">${o.owned.length ? `${o.owned.length} home` : 'none home yet'}${seenCount ? ` &middot; ${seenCount} spotted, not home yet` : ''} &middot; ${plural(o.missing.length - seenCount, 'never seen', 'never seen')}</p>
     <div class="tv-dest-foot">
-      <span class="chip tv-chip" ${o.owned.length ? `title="first fare ${fmtNum(fi.first)}, about +${fmtNum(fi.step)} per bird brought home"` : ''}>${ICONS.coin}<b>${fmtNum(o.cost)}</b></span>
+      <span class="chip tv-chip" title="+${fmtNum(fi.step)} for each bird you bring home from here">${ICONS.coin}<b>${fmtNum(o.cost)}</b></span>
       <span class="chip tv-chip tv-time">${timeIcon}<b>${shortTime(o.durationMs)}</b></span>
       <span class="grow"></span>
       ${action}
@@ -313,14 +338,14 @@ function destHTML(state) {
   return `
     ${open.length ? `
     <h2 class="tv-h2">Where to next?</h2>
-    <p class="tv-dest-help">Tap a bird on a card to mark it <b>wanted</b>; the card shows its odds of coming home. A guide doubles the odds of the rare ones.${anyOwned ? ' Fares rise a little for each bird you bring home from a place.' : ' First fares are the cheapest they will ever be.'}</p>
+    <p class="tv-dest-help">Tap a bird to mark it <b>wanted</b>. Guides find rare ones twice as often.</p>
     <div class="tv-dests">${open.map((o, i) => destCardHTML(state, o, i)).join('')}</div>` : `
     <h2 class="tv-h2">Every trip is done!</h2>
     <p class="tv-dest-help">All 48 birds can visit your porch. The holidays below are just for the view.</p>`}
     ${done.length ? `
     <details class="tv-donebox paper" ${doneOpen || !open.length ? 'open' : ''}>
       <summary><span class="label">Filled pages</span><span class="tv-done-count">${done.length}</span><span class="note">every bird home</span></summary>
-      <p class="tv-done-what">Nothing new to bring back from these. A holiday there returns part of the fare as a souvenir, but costs more than it pays.</p>
+      <p class="tv-done-what">A holiday here pays the fare back, plus trinkets and a feather.</p>
       ${done.map(o => doneCardHTML(state, o)).join('')}
     </details>` : ''}`;
 }
@@ -331,7 +356,7 @@ function reservesHTML(state) {
   return `
   <details class="tv-res paper" ${reservesOpen ? 'open' : ''}>
     <summary><span class="label">Habitat reserves</span><span class="note">the long game</span></summary>
-    <p class="tv-res-what">Chip in to protect a patch of wild habitat. Each level makes that region's birds drop by your porch <b>5% more often</b>. Ten levels each; they get pricey.</p>
+    <p class="tv-res-what">Each level: that region's birds visit <b>5% more often</b>.</p>
     ${rows.map(o => {
       const pips = Array.from({ length: o.maxLevel }, (_, i) => `<i class="${i < o.level ? 'on' : ''}"></i>`).join('');
       let act;
@@ -387,18 +412,18 @@ function boardingPassHTML(state, o, guide) {
       </div>
       ${o.complete ? (() => { const sv = fareInfo(state, o).souvenir; return `
       <p class="tv-pass-promise">You have every bird from here, so this is a holiday.</p>
-      <p class="tv-pass-warn">Souvenir: ${ICONS.coin}${fmtNum(sv.coins)} back, ${ICONS.trinket}${sv.trinkets}, ${ICONS.feather}${sv.feathers}. That is less than the ${fmtNum(o.cost)} fare.</p>`; })() : `
-      <p class="tv-pass-promise">At least one of the four is new to you, and one new bird comes home with you.</p>
-      <p class="tv-pass-k tv-pass-ok">chance each one comes home ${guide ? '(with your guide)' : ''}</p>
+      <p class="tv-pass-warn">Souvenir: ${ICONS.coin}${fmtNum(sv.coins)} back (your fare), plus ${ICONS.trinket}${sv.trinkets} and ${ICONS.feather}${sv.feathers}.</p>`; })() : `
+      <p class="tv-pass-promise">At least one is new. Invite one home; your porch does the rest.</p>
+      <p class="tv-pass-k tv-pass-ok">chance you spot each one ${guide ? '(with your guide)' : ''}</p>
       ${passOddsHTML(state, o, guide)}
       ${want ? `<p class="tv-pass-want">Your wanted bird: <b>${pct(wOdds[guide ? 1 : 0])}</b>${!guide && Math.round(wOdds[1] * 100) > Math.round(wOdds[0] * 100) ? ` (a guide makes it ${pct(wOdds[1])})` : ''}</p>` : ''}`}
-      ${left < 60 ? `<p class="tv-pass-warn">This leaves you ${ICONS.coin}${fmtNum(Math.max(0, left))}. Mixed seed is free, so the porch keeps going, but fancy seed will wait for new gifts.</p>` : ''}
+      ${left < 60 ? `<p class="tv-pass-warn">Leaves you ${ICONS.coin}${fmtNum(Math.max(0, left))}. Mixed seed is free.</p>` : ''}
     </div>
     <div class="tv-pass-stub">
       <button class="tv-guide ${guide ? 'on' : ''}" data-act="guide" aria-pressed="${guide}" ${o.guideAffordable ? '' : 'disabled'}>
         <span class="tv-check">${guide ? '&#10003;' : ''}</span>
         <span><b>Hire a local guide</b> ${ICONS.trinket}${fmtNum(gp.trinkets)}<br>
-        <small>${o.guideAffordable ? `Back in ${shortTime(o.guideDurationMs)}${o.complete ? '.' : ', and rare birds are twice as likely to come home.'}` : `Needs ${fmtNum(gp.trinkets)} trinkets (you have ${fmtNum(state.trinkets)}).`}</small></span>
+        <small>${o.guideAffordable ? `Back in ${shortTime(o.guideDurationMs)}${o.complete ? '.' : ', and rare birds are twice as likely to be spotted.'}` : `Needs ${fmtNum(gp.trinkets)} trinkets (you have ${fmtNum(state.trinkets)}).`}</small></span>
       </button>
     </div>
   </div>
@@ -431,8 +456,8 @@ function needsHTML(state, id) {
   }).join('');
   const likes = n.likes.length ? `<p class="tv-likes">Also fond of: ${n.likes.map(l => `<b>${esc(iName(l.itemId))}</b>`).join(', ')}</p>` : '';
   const when = n.comesNow
-    ? 'It can drop by your porch as things are now.'
-    : 'Put out its food and it will start visiting.';
+    ? 'Your porch already tempts it. Keep the feeder full and watch for it.'
+    : 'Put out its food or a favourite thing to lure it to the porch.';
   return `<div class="tv-needs"><p class="label">What it likes to eat</p><ul>${foods}</ul>${likes}<p class="tv-when">${when}</p></div>`;
 }
 
@@ -442,7 +467,7 @@ function leftBehindHTML(state, res) {
   if (!behind.length) return '';
   const odds = bringHomeOdds(state, res.regionId, false) || {};
   return `<div class="tv-behind"><p class="label">Seen, but left behind for next time</p><div class="tv-behind-row">
-    ${behind.map(id => `<figure style="--tilt:${tilt(id, 6)}deg"><span class="sticker">${bird(id, 50)}</span><figcaption>${esc(bName(id))}<small>${pct(odds[id])} next trip</small></figcaption></figure>`).join('')}
+    ${behind.map(id => `<figure style="--tilt:${tilt(id, 6)}deg"><span class="sticker">${bird(id, 50)}</span><figcaption>${esc(bName(id))}<small>${pct(odds[id])} to spot it next trip</small></figcaption></figure>`).join('')}
   </div></div>`;
 }
 
@@ -472,12 +497,13 @@ function revealHTML(state, res, want) {
         <div class="tv-reveal-name">
           <h2>${esc(b.name)}</h2>
           <p class="tv-sci">${esc(b.sci)} &middot; ${RARITY[b.rarity] || ''}</p>
-          <div class="tv-joined"><span class="stamp ${granted ? 'granted' : ''}">${granted ? 'Wish granted!' : 'New on your list'}</span><span>${plural(state.homeList.length, 'bird', 'birds')} can visit home now${left ? `; ${left} still out in ${esc(r.name)}` : `, and ${esc(r.name)} is complete`}.</span></div>
+          ${left ? '' : `<div class="tv-filled"><span class="stamp">Page filled!</span><span>All 8 birds of ${esc(r.name)} live with you now.</span></div>`}
+          <div class="tv-joined"><span class="stamp ${granted ? 'granted' : ''}">${granted ? 'Wish granted!' : 'Invited home'}</span><span>It still has to find your porch${b.rarity >= 4 ? ', and rare birds take their time' : ''}.</span></div>
         </div>
         <div class="tv-reveal-text">
           ${needsHTML(state, res.speciesId)}
           ${leftBehindHTML(state, res)}
-          ${wantB && !(res.sightings || []).includes(want) ? `<p class="tv-also note">No sign of your wanted bird this time. ${pct(wantOdds)} it comes home on the next trip.</p>` : ''}
+          ${wantB && !(res.sightings || []).includes(want) ? `<p class="tv-also note">No sign of your wanted bird this time. ${pct(wantOdds)} to spot it on the next trip.</p>` : ''}
           ${homeAgain.length ? `<p class="tv-also note">Also waved at: ${homeAgain.map(bName).map(esc).join(', ')} (already home).</p>` : ''}
         </div>
       </div>
@@ -532,12 +558,13 @@ export function mount(el, ctx) {
   const root = h(`<div class="tv">
     <header class="tv-head screen-title"></header>
     <section class="tv-trip"></section>
+    <section class="tv-inv-wrap"></section>
     <section class="tv-dest-wrap"></section>
     <section class="tv-res-wrap"></section>
   </div>`);
   el.appendChild(root);
   const $ = sel => root.querySelector(sel);
-  const keys = { head: '', trip: '', dest: '', res: '' };
+  const keys = { head: '', trip: '', dest: '', res: '', inv: '' };
   let sheet = null, sightCount = -1;
 
   function keyTrip(s) {
@@ -545,7 +572,7 @@ export function mount(el, ctx) {
     return t ? `${t.regionId}|${t.guide}|${t.ready || s.lastTick >= t.endsAt}|${t.sightings.length}|${wishes[t.regionId] || ''}` : '';
   }
   function keyDest(s) {
-    return E.tripOptions(s).map(o => `${o.regionId}:${o.cost}:${o.affordable ? 1 : 0}:${o.owned.length}:${o.seenAway.join('.')}:${wishes[o.regionId] || ''}`).join(',') + '|' + (s.trip ? s.trip.regionId : '');
+    return E.tripOptions(s).map(o => `${o.regionId}:${o.cost}:${o.affordable ? 1 : 0}:${o.reason}:${o.owned.length}:${o.seenAway.join('.')}:${wishes[o.regionId] || ''}`).join(',') + '|' + (s.trip ? s.trip.regionId : '');
   }
   function keyRes(s) {
     return E.reserveOptions(s).map(o => `${o.level}:${o.reason}`).join(',');
@@ -579,6 +606,9 @@ export function mount(el, ctx) {
       const nx = $('[data-next]'), nn = nextNoteMs(s, now);
       if (nx && nn != null) nx.textContent = shortTime(Math.max(60000, nn));
     }
+    const inv = E.inviteInfo(s, now);
+    const ki = inv.map(x => `${x.speciesId}:${x.lured}:${Math.round((x.everyMs || 0) / 600000)}`).join(',');
+    if (ki !== keys.inv) { keys.inv = ki; $('.tv-inv-wrap').innerHTML = invitesHTML(s, now); }
     const kd = keyDest(s);
     if (kd !== keys.dest) { keys.dest = kd; $('.tv-dest-wrap').innerHTML = destHTML(s); }
     const kr = keyRes(s);
@@ -604,6 +634,7 @@ export function mount(el, ctx) {
         if (!res.ok) {
           if (res.error === 'cannot_afford') ctx.toast(`Not quite enough for that ticket yet.`);
           else if (res.error === 'trip_in_progress') ctx.toast('You are already on a trip.');
+          else if (res.error === 'invites_waiting') ctx.toast('Your invited birds have not visited yet. Lure them to the porch first.');
           else ctx.toast('The ticket desk is closed. Try again?');
           return;
         }
@@ -641,9 +672,61 @@ export function mount(el, ctx) {
   }
 
   function finish() {
+    const st = store.get();
+    const t = E.tripStatus(st, ctx.now());
+    if (!t) return;
+    if (!t.ready) { ctx.toast('Not back yet. Almost!'); return; }
+    const choices = t.newSightings;
+    if (choices.length > 1) { openChooser(t.regionId, choices); return; }
+    unpack(choices[0] || null);
+  }
+
+  /** More than one new bird was spotted: the player picks who gets the seat in the suitcase. */
+  function openChooser(regionId, choices) {
+    const want = wishes[regionId];
+    let pick = choices.includes(want) ? want : null;
+    const r = REGION[regionId];
+    const draw = () => {
+      const s = store.get();
+      sheet.el.innerHTML = `
+      <div class="tv-choose" style="--accent:${r.palette.accent}">
+        <p class="tv-kicker">Back from ${esc(r.name)}</p>
+        <h2>Who comes home with you?</h2>
+        <p class="note">Room for one invitation. Rarer birds are slower to accept.</p>
+        <div class="tv-choices">
+          ${choices.map(id => {
+            const b = BIRD_BY_ID[id];
+            const n = E.birdNeeds(s, id);
+            const eats = n ? (n.eatsFreeSeed ? 'eats the free mixed seed' : n.foods.some(f => f.feederOwned) ? `eats ${esc(iName(n.foods.find(f => f.feederOwned).seedId).toLowerCase())}, your feeder takes it` : `needs a ${esc(iName(n.foods[0].feeders[0]))}`) : '';
+            return `<button class="tv-choice ${pick === id ? 'on' : ''}" data-pick="${id}" aria-pressed="${pick === id}" style="--tilt:${tilt(id, 3)}deg">
+              <span class="sticker">${bird(id, 64)}</span>
+              <span class="tv-choice-text"><b>${esc(b.name)}</b>${rarityDots(b.rarity)}<small>${eats}</small>${id === want ? '<span class="tv-new want">wanted!</span>' : ''}</span>
+            </button>`;
+          }).join('')}
+        </div>
+        <div class="tv-pass-foot">
+          <button class="btn secondary" data-act="cancel">Later</button>
+          <button class="btn berry" data-act="take" ${pick ? '' : 'disabled'}>${pick ? `Bring this one home` : 'Pick a bird'}</button>
+        </div>
+      </div>`;
+    };
+    sheet = openSheet('', { center: true, onClose: () => { sheet = null; } });
+    sheet.el.classList.add('tv-sheet');
+    draw();
+    const s2 = sheet;
+    s2.el.addEventListener('click', e => {
+      const p = e.target.closest('[data-pick]');
+      if (p) { pick = p.dataset.pick; draw(); return; }
+      const act = e.target.closest('[data-act]')?.dataset.act;
+      if (act === 'cancel') s2.close();
+      else if (act === 'take' && pick) { s2.close(); unpack(pick); }
+    });
+  }
+
+  function unpack(speciesId) {
     const regionBefore = store.get().trip && store.get().trip.regionId;
     const want = regionBefore ? wishes[regionBefore] : null;
-    const res = store.dispatch('finishTrip');
+    const res = store.dispatch('finishTrip', speciesId ? { speciesId } : {});
     if (!res.ok) {
       if (res.error === 'trip_not_finished') ctx.toast('Not back yet. Almost!');
       return;
@@ -664,6 +747,8 @@ export function mount(el, ctx) {
     const book = e.target.closest('[data-book]');
     if (book) { openBooking(book.dataset.book); return; }
     if (e.target.closest('[data-act="finish"]')) { finish(); return; }
+    const go = e.target.closest('[data-go]');
+    if (go) { ctx.go(go.dataset.go); return; }
     const want = e.target.closest('[data-want]');
     if (want) {
       const [rid, sid] = want.dataset.want.split('|');

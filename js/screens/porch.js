@@ -13,17 +13,10 @@ import { note, recentRecap } from './notify.js';
 
 const W = 390, H = 560;
 const BIRD_W = { s: 0.2, m: 0.235, l: 0.275 };  // bird box width as a fraction of the design box
-const FEEDER_W = 0.36;                           // the feeder hangs a little larger than the default: it is the stage
+const FEEDER_W = 0.36;
+const SEAT2_DX = 0.13;                           // how far the second bird on a two-seat piece sits from the first                           // the feeder hangs a little larger than the default: it is the stage
 const RARITY_WORD = ['', 'common', 'uncommon', 'scarce', 'rare', 'very rare'];
 const TOD_WORD = { dawn: 'early morning', day: 'daytime', dusk: 'evening', night: 'night' };
-const MAX_GIFT_SPRITES = 14;
-// tidy places on the boards where gifts are set down (fractions of the design box): two loose rows
-// (the third row keeps clear of the front spots' "+" markers)
-const GIFT_SLOTS = [
-  ...[0.1, 0.255, 0.41, 0.565, 0.72, 0.875].map(x => [x, 0.8]),
-  ...[0.175, 0.33, 0.485, 0.64, 0.795, 0.93].map(x => [x, 0.852]),
-  ...[0.065, 0.345, 0.655, 0.935].map(x => [x, 0.915]),
-].map(([x, y], k) => ({ x: x + (hash01('gs' + k) - 0.5) * 0.03, y: y + (hash01('gy' + k) - 0.5) * 0.014 }));
 /** Set while the porch is on screen, so the away recap can gather gifts with the porch's own animation. */
 export const porchHooks = { collectAll: null };
 const reduceMotion = () => { try { return matchMedia('(prefers-reduced-motion: reduce)').matches; } catch { return false; } };
@@ -217,6 +210,7 @@ export function mount(el, ctx) {
         <div class="pb-backdrop"></div><div class="pb-sky"></div><div class="pb-yard"></div><div class="pb-items"></div><div class="pb-spots"></div><div class="pb-birds"></div><div class="pb-gifts"></div>
         <span class="pb-empty-note" hidden><b>empty!</b><small>fill me up below</small></span>
       </div>
+      <button class="pb-guests" hidden aria-label="Invited birds you are expecting"></button>
     </div>
     <div class="porch-panel">
       <button class="pb-jar" aria-label="Feeder and seed"><span class="pb-jar-svg"></span></button>
@@ -323,7 +317,14 @@ export function mount(el, ctx) {
       flip = pl.anchor.x > 0.55 ? hash01(v.id) < 0.8 : hash01(v.id) < 0.2;
       if (mirror) flip = !flip;
     }
-    return { x: pl.left + px * pl.width, y: pl.top + perch.y * pl.height, flip, row: pl.row };
+    const pt = { x: pl.left + px * pl.width, y: pl.top + perch.y * pl.height, flip, row: pl.row };
+    // two-seat pieces (bench, bath, mat...): the second bird sits beside the first and faces it
+    if (v.spot !== 'feeder' && (v.perch || 0) > 0) {
+      const dx = pt.x > 0.5 ? -SEAT2_DX : SEAT2_DX;
+      pt.x += mirror ? -dx : dx; pt.y -= 0.006;
+      pt.flip = (mirror ? -dx : dx) > 0;
+    }
+    return pt;
   }
   function birdBox(v, pt) {
     const bird = BIRD_BY_ID[v.speciesId];
@@ -426,7 +427,9 @@ export function mount(el, ctx) {
     b.el.style.pointerEvents = 'none';
     // an unhurried bird often just hops up to the railing for a while before it goes (it is pausing nearby)
     const t = now();
-    if (!b.el.classList.contains('startled') && E.timeOfDay(t) !== 'night' && !yard.has(b.speciesId) && hash01(vid + 'rail') < 0.6 && yard.size < 5) {
+    const waitingIds = new Set(E.waitingBirds(st(), t).map(w => w.speciesId));
+    const resting = [...yard.keys()].filter(id => !waitingIds.has(id)).length + yardReserve.size;
+    if (!b.el.classList.contains('startled') && E.timeOfDay(t) !== 'night' && !yard.has(b.speciesId) && hash01(vid + 'rail') < 0.6 && resting < 1 && yard.size < 5) {
       const x = yardSpot(b.box ? b.box.left + b.box.w / 2 : 0.5);
       if (x != null) {
         const box = yardBox(b.speciesId, x), br = boxEl.getBoundingClientRect(), from = b.el.getBoundingClientRect();
@@ -441,7 +444,7 @@ export function mount(el, ctx) {
           a.onfinish = () => {
             b.el.remove(); yardReserve.delete(b.speciesId);
             if (!mounted || yard.has(b.speciesId) || st().visitors.some(v => v.speciesId === b.speciesId)) return;
-            addYardBird(b.speciesId, x, false, now() + (100 + hash01(vid + 'u') * 140) * 1000);
+            addYardBird(b.speciesId, x, false, Math.min(st().cooldowns[b.speciesId] || 0, now() + 150000));
           };
           setTimeout(() => b.el.remove(), 1600);
           return;
@@ -481,12 +484,10 @@ export function mount(el, ctx) {
     itemsEl.querySelectorAll('.pb-item').forEach(it => it.classList.toggle('occupied', taken.has(it.dataset.spot)));
   }
 
-  // ── the yard: birds about the garden, waiting on the porch railing ──
-  // They are not visitors (they cannot be photographed or leave gifts). They are the home birds that
-  // are about right now: ones that just left and are pausing nearby, the ones most likely to land next,
-  // and after a long absence the ones from the recap. How many there are follows the real traffic
-  // (trafficRate) and how furnished the porch is, so a busier porch looks busier. When one of them
-  // actually arrives, that very bird hops down onto its perch.
+  // ── the railing: real birds only ──
+  // Birds that found every seat taken wait on the railing (E.waitingBirds) and take the next seat that
+  // comes free; when one lands, that very bird hops down onto its perch. As a light, honest ambient touch
+  // one bird that has just left may pause on the railing for a moment (it really is resting nearby).
   const yard = new Map();        // speciesId -> {el, art, x, until, pose}
   const yardReserve = new Map(); // speciesId -> x, a porch bird on its way up to the railing
   const yardGone = new Map();    // speciesId -> when it last flew off the railing (no instant comebacks)
@@ -525,19 +526,17 @@ export function mount(el, ctx) {
     return best;
   }
   function yardTarget(s, t, fi) {
-    const items = s.porch.spots.filter(Boolean).length;
-    let n = fi.empty ? 2 : 1 + Math.min(2, Math.floor(E.trafficRate(s, t) / 3)) + (items >= 2 ? 1 : 0) + (items >= 5 ? 1 : 0);
-    if (E.timeOfDay(t) === 'night') n = Math.min(n, 4);
-    return Math.min(5, n);
+    const waiting = E.waitingBirds(s, t).length;
+    return Math.min(5, waiting + (fi.empty ? 0 : 1));
   }
   function yardCandidates(s, t, fi) {
-    const ep = Math.floor(t / 240000), rc = recentRecap(), out = new Map();
-    const fromRecap = new Set(rc && performance.now() - rc.shownAt < 15 * 60000 ? Object.keys(rc.visits || {}) : []);
+    const out = new Map();
+    for (const w of E.waitingBirds(s, t)) out.set(w.speciesId, { waiting: true, until: w.until, score: 10 });
+    if (fi.empty) return out;
     for (const r of E.visitChances(s, t)) {
-      if (!r.enabled || r.present || yardReserve.has(r.speciesId)) continue;
-      const cooling = !!(r.coolingUntil && r.coolingUntil > t);
-      if (!(fi.empty ? (r.reason === 'no_seed' || cooling) : (r.rate > 0 || cooling))) continue;
-      out.set(r.speciesId, { row: r, cooling, score: (cooling ? 0.6 : 0) + (fromRecap.has(r.speciesId) ? 3 : 0) + Math.min(2.5, (r.rate || 0) * 0.8) + hash01(r.speciesId + ep) * 1.2 });
+      if (!r.enabled || r.present || yardReserve.has(r.speciesId) || out.has(r.speciesId)) continue;
+      if (!(r.coolingUntil && r.coolingUntil > t)) continue;
+      out.set(r.speciesId, { cooling: true, until: Math.min(r.coolingUntil, t + 150000), score: 1 + hash01(r.speciesId + Math.floor(t / 240000)) });
     }
     return out;
   }
@@ -583,8 +582,8 @@ export function mount(el, ctx) {
   function yardWords(id) {
     const s = st(), t = now(), name = birdName(id);
     const row = E.visitChances(s, t).find(r => r.speciesId === id);
+    if (E.waitingBirds(s, t).some(w => w.speciesId === id)) return `The ${name} is waiting on the railing for a free seat. It hops down as soon as one comes free.`;
     if (E.timeOfDay(t) === 'night') return `The ${name} is dozing on the railing.`;
-    if (E.feederInfo(s, t).empty) return `The ${name} is on the railing, waiting for seed.`;
     if (!row) return `The ${name} is about the garden.`;
     const every = row.everyMs && isFinite(row.everyMs) ? ` It drops in about every ${fmtDuration(row.everyMs).replace(/ \d+s$/, '')}.` : '';
     if (row.coolingUntil && row.coolingUntil > t) return `The ${name} was just here and is resting nearby.${every}`;
@@ -612,8 +611,7 @@ export function mount(el, ctx) {
       const x = yardSpot(null);
       if (x == null) break;
       const [id, c] = pick;
-      const stay = (c.cooling ? 90 : 150) + hash01(id + Math.floor(t / 60000)) * 240;
-      addYardBird(id, x, !first, t + stay * 1000);
+      addYardBird(id, x, !first, c.until);
       yardLastAdd = rt;
       if (!first) break;
     }
@@ -638,52 +636,84 @@ export function mount(el, ctx) {
   }
   skyTimer = setTimeout(skyFlyby, 5000);
 
-  // ── gifts on the boards ──
-  // Each gift is set down in its own tidy place on the boards, as close as possible to where the bird sat.
-  const giftSlot = new Map();   // giftId -> slot index
-  function wantX(g, s) {
-    const at = E.placedAt(s, g.itemId), r1 = hash01(g.id + 'x');
-    if (at === 'feeder') return PORCH_ANCHORS.feederHook.x - 0.1 + r1 * 0.16;
-    if (at != null && placements[at]) return placements[at].anchor.x - 0.06 + r1 * 0.12;
-    return 0.12 + r1 * 0.76;
+  // ── gifts on the boards: one tidy pile ──
+  // Every gift waits in a single basket with a count, set down in whichever gap on the boards is clear of
+  // furniture, birds and the "+" spot markers. Special finds (a trinket parcel, a golden feather, a keepsake)
+  // peek out of the basket so they stand out. One tap gathers the lot.
+  const PILE_SPOTS = [[0.655, 0.945], [0.345, 0.945], [0.955, 0.94], [0.045, 0.94], [0.62, 0.815], [0.38, 0.815]];
+  let PILE_W = 52 / W, PILE_H = 52 / H, SPOT_HW = 0.065, SPOT_H = 0.09;
+  let pileEl = null, pileKey = '', pileAt = null;
+  // the pile is a fixed 56px button (+ its count badge), so its share of the scene grows on small phones
+  function pileSize() {
+    const r = giftsEl.getBoundingClientRect();
+    if (r.width > 40 && r.height > 40) { PILE_W = 66 / r.width; PILE_H = 60 / r.height; SPOT_HW = Math.max(0.065, 26 / r.width); SPOT_H = Math.max(0.09, 50 / r.height); }
   }
-  function giftPos(g, s) {
-    let i = giftSlot.get(g.id);
-    if (i == null) {
-      const used = new Set(giftSlot.values()), x = wantX(g, s);
-      // keep parcels off the birds and off the body of the front-row pieces
-      const birdsAt = [...birdEls.values()].map(b => b.box).filter(Boolean);
-      const fronts = Object.values(placements).filter(pl => pl.row === 1);
-      const inside = (p, bx, l0, l1, t0, t1) => p.x > bx.left + bx.w * l0 && p.x < bx.left + bx.w * l1 && p.y > bx.top + bx.h * t0 && p.y < bx.top + bx.h * t1;
-      let best = -1, bd = Infinity;
-      GIFT_SLOTS.forEach((p, k) => {
-        if (used.has(k)) return;
-        let d = Math.abs(p.x - x) + k * 0.0005 + (p.y - 0.8) * 0.4;
-        for (const bx of birdsAt) if (inside({ x: p.x, y: p.y - 0.02 }, { left: bx.left - 0.03, top: bx.top, w: bx.w + 0.06, h: bx.h + 0.03 }, 0, 1, 0, 1)) d += 2;
-        for (const pl of fronts) if (inside(p, { left: pl.left, top: pl.top, w: pl.width, h: pl.height }, 0.18, 0.82, 0.3, 0.95)) d += 0.6;
-        if (d < bd) { bd = d; best = k; }
-      });
-      if (best < 0) return { x: Math.max(0.08, Math.min(0.9, x)), y: 0.86 };
-      i = best; giftSlot.set(g.id, i);
+  function pileSpot(s) {
+    pileSize();
+    const boxes = [];
+    for (const pl of Object.values(placements)) if (pl && pl.row != null) boxes.push({ l: pl.left + pl.width * 0.12, t: pl.top + pl.height * 0.15, r: pl.left + pl.width * 0.88, b: pl.top + pl.height });
+    for (const b of birdEls.values()) if (b.box) boxes.push({ l: b.box.left, t: b.box.top, r: b.box.left + b.box.w, b: b.box.top + b.box.h });
+    for (let i = 0; i < s.porch.spots.length; i++) if (!s.porch.spots[i]) {
+      const fl = PORCH_ANCHORS.floor[i], cy = fl.y - (fl.row ? 0.035 : 0.012);
+      boxes.push({ l: fl.x - SPOT_HW, t: cy - SPOT_H, r: fl.x + SPOT_HW, b: cy + 0.005 });
     }
-    return GIFT_SLOTS[i];
+    let best = PILE_SPOTS[0], bd = Infinity;
+    PILE_SPOTS.forEach(([x0, y], k) => {
+      const x = Math.min(1 - PILE_W / 2 - 0.01, Math.max(PILE_W / 2 + 0.01, x0));   // keep the badge inside the scene
+      const me = { l: x - PILE_W / 2, t: y - PILE_H, r: x + PILE_W / 2, b: y };
+      let d = k * 0.001;
+      for (const o of boxes) d += Math.max(0, Math.min(me.r, o.r) - Math.max(me.l, o.l)) * Math.max(0, Math.min(me.b, o.b) - Math.max(me.t, o.t)) * 1000;
+      if (d < bd) { bd = d; best = [x, y]; }
+    });
+    return best;
+  }
+  function pileSVG(t) {
+    const peek = [];
+    if (t.trinkets) peek.push(`<g transform="translate(26 4) rotate(12)">${giftSVG({ id: 'pp', trinkets: 1 }, 26).replace(/^<svg[^>]*>|<\/svg>$/g, '')}</g>`);
+    if (t.feathers) peek.push(`<g transform="translate(4 -2) scale(.7) rotate(-14 20 20)">${giftSVG({ id: 'pf', feathers: 1 }, 26).replace(/^<svg[^>]*>|<\/svg>$/g, '')}</g>`);
+    if (t.keepsakes) peek.push(`<g class="pb-pile-ks" transform="translate(13 -4) scale(.8)">${giftSVG({ id: 'pk', keepsake: 'x' }, 26).replace(/^<svg[^>]*>|<\/svg>$/g, '')}</g>`);
+    return `<svg viewBox="0 -6 60 60" aria-hidden="true">
+      <ellipse cx="30" cy="51" rx="24" ry="4.5" fill="#3b2f2a" opacity=".22"/>
+      <ellipse cx="30" cy="27" rx="21" ry="7" fill="#c98f1c" stroke="#8a5a12" stroke-width="1.4"/>
+      <ellipse cx="24" cy="23" rx="8" ry="3.4" fill="#e0a526" stroke="#8a5a12" stroke-width="1.2"/><ellipse cx="36" cy="22" rx="8" ry="3.4" fill="#f2c14e" stroke="#8a5a12" stroke-width="1.2"/>
+      <ellipse cx="30" cy="19" rx="7" ry="3" fill="#f2c14e" stroke="#8a5a12" stroke-width="1.2"/>
+      ${peek.join('')}
+      <path d="M8 28h44l-5 21H13z" fill="#b98a52" stroke="#5a3d22" stroke-width="1.8" stroke-linejoin="round"/>
+      <path d="M10 34h40M11.5 40h37M13 46h34" stroke="#7a5430" stroke-width="1.3" opacity=".7"/>
+      <path d="M18 28l-2 21M26 28l-1 21M34 28l1 21M42 28l2 21" stroke="#7a5430" stroke-width="1.1" opacity=".55"/>
+      <path d="M7 28h46" stroke="#5a3d22" stroke-width="3" stroke-linecap="round"/>
+    </svg>`;
   }
   function syncGifts(s, animate = true) {
-    const shown = s.gifts.filter(g => g.keepsake).concat(s.gifts.filter(g => !g.keepsake).slice(-MAX_GIFT_SPRITES)).slice(-GIFT_SLOTS.length);
-    const keep = new Set(shown.map(g => g.id));
-    for (const [id, el] of [...giftEls]) if (!keep.has(id)) { el.remove(); giftEls.delete(id); }
-    for (const id of [...giftSlot.keys()]) if (!keep.has(id)) giftSlot.delete(id);
-    for (const g of shown) {
-      if (giftEls.has(g.id)) continue;
-      const p = giftPos(g, s);
-      const el = h(`<button class="pb-gift ${g.keepsake ? 'keepsake' : ''}" style="left:${p.x * 100}%;top:${p.y * 100}%;z-index:${60 + Math.round(p.y * 30)}"
-        aria-label="Gift from the ${esc(birdName(g.speciesId))}: tap to collect">${giftSVG(g, 40)}</button>`);
-      if (animate) el.classList.add('drop');
-      el.onclick = e => { e.stopPropagation(); collectOne(g.id, el); };
-      giftsEl.appendChild(el);
-      giftEls.set(g.id, el);
+    const t = E.giftPileTotal(s);
+    if (!t.count) {
+      if (pileEl) { const el = pileEl; pileEl = null; pileKey = ''; giftEls.clear(); el.classList.add('picked'); setTimeout(() => el.remove(), 420); }
+      return;
     }
-    // more gifts than sprites: the panel's "Collect N" button counts them all; the boards stay tidy
+    const [x, y] = pileSpot(s);
+    if (!pileEl) {
+      pileEl = h(`<button class="pb-gift pb-pile"><span class="pb-pile-art"></span><span class="pb-pile-n"></span></button>`);
+      pileEl.onclick = e => { e.stopPropagation(); if (!arranging) collectAll(); };
+      if (animate) pileEl.classList.add('drop');
+      giftsEl.appendChild(pileEl);
+      pileAt = null;
+    }
+    giftEls.clear(); giftEls.set('pile', pileEl);
+    if (!pileAt || pileAt[0] !== x || pileAt[1] !== y) {
+      pileAt = [x, y];
+      Object.assign(pileEl.style, { left: `${x * 100}%`, top: `${(y - PILE_H / 2) * 100}%`, zIndex: String(60 + Math.round(y * 30)) });
+    }
+    const key = `${t.count}|${!!t.trinkets}|${!!t.feathers}|${!!t.keepsakes}`;
+    if (key !== pileKey) {
+      const grew = pileKey && t.count > +pileKey.split('|')[0];
+      pileKey = key;
+      pileEl.querySelector('.pb-pile-art').innerHTML = pileSVG(t);
+      pileEl.querySelector('.pb-pile-n').textContent = t.count > 99 ? '99+' : String(t.count);
+      pileEl.classList.toggle('keepsake', !!t.keepsakes);
+      const what = [`${fmtNum(t.coins)} coins`, t.trinkets ? `${t.trinkets} trinkets` : '', t.feathers ? `${t.feathers} golden feather${t.feathers === 1 ? '' : 's'}` : '', t.keepsakes ? 'a keepsake!' : ''].filter(Boolean).join(', ');
+      pileEl.setAttribute('aria-label', `${t.count} gift${t.count === 1 ? '' : 's'} waiting (${what}): tap to gather`);
+      if (grew && animate && !reduceMotion()) { pileEl.classList.remove('bump'); void pileEl.offsetWidth; pileEl.classList.add('bump'); }
+    }
   }
   function flyGift(res, fromEl) {
     const r = fromEl.getBoundingClientRect();
@@ -699,7 +729,7 @@ export function mount(el, ctx) {
     const res = store.dispatch('collectGifts', { giftId });
     if (!res.ok) { syncGifts(st()); return; }
     flyGift(res, gel);
-    giftEls.delete(giftId); giftSlot.delete(giftId);
+    giftEls.delete(giftId);
     gel.classList.add('picked');
     setTimeout(() => gel.remove(), 380);
     const bits = [];
@@ -721,14 +751,14 @@ export function mount(el, ctx) {
     if (quiet) {                                  // the recap flies the coins itself; the boards just clear
       els.forEach(gel => gel.classList.add('picked'));
       setTimeout(() => { for (const gel of els) gel.remove(); }, 420);
-      giftEls.clear(); giftSlot.clear();
+      giftEls.clear(); pileEl = null; pileKey = '';
       update();
       return res;
     }
     if (!reduceMotion()) {
-      els.forEach((gel, i) => {
+      els.forEach(gel => {
         const r = gel.getBoundingClientRect();
-        setTimeout(() => flyToHud(r, gel.classList.contains('keepsake') ? 'feathers' : 'coins', 1), i * 45);
+        flyToHud(r, 'coins', Math.min(5, 1 + Math.floor(res.count / 6)));
         gel.classList.add('picked');
       });
       const r = btn.getBoundingClientRect();
@@ -736,7 +766,7 @@ export function mount(el, ctx) {
       if (res.feathers) setTimeout(() => flyToHud(r, 'feathers', res.feathers), 320);
     }
     setTimeout(() => { for (const gel of els) gel.remove(); }, 420);
-    giftEls.clear(); giftSlot.clear();
+    giftEls.clear(); pileEl = null; pileKey = '';
     const bits = [`${fmtNum(res.coins)} coins`];
     if (res.trinkets) bits.push(`${res.trinkets} trinket${res.trinkets === 1 ? '' : 's'}`);
     if (res.feathers) bits.push(`${res.feathers} golden feather${res.feathers === 1 ? '' : 's'}`);
@@ -783,6 +813,7 @@ export function mount(el, ctx) {
     return res;
   }
   $('.pb-refill').onclick = () => doRefill(quickRefill(st()).payload, $('.pb-jar'));
+  $('.pb-guests').onclick = e => { e.stopPropagation(); openGuestsSheet(); };
   $('.pb-jar').onclick = () => openFeederSheet();
   $('.pb-collect').onclick = () => collectAll();
   $('.pb-arrange').onclick = () => setArranging(!arranging);
@@ -840,6 +871,38 @@ export function mount(el, ctx) {
     else if (n === 1) { const who = cap(aBird(s.visitors.find(v => !held.includes(v.id)).speciesId)); status = ny ? `${who} · ${ny} on the railing` : `${who} is visiting${giftsBit ? ` · ${giftsBit}` : ''}`; }
     else status = `${n} birds on the porch${ny ? ` · ${ny} more on the railing` : giftsBit ? ` · ${giftsBit}` : ''}`;
     const stEl = $('.pb-status'); if (stEl.textContent !== status) stEl.textContent = status;
+    // guests: trip birds invited home that have not found the porch yet
+    const inv = E.inviteInfo(s, t);
+    const gk = (arranging ? 'A' : '') + inv.map(x => x.speciesId + (x.lured ? '+' : '-')).join(',');
+    if (gk !== guestKey) {
+      guestKey = gk;
+      const gb = $('.pb-guests');
+      gb.hidden = !inv.length || arranging;
+      gb.innerHTML = `<span class="pb-guests-k">expecting</span>${inv.map(x => `<span class="pb-guest ${x.lured ? 'lured' : ''}">${birdSVG(x.speciesId, { size: 34 })}<i>${x.lured ? '♥' : '?'}</i></span>`).join('')}`;
+    }
+  }
+  let guestKey = '';
+  function openGuestsSheet() {
+    const s = st(), inv = E.inviteInfo(s, now());
+    if (!inv.length) return;
+    const rows = inv.map(x => {
+      const b = BIRD_BY_ID[x.speciesId], n = x.needs;
+      let how;
+      if (x.lured) how = `Your porch tempts it. About one visit every ${fmtDuration(x.everyMs).replace(/ \d+s$/, '')}.`;
+      else {
+        const food = n.foods.find(f => f.feederOwned) || n.foods[0];
+        const like = n.likes.find(l => l.owned) || n.likes[0];
+        how = `Not tempted yet. Try ${food ? `${itemName(food.seedId).toLowerCase()}${food.feederOwned || food.seedId === 'mixed_seed' ? '' : ` (needs a ${itemName(food.feeders[0]).toLowerCase()})`}` : ''}${like ? ` or ${like.owned ? 'putting out your' : 'a'} ${itemName(like.itemId).toLowerCase()}` : ''}.`;
+      }
+      return `<div class="pb-guest-row"><span class="pb-guest-art">${birdSVG(x.speciesId, { size: 52 })}</span><div><b>${esc(b.name)}</b><p class="note">${esc(how)}</p></div></div>`;
+    }).join('');
+    const sh = openMySheet(`<div class="pb-card pb-guests-card"><i class="tape"></i>
+      <h2 class="label">Invited home</h2>
+      <p class="note">They came back from your trips. Put out what they like and they'll find the porch.</p>
+      ${rows}
+      <div class="pb-card-btns"><button class="btn secondary" data-act="feeder">Feeder &amp; seed</button><button class="btn secondary" data-go>Shop</button></div></div>`, { center: true });
+    sh.el.querySelector('[data-act="feeder"]').onclick = () => { closeMySheet(); openFeederSheet(); };
+    sh.el.querySelector('[data-go]').onclick = () => { closeMySheet(); ctx.go('shop'); };
   }
 
   // ── sheets ──
@@ -1115,14 +1178,66 @@ export function mount(el, ctx) {
   function update() {
     if (!mounted) return;
     const s = st(), t = now();
-    renderPorch(false);
+    if (renderPorch(false)) hushFor = undefined;   // birds were re-placed: let a rare visitor turn heads again
     syncBirds(s, t);
     syncYard(s, t);
     syncGifts(s);
     renderPanel(s, t);
+    sceneLife(s, t);
     if (sheet && !sheet.el.isConnected) { sheet = null; sheetTick = null; }
     if (sheetTick) sheetTick();
   }
+  // ── little scene events: a rare visitor hushes the porch; neighbours chatter now and then ──
+  let hushFor = null, nextChat = performance.now() + 9000;
+  const hushEl = h(`<div class="pb-hush" hidden><span class="pb-hush-tag"></span></div>`);
+  boxEl.appendChild(hushEl);
+  const HUSH_LINES = ['Everyone has gone quiet...', 'The whole porch is watching.', 'Shh. Nobody move.', 'Even the regulars stopped chattering.'];
+  function sceneLife(s, t) {
+    if (reduceMotion()) return;
+    // the rarest bird here (rarity 4-5) turns heads: the others face it, a soft light falls on it
+    let rare = null;
+    for (const v of s.visitors) { const b = BIRD_BY_ID[v.speciesId]; if (b && b.rarity >= 4 && E.visitorPose(v, t) !== 'fly' && (!rare || b.rarity > BIRD_BY_ID[rare.speciesId].rarity)) rare = v; }
+    const rid = rare ? rare.id : null;
+    if (rid !== hushFor) {
+      hushFor = rid;
+      const rb = rid && birdEls.get(rid);
+      if (rb && rb.box) {
+        const cx = rb.box.left + rb.box.w / 2, cy = rb.box.top + rb.box.h / 2;
+        hushEl.style.setProperty('--hx', (cx * 100) + '%'); hushEl.style.setProperty('--hy', (cy * 100) + '%');
+        hushEl.querySelector('.pb-hush-tag').textContent = HUSH_LINES[Math.floor(hash01(rid) * HUSH_LINES.length)];
+        hushEl.hidden = false; hushEl.classList.remove('on'); void hushEl.offsetWidth; hushEl.classList.add('on');
+        for (const [vid, b] of birdEls) {
+          if (vid === rid || !b.box) continue;
+          b.flip = b.box.left + b.box.w / 2 > cx;
+          b.el.classList.toggle('flip', b.flip); b.el.classList.add('watching');
+          const v = s.visitors.find(x => x.id === vid); if (v) drawPose(b, v, E.visitorPose(v, t));
+        }
+      } else {
+        hushEl.classList.remove('on'); hushEl.hidden = true;
+        for (const b of birdEls.values()) b.el.classList.remove('watching');
+      }
+    }
+    // neighbours: two birds close together trade a note now and then (more often when they share a seat)
+    const pn = performance.now();
+    if (pn < nextChat || holding() || arranging) return;
+    nextChat = pn + 11000 + Math.random() * 14000;
+    const here = [...birdEls.entries()].filter(([, b]) => b.box && !b.el.classList.contains('held'));
+    let best = null;
+    for (let i = 0; i < here.length; i++) for (let j = i + 1; j < here.length; j++) {
+      const a = here[i][1].box, c = here[j][1].box;
+      const d = Math.hypot(a.left + a.w / 2 - c.left - c.w / 2, (a.top + a.h / 2 - c.top - c.h / 2) * H / W);
+      if (d < 0.34 && (!best || d < best.d)) best = { d, a: here[i][1], c: here[j][1] };
+    }
+    if (!best) return;
+    const glyph = ['♪', '♪♫', '?', '!', '♥', '…'][Math.floor(Math.random() * 6)];
+    const ax = best.a.box.left + best.a.box.w / 2, cx2 = best.c.box.left + best.c.box.w / 2;
+    const x = (ax + cx2) / 2, y = Math.min(best.a.box.top, best.c.box.top) + 0.01;
+    const bub = h(`<span class="pb-chat" aria-hidden="true" style="left:${x * 100}%;top:${y * 100}%">${glyph}</span>`);
+    birdsEl.appendChild(bub);
+    for (const b of [best.a, best.c]) { b.el.classList.remove('chirp'); void b.el.offsetWidth; b.el.classList.add('chirp'); }
+    setTimeout(() => bub.remove(), 2400);
+  }
+
   renderPorch(true);
   syncBirds(st(), now(), false);
   syncYard(st(), now());

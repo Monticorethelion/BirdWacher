@@ -18,9 +18,11 @@ function rich(seed, regionId) { const s = start(seed, regionId); s.coins = 1e6; 
 const median = a => [...a].sort((x, y) => x - y)[Math.floor(a.length / 2)];
 const mean = a => a.reduce((x, y) => x + y, 0) / a.length;
 
-/** A porch set up for one bird: its feeder and food, optional decor, optionally everybody else hidden. */
-function porchFor(seed, home, { feeder = 'tray_feeder', seedId = 'mixed_seed', decor = [], only = null } = {}) {
+/** A porch set up for one bird: its feeder and food, optional decor, optionally everybody else hidden. The porch is
+ *  "established" (chosen newPorchDays ago, so the rarest birds know it) unless established: false. */
+function porchFor(seed, home, { feeder = 'tray_feeder', seedId = 'mixed_seed', decor = [], only = null, established = true } = {}) {
   const s = rich(seed, home);
+  if (established) s.openingUntil = T0 + T.openingMs - T.newPorchDays * DAY;
   if (feeder !== 'tray_feeder') { E.actions.buyItem(s, { itemId: feeder }, T0); E.actions.placeItem(s, { itemId: feeder }, T0); }
   for (const id of decor) { E.actions.buyItem(s, { itemId: id }, T0); assert.ok(E.actions.placeItem(s, { itemId: id }, T0).ok); }
   if (only) for (const id of s.homeList) if (id !== only) assert.ok(E.actions.setBirdVisible(s, { speciesId: id, enabled: false }, T0).ok);
@@ -148,24 +150,28 @@ test('revisit pause: after leaving, a species stays away at least revisitMs for 
 });
 
 test('no fake arrivals: with nobody eligible nothing is scheduled, and it resumes the moment somebody is', () => {
-  const s = rich(2, 'eastern_backyard');
-  E.actions.buyItem(s, { itemId: 'nectar_feeder' }, T0); E.actions.placeItem(s, { itemId: 'nectar_feeder' }, T0);
-  E.actions.refillSeed(s, { seedId: 'nectar', autoBuy: true }, T0);
-  assert.ok(s.nextArrivalAt !== null, 'the hummingbird eats nectar and three regulars come for the scatter');
-  for (const id of s.homeList) if (id !== 'pileated_woodpecker') E.actions.setBirdVisible(s, { speciesId: id, enabled: false }, T0);
-  assert.equal(s.nextArrivalAt, null, 'the woodpecker has no reason to come');
-  assert.equal(E.trafficRate(s), 0);
-  assert.equal(E.advance(s, T0 + 3 * DAY).filter(e => e.type === 'birdArrived').length, 0);
-  assert.equal(s.stats.visits, 0);
-  E.actions.refillSeed(s, { seedId: 'nectar', autoBuy: true }, s.lastTick);
-  E.actions.buyItem(s, { itemId: 'rope_perch' }, s.lastTick);
-  assert.equal(s.nextArrivalAt, null, 'owning is not placing');
-  E.actions.placeItem(s, { itemId: 'rope_perch' }, s.lastTick);
-  assert.ok(s.nextArrivalAt > s.lastTick, 'a liked item on the porch is a reason');
-  assert.equal(E.visitChances(s).find(r => r.speciesId === 'pileated_woodpecker').why, 'decor');
-  E.actions.removeItem(s, { itemId: 'rope_perch' }, s.lastTick);
-  assert.equal(s.nextArrivalAt, null);
-  assert.equal(T.retryMs, undefined, 'the flat retry interval is gone');
+  // the locals' occasional drop-ins (localDraw) are switched off here; they have their own test
+  const localDraw = E.TUNING.localDraw; E.TUNING.localDraw = 0;
+  try {
+    const s = rich(2, 'eastern_backyard');
+    E.actions.buyItem(s, { itemId: 'nectar_feeder' }, T0); E.actions.placeItem(s, { itemId: 'nectar_feeder' }, T0);
+    E.actions.refillSeed(s, { seedId: 'nectar', autoBuy: true }, T0);
+    assert.ok(s.nextArrivalAt !== null, 'the hummingbird eats nectar and three regulars come for the scatter');
+    for (const id of s.homeList) if (id !== 'pileated_woodpecker') E.actions.setBirdVisible(s, { speciesId: id, enabled: false }, T0);
+    assert.equal(s.nextArrivalAt, null, 'the woodpecker has no reason to come');
+    assert.equal(E.trafficRate(s), 0);
+    assert.equal(E.advance(s, T0 + 3 * DAY).filter(e => e.type === 'birdArrived').length, 0);
+    assert.equal(s.stats.visits, 0);
+    E.actions.refillSeed(s, { seedId: 'nectar', autoBuy: true }, s.lastTick);
+    E.actions.buyItem(s, { itemId: 'rope_perch' }, s.lastTick);
+    assert.equal(s.nextArrivalAt, null, 'owning is not placing');
+    E.actions.placeItem(s, { itemId: 'rope_perch' }, s.lastTick);
+    assert.ok(s.nextArrivalAt > s.lastTick, 'a liked item on the porch is a reason');
+    assert.equal(E.visitChances(s).find(r => r.speciesId === 'pileated_woodpecker').why, 'decor');
+    E.actions.removeItem(s, { itemId: 'rope_perch' }, s.lastTick);
+    assert.equal(s.nextArrivalAt, null);
+    assert.equal(T.retryMs, undefined, 'the flat retry interval is gone');
+  } finally { E.TUNING.localDraw = localDraw; }
 });
 
 test('trafficRate and ratePreview agree with what the simulation actually does', () => {
@@ -368,8 +374,8 @@ test('sponsorReserve: an escalating long-term sink that nudges that region\'s bi
   const rare = E.visitChances(s).find(r => r.speciesId === 'pileated_woodpecker');
   E.actions.buyItem(s, { itemId: 'suet_cage' }, T0); E.actions.placeItem(s, { itemId: 'suet_cage' }, T0); E.actions.refillSeed(s, { autoBuy: true }, T0);
   const fed = E.visitChances(s).find(r => r.speciesId === 'pileated_woodpecker');
-  assert.equal(rare.rate, 0);
-  assert.ok(Math.abs(fed.rate - T.visitsPerHour[4] * ITEM_BY_ID.suet_cage.draw * (1 + T.reserve.bonus * T.reserve.maxLevel)) < 1e-9);
+  assert.ok(Math.abs(rare.rate - T.visitsPerHour[4] * T.localDraw * E.porchFame(s) * (1 + T.reserve.bonus * T.reserve.maxLevel)) < 1e-9, 'a local drop-in only');
+  assert.ok(Math.abs(fed.rate - T.visitsPerHour[4] * E.porchFame(s) * ITEM_BY_ID.suet_cage.draw * (1 + T.reserve.bonus * T.reserve.maxLevel)) < 1e-9);
   assert.ok(E.visitChances(s).find(r => r.speciesId === 'black_capped_chickadee').rate > 0 && rateBefore > 0);
   // survives save/load, and junk levels are clamped
   assert.deepEqual(E.migrate(JSON.parse(JSON.stringify(s))).reserves, { eastern_backyard: T.reserve.maxLevel });
@@ -392,4 +398,18 @@ test('migrate: a version-1 save (no revisit pauses, no reserves, no visit reason
   const visits = m.stats.visits;
   E.advance(m, t + 6 * HOUR);
   assert.ok(m.stats.visits > visits);
+});
+
+test('locals: a home bird with nothing out for it still looks in now and then; trip birds do not', () => {
+  const s = start(3, 'eastern_backyard');
+  s.homeList.push('keel_billed_toucan');
+  let t = T0;
+  for (let i = 0; i < 20 * 24; i++) { t += HOUR; E.advance(s, t); E.actions.refillSeed(s, { seedId: 'mixed_seed' }, t); if (s.away) E.actions.dismissAway(s, {}, t); }
+  // twenty days of plain mixed seed: every home bird has turned up, the toucan (orange halves only) never
+  for (const b of BIRDS.filter(b => b.region === 'eastern_backyard')) assert.ok(s.journal[b.id]?.seenHome, `${b.id} looked in`);
+  assert.equal(s.journal.keel_billed_toucan, undefined);
+  const row = E.visitChances(s).find(r => r.speciesId === 'pileated_woodpecker');
+  assert.equal(row.why, 'local');
+  assert.ok(Math.abs(row.rate - T.visitsPerHour[4] * T.localDraw) < 1e-9, 'a small share of its rate with its food out');
+  assert.ok(s.visitors.every(v => ['food', 'scatter', 'decor', 'local'].includes(v.why)));
 });

@@ -3,21 +3,24 @@
 // they call store.dispatch(actionName, payload) and re-render on store.subscribe().
 import { now } from './clock.js';
 import * as engine from './engine.js';
+import { SAVE_KEY, loadSave, writeImport } from './save.js';
 
-const SAVE_KEY = 'porchlight.save.v1';
 const listeners = new Set();
 const eventListeners = new Set();
 let state = null;
 let saveTimer = null;
+let readOnly = false;      // set when an unreadable save could not be set aside: never overwrite it
+let notice = null;         // 'upgraded' | 'corrupt' | 'corrupt-unsaved' | null, shown once by the shell
 
+function storage() { try { return window.localStorage; } catch { return { getItem: () => null, setItem() { throw new Error('no storage'); } }; } }
 function load() {
-  try {
-    const raw = localStorage.getItem(SAVE_KEY);
-    if (raw) return engine.migrate ? engine.migrate(JSON.parse(raw)) : JSON.parse(raw);
-  } catch (e) { console.warn('save unreadable, starting fresh', e); }
-  return engine.createInitialState(now());
+  const r = loadSave(storage(), now());
+  readOnly = r.readOnly; notice = r.notice;
+  if (notice === 'corrupt' || notice === 'corrupt-unsaved') console.info('save unreadable, starting fresh:', notice);
+  return r.state;
 }
 function save() {
+  if (readOnly) return;
   try { localStorage.setItem(SAVE_KEY, JSON.stringify(state)); } catch (e) { console.warn('save failed', e); }
 }
 function scheduleSave() { clearTimeout(saveTimer); saveTimer = setTimeout(save, 400); }
@@ -59,7 +62,19 @@ export const store = {
   subscribe(fn) { listeners.add(fn); return () => listeners.delete(fn); },
   /** fn(event, state) for engine events (bird arrived, gift left, trip finished...). Returns unsubscribe. */
   onEvent(fn) { eventListeners.add(fn); return () => eventListeners.delete(fn); },
+  /** One-time load notice for the shell ('upgraded' | 'corrupt' | 'corrupt-unsaved' | null). */
+  takeNotice() { const n = notice; notice = null; return n; },
+  /** True when saving is switched off to protect an unreadable save. */
+  get readOnly() { return readOnly; },
+  /** Replace the whole game with an imported (already migrated) state. The old save goes to the backup slot. */
+  replace(next, extras) {
+    clearTimeout(saveTimer);
+    if (!writeImport(storage(), next, extras)) return false;
+    readOnly = true;          // the pagehide/visibility save must not write the old state back over it
+    location.reload();
+    return true;
+  },
   /** Debug: wipe the save and reload. */
-  reset() { try { localStorage.removeItem(SAVE_KEY); localStorage.removeItem('porchlight.clockOffset'); } catch {} location.reload(); },
+  reset() { readOnly = true; clearTimeout(saveTimer); try { localStorage.removeItem(SAVE_KEY); localStorage.removeItem('porchlight.clockOffset'); } catch {} location.reload(); },
   save,
 };

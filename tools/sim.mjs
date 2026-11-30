@@ -57,12 +57,13 @@ export function playSession(state, now, log) {
   const reserve = 60;
 
   // travel first: the roster only grows through trips
-  if (!state.trip) {
+  // (a new trip waits while too many invited birds have not found the porch yet: the porch setup below lures them)
+  if (!state.trip && E.openInvites(state).length < E.TUNING.invite.max) {
     const opts = E.tripOptions(state).filter(o => !o.complete).sort((a, b) => a.cost - b.cost);
     if (opts.length && state.coins >= opts[0].cost + (state.stats.trips ? reserve : 0)) {
       // hire a guide with spare trinkets once the decor basics are bought (shorter trip, rarer birds likelier)
       const decorLeft = ITEMS.some(i => (i.category === 'furniture' || i.category === 'toy') && !state.owned[i.id]);
-      const guide = state.trinkets >= opts[0].guidePrice.trinkets + (decorLeft ? 120 : 20);
+      const guide = state.trinkets >= opts[0].guidePrice.trinkets + (decorLeft ? 80 : 20);
       act('startTrip', { regionId: opts[0].regionId, guide });
     }
   }

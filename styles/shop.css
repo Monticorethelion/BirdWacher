@@ -426,3 +426,4 @@
   .st-camgear small { display: none; }
   .st-stats { font-size: .85rem; }
 }
+.st-letter .tape.corner-r { margin-right: -6px; width: 52px; }   /* stay inside the viewport at 360px */

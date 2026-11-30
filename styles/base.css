@@ -219,3 +219,23 @@ svg { display: block; }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; }
 }
+
+/* ---------- settings (gear in the HUD) ---------- */
+.hud-gear {
+  flex: 0 0 auto; width: 36px; height: 36px; padding: 6px; border: 0; border-radius: 50%;
+  background: var(--paper-light) var(--grain); color: var(--ink-soft); box-shadow: var(--shadow-paper); cursor: pointer;
+}
+.hud-gear svg { width: 100%; height: 100%; display: block; }
+.hud-gear:active { transform: rotate(30deg); }
+.set-sheet { padding-top: 18px; }
+.set-h { font-size: 2rem; margin: 0 40px 10px 0; }
+.set-x { position: absolute; top: 10px; right: 12px; width: 36px; height: 36px; border: 0; background: none; font-size: 1.8rem; line-height: 1; color: var(--ink-soft); cursor: pointer; }
+.set-card { margin: 0 0 16px; }
+.set-sum { list-style: none; margin: 6px 0 8px; padding: 0; font-size: 1.05rem; }
+.set-sum li { margin: 2px 0; }
+.set-btns { display: flex; flex-wrap: wrap; gap: 8px; margin: 8px 0; }
+.set-btns .btn { font-size: 1.1rem; padding: 6px 12px; }
+.set-ta { width: 100%; min-height: 84px; box-sizing: border-box; font: 12px/1.3 ui-monospace, Menlo, monospace; border: 1px solid var(--kraft); border-radius: 4px; background: var(--cream); color: var(--ink); padding: 6px; resize: vertical; }
+.set-warn { margin: 8px 0; padding: 6px 10px; border-left: 4px solid var(--berry); background: rgba(200,85,61,.08); font-size: 1rem; }
+.set-confirm { margin-top: 6px; }
+.set-ver { text-align: center; margin: 4px 0 0; }

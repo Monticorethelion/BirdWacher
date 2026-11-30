@@ -37,7 +37,8 @@ function invariants(s) {
   for (const id of BIRDS.filter(b => b.region === s.homeRegion)) assert.ok(s.homeList.includes(id.id));
   const feederBirds = s.visitors.filter(v => v.spot === 'feeder');
   assert.ok(feederBirds.length <= feeder.perches);
-  assert.equal(new Set(s.visitors.map(v => v.spot === 'feeder' ? 'f' + v.perch : v.spot)).size, s.visitors.length);
+  assert.equal(new Set(s.visitors.map(v => v.spot === 'feeder' ? 'f' + v.perch : v.spot + ':' + v.perch)).size, s.visitors.length);
+  for (const v of s.visitors) if (v.spot !== 'feeder') assert.ok(v.perch >= 0 && v.perch < (ITEM_BY_ID[s.porch.spots[v.spot]].seats || 1), 'a seat the item has');
   assert.equal(new Set(s.visitors.map(v => v.speciesId)).size, s.visitors.length);
   for (const v of s.visitors) {
     assert.ok(s.homeList.includes(v.speciesId));
@@ -45,7 +46,7 @@ function invariants(s) {
     if (v.spot !== 'feeder') assert.ok(s.porch.spots[v.spot]);
   }
   assert.ok(s.gifts.length <= E.TUNING.giftPileCap);
-  for (const g of s.gifts) assert.ok(g.coins >= 1 && g.trinkets >= 0 && g.feathers >= 0);
+  for (const g of s.gifts) assert.ok(g.coins >= 0 && g.trinkets >= 0 && g.feathers >= 0);
   for (const [id, e] of Object.entries(s.journal)) {
     assert.ok(BIRD_BY_ID[id]);
     assert.ok(e.photos.length <= E.TUNING.photosKept && e.photos.length <= e.photoCount);
@@ -470,16 +471,24 @@ test('startTrip: costs coins, takes time, refuses bad requests', () => {
   assert.equal(E.tripStatus(start(2)), null);
 });
 
-test('trip costs: farther and richer regions cost more and take longer; later trips to a region cost more', () => {
+test('trip costs: farther and richer regions cost more and take longer; a bird brought home from a region adds a small step to that region only', () => {
   const s = start(1, 'eastern_backyard');
   const cost = id => E.tripCost(s, id), dur = id => E.tripDuration(s, id);
   assert.ok(cost('outback_station') > cost('rainforest_lodge') && cost('rainforest_lodge') > cost('pacific_coast'));
   assert.ok(cost('english_hedgerow') > cost('desert_canyon'));
   assert.ok(dur('outback_station') > dur('english_hedgerow') && dur('english_hedgerow') > dur('desert_canyon'));
-  const first = cost('pacific_coast');
-  s.homeList.push('house_finch');
-  assert.ok(cost('pacific_coast') > first);
-  for (const home of REGIONS) { const h = start(1, home.id); for (const o of E.tripOptions(h)) assert.ok(o.cost >= 150 && o.cost <= 1000, `${home.id}->${o.regionId} ${o.cost}`); }
+  const before = E.tripOptions(s).map(o => o.cost);
+  s.homeList.push('house_finch');   // a Pacific Coast bird
+  assert.deepEqual(E.tripOptions(s).map(o => o.cost), E.tripOptions(s).map((o, i) => before[i] + (o.regionId === 'pacific_coast' ? E.TUNING.tripCostStep : 0)), 'only that region gets dearer');
+  assert.ok(E.tripOptions(s).every(o => o.fareStep === E.TUNING.tripCostStep && o.souvenir === null));
+  assert.ok(E.TUNING.tripCostStep <= 0.4 * Math.min(...before), 'fares rise gently, never doubling');
+  for (const o of E.tripOptions(s)) assert.ok(o.cost <= E.tripBaseFare(s, o.regionId) + 7 * E.TUNING.tripCostStep, 'never a treadmill: a fare depends on its region alone');
+  for (const home of REGIONS) {
+    const h = start(1, home.id);
+    const fares = E.tripOptions(h).map(o => o.cost);
+    assert.ok(Math.min(...fares) <= 200, `${home.id}: the nearest trip is cheap (${Math.min(...fares)})`);
+    for (const c of fares) assert.ok(c >= 100 && c <= 600, `${home.id} ${c}`);
+  }
 });
 
 test('trips: home keeps running, sightings appear during the trip and are marked seen-away', () => {
@@ -543,6 +552,7 @@ test('trips never repeat: 8 trips complete a region, 40 trips complete the roste
       assert.ok(r.sightings.includes(r.speciesId));
       assert.equal(s.homeList.length, before.length + 1);
       assert.equal(opt.missing.includes(r.speciesId), true);
+      s.journal[r.speciesId] = { ...(s.journal[r.speciesId] || {}), seenHome: true, visits: 1, firstSeenAt: t, lastSeenAt: t, photos: [], photoCount: 0, bestQuality: 0 };   // the invitation was answered
       trips++;
       assert.ok(trips < 400);
     }
@@ -558,7 +568,8 @@ test('trips never repeat: 8 trips complete a region, 40 trips complete the roste
     E.actions.startTrip(s, { regionId: region }, t);
     const r = E.actions.finishTrip(s, {}, s.trip.endsAt);
     assert.equal(r.speciesId, null);
-    assert.ok(r.souvenir.coins > 0 && r.souvenir.coins < paid, 'souvenirs cannot be farmed for profit');
+    assert.ok(r.souvenir.coins > 0 && r.souvenir.coins <= paid, 'souvenirs give the fare back but cannot be farmed for coins');
+    assert.ok(paid - r.souvenir.coins < 5, 'a souvenir trip loses no money');
     assert.deepEqual([s.coins, s.trinkets >= r.souvenir.trinkets, s.homeList.length], [r.souvenir.coins, true, 48]);
     invariants(s);
   }
@@ -621,12 +632,20 @@ test('helpers: canAfford, attractionPreview, visitChances, refillOptions, shopCa
   const chances = E.visitChances(s);
   assert.equal(chances.length, 8);
   assert.ok(Math.abs(chances.reduce((a, r) => a + r.share, 0) - 1) < 1e-9);
-  assert.equal(chances.find(r => r.speciesId === 'northern_cardinal').reason, 'wrong_food');
+  // a home bird whose food is not out still looks in now and then (a "local"), at localDraw of its rate
+  const cardinal = chances.find(r => r.speciesId === 'northern_cardinal');
+  assert.deepEqual([cardinal.reason, cardinal.why, cardinal.eats], [null, 'local', false]);
+  assert.ok(cardinal.rate > 0 && cardinal.rate <= E.TUNING.visitsPerHour[1] * E.TUNING.localDraw + 1e-9, 'a regular, so gently crowded');
+  s.homeList.push('keel_billed_toucan');   // a trip bird gets no such favour
+  assert.equal(E.visitChances(s).find(r => r.speciesId === 'keel_billed_toucan').reason, 'wrong_food');
+  s.homeList.pop();
   assert.equal(chances.find(r => r.speciesId === 'blue_jay').reason, 'hidden');
   assert.equal(chances.find(r => r.speciesId === 'mourning_dove').reason, null);
-  // nobody is on the porch yet, so "right now" equals the formula: three regulars that eat mixed seed, gently crowded
-  const raw = 3 * E.TUNING.visitsPerHour[0], crowd = 1 / Math.cbrt(1 + (raw / E.TUNING.crowdCap) ** 3);
-  assert.ok(Math.abs(E.trafficRate(s) - raw * crowd) < 1e-9);
+  // nobody is on the porch yet, so "right now" equals the formula: three regulars that eat mixed seed plus the
+  // local regulars looking in, gently crowded, plus the rare locals at their own rate
+  const V = E.TUNING.visitsPerHour, L = E.TUNING.localDraw;
+  const raw = 3 * V[0] + V[1] * L, crowd = 1 / Math.cbrt(1 + (raw / E.TUNING.crowdCap) ** 3);   // blue jay is hidden
+  assert.ok(Math.abs(E.trafficRate(s) - (raw * crowd + (V[2] + V[3] + V[4]) * E.porchFame(s) * L)) < 1e-9, 'the rarest locals still getting to know a new porch');
   const dove = chances.find(r => r.speciesId === 'mourning_dove');
   assert.deepEqual([dove.why, dove.present, dove.coolingUntil], ['food', false, null]);
   assert.ok(dove.perHour > 0 && dove.perHour < dove.rate && Math.abs(dove.everyMs - HOUR / dove.perHour) < 1);
@@ -634,7 +653,8 @@ test('helpers: canAfford, attractionPreview, visitChances, refillOptions, shopCa
   const refill = E.refillOptions(s);
   assert.deepEqual(refill.map(r => r.seedId), ITEM_BY_ID.tray_feeder.accepts);
   assert.deepEqual([refill[0].loaded, refill[0].need, refill[0].canRefill, refill[0].stock], [true, 0, false, Infinity]);
-  assert.deepEqual([refill[1].loaded, refill[1].need, refill[1].bagsNeeded, refill[1].buyCost, refill[1].canRefill], [false, 120, 2, 48, true]);
+  const cap = ITEM_BY_ID.tray_feeder.capacity;
+  assert.deepEqual([refill[1].loaded, refill[1].need, refill[1].bagsNeeded, refill[1].buyCost, refill[1].canRefill], [false, cap, Math.ceil(cap / 100), Math.ceil(cap / 100) * 24, true]);
 
   const shop = E.shopCatalog(s);
   assert.equal(shop.length, ITEMS.length);
@@ -646,9 +666,9 @@ test('helpers: canAfford, attractionPreview, visitChances, refillOptions, shopCa
   assert.equal(shop.find(r => r.id === 'sunflower').canBuy, true);
 
   const f = E.feederInfo(s);
-  assert.deepEqual([f.itemId, f.seedId, f.amount, f.capacity, f.pct, f.empty, f.perches, f.perchesUsed], ['tray_feeder', 'mixed_seed', 120, 120, 1, false, 2, 0]);
-  assert.equal(f.emptyAt, T0 + 60 * HOUR, '120 units at 2 an hour with nobody eating');
-  assert.ok(E.seedAmount(s, T0 + 2 * HOUR) === 116);
+  assert.deepEqual([f.itemId, f.seedId, f.amount, f.capacity, f.pct, f.empty, f.perches, f.perchesUsed], ['tray_feeder', 'mixed_seed', cap, cap, 1, false, 2, 0]);
+  assert.equal(f.emptyAt, T0 + cap / E.TUNING.spoilPerHour * HOUR, 'a full tray spoils away slowly with nobody eating');
+  assert.ok(E.seedAmount(s, T0 + 2 * HOUR) === cap - 2 * E.TUNING.spoilPerHour);
 });
 
 // ───────────── fuzz & long-run ─────────────
@@ -692,8 +712,9 @@ test('economy: a casual player reaches the pacing targets (simulated 50 days, 4 
     assert.ok(r.marks.firstPurchase * 24 * 60 <= 3.5, `something bought in the first minutes (${home}: ${r.marks.firstPurchase * 24 * 60})`);
     assert.ok(r.marks.channelStart * 24 * 60 <= 3, 'channel started in the first session');
     assert.ok(r.marks.firstTripStart <= 2, `first trip by day 2 (${home}: ${r.marks.firstTripStart})`);
-    assert.ok(r.marks.homeComplete >= 0.25 && r.marks.homeComplete <= 9, `home region seen in days (${home}: ${r.marks.homeComplete})`);
-    assert.ok(r.marks.rosterComplete >= 21 && r.marks.rosterComplete <= 49, `48 birds listed in 3-7 weeks (${home}: ${r.marks.rosterComplete})`);
+    assert.ok(r.marks.homeComplete >= 0.75 && r.marks.homeComplete <= 12, `home region seen in days (${home}: ${r.marks.homeComplete})`);
+    // trips are no longer a fare treadmill; the porch paces them (each invited bird has to be lured home first)
+    assert.ok(r.marks.rosterComplete >= 14 && r.marks.rosterComplete <= 49, `48 birds listed in 2-7 weeks (${home}: ${r.marks.rosterComplete})`);
     assert.ok(r.marks.allSeenAtHome <= 50, `all 48 seen at home (${home})`);
     reached.home.push(r.marks.homeComplete); reached.trip.push(r.marks.firstTripStart); reached.roster.push(r.marks.rosterComplete);
     const bad = r.errors.filter(e => !['cannot_afford', 'no_more_shots', 'bird_gone', 'feeder_full'].includes(e.error));
@@ -702,8 +723,8 @@ test('economy: a casual player reaches the pacing targets (simulated 50 days, 4 
     assert.ok(r.days[29].earned - r.days[19].earned > r.days[9].earned - r.days[0].earned);
   }
   const avg = a => a.reduce((x, y) => x + y, 0) / a.length;
-  assert.ok(avg(reached.home) >= 1.5 && avg(reached.home) <= 5.5, `home complete on average in 3-5 days: ${avg(reached.home)}`);
-  assert.ok(avg(reached.roster) >= 26 && avg(reached.roster) <= 45, `roster on average in 4-7 weeks: ${avg(reached.roster)}`);
+  assert.ok(avg(reached.home) >= 2 && avg(reached.home) <= 5, `home complete on average in 3-5 days: ${avg(reached.home)}`);
+  assert.ok(avg(reached.roster) >= 16 && avg(reached.roster) <= 45, `roster on average in 2.5-7 weeks: ${avg(reached.roster)}`);
 });
 
 test('economy: obsessive players are faster, neglectful players still progress and never get stuck', () => {

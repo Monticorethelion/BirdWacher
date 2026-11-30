@@ -459,3 +459,38 @@ button.tv-slot:active { background: rgba(59,47,42,.08); }
 .tv-behind svg { width: 50px; height: 50px; }
 .tv-behind figcaption { display: flex; flex-direction: column; font-family: var(--font-hand); font-size: 1.05rem; line-height: 1.05; }
 .tv-behind small { font-family: var(--font-body); font-size: .8rem; color: var(--ink-soft); }
+
+/* who comes home: the player picks one of the new birds spotted */
+.tv-choose { padding: 4px 2px 0; text-align: center; }
+.tv-choose h2 { margin: 2px 0 4px; font-size: 1.9rem; line-height: 1.05; }
+.tv-choose > .note { margin: 0 0 12px; }
+.tv-choices { display: grid; gap: 10px; text-align: left; }
+.tv-choice { display: flex; align-items: center; gap: 12px; min-height: 76px; padding: 8px 12px; border-radius: 14px;
+  border: 2px dashed color-mix(in srgb, var(--ink) 25%, transparent); background: var(--paper, #fffaf0); color: inherit; font: inherit;
+  transform: rotate(var(--tilt)); transition: transform .18s, border-color .18s, box-shadow .18s; cursor: pointer; }
+.tv-choice .sticker { flex: none; width: 68px; display: grid; place-items: center; }
+.tv-choice-text { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.tv-choice-text b { font-family: var(--font-hand); font-size: 1.35rem; line-height: 1; }
+.tv-choice-text small { font-size: .9rem; line-height: 1.15; opacity: .85; }
+.tv-choice-text .tv-new { position: static; align-self: flex-start; transform: none; margin-top: 2px; }
+.tv-choice.on { border-style: solid; border-color: var(--accent, var(--berry)); box-shadow: 0 4px 0 color-mix(in srgb, var(--accent, var(--berry)) 35%, transparent); transform: rotate(0) scale(1.02); }
+.tv-choose .tv-pass-foot { margin-top: 14px; }
+.tv-filled { display: flex; flex-direction: column; align-items: center; gap: 6px; margin: 4px 0 10px; }
+.tv-filled .stamp { border-color: var(--berry); color: var(--berry); font-size: 1.5rem; transform: rotate(-6deg); animation: tv-stamp-thud .4s 1.2s cubic-bezier(.2,1.6,.4,1) backwards; }
+.tv-dest-help svg { display: inline-block; width: 16px; height: 16px; vertical-align: -2px; margin-right: 2px; }
+
+/* standing invitations: trip birds the porch still has to lure in */
+.tv-inv-wrap:empty { display: none; }
+.tv-inv-wrap { padding: 12px 16px 0; }
+.tv-inv { position: relative; padding: 12px 12px 10px; transform: rotate(-.6deg); }
+.tv-inv .label { font-size: 1.25rem; margin: 0 0 6px; display: flex; align-items: baseline; gap: 8px; }
+.tv-inv-row { display: flex; align-items: center; gap: 10px; padding: 6px 0; border-top: 1px dashed rgba(59,47,42,.18); }
+.tv-inv-row:first-of-type { border-top: 0; }
+.tv-inv-row .sticker { flex: 0 0 auto; display: grid; place-items: center; width: 50px; height: 50px; }
+.tv-inv-row b { font-family: var(--font-hand); font-size: 1.2rem; font-weight: 700; margin-right: 6px; }
+.tv-inv-row small { font-size: .88rem; color: var(--ink-soft); line-height: 1.2; }
+.tv-inv-row.lured small b { color: var(--moss); }
+.tv-inv-full { margin: 6px 0 8px; font-family: var(--font-hand); font-size: 1.15rem; color: var(--berry); }
+.tv-inv .btn { margin-top: 4px; }
+.tv-inv-row .tv-rar { display: inline-flex; vertical-align: middle; }
+.tv-inv-row .sticker svg { width: 48px; height: 48px; }

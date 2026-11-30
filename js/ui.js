@@ -1,7 +1,11 @@
 // Tiny shared UI helpers. Owned by the foundation.
 export function h(html) { const t = document.createElement('template'); t.innerHTML = html.trim(); return t.content.firstElementChild; }
 export function esc(s) { return String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])); }
+let toastHandler = null;
+/** Route every toast through one placement-aware note slot (set by notify.js). */
+export function setToastHandler(fn) { toastHandler = fn; }
 export function toast(text) {
+  if (toastHandler) { try { toastHandler(String(text)); return; } catch (e) { console.error(e); } }
   const root = document.getElementById('toasts'); if (!root) return;
   const el = h(`<div class="toast">${esc(text)}</div>`);
   root.appendChild(el); setTimeout(() => el.remove(), 3400);
