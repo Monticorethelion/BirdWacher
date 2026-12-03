@@ -19,9 +19,18 @@
 .sh-tabs {
   position: sticky; top: 0; z-index: 3;
   display: flex; gap: 5px; padding: 8px 10px 2px; overflow-x: auto; overflow-y: hidden; scrollbar-width: none;
-  background: linear-gradient(var(--paper) 85%, rgba(244,234,213,0));
+  background: var(--paper) var(--grain); border-bottom: 2px dashed rgba(59,47,42,.2);
+  box-shadow: 0 7px 8px -7px rgba(59,47,42,.28);   /* the cards clearly pass under the divider strip */
 }
 .sh-tabs::-webkit-scrollbar { display: none; }
+/* more tabs off to the right: the row fades out with a little arrow (hidden once scrolled to the end) */
+.sh-tabs::after {
+  content: '›'; position: sticky; right: -10px; flex: 0 0 34px; margin-left: -34px; align-self: stretch; z-index: 1; pointer-events: none;
+  display: flex; align-items: center; justify-content: flex-end; padding-right: 4px;
+  font-family: var(--font-hand); font-size: 1.7rem; font-weight: 700; color: var(--ink-soft);
+  background: linear-gradient(to right, rgba(244,234,213,0), var(--paper) 70%); transition: opacity .2s;
+}
+.sh-tabs.at-end::after { opacity: 0; }
 .sh-tab {
   flex: 0 0 auto; min-height: 44px; border: 0; padding: 4px 11px 6px; border-radius: 10px 10px 2px 2px;
   font-family: var(--font-hand); font-weight: 700; font-size: 1.2rem; line-height: 1; white-space: nowrap;
@@ -125,7 +134,7 @@
 /* detail sheet */
 .sh-sheet { position: relative; }
 .sh-x { position: absolute; top: -12px; right: -6px; width: 44px; height: 44px; border: 0; background: none; color: var(--ink-soft); padding: 10px; }
-.sh-head { display: flex; gap: 12px; align-items: flex-start; padding-right: 30px; }
+.sh-head { display: flex; gap: 12px; align-items: flex-start; padding-right: 40px; }   /* clear of the close button */
 .sh-bigart { flex: 0 0 auto; width: 112px; height: 112px; transform: rotate(-3deg); }
 .sh-bigart.hop { animation: sh-hop .7s cubic-bezier(.3,1.7,.5,1); }
 @keyframes sh-hop { 0% { transform: rotate(-3deg) scale(.6); } 50% { transform: rotate(4deg) scale(1.12); } }
@@ -198,7 +207,7 @@
 .st-screen { padding: 0 12px 30px; overflow-x: clip; }
 .st-ic { display: inline-block; width: 20px; height: 20px; vertical-align: -4px; flex: 0 0 auto; }
 .st-ic svg { width: 100%; height: 100%; }
-.st-tabs { position: sticky; top: 0; z-index: 3; display: flex; gap: 6px; padding: 10px 2px 6px; background: linear-gradient(var(--paper) 85%, rgba(244,234,213,0)); }
+.st-tabs { position: sticky; top: 0; z-index: 3; display: flex; gap: 6px; margin-inline: -12px; padding: 10px 14px 6px; background: var(--paper) var(--grain); border-bottom: 2px dashed rgba(59,47,42,.2); box-shadow: 0 7px 8px -7px rgba(59,47,42,.28); }
 .st-tab {
   flex: 1; min-height: 46px; border: 0; border-radius: 12px 12px 3px 3px; position: relative;
   display: inline-flex; align-items: center; justify-content: center; gap: 6px;
@@ -636,6 +645,8 @@
 
 /* recap card */
 .st-recap { padding: 16px 14px; }
+/* a gentler tilt and a hair of side margin, so the turned card keeps an even gap to both screen edges */
+.st-recap.tilt-r { transform: rotate(.7deg); margin-inline: 3px; }
 .st-wrap { position: absolute; right: 12px; top: 14px; transform: rotate(8deg); }
 .st-rtitle { font-size: 1.9rem; }
 .st-rsub { margin: 0 0 8px; }

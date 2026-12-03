@@ -552,6 +552,9 @@ export function mount(el, ctx) {
   </div>`;
   const list = el.querySelector('.sh-list');
   const tabs = el.querySelector('.sh-tabs');
+  const tabEnds = () => tabs.classList.toggle('at-end', tabs.scrollLeft + tabs.clientWidth >= tabs.scrollWidth - 4);
+  tabs.addEventListener('scroll', tabEnds, { passive: true });
+  requestAnimationFrame(tabEnds);
   let sig = '';
   const signature = s => [category, Math.floor(s.coins), Math.floor(s.trinkets), Math.floor(s.feathers), JSON.stringify(s.owned), JSON.stringify(s.pantry), JSON.stringify(s.treats), s.pantryLevel,
     s.porch.feeder.itemId, s.porch.feeder.seedId, s.porch.spots.join(','), JSON.stringify(s.upgrades), s.homeList.length, Object.keys(s.hidden).length,

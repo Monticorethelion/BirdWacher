@@ -933,7 +933,9 @@ function poseSpec(pose, c) {
     if (pose === 'perch') Object.assign(P, H, { tilt: 50, tailFan: 1.35, headRot: -2 });
     else if (pose === 'peck') Object.assign(P, H, { tilt: 60, tailFan: 1.6, headRot: 24, hdx: 0, hdy: 0, tailDroop: -16, prop: 'flower', dx: -7 });
     else if (pose === 'fly') Object.assign(P, H, { tilt: 14, tailFan: 1, headRot: 0, dart: 1, fx: ['speed'] });
-    else if (pose === 'sleep') Object.assign(P, { mode: 'stand', legs: 'toes', kx: 1.05, ky: 1.25, tilt: 56, tuck: 0, hat: null, headRot: -46, sink: 0.25, ruffle: 1, wing: 'droop' }); // torpor: bill to the sky
+    else if (pose === 'sleep') Object.assign(P, { mode: 'stand', legs: 'toes', kx: 1.05, ky: 1.25, tilt: 56, tuck: 0, hat: null, headRot: -46, sink: 0.25, ruffle: 0.3, wing: 'fold' }); // torpor: bill to the sky
+    // a tiny glossy bird fluffs only a little: a deep ruffled edge on that green reads as a lettuce leaf
+    else if (pose === 'fluff') Object.assign(P, { rx: c.bw * 1.08, ry: c.bh * 1.16, tilt: Math.max(30, Math.min(t0, 44)), sink: 0.2, ruffle: 0.3, wing: 'fold', tailDroop: 6, fx: [] });
   } else if (c.kind === 'cling' && pose !== 'fly' && !NOPROPS) {
     Object.assign(P, { mode: 'cling', tilt: 72, hat: [1.0, 0.72], legs: 'cling', tailAbs: 50, hdx: 0, hdy: 0, sink: 0, tailDroop: 0 });
     if (pose === 'perch') Object.assign(P, { headRot: -26, hdx: -R * 0.3 });

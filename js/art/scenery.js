@@ -8,6 +8,9 @@
 //   porchSVG({ regionId, timeOfDay, rail = true, items, hooks, lights, lamps })
 //       -> the porch foreground alone on a transparent background, same viewBox, so it can be
 //          layered over a backdrop drawn with porch:false.
+//   porchLayersSVG({ ...same options }) -> { floor, frame }: the porch split in two transparent layers
+//          (railing and boards / posts, beam and eave), so distant birds can fly between them. Use it over
+//          backdropSVG(id, { porch: false, foreground: false }).
 //
 //   items: [{ id, spot }]  what is placed on the porch (spot = 'feeder' or a porch spot index).
 //          The porch then draws ONLY the hardware those items need: a screw hook (or a hook on a
@@ -820,8 +823,12 @@ function accent(k, kind) {
     for (let y = 92; y < FLOOR_Y - 16; y += 52) { k.line([[px - 1, y], [px + pw + 1, y + 0.6]], '#5b3d2a', 2.6); k.line([[px, y + 3], [px + pw, y + 3.4]], '#c9a878', 1, { o: 0.6 }); }
   } else if (kind === 'tin') {    // lucky horseshoe
     k.raw(`<path d="M${px + 4} ${y0 + 6}a5.4 6 0 1 1 10.4 0" fill="none" stroke="${k.T('#6b6a68')}" stroke-width="2.6" stroke-linecap="round"/>`);
-  } else {                        // house number
-    k.rect(px + 2.6, y0, 12.8, 16, '#5f9ea0', { jit: 0.4, so: 0.2 }); k.raw(`<text x="${px + 9}" y="${y0 + 12.6}" font-family="Caveat, 'Segoe Print', cursive" font-weight="700" font-size="12" text-anchor="middle" fill="${k.T('#fbf6ea')}">7</text>`);
+  } else {                        // an old brass house number, screwed flat to the post (reads as hardware, not a badge)
+    const cx = px + pw / 2, cy = y0 + 8;
+    k.raw(`<g opacity=".92"><ellipse cx="${cx + 0.6}" cy="${cy + 1.2}" rx="5.6" ry="7.6" fill="#1f1820" opacity=".18"/>`
+      + `<ellipse cx="${cx}" cy="${cy}" rx="5.4" ry="7.4" fill="${k.T('#b8975a')}" stroke="${k.T('#6e5530')}" stroke-width="1"/>`
+      + `<circle cx="${cx}" cy="${cy - 5.2}" r=".8" fill="${k.T('#6e5530')}"/><circle cx="${cx}" cy="${cy + 5.2}" r=".8" fill="${k.T('#6e5530')}"/>`
+      + `<path d="M${cx - 2.2} ${cy - 2.6}h4.2l-2.6 6" fill="none" stroke="${k.T('#4a3820')}" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"/></g>`);
   }
 }
 
@@ -982,6 +989,9 @@ function porch(k, R, { rail = true, lights, lamps, items, hooks } = {}) {
       k.raw(`<ellipse cx="${f(x)}" cy="${f(y)}" rx="${f((l.r || 0.3) * W)}" ry="${f((l.r || 0.3) * W * 0.26)}" fill="url(#${g})"/>`);
     });
   }
+  // everything from here on (posts, roof beam, eave, lights, hardware) is the porch frame: porchLayersSVG
+  // splits the drawing here so distant birds can pass behind the frame but in front of the railing
+  k.raw(FRAME_MARK);
   // corner post (right) and the wall pilaster (left edge)
   const px = POST_X, pw = POST_W;
   k.poly([[-8, BEAM_Y - 4], [8, BEAM_Y - 4], [9, FLOOR_Y + 3], [-8, FLOOR_Y + 3]], paint, { jit: 0.5 });
@@ -1010,22 +1020,47 @@ function porch(k, R, { rail = true, lights, lamps, items, hooks } = {}) {
 }
 
 // ───────────────────────── public API ─────────────────────────
+const FRAME_MARK = '<!--pb:frame-->';
 const svgOpen = (cls, extra = '') => `<svg xmlns="http://www.w3.org/2000/svg" class="${cls}" viewBox="0 0 ${W} ${H}" width="100%" height="100%" preserveAspectRatio="xMidYMax slice" aria-hidden="true"${extra}>`;
 const pickTime = (t) => (TIMES_OF_DAY.includes(t) ? t : 'day');
 const pickRegion = (r) => (REGION[r] ? r : 'eastern_backyard');
 
-export function backdropSVG(regionId, { timeOfDay = 'day', porch: withPorch = true, rail = true, lights, lamps, items, hooks } = {}) {
+export function backdropSVG(regionId, { timeOfDay = 'day', porch: withPorch = true, foreground: withFg = !withPorch, rail = true, lights, lamps, items, hooks } = {}) {
   const rid = pickRegion(regionId), tod = pickTime(timeOfDay), R = REGION[rid];
   const k = kit(rid, tod);
   sky(k, R);
   SCENE[rid](k, R);
   // night: a soft veil so the ground sits back behind the porch
   if (tod === 'night') k.raw(`<rect x="-8" y="${R.hz + 40}" width="${W + 16}" height="${H}" fill="#0f1530" opacity=".1"/>`);
-  if (!withPorch) foreground(k, R);
+  if (!withPorch && withFg) foreground(k, R);
   fibres(k);
-  if (withPorch) { const kp = kit(rid + ':porch', tod); porch(kp, R, { rail, lights, lamps, items, hooks }); const p = kp.out(); k.raw((p.defs ? `<defs>${p.defs}</defs>` : '') + p.body); }
+  if (withPorch) { const kp = kit(rid + ':porch', tod); porch(kp, R, { rail, lights, lamps, items, hooks }); const p = kp.out(); k.raw((p.defs ? `<defs>${p.defs}</defs>` : '') + p.body.replace(FRAME_MARK, '')); }
   const { defs, body } = k.out();
-  return `${svgOpen('backdrop-art', ` data-region="${rid}" data-time="${tod}" style="display:block"`)}${defs ? `<defs>${defs}</defs>` : ''}${body}</svg>`;
+  return `${svgOpen('backdrop-art', ` data-region="${rid}" data-time="${tod}" style="display:block"`)}${defs ? `<defs>${defs}</defs>` : ''}${body.replace(FRAME_MARK, '')}</svg>`;
+}
+
+/**
+ * The porch in two layers, for scenes that put distant birds between them:
+ *   floor: what grows beside the porch, the railing, the boards, rug and lamplight pools
+ *   frame: the posts, the roof beam and eave, string lights, hooks and the feeder bracket
+ * Both are transparent SVGs in the same viewBox as backdropSVG (draw the view with
+ * backdropSVG(id, { porch: false, foreground: false }) under them). Stacked in order they look exactly
+ * like backdropSVG with the porch.
+ */
+export function porchLayersSVG({ regionId, timeOfDay = 'day', rail = true, lights, lamps, items, hooks } = {}) {
+  const rid = pickRegion(regionId), tod = pickTime(timeOfDay);
+  const k = kit(rid + ':porch', tod);
+  porch(k, REGION[rid], { rail, lights, lamps, items, hooks });
+  const { defs, body } = k.out();
+  const [floor, frame] = body.split(FRAME_MARK);
+  // the frame gets its own copy of the shared gradients, under ids of its own (no duplicate ids)
+  const uidRe = new RegExp(`${k.uid}(?![0-9])`, 'g');
+  const fdefs = defs.replace(uidRe, k.uid + 'f'), fbody = (frame || '').replace(uidRe, k.uid + 'f');
+  const open = (cls) => svgOpen(cls, ` data-region="${rid}" data-time="${tod}" style="display:block"`);
+  return {
+    floor: `${open('porch-art porch-floor')}${defs ? `<defs>${defs}</defs>` : ''}${floor}</svg>`,
+    frame: `${open('porch-art porch-frame')}${fdefs ? `<defs>${fdefs}</defs>` : ''}${fbody}</svg>`,
+  };
 }
 
 export function porchSVG({ regionId, timeOfDay = 'day', rail = true, lights, lamps, items, hooks } = {}) {
@@ -1033,5 +1068,5 @@ export function porchSVG({ regionId, timeOfDay = 'day', rail = true, lights, lam
   const k = kit(rid + ':porch', tod);
   porch(k, REGION[rid], { rail, lights, lamps, items, hooks });
   const { defs, body } = k.out();
-  return `${svgOpen('porch-art', ` data-region="${rid}" data-time="${tod}" style="display:block"`)}${defs ? `<defs>${defs}</defs>` : ''}${body}</svg>`;
+  return `${svgOpen('porch-art', ` data-region="${rid}" data-time="${tod}" style="display:block"`)}${defs ? `<defs>${defs}</defs>` : ''}${body.replace(FRAME_MARK, '')}</svg>`;
 }

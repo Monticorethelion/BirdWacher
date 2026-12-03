@@ -83,7 +83,7 @@
 .ob-rare { display: flex; align-items: center; justify-content: center; gap: 6px; margin: 6px 8px 0; font-size: .92rem; color: var(--ink-soft); line-height: 1.2; text-align: left; }
 .ob-rare b { font-weight: 400; color: var(--ink); }
 .ob-rare-sil { position: relative; flex: 0 0 62px; height: 62px; display: grid; place-items: center; border: 2px dashed var(--accent); border-radius: 50%; background: rgba(255,250,240,.7); }
-.ob-rare-sil svg { width: 52px; height: 52px; filter: brightness(0); opacity: .35; display: block; }
+.ob-rare-sil svg { width: 46px; height: 46px; filter: brightness(0); opacity: .35; display: block; }
 .ob-rare-sil i { position: absolute; right: -4px; top: -6px; font: 700 1.5rem/1 var(--font-hand); font-style: normal; color: var(--berry); }
 .ob-job { margin: 10px 8px 0; padding: 6px 10px; background: rgba(242,193,78,.22); border-left: 3px solid var(--sun); text-align: left; font-size: .95rem; line-height: 1.25; }
 .ob-job b { font-weight: 400; color: var(--berry); }
@@ -145,6 +145,10 @@
 .tv-dest { position: relative; background: var(--cream) var(--grain); padding: 8px 8px 10px; border-radius: 2px; box-shadow: var(--shadow-paper); transform: rotate(var(--tilt)); }
 .tv-dest-photo { position: relative; height: 92px; overflow: hidden; background: var(--paper-dark); border-bottom: 3px solid var(--accent); }
 .tv-dest-photo img { width: 100%; height: 100%; object-fit: cover; object-position: 50% 30%; display: block; }
+/* a soft shade along the bottom of the photo so the hand-lettered name reads over pale skies and cottages */
+.tv-dest-photo::after { content: ''; position: absolute; left: 0; right: 0; bottom: 0; height: 55%; pointer-events: none;
+  background: linear-gradient(rgba(40,30,25,0), rgba(40,30,25,.32)); }
+.tv-dest-name { z-index: 1; }
 .tv-dest-name { position: absolute; left: 8px; bottom: 4px; font-family: var(--font-hand); font-weight: 700; font-size: 1.75rem; color: #fffaf0; text-shadow: 0 1px 0 rgba(0,0,0,.4), 0 0 8px rgba(59,47,42,.55); line-height: 1; }
 .tv-post {
   position: absolute; top: 6px; right: 6px; padding: 3px 7px; background: var(--cream); font-family: var(--font-hand); font-weight: 700; font-size: 1.05rem;
@@ -310,7 +314,7 @@
 @keyframes tv-rise { 0% { opacity: 0; } 15% { opacity: 1; } 70% { transform: translateY(-10%) scale(1.06); opacity: 1; } 100% { transform: none; opacity: 1; } }
 .tv-pop > svg { animation: tv-bob 2.6s 1.5s ease-in-out infinite; }
 @keyframes tv-bob { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-4px); } }
-.tv-call { position: absolute; left: 58%; top: -20px; width: max-content; max-width: 130px; padding: 4px 9px 5px; background: var(--cream); border-radius: 12px 12px 12px 2px; box-shadow: var(--shadow-paper); font: 700 1.05rem/1.05 var(--font-hand); color: var(--ink); transform: rotate(4deg) scale(0); transform-origin: 0 100%; animation: tv-call .4s 1.2s cubic-bezier(.2,1.7,.4,1) forwards; }
+.tv-call { position: absolute; left: 58%; top: -20px; width: max-content; max-width: 130px; padding: 4px 9px 5px; background: var(--cream); border-radius: 12px 12px 12px 2px; box-shadow: var(--shadow-paper); font: 700 1.05rem/1.05 var(--font-hand); color: var(--ink); text-wrap: balance; transform: rotate(4deg) scale(0); transform-origin: 0 100%; animation: tv-call .4s 1.2s cubic-bezier(.2,1.7,.4,1) forwards; }
 @keyframes tv-call { to { transform: rotate(4deg) scale(1); } }
 
 .tv-rays { position: absolute; left: 50%; top: 46%; width: min(280px, 100%); aspect-ratio: 1; translate: -50% -50%; border-radius: 50%; z-index: 0; opacity: 0;

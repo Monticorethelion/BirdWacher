@@ -24,6 +24,7 @@
 //                          ('hang': the hanging ring) or on the floor point ('floor': bottom-centre
 //                          of the base). See porchPlacement() in scenery.js.
 //   ITEM_PERCH[itemId]  -> { x, y } fractions of the box where a small bird's feet can rest
+//   ITEM_PERCH2[itemId] -> { x, y } the second seat of a two-seat piece
 //                          (feeders, furniture, toys), or undefined (seed, camera gear)
 //   ITEM_HANGS[itemId]  -> true when ITEM_MOUNT is 'hang' (kept for older callers)
 //
@@ -922,10 +923,15 @@ export const ITEM_IDS = Object.keys(DRAW);
 /** Where a small bird can stand on the item, as fractions of the box. */
 export const ITEM_PERCH = Object.fromEntries(Object.entries({
   tray_feeder: [30, 72], tube_feeder: [31, 79], hopper_feeder: [22, 83], suet_cage: [30, 95], nectar_feeder: [20, 96], fruit_spike: [18, 85],
-  rocking_chair: [42, 9], porch_swing: [70, 38], flower_box: [104, 70], bird_bath: [20, 37], lantern: [60, 3], wind_chime: [40, 15],
-  rain_barrel: [86, 21], potted_fern: [86, 63], trellis: [60, 7], welcome_mat: [60, 72],
+  rocking_chair: [42, 9], porch_swing: [52, 38], flower_box: [104, 70], bird_bath: [20, 37], lantern: [60, 3], wind_chime: [62, 57],
+  rain_barrel: [86, 21], potted_fern: [86, 63], trellis: [36, 13], welcome_mat: [40, 72],
   mirror_bell: [34, 74], rope_perch: [44, 76], pinecone_puzzle: [24, 80], mini_swing: [60, 83], pinwheel: [60, 6], dust_bath: [60, 68],
-  nest_box: [60, 10], wool_ball: [60, 31],
+  nest_box: [60, 10], wool_ball: [60, 52],
+}).map(([id, [x, y]]) => [id, { x: x / VB, y: y / VB }]));
+
+/** Two-seat pieces: where the second bird stands (same box fractions), facing the first one. */
+export const ITEM_PERCH2 = Object.fromEntries(Object.entries({
+  trellis: [84, 13], bird_bath: [100, 37], welcome_mat: [86, 72], dust_bath: [96, 70], porch_swing: [96, 38],
 }).map(([id, [x, y]]) => [id, { x: x / VB, y: y / VB }]));
 
 /** 'hang' = hangs from a hook, 'floor' = stands on the porch boards. */

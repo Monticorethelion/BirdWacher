@@ -4,8 +4,8 @@
 import * as E from '../engine.js';
 import { ITEM_BY_ID } from '../data/items.js';
 import { BIRD_BY_ID, REGIONS } from '../data/birds.js';
-import { backdropSVG, porchPlacement, PORCH_ANCHORS } from '../art/scenery.js';
-import { itemSVG, ITEM_PERCH } from '../art/items.js';
+import { backdropSVG, porchLayersSVG, porchPlacement, PORCH_ANCHORS } from '../art/scenery.js';
+import { itemSVG, ITEM_PERCH, ITEM_PERCH2 } from '../art/items.js';
 import { birdSVG, birdAnchor, keepsakeSVG } from '../art/bird.js';
 import { h, esc, openSheet, fmtNum, fmtDuration, hash01 } from '../ui.js';
 import { ICONS } from '../art/icons.js';
@@ -14,6 +14,9 @@ import { note, recentRecap } from './notify.js';
 const W = 390, H = 560;
 const BIRD_W = { s: 0.2, m: 0.235, l: 0.275 };  // bird box width as a fraction of the design box
 const FEEDER_W = 0.36;
+const BIRD_HEAD = 0.9;                           // the art reaches this far above the feet, in bird-box heights
+const SEAT_GAP = 0.15;                           // two birds sharing a two-seat piece stand at least this far apart
+const TRAY_END = { hopper_feeder: 0.12, tray_feeder: 0.16 };  // with 3+ perches, birds spread out to these ends of the tray
 const SEAT2_DX = 0.13;                           // how far the second bird on a two-seat piece sits from the first                           // the feeder hangs a little larger than the default: it is the stage
 const RARITY_WORD = ['', 'common', 'uncommon', 'scarce', 'rare', 'very rare'];
 const TOD_WORD = { dawn: 'early morning', day: 'daytime', dusk: 'evening', night: 'night' };
@@ -207,7 +210,7 @@ export function mount(el, ctx) {
     </div>
     <div class="porch-scene">
       <div class="pb-box">
-        <div class="pb-backdrop"></div><div class="pb-sky"></div><div class="pb-yard"></div><div class="pb-items"></div><div class="pb-spots"></div><div class="pb-birds"></div><div class="pb-gifts"></div>
+        <div class="pb-backdrop"></div><div class="pb-sky"></div><div class="pb-porch"></div><div class="pb-yard"></div><div class="pb-frame"></div><div class="pb-items"></div><div class="pb-spots"></div><div class="pb-birds"></div><div class="pb-gifts"></div>
         <span class="pb-empty-note" hidden><b>empty!</b><small>fill me up below</small></span>
       </div>
       <button class="pb-guests" hidden aria-label="Invited birds you are expecting"></button>
@@ -228,7 +231,8 @@ export function mount(el, ctx) {
 
   const $ = sel => root.querySelector(sel);
   const scene = $('.porch-scene'), backdropEl = $('.pb-backdrop'), itemsEl = $('.pb-items'), spotsEl = $('.pb-spots'),
-    birdsEl = $('.pb-birds'), giftsEl = $('.pb-gifts'), yardEl = $('.pb-yard'), skyEl = $('.pb-sky'), boxEl = $('.pb-box');
+    birdsEl = $('.pb-birds'), giftsEl = $('.pb-gifts'), yardEl = $('.pb-yard'), skyEl = $('.pb-sky'), boxEl = $('.pb-box'),
+    porchEl = $('.pb-porch'), frameEl = $('.pb-frame');
   const birdEls = new Map();   // visitorId -> {el, art, pose, spec}
   const giftEls = new Map();   // giftId -> el
   const firstVisit = new Set();
@@ -249,7 +253,11 @@ export function mount(el, ctx) {
     root.dataset.time = tod;
     $('.pb-when').textContent = '· ' + TOD_WORD[tod];
     const list = placedList(s);
-    backdropEl.innerHTML = backdropSVG(home, { timeOfDay: tod, items: list });
+    // layers, back to front: the view, birds crossing the sky, railing + boards, birds on the railing,
+    // the porch frame (posts, beam, eave), then placed items and the porch birds
+    if (backdropEl.dataset.key !== home + tod) { backdropEl.innerHTML = backdropSVG(home, { timeOfDay: tod, porch: false, foreground: false }); backdropEl.dataset.key = home + tod; }
+    const layers = porchLayersSVG({ regionId: home, timeOfDay: tod, items: list });
+    porchEl.innerHTML = layers.floor; frameEl.innerHTML = layers.frame;
     placements = {};
     const lanterns = [];
     const shifts = floorShifts(s);
@@ -271,7 +279,7 @@ export function mount(el, ctx) {
       const b = h(`<button class="pb-item ${p.spot === 'feeder' ? 'is-feeder' : ''}" data-spot="${p.spot}" data-item="${p.id}" aria-label="${esc(itemName(p.id))}"
         style="left:${pl.left * 100}%;top:${pl.top * 100}%;width:${pl.width * 100}%;height:${pl.height * 100}%;z-index:${pl.z * 10}">
         ${art}
-        ${tier ? `<span class="pb-tier" aria-label="upgrade tier ${tier}">${'✦'.repeat(tier)}</span>` : ''}</button>`);
+        ${tier ? `<span class="pb-tier" aria-label="upgrade tier ${tier}"${tierLift(pl)}>${'✦'.repeat(tier)}</span>` : ''}</button>`);
       b.onclick = e => { e.stopPropagation(); p.spot === 'feeder' ? openFeederSheet() : openItemCard(p.spot); };
       itemsEl.appendChild(b);
     }
@@ -293,13 +301,19 @@ export function mount(el, ctx) {
       spotsEl.appendChild(m);
     }
     for (const [vid, b] of birdEls) positionBird(b, s.visitors.find(v => v.id === vid));
+    declutter(s);
     markOccupied(s);
     // the "empty" tag hangs just under the feeder tray, not over the sky
     const fp = placements.feeder, tag = $('.pb-empty-note');
-    if (fp) { tag.style.left = (fp.anchor.x * 100) + '%'; tag.style.top = ((fp.top + fp.height * 0.84) * 100) + '%'; }
+    if (fp) { tag.style.left = (fp.anchor.x * 100) + '%'; tag.style.top = `calc(${((fp.top + fp.height * 0.9) * 100).toFixed(2)}% + 10px)`; }
     return true;
   }
 
+  /** A piece standing at the very front of the boards: its tier tag tucks up inside the print's bottom edge. */
+  function tierLift(pl) {
+    const over = pl.top + pl.height + 0.008 - 0.968;   // the tag hangs ~0.8% below the piece; keep it above 96.8%
+    return over > 0 ? ` style="bottom:${((over / pl.height) * 100).toFixed(1)}%"` : '';
+  }
   // ── birds ──
   function perchPoint(v, mirror = false) {
     const pl = placements[v.spot];
@@ -308,7 +322,8 @@ export function mount(el, ctx) {
     let px = mirror ? 1 - perch.x : perch.x, flip = false;
     if (v.spot === 'feeder') {
       const n = (ITEM_BY_ID[v.itemId] && ITEM_BY_ID[v.itemId].perches) || 2;
-      const a = perch.x, b = 1 - perch.x;
+      // a long tray seats a full house end to end, tails over the rim, instead of shoulder to shoulder
+      const a = n >= 3 && TRAY_END[v.itemId] != null ? TRAY_END[v.itemId] : perch.x, b = 1 - a;
       const order = n <= 1 ? [0] : [0, n - 1, ...Array.from({ length: n - 2 }, (_, k) => k + 1)];
       const slot = order[(v.perch || 0) % n] ?? 0;
       px = n <= 1 ? a : a + (b - a) * slot / (n - 1);
@@ -316,10 +331,26 @@ export function mount(el, ctx) {
     } else {
       flip = pl.anchor.x > 0.55 ? hash01(v.id) < 0.8 : hash01(v.id) < 0.2;
       if (mirror) flip = !flip;
+      // on a two-seat piece the first bird faces the other seat
+      const s2 = ITEM_PERCH2[v.itemId];
+      if (s2) flip = (mirror ? 1 - s2.x : s2.x) < px;
     }
     const pt = { x: pl.left + px * pl.width, y: pl.top + perch.y * pl.height, flip, row: pl.row };
-    // two-seat pieces (bench, bath, mat...): the second bird sits beside the first and faces it
-    if (v.spot !== 'feeder' && (v.perch || 0) > 0) {
+    // two-seat pieces (bench, bath, mat...): the second bird sits on the piece's other seat and faces the first
+    const seat2 = ITEM_PERCH2[v.itemId];
+    if (v.spot !== 'feeder' && seat2) {
+      // a small two-seat piece (dust bath, mat): the seats sit far enough apart for two birds side by side
+      const x1 = mirror ? 1 - perch.x : perch.x, x2r = mirror ? 1 - seat2.x : seat2.x;
+      const half = Math.max(Math.abs(x2r - x1) / 2, SEAT_GAP / 2 / pl.width), mid = (x1 + x2r) / 2, dir = x2r >= x1 ? 1 : -1;
+      if ((v.perch || 0) === 0) { pt.x = pl.left + (mid - dir * half) * pl.width; pt.flip = dir < 0; }
+    }
+    if (v.spot !== 'feeder' && (v.perch || 0) > 0 && seat2) {
+      const x1 = mirror ? 1 - perch.x : perch.x, x2r = mirror ? 1 - seat2.x : seat2.x;
+      const half = Math.max(Math.abs(x2r - x1) / 2, SEAT_GAP / 2 / pl.width), dir = x2r >= x1 ? 1 : -1;
+      const x2 = (x1 + x2r) / 2 + dir * half;
+      pt.x = pl.left + x2 * pl.width; pt.y = pl.top + seat2.y * pl.height;
+      pt.flip = x2 > px;
+    } else if (v.spot !== 'feeder' && (v.perch || 0) > 0) {
       const dx = pt.x > 0.5 ? -SEAT2_DX : SEAT2_DX;
       pt.x += mirror ? -dx : dx; pt.y -= 0.006;
       pt.flip = (mirror ? -dx : dx) > 0;
@@ -340,11 +371,25 @@ export function mount(el, ctx) {
     // a perch near the edge of the porch would push the bird out of frame: use the item's other side
     let box = birdBox(v, pt);
     const out = bx => Math.max(0, 0.01 - bx.left) + Math.max(0, bx.left + bx.bw - 0.99);
-    if (v.spot !== 'feeder' && out(box) > 0) {
+    if (v.spot !== 'feeder' && ITEM_PERCH2[v.itemId]) {
+      // a two-seat piece flips as a whole, so its two birds never end up on the same seat
+      const cost = m => [0, 1].reduce((sum, p) => { const w = { ...v, perch: p }; return sum + out(birdBox(w, perchPoint(w, m))); }, 0);
+      if (cost(true) < cost(false)) { pt = perchPoint(v, true); box = birdBox(v, pt); }
+    } else if (v.spot === 'feeder' && out(box) > 0) {
+      // the end seat of a long tray near the post: shuffle along the tray so the bird stays in the picture
+      const dx = Math.max(0, 0.01 - box.left) - Math.max(0, box.left + box.bw - 0.99);
+      pt = { ...pt, x: pt.x + dx }; box = birdBox(v, pt);
+    } else if (v.spot !== 'feeder' && out(box) > 0) {
       const pt2 = perchPoint(v, true), box2 = birdBox(v, pt2);
       if (out(box2) < out(box)) { pt = pt2; box = box2; }
     }
-    const { bw, an } = box;
+    let { bw } = box;
+    const { an } = box;
+    bw *= b.scale || 1;   // a crowded seat: drawn a little smaller, feet still on the perch (see declutter)
+    // a bird on a piece hanging high under the beam must not poke out of the top of the picture (short
+    // screens crop a little sky): a big bird there is drawn a bit smaller, feet still on its perch
+    const vis = visibleTop() + 0.012, head = BIRD_HEAD * bw * W / H;
+    if (pt.y - head < vis) bw *= Math.max(0.5, (pt.y - vis) / head);
     const bh = bw * W / H;
     b.flip = pt.flip;
     b.el.style.left = (pt.x - an.x * bw) * 100 + '%';
@@ -352,7 +397,44 @@ export function mount(el, ctx) {
     b.el.style.width = bw * 100 + '%';
     b.el.style.height = bh * 100 + '%';
     b.el.classList.toggle('flip', pt.flip);
+    // nearer the viewer (lower feet) is drawn in front, so a crowd overlaps the way a real one would
+    b.el.style.zIndex = String(100 + Math.round(Math.max(0, Math.min(1, pt.y)) * 100));
     b.box = { left: pt.x - an.x * bw, top: pt.y - an.y * bh, w: bw, h: bh };
+    // how far it may rise on its way in or out before the top of the picture (in bird heights), and
+    // whether its tags and calls should hang below its head instead of above
+    const room = (b.box.top - vis) / bh;
+    // (the fly-in starts at 70% scale, which already brings its top edge ~0.15 of a height lower)
+    b.el.style.setProperty('--rise', `${-Math.round(Math.min(3.2, Math.max(0, room + 0.12)) * 100)}%`);
+    b.el.style.setProperty('--hop', `${-Math.round(Math.min(0.18, Math.max(0, room)) * 100)}%`);
+    b.el.classList.toggle('high', room < 0.45);
+  }
+  /** A busy porch: birds whose bodies pile onto each other are drawn a little smaller (never moved off
+   *  their perch), so a full feeder or a shared bench reads as a crowd, not a heap. */
+  function declutter(s) {
+    const list = [];
+    for (const [vid, b] of birdEls) {
+      const v = s.visitors.find(x => x.id === vid);
+      if (!v) continue;
+      if (b.scale && b.scale !== 1) { b.scale = 1; positionBird(b, v); }
+      if (b.box && b.el.style.display !== 'none') list.push({ b, v, r: body(b.box) });
+    }
+    function body(bx) { return { l: bx.left + bx.w * 0.24, r: bx.left + bx.w * 0.76, t: bx.top + bx.h * 0.22, b: bx.top + bx.h * 0.92 }; }
+    const area = r => (r.r - r.l) * (r.b - r.t);
+    for (const a of list) {
+      let crowd = 0;
+      for (const o of list) {
+        if (o === a) continue;
+        const ov = Math.max(0, Math.min(a.r.r, o.r.r) - Math.max(a.r.l, o.r.l)) * Math.max(0, Math.min(a.r.b, o.r.b) - Math.max(a.r.t, o.r.t));
+        crowd += ov / Math.min(area(a.r), area(o.r));
+      }
+      a.scale = Math.max(0.7, Math.min(1, 1 - 0.32 * crowd));
+    }
+    for (const a of list) if (a.scale < 0.99) { a.b.scale = a.scale; positionBird(a.b, a.v); }
+  }
+  /** The top of the visible part of the scene, as a fraction of the design box (short screens crop sky). */
+  function visibleTop() {
+    const sr = scene.getBoundingClientRect(), br = boxEl.getBoundingClientRect();
+    return br.height > 0 ? Math.max(0, (sr.top - br.top) / br.height) : 0.04;
   }
   function drawPose(b, v, pose) {
     if (b.pose === pose && b.drawnFlip === b.flip) return;
@@ -391,9 +473,12 @@ export function mount(el, ctx) {
       const to = b.el.getBoundingClientRect();
       if (!to.width) return;
       const dx = fromRect.left + fromRect.width / 2 - (to.left + to.width / 2), dy = fromRect.bottom - to.bottom, sc = fromRect.width / to.width;
+      // the arc's high point stays below the top of the picture
+      const br = boxEl.getBoundingClientRect(), room = b.box ? (b.box.top - visibleTop()) * br.height : 46;
+      const midY = Math.max(dy * 0.45 - 46, Math.min(0, -room));
       mv.animate([
         { transform: `translate(${dx}px, ${dy}px) scale(${sc})` },
-        { transform: `translate(${dx * 0.45}px, ${dy * 0.45 - 46}px) scale(${(sc + 1) / 2})`, offset: 0.5 },
+        { transform: `translate(${dx * 0.45}px, ${midY}px) scale(${(sc + 1) / 2})`, offset: 0.5 },
         { transform: 'translate(0, -8%)', offset: 0.85 },
         { transform: 'none' }], { duration: 950, easing: 'cubic-bezier(.3,.6,.4,1)' });
     });
@@ -464,6 +549,7 @@ export function mount(el, ctx) {
     }
     let gone = false;
     for (const vid of [...birdEls.keys()]) if (!seen.has(vid)) { removeBird(vid); gone = true; }
+    if (gone || seen.size !== lastOccupied) declutter(s);
     if (gone || seen.size !== lastOccupied) markOccupied(s);
     // after the recap: everybody who is here flutters in, one after another
     if (held.length && !holding()) {
@@ -656,6 +742,12 @@ export function mount(el, ctx) {
     for (let i = 0; i < s.porch.spots.length; i++) if (!s.porch.spots[i]) {
       const fl = PORCH_ANCHORS.floor[i], cy = fl.y - (fl.row ? 0.035 : 0.012);
       boxes.push({ l: fl.x - SPOT_HW, t: cy - SPOT_H, r: fl.x + SPOT_HW, b: cy + 0.005 });
+    }
+    // the "empty!" tag under the feeder: the basket and its count badge keep clear of it
+    const tagEl = $('.pb-empty-note'), gr = giftsEl.getBoundingClientRect();
+    if (tagEl && !tagEl.hidden && gr.width) {
+      const r = tagEl.getBoundingClientRect();
+      if (r.width) boxes.push({ l: (r.left - gr.left) / gr.width - 0.03, t: (r.top - gr.top) / gr.height, r: (r.right - gr.left) / gr.width + 0.03, b: (r.bottom - gr.top) / gr.height + 0.05 });
     }
     let best = PILE_SPOTS[0], bd = Infinity;
     PILE_SPOTS.forEach(([x0, y], k) => {
@@ -862,14 +954,15 @@ export function mount(el, ctx) {
     const n = s.visitors.filter(v => !held.includes(v.id)).length, ny = yard.size;
     const firstYard = yard.keys().next().value;
     const giftsBit = gifts ? `${gifts} gift${gifts === 1 ? '' : 's'} on the boards` : '';
+    const giftsShort = gifts ? `${gifts > 99 ? '99+' : gifts} gift${gifts === 1 ? '' : 's'} waiting` : '';   // fits beside a list of birds on one line
     let status;
     if (arranging) status = 'Arranging: tap a spot or a piece';
     else if (n === 0 && fi.empty) status = ny ? `${ny === 1 ? `the ${birdName(firstYard)} is` : `${ny} birds are`} waiting for seed` : 'the feeder needs filling';
     else if (n === 0 && ny === 1) status = `the ${birdName(firstYard)} is eyeing the porch`;
     else if (n === 0 && ny > 1) status = `${ny} birds on the railing, eyeing the porch`;
     else if (n === 0) status = giftsBit ? `${giftsBit}, someone will be by soon` : 'someone will be by soon';
-    else if (n === 1) { const who = cap(aBird(s.visitors.find(v => !held.includes(v.id)).speciesId)); status = ny ? `${who} · ${ny} on the railing` : `${who} is visiting${giftsBit ? ` · ${giftsBit}` : ''}`; }
-    else status = `${n} birds on the porch${ny ? ` · ${ny} more on the railing` : giftsBit ? ` · ${giftsBit}` : ''}`;
+    else if (n === 1) { const who = cap(aBird(s.visitors.find(v => !held.includes(v.id)).speciesId)); status = ny ? `${who} · ${ny} on the railing` : `${who} is visiting${giftsShort ? ` · ${giftsShort}` : ''}`; }
+    else status = ny ? `${n} birds here · ${ny} on the railing` : giftsShort ? `${n} birds here · ${giftsShort}` : `${n} birds on the porch`;
     const stEl = $('.pb-status'); if (stEl.textContent !== status) stEl.textContent = status;
     // guests: trip birds invited home that have not found the porch yet
     const inv = E.inviteInfo(s, t);
@@ -881,7 +974,37 @@ export function mount(el, ctx) {
       gb.innerHTML = `<span class="pb-guests-k">expecting</span>${inv.map(x => `<span class="pb-guest ${x.lured ? 'lured' : ''}">${birdSVG(x.speciesId, { size: 34 })}<i>${x.lured ? '♥' : '?'}</i></span>`).join('')}`;
     }
   }
-  let guestKey = '';
+  let guestKey = '', guestSpot = '';
+  /** The "expecting" tag sits in a corner of the picture that has no bird in it (top left if it can). */
+  function placeGuests() {
+    const gb = $('.pb-guests');
+    if (gb.hidden) return;
+    const sr = scene.getBoundingClientRect(), br = boxEl.getBoundingClientRect();
+    const tw = gb.offsetWidth + 4, th = gb.offsetHeight + 4;
+    if (!sr.height || !br.height || !tw) return;
+    const rects = [];
+    const push = (l, t, w, h) => rects.push({ l: br.left - sr.left + l * br.width, t: br.top - sr.top + t * br.height, w: w * br.width, h: h * br.height });
+    for (const b of birdEls.values()) if (b.box && !b.el.classList.contains('held')) push(b.box.left + b.box.w * 0.1, b.box.top + b.box.h * 0.08, b.box.w * 0.8, b.box.h * 0.84);
+    for (const y of yard.values()) { const r = y.el.getBoundingClientRect(); if (r.width) rects.push({ l: r.left - sr.left, t: r.top - sr.top, w: r.width, h: r.height }); }
+    if (pileEl) { const r = pileEl.getBoundingClientRect(); if (r.width) rects.push({ l: r.left - sr.left, t: r.top - sr.top, w: r.width, h: r.height }); }
+    const midY = br.top - sr.top + 0.375 * br.height;
+    const xs = [6, sr.width - tw - 6], ys = [6, midY, sr.height - th - 6];
+    let best = null, cur = null;
+    ys.forEach((y, j) => xs.forEach((x, i) => {
+      let d = (j * 2 + i) * 0.01;
+      for (const o of rects) d += Math.max(0, Math.min(x + tw, o.l + o.w) - Math.max(x, o.l)) * Math.max(0, Math.min(y + th, o.t + o.h) - Math.max(y, o.t));
+      const c = { d, x, y, right: i === 1, key: `${Math.round(x)},${Math.round(y)}` };
+      if (c.key === guestSpot) cur = c;
+      if (!best || d < best.d - 1) best = c;
+    }));
+    // stay put unless the move clearly helps (bobbing birds must not make the tag hop about)
+    if (cur && cur.d <= best.d + 150) return;
+    const key = best.key;
+    if (key === guestSpot) return;
+    guestSpot = key;
+    gb.style.left = best.right ? 'auto' : '6px'; gb.style.right = best.right ? '6px' : 'auto';
+    gb.style.top = Math.round(best.y) + 'px';
+  }
   function openGuestsSheet() {
     const s = st(), inv = E.inviteInfo(s, now());
     if (!inv.length) return;
@@ -1183,15 +1306,40 @@ export function mount(el, ctx) {
     syncYard(s, t);
     syncGifts(s);
     renderPanel(s, t);
+    placeGuests();
     sceneLife(s, t);
     if (sheet && !sheet.el.isConnected) { sheet = null; sheetTick = null; }
     if (sheetTick) sheetTick();
   }
   // ── little scene events: a rare visitor hushes the porch; neighbours chatter now and then ──
-  let hushFor = null, nextChat = performance.now() + 9000;
+  let hushFor = null, hushTagTimer = 0, nextChat = performance.now() + 9000;
   const hushEl = h(`<div class="pb-hush" hidden><span class="pb-hush-tag"></span></div>`);
   boxEl.appendChild(hushEl);
   const HUSH_LINES = ['Everyone has gone quiet...', 'The whole porch is watching.', 'Shh. Nobody move.', 'Even the regulars stopped chattering.'];
+  /** The hush line goes in the clearest strip of the picture: never over a bird's head. */
+  function placeHushTag(tag) {
+    const br = boxEl.getBoundingClientRect();
+    if (!br.height) return;
+    const th = (tag.offsetHeight + 6) / br.height, tw = (tag.offsetWidth + 8) / br.width, top = visibleTop();
+    const boxes = [...birdEls.values()].map(b => b.box).filter(Boolean);
+    for (const y of yard.values()) { const r = y.el.getBoundingClientRect(); if (r.width) boxes.push({ left: (r.left - br.left) / br.width, top: (r.top - br.top) / br.height, w: r.width / br.width, h: r.height / br.height }); }
+    // placed pieces count too (half as much as a bird): the tag should not sit on a feeder or its bracket
+    const pieces = Object.values(placements).map(pl => ({ left: pl.left, top: pl.top, w: pl.width, h: pl.height, k: 0.5 }));
+    const cover = (me, o) => Math.max(0, Math.min(me.r, o.left + o.w) - Math.max(me.l, o.left)) * Math.max(0, Math.min(me.b, o.top + o.h * 0.92) - Math.max(me.t, o.top + o.h * 0.08));
+    let best = null;
+    if (pileEl) { const r = pileEl.getBoundingClientRect(); if (r.width) boxes.push({ left: (r.left - br.left) / br.width, top: (r.top - br.top) / br.height, w: r.width / br.width, h: r.height / br.height }); }
+    [top + 0.012, 0.25, 0.47, 0.17, 0.33].forEach((y, k) => {
+      for (const x of [0.5, 0.06 + tw / 2, 0.94 - tw / 2]) {
+        const me = { l: x - tw / 2, r: x + tw / 2, t: y, b: y + th };
+        let d = k * 1e-4 + (x === 0.5 ? 0 : 5e-5);
+        for (const o of boxes) d += cover(me, o);
+        for (const o of pieces) d += cover(me, o) * o.k;
+        if (!best || d < best.d) best = { d, y, x };
+      }
+    });
+    tag.style.top = (best.y * 100) + '%';
+    tag.style.left = (best.x * 100) + '%';
+  }
   function sceneLife(s, t) {
     if (reduceMotion()) return;
     // the rarest bird here (rarity 4-5) turns heads: the others face it, a soft light falls on it
@@ -1204,8 +1352,13 @@ export function mount(el, ctx) {
       if (rb && rb.box) {
         const cx = rb.box.left + rb.box.w / 2, cy = rb.box.top + rb.box.h / 2;
         hushEl.style.setProperty('--hx', (cx * 100) + '%'); hushEl.style.setProperty('--hy', (cy * 100) + '%');
-        hushEl.querySelector('.pb-hush-tag').textContent = HUSH_LINES[Math.floor(hash01(rid) * HUSH_LINES.length)];
+        const tag = hushEl.querySelector('.pb-hush-tag');
+        tag.textContent = HUSH_LINES[Math.floor(hash01(rid) * HUSH_LINES.length)];
         hushEl.hidden = false; hushEl.classList.remove('on'); void hushEl.offsetWidth; hushEl.classList.add('on');
+        placeHushTag(tag);
+        // the line is a moment, not a sign: it fades after a few seconds (the soft light stays)
+        tag.classList.remove('gone'); clearTimeout(hushTagTimer);
+        hushTagTimer = setTimeout(() => tag.classList.add('gone'), 6000);
         for (const [vid, b] of birdEls) {
           if (vid === rid || !b.box) continue;
           b.flip = b.box.left + b.box.w / 2 > cx;
@@ -1231,7 +1384,8 @@ export function mount(el, ctx) {
     if (!best) return;
     const glyph = ['♪', '♪♫', '?', '!', '♥', '…'][Math.floor(Math.random() * 6)];
     const ax = best.a.box.left + best.a.box.w / 2, cx2 = best.c.box.left + best.c.box.w / 2;
-    const x = (ax + cx2) / 2, y = Math.min(best.a.box.top, best.c.box.top) + 0.01;
+    const bh = boxEl.getBoundingClientRect().height || 500;
+    const x = (ax + cx2) / 2, y = Math.max(visibleTop() + 40 / bh, Math.min(best.a.box.top, best.c.box.top) + 0.01);
     const bub = h(`<span class="pb-chat" aria-hidden="true" style="left:${x * 100}%;top:${y * 100}%">${glyph}</span>`);
     birdsEl.appendChild(bub);
     for (const b of [best.a, best.c]) { b.el.classList.remove('chirp'); void b.el.offsetWidth; b.el.classList.add('chirp'); }
@@ -1243,15 +1397,24 @@ export function mount(el, ctx) {
   syncYard(st(), now());
   syncGifts(st(), false);
   renderPanel(st(), now());
+  placeGuests();
   const unsub = store.subscribe(update);
+  // a resize changes how much sky is cropped: re-fit the birds perched high up
+  const ro = typeof ResizeObserver === 'function' ? new ResizeObserver(() => {
+    const vs = st().visitors;
+    for (const [vid, b] of birdEls) positionBird(b, vs.find(v => v.id === vid));
+    declutter(st());
+  }) : null;
+  if (ro) ro.observe(scene);
   // pre-open a sheet when asked (e.g. go('porch', {open: 'feeder'}))
   if (ctx.params && ctx.params.open === 'feeder') openFeederSheet();
 
   return () => {
     mounted = false;
     unsub(); offEvent();
+    if (ro) ro.disconnect();
     document.removeEventListener('keydown', onKey);
-    clearTimeout(skyTimer);
+    clearTimeout(skyTimer); clearTimeout(hushTagTimer);
     if (porchHooks.collectAll === collectAll) porchHooks.collectAll = null;
     if (sheet) { try { sheet.close(); } catch {} }
   };

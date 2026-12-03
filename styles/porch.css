@@ -24,16 +24,25 @@
   background: #cfe0e6;
   box-shadow: 0 -2px 0 rgba(59,47,42,.12), 0 3px 0 rgba(59,47,42,.18);
 }
-/* The design box (390x560, same frame as backdropSVG) fits the scene's height, cropping at most ~8% of
+/* The design box (390x560, same frame as backdropSVG) fits the scene's height, cropping at most ~4% of
    the sky/beam on short screens; any spare width becomes paper margin, like a print pasted in. */
 .porch-scene { background: var(--paper-dark, #e6d6b4) var(--grain); }
 .pb-box {
   position: absolute; left: 50%; bottom: 0; transform: translateX(-50%);
-  width: min(100cqw, calc(100cqh * 390 / 515)); aspect-ratio: 390 / 560; pointer-events: none;
+  width: min(100cqw, calc(100cqh * 390 / 538)); aspect-ratio: 390 / 560; pointer-events: none;
   box-shadow: 0 0 0 3px #fffaf0, 0 2px 10px rgba(59,47,42,.3);
+  overflow: hidden;   /* the print's edges: birds flying in or out never cross the paper margin beside it */
 }
 .pb-box > div { position: absolute; inset: 0; }
-.pb-backdrop svg { width: 100%; height: 100%; display: block; }
+/* back to front: the view, birds crossing the sky, railing + boards, birds on the railing, the porch frame
+   (posts, beam, eave). Each is its own stacking layer; items (z 10-50), spots and porch birds go above. */
+.pb-box > .pb-sky { z-index: 1; }
+.pb-box > .pb-porch { z-index: 2; }
+.pb-box > .pb-yard { z-index: 3; }
+.pb-box > .pb-frame { z-index: 4; }
+/* the gift pile sits at the very front of the boards: over furniture, under the birds and spot markers */
+.pb-box > .pb-gifts { z-index: 55; }
+.pb-backdrop svg, .pb-porch svg, .pb-frame svg { width: 100%; height: 100%; display: block; }
 .porch .pb-arrange {
   flex: 0 0 auto; min-height: 44px; min-width: 88px; white-space: nowrap; margin-bottom: 2px;
   transform: rotate(2deg); box-shadow: 0 3px 0 rgba(59,47,42,.3), var(--shadow-paper);
@@ -103,10 +112,10 @@
 .pb-bird.leave-r .pb-bird-move { animation: pb-out-r 1s cubic-bezier(.5,0,.8,.6) forwards; }
 .pb-bird.leave-l .pb-bird-move { animation: pb-out-l 1s cubic-bezier(.5,0,.8,.6) forwards; }
 .pb-bird.startled .pb-bird-bob { animation: pb-flutter .2s ease-in-out infinite; }
-@keyframes pb-in-l { 0% { transform: translate(-260%, -320%) scale(.7); opacity: 0; } 15% { opacity: 1; } 78% { transform: translate(0, -18%); } 90% { transform: translate(0, 3%) scaleY(.92); } 100% { transform: none; } }
-@keyframes pb-in-r { 0% { transform: translate(260%, -320%) scale(.7); opacity: 0; } 15% { opacity: 1; } 78% { transform: translate(0, -18%); } 90% { transform: translate(0, 3%) scaleY(.92); } 100% { transform: none; } }
-@keyframes pb-out-r { 0% { transform: none; } 15% { transform: translate(0, 4%) scaleY(.9); } 100% { transform: translate(320%, -360%) scale(.6); opacity: 0; } }
-@keyframes pb-out-l { 0% { transform: none; } 15% { transform: translate(0, 4%) scaleY(.9); } 100% { transform: translate(-320%, -360%) scale(.6); opacity: 0; } }
+@keyframes pb-in-l { 0% { transform: translate(-260%, var(--rise, -320%)) scale(.7); opacity: 0; } 15% { opacity: 1; } 78% { transform: translate(0, var(--hop, -18%)); } 90% { transform: translate(0, 3%) scaleY(.92); } 100% { transform: none; } }
+@keyframes pb-in-r { 0% { transform: translate(260%, var(--rise, -320%)) scale(.7); opacity: 0; } 15% { opacity: 1; } 78% { transform: translate(0, var(--hop, -18%)); } 90% { transform: translate(0, 3%) scaleY(.92); } 100% { transform: none; } }
+@keyframes pb-out-r { 0% { transform: none; } 15% { transform: translate(0, 4%) scaleY(.9); } 100% { transform: translate(320%, var(--rise, -360%)) scale(.6); opacity: 0; } }
+@keyframes pb-out-l { 0% { transform: none; } 15% { transform: translate(0, 4%) scaleY(.9); } 100% { transform: translate(-320%, var(--rise, -360%)) scale(.6); opacity: 0; } }
 
 .pb-new {
   position: absolute; left: 50%; top: -6px; transform: translateX(-50%) rotate(-6deg);
@@ -145,7 +154,7 @@
 /* ---------- scene notes ---------- */
 /* empty feeder: a little paper tag tied under the tray, like a price tag on string */
 .pb-empty-note {
-  position: absolute; z-index: 140; display: flex; flex-direction: column; align-items: center;
+  position: absolute; z-index: 260; display: flex; flex-direction: column; align-items: center;
   transform: translate(-50%, 0) rotate(4deg); transform-origin: 50% -14px; pointer-events: none;
   background: var(--cream) var(--grain); padding: 3px 9px 3px; border-radius: 3px 3px 3px 12px; box-shadow: var(--shadow-lift);
   font-family: var(--font-hand); line-height: 1; white-space: nowrap;
@@ -169,6 +178,9 @@
   animation: pb-callin 1.7s ease-out forwards;
 }
 .pb-call.flip { left: auto; right: 62%; border-radius: 10px 10px 2px 10px; }
+/* a bird perched right under the top of the picture: its call and "new!" tag go beside / below its head */
+.pb-bird.high .pb-call { bottom: auto; top: 30%; }
+.pb-bird.high .pb-new { top: auto; bottom: 2%; }
 @keyframes pb-callin { 0% { opacity: 0; transform: translateY(6px) scale(.6); } 15% { opacity: 1; transform: none; } 80% { opacity: 1; } 100% { opacity: 0; transform: translateY(-6px); } }
 .pb-bird.held { visibility: hidden; pointer-events: none; }
 
@@ -421,13 +433,17 @@
 .nt-note.in-sheet.in { animation: none; }
 
 /* a rare visitor hushes the porch: soft light on it, a pencilled line at the top of the scene */
-.pb-hush { position: absolute; inset: 0; pointer-events: none; z-index: 1; }
+/* over the placed pieces and the gift basket (so its line is never cut by one), under the birds and spot markers */
+.pb-hush { position: absolute; inset: 0; pointer-events: none; z-index: 60; }
 .pb-hush.on { animation: pb-hush-in 1.6s ease-out both; background: radial-gradient(circle at var(--hx, 50%) var(--hy, 50%), rgba(255, 236, 170, .38) 0, rgba(255, 236, 170, .12) 16%, rgba(40, 30, 20, .14) 46%, rgba(40, 30, 20, .2) 100%); }
-.pb-hush-tag { position: absolute; left: 50%; top: 25%; transform: translateX(-50%) rotate(-1.5deg); white-space: nowrap;
-  background: var(--cream); color: var(--ink); font-family: var(--font-hand); font-size: 17px; font-weight: 700; padding: 2px 10px; border-radius: 3px; box-shadow: var(--shadow-paper); }
+.pb-hush-tag { position: absolute; left: 50%; top: 25%; transform: translateX(-50%) rotate(-1.5deg); width: max-content; max-width: 84%; text-align: center; line-height: 1.1;
+  background: var(--cream); color: var(--ink); font-family: var(--font-hand); font-size: min(17px, 4.6cqw); font-weight: 700; padding: 2px 10px; border-radius: 3px; box-shadow: var(--shadow-paper); }
 @keyframes pb-hush-in { from { opacity: 0; } to { opacity: 1; } }
+.pb-hush-tag { transition: opacity .8s ease; }
+.pb-hush-tag.gone, .arranging .pb-hush-tag { opacity: 0; }
+.arranging .pb-hush { display: none; }
 /* neighbours trading a note */
-.pb-chat { position: absolute; transform: translate(-50%, -100%); z-index: 60; pointer-events: none; font-family: var(--font-hand); font-weight: 700; font-size: 18px; color: var(--ink);
+.pb-chat { position: absolute; transform: translate(-50%, -100%); z-index: 98; pointer-events: none; font-family: var(--font-hand); font-weight: 700; font-size: 18px; color: var(--ink);
   background: var(--cream); padding: 1px 7px; border-radius: 10px; box-shadow: var(--shadow-paper); animation: pb-chat 2.4s ease-out forwards; }
 @keyframes pb-chat { 0% { opacity: 0; transform: translate(-50%, -80%) scale(.6); } 15% { opacity: 1; transform: translate(-50%, -110%) scale(1); } 80% { opacity: 1; } 100% { opacity: 0; transform: translate(-50%, -150%); } }
 .pb-bird.chirp .pb-bird-art { animation: pb-chirp .5s ease-in-out 2; }
@@ -450,3 +466,6 @@
 .pb-guest-row { text-align: left; }
 .pb-guest-art { flex: 0 0 56px; width: 56px; height: 56px; display: grid; place-items: center; }
 .pb-guest-art svg { width: 52px; height: 52px; }
+/* a porch note pinned over the top of the scene: the "expecting" tag steps aside while it shows */
+.pb-guests { transition: opacity .25s; }
+.app:has(> .nt-note:not([hidden]):not(.over-sheet)) .pb-guests { opacity: 0; pointer-events: none; }

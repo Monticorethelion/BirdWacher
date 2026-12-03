@@ -1060,6 +1060,12 @@ export function mount(el, ctx) {
       body.innerHTML = tab === 'channel' ? channelHTML(s, now) : grantsHTML(s, now);
       if (typed != null) { const i = body.querySelector('#st-name'); if (i) i.value = typed; }
       el.scrollTop = y;
+      // the chosen stage chip may sit past the edge of its scrolling row: bring it into view
+      const row = body.querySelector('.st-stages'), on = row && row.querySelector('.st-stage.on');
+      if (on) {
+        const rr = row.getBoundingClientRect(), orr = on.getBoundingClientRect();
+        if (orr.right > rr.right || orr.left < rr.left) row.scrollLeft += orr.left - rr.left - (rr.width - orr.width) / 2;
+      }
       chat.id = null;
     }
     tick(s, now);
