@@ -81,7 +81,7 @@ function confirmPage(rid) {
       <div class="ob-first-birds">
         ${birds.map(b => `<figure>${sticker(b.id, 64, 'perch')}<figcaption>${esc(b.name)}</figcaption></figure>`).join('')}
       </div>
-      ${rare ? `<p class="ob-rare"><span class="ob-rare-sil" aria-hidden="true">${birdSVG(rare.id, { size: 56, pose: 'perch' })}<i>?</i></span><span>8 local birds in all. The rarest, a <b>${esc(rare.name)}</b>, takes patience.</span></p>` : ''}
+      ${rare ? `<p class="ob-rare"><span class="ob-rare-sil" aria-hidden="true">${birdSVG(rare.id, { size: 56, pose: 'perch' })}<i>?</i></span><span>${(BIRDS_BY_REGION[rid] || []).length} local birds in all. The rarest, a <b>${esc(rare.name)}</b>, takes patience.</span></p>` : ''}
       <p class="ob-job">The feeder is already full. <b>Your first job:</b> tap whoever lands to snap their photo.</p>
     </div>
     <div class="ob-foot two">

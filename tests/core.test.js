@@ -44,6 +44,18 @@ test('items: every fixed id exists once with the right category and a sane defin
   assert.ok(ITEM_BY_ID.tray_feeder.accepts.includes('mixed_seed'));
 });
 
+test('roster: 8 birds per region (Eastern Backyard has a ninth, the Carolina wren), 49 in all, with the rarity spread', () => {
+  assert.equal(BIRDS.length, 49);
+  assert.equal(new Set(BIRDS.map(b => b.id)).size, BIRDS.length);
+  for (const r of REGIONS) {
+    const rar = BIRDS.filter(b => b.region === r.id).map(b => b.rarity).sort();
+    // every region: three 1s, two 2s, one 3, one 4, one 5; Eastern Backyard has one extra friendly regular (rarity 2)
+    assert.deepEqual(rar, r.id === 'eastern_backyard' ? [1, 1, 1, 2, 2, 2, 3, 4, 5] : [1, 1, 1, 2, 2, 3, 4, 5], r.id);
+  }
+  assert.equal(BIRD_BY_ID.carolina_wren.region, 'eastern_backyard');
+  assert.equal(BIRD_BY_ID.carolina_wren.rarity, 2);
+});
+
 test('birds: every diet and like refers to a real item, and every region has free-seed eaters', () => {
   for (const b of BIRDS) {
     for (const d of b.diet) assert.equal(ITEM_BY_ID[d]?.category, 'seed', `${b.id} diet ${d}`);
@@ -64,7 +76,7 @@ test('createInitialState: no home yet, starter kit, nothing happens until a home
   assert.deepEqual(E.tripOptions(s), []);
 });
 
-test('chooseHome: sets the region, the 8 home birds, the starter feeder with seed; rejects bad input', () => {
+test('chooseHome: sets the region, its home birds (8, or 9 in Eastern Backyard), the starter feeder with seed; rejects bad input', () => {
   for (const r of REGIONS) {
     const s = E.createInitialState(T0, 3);
     assert.equal(E.actions.chooseHome(s, { regionId: 'atlantis' }, T0).error, 'unknown_region');
@@ -73,7 +85,7 @@ test('chooseHome: sets the region, the 8 home birds, the starter feeder with see
     assert.equal(res.ok, true);
     assert.equal(res.events[0].type, 'homeChosen');
     assert.equal(s.homeRegion, r.id);
-    assert.equal(s.homeList.length, 8);
+    assert.equal(s.homeList.length, r.id === 'eastern_backyard' ? 9 : 8);
     assert.ok(s.homeList.every(id => BIRD_BY_ID[id].region === r.id));
     assert.equal(s.porch.feeder.itemId, 'tray_feeder');
     assert.equal(s.porch.feeder.seedId, 'mixed_seed');

@@ -9,9 +9,9 @@
 // The simulation is event-driven: every random draw happens at a scheduled event time that is stored
 // on the state, so advancing in one big jump or in a thousand small steps gives the same result.
 import { BIRDS, BIRD_BY_ID, REGIONS } from './data/birds.js';
-import { ITEMS, ITEM_BY_ID } from './data/items.js';
+import { ITEMS, ITEM_BY_ID, SEED_SIZES, SIZE_BY_ID, PANTRY_LEVELS, STREAM_TREATS, TREAT_BY_ID, STREAM_TREAT_MAX, STREAM_STAGES, STAGE_BY_ID } from './data/items.js';
 
-export const VERSION = 4;
+export const VERSION = 7;
 const MIN = 60 * 1000, HOUR = 60 * MIN, DAY = 24 * HOUR;
 
 // ───────────────────────────── tuning ─────────────────────────────
@@ -69,7 +69,35 @@ export const TUNING = {
   discoveryCoins: 12, autoPhotoMax: 3,
   // channel
   hype: [0.6, 1.2, 2.5, 6, 14], photoSubs: 0.5,
-  incomePerRootSub: 0.3, channelCapHours: 12,
+  // the feeder livestream: a stage of seed piles in front of the camera, live for as long as the seed lasts.
+  // Guests come in parties (small flocks of the common birds), stay a few minutes, hop between neighbouring
+  // dishes and nibble the pile they sit on, so a good layout reads as a busy feeder, not a still life.
+  stream: {
+    rate: [2, 1.6, 0.6, 0.6, 0.6],    // a species' own party arrivals/h = rate[rarity] x visitsPerHour[rarity] x sqrt(food weight on the stage)
+    favWeight: 1, sideWeight: 0.65, treatWeight: 1.4,   // food weight of one spot: its favourite food / another food it eats / a treat
+    treatPull: 2.2,                      // a guest picks a treat dish this much more readily than a plain one (the best thing on the table goes first)
+    cluster: 0.2,                        // x(1 + cluster) per neighbouring spot with the same food (a patch birds settle into)
+    baseAppeal: 0.7, varietyAppeal: 0.1, mixAppeal: 0.04, mixAppealMax: 0.4, treatAppeal: 0.12, centreAppeal: 0.25,
+    rareVariety: 0.08, rareTreat: 0.1, rareCentre: 0.4,   // rare guests (rarity 3+): x(1 + ...) for variety, treats and a centrepiece
+    nibble: { s: 4.5, m: 7, l: 9 },        // units a guest eats an hour from the pile it sits on (x the food's show.bite)
+    drainPerHour: 1.5,                   // every spot also spoils slowly (wind, damp, a cheeky squirrel)
+    stayMs: [3 * MIN, 8.5 * MIN], shyStay: 0.5,   // how long a guest stays (shy birds less)
+    coolMult: 0.5,                       // after a party lands, that species keeps away for revisitMs x coolMult (rare ones also while on stage)
+    hopMs: [35000, 95000], hopChance: 0.6,   // a guest looks around every so often and may hop to a free neighbouring dish it likes
+    firstGuestMs: [15000, 45000],        // the first guest after going live
+    quietMs: 2 * HOUR, bareQuiet: 0.15,  // nobody on the stage for quietMs x max(bareQuiet, share of dishes left ^ 2): the viewers drift off and the stream ends
+    maxMs: 20 * HOUR, maxScoops: 3,
+    tip: 0.075, tipRootDiv: 200,           // coins per guest: tip x rarityCoin x show.tips x (1 + sqrt(subs)/tipRootDiv)
+    adPerRootSub: 0.03,                  // ad money per hour while live: x sqrt(subs) x appeal x stage.viewers
+    subs: 0.2,                           // subscribers per guest: hype[rarity] x gear x show.hype x appeal x subs
+    viewersBase: 3, viewersPerRootSub: 1.6, viewersPerBird: 0.06,
+    squabble: 0.04, squabbleMixed: 1.6,  // chance of a squabble clip when a guest lands next to another bird (x show.clip)
+    clipCoins: 2.5, clipRootDiv: 80, clipFeather: [8, 18, 0.5],   // best clip: clipCoins x score x (1 + sqrt(subs)/clipRootDiv) coins; a golden feather with chance (score - 8) / 18, at most 50%
+    treatBack: 0.6,                      // a treat with at least this share left goes back on the shelf when the stream ends
+    // the snack fund: viewers chip in show.pay coins for every unit a guest eats on camera (spoiled food pays nothing)
+    scrapsShare: 0.25, scrapsMs: 45 * MIN,   // once only a quarter of the dishes (at least 1) still hold food anyone eats, the stream wraps up scrapsMs later
+    logMax: 40,                          // recent stage happenings kept for the live chat (live.log)
+  },
   milestones: [
     { subs: 10, coins: 20 }, { subs: 25, coins: 30, trinkets: 5 }, { subs: 50, coins: 50 },
     { subs: 100, coins: 80, feathers: 1 }, { subs: 250, coins: 150, trinkets: 10 },
@@ -167,7 +195,9 @@ export function createInitialState(now = 0, seed) {
     nextArrivalAt: null,
     gifts: [],
     journal: {},
-    channel: { started: false, name: '', startedAt: null, subscribers: 0, unclaimed: 0, bank: 0, bankAt: now, milestone: 0, footageMs: 0, earned: 0 },
+    pantryLevel: 0,                  // index into PANTRY_LEVELS: how much paid seed the pantry holds
+    treats: {},                      // stream treats on the shelf: {treatId: count}
+    channel: blankChannel(now),
     grants: { offers: [], active: [], nextOfferAt: null, completed: 0 },
     trip: null,
     tripLog: [],
@@ -275,11 +305,18 @@ export function migrate(saved) {
     s.journal[id] = ne;
   }
 
-  s.channel = { ...base.channel, ...(saved.channel && typeof saved.channel === 'object' ? saved.channel : {}) };
-  for (const k of ['subscribers', 'unclaimed', 'bank', 'footageMs', 'earned', 'milestone']) s.channel[k] = Math.max(0, num(s.channel[k]));
-  s.channel.bankAt = Math.floor(num(s.channel.bankAt, s.lastTick));
-  s.channel.started = !!s.channel.started;
-  s.channel.name = typeof s.channel.name === 'string' ? s.channel.name : '';
+  s.channel = migrateChannel(saved, s, num);
+  s.pantryLevel = Math.floor(num(saved.pantryLevel, -1));
+  if (s.pantryLevel < 0) {                         // saves from before the pantry had shelves: room for what they already keep
+    const stock = Object.values(s.pantry).reduce((a, b) => a + b, 0);
+    s.pantryLevel = stock > PANTRY_LEVELS[0].capacity ? 1 : 0;
+  }
+  s.pantryLevel = Math.min(PANTRY_LEVELS.length - 1, s.pantryLevel);
+  s.treats = {};
+  if (saved.treats && typeof saved.treats === 'object') for (const id of Object.keys(saved.treats)) {
+    const n = Math.min(STREAM_TREAT_MAX, Math.floor(num(saved.treats[id])));
+    if (TREAT_BY_ID[id] && n > 0) s.treats[id] = n;
+  }
 
   const sg = saved.grants && typeof saved.grants === 'object' ? saved.grants : {};
   const okGrant = g => g && typeof g === 'object' && typeof g.id === 'string' && GRANT_TYPES.includes(g.type) && g.params && typeof g.params === 'object' && num(g.goal) > 0 && g.reward && typeof g.reward === 'object' && (g.type !== 'log_visits' || BIRD_BY_ID[g.params.speciesId]);
@@ -305,6 +342,78 @@ export function migrate(saved) {
   return s;
 }
 
+function blankChannel(now) {
+  return { started: false, name: '', startedAt: null, subscribers: 0, unclaimed: 0, bank: 0, bankAt: now, milestone: 0, footageMs: 0, earned: 0,
+    stage: 'tray', stages: { tray: 1 }, layout: new Array(STAGE_BY_ID.tray.cols * STAGE_BY_ID.tray.rows).fill(null),
+    live: null, recap: null, streams: 0, guestbook: {} };
+}
+/** The channel part of migrate(): old passive-income channels keep their name, fans and jar; stream state is repaired. */
+function migrateChannel(saved, s, num) {
+  const sc = saved.channel && typeof saved.channel === 'object' ? saved.channel : {};
+  const ch = blankChannel(s.lastTick);
+  ch.started = !!sc.started;
+  ch.name = typeof sc.name === 'string' ? sc.name : '';
+  ch.startedAt = typeof sc.startedAt === 'number' && isFinite(sc.startedAt) ? sc.startedAt : null;
+  for (const k of ['subscribers', 'footageMs', 'earned']) ch[k] = Math.max(0, num(sc[k]));
+  ch.milestone = Math.min(T.milestones.length, Math.max(0, Math.floor(num(sc.milestone))));
+  ch.streams = Math.max(0, Math.floor(num(sc.streams)));
+  ch.bankAt = Math.floor(num(sc.bankAt, s.lastTick));
+  if (num(saved.version, 1) < 5) {
+    // the old channel paid ad money into a jar (capped at 12 h of 0.3 x sqrt(fans) an hour): keep what was waiting in it
+    const rate = 0.3 * Math.sqrt(ch.subscribers);
+    let jar = Math.max(0, num(sc.unclaimed));
+    if (typeof sc.bank === 'number' && isFinite(sc.bank)) jar = Math.max(jar, Math.min(Math.max(sc.bank, Math.max(10, rate * 12)), sc.bank + rate * Math.max(0, s.lastTick - ch.bankAt) / HOUR));
+    ch.bank = ch.started ? jar : 0;
+    // loyal channels: every stage their audience already qualifies for is theirs
+    if (ch.started) for (const st of STREAM_STAGES) if (ch.subscribers >= st.subs) { ch.stages[st.id] = 1; ch.stage = st.id; }
+  } else {
+    ch.bank = ch.started ? Math.max(0, num(sc.bank)) : 0;
+    if (sc.stages && typeof sc.stages === 'object') for (const id of Object.keys(sc.stages)) if (STAGE_BY_ID[id] && sc.stages[id]) ch.stages[id] = 1;
+    if (STAGE_BY_ID[sc.stage] && ch.stages[sc.stage]) ch.stage = sc.stage;
+  }
+  const stage = STAGE_BY_ID[ch.stage], n = stage.cols * stage.rows;
+  ch.layout = new Array(n).fill(null);
+  if (Array.isArray(sc.layout)) for (let i = 0; i < n; i++) ch.layout[i] = cleanCell(sc.layout[i]);
+  if (sc.guestbook && typeof sc.guestbook === 'object') for (const id of Object.keys(sc.guestbook)) if (BIRD_BY_ID[id] && num(sc.guestbook[id]) > 0) ch.guestbook[id] = Math.floor(sc.guestbook[id]);
+  const sl = sc.live;
+  if (ch.started && sl && typeof sl === 'object' && STAGE_BY_ID[sl.stage] && Array.isArray(sl.spots)) {
+    const st = STAGE_BY_ID[sl.stage], m = st.cols * st.rows;
+    const spots = [];
+    for (let i = 0; i < m; i++) {
+      const x = sl.spots[i], cell = x && typeof x === 'object' ? cleanCell(x.cell) : null;
+      spots.push(cell ? { cell, units: Math.max(0, num(x.units)), left: Math.max(0, num(x.left)) } : null);
+    }
+    const obj = (o, f) => { const out = {}; if (o && typeof o === 'object') for (const k of Object.keys(o)) if (BIRD_BY_ID[k] && num(o[k]) > 0) out[k] = f(o[k]); return out; };
+    if (spots.some(Boolean)) ch.live = {
+      id: String(sl.id ?? 'stream'), stage: sl.stage, startedAt: Math.floor(num(sl.startedAt, s.lastTick)), lastAt: Math.floor(num(sl.lastAt, s.lastTick)),
+      nextAt: typeof sl.nextAt === 'number' && isFinite(sl.nextAt) ? Math.floor(sl.nextAt) : null, spots,
+      birds: (Array.isArray(sl.birds) ? sl.birds : []).filter(b => b && BIRD_BY_ID[b.speciesId] && Number.isInteger(b.spot) && b.spot >= 0 && b.spot < m && typeof b.until === 'number')
+        .map((b, k) => ({ id: Math.floor(num(b.id, k + 1)), speciesId: b.speciesId, spot: b.spot, at: Math.floor(num(b.at, s.lastTick)), landedAt: Math.floor(num(b.landedAt, num(b.at, s.lastTick))),
+          until: Math.floor(b.until), hopAt: typeof b.hopAt === 'number' && isFinite(b.hopAt) && b.hopAt < b.until ? Math.floor(b.hopAt) : null, poseSeed: num(b.poseSeed) >>> 0 })),
+      cool: obj(sl.cool, v => Math.floor(v)), guests: obj(sl.guests, v => Math.floor(v)),
+      guestCount: Math.max(0, Math.floor(num(sl.guestCount))), missed: Math.max(0, Math.floor(num(sl.missed))),
+      peak: Math.max(0, Math.floor(num(sl.peak))), subs: Math.max(0, num(sl.subs)), coins: Math.max(0, num(sl.coins)),
+      clips: (Array.isArray(sl.clips) ? sl.clips : []).filter(c => c && typeof c === 'object' && typeof c.kind === 'string' && BIRD_BY_ID[c.speciesId] && typeof c.score === 'number').slice(0, 5).map(c => ({ ...c })),
+      appeal: Math.max(0.1, num(sl.appeal, 1)), units: Math.max(0, num(sl.units)), crowd: !!sl.crowd, flockClips: num(sl.flockClips) ? 1 : 0,
+      seq: Math.max(Math.floor(num(sl.seq)), Array.isArray(sl.birds) ? sl.birds.length : 0), cost: Math.max(0, num(sl.cost)),
+      quietFrom: typeof sl.quietFrom === 'number' && isFinite(sl.quietFrom) ? Math.floor(sl.quietFrom) : null,
+      fed: Math.max(0, num(sl.fed)), snack: Math.max(0, num(sl.snack)), ads: Math.max(0, num(sl.ads)),
+      scrapsAt: typeof sl.scrapsAt === 'number' && isFinite(sl.scrapsAt) ? Math.floor(sl.scrapsAt) : null,
+      log: (Array.isArray(sl.log) ? sl.log : []).filter(e => e && typeof e === 'object' && typeof e.t === 'number' && typeof e.k === 'string' && BIRD_BY_ID[e.sp]).slice(-T.stream.logMax).map(e => ({ ...e })),
+    };
+    if (ch.live && !ch.live.birds.length && ch.live.quietFrom === null) ch.live.quietFrom = ch.live.lastAt;
+    // v6 -> v7: a stream already down to its scraps starts wrapping up now (the snack fund starts from here)
+    if (ch.live && ch.live.scrapsAt === null) {
+      const L = ch.live, st = STAGE_BY_ID[L.stage];
+      if (L.spots.some(x => x && x.left <= 0) && eatenDishes(s, st, liveCells(L), L.lastAt) <= scrapsAt(L.spots.filter(Boolean).length)) L.scrapsAt = Math.max(L.lastAt, s.lastTick) + T.stream.scrapsMs;
+    }
+  }
+  const sr = sc.recap;
+  ch.recap = ch.started && sr && typeof sr === 'object' && !Array.isArray(sr) && STAGE_BY_ID[sr.stage] ? JSON.parse(JSON.stringify(sr)) : null;
+  if (ch.recap) ch.recap.seen = !!ch.recap.seen;
+  ch.unclaimed = ch.bank;
+  return ch;
+}
 function blankEntry() {
   return { seenHome: false, seenAway: false, visits: 0, firstSeenAt: null, firstSeenAwayAt: null, lastSeenAt: null, keepsakeAt: null, photos: [], photoCount: 0, bestQuality: 0 };
 }
@@ -483,35 +592,407 @@ function scheduleArrival(state, t) {
 }
 
 // ───────────────────────────── channel internals ─────────────────────────────
+// The channel earns while a stream is LIVE: viewers tip for every guest on the stage and ad money ticks along
+// while the seed lasts. Everything lands in the jar (channel.bank) when the stream ends; claimChannel empties it.
 function streamMult(state) {
   let m = 1;
   for (const it of ITEMS) if (it.category === 'camera' && it.stream && state.owned[it.id]) m += it.stream;
   return m;
 }
-/** Coins per hour the feeder-cam channel currently pays. */
+/** Ad money per hour right now: only while a stream is live (0 otherwise). */
 export function channelIncomeRate(state) {
-  const c = state.channel;
-  if (!c.started) return 0;
-  return T.incomePerRootSub * Math.sqrt(Math.max(0, c.subscribers));
+  const L = state.channel.live;
+  if (!state.channel.started || !L) return 0;
+  return T.stream.adPerRootSub * Math.sqrt(Math.max(0, state.channel.subscribers)) * L.appeal * (STAGE_BY_ID[L.stage]?.viewers || 1);
 }
-function channelCap(state) { return Math.max(10, channelIncomeRate(state) * T.channelCapHours); }
-function channelUnclaimed(state, t) {
-  const c = state.channel;
-  if (!c.started) return 0;
-  return Math.min(Math.max(c.bank, channelCap(state)), c.bank + channelIncomeRate(state) * Math.max(0, t - c.bankAt) / HOUR);
-}
-function rebaseChannel(state, t) { const c = state.channel; c.bank = channelUnclaimed(state, t); c.bankAt = t; }
+function channelUnclaimed(state) { return state.channel.started ? state.channel.bank : 0; }
 function addSubs(state, n, t, events) {
   const c = state.channel;
   if (!c.started || n <= 0) return;
-  rebaseChannel(state, t);
+  if (c.live) streamSettle(state, t);            // ad money so far is paid at the old audience size
   c.subscribers += n;
+  if (c.live) c.live.subs += n;
   while (c.milestone < T.milestones.length && c.subscribers >= T.milestones[c.milestone].subs) {
     const m = T.milestones[c.milestone++];
     const reward = { coins: m.coins || 0, trinkets: m.trinkets || 0, feathers: m.feathers || 0 };
     gain(state, reward);
     events.push({ type: 'milestone', at: t, subscribers: m.subs, reward });
   }
+}
+
+// ───────────────────────────── the feeder livestream (stage, guests, clips) ─────────────────────────────
+const cellKey = c => (c ? (c.treatId ? 't:' + c.treatId : c.seedId) : null);
+const cellEats = c => (c ? (c.treatId ? TREAT_BY_ID[c.treatId].eats : [c.seedId]) : []);
+const cellShow = c => (c.treatId ? TREAT_BY_ID[c.treatId].show : ITEM_BY_ID[c.seedId].show);
+/** Units a layout cell puts on the stage. */
+function cellUnits(stage, c) { return !c ? 0 : c.treatId ? TREAT_BY_ID[c.treatId].units : stage.scoop * c.scoops; }
+function neighbours(stage, i) {
+  const r = Math.floor(i / stage.cols), col = i % stage.cols, out = [];
+  if (col > 0) out.push(i - 1);
+  if (col < stage.cols - 1) out.push(i + 1);
+  if (r > 0) out.push(i - stage.cols);
+  if (r < stage.rows - 1) out.push(i + stage.cols);
+  return out;
+}
+/** A clean layout cell, or null for anything that is not one. */
+function cleanCell(c) {
+  if (!c || typeof c !== 'object') return null;
+  if (typeof c.treatId === 'string' && TREAT_BY_ID[c.treatId]) return { treatId: c.treatId };
+  if (typeof c.seedId === 'string' && ITEM_BY_ID[c.seedId]?.category === 'seed') {
+    const scoops = Math.floor(Number(c.scoops) || 1);
+    return { seedId: c.seedId, scoops: Math.max(1, Math.min(T.stream.maxScoops, scoops)) };
+  }
+  return null;
+}
+/**
+ * Everything the stage arrangement decides: per species its own arrivals/h (food weight under a square root,
+ * favourite food, clustering, treats), plus the viewer appeal and the rare-bird boost.
+ * cells: one entry per stage spot, null or a layout cell (live spots that are eaten up are passed as null).
+ */
+function stagePool(state, stage, cells, t) {
+  const S = T.stream, n = stage.cols * stage.rows;
+  const keys = [], same = [];
+  for (let i = 0; i < n; i++) keys.push(cellKey(cells[i] || null));
+  let mixPairs = 0, sameEdges = 0;
+  for (let i = 0; i < n; i++) {
+    let k = 0;
+    for (const j of neighbours(stage, i)) {
+      if (!keys[i] || !keys[j]) continue;
+      if (keys[j] === keys[i]) k++;
+      else if (j > i) mixPairs++;
+      if (keys[j] === keys[i] && j > i) sameEdges++;
+    }
+    same.push(k);
+  }
+  const used = cells.slice(0, n).filter(Boolean);
+  const distinct = new Set(used.map(cellKey)).size;
+  const treats = used.filter(c => c.treatId).length;
+  const centrepiece = stage.centre.some(i => cells[i] && cells[i].treatId);
+  const appeal = S.baseAppeal + S.varietyAppeal * Math.min(distinct, 6) + Math.min(S.mixAppealMax, S.mixAppeal * mixPairs)
+    + S.treatAppeal * Math.min(treats, 3) + (centrepiece ? S.centreAppeal : 0);
+  const rareBoost = 1 + S.rareVariety * Math.max(0, distinct - 1) + S.rareTreat * Math.min(treats, 3) + (centrepiece ? S.rareCentre : 0);
+  const fame = porchFame(state, t);
+  const rows = [];
+  let total = 0;
+  if (used.length) for (const id of state.homeList) {
+    if (!isEnabled(state, id)) continue;
+    const bird = BIRD_BY_ID[id];
+    let food = 0, favourite = false;
+    for (let i = 0; i < n; i++) {
+      const c = cells[i];
+      if (!c || !cellEats(c).some(e => bird.diet.includes(e))) continue;
+      const fav = c.treatId ? false : bird.diet[0] === c.seedId;
+      if (fav || (c.treatId && cellEats(c).includes(bird.diet[0]))) favourite = true;
+      food += (c.treatId ? S.treatWeight : fav ? S.favWeight : S.sideWeight) * (1 + S.cluster * same[i]);
+    }
+    if (!food) continue;
+    const rare = bird.rarity >= T.newPorchRarity;
+    const rate = S.rate[bird.rarity - 1] * T.visitsPerHour[bird.rarity - 1] * Math.sqrt(food) * (1 + T.reserve.bonus * (state.reserves[bird.region] || 0))
+      * (rare ? rareBoost * fame : 1);
+    rows.push({ bird, rate, food, favourite });
+    total += rate;
+  }
+  return { rows, total, appeal, rareBoost, distinct, treats, centrepiece, mixPairs, sameEdges };
+}
+/** How many birds of a species can land together: the common small birds come in little flocks, rare ones alone. */
+export function streamFlock(bird) {
+  if (!bird || bird.rarity >= 3) return 1;
+  if (bird.size === 'l') return bird.rarity === 1 ? 2 : 1;
+  if (bird.size === 's') return bird.rarity === 1 ? 4 : 3;
+  return bird.rarity === 1 ? 3 : 2;
+}
+/** Average stay of a stream guest (ms), used for honest "per hour" numbers. */
+const streamStay = bird => (T.stream.stayMs[0] + T.stream.stayMs[1]) / 2 * (1 - T.stream.shyStay * bird.shy);
+const streamCool = bird => T.revisitMs[bird.rarity - 1] * T.stream.coolMult;
+/** Parties a species really manages per hour at own rate r: it keeps away a while after landing (rare ones also while on stage). */
+const streamPerHour = (bird, r) => (r > 0 ? HOUR / (HOUR / r + streamCool(bird) + (bird.rarity >= 3 ? streamStay(bird) : 0)) : 0);
+/** The live spots as layout cells, eaten-up spots as null. */
+function liveCells(L) { return L.spots.map(s => (s && s.left > 1e-9 ? s.cell : null)); }
+/** Units an hour a guest eats from the pile it sits on. */
+const nibbleOf = (bird, cell) => T.stream.nibble[bird.size] * cellShow(cell).bite;
+/** Units an hour leaving spot i right now: the slow spoil plus every guest on it nibbling. */
+function spotRate(L, i) {
+  const s = L.spots[i];
+  if (!s || s.left <= 0) return 0;
+  let r = T.stream.drainPerHour;
+  for (const b of L.birds) if (b.spot === i) r += nibbleOf(BIRD_BY_ID[b.speciesId], s.cell);
+  return r;
+}
+/** Spot amount at time t (between stream events every pile goes down in a straight line). */
+const spotLeft = (L, i, t) => { const s = L.spots[i]; return !s || s.left <= 0 ? 0 : Math.max(0, s.left - spotRate(L, i) * Math.max(0, t - L.lastAt) / HOUR); };
+/** Catch the stream up to t: the piles go down and the ad money so far goes into the stream's takings. */
+function streamSettle(state, t) {
+  const L = state.channel.live;
+  if (!L || t <= L.lastAt) return;
+  const adNow = channelIncomeRate(state) * (t - L.lastAt) / HOUR;
+  L.coins += adNow; L.ads = (L.ads || 0) + adNow;
+  const left = L.spots.map((s, i) => spotLeft(L, i, t));
+  // the snack fund: what the guests ate (not what spoiled) pays its food's show.pay a unit
+  L.spots.forEach((s, i) => {
+    if (!s || s.left <= 0) return;
+    const r = spotRate(L, i), used = s.left - left[i];
+    if (!(r > 0) || !(used > 0)) return;
+    const ate = used * (r - T.stream.drainPerHour) / r;
+    if (ate > 0) { L.fed = (L.fed || 0) + ate; const pay = ate * (cellShow(s.cell).pay || 0); L.snack = (L.snack || 0) + pay; L.coins += pay; }
+  });
+  L.spots.forEach((s, i) => { if (s) s.left = left[i] <= 1e-6 ? 0 : left[i]; });
+  L.lastAt = t;
+}
+/** Dishes on the stage that still hold food somebody on the list eats. */
+function eatenDishes(state, stage, cells, t) {
+  const pool = stagePool(state, stage, cells, t);
+  let n = 0;
+  cells.forEach(cell => { if (cell && pool.rows.some(r => cellEats(cell).some(e => r.bird.diet.includes(e)))) n++; });
+  return n;
+}
+/** How many dishes may still hold food when the stream starts wrapping up (a quarter of the stage's dishes, at least 1). */
+const scrapsAt = all => (all >= 2 ? Math.max(1, Math.floor(all * T.stream.scrapsShare)) : 0);
+/** When the next pile runs out. */
+function streamSpotEmptyAt(L) {
+  let best = null;
+  L.spots.forEach((s, i) => {
+    if (!s || s.left <= 0) return;
+    const at = L.lastAt + Math.ceil(s.left / spotRate(L, i) * HOUR);
+    if (best === null || at < best) best = at;
+  });
+  return best;
+}
+function streamViewers(state, L, birdsOnStage) {
+  const S = T.stream, stage = STAGE_BY_ID[L.stage];
+  return Math.max(1, Math.round((S.viewersBase + S.viewersPerRootSub * Math.sqrt(state.channel.subscribers)) * L.appeal * stage.viewers
+    * Math.sqrt(streamMult(state)) * (1 + S.viewersPerBird * birdsOnStage)));
+}
+function scheduleGuest(state, t, total) {
+  const L = state.channel.live;
+  L.nextAt = total > 0 ? t + Math.max(T.minGapMs, Math.round(-Math.log(1 - rnd(state)) / total * HOUR)) : null;
+}
+function addClip(L, clip, events) {
+  L.clips.push(clip);
+  L.clips.sort((a, b) => b.score - a.score || a.at - b.at);
+  if (L.clips.length > 5) L.clips.length = 5;
+  streamLog(L, { t: clip.at, k: 'clip', sp: clip.speciesId, clip: clip.kind, other: clip.other || null, n: clip.count || 0 });
+  events.push({ type: 'streamClip', at: clip.at, clip });
+}
+/** Recent happenings on the stage, for the live chat (also after a long time away). */
+function streamLog(L, e) {
+  (L.log ||= []).push(e);
+  if (L.log.length > T.stream.logMax) L.log.splice(0, L.log.length - T.stream.logMax);
+}
+/** How much a guest fancies a dish: its favourite food, a treat, and a full pile over a picked-over one. */
+const spotWeight = (bird, cell, s) => (cell.seedId === bird.diet[0] ? 1.6 : 1) * (cell.treatId ? T.stream.treatPull : 1) * (s && s.units > 0 ? 0.25 + Math.max(0, s.left) / s.units : 1);
+function streamArrive(state, t, events) {
+  const c = state.channel, L = c.live, S = T.stream, stage = STAGE_BY_ID[L.stage];
+  streamSettle(state, t);
+  L.nextAt = null;
+  const pool = stagePool(state, stage, liveCells(L), t);
+  if (!(pool.total > 0)) { endStream(state, t, events, 'eaten'); return; }
+  const row = pickWeighted(state, pool.rows, r => r.rate);
+  const bird = row.bird;
+  const blocked = (L.cool[bird.id] || 0) > t || (bird.rarity >= 3 && L.birds.some(b => b.speciesId === bird.id));
+  if (!blocked) {
+    const cells = liveCells(L);
+    const taken = new Set(L.birds.map(b => b.spot));
+    const eats = i => cells[i] && !taken.has(i) && cellEats(cells[i]).some(e => bird.diet.includes(e));
+    let free = cells.map((_, i) => i).filter(eats);
+    if (!free.length) L.missed++;
+    else {
+      // a party: the first one picks a dish, the rest of the flock settles on free dishes next to it if they can
+      const want = 1 + Math.min(streamFlock(bird) - 1, Math.floor(rnd(state) * streamFlock(bird)));
+      const spots = [];
+      while (spots.length < want && free.length) {
+        const near = new Set(spots.flatMap(i => neighbours(stage, i)));
+        const spot = pickWeighted(state, free, i => spotWeight(bird, cells[i], L.spots[i]) * (spots.length && near.has(i) ? 4 : 1));
+        spots.push(spot); taken.add(spot);
+        free = free.filter(i => i !== spot);
+      }
+      const r = bird.rarity - 1;
+      L.cool[bird.id] = t + Math.round(streamCool(bird));
+      const party = [];
+      for (const spot of spots) {
+        const s = L.spots[spot], show = cellShow(s.cell);
+        const stay = Math.round(Math.max(60000, between(state, S.stayMs) * (1 - S.shyStay * bird.shy)));
+        const b = { id: (L.seq = (L.seq || 0) + 1), speciesId: bird.id, spot, at: t, landedAt: t, until: t + stay,
+          hopAt: t + Math.round(between(state, S.hopMs)), poseSeed: Math.floor(rnd(state) * 4294967296) >>> 0 };
+        if (b.hopAt >= b.until) b.hopAt = null;
+        L.birds.push(b); party.push(b);
+        L.guests[bird.id] = (L.guests[bird.id] || 0) + 1;
+        L.guestCount++;
+        const first = !c.guestbook[bird.id];
+        c.guestbook[bird.id] = (c.guestbook[bird.id] || 0) + 1;
+        L.coins += S.tip * T.rarityCoin[r] * show.tips * (1 + Math.sqrt(c.subscribers) / S.tipRootDiv);
+        events.push({ type: 'streamGuest', at: t, speciesId: bird.id, spot, first, cell: s.cell, flock: spots.length });
+        addSubs(state, T.hype[r] * streamMult(state) * show.hype * L.appeal * S.subs, t, events);
+        // memorable moments: the best one of the stream is its "clip of the day" and pays a bonus at the end
+        if (first) addClip(L, { kind: 'first', speciesId: bird.id, at: t, score: 2 + bird.rarity }, events);
+        if (bird.rarity >= 3) addClip(L, { kind: 'rare', speciesId: bird.id, at: t, score: Math.round(bird.rarity * 1.5 * show.clip * 10) / 10 }, events);
+      }
+      L.quietFrom = null;
+      streamLog(L, { t, k: 'land', sp: bird.id, n: party.length, spot: spots[0], food: cellKey(L.spots[spots[0]].cell) });
+      const s0 = L.spots[spots[0]];
+      const near = L.birds.filter(b => b.speciesId !== bird.id && spots.some(i => neighbours(stage, i).includes(b.spot)));
+      if (near.length) {
+        const other = near[0];
+        const mixed = cellKey(L.spots[other.spot].cell) !== cellKey(s0.cell);
+        if (rnd(state) < S.squabble * cellShow(s0.cell).clip * (mixed ? S.squabbleMixed : 1)) {
+          const ob = BIRD_BY_ID[other.speciesId];
+          addClip(L, { kind: 'squabble', speciesId: bird.id, other: ob.id, at: t, score: Math.round((2 + (bird.rarity + ob.rarity) / 2) * cellShow(s0.cell).clip * 10) / 10 }, events);
+        }
+      }
+      if (party.length >= 3 && !(L.flockClips || 0)) {
+        L.flockClips = 1;
+        addClip(L, { kind: 'flock', speciesId: bird.id, at: t, score: 1 + party.length / 2, count: party.length }, events);
+      }
+      L.peak = Math.max(L.peak, streamViewers(state, L, L.birds.length));
+      const n = stage.cols * stage.rows;
+      if (!L.crowd && L.birds.length >= Math.max(4, n - 1)) {
+        L.crowd = true;
+        addClip(L, { kind: 'crowd', speciesId: bird.id, at: t, score: 1 + L.birds.length / 2, count: L.birds.length }, events);
+      }
+    }
+  }
+  const after = stagePool(state, stage, liveCells(L), t);
+  if (!(after.total > 0)) { endStream(state, t, events, 'eaten'); return; }
+  scheduleGuest(state, t, after.total);
+}
+/** How long an empty stage keeps its viewers: a picked-over table (few dishes left) loses them sooner. */
+function streamQuietMs(L) {
+  const all = L.spots.filter(Boolean).length, left = L.spots.filter(s => s && s.left > 0).length;
+  const frac = all ? left / all : 0;
+  return Math.round(T.stream.quietMs * Math.max(T.stream.bareQuiet, frac * frac));
+}
+/** Guests whose time is up fly off. */
+function streamLeave(state, t, events) {
+  const L = state.channel.live;
+  streamSettle(state, t);
+  const keep = [];
+  for (const b of L.birds) {
+    if (b.until <= t) events.push({ type: 'streamGuestLeft', at: t, speciesId: b.speciesId, spot: b.spot });
+    else keep.push(b);
+  }
+  L.birds = keep;
+  if (!keep.length && L.quietFrom == null) L.quietFrom = t;
+}
+/** A guest may hop to a free neighbouring dish with food it eats (birds working their way along the table). */
+function streamHop(state, t, events, force = false) {
+  const L = state.channel.live, S = T.stream, stage = STAGE_BY_ID[L.stage];
+  streamSettle(state, t);
+  for (const b of L.birds) {
+    const onEmpty = !(L.spots[b.spot]?.left > 0);
+    if (!onEmpty && !(b.hopAt !== null && b.hopAt <= t)) continue;
+    const bird = BIRD_BY_ID[b.speciesId];
+    const taken = new Set(L.birds.map(x => x.spot));
+    const opts = neighbours(stage, b.spot).filter(i => !taken.has(i) && L.spots[i] && L.spots[i].left > 0 && cellEats(L.spots[i].cell).some(e => bird.diet.includes(e)));
+    if (onEmpty && !opts.length) { b.until = t; b.hopAt = null; continue; }   // the dish is licked clean and nothing next door: off it goes
+    if (opts.length && (onEmpty || rnd(state) < S.hopChance)) {
+      const to = pickWeighted(state, opts, i => spotWeight(bird, L.spots[i].cell, L.spots[i]));
+      events.push({ type: 'streamHop', at: t, speciesId: b.speciesId, from: b.spot, to, birdId: b.id });
+      streamLog(L, { t, k: 'hop', sp: b.speciesId, from: b.spot, spot: to, food: cellKey(L.spots[to].cell) });
+      b.spot = to; b.landedAt = t;
+    }
+    const next = t + Math.round(between(state, S.hopMs));
+    b.hopAt = next < b.until ? next : null;
+  }
+  if (L.birds.some(b => b.until <= t)) streamLeave(state, t, events);
+}
+/** A pile ran out: guests on it move along or leave; the stream ends when nothing is left that anyone eats. */
+function streamSpotEmpty(state, t, events) {
+  const L = state.channel.live;
+  streamSettle(state, t);
+  streamHop(state, t, events, true);
+  if (!state.channel.live) return;
+  if (L.spots.every(s => !s || s.left <= 0)) { endStream(state, t, events, 'eaten'); return; }
+  const stage = STAGE_BY_ID[L.stage];
+  const pool = stagePool(state, stage, liveCells(L), t);
+  if (!(pool.total > 0)) { endStream(state, t, events, 'eaten'); return; }
+  // only scraps left (a quarter of the dishes or fewer): the viewers start saying goodbye, the stream wraps up soon
+  if (L.scrapsAt == null && eatenDishes(state, stage, liveCells(L), t) <= scrapsAt(L.spots.filter(Boolean).length)) L.scrapsAt = t + T.stream.scrapsMs;
+}
+/** The stream is over: leftovers go back to the pantry, the takings and the clip-of-the-day bonus go to the jar. */
+function endStream(state, t, events, reason) {
+  const c = state.channel, L = c.live, S = T.stream;
+  if (!L) return null;
+  streamSettle(state, t);
+  const returned = {}, treatsBack = {};
+  let used = 0;                                    // list price of the food used up (eaten or spoiled; a treat that does not come back counts whole)
+  for (const s of L.spots) {
+    if (!s) continue;
+    if (s.cell.treatId) {
+      if (s.units > 0 && s.left / s.units >= S.treatBack && (state.treats[s.cell.treatId] || 0) < STREAM_TREAT_MAX) {
+        state.treats[s.cell.treatId] = (state.treats[s.cell.treatId] || 0) + 1;
+        treatsBack[s.cell.treatId] = (treatsBack[s.cell.treatId] || 0) + 1;
+      } else used += TREAT_BY_ID[s.cell.treatId].price.coins;
+      continue;
+    }
+    const seed = ITEM_BY_ID[s.cell.seedId];
+    const back = Math.floor(s.left);
+    if (!seed.free && back >= 1) { state.pantry[seed.id] = (state.pantry[seed.id] || 0) + back; returned[seed.id] = (returned[seed.id] || 0) + back; }
+    if (!seed.free) used += (s.units - (back >= 1 ? back : 0)) * (seed.price.coins || 0) / seed.bagUnits;
+  }
+  used = Math.round(used);
+  const best = L.clips[0] || null;
+  const bonus = { coins: 0, feathers: 0 };
+  if (best) {
+    bonus.coins = Math.round(S.clipCoins * best.score * (1 + Math.sqrt(c.subscribers) / S.clipRootDiv));
+    bonus.feathers = rnd(state) < Math.min(S.clipFeather[2], (best.score - S.clipFeather[0]) / S.clipFeather[1]) ? 1 : 0;
+  }
+  const tips = Math.floor(L.coins);
+  c.bank += tips + bonus.coins;
+  if (bonus.feathers) gain(state, { feathers: bonus.feathers });
+  c.streams++;
+  for (const b of L.birds) events.push({ type: 'streamGuestLeft', at: t, speciesId: b.speciesId, spot: b.spot });
+  const recap = { id: L.id, stage: L.stage, startedAt: L.startedAt, endedAt: t, durationMs: t - L.startedAt, reason,
+    peak: L.peak, guestCount: L.guestCount, guests: { ...L.guests }, species: Object.keys(L.guests).length, missed: L.missed,
+    subs: Math.round(L.subs * 10) / 10, coins: tips, bonus, total: tips + bonus.coins, bestClip: best, clips: L.clips.slice(),
+    layout: L.spots.map(s => (s ? { ...s.cell } : null)), units: L.units, returned, treatsBack, appeal: L.appeal, cost: L.cost || 0,
+    snack: Math.floor(L.snack || 0), ads: Math.floor(L.ads || 0), fed: Math.round(L.fed || 0), used, net: tips + bonus.coins - used, seen: false };
+  c.recap = recap;
+  c.live = null;
+  events.push({ type: 'streamEnded', at: t, recap });
+  return recap;
+}
+/** Paid seed units in the pantry (mixed seed is free and never stored). */
+function pantryUsed(state) { let n = 0; for (const k of Object.keys(state.pantry)) n += state.pantry[k]; return n; }
+function pantryCapacity(state) { return PANTRY_LEVELS[Math.min(PANTRY_LEVELS.length - 1, state.pantryLevel || 0)].capacity; }
+/** Price of `qty` of a seed in a sack size: bigger sacks are cheaper per unit. */
+export function seedPrice(seedId, sizeId = 'bag', qty = 1) {
+  const seed = ITEM_BY_ID[seedId], size = SIZE_BY_ID[sizeId];
+  if (!seed || seed.category !== 'seed' || seed.free || !size) return null;
+  return { coins: Math.round((seed.price.coins || 0) * size.units / seed.bagUnits * (1 - size.discount)) * qty };
+}
+/** What a layout needs from the pantry: {units: {seedId: n}, treats: {treatId: n}, total}. Mixed seed counts too (it is free). */
+function layoutNeeds(stage, cells) {
+  const units = {}, treats = {};
+  let total = 0;
+  for (const c of cells) {
+    if (!c) continue;
+    if (c.treatId) treats[c.treatId] = (treats[c.treatId] || 0) + 1;
+    else units[c.seedId] = (units[c.seedId] || 0) + cellUnits(stage, c);
+    total += cellUnits(stage, c);
+  }
+  return { units, treats, total };
+}
+/** What is missing from the pantry for a layout, and the cheapest way to buy it right now (paper bags / single treats). */
+function layoutShortfall(state, needs) {
+  const missing = {}, missingTreats = {};
+  let coins = 0;
+  for (const id of Object.keys(needs.units)) {
+    const seed = ITEM_BY_ID[id];
+    if (seed.free) continue;
+    const short = needs.units[id] - (state.pantry[id] || 0);
+    if (short > 0) { missing[id] = short; coins += Math.ceil(short / seed.bagUnits) * seed.price.coins; }
+  }
+  for (const id of Object.keys(needs.treats)) {
+    const short = needs.treats[id] - (state.treats[id] || 0);
+    if (short > 0) { missingTreats[id] = short; coins += short * TREAT_BY_ID[id].price.coins; }
+  }
+  return { missing, missingTreats, price: { coins }, ok: !Object.keys(missing).length && !Object.keys(missingTreats).length };
+}
+/** What a layout's food is worth at list price (coins): {seed, treats, total}. Mixed seed is free. */
+function layoutValue(needs) {
+  let seed = 0, treats = 0;
+  for (const id of Object.keys(needs.units)) { const it = ITEM_BY_ID[id]; if (!it.free) seed += needs.units[id] * (it.price.coins || 0) / it.bagUnits; }
+  for (const id of Object.keys(needs.treats)) treats += needs.treats[id] * TREAT_BY_ID[id].price.coins;
+  return { seed: Math.round(seed), treats, total: Math.round(seed) + treats };
 }
 
 // ───────────────────────────── grants internals ─────────────────────────────
@@ -544,7 +1025,7 @@ function makeOffer(state, t) {
   const fresh = types.filter(ty => !taken.has(ty));
   if (fresh.length) types = fresh;
   const type = types[Math.floor(rnd(state) * types.length)];
-  const scale = 1 + state.homeList.length / 48;
+  const scale = 1 + state.homeList.length / BIRDS.length;
   const g = { id: nextId(state, 'grant'), type, params: {}, goal: 1, reward: {}, offeredAt: t, expiresAt: t + T.grantOfferTtlMs };
   if (type === 'log_visits') {
     const bird = pickWeighted(state, list, b => [6, 5, 3, 1.5, 0.6][b.rarity - 1]);
@@ -708,7 +1189,6 @@ function land(state, bird, why, place, phase, t, events) {
       if (first) { e.seenHome = true; e.firstSeenAt = t; }
       events.push({ type: 'birdArrived', at: t, speciesId: bird.id, visitorId: v.id, spot: v.spot, itemId, first, why });
       if (first) events.push({ type: 'newSpecies', at: t, speciesId: bird.id });
-      addSubs(state, T.hype[bird.rarity - 1] * streamMult(state), t, events);
       grantsOnVisit(state, bird.id, t, events);
       // every visitor uses up a little seed (eaten, kicked about, carried off)
       const left = seedAmount(state, t) - T.biteBySize[bird.size];
@@ -808,8 +1288,9 @@ function depart(state, v, t, events, reason = 'left') {
 }
 
 // ───────────────────────────── advance ─────────────────────────────
+const onAir = state => !!(state.channel.started && state.channel.live && state.channel.live.birds.length);
 function footageNeed(state) {
-  if (!state.channel.started || !state.visitors.length) return null;
+  if (!onAir(state)) return null;
   let need = null;
   for (const g of state.grants.active) if (g.type === 'footage' && !g.done) need = need === null ? g.goal - g.progress : Math.min(need, g.goal - g.progress);
   return need;
@@ -828,19 +1309,29 @@ function nextEvent(state) {
   const need = footageNeed(state);
   if (need !== null) offer(state.lastTick + need, 'footage');
   offer(state.grants.nextOfferAt, 'grant');
+  const L = state.channel.live;
+  if (L) {
+    offer(L.nextAt, 'streamArrive');
+    for (const b of L.birds) { offer(b.until, 'streamLeave'); offer(b.hopAt, 'streamHop'); }
+    offer(streamSpotEmptyAt(L), 'streamSpot');
+    if (!L.birds.length && L.quietFrom != null) offer(L.quietFrom + streamQuietMs(L), 'streamQuiet');
+    offer(L.scrapsAt, 'streamScraps');
+    offer(L.startedAt + T.stream.maxMs, 'streamCap');
+  }
   return best;
 }
 function accrue(state, dt) {
-  if (dt <= 0 || !state.channel.started || !state.visitors.length) return;
+  if (dt <= 0 || !onAir(state)) return;
   state.channel.footageMs += dt;
   for (const g of state.grants.active) if (g.type === 'footage' && !g.done) g.progress = Math.min(g.goal, g.progress + dt);
 }
 function sync(state, t) {
   state.porch.feeder.amount = seedAmount(state, t);
-  state.channel.unclaimed = channelUnclaimed(state, t);
+  state.channel.unclaimed = channelUnclaimed(state);
 }
 function blankRecap(from, to) {
-  return { from, to, visitCount: 0, visits: {}, newSpecies: [], coins: 0, trinkets: 0, feathers: 0, keepsakes: [], autoPhotos: [], giftsLost: 0, seedEmpty: false, sightings: [], tripReady: false, milestones: [], grantsCompleted: [], subscribersGained: 0 };
+  return { from, to, visitCount: 0, visits: {}, newSpecies: [], coins: 0, trinkets: 0, feathers: 0, keepsakes: [], autoPhotos: [], giftsLost: 0, seedEmpty: false, sightings: [], tripReady: false, milestones: [], grantsCompleted: [], subscribersGained: 0, streams: [],
+    streamGuests: 0, streamSpecies: {}, streamClips: [], onAir: null };
 }
 function addToRecap(r, events) {
   for (const ev of events) {
@@ -856,10 +1347,13 @@ function addToRecap(r, events) {
       case 'tripReady': r.tripReady = true; break;
       case 'milestone': r.milestones.push(ev.subscribers); break;
       case 'grantComplete': r.grantsCompleted.push(ev.grantId); break;
+      case 'streamGuest': r.streamGuests = (r.streamGuests || 0) + 1; (r.streamSpecies ||= {})[ev.speciesId] = (r.streamSpecies[ev.speciesId] || 0) + 1; break;
+      case 'streamClip': (r.streamClips ||= []).push({ ...ev.clip }); r.streamClips.sort((a, b) => b.score - a.score || a.at - b.at); if (r.streamClips.length > 3) r.streamClips.length = 3; break;
+      case 'streamEnded': (r.streams ||= []).push({ id: ev.recap.id, endedAt: ev.at, peak: ev.recap.peak, guestCount: ev.recap.guestCount, durationMs: ev.recap.durationMs, coins: ev.recap.coins, bonus: ev.recap.bonus.coins, total: ev.recap.total, feathers: ev.recap.bonus.feathers, bestClip: ev.recap.bestClip, stage: ev.recap.stage }); break;
     }
   }
 }
-const recapHasNews = r => r.visitCount > 0 || r.coins > 0 || r.sightings.length > 0 || r.tripReady || r.seedEmpty || r.grantsCompleted.length > 0 || r.milestones.length > 0;
+const recapHasNews = r => r.visitCount > 0 || r.coins > 0 || r.sightings.length > 0 || r.tripReady || r.seedEmpty || r.grantsCompleted.length > 0 || r.milestones.length > 0 || (r.streams || []).length > 0 || (r.streamGuests || 0) > 0;
 
 /**
  * Simulate everything from state.lastTick to `now`, mutating state. Returns the events that happened.
@@ -900,6 +1394,11 @@ export function advance(state, now) {
         case 'tripEnd': state.trip.ready = true; events.push({ type: 'tripReady', at: t, regionId: state.trip.regionId }); break;
         case 'footage': for (const g of state.grants.active) if (g.type === 'footage') grantDone(g, t, events); break;
         case 'grant': grantTick(state, t, events); break;
+        case 'streamArrive': streamArrive(state, t, events); break;
+        case 'streamLeave': streamLeave(state, t, events); break;
+        case 'streamHop': streamHop(state, t, events); break;
+        case 'streamSpot': streamSpotEmpty(state, t, events); break;
+        case 'streamQuiet': case 'streamCap': case 'streamScraps': endStream(state, t, events, nx.kind === 'streamCap' ? 'tired' : nx.kind === 'streamScraps' ? 'scraps' : 'quiet'); break;
       }
     }
     accrue(state, now - state.lastTick);
@@ -911,6 +1410,10 @@ export function advance(state, now) {
     recap.to = now;
     addToRecap(recap, events);
     recap.subscribersGained += state.channel.subscribers - subsBefore;
+    // a stream still on air: what it looks like right now (the stream's own recap comes when it ends)
+    const si = streamInfo(state, now);
+    recap.onAir = si ? { id: si.id, stageId: si.stageId, startedAt: si.startedAt, guestCount: si.guestCount, species: si.species, viewers: si.viewers,
+      birds: si.birds.length, remainingMs: si.remainingMs, coins: si.coins, bestClip: si.bestClip } : null;
     if (!recapHasNews(recap)) return events.filter(ev => ev.type === 'tripReady');
     state.away = recap;
     return [...events.filter(ev => ev.type === 'tripReady'), { type: 'awayRecap', at: now, recap }];
@@ -953,19 +1456,25 @@ export const actions = {
     return {};
   }),
 
-  /** Buy an item. Payload {itemId, qty?} (qty only for seed bags). */
-  buyItem: action((state, { itemId, qty = 1 }, now, events) => {
+  /** Buy an item. Payload {itemId, qty?, size?} (qty and size only for seed: size 'bag' | 'sack' | 'crate'). */
+  buyItem: action((state, { itemId, qty = 1, size = 'bag' }, now, events) => {
     const it = ITEM_BY_ID[itemId];
     if (!it) return fail('unknown_item');
     if (it.category === 'seed') {
       if (it.free) return fail('free_item');
       if (!Number.isInteger(qty) || qty < 1 || qty > 20) return fail('bad_quantity');
-      const price = { coins: (it.price.coins || 0) * qty };
+      const sz = SIZE_BY_ID[size || 'bag'];
+      if (!sz) return fail('unknown_size');
+      if (sz.pantryLevel && (state.pantryLevel || 0) < sz.pantryLevel) return fail('size_locked', { pantryLevel: sz.pantryLevel });
+      const units = sz.units * qty;
+      const room = pantryCapacity(state) - pantryUsed(state);
+      if (units > room) return fail('pantry_full', { room: Math.max(0, room) });
+      const price = seedPrice(itemId, sz.id, qty);
       if (!canAfford(state, price)) return fail('cannot_afford', { price });
       pay(state, price);
-      state.pantry[itemId] = (state.pantry[itemId] || 0) + it.bagUnits * qty;
-      events.push({ type: 'itemBought', at: now, itemId, qty, price });
-      return { price };
+      state.pantry[itemId] = (state.pantry[itemId] || 0) + units;
+      events.push({ type: 'itemBought', at: now, itemId, qty, size: sz.id, units, price });
+      return { price, units, size: sz.id };
     }
     if (state.owned[itemId]) return fail('already_owned');
     if (!canAfford(state, it.price)) return fail('cannot_afford', { price: it.price });
@@ -1152,6 +1661,8 @@ export const actions = {
     if (state.stats.visits < 1) return fail('no_visitors_yet');
     c.started = true; c.startedAt = now; c.bank = 0; c.bankAt = now;
     c.name = cleanName(name) || 'Porchlight Feeder Cam';
+    // a starter arrangement so the very first stream is one tap away: free mixed seed on every spot of the tray
+    if (!c.layout.some(Boolean)) c.layout = c.layout.map(() => ({ seedId: 'mixed_seed', scoops: 2 }));
     events.push({ type: 'channelStarted', at: now, name: c.name });
     addSubs(state, 3, now, events);
     return { name: c.name };
@@ -1166,17 +1677,145 @@ export const actions = {
     return { name: clean };
   }),
 
-  /** Bank the channel's unclaimed coins. No payload. */
+  /** Bank the channel's jar (stream takings and clip bonuses). No payload. */
   claimChannel: action((state, _p, now, events) => {
     const c = state.channel;
     if (!c.started) return fail('not_started');
-    const total = channelUnclaimed(state, now);
-    const coins = Math.floor(total);
+    const coins = Math.floor(c.bank);
     if (coins < 1) return fail('nothing_to_claim');
-    c.bank = total - coins; c.bankAt = now; c.earned += coins;
+    c.bank -= coins; c.bankAt = now; c.earned += coins;
     gain(state, { coins });
     events.push({ type: 'channelClaimed', at: now, coins });
     return { coins };
+  }),
+
+  /** Put up bigger pantry shelves (more paid seed can be stored). No payload. */
+  upgradePantry: action((state, _p, now, events) => {
+    const next = PANTRY_LEVELS[(state.pantryLevel || 0) + 1];
+    if (!next) return fail('max_level');
+    if (!canAfford(state, next.price)) return fail('cannot_afford', { price: next.price });
+    pay(state, next.price);
+    state.pantryLevel = next.level;
+    events.push({ type: 'pantryUpgraded', at: now, level: next.level, capacity: next.capacity, price: next.price });
+    return { level: next.level, capacity: next.capacity, price: next.price };
+  }),
+
+  /** Buy stream treats for the treat shelf. Payload {treatId, qty?} (qty 1-9, the shelf holds 9 of each). */
+  buyTreat: action((state, { treatId, qty = 1 }, now, events) => {
+    const tr = TREAT_BY_ID[treatId];
+    if (!tr) return fail('unknown_treat');
+    if (!Number.isInteger(qty) || qty < 1 || qty > STREAM_TREAT_MAX) return fail('bad_quantity');
+    if ((state.treats[treatId] || 0) + qty > STREAM_TREAT_MAX) return fail('shelf_full', { room: STREAM_TREAT_MAX - (state.treats[treatId] || 0) });
+    const price = { coins: tr.price.coins * qty };
+    if (!canAfford(state, price)) return fail('cannot_afford', { price });
+    pay(state, price);
+    state.treats[treatId] = (state.treats[treatId] || 0) + qty;
+    events.push({ type: 'treatBought', at: now, treatId, qty, price });
+    return { price, count: state.treats[treatId] };
+  }),
+
+  /** Unlock a bigger stream stage (needs the subscribers and the price) and switch to it. Payload {stageId}. */
+  unlockStage: action((state, { stageId }, now, events) => {
+    const st = STAGE_BY_ID[stageId];
+    const c = state.channel;
+    if (!st) return fail('unknown_stage');
+    if (!c.started) return fail('not_started');
+    if (c.stages[stageId]) return fail('already_unlocked');
+    if (c.subscribers < st.subs) return fail('needs_subscribers', { subs: st.subs });
+    if (!canAfford(state, st.price)) return fail('cannot_afford', { price: st.price });
+    pay(state, st.price);
+    c.stages[stageId] = 1;
+    c.layout = refitLayout(c.layout, STAGE_BY_ID[c.stage], st);
+    c.stage = stageId;
+    events.push({ type: 'stageUnlocked', at: now, stageId, price: st.price });
+    return { stageId, price: st.price };
+  }),
+
+  /**
+   * Arrange the stream stage (the draft that goLive will put out). Payload {stageId?, spots?}: stageId must be
+   * unlocked (default: the current one); spots is one entry per spot: null, {seedId, scoops 1-3} or {treatId}.
+   * Without spots, switching stage carries the current arrangement over row by row.
+   */
+  setStreamLayout: action((state, { stageId, spots }) => {
+    const c = state.channel;
+    if (!c.started) return fail('not_started');
+    stageId = stageId || c.stage;
+    const st = STAGE_BY_ID[stageId];
+    if (!st) return fail('unknown_stage');
+    if (!c.stages[stageId]) return fail('stage_locked');
+    const n = st.cols * st.rows;
+    let layout;
+    if (spots === undefined) layout = refitLayout(c.layout, STAGE_BY_ID[c.stage], st);
+    else {
+      if (!Array.isArray(spots) || spots.length !== n) return fail('bad_layout', { spots: n });
+      layout = spots.map(cleanCell);
+      for (let i = 0; i < n; i++) if (spots[i] !== null && spots[i] !== undefined && !layout[i]) return fail('bad_layout', { spot: i });
+    }
+    c.stage = stageId; c.layout = layout;
+    return { stageId, layout: layout.map(x => (x ? { ...x } : null)) };
+  }),
+
+  /**
+   * Go live with the arranged stage. Payload {autoBuy?}: with autoBuy, missing seed (paper bags) and treats are
+   * bought on the spot. The seed leaves the pantry now; whatever is not eaten comes back when the stream ends.
+   */
+  goLive: action((state, { autoBuy = false }, now, events) => {
+    const c = state.channel;
+    if (!c.started) return fail('not_started');
+    if (c.live) return fail('already_live');
+    const st = STAGE_BY_ID[c.stage];
+    const cells = c.layout;
+    if (!cells.some(Boolean)) return fail('empty_layout');
+    const pool = stagePool(state, st, cells, now);
+    if (!(pool.total > 0)) return fail('no_guests');
+    const needs = layoutNeeds(st, cells);
+    let short = layoutShortfall(state, needs);
+    let bought = null;
+    if (!short.ok) {
+      if (!autoBuy) return fail('no_stock', { missing: short.missing, missingTreats: short.missingTreats, price: short.price });
+      if (!canAfford(state, short.price)) return fail('cannot_afford', { price: short.price, missing: short.missing, missingTreats: short.missingTreats });
+      pay(state, short.price);
+      bought = { units: {}, treats: { ...short.missingTreats }, price: short.price };
+      for (const id of Object.keys(short.missing)) {
+        const bags = Math.ceil(short.missing[id] / ITEM_BY_ID[id].bagUnits);
+        state.pantry[id] = (state.pantry[id] || 0) + bags * ITEM_BY_ID[id].bagUnits;   // the spare of the last bag stays in the pantry
+        bought.units[id] = bags * ITEM_BY_ID[id].bagUnits;
+      }
+      for (const id of Object.keys(short.missingTreats)) state.treats[id] = (state.treats[id] || 0) + short.missingTreats[id];
+    }
+    for (const id of Object.keys(needs.units)) {
+      if (ITEM_BY_ID[id].free) continue;
+      state.pantry[id] -= needs.units[id];
+      if (state.pantry[id] <= 0) delete state.pantry[id];
+    }
+    for (const id of Object.keys(needs.treats)) { state.treats[id] -= needs.treats[id]; if (state.treats[id] <= 0) delete state.treats[id]; }
+    const L = c.live = {
+      id: nextId(state, 's'), stage: st.id, startedAt: now, lastAt: now, nextAt: null,
+      spots: cells.map(cell => (cell ? { cell: { ...cell }, units: cellUnits(st, cell), left: cellUnits(st, cell) } : null)),
+      birds: [], cool: {}, guests: {}, guestCount: 0, missed: 0, peak: 0, subs: 0, coins: 0, clips: [],
+      appeal: Math.round(pool.appeal * 1000) / 1000, units: needs.total, crowd: false, flockClips: 0,
+      seq: 0, quietFrom: now, log: [], cost: layoutValue(needs).total, fed: 0, snack: 0, ads: 0, scrapsAt: null,
+    };
+    L.peak = streamViewers(state, L, 0);
+    L.nextAt = now + Math.round(between(state, T.stream.firstGuestMs));   // somebody is always quick to notice fresh food
+    const forecast = streamForecast(state, { stageId: st.id, spots: cells });
+    events.push({ type: 'streamStarted', at: now, stageId: st.id, units: needs.total, bought, estMs: forecast.estMs });
+    return { stageId: st.id, units: needs.total, bought, estMs: forecast.estMs };
+  }),
+
+  /** Wrap the stream up early: the uneaten seed goes back into the pantry, the takings into the jar. No payload. */
+  endStream: action((state, _p, now, events) => {
+    if (!state.channel.live) return fail('not_live');
+    const recap = endStream(state, now, events, 'stopped');
+    return { recap };
+  }),
+
+  /** Mark the last stream's recap card as read. No payload. */
+  dismissStreamRecap: action((state) => {
+    const r = state.channel.recap;
+    if (!r || r.seen) return fail('no_recap');
+    r.seen = true;
+    return {};
   }),
 
   /** Accept a grant offer. Payload {grantId}. */
@@ -1302,6 +1941,15 @@ export const actions = {
     return {};
   }),
 };
+/** Carry a stage arrangement over to another stage, spot by spot (same row and column). */
+function refitLayout(layout, from, to) {
+  const out = new Array(to.cols * to.rows).fill(null);
+  for (let i = 0; i < (layout || []).length; i++) {
+    const r = Math.floor(i / from.cols), col = i % from.cols;
+    if (r < to.rows && col < to.cols) out[r * to.cols + col] = cleanCell(layout[i]);
+  }
+  return out;
+}
 function souvenirFor(cost) { return { coins: Math.floor(cost * T.souvenir.coinShare / 5) * 5, trinkets: T.souvenir.trinkets, feathers: T.souvenir.feathers }; }
 function cleanName(name) { return typeof name === 'string' ? name.replace(/[\u0000-\u001f<>]/g, '').trim().slice(0, 28) : ''; }
 
@@ -1434,6 +2082,7 @@ export function shopCatalog(state, category) {
     tier: tierOf(state, it.id), upgradePrice: upgradePrice(state, it.id),
     canBuy: it.category === 'seed' ? !it.free && canAfford(state, it.price) : !state.owned[it.id] && canAfford(state, it.price),
     feeders: it.category === 'seed' ? ITEMS.filter(f => f.category === 'feeder' && f.accepts.includes(it.id)).map(f => f.id) : undefined,
+    sizes: it.category === 'seed' ? seedSizes(state, it.id) : undefined,
   }));
 }
 /**
@@ -1625,10 +2274,331 @@ export function tripStatus(state, now = state.lastTick) {
 export function channelInfo(state, now = state.lastTick) {
   const c = state.channel;
   const next = T.milestones[c.milestone] || null;
+  const unclaimed = Math.floor(channelUnclaimed(state));
   return { started: c.started, canStart: !c.started && !!state.homeRegion && state.stats.visits >= 1, name: c.name, subscribers: Math.floor(c.subscribers),
-    ratePerHour: channelIncomeRate(state), unclaimed: Math.floor(channelUnclaimed(state, now)), cap: Math.floor(channelCap(state)),
-    full: c.started && channelUnclaimed(state, now) >= channelCap(state), gearMult: streamMult(state), footageHours: c.footageMs / HOUR,
-    live: c.started && state.visitors.length > 0, nextMilestone: next, milestonesReached: c.milestone, earned: c.earned };
+    ratePerHour: channelIncomeRate(state), unclaimed, cap: null, full: false, gearMult: streamMult(state), footageHours: c.footageMs / HOUR,
+    live: !!(c.started && c.live), stage: c.stage, streams: c.streams, recapWaiting: !!(c.recap && !c.recap.seen),
+    nextMilestone: next, milestonesReached: c.milestone, earned: c.earned };
+}
+/** The pantry: {level, name, capacity, used, free, stock: [{seedId, units}], treats: [{treatId, count}], next: {level, name, capacity, price, affordable} | null}. */
+export function pantryInfo(state) {
+  const lv = PANTRY_LEVELS[Math.min(PANTRY_LEVELS.length - 1, state.pantryLevel || 0)];
+  const used = pantryUsed(state);
+  const nx = PANTRY_LEVELS[lv.level + 1] || null;
+  return { level: lv.level, name: lv.name, desc: lv.desc, capacity: lv.capacity, used, free: Math.max(0, lv.capacity - used),
+    stock: ITEMS.filter(it => it.category === 'seed' && !it.free).map(it => ({ seedId: it.id, units: state.pantry[it.id] || 0 })),
+    treats: STREAM_TREATS.map(t => ({ treatId: t.id, count: state.treats[t.id] || 0, max: STREAM_TREAT_MAX })),
+    next: nx ? { level: nx.level, name: nx.name, desc: nx.desc, capacity: nx.capacity, price: nx.price, affordable: canAfford(state, nx.price) } : null };
+}
+/** Sack sizes for a seed: [{size, sizeId, units, price, perUnit, discount, locked, fits, affordable}] (fits: room in the pantry). */
+export function seedSizes(state, seedId) {
+  const seed = ITEM_BY_ID[seedId];
+  if (!seed || seed.category !== 'seed' || seed.free) return [];
+  const room = pantryCapacity(state) - pantryUsed(state);
+  return SEED_SIZES.map(sz => {
+    const price = seedPrice(seedId, sz.id, 1);
+    return { size: sz, sizeId: sz.id, units: sz.units, price, perUnit: price.coins / sz.units, discount: sz.discount,
+      locked: !!(sz.pantryLevel && (state.pantryLevel || 0) < sz.pantryLevel), fits: sz.units <= room, affordable: canAfford(state, price) };
+  });
+}
+/** One row per stream stage: {stage, stageId, unlocked, selected, subs, price, canUnlock, reason ('needs_subscribers' | 'cannot_afford' | null)}. */
+export function stageOptions(state) {
+  const c = state.channel;
+  return STREAM_STAGES.map(st => {
+    const unlocked = !!c.stages[st.id];
+    const reason = unlocked ? null : c.subscribers < st.subs ? 'needs_subscribers' : !canAfford(state, st.price) ? 'cannot_afford' : null;
+    return { stage: st, stageId: st.id, unlocked, selected: c.stage === st.id, subs: st.subs, price: st.price, canUnlock: c.started && !unlocked && !reason, reason };
+  });
+}
+const APPEAL_WORDS = [[0.95, 'quiet'], [1.15, 'pleasant'], [1.35, 'lively'], [1.6, 'buzzing'], [Infinity, 'irresistible']];
+const BUSY_WORDS = [[0.12, 'mostly empty'], [0.3, 'a few birds'], [0.5, 'busy'], [0.7, 'bustling'], [Infinity, 'packed']];
+const foodName = key => (key && key.startsWith('t:') ? TREAT_BY_ID[key.slice(2)]?.name : ITEM_BY_ID[key]?.name) || 'that';
+/**
+ * The live forecast while arranging the stage. layout defaults to the saved draft: {stageId?, spots?}.
+ * {stageId, stage, spots, filled, units: {seedId: n}, treats: {treatId: n}, totalUnits, ready, missing, missingTreats, buyPrice,
+ *  guests: [{speciesId, perHour, parties, rate, share, rarity, favourite, flock}], perHour, onStage, busy, busyWord, estMs, appeal, appealWord,
+ *  rareChance, clipChance, clipWord, estCoins, earn: {tips, ads, snack, clip}, foodCost, net, fans, fansPerHour, value: {seed, treats, total},
+ *  vsMixed: {coins, fans, ms} | null, bet: {coins, fans} ('up' | 'down' | 'same'), idleFoods: [key], warnings: [{kind, text}],
+ *  mood, centrepiece, distinct, mixPairs, sameEdges, reason ('empty_layout' | 'no_guests' | null), tips: [string]}
+ * perHour = honest guests (birds) an hour; onStage = birds on the stage on average; estMs = how long the stream should run;
+ * rareChance = expected rare guests (rarity 3+) per stream; estCoins = tips + ad money + snack fund + the likely clip bonus;
+ * foodCost = list price of the food the stream should use up (leftover seed goes back); net = estCoins - foodCost;
+ * vsMixed = this layout against the same dishes heaped with free mixed seed (null when it is all mixed seed).
+ */
+export function streamForecast(state, { stageId, spots } = {}, now = state.lastTick, lefts = null, live = null) {
+  const c = state.channel;
+  const st = STAGE_BY_ID[stageId] || STAGE_BY_ID[c.stage] || STAGE_BY_ID.tray;
+  const n = st.cols * st.rows;
+  const cells = [];
+  for (let i = 0; i < n; i++) cells.push(cleanCell((spots || c.layout)[i]));
+  const est = streamEstimate(state, st, cells, lefts, now, live);
+  const { pool, run, hours } = est;
+  const needs = layoutNeeds(st, cells);
+  const short = layoutShortfall(state, needs);
+  const filled = cells.filter(Boolean).length;
+  const eaten = est.eaten;
+  const idleFoods = [...new Set(cells.map((cell, i) => (cell && !eaten[i] ? cellKey(cell) : null)).filter(Boolean))];
+  const guests = est.guests;
+  const perHour = est.perHour;
+  // the mood of the chat: the food that is most of the stage
+  const moodW = {};
+  for (const cell of cells) if (cell) { const m = cellShow(cell).mood; moodW[m] = (moodW[m] || 0) + cellUnits(st, cell); }
+  const mood = Object.keys(moodW).sort((a, b) => moodW[b] - moodW[a])[0] || null;
+  // rare guests make the big clips; squabbles are small ones (they only nudge the word)
+  const clipWeight = run.rare + 0.15 * Math.min(6, est.squabbles);
+  const clipWord = perHour < 1 ? 'long shot' : clipWeight >= 2.5 ? 'high' : clipWeight >= 1 ? 'good' : clipWeight >= 0.3 ? 'some' : 'low';
+  const value = layoutValue(needs);
+  const busy = n ? run.peak / n : 0;
+  const lasts = run.lasts.map(x => (x === null ? null : Math.round(x)));
+  // the bet: the same dishes heaped with free mixed seed instead
+  let vsMixed = null;
+  const paid = cells.some(cell => cell && (cell.treatId || !ITEM_BY_ID[cell.seedId].free));
+  if (!lefts && paid && pool.rows.length) {
+    const plain = cells.map(cell => (cell ? { seedId: 'mixed_seed', scoops: cell.scoops || 2 } : null));
+    const base = streamEstimate(state, st, plain, null, now, null);
+    if (base.pool.rows.length) vsMixed = { coins: Math.round(est.net - base.net), fans: Math.round(run.fans - base.run.fans), ms: run.ms - base.run.ms, net: Math.round(base.net), fansBase: Math.round(base.run.fans) };
+    else vsMixed = { coins: Math.round(est.net), fans: Math.round(run.fans), ms: run.ms, net: 0, fansBase: 0 };
+  }
+  const dir = (d, tol) => (d > tol ? 'up' : d < -tol ? 'down' : 'same');
+  const bet = vsMixed ? { coins: dir(vsMixed.coins, 2), fans: dir(vsMixed.fans, Math.max(1, vsMixed.fansBase * 0.08)) } : null;
+  const tips = [], warnings = [];
+  if (!filled) tips.push('Pick a food from the pantry, then tap a spot to put a heap there.');
+  else {
+    for (const key of idleFoods) warnings.push({ kind: 'idle', food: key, text: `Nobody at home eats ${foodName(key).toLowerCase()} yet: those dishes will just sit there.` });
+    if (pool.rows.length && perHour < 2) {
+      const who = pool.rows.map(r => r.bird);
+      const names = who.length <= 2 ? `Only the ${who.map(b => b.name).join(' and the ')} ${who.length > 1 ? 'eat' : 'eats'} this${who.every(b => b.rarity >= 3) ? `, and ${who.length > 1 ? 'they are' : 'it is'} rare` : ''}` : 'Hardly anyone comes for this';
+      warnings.push({ kind: 'dead', text: `${names} (${perHour < 1 ? 'a bird every few hours at best' : `about ${Math.round(perHour)} birds an hour`}): the stage will stand empty most of the time.` });
+    }
+    if (!lefts && pool.rows.length && est.foodCost > 0 && est.net < 0) {
+      const fansUp = vsMixed && vsMixed.fans > 0 ? `; it does bring about ${fmtInt(vsMixed.fans)} more fans than mixed seed would` : '';
+      warnings.push({ kind: 'loss', text: `This uses about ${fmtInt(est.foodCost)} coins of food and should bring in about ${fmtInt(est.estCoins)}: roughly ${fmtInt(-est.net)} coins short${fansUp}.` });
+    }
+    if (!lefts && run.ms > 0) {
+      // a dish that will sit there long after the rest: say why (a food few birds want, or one they only peck at)
+      // (the stream wraps up once only scraps are left, so such a dish is still well stocked at the end)
+      const still = cells.map((cell, i) => (cell && eaten[i] && run.lasts[i] === null ? run.left[i] / Math.max(1, cellUnits(st, cell)) : 0));
+      const done = cells.filter((cell, i) => cell && eaten[i] && run.lasts[i] !== null).length;
+      let slowI = -1;
+      if (done >= 2) still.forEach((x, i) => { if (x >= 0.35 && (slowI < 0 || x > still[slowI])) slowI = i; });
+      if (slowI >= 0) {
+        const pct = Math.round(still[slowI] * 100);
+        const cell = cells[slowI], key = cellKey(cell), name = foodName(key).toLowerCase();
+        const eaters = pool.rows.filter(r => cellEats(cell).some(e => r.bird.diet.includes(e)));
+        const eaterShare = eaters.reduce((a, r) => a + (run.species[r.bird.id]?.birds || 0), 0) / Math.max(1e-9, run.birds);
+        const slowBite = !!cell.treatId || cellShow(cell).bite <= 0.85;   // one bird at a time pecks at a treat
+        const gone = !cell.treatId ? 'the rest goes back to the pantry'
+          : still[slowI] >= T.stream.treatBack ? 'the treat goes back on the shelf' : `a treat with less than ${Math.round(T.stream.treatBack * 100)}% left does not come back`;
+        const few = eaters.length <= 2 || eaterShare < 0.3;
+        const why = few ? `Few of my birds go for the ${name} (${eaters.length <= 2 ? `only the ${eaters.map(r => r.bird.name).join(' and the ')}` : 'a small share of the guests'})`
+          : slowBite ? `The ${name} is slow to eat (one bird at a time pecks at it, and the other dishes go faster)`
+          : `The ${name} is a bigger heap than the other dishes`;
+        const text = `${why}: it will still be about ${pct}% full when the other dishes are gone and the stream wraps up (${gone}).`;
+        warnings.push({ kind: 'slow', food: key, text });
+      }
+    }
+    if (pool.distinct < 2) tips.push('Mix in a second food: variety pulls in viewers and rarer guests.');
+    if (st.centre.length && !pool.centrepiece) tips.push('A treat on a starred spot makes a centrepiece: rare guests and bigger clips.');
+    if (!pool.sameEdges && filled >= 3) tips.push('Put two spots of the same food side by side: flocks settle into a patch.');
+    if (filled < n) tips.push(`${n - filled} empty spot${n - filled === 1 ? '' : 's'}: more food means more birds and a longer show.`);
+  }
+  return { stageId: st.id, stage: st, spots: cells, filled, units: needs.units, treats: needs.treats, totalUnits: needs.total,
+    ready: short.ok, missing: short.missing, missingTreats: short.missingTreats, buyPrice: short.price,
+    guests, perHour, onStage: run.onStage, peakOnStage: run.peak, busy, busyWord: BUSY_WORDS.find(([v]) => busy < v)[1], estMs: run.ms, busyMs: run.busyMs, lasts,
+    appeal: pool.appeal, appealWord: APPEAL_WORDS.find(([v]) => pool.appeal < v)[1],
+    rareChance: run.rare, clipChance: est.clipChance, clipWord, estCoins: est.estCoins, earn: est.earn, foodCost: est.foodCost, net: est.net,
+    fans: run.fans, fansPerHour: hours > 0 ? run.fans / hours : 0, value, vsMixed, bet, idleFoods, warnings,
+    mood, centrepiece: pool.centrepiece, distinct: pool.distinct, mixPairs: pool.mixPairs, sameEdges: pool.sameEdges,
+    reason: !filled ? 'empty_layout' : !pool.rows.length ? 'no_guests' : null, tips };
+}
+const fmtInt = v => String(Math.max(0, Math.round(v))).replace(/\B(?=(\d{3})+(?!\d))/g, ',');
+/** The money side of a layout's expected run (shared by the forecast and its free-mixed-seed comparison). */
+function streamEstimate(state, st, cells, lefts, now, live) {
+  const S = T.stream, c = state.channel, n = cells.length;
+  const pool = stagePool(state, st, cells, now);
+  const eatsCell = (bird, cell) => !!cell && cellEats(cell).some(e => bird.diet.includes(e));
+  const eaten = cells.map(cell => !!cell && pool.rows.some(r => eatsCell(r.bird, cell)));
+  const run = streamFluid(state, st, cells, lefts || cells.map(cell => cellUnits(st, cell)), now, live);
+  const hours = run.ms / HOUR;
+  const guests = pool.rows.map(r => {
+    const g = run.species[r.bird.id] || { birds: 0, parties: 0 };
+    return { speciesId: r.bird.id, rarity: r.bird.rarity, rate: r.rate, favourite: r.favourite, flock: streamFlock(r.bird),
+      perHour: hours > 0 ? g.birds / hours : 0, parties: hours > 0 ? g.parties / hours : 0, total: g.birds };
+  });
+  const perHour = hours > 0 ? run.birds / hours : 0;
+  for (const g of guests) g.share = run.birds > 0 ? g.total / run.birds : 0;
+  guests.sort((a, b) => b.perHour - a.perHour || a.rarity - b.rarity);
+  let clipW = 0, clipN = 0;
+  cells.forEach((cell, i) => { if (cell && eaten[i]) { clipW += cellShow(cell).clip; clipN++; } });
+  const clip = clipN ? clipW / clipN : 0;
+  // a clip worth keeping: a rare guest or a squabble between neighbours (first-timers come on top of that)
+  const squabbles = run.birds * S.squabble * clip * Math.min(1, run.onStage / Math.max(1, n)) * 1.5;
+  const clipsExpected = run.rare + squabbles;
+  const clipChance = Math.min(0.99, 1 - Math.exp(-clipsExpected));
+  // the likely clip of the day, for the earnings estimate
+  let bestScore = 0;
+  for (const g of guests) {
+    if (g.rarity >= 3 && g.total >= 0.6) bestScore = Math.max(bestScore, g.rarity * 1.5 * clip);
+    if (!c.guestbook[g.speciesId] && g.total >= 0.8) bestScore = Math.max(bestScore, 2 + g.rarity);
+    if (g.flock >= 3 && g.parties * hours >= 2) bestScore = Math.max(bestScore, 2.5);
+  }
+  if (squabbles >= 0.7) bestScore = Math.max(bestScore, (2 + 1.5) * clip);
+  const ad = S.adPerRootSub * Math.sqrt(Math.max(0, c.subscribers)) * pool.appeal * st.viewers;
+  const clipCoins = bestScore ? S.clipCoins * bestScore * (1 + Math.sqrt(c.subscribers) / S.clipRootDiv) : 0;
+  const earn = { tips: Math.round(run.tips), ads: Math.round(ad * hours), snack: Math.round(run.snack), clip: Math.round(clipCoins) };
+  const estCoins = earn.tips + earn.ads + earn.snack + earn.clip;
+  // the food the run uses up, at list price: leftover seed goes back to the pantry, a barely touched treat back on the shelf
+  let foodCost = 0;
+  if (!lefts) cells.forEach((cell, i) => {
+    if (!cell) return;
+    if (cell.treatId) { const u = cellUnits(st, cell); if (!(u > 0 && run.left[i] / u >= S.treatBack)) foodCost += TREAT_BY_ID[cell.treatId].price.coins; return; }
+    const seed = ITEM_BY_ID[cell.seedId];
+    if (!seed.free) foodCost += (cellUnits(st, cell) - Math.floor(run.left[i])) * (seed.price.coins || 0) / seed.bagUnits;
+  });
+  foodCost = Math.round(foodCost);
+  return { pool, run, hours, eaten, guests, perHour, clipsExpected, squabbles, clipChance, estCoins, earn, foodCost, net: estCoins - foodCost };
+}
+const DISH_SEAT = 0.9;   // a dish seats one bird; with comings and goings it is busy at most this share of the time
+/**
+ * The expected run of a stage, dish by dish: the guests share themselves over the dishes they eat (favourite food,
+ * fuller piles), each dish goes down at its own pace, and when one is licked clean the rest are re-shared.
+ * Ends when nothing anyone eats is left, the stage is likely to stand empty long enough to lose the viewers,
+ * scrapsMs after only scraps are left (the same rule as the live stream), or at maxMs.
+ * live: {all (dishes the stream started with), scrapsLeftMs (null until it is wrapping up), elapsedMs} for a stream on air.
+ * {ms, birds, parties, species: {id: {birds, parties}}, rare, tips, snack, fed, fans, onStage (average), peak (birds on the stage at the start),
+ *  busyMs (until the first dish is gone), lasts: [ms | null per spot], left: [units per spot at the end]}
+ */
+function streamFluid(state, st, cells, lefts, now, live = null) {
+  const S = T.stream, c = state.channel, n = cells.length;
+  const left = cells.map((cell, i) => (cell ? Math.max(0, lefts[i] || 0) : 0));
+  const full = cells.map(cell => cellUnits(st, cell) || 1);
+  const out = { ms: 0, birds: 0, parties: 0, species: {}, rare: 0, tips: 0, snack: 0, fed: 0, fans: 0, onStage: 0, peak: 0, busyMs: null, lasts: cells.map(() => null), left };
+  const tipMult = 1 + Math.sqrt(c.subscribers) / S.tipRootDiv, mult = streamMult(state);
+  const all = live ? live.all : cells.filter(Boolean).length;
+  const thr = scrapsAt(all);
+  let scraps = live && live.scrapsLeftMs != null ? Math.max(0, live.scrapsLeftMs) / HOUR : null;
+  const capH = (S.maxMs - (live ? live.elapsedMs || 0 : 0)) / HOUR;
+  let t = 0, occ = 0;
+  for (let phase = 0; phase <= n; phase++) {
+    const liveCells_ = cells.map((cell, i) => (cell && left[i] > 1e-6 ? cell : null));
+    const pool = stagePool(state, st, liveCells_, now);
+    if (!pool.rows.length) break;
+    // each species: parties an hour, birds per party, and how it spreads over the dishes it eats
+    const rows = pool.rows.map(r => {
+      const dishes = [];
+      let w = 0;
+      liveCells_.forEach((cell, i) => { if (cell && cellEats(cell).some(e => r.bird.diet.includes(e))) { const x = spotWeight(r.bird, cell, { units: full[i], left: left[i] }); dishes.push([i, x]); w += x; } });
+      const parties = streamPerHour(r.bird, r.rate);
+      return { bird: r.bird, parties, size: Math.min((1 + streamFlock(r.bird)) / 2, dishes.length), stayH: streamStay(r.bird) / HOUR, dishes, w };
+    });
+    const eatenSet = new Set(rows.flatMap(r => r.dishes.map(d => d[0])));
+    const m = eatenSet.size;
+    if (scraps === null && phase > 0 && m <= thr) scraps = S.scrapsMs / HOUR;   // only scraps left: the stream wraps up soon
+    const want = rows.reduce((a, r) => a + r.parties * r.size * r.stayH, 0);
+    const onStage = m && want > 0 ? m * (1 - Math.exp(-want / m)) : 0;
+    const room = want > 0 ? onStage / want : 0;
+    const rate = cells.map((cell, i) => (eatenSet.has(i) ? S.drainPerHour : 0));
+    const ate = cells.map(() => 0);
+    let birdsH = 0, partiesH = 0;
+    // who sits where: each species spreads over its dishes by preference, but a dish seats one bird at a time,
+    // so a favourite dish (a treat) that is always taken sends the rest of its fans to their other dishes
+    const share = rows.map(r => r.dishes.map(([, x]) => x / r.w));
+    for (let pass = 0; pass < 3; pass++) {
+      const occ = cells.map(() => 0);
+      rows.forEach((r, k) => { const bo = r.parties * r.size * room * r.stayH; r.dishes.forEach(([i], j) => { occ[i] += bo * share[k][j]; }); });
+      const cap = cells.map((_, i) => (occ[i] > DISH_SEAT ? DISH_SEAT / occ[i] : 1));
+      if (cap.every(c => c === 1)) break;
+      rows.forEach((r, k) => {
+        let lost = 0, open = 0;
+        r.dishes.forEach(([i], j) => { if (cap[i] < 1) { lost += share[k][j] * (1 - cap[i]); share[k][j] *= cap[i]; } else open += share[k][j]; });
+        if (lost > 0 && open > 0) r.dishes.forEach(([i], j) => { if (cap[i] === 1) share[k][j] += lost * share[k][j] / open; });
+      });
+    }
+    rows.forEach((r, k) => {
+      const bh = r.parties * r.size * room;   // birds an hour that find a seat
+      birdsH += bh; partiesH += r.parties * room;
+      r.dishes.forEach(([i], j) => { const e = bh * r.stayH * share[k][j] * nibbleOf(r.bird, cells[i]); rate[i] += e; ate[i] += e; });
+      r.share = share[k];
+    });
+    if (phase === 0) out.peak = onStage;
+    // the next dish to run out
+    let dt = Infinity, gone = -1;
+    for (const i of eatenSet) { const d = left[i] / rate[i]; if (d < dt) { dt = d; gone = i; } }
+    // a thin trickle of birds: the stage is likely to stand empty long enough for the viewers to drift off
+    const frac = all ? m / all : 0;
+    const q = S.quietMs / HOUR * Math.max(S.bareQuiet, frac * frac), lam = partiesH * q;
+    let stop = false;
+    if (lam < 12) { const tq = partiesH > 0 ? (Math.exp(lam) - 1) / partiesH + q * 0.5 : q; if (tq < dt) { dt = tq; stop = true; } }
+    if (scraps !== null && scraps <= dt) { dt = scraps; stop = true; }
+    if (capH - t <= dt) { dt = capH - t; stop = true; }
+    if (!(dt > 0) || !isFinite(dt)) break;
+    for (const r of rows) {
+      const bh = r.parties * r.size * room * dt;
+      const g = (out.species[r.bird.id] ||= { birds: 0, parties: 0 });
+      g.birds += bh; g.parties += r.parties * room * dt;
+      if (r.bird.rarity >= 3) out.rare += bh;
+      let tips = 0, hype = 0, sum = 0;
+      r.dishes.forEach(([i], j) => { const sh = cellShow(cells[i]), w = r.share[j]; tips += sh.tips * w; hype += sh.hype * w; sum += w; });
+      if (sum > 0) { tips /= sum; hype /= sum; }
+      out.tips += bh * S.tip * T.rarityCoin[r.bird.rarity - 1] * tips * tipMult;
+      out.fans += bh * T.hype[r.bird.rarity - 1] * mult * hype * pool.appeal * S.subs;
+    }
+    for (const i of eatenSet) { const e = ate[i] * dt; out.fed += e; out.snack += e * (cellShow(cells[i]).pay || 0); }
+    out.birds += birdsH * dt; out.parties += partiesH * dt;
+    occ += onStage * dt;
+    for (const i of eatenSet) left[i] = Math.max(0, left[i] - rate[i] * dt);
+    t += dt;
+    if (scraps !== null) scraps -= dt;
+    if (out.busyMs === null) out.busyMs = t * HOUR;
+    if (stop) break;
+    left[gone] = 0;
+    for (const i of eatenSet) if (left[i] <= 1e-6 * full[i]) { left[i] = 0; out.lasts[i] = t * HOUR; }
+  }
+  out.ms = Math.round(t * HOUR);
+  out.onStage = t > 0 ? occ / t : 0;
+  if (out.busyMs === null) out.busyMs = 0;
+  return out;
+}
+/**
+ * The live stream right now, for the stream view. null when not live.
+ * {id, stageId, stage, startedAt, elapsedMs, spots: [{index, cell, units, left, pct} | null], birds: [{id, speciesId, spot, at, landedAt, until, pose}],
+ *  viewers, peak, guestCount, guests, species, subs, coins (takings so far incl. ad money), clips, bestClip, appeal,
+ *  perHour, estEndAt, remainingMs, unitsLeft, wrapAt (when it wraps up: only scraps left; null before), snack (snack fund so far, in coins),
+ *  cost (list price of the food put out), log: [{t, k: 'land' | 'hop' | 'clip', sp, n?, spot?, food?, clip?, other?}]}
+ */
+export function streamInfo(state, now = state.lastTick) {
+  const L = state.channel.live;
+  if (!L) return null;
+  const st = STAGE_BY_ID[L.stage];
+  const spots = L.spots.map((s, i) => { if (!s) return null; const left = spotLeft(L, i, now); return { index: i, cell: { ...s.cell }, units: s.units, left, pct: s.units ? left / s.units : 0 }; });
+  const birds = L.birds.filter(b => b.until > now).map(b => ({ ...b, pose: streamPose(b, now) }));
+  const cells = spots.map(s => (s && s.left > 1e-9 ? s.cell : null));
+  const unitsLeft = spots.reduce((a, s) => a + (s ? s.left : 0), 0);
+  // what is left, at the pace the forecast expects for what is left
+  const wrapAt = L.scrapsAt ?? null;
+  const f = streamForecast(state, { stageId: L.stage, spots: cells }, now, spots.map(s => (s ? s.left : 0)),
+    { all: L.spots.filter(Boolean).length, scrapsLeftMs: wrapAt === null ? null : wrapAt - now, elapsedMs: now - L.startedAt });
+  const remainingMs = Math.max(0, Math.min(f.estMs, L.startedAt + T.stream.maxMs - now, wrapAt === null ? Infinity : wrapAt - now));
+  const wobble = 0.9 + 0.2 * (hashInt(Math.floor(now / 7000), L.startedAt % 100000) / 4294967296);
+  let ad = channelIncomeRate(state) * Math.max(0, now - L.lastAt) / HOUR;
+  let snack = L.snack || 0;
+  if (now > L.lastAt) L.spots.forEach((s, i) => {   // the snack fund since the last stage event (not yet settled)
+    if (!s || s.left <= 0) return;
+    const r = spotRate(L, i), used = s.left - spots[i].left;
+    if (r > 0 && used > 0) { const p = used * (r - T.stream.drainPerHour) / r * (cellShow(s.cell).pay || 0); ad += p; snack += p; }
+  });
+  return { id: L.id, stageId: L.stage, stage: st, startedAt: L.startedAt, elapsedMs: Math.max(0, now - L.startedAt), spots, birds,
+    viewers: Math.max(1, Math.round(streamViewers(state, L, birds.length) * wobble)), peak: L.peak, guestCount: L.guestCount, guests: { ...L.guests },
+    species: Object.keys(L.guests).length, subs: L.subs, coins: Math.floor(L.coins + ad), clips: L.clips.slice(), bestClip: L.clips[0] || null,
+    appeal: L.appeal, perHour: f.perHour, estEndAt: now + remainingMs, remainingMs, unitsLeft, wrapAt, snack: Math.floor(snack), cost: L.cost || 0,
+    log: (L.log || []).map(e => ({ ...e })) };
+}
+/** A stream guest's pose: 'fly' as it lands and leaves, otherwise peck / perch / sing / fluff in 12 s slots. */
+export function streamPose(b, now) {
+  if (now - (b.landedAt ?? b.at) < 1500 || b.until - now < 1500) return 'fly';
+  const slot = Math.floor((now - b.at) / T.poseMs);
+  const r = hashInt(b.poseSeed, slot) / 4294967296;
+  return r < 0.5 ? 'peck' : r < 0.72 ? 'perch' : r < 0.88 ? 'sing' : 'fluff';
 }
 /** Progress of an accepted grant: {progress, goal, pct, done}. Footage grants are reported in hours. */
 export function grantProgress(grant) {

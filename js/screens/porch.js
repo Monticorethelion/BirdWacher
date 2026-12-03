@@ -1017,7 +1017,7 @@ export function mount(el, ctx) {
         else if (o.seed.free || o.bagsNeeded === 0) label = 'Load';
         else label = `Load · ${priceHTML({ coins: o.buyCost })}`;
         act = o.canRefill ? '' : 'disabled';
-        const stock = o.seed.free ? 'free, never runs out' : o.stock ? `${o.stock} units in the pantry` : `${o.seed.price.coins} coins a bag`;
+        const stock = o.seed.free ? 'free, never runs out' : o.stock ? `${o.stock} scoops in the pantry` : `${o.seed.price.coins} coins a bag`;
         return `<div class="pb-row ${o.loaded ? 'is-loaded' : ''}">
           <span class="pb-row-icon sticker">${itemSVG(o.seedId, { size: 44 })}</span>
           <div class="pb-row-text"><b>${esc(o.seed.name)}</b>${o.loaded ? ' <span class="pb-tag">loaded</span>' : ''}<div class="note">${stock}</div>

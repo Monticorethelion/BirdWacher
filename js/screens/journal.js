@@ -54,7 +54,7 @@ export function badge(state) {
 // ---------------------------------------------------------------------------
 const REGION_BY_ID = Object.fromEntries(REGIONS.map(r => [r.id, r]));
 const TAPES = ['', 'pink', 'mint', 'blue'];
-const RARITY_WORD = ['', 'common', 'regular', 'scarce', 'rare', 'very rare'];
+const RARITY_WORD = ['', 'common', 'uncommon', 'scarce', 'rare', 'very rare'];
 const MOOD_WORD = {
   stranger: 'still a stranger',
   wary: 'a little wary of you',
@@ -673,7 +673,7 @@ export function mount(el, ctx) {
       <h2 class="jr-rtitle" style="--accent:${r.palette.accent}">${esc(r.name)}</h2>
       <p class="jr-rtag note">${esc(r.tagline)}</p>
       <div class="jr-wire" aria-hidden="true">${birds.map((b, i) => `<span class="jr-wire-bird" style="--t:${tilt('w' + b.id, 6)}deg;--y:${(hash01('wy' + b.id) * 8).toFixed(1)}px">${birdSVG(b.id, { pose: 'perch', size: 44, edge: false, flip: i % 3 === 1 })}</span>`).join('')}</div>
-      <p class="jr-fold-text"><b>8 birds</b> wait here, unmet.${pickCalls.length ? ` Somebody out there goes <q>${esc(pickCalls[0])}</q>${pickCalls[1] ? `, somebody else <q>${esc(pickCalls[1])}</q>` : ''}.` : ''}</p>
+      <p class="jr-fold-text"><b>${birds.length} birds</b> wait here, unmet.${pickCalls.length ? ` Somebody out there goes <q>${esc(pickCalls[0])}</q>${pickCalls[1] ? `, somebody else <q>${esc(pickCalls[1])}</q>` : ''}.` : ''}</p>
       <div class="jr-fold-actions">
         <button class="btn small secondary" data-expand="${rid}">Peek at the clues</button>
         <button class="btn small" data-go="travel">Plan a trip</button>
@@ -690,7 +690,7 @@ export function mount(el, ctx) {
         ${expanded.has(rid) && foundIn(state, rid) === 0 && rid !== state.homeRegion ? `<button class="jr-refold btn small secondary" data-fold="${rid}">Fold this page away</button>` : ''}
       </section>`;
   }
-  // Filter chips + a region index, so 48 birds are not one endless scroll.
+  // Filter chips + a region index, so all the birds are not one endless scroll.
   function filterCounts(state) {
     let photo = 0, todo = 0, keep = 0;
     for (const b of BIRDS) {
@@ -708,7 +708,7 @@ export function mount(el, ctx) {
         `<button class="jr-fchip" role="radio" data-filter="${k}" aria-checked="${filter === k}"><span>${w}</span><b>${c[k]}</b></button>`).join('')}</div>
       <div class="jr-jump" role="group" aria-label="Jump to a region"><span class="jr-jump-lbl">jump to</span>${regionOrder(state).map(rid => {
         const r = REGION_BY_ID[rid];
-        return `<button class="jr-jchip" data-jump="${rid}" style="--accent:${r.palette.accent}"><i></i><span>${esc(r.name.split(' ')[0])}</span><b>${foundIn(state, rid)}/8</b></button>`;
+        return `<button class="jr-jchip" data-jump="${rid}" style="--accent:${r.palette.accent}"><i></i><span>${esc(r.name.split(' ')[0])}</span><b>${foundIn(state, rid)}/${BIRDS_BY_REGION[rid].length}</b></button>`;
       }).join('')}</div>
     </div>`;
   }
@@ -719,7 +719,7 @@ export function mount(el, ctx) {
     if (key === lastTools) return;
     lastTools = key;
     for (const btn of body.querySelectorAll('.jr-fchip')) btn.querySelector('b').textContent = c[btn.dataset.filter];
-    for (const btn of body.querySelectorAll('.jr-jchip')) btn.querySelector('b').textContent = `${foundIn(state, btn.dataset.jump)}/8`;
+    for (const btn of body.querySelectorAll('.jr-jchip')) btn.querySelector('b').textContent = `${foundIn(state, btn.dataset.jump)}/${BIRDS_BY_REGION[btn.dataset.jump].length}`;
   }
   function applyFilter() {
     const cat = body.querySelector('.jr-catalog');
@@ -898,7 +898,7 @@ export function mount(el, ctx) {
       const r = REGION_BY_ID[rid];
       const n = c.byRegion[rid].keepsakes;
       parts.push(`<section class="jr-sbox" data-region="${rid}">
-        <h3 class="jr-box-title"><span>${esc(r.name)}</span><small>${n}/8</small></h3>
+        <h3 class="jr-box-title"><span>${esc(r.name)}</span><small>${n}/${c.byRegion[rid].total}</small></h3>
         <div class="jr-box-frame"><div class="jr-box-grid">${BIRDS_BY_REGION[rid].map(b => cellHTML(state, b.id)).join('')}</div></div>
       </section>`);
       for (const b of BIRDS_BY_REGION[rid]) sigs[b.id] = entrySig(state, b.id);
@@ -923,7 +923,7 @@ export function mount(el, ctx) {
     }
     if (any) {
       const c = E.journalCompletion(state);
-      for (const sec of body.querySelectorAll('.jr-sbox')) sec.querySelector('small').textContent = `${c.byRegion[sec.dataset.region].keepsakes}/8`;
+      for (const sec of body.querySelectorAll('.jr-sbox')) sec.querySelector('small').textContent = `${c.byRegion[sec.dataset.region].keepsakes}/${c.byRegion[sec.dataset.region].total}`;
     }
   }
 

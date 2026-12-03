@@ -90,8 +90,10 @@ export const REGIONS = [{ id, name, tagline, palette: {sky, ground, accent}, tra
 export const BIRDS = [{
   id,            // snake_case, unique, e.g. 'northern_cardinal'
   name, sci,     // common + scientific name (real species)
-  region,        // region id; exactly 8 birds per region (48 total)
+  region,        // region id; 8 birds per region, except eastern_backyard with 9 (the Carolina wren): 49 total
   rarity,        // 1 common .. 5 very rare; each region: three 1s, two 2s, one 3, one 4, one 5
+                 // (eastern_backyard has a third 2, the Carolina wren). Code and copy never hard-code
+                 // a per-region or total count: use BIRDS.length / BIRDS_BY_REGION[id].length
   size,          // 's' | 'm' | 'l'
   diet,          // array of seed item ids it comes for (1-3)
   likes,         // array of furniture/toy item ids that attract it (1-3)
@@ -109,7 +111,7 @@ export const BIRD_BY_ID; export const BIRDS_BY_REGION; // lookups
 `birdSVG(speciesId, { pose = 'perch', size = 96, flip = false } = {})` -> SVG string.
 Poses: `perch`, `peck`, `sing`, `fluff`, `fly`, `sleep`. Each species must be recognisable and
 distinct (colour blocks, markings, silhouette) in a cut-paper / sticker style consistent with the
-scrapbook look. Also `keepsakeSVG(keepsakeId, {size})` for the 48 keepsakes.
+scrapbook look. Also `keepsakeSVG(keepsakeId, {size})` for the 49 keepsakes (one per species).
 
 ## Item art (`js/art/items.js`, `js/art/scenery.js`)
 

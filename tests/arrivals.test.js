@@ -352,7 +352,7 @@ test('sponsorReserve: an escalating long-term sink that nudges that region\'s bi
   const opts = E.reserveOptions(s);
   assert.equal(opts.length, 6);
   assert.deepEqual(opts.map(o => o.reason), ['cannot_afford', 'no_birds', 'no_birds', 'no_birds', 'no_birds', 'no_birds']);
-  assert.deepEqual([opts[0].level, opts[0].maxLevel, opts[0].bonus, opts[0].nextBonus, opts[0].listed], [0, T.reserve.maxLevel, 0, T.reserve.bonus, 8]);
+  assert.deepEqual([opts[0].level, opts[0].maxLevel, opts[0].bonus, opts[0].nextBonus, opts[0].listed], [0, T.reserve.maxLevel, 0, T.reserve.bonus, 9]);
   s.coins = 1e7; s.trinkets = 1e5; s.feathers = 1e4;
   const rateBefore = E.visitChances(s).find(r => r.speciesId === 'mourning_dove').rate;
   let spent = 0, last = 0;

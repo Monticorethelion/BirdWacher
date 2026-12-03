@@ -1,8 +1,8 @@
 // Studio screen: the feeder-cam livestream channel, science grants and camera gear. Owned by the shop part.
 import * as E from '../engine.js';
-import { ITEM_BY_ID, ITEMS } from '../data/items.js';
+import { ITEM_BY_ID, ITEMS, STAGE_BY_ID, TREAT_BY_ID, STREAM_TREATS } from '../data/items.js';
 import { BIRD_BY_ID, REGIONS } from '../data/birds.js';
-import { itemSVG } from '../art/items.js';
+import { itemSVG, seedPileSVG, treatSVG } from '../art/items.js';
 import { birdSVG } from '../art/bird.js';
 import { backdropSVG } from '../art/scenery.js';
 import { ICONS } from '../art/icons.js';
@@ -20,9 +20,8 @@ let funded = []; // grants just claimed, shown stamped for a moment: {grant, rew
 export function badge(state) {
   if (!state || !state.homeRegion) return '';
   const done = state.grants.active.filter(g => g.done).length;
-  let full = 0;
-  try { full = E.channelInfo(state).full ? 1 : 0; } catch {}
-  const n = done + full;
+  const recap = state.channel && state.channel.recap && !state.channel.recap.seen ? 1 : 0;
+  const n = done + recap;
   return n ? String(n) : '';
 }
 
@@ -38,73 +37,326 @@ const pick = (arr, seed) => arr[Math.floor(hash01(seed) * arr.length) % arr.leng
 function ago(ms) { if (ms < 60000) return 'just now'; if (ms < 3600000) return `${Math.floor(ms / 60000)}m`; if (ms < 86400000) return `${Math.floor(ms / 3600000)}h`; return `${Math.floor(ms / 86400000)}d`; }
 function regionShort(state) { const r = REGIONS.find(x => x.id === state.homeRegion); return r ? r.name.split(' ')[0] : 'Porch'; }
 
-// ---------- chat ----------
-function chatNotes(state, now) {
-  const notes = [];
-  const vis = [...state.visitors].sort((a, b) => a.arrivedAt - b.arrivedAt);
-  const presentIds = new Set(vis.map(v => v.speciesId));
-  // recent past visitors (not here now), newest last
-  const recent = Object.entries(state.journal)
-    .filter(([id, j]) => j.lastSeenAt && !presentIds.has(id) && now - j.lastSeenAt < 6 * 3600000)
-    .sort((a, b) => a[1].lastSeenAt - b[1].lastSeenAt).slice(-3);
-  for (const [id, j] of recent) {
-    const b = BIRD_BY_ID[id]; if (!b) continue;
-    const seed = id + j.lastSeenAt;
-    const t = pick([
-      `missed the ${b.name} earlier, did anyone clip it?`,
-      `the ${b.name} at ${new Date(j.lastSeenAt).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })} made my whole morning`,
-      `rewatched the ${b.name} bit three times. no regrets`,
-      `${b.name} came, ate, left. a legend`,
-    ], seed);
-    notes.push({ at: j.lastSeenAt, who: pick(HANDLES, seed + 'w'), text: t, speciesId: id });
-  }
-  for (const v of vis) {
-    const b = BIRD_BY_ID[v.speciesId]; if (!b) continue;
-    const item = ITEM_BY_ID[v.itemId]?.name?.toLowerCase() || 'feeder';
-    const seed = v.id;
-    const pool = [
-      `${b.name} on the ${item}!! hi friend`,
-      `look at that little ${b.name} go`,
-      `"${b.call}" turn the volume UP`,
-      `the ${b.name} is back, lunch break saved`,
-    ];
-    if (v.why === 'decor') pool.push(`lol the ${b.name} only came for the ${item}`);
-    if (v.why === 'scatter') pool.push(`${b.name} on clean-up duty under the feeder`);
-    if (v.why === 'food' && v.seedId && v.seedId !== 'mixed_seed') pool.push(`the ${b.name} knows good ${ITEM_BY_ID[v.seedId]?.name.toLowerCase()} when it sees it`);
-    if (b.rarity >= 3) pool.push(`WAIT. a ${b.name}?? clipping this`, `chat be quiet the ${b.name} is shy`);
-    if (b.shy > 0.5) pool.push(`shhh nobody move, it's the ${b.name}`);
-    notes.push({ at: v.arrivedAt, who: pick(HANDLES, seed + 'w'), text: pick(pool, seed), speciesId: v.speciesId, live: true });
-  }
-  if (!notes.length || !vis.length) {
-    const quiet = [
-      'quiet porch right now. still the coziest tab i have open',
-      'the feeder swinging in the wind is content enough for me',
-      'anyone else leave this on while they work?',
-      'bring back the birds (respectfully)',
-    ];
-    const seed = String(Math.floor(now / 600000));
-    notes.push({ at: now - 30000, who: pick(HANDLES, seed + 'q'), text: pick(quiet, seed) });
-  }
-  return notes.slice(-6);
-}
-
 // ---------- channel page ----------
 function startHTML(state, info) {
   const short = regionShort(state);
   const ideas = [`${short} Feeder Cam`, 'Crumbs & Chirps', 'The Morning Perch', 'Live from my Porch'];
   return `<section class="st-start paper lined tilt-l">
     <i class="tape pink"></i>
-    <h2>Start a feeder-cam channel</h2>
-    <p>Point a camera at the feeder and let the internet watch. Every bird that lands brings new fans, fans bring in ad money (a second income next to the gifts), and the birds never ask for a cut.</p>
+    <h2>Start a feeder livestream</h2>
+    <p>Set out a little stage of seed piles in front of the camera, go live, and the show runs for as long as the seed lasts (even while I'm away). Different seed brings different guests; every guest brings fans and tips, and rare ones make the clip of the day.</p>
     ${info.canStart ? `
       <label class="label" for="st-name">Call it…</label>
       <input id="st-name" class="st-input" maxlength="28" autocomplete="off" placeholder="${esc(ideas[0])}" value="">
       <div class="st-ideas">${ideas.map(i => `<button class="st-idea" data-idea="${esc(i)}">${esc(i)}</button>`).join('')}</div>
-      <button class="btn berry st-golive" data-act="start">${icon('studio')} Go live</button>`
+      <button class="btn berry st-golive" data-act="start">${icon('studio')} Open the channel</button>`
     : `<p class="note">Wait for your first visitor: a feeder cam with no birds is just a feeder.</p>`}
   </section>`;
 }
 
+// ---------- the feeder livestream: setup, live view, recap ----------
+// Words: one "scoop" is one unit of seed (pantry, sacks, feeder). On the stage a dish holds 1-3 "heaps";
+// a heap is stage.scoop scoops (10 on the tray, more on the bigger stages).
+const FOOD_WORD = { mixed_seed: 'mixed seed', sunflower: 'sunflower', nyjer: 'nyjer', suet_cake: 'suet', nectar: 'nectar', orange_halves: 'oranges', mealworms: 'mealworms' };
+const MOOD_LINE = {
+  cozy: ['cozy little spread today', 'mixed seed and a cup of tea, perfect', 'the classics never miss', 'this is my comfort stream'],
+  cheery: ['sunflower day!! best day', 'listen to that cracking, so satisfying', 'the black seeds look like little gems on camera', 'shell confetti everywhere lol'],
+  calm: ['this is better than meditation', 'so peaceful. putting this on the big screen', 'nyjer days are my favourite days', 'my blood pressure just dropped 10 points'],
+  steady: ['the suet crew is here to work', 'woodpecker energy only', 'someone is going to hang upside down, i can feel it', 'suet: the protein bar of the bird world'],
+  gasp: ['watching for hummingbirds like a hawk', 'if a hummingbird shows up i am screaming', 'the red dish looks so pretty', 'sugar water season!!'],
+  bright: ['the oranges pop so much on camera', 'citrus cam!!', 'smells like summer through the screen', 'orange slices are such a vibe'],
+  hype: ['MEALWORM MAYHEM', 'chat is going feral for the worms', 'this is the good stuff, bring everyone', 'worm count update: dropping fast'],
+};
+const IDLE_LINE = ['the light on the stage is gorgeous right now', 'anyone else leave this on while they work?', 'hi from my lunch break', 'the little seed piles are so neat',
+  'first time here, this is lovely', 'is that a squirrel tail in the corner lol', 'saving this channel forever', 'hello from the night shift', 'my cat is watching this with me',
+  'the dish arrangement is so satisfying', 'can we get a name for the regulars', 'i can hear a car going past lol', 'this is my screensaver now', 'the wind in the leaves, so relaxing'];
+const EMPTY_LINE = ['where is everyone, come back birds', 'quiet stage... the calm before the flock', 'staring at seed. i am at peace', 'they always come back, be patient chat'];
+let sel = { kind: 'seed', id: 'mixed_seed' };   // what a tap on a stage spot puts there
+let chat = { id: null, seen: 0, recent: [], nextIdle: 0, mood: null, layoutAt: 0 };
+let lastFc = null;          // the forecast numbers before the last change, for the little +/- flags
+let justUnlocked = null;    // a stage that was just set up: a stamp on the setup card instead of a toast over the grid
+let confirmLive = false;    // the go-live button was tapped on a risky layout: show the "go live anyway?" card
+let onAirUntil = 0;         // just went live: an "on air" stamp on the screen (no toast over the chat)
+
+const stageOf = state => STAGE_BY_ID[state.channel.stage] || STAGE_BY_ID.tray;
+const cellArt = (cell, fill, size) => (cell.treatId ? treatSVG(cell.treatId, { fill, size }) : seedPileSVG(cell.seedId, { fill, size }));
+const cellName = cell => (cell.treatId ? TREAT_BY_ID[cell.treatId].name : ITEM_BY_ID[cell.seedId]?.name || 'seed');
+const keyName = key => (!key ? 'seed' : key.startsWith('t:') ? TREAT_BY_ID[key.slice(2)]?.name.toLowerCase() || 'treat' : FOOD_WORD[key] || 'seed');
+const bucket = p => Math.ceil(Math.max(0, Math.min(1, p)) * 8) / 8;
+const plural = name => (/(ch|sh|s|x)$/.test(name) ? name + 'es' : name + 's');
+function hoursText(ms) {
+  if (!(ms > 0)) return 'a moment';
+  const m = Math.round(ms / 60000);
+  if (m < 60) return `${Math.max(1, m)} min`;
+  const h = Math.floor(m / 60), r = m % 60;
+  return r >= 10 ? `${h} h ${r} min` : `${h} h`;
+}
+function clipCaption(clip) {
+  if (!clip) return '';
+  const b = birdName(clip.speciesId);
+  if (clip.kind === 'first') return `First time on camera: the ${b}!`;
+  if (clip.kind === 'rare') return `A ${b} on the stage! Chat lost it.`;
+  if (clip.kind === 'squabble') return `${b} vs ${birdName(clip.other)}: the great standoff`;
+  if (clip.kind === 'crowd') return `Full house: ${clip.count || 'so many'} birds at once`;
+  if (clip.kind === 'flock') return `A flock of ${clip.count || 'several'} ${plural(b)} drops in`;
+  return 'A lovely moment';
+}
+
+function channelHeadHTML(state, info) {
+  return `<section class="st-channel paper">
+    <i class="tape blue"></i>
+    <div class="st-chead">
+      <span class="st-avatar sticker">${birdSVG(state.homeList[0], { size: 52, pose: 'sing', props: false })}</span>
+      <div class="grow">
+        <h2 class="st-cname">${esc(info.name)}</h2>
+        <div class="st-csub"><b data-t="subs">${fmtNum(info.subscribers)}</b> fans · ${info.streams} stream${info.streams === 1 ? '' : 's'}${info.live ? ' · <b class="st-livetag">on air</b>' : ''}</div>
+      </div>
+      <button class="st-rename" data-act="rename" aria-label="Rename channel">✎</button>
+    </div>
+    <div class="st-jarrow">
+      <span class="st-jar">${icon('coin')}<b data-t="unclaimed">${fmtNum(info.unclaimed)}</b><span class="note">in the tip jar</span></span>
+      <button class="btn sun small st-claim" data-act="claim" ${info.unclaimed >= 1 ? '' : 'disabled'}>Tip it out</button>
+    </div>
+  </section>`;
+}
+
+const END_WORD = { stopped: 'wrapped early', tired: 'the light went', quiet: 'the viewers drifted off', eaten: 'every crumb eaten', scraps: 'only scraps left' };
+function recapHTML(state, r) {
+  const st = STAGE_BY_ID[r.stage];
+  const guests = Object.entries(r.guests).sort((a, b) => b[1] - a[1]);
+  const f = E.streamForecast(state);
+  const again = f.reason ? '' : f.ready ? 'Set up again (same layout)' : `Set up again · buy food ${fmtNum(f.buyPrice.coins)}`;
+  const short = f.reason || f.ready ? [] : Object.entries(f.missing).map(([id, n]) => `${n} scoops of ${FOOD_WORD[id]}`).concat(Object.entries(f.missingTreats).map(([id, n]) => `${n > 1 ? n + ' ' : 'a '}${TREAT_BY_ID[id].name.toLowerCase()}${n > 1 ? 's' : ''}`));
+  const can = !f.reason && (f.ready || E.canAfford(state, f.buyPrice));
+  const clip = r.bestClip;
+  const back = [...Object.entries(r.returned || {}).map(([id, n]) => `${n} scoops of ${esc(FOOD_WORD[id] || id)}`),
+    ...Object.entries(r.treatsBack || {}).map(([id, n]) => `${n > 1 ? n + ' ' : 'the '}${esc(TREAT_BY_ID[id]?.name.toLowerCase() || id)}${n > 1 ? 's' : ''} (barely touched)`)];
+  return `<section class="st-recap paper lined tilt-r">
+    <i class="tape pink"></i>
+    <span class="stamp st-wrap">that's a wrap</span>
+    <h3 class="st-rtitle">Stream recap</h3>
+    <p class="note st-rsub">${esc(st.name)} · ${hoursText(r.durationMs)} on air · ${END_WORD[r.reason] || END_WORD.eaten}</p>
+    <div class="st-rstats">
+      <span><b>${fmtNum(r.peak)}</b><small>peak viewers</small></span>
+      <span><b>${fmtNum(r.guestCount)}</b><small>guests · ${r.species} kind${r.species === 1 ? '' : 's'}</small></span>
+      <span><b>+${fmtNum(Math.round(r.subs))}</b><small>fans</small></span>
+    </div>
+    ${clip ? `<div class="st-clipday"><figure class="polaroid st-clippic"><span class="st-clipbird">${birdSVG(clip.speciesId, { size: 84, pose: clip.kind === 'squabble' ? 'fluff' : 'sing' })}</span>${clip.other ? `<span class="st-clipbird two">${birdSVG(clip.other, { size: 60, pose: 'fluff', flip: true })}</span>` : ''}<figcaption>clip of the day</figcaption></figure>
+      <p class="st-clipcap">${esc(clipCaption(clip))}</p></div>` : ''}
+    <div class="st-rguests">${guests.slice(0, 10).map(([id, n]) => `<span class="st-rg" title="${esc(birdName(id))}">${birdSVG(id, { size: 38 })}<i>x${n}</i></span>`).join('')}${guests.length > 10 ? `<span class="st-hmore">+${guests.length - 10}</span>` : ''}</div>
+    ${recapMoneyHTML(r)}
+    ${back.length ? `<p class="note">Back in the pantry: ${back.join(', ')}.</p>` : ''}
+    <div class="st-rbtns">
+      <button class="btn berry" data-act="again" ${can ? '' : 'disabled'}>${icon('studio')} ${again || 'Set up again'}</button>
+      <button class="btn secondary" data-act="relayout">Change the layout</button>
+    </div>
+    ${short.length ? `<p class="note center st-againnote">${can ? `The pantry is short of ${esc(short.join(' and '))}: going again buys ${short.length > 1 ? 'them' : 'it'} for ${fmtNum(f.buyPrice.coins)} coins (paper bags; sacks in the shop are cheaper).` : `Not enough coins for ${esc(short.join(' and '))}: change the layout or use what is in the pantry.`}</p>` : ''}
+  </section>`;
+}
+
+/** The recap's money: every source of takings, the food used up, and what the stream really made. */
+function recapMoneyHTML(r) {
+  const snack = r.snack || 0, ads = r.ads || 0;
+  const tips = Math.max(0, r.coins - snack - ads);
+  const rows = [['tips', tips], ['snack fund' + (r.fed ? ` (${fmtNum(r.fed)} scoops eaten)` : ''), snack], ['ad money', ads], ['clip bonus', r.bonus.coins]].filter(([, v]) => v >= 1);
+  if (r.snack === undefined) rows.splice(0, rows.length, ['tips & ads', r.coins], ['clip bonus', r.bonus.coins]);
+  const used = r.used ?? null;
+  const net = used === null ? null : r.total - used;
+  return `<div class="st-rmoney">
+    ${rows.filter(([, v]) => v >= 1).map(([k, v]) => `<div class="st-rrow"><span>${esc(k)}</span><b>+${fmtNum(v)}</b></div>`).join('')}
+    ${r.bonus.feathers ? `<div class="st-rrow"><span>golden feather</span><b>+${rewardHTML({ feathers: r.bonus.feathers })}</b></div>` : ''}
+    ${used ? `<div class="st-rrow cost"><span>food used up</span><b>−${fmtNum(used)}</b></div>` : ''}
+    <div class="st-rrow total ${net !== null && net < 0 ? 'neg' : ''}"><span>${used ? 'profit' : 'into the tip jar'}</span><b>${icon('coin')}${net !== null && used ? signed(net) : fmtNum(r.total)}</b></div>
+  </div>`;
+}
+function stageChipsHTML(state) {
+  return `<div class="st-stages" role="list">${E.stageOptions(state).map(o => {
+    const st = o.stage;
+    if (o.unlocked) return `<button class="st-stage ${o.selected ? 'on' : ''}" data-act="stage" data-id="${st.id}" role="listitem"><b>${esc(st.name)}</b><small>${st.cols}×${st.rows}</small></button>`;
+    return `<button class="st-stage locked ${o.canUnlock ? 'ready' : ''}" data-act="unlockstage" data-id="${st.id}" role="listitem"><b>${icon('lock')} ${esc(st.name)}</b><small>${o.reason === 'needs_subscribers' ? `${fmtNum(st.subs)} fans` : rewardHTML(st.price)}</small></button>`;
+  }).join('')}</div>`;
+}
+function boardHTML(state, f) {
+  const st = stageOf(state);
+  const cells = state.channel.layout;
+  const idle = new Set(f ? f.idleFoods : []);
+  return `<div class="st-board" style="--cols:${st.cols}" data-stage="${st.id}">${cells.map((c, i) => {
+    const star = st.centre.includes(i);
+    const key = c ? (c.treatId ? 't:' + c.treatId : c.seedId) : null;
+    const dots = c && c.seedId ? `<span class="st-scoops" aria-hidden="true">${[1, 2, 3].map(k => `<i class="${k <= c.scoops ? 'on' : ''}"></i>`).join('')}</span>` : '';
+    return `<button class="st-spot ${c ? 'full' : 'empty'} ${star ? 'star' : ''} ${key && idle.has(key) ? 'idle' : ''}" data-spot="${i}" aria-label="spot ${i + 1}: ${c ? esc(cellName(c)) + (c.scoops ? `, ${c.scoops} heap${c.scoops > 1 ? 's' : ''}` : '') : 'empty'}">
+      ${star ? '<span class="st-star" aria-hidden="true">★</span>' : ''}
+      ${c ? `<span class="st-pile">${cellArt(c, c.treatId ? 1 : 0.35 + 0.22 * c.scoops, 64)}</span>${dots}` : '<span class="st-plus1">+</span>'}
+      ${key && idle.has(key) ? '<span class="st-idle" aria-hidden="true">?</span>' : ''}
+    </button>`;
+  }).join('')}</div>`;
+}
+function paletteHTML(state, forecast) {
+  const seeds = ITEMS.filter(i => i.category === 'seed');
+  const used = forecast.units;
+  const chip = (kind, id, art, name, stockText, warn) => `<button class="st-chip ${sel.kind === kind && sel.id === id ? 'on' : ''} ${warn ? 'short' : ''}" data-act="pick" data-kind="${kind}" data-id="${id}">
+      <span class="st-chipart">${art}</span><span class="st-chipname">${esc(name)}</span><small>${stockText}</small></button>`;
+  const parts = seeds.map(it => {
+    if (it.free) return chip('seed', it.id, seedPileSVG(it.id, { size: 40 }), 'Mixed', 'free');
+    const have = state.pantry[it.id] || 0, need = used[it.id] || 0;
+    return chip('seed', it.id, seedPileSVG(it.id, { size: 40, fill: have ? 1 : 0.15 }), FOOD_WORD[it.id], need ? (need > have ? `buy ${need - have}` : `${have - need} left`) : `${have} scoops`, need > have);
+  });
+  for (const t of STREAM_TREATS) {
+    const have = state.treats[t.id] || 0, need = forecast.treats[t.id] || 0;
+    parts.push(chip('treat', t.id, treatSVG(t.id, { size: 40 }), t.name, need ? (need > have ? `buy · ${t.price.coins}c` : `${have - need} left`) : `${have} on shelf`, need > have));
+  }
+  parts.push(`<button class="st-chip erase ${sel.kind === 'erase' ? 'on' : ''}" data-act="pick" data-kind="erase" data-id="erase"><span class="st-chipart st-eraser">✕</span><span class="st-chipname">Clear</span><small>take back</small></button>`);
+  return `<div class="st-palette" role="toolbar" aria-label="Foods">${parts.join('')}</div>`;
+}
+function hintHTML(state) {
+  const st = stageOf(state);
+  if (sel.kind === 'erase') return '<span class="st-howtap">Tap a dish to clear it (seed goes back to the pantry).</span>';
+  const p = foodProfile(state, sel.kind, sel.id);
+  const tap = sel.kind === 'treat' ? `Tap a dish for the ${esc(p.name.toLowerCase())}${st.centre.length ? ' (★ = centrepiece)' : ''}.` : `Tap a dish, again to heap it (3 max · ${st.scoop} scoops a heap).`;
+  const who = p.eaters.length ? `${p.eaters.slice(0, 2).map(b => esc(b.name.split(' ').pop().toLowerCase())).join(', ')}${p.eaters.length > 2 ? ` +${p.eaters.length - 2}` : ''}` : '<b class="st-warnword">nobody at home yet</b>';
+  const tags = SHOW_WORD(p.show);
+  const money = p.cost ? `${cents(p.cost)}c a scoop, earns ${cents(p.pay)}c a scoop eaten` : `free, earns ${cents(p.pay)}c a scoop eaten`;
+  return `<span class="st-howtap">${tap}</span><span class="st-food"><b>${esc(p.treat ? p.name : FOOD_WORD[sel.id] || p.name)}</b> ${money} · ${who}${tags.length ? ` · <i>${tags.join(', ')}</i>` : ''}</span>`;
+}
+const fmtRate = v => (v < 10 ? v.toFixed(1) : String(Math.round(v)));
+const signed = v => `${v > 0 ? '+' : v < 0 ? '−' : '±'}${fmtNum(Math.abs(Math.round(v)))}`;
+const cents = v => (v >= 1 ? v.toFixed(2).replace(/0$/, '') : v.toFixed(2).replace(/^0/, ''));
+/** What one food does on the stream: price a scoop, the snack fund it earns a scoop eaten, who at home eats it. */
+function foodProfile(state, kind, id) {
+  const listed = state.homeList.filter(b => !state.hidden[b]).map(b => BIRD_BY_ID[b]).filter(Boolean);
+  if (kind === 'treat') {
+    const t = TREAT_BY_ID[id];
+    return { name: t.name, cost: t.price.coins / t.units, pay: t.show.pay, mood: t.show.mood, eaters: listed.filter(b => b.diet.some(d => t.eats.includes(d))), treat: true, show: t.show };
+  }
+  const it = ITEM_BY_ID[id];
+  return { name: it.name, cost: it.free ? 0 : (it.price.coins || 0) / it.bagUnits, pay: it.show.pay, mood: it.show.mood, eaters: listed.filter(b => b.diet.includes(id)), treat: false, show: it.show };
+}
+const SHOW_WORD = s => [s.hype >= 1.3 ? '+fans' : '', s.tips >= 1.3 ? 'big tips' : '', s.clip >= 1.5 ? 'clips' : '', s.bite <= 0.6 ? 'slow to eat' : s.bite >= 1.3 ? 'goes fast' : ''].filter(Boolean);
+/** The forecast numbers that get a little +/- flag when they change. */
+function fcNums(f) { return { lasts: f.estMs, birds: f.perHour, earn: f.net, fans: f.fans, busy: f.peakOnStage, appeal: f.appeal }; }
+function deltaHTML(k, f) {
+  if (!lastFc || f.reason) return '';
+  const a = lastFc[k], b = fcNums(f)[k];
+  if (a === undefined || b === undefined) return '';
+  const d = b - a;
+  const txt = k === 'lasts' ? (Math.abs(d) >= 60000 ? `${d > 0 ? '+' : '−'}${hoursText(Math.abs(d))}` : '')
+    : k === 'birds' ? (Math.abs(d) >= 0.5 ? `${d > 0 ? '+' : '−'}${fmtRate(Math.abs(d))}/h` : '')
+    : k === 'earn' || k === 'fans' ? (Math.abs(d) >= 1 ? `${d > 0 ? '+' : '−'}${Math.round(Math.abs(d))}` : '')
+    : k === 'busy' ? (Math.abs(d) >= 0.3 ? `${d > 0 ? '+' : '−'}${Math.abs(d).toFixed(1)}` : '')
+    : (Math.abs(d) >= 0.02 ? (d > 0 ? '▲' : '▼') : '');
+  return txt ? `<i class="st-delta ${d > 0 ? 'up' : 'down'}">${txt}</i>` : '';
+}
+/** The forecast in one line, in the food dock, so the effect of every tap is visible without scrolling. */
+function miniHTML(f) {
+  if (f.reason === 'empty_layout') return '';
+  if (f.reason === 'no_guests') return '<span class="st-mwarn">! nobody at home eats this</span>';
+  const w = f.warnings.length ? `<span class="st-mwarn">! ${f.warnings.length === 1 ? 'see the note below' : f.warnings.length + ' notes below'}</span>` : '';
+  return `<span><small>lasts</small> ~${hoursText(f.estMs)}${deltaHTML('lasts', f)}</span><span><small>birds</small> ${fmtRate(f.perHour)}/h${deltaHTML('birds', f)}</span><span class="${f.net < 0 ? 'st-neg' : ''}"><small>profit</small> ${signed(f.net)}${deltaHTML('earn', f)}</span><span><small>fans</small> +${fmtNum(Math.round(f.fans))}${deltaHTML('fans', f)}</span>${w}`;
+}
+/** The bet in coins: what the stream should bring in, the food it uses up, and the profit, plus the trade-off against free mixed seed. */
+function betHTML(f) {
+  const e = f.earn;
+  const parts = [['tips', e.tips], ['snack fund', e.snack], ['ads', e.ads], ['clip bonus', e.clip]].filter(([, v]) => v >= 1);
+  let vs = '';
+  if (f.vsMixed) {
+    const c = f.vsMixed.coins, fa = f.vsMixed.fans;
+    const tag = (d, label) => `<b class="st-vs ${d > 0 ? 'up' : d < 0 ? 'down' : ''}">${signed(d)} ${label}</b>`;
+    const verdict = c > 2 && fa >= 0 ? 'worth it' : c > 2 ? 'more coins, fewer fans' : fa > 2 && c >= -2 ? 'more fans for free' : fa > 2 ? 'fans for coins' : c < -2 ? 'not worth it' : 'about the same';
+    vs = `<p class="st-vsline"><span class="note">vs. free mixed seed:</span> ${tag(c, 'coins')} ${tag(fa, 'fans')} <em class="st-verdict ${c < -2 && fa <= 2 ? 'bad' : c > 2 || fa > 2 ? 'good' : ''}">${verdict}</em></p>`;
+  }
+  return `<div class="st-bet">
+    <span class="st-bcol"><small>brings in</small><b>${icon('coin')}${fmtNum(f.estCoins)}</b></span>
+    <span class="st-bop">−</span>
+    <span class="st-bcol"><small>food used</small><b>${fmtNum(f.foodCost)}</b></span>
+    <span class="st-bop">=</span>
+    <span class="st-bcol net ${f.net < 0 ? 'neg' : ''}"><small>profit</small><b>${signed(f.net)}</b>${deltaHTML('earn', f)}</span>
+  </div>
+  <p class="st-bparts note">${parts.map(([k, v]) => `${esc(k)} ${fmtNum(v)}`).join(' · ')}${f.foodCost ? ' · leftover seed goes back' : ''}</p>
+  ${vs}`;
+}
+function forecastHTML(state, f) {
+  if (f.reason === 'empty_layout') return `<div class="st-fc empty"><p class="note">${esc(f.tips[0])}</p></div>`;
+  const known = id => !!(state.journal[id]?.seenHome || state.journal[id]?.seenAway || state.channel.guestbook[id]);
+  const often = g => (g.perHour >= 6 ? 'lots' : g.perHour >= 1.5 ? 'often' : g.perHour >= 0.3 ? 'sometimes' : g.rarity >= 3 ? 'rare chance' : 'now and then');
+  const hearts = Math.max(1, Math.min(5, Math.round((f.appeal - 0.6) / 0.25)));
+  const n = f.stage.cols * f.stage.rows;
+  const seats = Math.round(f.peakOnStage);
+  const warn = f.warnings.map(w => `<p class="st-fwarn ${w.kind}">${w.kind === 'loss' ? icon('coin') : '!'} ${esc(w.text)}</p>`).join('');
+  const rare = f.rareChance >= 0.95 ? `~${fmtRate(f.rareChance)}` : f.rareChance >= 0.3 ? 'maybe 1' : f.rareChance >= 0.05 ? 'a long shot' : 'none likely';
+  return `<div class="st-fc ${f.warnings.some(w => w.kind === 'dead') ? 'dead' : ''}">
+    <div class="st-fchead"><span class="label">Forecast</span><span class="note">${f.mood ? `${esc(f.mood)} chat` : ''}</span></div>
+    ${f.guests.length ? betHTML(f) : ''}
+    ${warn}
+    ${f.guests.length ? `<div class="st-fguests">${f.guests.slice(0, 8).map(g => `<span class="st-fg ${g.rarity >= 3 ? 'rare' : ''}"><span class="st-fgb ${known(g.speciesId) ? '' : 'unknown'}">${birdSVG(g.speciesId, { size: 40 })}${g.flock > 1 ? `<i class="st-flock">×${g.flock}</i>` : ''}</span><small>${often(g)}</small></span>`).join('')}${f.guests.length > 8 ? `<span class="st-hmore">+${f.guests.length - 8}</span>` : ''}</div>`
+      : `<p class="st-fwarn dead">! None of my birds eat this. Try mixed seed or sunflower.</p>`}
+    ${f.guests.length ? `<div class="st-fnums">
+      <span><small>stream lasts</small><b>~${hoursText(f.estMs)}</b>${deltaHTML('lasts', f)}</span>
+      <span><small>birds</small><b>~${fmtRate(f.perHour)}/h</b>${deltaHTML('birds', f)}</span>
+      <span><small>new fans</small><b>+${fmtNum(Math.round(f.fans))}</b>${deltaHTML('fans', f)}</span>
+      <span><small>rare guests</small><b>${esc(rare)}</b><em>clips: ${esc(f.clipWord)}</em></span>
+      <span class="wide"><small>busy</small><b>${seats} of ${n}</b><em>${esc(f.busyWord)} at first</em>${deltaHTML('busy', f)}</span>
+      <span class="wide"><small>viewer appeal</small><b class="st-hearts" aria-label="${hearts} of 5">${'♥'.repeat(hearts)}<i>${'♥'.repeat(5 - hearts)}</i></b><em>${esc(f.appealWord)}</em>${deltaHTML('appeal', f)}</span>
+    </div>` : ''}
+    ${f.tips.length ? `<p class="st-ftip">${icon('star')} ${esc(f.tips[0])}</p>` : ''}
+  </div>`;
+}
+function goLiveHTML(state, f) {
+  if (f.reason) return `<button class="btn berry st-golive" disabled>${icon('studio')} Go live</button>`;
+  const missing = Object.entries(f.missing).map(([id, n]) => `${n} scoops of ${FOOD_WORD[id]}`).concat(Object.entries(f.missingTreats).map(([id, n]) => `${n} ${TREAT_BY_ID[id].name.toLowerCase()}`));
+  const can = f.ready || E.canAfford(state, f.buyPrice);
+  const risky = f.warnings.filter(w => w.kind === 'dead' || w.kind === 'loss');
+  const free = Object.keys(f.units).every(id => ITEM_BY_ID[id].free) && !Object.keys(f.treats).length;
+  if (confirmLive && risky.length && can) return `<div class="st-confirm paper">
+      <p class="st-ctitle">Go live with this layout?</p>
+      ${risky.map(w => `<p class="st-fwarn">${w.kind === 'loss' ? icon('coin') : '!'} ${esc(w.text)}</p>`).join('')}
+      <div class="st-cbtns"><button class="btn secondary" data-act="golive-no">Change it</button><button class="btn berry" data-act="golive-yes">${icon('studio')} Go live anyway</button></div>
+    </div>`;
+  return `<button class="btn berry st-golive ${risky.length ? 'risky' : ''}" data-act="golive" ${risky.length ? 'data-risky="1"' : ''} ${can ? '' : 'disabled'}>${icon('studio')} Go live${f.ready ? '' : ` · buy for ${fmtNum(f.buyPrice.coins)}`}</button>
+    <p class="note center st-uses">${f.ready ? `Puts out ${fmtNum(f.totalUnits)} scoops${free ? ' of free mixed seed' : ' from the pantry'}${Object.keys(f.treats).length ? ' and the treats' : ''}. Leftovers come back.` : `Short: ${missing.join(', ')}. ${can ? 'Bought in paper bags when you go live (sacks in the shop are cheaper).' : 'Not enough coins: use what is in the pantry.'}`}</p>`;
+}
+function setupHTML(state) {
+  const f = E.streamForecast(state);
+  const st = stageOf(state);
+  const fresh = justUnlocked === st.id;
+  return `<section class="st-setup paper ${fresh ? 'fresh' : ''}">
+    <i class="tape mint"></i>
+    <h3 class="st-mtitle">Set the stage <small>${esc(st.desc)}</small></h3>
+    ${stageChipsHTML(state)}
+    <div class="st-dock">
+      <div data-part="palette">${paletteHTML(state, f)}</div>
+      <p class="note st-how" data-part="hint">${hintHTML(state)}</p>
+      <div class="st-mini" data-part="mini">${miniHTML(f)}</div>
+    </div>
+    <div class="st-boardwrap">${fresh ? '<span class="stamp st-newstage">new stage!</span>' : ''}<div data-part="board">${boardHTML(state, f)}</div></div>
+    <div class="st-quick"><button class="btn small secondary" data-act="fillall">Fill empty dishes</button><button class="btn small secondary" data-act="clearall">Clear all</button></div>
+    <div data-part="forecast">${forecastHTML(state, f)}</div>
+    <div data-part="golive">${goLiveHTML(state, f)}</div>
+  </section>`;
+}
+function pantryHTML(state) {
+  const p = E.pantryInfo(state);
+  const jars = p.stock.map(s => `<span class="st-jarcell ${s.units ? '' : 'none'}" title="${esc(ITEM_BY_ID[s.seedId].name)}">${seedPileSVG(s.seedId, { size: 44, fill: s.units ? Math.min(1, 0.3 + s.units / 500) : 0 })}<b>${fmtNum(s.units)}</b><small>${esc(FOOD_WORD[s.seedId])}</small></span>`).join('');
+  const treats = p.treats.map(t => `<span class="st-jarcell ${t.count ? '' : 'none'}">${treatSVG(t.treatId, { size: 40 })}<b>${t.count}</b><small>${esc(TREAT_BY_ID[t.treatId].name)}</small></span>`).join('');
+  const pct = Math.min(100, p.used / p.capacity * 100);
+  return `<section class="st-pantry paper kraft tilt-l">
+    <i class="tape"></i>
+    <div class="row"><h3 class="st-mtitle grow">Pantry <small>${esc(p.name)}</small></h3><button class="btn small secondary" data-go="shop" data-cat="seed">Buy seed</button></div>
+    <div class="st-pbar"><i style="width:${pct.toFixed(1)}%"></i><span>${fmtNum(p.used)} / ${fmtNum(p.capacity)} scoops</span></div>
+    <div class="st-jars">${jars}</div>
+    <div class="st-jars treats">${treats}</div>
+    ${p.next ? `<div class="st-pnext"><span class="grow"><b>${esc(p.next.name)}</b>: room for ${fmtNum(p.next.capacity)} scoops${p.next.level === 2 ? ' and bulk crates' : ''}</span><button class="btn small ${p.next.affordable ? 'sun' : 'secondary'}" data-act="pantryup" ${p.next.affordable ? '' : 'disabled'}>${rewardHTML(p.next.price)}</button></div>` : '<p class="note">The seed barn: room for everything.</p>'}
+  </section>`;
+}
+function nextStageHTML(state, info) {
+  const o = E.stageOptions(state).find(x => !x.unlocked);
+  if (!o) return '';
+  const st = o.stage;
+  const pct = Math.min(1, info.subscribers / Math.max(1, st.subs));
+  return `<div class="st-nextstage"><span class="grow"><b>Next stage: ${esc(st.name)}</b> (${st.cols}×${st.rows}${st.centre.length ? ', centrepiece spot' : ''})<br><span class="note">${o.reason === 'needs_subscribers' ? `${fmtNum(info.subscribers)} / ${fmtNum(st.subs)} fans` : `ready! ${o.canUnlock ? '' : 'save up:'}`}</span></span>
+    ${o.reason === 'needs_subscribers' ? `<span class="st-ring" style="--p:${(pct * 100).toFixed(0)}"><i>${Math.round(pct * 100)}%</i></span>` : `<button class="btn small ${o.canUnlock ? 'sun' : 'secondary'}" data-act="unlockstage" data-id="${st.id}" ${o.canUnlock ? '' : 'disabled'}>${rewardHTML(st.price)}</button>`}</div>`;
+}
+
+// ----- the live view -----
 let tvBackdrop = { key: '', svg: '' };
 function tvBackdrop_(state, now) {
   const tod = E.timeOfDay(now);
@@ -116,129 +368,261 @@ function tvBackdrop_(state, now) {
   }
   return tvBackdrop.svg;
 }
-function liveTVHTML(state, now, info) {
-  const vis = state.visitors.slice(0, 4);
-  const birds = vis.map((v, i) => {
-    const pose = E.visitorPose(v, now);
-    return `<span class="st-tvbird" style="--x:${8 + i * 22 + hash01(v.id) * 6}%;--r:${(hash01(v.id + 'r') * 10 - 5).toFixed(1)}deg">${birdSVG(v.speciesId, { pose: pose === 'fly' ? 'perch' : pose, size: 64, flip: hash01(v.id + 'f') > 0.5 })}</span>`;
-  }).join('');
-  let empty = false; try { empty = E.feederInfo(state, now).empty; } catch {}
-  const watching = info.live ? Math.max(1, Math.round(Math.sqrt(info.subscribers) * 1.4 + hash01(String(Math.floor(now / 60000))) * 3)) : 0;
-  const idle = empty
-    ? `<span class="st-tvempty"><span>The feeder is empty, viewers are drifting off</span><button class="btn small sun" data-go="porch">Refill on the porch</button></span>`
-    : `<span class="st-tvfeeder">${itemSVG(state.porch.feeder.itemId, { size: 70 })}</span><span class="st-tvempty quiet"><span>between birds… the feeder sways</span></span>`;
-  return `<div class="st-tv">
-    <div class="st-tvscreen ${info.live ? 'on' : 'off'}">
+function liveHTML(state, now) {
+  const si = E.streamInfo(state, now);
+  const st = si.stage;
+  return `<section class="st-live paper">
+    <i class="tape pink"></i>
+    <div class="st-tv"><div class="st-tvscreen on st-stagecam" data-cols="${st.cols}" data-rows="${st.rows}">
       <span class="st-tvbg">${tvBackdrop_(state, now)}</span>
-      <span class="st-tvrail"></span>
-      ${birds || idle}
-      <span class="st-onair ${info.live ? 'live' : ''}"><i></i>${info.live ? 'LIVE' : empty ? 'off air' : 'stand by'}</span>
-      ${info.live ? `<span class="st-watch">${icon('eye')}<b data-t="watch">${watching}</b> watching</span>` : ''}
+      <div class="st-tvboard st-board" style="--cols:${st.cols}">${si.spots.map((s, i) => `<span class="st-tvspot ${s ? '' : 'empty'} ${st.centre.includes(i) ? 'star' : ''}" data-tvspot="${i}"><span class="st-tvpile" data-b=""></span><span class="st-tvbirds"></span></span>`).join('')}</div>
+      <span class="st-onair live"><i></i>LIVE</span>
+      <span class="st-watch">${icon('eye')}<b data-t="viewers">${si.viewers}</b></span>
+      <span class="st-timer" data-t="timer"></span>
+      <span class="st-clipflash" data-t="clipflash"></span>
+      ${onAirUntil > now ? `<span class="stamp st-onairstamp">on air! · ~${hoursText(si.remainingMs)}</span>` : ''}
+    </div></div>
+    <div class="st-livestats">
+      <span><small>on air</small><b data-t="elapsed"></b></span>
+      <span><small>on stage now</small><b data-t="onstage"></b></span>
+      <span><small>guests</small><b data-t="guests"></b></span>
+      <span><small>kinds</small><b data-t="kinds"></b></span>
+      <span><small>new fans</small><b data-t="subsgain"></b></span>
+      <span><small>earned so far</small><b>${icon('coin')}<em data-t="tips"></em></b></span>
     </div>
-  </div>`;
+    <div class="st-seedbar"><span class="note">seed left</span><span class="st-sbar"><i data-t="seedbar"></i></span><span class="note" data-t="seedleft"></span></div>
+    <p class="note st-wrapnote" data-t="wrap"></p>
+    <div class="st-chatbox"><div class="label">Live chat</div><ul class="st-chatlog" aria-live="off"></ul></div>
+    <div class="st-bestclip" data-t="bestclip"></div>
+    <button class="btn small secondary st-endbtn" data-act="endstream">Wrap up early (leftovers back to the pantry)</button>
+  </section>`;
+}
+// ----- the live chat: reacts to what happens on the stage (engine log), never repeats itself for a while -----
+function chatAdd(log, who, text, speciesId, cls = '', ago = '') {
+  if (!log || !text) return;
+  const li = h(`<li class="st-cl ${cls}">${speciesId ? `<span class="st-nbird">${birdSVG(speciesId, { size: 26 })}</span>` : ''}<span><b>${esc(who)}</b> ${esc(text)}${ago ? ` <i class="st-ago">${esc(ago)}</i>` : ''}</span></li>`);
+  log.appendChild(li);
+  while (log.children.length > 30) log.firstElementChild.remove();
+  log.scrollTop = log.scrollHeight;
+}
+/** Pick a line from a pool that has not been said recently (deterministic for a given seed). */
+function fresh(pool, seed) {
+  if (!pool.length) return '';
+  const start = Math.floor(hash01(String(seed)) * pool.length);
+  for (let k = 0; k < pool.length; k++) {
+    const line = pool[(start + k) % pool.length];
+    if (!chat.recent.includes(line)) { chat.recent.push(line); if (chat.recent.length > 40) chat.recent.shift(); return line; }
+  }
+  return '';
+}
+function guestPool(bird, food, n) {
+  const nm = bird.name, many = plural(nm);
+  const pool = n >= 2
+    ? [`here come ${n} ${many}!!`, `${nm} gang x${n} on the ${food}`, `a whole little flock of ${many}`, `${n} ${many} at once, i can't cope`, `the ${many} brought friends`, `${many} everywhere, love it`]
+    : [`${nm} on the ${food}!! hi friend`, `look at that little ${nm} go`, `"${bird.call}" turn the volume UP`, `${nm} going straight for the ${food}`, `welcome back ${nm}`, `the ${nm} picked the ${food}, respect`, `${nm} spotted, chat behave`];
+  if (bird.rarity >= 3) pool.push(`WAIT. a ${nm}?? clipping this`, `chat be quiet the ${nm} is shy`, `I have waited WEEKS for a ${nm}`, `rare guest alert: ${nm}`);
+  if (food === 'mealworms') pool.push(`the ${nm} found the worms, chaos incoming`, `worm acquired by ${nm}`);
+  if (food === 'nyjer') pool.push(`tiny ${nm} nibbles. so calm`, `${nm} on the nyjer, peak finch hours`);
+  if (food === 'nectar') pool.push(`sipping!! the ${nm} is SIPPING`);
+  if (food === 'oranges') pool.push(`${nm} with orange on its face lol`);
+  if (food === 'suet') pool.push(`${nm} chiselling the suet like a sculptor`);
+  return pool;
+}
+function hopPool(bird, food) {
+  const nm = bird.name;
+  return [`the ${nm} is dish-hopping lol`, `${nm} moved over to the ${food}, good choice`, `${nm} doing a buffet lap`, `the ${nm} said "and now dessert"`, `${nm} checking every dish like a food critic`];
+}
+function clipLine(clip, seed) {
+  const b = birdName(clip.speciesId);
+  if (clip.kind === 'squabble') return fresh([`FIGHT FIGHT FIGHT (politely). ${b} vs ${birdName(clip.other)}`, `the ${b} said MINE. clipped.`, `${b} and ${birdName(clip.other)} squaring up over a seed`], seed);
+  if (clip.kind === 'rare') return fresh([`CLIP IT. ${b} on stream!!`, `screenshotting the ${b} for my mum`, `a ${b}!!! I'm shaking`], seed);
+  if (clip.kind === 'crowd') return fresh([`full house!! every dish taken`, `${clip.count || 'so many'} birds on stage, new record?`], seed);
+  if (clip.kind === 'flock') return fresh([`FLOCK INCOMING. ${clip.count} ${plural(b)}`, `the ${b} family reunion is here`], seed);
+  return fresh([`first time we've seen a ${b} on here!`, `new guest alert: ${b}`, `${b} debut!! welcome`], seed);
+}
+/** Chat about the stage itself: patches, the centrepiece, dishes running low, how busy it is. */
+function layoutLine(si, seed) {
+  const pool = [];
+  const st = si.stage, live = si.spots.filter(s => s && s.left > 0);
+  const keyOf = s => (s.cell.treatId ? 't:' + s.cell.treatId : s.cell.seedId);
+  const kinds = new Set(live.map(keyOf));
+  if (kinds.size >= 4) pool.push(`${kinds.size} different foods out, this is a proper buffet`, 'the variety on this stage is unreal');
+  const centre = si.spots.find(s => s && s.cell.treatId && st.centre.includes(s.index) && s.left > 0);
+  if (centre) pool.push(`that ${keyName(keyOf(centre))} centrepiece is so pretty`, `the ${keyName(keyOf(centre))} in the middle is the star of the show`);
+  for (const s of live) {
+    const nb = si.spots.filter(o => o && o !== s && keyOf(o) === keyOf(s) && Math.abs(o.index - s.index) === 1);
+    if (nb.length) { pool.push(`love the ${keyName(keyOf(s))} patch`, `the ${keyName(keyOf(s))} corner is busy today`); break; }
+  }
+  if (si.wrapAt) pool.push('last dish standing, this was a lovely stream', 'wrapping up soon? thanks for the stream!!', 'only crumbs left, see you next stream');
+  const low = live.find(s => s.pct < 0.2);
+  if (low) pool.push(`the ${keyName(keyOf(low))} is nearly gone`, `someone top up the ${keyName(keyOf(low))} please`);
+  const gone = si.spots.find(s => s && s.left <= 0);
+  if (gone) pool.push(`rip ${keyName(keyOf(gone))} dish, you fed many`, `the ${keyName(keyOf(gone))} dish is licked clean`);
+  const n = si.birds.length;
+  if (n >= 5) pool.push(`${n} birds on screen right now!!`, 'it is RUSH HOUR on the stage', 'every dish has a customer');
+  else if (n === 0) pool.push(...EMPTY_LINE);
+  return fresh(pool, seed);
+}
+function logLine(state, e, seed) {
+  const bird = BIRD_BY_ID[e.sp];
+  if (!bird) return '';
+  if (e.k === 'clip') return clipLine({ kind: e.clip, speciesId: e.sp, other: e.other, count: e.n }, seed);
+  if (e.k === 'hop') return hash01(seed + 'h') < 0.4 ? fresh(hopPool(bird, keyName(e.food)), seed) : '';
+  return fresh(guestPool(bird, keyName(e.food), e.n || 1), seed);
+}
+function seedChat(state, si, log, now) {
+  const mood = E.streamForecast(state, { stageId: si.stageId, spots: si.spots.map(s => s && s.cell) }).mood;
+  chat = { id: si.id, seen: 0, recent: [], nextIdle: 0, mood, layoutAt: now + 20000 };
+  chatAdd(log, pick(HANDLES, si.id + 'h'), fresh(MOOD_LINE[mood] || IDLE_LINE, si.id), null, '', si.elapsedMs > 120000 ? ago(si.elapsedMs) + ' ago' : '');
+  // catch up on what happened while I was away: the last few things on the stage, oldest first
+  const past = si.log.slice(-9);
+  for (const e of past) {
+    const k = `${e.t}:${e.k}:${e.sp}`;
+    const line = e.k === 'hop' ? '' : logLine(state, e, k);
+    if (line) chatAdd(log, pick(HANDLES, k + 'w'), line, e.sp, e.k === 'clip' ? 'clip' : '', now - e.t > 90000 ? ago(now - e.t) + ' ago' : '');
+  }
+  chat.seen = si.log.length ? si.log[si.log.length - 1].t : 0;
+}
+function tickLive(body, state, now) {
+  const si = E.streamInfo(state, now);
+  if (!si) return;
+  const set = (k, v) => { const n = body.querySelector(`[data-t="${k}"]`); if (n && n.textContent !== v) n.textContent = v; };
+  set('viewers', fmtNum(si.viewers));
+  set('timer', si.wrapAt ? `wrapping up · ${hoursText(si.remainingMs)}` : `seed lasts ~${hoursText(si.remainingMs)}`);
+  set('wrap', si.wrapAt ? 'Only scraps left on the stage: the viewers are saying goodbye. Leftover seed goes back to the pantry.'
+    : `The snack fund so far: ${fmtNum(si.snack)} coins${si.cost ? ` (the food out cost ${fmtNum(si.cost)})` : ''}.`);
+  set('elapsed', hoursText(si.elapsedMs));
+  set('onstage', `${si.birds.length} / ${si.spots.filter(Boolean).length}`);
+  set('guests', fmtNum(si.guestCount));
+  set('kinds', String(si.species));
+  set('subsgain', `+${Math.floor(si.subs)}`);
+  set('tips', fmtNum(si.coins));
+  const total = si.spots.reduce((a, s) => a + (s ? s.units : 0), 0);
+  const bar = body.querySelector('[data-t="seedbar"]'); if (bar) bar.style.width = `${(si.unitsLeft / Math.max(1, total) * 100).toFixed(1)}%`;
+  set('seedleft', `${Math.round(si.unitsLeft)} / ${Math.round(total)} scoops`);
+  // piles shrink (redrawn only when they drop a step)
+  for (const s of si.spots) {
+    if (!s) continue;
+    const el = body.querySelector(`[data-tvspot="${s.index}"] .st-tvpile`);
+    if (!el) continue;
+    const b = String(bucket(s.pct));
+    if (el.dataset.b !== b) { el.dataset.b = b; el.innerHTML = cellArt(s.cell, Number(b), 72); el.parentElement.classList.toggle('gone', s.pct <= 0); }
+  }
+  // birds on the stage, keyed by bird so a bird is only redrawn when it lands, hops or changes pose
+  const want = new Map(si.birds.map(b => [String(b.spot), b]));
+  for (const spot of body.querySelectorAll('[data-tvspot]')) {
+    const slot = spot.querySelector('.st-tvbirds');
+    const b = want.get(spot.dataset.tvspot);
+    const id = b ? `${b.id ?? b.speciesId + b.at}@${b.landedAt ?? b.at}` : '';
+    const key = b ? `${id}:${b.pose}` : '';
+    if (slot.dataset.k !== key) {
+      const arriving = b && !(slot.dataset.k || '').startsWith(id + ':');
+      const hop = arriving && (b.landedAt ?? b.at) !== b.at;
+      slot.dataset.k = key;
+      slot.innerHTML = b ? `<span class="st-tvbird2 ${arriving ? (hop ? 'hop' : 'land') : ''}" style="--r:${(hash01(b.speciesId + b.at) * 10 - 5).toFixed(1)}deg">${birdSVG(b.speciesId, { pose: b.pose, size: 72, flip: hash01(b.at + 'f' + b.spot) > 0.5 })}</span>` : '';
+    }
+  }
+  // chat reacts to what is on screen
+  const log = body.querySelector('.st-chatlog');
+  if (log && chat.id !== si.id) { log.innerHTML = ''; seedChat(state, si, log, now); }
+  const fresh_ = si.log.filter(e => e.t > chat.seen);
+  if (fresh_.length) {
+    chat.seen = fresh_[fresh_.length - 1].t;
+    let said = 0;
+    for (const e of fresh_.slice(-6)) {
+      if (said >= 3) break;
+      const k = `${e.t}:${e.k}:${e.sp}`;
+      const line = logLine(state, e, k);
+      if (!line) continue;
+      chatAdd(log, pick(HANDLES, k + 'w'), line, e.sp, e.k === 'clip' ? 'clip' : '');
+      said++;
+      if (e.k === 'clip') {
+        const fl = body.querySelector('[data-t="clipflash"]');
+        if (fl) { fl.textContent = e.clip === 'first' ? 'new guest!' : e.clip === 'flock' ? 'flock!' : 'clip!'; fl.classList.remove('go'); void fl.offsetWidth; fl.classList.add('go'); }
+      }
+    }
+  }
+  if (now >= chat.nextIdle) {
+    const slot = Math.floor(now / 6000);
+    if (chat.nextIdle) {
+      const r = hash01(slot + 'k');
+      const on = si.birds[slot % Math.max(1, si.birds.length)];
+      let text = '', sp = null;
+      if (now >= chat.layoutAt && r < 0.3) { text = layoutLine(si, slot); chat.layoutAt = now + 25000; }
+      if (!text && on && r < 0.65) {
+        const food = si.spots[on.spot] ? keyName(si.spots[on.spot].cell.treatId ? 't:' + si.spots[on.spot].cell.treatId : si.spots[on.spot].cell.seedId) : 'seed';
+        text = fresh(guestPool(BIRD_BY_ID[on.speciesId], food, 1), slot); sp = text ? on.speciesId : null;
+      }
+      if (!text) text = fresh(si.birds.length ? (r < 0.8 ? MOOD_LINE[chat.mood] || IDLE_LINE : IDLE_LINE) : EMPTY_LINE.concat(IDLE_LINE), slot + 'i') || fresh(IDLE_LINE, slot + 'j');
+      chatAdd(log, pick(HANDLES, slot + 'i'), text, sp);
+    }
+    chat.nextIdle = now + 5000 + Math.floor(hash01(String(slot) + 'g') * 6000);
+  }
+  const bc = body.querySelector('[data-t="bestclip"]');
+  const key = si.bestClip ? si.bestClip.kind + si.bestClip.at : '';
+  if (bc && bc.dataset.k !== key) {
+    bc.dataset.k = key;
+    bc.innerHTML = si.bestClip ? `<span class="st-bcbird sticker">${birdSVG(si.bestClip.speciesId, { size: 40 })}</span><span class="grow"><span class="label">Clip of the day so far</span><br><span class="note">${esc(clipCaption(si.bestClip))}</span></span>` : '<span class="note">No clip yet: a rare guest, a squabble, a flock or a first-timer would do it.</span>';
+  }
 }
 
 function channelHTML(state, now) {
   const info = E.channelInfo(state, now);
   if (!info.started) return startHTML(state, info);
+  const r = state.channel.recap;
+  const parts = [channelHeadHTML(state, info)];
+  if (info.live) parts.push(liveHTML(state, now));
+  else {
+    if (r && !r.seen) parts.push(recapHTML(state, r));
+    else parts.push(setupHTML(state));
+  }
+  parts.push(`<section class="st-growbox paper">${nextStageHTML(state, info)}</section>`);
+  parts.push(pantryHTML(state));
+  parts.push(milestonesHTML(state, info));
+  parts.push(gearHTML(state));
+  parts.push(cameraHTML(state));
+  return parts.join('');
+}
+function milestonesHTML(state, info) {
   const T = E.TUNING;
   const out = channelOutlook(state);
   const prevSubs = info.milestonesReached ? T.milestones[info.milestonesReached - 1].subs : 0;
   const nm = info.nextMilestone;
   const mPct = nm ? Math.max(0, Math.min(1, (info.subscribers - prevSubs) / (nm.subs - prevSubs))) : 1;
-  const nf = out.nextFeather;
-  const gear = STREAM_GEAR.map(id => {
-    const it = ITEM_BY_ID[id]; const own = !!state.owned[id];
-    let pay = '';
-    if (!own) {
-      const w = channelOutlook(state, [id]);
-      const gain = w.fansPerHour - out.fansPerHour;
-      const wf = w.nextFeather;
-      const sooner = nf && wf && isFinite(nf.etaH) ? nf.etaH - wf.etaH : 0;
-      pay = gain > 0.05 ? `<span class="st-gpay">+${gain.toFixed(1)} fans/h${sooner >= 1 ? `<br>feather ${fmtEta(sooner).replace('~', '')} sooner` : ''}</span>` : '';
-    }
-    return `<button class="st-gear ${own ? 'own' : ''}" data-go="shop" data-cat="camera" data-item="${id}">
-      <span class="sticker">${itemSVG(id, { size: 44 })}</span>
-      <span class="st-gname">${esc(it.name)}</span>
-      <span class="st-gfx">+${Math.round(it.stream * 100)}% fans</span>
-      ${pay}
-      ${own ? '<span class="st-gown">hooked up</span>' : `<span class="st-gown no">${icon('lock')} ${rewardHTML(it.price)}</span>`}
-    </button>`;
-  }).join('');
-  const notes = chatNotes(state, now);
   const upcoming = out.next.slice(0, 4);
-  const ms = T.milestones.map((m, i) => `<span class="st-ms ${i < info.milestonesReached ? 'got' : i === info.milestonesReached ? 'next' : ''} ${m.feathers ? 'gold' : ''}" title="${m.subs} fans">${subsLabel(m.subs)}</span>`).join('');
   const paid = channelPaid(state);
-  // golden feathers are what camera gear costs: show the next piece they bring closer
-  const wantGear = ITEMS.filter(it => it.category === 'camera' && !state.owned[it.id] && it.price.feathers).sort((a, b) => a.price.feathers - b.price.feathers)[0];
-  const featherLine = nf ? `<div class="st-fgoal">${icon('feather')}<span class="grow">Next golden feather${nf.feathers > 1 ? `s (${nf.feathers})` : ''} at <b>${fmtNum(nf.subs)} fans</b>, <b data-t="feta">${fmtEta(nf.etaH)}</b> at this pace.${wantGear ? ` Feathers buy camera gear: ${Math.floor(state.feathers)} / ${wantGear.price.feathers} toward the ${esc(wantGear.name)}.` : ''}</span></div>` : '';
-  const footOffer = [...state.grants.offers, ...state.grants.active].find(g => g.type === 'footage');
-  const footHTML = `<div class="st-footage ${footOffer ? 'has' : ''}"><span class="sticker">${sealSVG(SPONSOR_INK['Ornithology Lab'])}</span><span class="grow">${footOffer
-      ? `The Ornithology Lab pays <b>${rewardHTML(footOffer.reward)}</b> for ${fmtNum(footOffer.params?.hours || 0)} hours of this footage.`
-      : `The Ornithology Lab buys feeder-cam footage: watch the post for a footage grant (about ${Math.round(30 * (T.grantCoins ?? 1))} coins an hour of birds on air).`}</span>
-      <button class="btn small secondary" data-act="tab" data-id="grants">Grants</button></div>`;
-  return `
-  <section class="st-channel paper">
-    <i class="tape blue"></i>
-    ${liveTVHTML(state, now, info)}
-    <div class="st-chead">
-      <span class="st-avatar sticker">${birdSVG(state.homeList[0], { size: 52, pose: 'sing', props: false })}</span>
-      <div class="grow">
-        <h2 class="st-cname">${esc(info.name)}</h2>
-        <div class="st-csub"><b data-t="subs">${fmtNum(info.subscribers)}</b> fans · about <b>${out.fansPerHour.toFixed(1)}</b> new an hour</div>
-      </div>
-      <button class="st-rename" data-act="rename" aria-label="Rename channel">✎</button>
-    </div>
-    <div class="st-ledger">
-      <div class="label">The channel has paid me</div>
-      <div class="st-lamts">${rewardHTML(paid) || '<span class="note">nothing yet: the first bonus comes at 10 fans</span>'}</div>
-      <div class="note">ad money + fan milestone bonuses · <b data-t="footage">${info.footageHours.toFixed(1)}</b> h of birds on air</div>
-    </div>
-  </section>
-
-  <section class="st-milestones paper lined">
+  return `<section class="st-milestones paper lined">
     <i class="tape corner-l"></i>
-    <h3 class="st-mtitle">Fan milestones <small>bonus paydays, on top of ads</small></h3>
+    <h3 class="st-mtitle">Fan milestones <small>bonus paydays</small></h3>
     ${nm ? `<div class="row st-mrow"><span class="label">Next: ${fmtNum(nm.subs)} fans</span><span class="grow"></span><span class="note"><span data-t="subs2">${fmtNum(info.subscribers)}</span> / ${fmtNum(nm.subs)}</span></div>
     <div class="st-bar mile"><i data-t="mile" style="width:${(mPct * 100).toFixed(1)}%"></i></div>` : '<div class="label">Every milestone reached!</div>'}
     ${upcoming.length ? `<div class="st-mup">${upcoming.map(m => `<span class="st-mcard ${m.feathers ? 'gold' : ''}"><b>${subsLabel(m.subs)}</b><small>fans</small><span class="st-mrew">${rewardHTML(m)}</span><em>${fmtEta(m.etaH)}</em></span>`).join('')}</div>` : ''}
-    ${featherLine}
-    <div class="st-mslist">${ms}</div>
-    <p class="note st-grow">Fans come with every bird that lands (a rare one is worth ten commons or more) and with photos: a 4★ shot of a rare bird brings about ${Math.round(out.photoFans(4, 4))}. Paces assume a full feeder.</p>
-  </section>
-
-  <section class="st-tipjar paper kraft tilt-r">
-    <div class="row">
-      <div class="grow">
-        <div class="label">Ad money</div>
-        <div class="st-pending">${icon('coin')}<b data-t="unclaimed">${fmtNum(info.unclaimed)}</b><span class="note">/ ${fmtNum(info.cap)} max · <span data-t="rate">${info.ratePerHour.toFixed(1)}</span>/h</span></div>
-        <div class="st-bar"><i data-t="jar" style="width:${(Math.min(1, info.unclaimed / Math.max(1, info.cap)) * 100).toFixed(1)}%"></i></div>
-        <div class="note" data-t="jarnote">${jarNote(info)}</div>
-      </div>
-    </div>
-    <button class="btn sun st-claim" data-act="claim" ${info.unclaimed >= 1 ? '' : 'disabled'}>Claim</button>
-  </section>
-
-  <section class="st-gearbox paper tilt-l">
+    <p class="note st-grownote">Fans come from stream guests (rare ones and mealworm crowds most of all) and from photos. Paces assume you stream your current layout around the clock.</p>
+    <div class="st-ledger"><div class="label">The channel has paid me</div><div class="st-lamts">${rewardHTML(paid) || '<span class="note">nothing yet</span>'}</div></div>
+  </section>`;
+}
+function gearHTML(state) {
+  const out = channelOutlook(state);
+  const gear = STREAM_GEAR.map(id => {
+    const it = ITEM_BY_ID[id]; const own = !!state.owned[id];
+    let pay = '';
+    if (!own) { const gain = channelOutlook(state, [id]).fansPerHour - out.fansPerHour; pay = gain > 0.05 ? `<span class="st-gpay">+${gain.toFixed(1)} fans/h</span>` : ''; }
+    return `<button class="st-gear ${own ? 'own' : ''}" data-go="shop" data-cat="camera" data-item="${id}">
+      <span class="sticker">${itemSVG(id, { size: 44 })}</span><span class="st-gname">${esc(it.name)}</span><span class="st-gfx">+${Math.round(it.stream * 100)}% fans</span>${pay}
+      ${own ? '<span class="st-gown">hooked up</span>' : `<span class="st-gown no">${icon('lock')} ${rewardHTML(it.price)}</span>`}</button>`;
+  }).join('');
+  const footOffer = [...state.grants.offers, ...state.grants.active].find(g => g.type === 'footage');
+  return `<section class="st-gearbox paper tilt-r">
     <i class="tape"></i>
     <div class="label">Stream gear</div>
-    <p class="note">More fans per bird means every milestone (and its feathers) comes sooner.</p>
+    <p class="note">More fans per guest, and bigger audiences.</p>
     <div class="st-gears">${gear}</div>
-    ${footHTML}
-  </section>
-
-  <section class="st-chat paper">
-    <i class="tape mint"></i>
-    <div class="label">Live chat</div>
-    <ul class="st-notes">${notes.map((n, i) => `<li class="st-note" style="--r:${(hash01(n.who + i) * 3 - 1.5).toFixed(1)}deg">
-      ${n.speciesId ? `<span class="st-nbird">${birdSVG(n.speciesId, { size: 30 })}</span>` : ''}
-      <span class="grow"><b>${esc(n.who)}</b> ${esc(n.text)}</span><small>${n.live ? 'live' : ago(now - n.at)}</small></li>`).join('')}</ul>
-  </section>
-  ${cameraHTML(state)}`;
+    <div class="st-footage ${footOffer ? 'has' : ''}"><span class="sticker">${sealSVG(SPONSOR_INK['Ornithology Lab'])}</span><span class="grow">${footOffer
+      ? `The Ornithology Lab pays <b>${rewardHTML(footOffer.reward)}</b> for ${fmtNum(footOffer.params?.hours || 0)} hours of birds on stream.`
+      : 'The Ornithology Lab buys stream footage: watch the post for a footage grant.'}</span>
+      <button class="btn small secondary" data-act="tab" data-id="grants">Grants</button></div>
+  </section>`;
 }
-const jarNote = info => info.full
-  ? 'The jar is full: tip it out so it keeps filling.'
-  : `About ${fmtNum(info.ratePerHour * 24)} coins a day at this size, and it grows with every fan. The jar holds ${E.TUNING.channelCapHours || 12} hours of it.`;
 
 function cameraHTML(state) {
   const c = cameraStars(state);
@@ -293,14 +677,17 @@ const streamMultWith = (state, extra = []) => {
   return m;
 };
 /**
- * Fans an hour with the porch as it is (feeder full), and when each coming milestone lands at that pace.
+ * Fans an hour while streaming the current stage layout, and when each coming milestone lands at that pace.
  * extra: camera gear ids to imagine owning. Used by the studio and by the shop's stream-gear cards.
  */
 export function channelOutlook(state, extra = []) {
   const T = E.TUNING;
   const mult = streamMultWith(state, extra);
   let raw = 0;
-  try { for (const r of E.ratePreview(state, {}).rows) raw += r.perHour * T.hype[(BIRD_BY_ID[r.speciesId]?.rarity || 1) - 1]; } catch {}
+  try {
+    const f = E.streamForecast(state);
+    raw = f.fansPerHour / Math.max(1, streamMultWith(state));
+  } catch {}
   const fansPerHour = raw * mult;
   const subs = state.channel.subscribers || 0;
   const next = T.milestones.slice(state.channel.milestone).map(m => ({ ...m, etaH: fansPerHour > 0.001 ? Math.max(0, m.subs - subs) / fansPerHour : Infinity }));
@@ -314,7 +701,7 @@ export function channelPaid(state) {
   return out;
 }
 export function fmtEta(h) {
-  if (!isFinite(h)) return 'when birds come';
+  if (!isFinite(h)) return 'stream to grow';
   if (h < 0.05) return 'any minute';
   if (h < 1) return `~${Math.max(5, Math.round(h * 12) * 5)} min`;
   if (h < 36) return `~${Math.round(h)} h`;
@@ -580,7 +967,7 @@ export function mount(el, ctx) {
   if (ctx.params?.tab === 'grants' || ctx.params?.tab === 'channel') tab = ctx.params.tab;
   el.innerHTML = `<div class="st-screen">
     <nav class="st-tabs" role="tablist">
-      <button class="st-tab" role="tab" data-tab="channel">${icon('studio')} Feeder cam<span class="st-tbadge" data-b="channel"></span></button>
+      <button class="st-tab" role="tab" data-tab="channel">${icon('studio')} Livestream<span class="st-tbadge" data-b="channel"></span></button>
       <button class="st-tab" role="tab" data-tab="grants">${icon('journal')} Grants<span class="st-tbadge" data-b="grants"></span></button>
     </nav>
     <div class="st-body"></div>
@@ -592,14 +979,19 @@ export function mount(el, ctx) {
   let editing = false;
   const signature = s => {
     const c = s.channel;
-    const base = [tab, c.started, c.name, c.milestone, Object.keys(s.owned).filter(k => ITEM_BY_ID[k]?.category === 'camera').join(','), funded.length, confirmAbandon];
+    const base = [tab, justUnlocked, c.started, c.name, c.milestone, Object.keys(s.owned).filter(k => ITEM_BY_ID[k]?.category === 'camera').join(','), funded.length, confirmAbandon];
     if (!c.started) base.push(s.stats.visits >= 1);
-    else if (tab === 'channel') { let empty = false; try { empty = E.feederInfo(s).empty; } catch {} base.push(Math.floor(c.subscribers), s.visitors.map(v => v.id).join(','), empty, E.timeOfDay(ctx.now()), s.porch.feeder.itemId, s.porch.feeder.seedId, s.porch.spots.join(','), Math.floor(c.earned || 0), Math.floor(s.feathers), s.homeList.length, s.grants.offers.length + ':' + s.grants.active.length); }
+    else if (tab === 'channel') {
+      // the live view updates itself every tick: only a new stream (or its end) rebuilds the page
+      base.push(c.live ? 'live:' + c.live.id : 'off', c.recap ? c.recap.id + ':' + c.recap.seen : '', c.stage, Object.keys(c.stages).join(','), c.streams, Math.floor(c.bank) >= 1,
+        Math.floor(c.subscribers / 10), Math.floor(s.feathers), s.grants.offers.length + ':' + s.grants.active.length);
+      if (!c.live) base.push(JSON.stringify(c.layout), JSON.stringify(s.pantry), JSON.stringify(s.treats), s.pantryLevel, Math.floor(s.coins / 10), s.homeList.length, Object.keys(s.hidden).join(','));
+    }
     if (tab === 'grants') {
       let empty = false; try { empty = E.feederInfo(s).empty; } catch {}
       base.push(s.grants.offers.map(g => g.id).join(','), s.grants.active.map(g => `${g.id}:${g.done}:${(g.species || []).length}`).join(','), s.grants.completed,
         JSON.stringify(s.owned), JSON.stringify(s.pantry), s.porch.feeder.itemId, s.porch.feeder.seedId, empty, s.porch.spots.join(','), s.homeList.length, Object.keys(s.hidden).join(','),
-        Math.floor(s.coins / 5), Math.floor(s.trinkets), Math.floor(s.feathers));
+        Math.floor(s.coins / 5), Math.floor(s.trinkets), Math.floor(s.feathers), !!s.channel.live);
     }
     return base.join('|');
   };
@@ -610,9 +1002,8 @@ export function mount(el, ctx) {
     const k = signature(s);
     for (const t of tabsEl.children) t.setAttribute('aria-selected', String(t.dataset.tab === tab));
     const done = s.grants.active.filter(g => g.done).length;
-    let full = false; try { full = E.channelInfo(s, now).full; } catch {}
     tabsEl.querySelector('[data-b="grants"]').textContent = done ? String(done) : (s.grants.offers.length ? '✉' : '');
-    tabsEl.querySelector('[data-b="channel"]').textContent = full ? '!' : '';
+    tabsEl.querySelector('[data-b="channel"]').textContent = s.channel.live ? '●' : (s.channel.recap && !s.channel.recap.seen) ? '!' : '';
     if (force || (k !== sig && !editing)) {
       sig = k; editing = false;
       const y = el.scrollTop;
@@ -621,8 +1012,20 @@ export function mount(el, ctx) {
       body.innerHTML = tab === 'channel' ? channelHTML(s, now) : grantsHTML(s, now);
       if (typed != null) { const i = body.querySelector('#st-name'); if (i) i.value = typed; }
       el.scrollTop = y;
+      chat.id = null;
     }
     tick(s, now);
+  };
+  /** Redraw just the setup parts after a tap on the stage (keeps the page and its scroll still). */
+  const refreshSetup = () => {
+    const s = ctx.store.get();
+    const f = E.streamForecast(s);
+    const put = (part, html) => { const n = body.querySelector(`[data-part="${part}"]`); if (n) n.innerHTML = html; };
+    const pal = body.querySelector('.st-palette'), px = pal ? pal.scrollLeft : 0;
+    put('board', boardHTML(s, f)); put('palette', paletteHTML(s, f)); put('hint', hintHTML(s)); put('mini', miniHTML(f)); put('forecast', forecastHTML(s, f)); put('golive', goLiveHTML(s, f));
+    const pal2 = body.querySelector('.st-palette'); if (pal2) pal2.scrollLeft = px;
+    lastFc = f.reason ? null : fcNums(f);
+    sig = signature(s);
   };
   const tick = (s, now) => {
     const info = E.channelInfo(s, now);
@@ -630,12 +1033,8 @@ export function mount(el, ctx) {
     if (info.started && tab === 'channel') {
       set('unclaimed', fmtNum(info.unclaimed));
       set('subs', fmtNum(info.subscribers)); set('subs2', fmtNum(info.subscribers));
-      set('footage', info.footageHours.toFixed(1));
-      set('rate', info.ratePerHour.toFixed(1)); set('earned', fmtNum(info.earned));
-      const jar = body.querySelector('[data-t="jar"]'); if (jar) jar.style.width = `${(Math.min(1, info.unclaimed / Math.max(1, info.cap)) * 100).toFixed(1)}%`;
-      set('jarnote', jarNote(info));
       const btn = body.querySelector('[data-act="claim"]'); if (btn) btn.disabled = info.unclaimed < 1;
-      body.querySelector('.st-tipjar')?.classList.toggle('full', info.full);
+      if (info.live) tickLive(body, s, now);
     }
     for (const n of body.querySelectorAll('[data-exp]')) { const v = fmtDuration(Number(n.dataset.exp) - now); if (n.textContent !== v) n.textContent = v; }
     if (tab === 'grants') for (const g of s.grants.active) {
@@ -644,6 +1043,41 @@ export function mount(el, ctx) {
       const t = body.querySelector(`[data-gpt="${g.id}"]`); if (t) { const v = g.type === 'footage' ? `${p.progress.toFixed(1)} / ${p.goal} h` : `${p.progress} / ${p.goal}`; if (t.textContent !== v) t.textContent = v; }
     }
   };
+  const streamError = (res) => ({
+    no_stock: 'Not enough in the pantry for that layout',
+    cannot_afford: 'Not enough coins for the missing seed',
+    no_guests: 'None of your birds eat what is on the stage',
+    empty_layout: 'Put some food on the stage first',
+    already_live: 'Already live!',
+  }[res.error] || 'Could not go live');
+  const goLive = () => {
+    const res = ctx.store.dispatch('goLive', { autoBuy: true });
+    if (!res.ok) { ctx.toast(streamError(res)); render(true); return false; }
+    onAirUntil = ctx.now() + 5000;   // a stamp on the stream itself instead of a toast over the chat
+    confirmLive = false;
+    el.scrollTop = 0;
+    render(true);
+    return true;
+  };
+  const tapSpot = (i) => {
+    confirmLive = false;
+    const s = ctx.store.get();
+    const f0 = E.streamForecast(s); lastFc = f0.reason ? null : fcNums(f0);
+    const st = stageOf(s);
+    const layout = s.channel.layout.map(c => (c ? { ...c } : null));
+    const cur = layout[i];
+    if (sel.kind === 'erase') layout[i] = null;
+    else if (sel.kind === 'treat') layout[i] = cur && cur.treatId === sel.id ? null : { treatId: sel.id };
+    else if (cur && cur.seedId === sel.id) layout[i] = cur.scoops >= E.TUNING.stream.maxScoops ? null : { seedId: sel.id, scoops: cur.scoops + 1 };
+    else layout[i] = { seedId: sel.id, scoops: 1 };
+    editing = true;   // the store fires on dispatch: keep the page (and the food strip's scroll) still, refreshSetup redraws the parts
+    const res = ctx.store.dispatch('setStreamLayout', { stageId: st.id, spots: layout });
+    editing = false;
+    if (!res.ok) { ctx.toast('That will not fit there'); return; }
+    refreshSetup();
+    const spot = body.querySelector(`[data-spot="${i}"]`);
+    if (spot) { spot.classList.add('pop'); }
+  };
   tabsEl.addEventListener('click', e => {
     const b = e.target.closest('[data-tab]'); if (!b || b.dataset.tab === tab) return;
     tab = b.dataset.tab; confirmAbandon = null; el.scrollTop = 0; render(true);
@@ -651,11 +1085,69 @@ export function mount(el, ctx) {
   body.addEventListener('click', e => {
     const idea = e.target.closest('[data-idea]');
     if (idea) { const i = body.querySelector('#st-name'); if (i) i.value = idea.dataset.idea; return; }
+    const spot = e.target.closest('[data-spot]');
+    if (spot) { tapSpot(Number(spot.dataset.spot)); return; }
     const go = e.target.closest('[data-go]');
     if (go) { const pr = {}; if (go.dataset.cat) pr.category = go.dataset.cat; if (go.dataset.item) pr.item = go.dataset.item; ctx.go(go.dataset.go, pr); return; }
     const b = e.target.closest('[data-act]'); if (!b) return;
     const act = b.dataset.act, id = b.dataset.id;
     if (act === 'tab') { tab = id; el.scrollTop = 0; render(true); return; }
+    if (act === 'pick') { confirmLive = false; sel = { kind: b.dataset.kind, id }; const f0 = E.streamForecast(ctx.store.get()); lastFc = f0.reason ? null : fcNums(f0); refreshSetup(); return; }
+    if (act === 'fillall' || act === 'clearall') {
+      const s = ctx.store.get();
+      const fillCell = sel.kind === 'treat' ? { seedId: 'mixed_seed', scoops: 2 } : sel.kind === 'seed' ? { seedId: sel.id, scoops: 2 } : null;
+      const f0 = E.streamForecast(s); lastFc = f0.reason ? null : fcNums(f0);
+      const layout = act === 'clearall' ? s.channel.layout.map(() => null) : s.channel.layout.map(c => c || (fillCell ? { ...fillCell } : null));
+      editing = true; ctx.store.dispatch('setStreamLayout', { spots: layout }); editing = false;
+      refreshSetup(); return;
+    }
+    if (act === 'stage') {
+      lastFc = null;
+      const res = ctx.store.dispatch('setStreamLayout', { stageId: id });
+      if (!res.ok) ctx.toast('That stage is still locked');
+      render(true); return;
+    }
+    if (act === 'unlockstage') {
+      const res = ctx.store.dispatch('unlockStage', { stageId: id });
+      if (!res.ok) {
+        const st = STAGE_BY_ID[id];
+        ctx.toast(res.error === 'needs_subscribers' ? `The ${st.name} needs ${fmtNum(st.subs)} fans` : res.error === 'cannot_afford' ? `The ${st.name} costs more than I have` : 'Could not set that up');
+        return;
+      }
+      justUnlocked = id; lastFc = null;
+      tab = 'channel'; render(true);
+      body.querySelector('.st-boardwrap')?.scrollIntoView({ block: 'center', behavior: 'smooth' });
+      return;
+    }
+    if (act === 'golive') {
+      if (b.dataset.risky === '1') { confirmLive = true; refreshSetup(); body.querySelector('.st-confirm')?.scrollIntoView({ block: 'center', behavior: 'smooth' }); return; }
+      justUnlocked = null; goLive(); return;
+    }
+    if (act === 'golive-yes') { justUnlocked = null; goLive(); return; }
+    if (act === 'golive-no') { confirmLive = false; refreshSetup(); body.querySelector('.st-boardwrap')?.scrollIntoView({ block: 'center', behavior: 'smooth' }); return; }
+    if (act === 'again') {
+      const s = ctx.store.get();
+      if (E.channelInfo(s).unclaimed >= 1) { const res = ctx.store.dispatch('claimChannel'); if (res.ok) burst(b, res.coins, `+${res.coins}`); }
+      ctx.store.dispatch('dismissStreamRecap');
+      goLive(); return;
+    }
+    if (act === 'relayout') {
+      const s = ctx.store.get();
+      if (E.channelInfo(s).unclaimed >= 1) { const res = ctx.store.dispatch('claimChannel'); if (res.ok) burst(b, res.coins, `+${res.coins}`); }
+      ctx.store.dispatch('dismissStreamRecap');
+      render(true); return;
+    }
+    if (act === 'endstream') {
+      if (b.dataset.sure !== '1') { b.dataset.sure = '1'; b.textContent = 'Tap again to wrap up now'; return; }
+      ctx.store.dispatch('endStream');
+      el.scrollTop = 0; render(true); return;
+    }
+    if (act === 'pantryup') {
+      const res = ctx.store.dispatch('upgradePantry');
+      if (!res.ok) { ctx.toast('Not enough for the new shelves yet'); return; }
+      ctx.toast(`${E.pantryInfo(ctx.store.get()).name}: room for ${fmtNum(res.capacity)} scoops!`);
+      render(true); return;
+    }
     if (act === 'load') {
       const res = ctx.store.dispatch('refillSeed', { seedId: id });
       if (!res.ok) { ctx.toast(res.error === 'feeder_full' ? 'The feeder is already full' : 'Could not load it'); return; }
@@ -672,7 +1164,7 @@ export function mount(el, ctx) {
       const name = (body.querySelector('#st-name')?.value || '').trim() || body.querySelector('#st-name')?.placeholder || '';
       const res = ctx.store.dispatch('startChannel', { name });
       if (!res.ok) { ctx.toast(res.error === 'no_visitors_yet' ? 'Wait for the first bird to land' : 'Could not start the channel'); return; }
-      ctx.toast(`"${res.name}" is live!`);
+      ctx.toast(`"${res.name}" is ready. Set the stage and go live!`);
       render(true); return;
     }
     if (act === 'rename') {

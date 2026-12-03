@@ -7,6 +7,7 @@ catalogue. This file is the contract screens code against. Everything here is co
 ```js
 import * as E from './engine.js';                  // from a screen: '../engine.js'
 import { ITEMS, ITEM_BY_ID, ITEMS_BY_CATEGORY } from './data/items.js';
+import { SEED_SIZES, PANTRY_LEVELS, STREAM_TREATS, STREAM_STAGES } from './data/items.js';   // the livestream catalogue
 
 E.createInitialState(now, seed?) -> state          // homeRegion null until chooseHome
 E.advance(state, now)            -> events[]       // simulate lastTick..now (offline gaps too), mutates state
@@ -27,7 +28,7 @@ state: `E.feederInfo(store.get(), ctx.now())`.
   state (`nextArrivalAt`, each visitor's `leaveAt`, the trip plan, `grants.nextOfferAt`). So one
   `advance` over 3 days gives **exactly** the same state as thousands of 1 s ticks (tested).
 - A long gap is cheap: nothing happens once the feeder is empty, so offline progress is capped by
-  the seed running out (plus the channel cap). The gift pile is sized so one unattended fill of any
+  the seed running out (and a livestream by its stage running out). The gift pile is sized so one unattended fill of any
   feeder always fits.
 - Arrivals are memoryless. Whenever the porch changes (seed, feeder, items, show/hide, a new bird, a
   reserve level) the next arrival is redrawn from the new rates. `nextArrivalAt` is `null` whenever
@@ -56,7 +57,7 @@ Treat the state as read-only outside the engine. It is plain JSON (safe to `JSON
 
 ```js
 {
-  version: 4,                     // migrate() upgrades any older save; the storage key never changes (see "Saves")
+  version: 7,                     // migrate() upgrades any older save; the storage key never changes (see "Saves")
   createdAt, lastTick,            // ms
   rng,                            // uint32 PRNG state
   nextId,                         // counter behind every generated id
@@ -66,6 +67,8 @@ Treat the state as read-only outside the engine. It is plain JSON (safe to `JSON
 
   owned: { [itemId]: 1 },         // feeders, furniture, toys, camera gear the player owns (not seed)
   pantry: { [seedId]: units },    // bought seed waiting to be loaded, whole units; mixed_seed is never here (it is free and endless)
+  pantryLevel,                    // 0..3, index into PANTRY_LEVELS (how much paid seed the pantry holds); use E.pantryInfo
+  treats: { [treatId]: count },   // stream treats on the treat shelf (max 9 each)
 
   porch: {
     feeder: {
@@ -78,7 +81,7 @@ Treat the state as read-only outside the engine. It is plain JSON (safe to `JSON
     spots: [itemId | null, ...],  // porch spots, length 3..6; index = spot number
   },
 
-  homeList: [speciesId, ...],     // birds allowed to visit home: the 8 home birds, then trip birds in the order they came
+  homeList: [speciesId, ...],     // birds allowed to visit home: the home region's birds (8, or 9 for eastern_backyard), then trip birds in the order they came
   hidden: { [speciesId]: true },  // show/hide list: present = switched off
 
   visitors: [{
@@ -114,12 +117,30 @@ Treat the state as read-only outside the engine. It is plain JSON (safe to `JSON
 
   channel: {
     started, name, startedAt,
-    subscribers,                  // float; show Math.floor
-    unclaimed,                    // coins waiting at lastTick (float); use E.channelInfo for display
-    bank, bankAt,                 // internal anchor - do not use
+    subscribers,                  // float ("fans" in the UI); show Math.floor
+    unclaimed,                    // legacy mirror, ignore; use E.channelInfo().unclaimed
+    bank, bankAt,                 // the tip jar: stream takings + clip bonuses waiting for claimChannel (float)
     milestone,                    // how many TUNING.milestones have been paid
-    footageMs,                    // total time with the channel live and a bird in frame
+    footageMs,                    // total time on air with a bird on the stage
     earned,                       // coins ever claimed
+    stage,                        // selected stage id (STREAM_STAGES)
+    stages: { [stageId]: 1 },     // unlocked stages ('tray' always)
+    layout: [cell | null, ...],   // the arranged stage, one entry per spot (cols x rows); cell = {seedId, scoops 1-3} | {treatId}
+    live: null | {                // the stream on air - use E.streamInfo
+      id, stage, startedAt, lastAt, nextAt,
+      spots: [{ cell, units, left } | null],   // units put out / left at lastAt (between events every pile goes down in a straight line)
+      birds: [{ id, speciesId, spot, at, landedAt, until, hopAt, poseSeed }],   // one bird per dish; landedAt moves when it hops
+      cool, guests: { [speciesId]: n }, guestCount, missed, peak, subs, coins, clips, appeal, units, crowd, flockClips,
+      seq,                        // bird ids
+      quietFrom,                  // when the stage last went empty (null while birds are on it)
+      log: [{ t, k: 'land' | 'hop' | 'clip', sp, n?, spot?, from?, food?, clip?, other? }],  // the last 40 happenings, for the live chat
+      cost,                       // what the food put out was worth at list price (coins)
+      fed, snack, ads,            // units guests have eaten, the snack fund they paid (coins), ad money so far (all floats, already in coins)
+      scrapsAt,                   // null, or when the stream wraps up because only scraps are left (see "Channel")
+    },
+    recap: null | recap,          // the last stream's recap card (see streamEnded); seen: true once dismissed
+    streams,                      // streams finished
+    guestbook: { [speciesId]: n },  // stream guests ever (first-ever guests make a clip)
   },
 
   grants: {
@@ -155,6 +176,10 @@ Treat the state as read-only outside the engine. It is plain JSON (safe to `JSON
     milestones: [subscriberCount],
     grantsCompleted: [grantId],
     subscribersGained,
+    streams: [{ id, stage, endedAt, durationMs, peak, guestCount, coins, bonus, total, feathers, bestClip }],  // streams that ended while away
+    streamGuests, streamSpecies: { [speciesId]: n }, streamClips: [clip],   // stream guests and the best 3 clips while away
+    onAir: null | { id, stageId, startedAt, guestCount, species, viewers, birds, remainingMs, coins, bestClip },  // a stream still live when the recap was made
+                                  // (a snapshot: when showing the recap later, read E.streamInfo for the numbers now)
   },
 
   stats: { visits, missed, reserves, giftsLost, photos, trips, coinsEarned, trinketsEarned, feathersEarned },
@@ -163,7 +188,7 @@ Treat the state as read-only outside the engine. It is plain JSON (safe to `JSON
 
 ## Rules in short
 
-**Home.** `chooseHome` sets the region; its 8 birds become the home list. Starter kit: `tray_feeder`
+**Home.** `chooseHome` sets the region; its birds (8, or 9 in Eastern Backyard) become the home list. Starter kit: `tray_feeder`
 placed and full of `mixed_seed` (120 units), `phone_cam`, 40 coins, 6 trinkets, 3 empty porch spots,
 2 grant offers, and 30 minutes of "settling in" (see Stay). The same seed plays a different opening on each home region.
 
@@ -298,12 +323,102 @@ it leaves 1.5 s later, still leaving its gift. The first photo of a species pays
 With a `trail_cam`, any visitor the player did not photograph has a 40% chance of an automatic photo
 as it leaves (1-3 stars, `auto: true`); this is what fills the journal while away.
 
-**Channel.** `startChannel` is possible after the first visit. Each arrival adds
-`hype[rarity] (0.6, 1.2, 2.5, 6, 14) x gear` subscribers, each player photo adds `0.5 x stars x rarity x gear`.
-Gear multiplier = 1 + trail cam 0.1 + streaming kit 0.5 + parabolic mic 0.4. The channel pays
-`0.3 x sqrt(subscribers)` coins an hour, banked up to 12 hours' worth (minimum cap 10), collected with
-`claimChannel`. It is a real second income: about a third of a casual player's coins (measured: gifts
-264k, channel 189k, grants 90k over 50 days). Subscriber milestones pay their bonus automatically (event `milestone`).
+**Channel (the feeder livestream).** `startChannel` is possible after the first visit; it pays 3 fans and
+prefills the 2x2 Seed Tray with free mixed seed (2 heaps a dish) so the first stream is one tap away. The
+channel only earns **while a stream is live**; porch arrivals no longer add fans (photos still do:
+`0.5 x stars x rarity x gear`). Gear multiplier = 1 + trail cam 0.1 + streaming kit 0.5 + parabolic mic 0.4.
+
+*Setting up.* A stage is a grid of dishes (`STREAM_STAGES`). The player picks a food and taps a dish:
+a seed dish holds 1-3 heaps (`stage.scoop` units each; the UI calls one unit a "scoop" everywhere, pantry and
+feeder included, and a dish's 1-3 steps "heaps"), a treat (`STREAM_TREATS`, bought onto the treat shelf, 9 max
+each) is one dish. `setStreamLayout` saves the arrangement; `streamForecast` reads it back live. What the layout decides:
+
+- who comes (diet): a species is in the pool when some dish holds a food it eats; its own party rate is
+  `rate[rarity] x visitsPerHour[rarity] x sqrt(food weight) x reserve bonus (x rareBoost x porch fame for rarity 3+)`,
+  `rate` = 2 / 1.6 / 0.6 / 0.6 / 0.6 by rarity. Food weight per dish: favourite food 1, another food it eats 0.65,
+  a treat 1.4, each x(1 + 0.2 per neighbouring dish with the same food) (clusters are patches flocks settle into);
+- viewer appeal (fans, viewers, ad money): 0.7 + 0.1 per distinct food (max 6) + 0.04 per mixed neighbour
+  pair (max 0.4) + 0.12 per treat (max 3) + 0.25 for a centrepiece (a treat on a starred spot);
+- rare boost (rarity 3+): 1 + 0.08 per extra food + 0.1 per treat + 0.4 for a centrepiece;
+- what each food brings to the show (`seed.show` / `treat.show`: `hype` fans, `tips`, `clip` drama,
+  `bite` how fast it goes, `pay` the snack fund per unit eaten, `mood` of the chat): mixed seed is cosy and free but
+  earns little, sunflower is the all-rounder, nyjer is calm with big tips, suet is steady and slow to eat, nectar
+  gives gasps (clips), oranges are bright, mealworms are hype (fans) but vanish fast.
+
+*The money decision (v7).* Every unit a guest eats on camera pays its food's `show.pay` into the takings (the
+**snack fund**: viewers chip in for the food; units that spoil pay nothing, leftovers go back to the pantry).
+Mixed seed pays 0.05 a unit; paid seed pays 2.2-2.7x its list price a unit (sunflower 0.65 for 0.24, nyjer 0.8 for 0.30,
+suet 0.85 for 0.34, nectar 1.0 for 0.38, oranges 1.05 for 0.42, mealworms 1.15 for 0.52) and treats about 1.7x
+(seed bell 1.4, fruit wreath 2.3, grub log 2.4 a unit). So paid food that goes to birds that eat it clearly beats
+free mixed seed in net coins (tested: sunflower, nyjer and suet trays net 1.4x+ of a mixed tray; a grub log in the mix
+pays for itself and brings 1.3x+ the fans), while a food few of my birds eat mostly spoils and the forecast shows the
+loss. Measured on the Seed Tray, 3 heaps a dish, Eastern Backyard birds, 60 fans (net = takings + clip bonus - food used):
+mixed 27, sunflower 55, nyjer 44 (10.6 h), suet 58, mealworms 37 (only the wren: +fans, same coins), sunflower + suet
++ grub log 71 with 4x the fans of mixed seed. A grub log or fruit wreath sits on one dish, so a guest picks a treat
+dish `treatPull` (2.2) x more readily than a plain one.
+
+*The forecast* runs the layout dish by dish (`streamFluid`): guests spread over the dishes they eat (favourite
+food x1.6, treat x`treatPull`, fuller piles first; a dish seats one bird, so a dish busier than 90% of the time
+sends the rest to their other dishes), each dish goes down at its own pace, and when one is licked clean the
+rest are re-shared; it applies the same quiet, scraps and 20 h rules as the live stream. That gives `estMs`
+(tested: real runs land at 0.8-1.3x of it, slow treats and suet included), `perHour` (birds an hour),
+`peakOnStage` (birds on the stage at the start; `busyWord` 'mostly empty' .. 'packed'), `onStage` (the average),
+`estCoins` = `earn.tips + earn.ads + earn.snack + earn.clip` (the likely clip bonus; tested within 0.75-1.3x of real),
+`foodCost` (list price of the food the run should use up: leftover seed goes back, a treat counts whole unless 60%
+of it is left), `net` (`estCoins - foodCost`), `fans`, `vsMixed` (`{coins, fans, ms, net, fansBase}`: this layout
+against the same dishes heaped with free mixed seed; null for an all-mixed layout) and `bet`
+(`{coins, fans}`: 'up' | 'down' | 'same'), `lasts` (when each dish runs out), `clipWord` ('long shot' when fewer than
+one bird an hour comes, else low/some/good/high by expected rare guests + 0.15 x squabbles (at most 6)) and
+`warnings: [{kind, text}]`: `idle` (a food nobody at home eats yet, named), `dead` (fewer than 2 birds an hour,
+naming the one or two birds that would come), `loss` (`net` below 0: "uses about X coins of food and should bring in
+about Y", plus the extra fans if any), `slow` (a dish still 35%+ full when the rest is gone and the stream wraps up,
+with its real cause: few of my birds eat it (2 species or fewer, or under 30% of the guests), it is slow to eat
+(a treat, or bite 0.85 or less: one bird at a time pecks at it), or it is simply a bigger heap).
+
+*Going live.* `goLive` takes the seed out of the pantry (`autoBuy` buys what is short in paper bags,
+the spare of the last bag stays in the pantry). The stream runs until nothing anyone eats is left, the stage
+stands empty long enough to lose the viewers (`quietMs` 2 h x max(0.15, share of dishes left^2): a picked-over
+table loses them sooner; reason `quiet`), only scraps are left (once a dish runs out and at most a quarter of the
+dishes, at least 1, still hold food anyone eats, the stream wraps up `scrapsMs` 45 min later: `live.scrapsAt`,
+`streamInfo().wrapAt`; reason `scraps`; this replaces the long dead tail of a slow dish), or 20 h (`tired`), even offline (event-driven like the porch; one advance
+over a day == thousands of ticks, tested). Guests are separate from porch visitors and the stage reads as a busy feeder:
+
+- **parties**: a common bird can land with its flock (`streamFlock`: rarity 1 small 4, rarity 1 medium 3,
+  rarity 1 large 2, rarity 2 small 3, rarity 2 medium 2, rarity 2 large / rarity 3+ alone), 1..flock birds, each on
+  its own free dish with food it eats, the flock preferring dishes next to each other. After a party lands the
+  species keeps away for `revisitMs x 0.5` (rare ones also while one is on the stage).
+- **one bird per dish**, stays 3-8.5 min (shy birds less) and **nibbles** its dish at `nibble[size] x show.bite`
+  units an hour (s 4.5, m 7, l 9), on top of the slow spoil of every dish (1.5 units/h).
+- **hops**: every 35-95 s a guest may (60%) hop to a free neighbouring dish with food it eats (event
+  `streamHop`); a guest whose dish runs out moves next door or flies off.
+
+Every guest (each bird of a party) pays a tip into the stream's takings (`0.075 x rarityCoin x show.tips x
+(1 + sqrt(fans)/200)`) and fans (`hype[rarity] x gear x show.hype x appeal x 0.2`); what it eats pays the snack
+fund (above); ad money runs at `0.03 x sqrt(fans) x appeal x stage.viewers` an hour while live. Viewers =
+`(3 + 1.6 sqrt(fans)) x appeal x stage.viewers x sqrt(gear) x (1 + 0.06 per bird on stage)`.
+A good layout keeps most dishes busy: the 12-dish Garden Buffet with sunflower, nyjer, mixed seed and a grub
+log (starting Eastern Backyard birds) averages 5+ birds on stage over its first 5 hours, peaks at 12, and with a
+grown roster runs at 9-12 of 12; the free starter tray averages about 3 of 4 (tested in `tests/stream.test.js`).
+
+*Clips.* First-ever guests (`first`), rarity 3+ guests (`rare`), a squabble when a party lands next to a
+different bird (4% x show.clip, x1.6 if they are on different foods), a flock of 3+ (`flock`, once) and a full
+stage (`crowd`, once) make clips; the best 5 are kept, the best is the clip of the day. When the stream ends its
+takings plus a clip bonus (`2.5 x score x (1 + sqrt(fans)/80)` coins, and a golden feather with chance
+`(score - 8)/18`, max 50%) go into the tip jar (`claimChannel`); leftover paid seed goes back into the
+pantry and a treat with at least 60% left goes back on the treat shelf (`recap.treatsBack`). `endStream` wraps
+up early. The recap waits in `channel.recap` until `dismissStreamRecap`.
+
+*Progression.* Bigger stages need fans and coins (`unlockStage`): Seed Tray 2x2 (free), Log Table 3x2
+(40 fans, 180c, 1 centre spot), Stump Spread 3x3 (250 fans, 700c + 20t), Garden Buffet 4x3 (1,200 fans,
+2,200c + 3f), Grand Banquet 4x4 (5,000 fans, 6,000c + 6f); each pulls more viewers (x1.1 .. x1.7).
+Fan milestones pay their bonus automatically (event `milestone`). The channel is about a third of a
+casual player's coins (see Pacing).
+
+**Pantry and sack sizes.** Paid seed waits in the pantry, which holds 600 units (Kitchen shelf); upgrades
+(`upgradePantry`): Seed bins 1,500 (300c), Potting shed 4,000 (1,200c + 30t), Seed barn 10,000 (4,000c +
+4f). Seed comes in sizes (`buyItem {size}`): bag 100 units at list price, sack 500 at 15% off, crate 2,000 at
+30% off (needs the Potting shed). `refillSeed` for the porch takes from the pantry first and only buys
+paper bags for what is short (`autoBuy`). Mixed seed is free and never takes room.
 
 **Grants.** Up to 3 offers; a new one appears every 4 h while a slot is free, unaccepted offers expire
 after 24 h. Up to 2 accepted at a time. An accepted grant has 4 days (`expiresAt`): if it is not
@@ -322,7 +437,8 @@ one new bird home:
 - without it: a weighted random pick among those birds (weights 10 / 7 / 4 / 2.5 / 1.5 by rarity).
 
 Either way it is appended to `homeList`: never a repeat, always a new bird while the region has any
-left, so 8 trips complete a region and 40 trips complete the roster.
+left, so one trip per bird completes a region (8 trips, 9 for Eastern Backyard) and 40 trips complete the
+roster (41 when Eastern Backyard is a destination rather than home).
 
 **Standing invitations (the porch brings trip birds home).** A trip bird on the home list that has not
 visited the porch yet is *invited* (`openInvites(state)`; hidden birds are left out). It only comes the
@@ -375,7 +491,7 @@ Failure: `{ ok: false, error: 'code', ... }` and the state is unchanged (apart f
 | Action | Payload | Result fields | Error codes |
 | --- | --- | --- | --- |
 | `chooseHome` | `{regionId}` | — | `already_home`, `unknown_region` |
-| `buyItem` | `{itemId, qty?}` (`qty` 1-20, seed bags only) | `price` | `unknown_item`, `free_item` (mixed seed), `bad_quantity`, `already_owned`, `cannot_afford` (+`price`) |
+| `buyItem` | `{itemId, qty?, size?}` (`qty` 1-20 and `size` `'bag'` (default) \| `'sack'` \| `'crate'`, seed only) | `price`; seed also `units`, `size` | `unknown_item`, `free_item` (mixed seed), `bad_quantity`, `unknown_size`, `size_locked` (+`pantryLevel`), `pantry_full` (+`room`), `already_owned`, `cannot_afford` (+`price`) |
 | `placeItem` | `{itemId, spot?}`; feeders go to `'feeder'`; furniture/toys to a spot index, default first empty spot | `spot`, `replaced` (item that was there, or null) | `unknown_item`, `not_owned`, `not_placeable` (camera, seed), `wrong_spot` (feeder on a porch spot), `already_placed`, `no_free_spot`, `bad_spot` |
 | `removeItem` | `{spot}` or `{itemId}` | `itemId`, `spot` | `feeder_required` (the feeder can only be swapped), `bad_spot`, `not_placed`, `empty_spot` |
 | `unlockSpot` | — | `spots` (new count), `price` | `max_spots`, `cannot_afford` (+`price`) |
@@ -386,7 +502,14 @@ Failure: `{ ok: false, error: 'code', ... }` and the state is unchanged (apart f
 | `setBirdVisible` | `{speciesId, enabled}` | `speciesId`, `enabled`, `changed` | `unknown_bird`, `not_on_list`, `last_bird` (cannot hide the last enabled bird) |
 | `startChannel` | `{name?}` | `name` | `already_started`, `no_home`, `no_visitors_yet` |
 | `renameChannel` | `{name}` (trimmed, max 28 chars, `<>` removed) | `name` | `not_started`, `bad_name` |
-| `claimChannel` | — | `coins` | `not_started`, `nothing_to_claim` |
+| `claimChannel` | — (empties the tip jar) | `coins` | `not_started`, `nothing_to_claim` |
+| `upgradePantry` | — | `level`, `capacity`, `price` | `max_level`, `cannot_afford` (+`price`) |
+| `buyTreat` | `{treatId, qty?}` (1-9) | `price`, `count` | `unknown_treat`, `bad_quantity`, `shelf_full` (+`room`), `cannot_afford` (+`price`) |
+| `unlockStage` | `{stageId}` (also selects it; the layout is carried over row by row) | `stageId`, `price` | `unknown_stage`, `not_started`, `already_unlocked`, `needs_subscribers` (+`subs`), `cannot_afford` (+`price`) |
+| `setStreamLayout` | `{stageId?, spots?}`: `spots` one entry per spot, `null` \| `{seedId, scoops}` \| `{treatId}`; without `spots` a stage switch carries the layout over | `stageId`, `layout` | `not_started`, `unknown_stage`, `stage_locked`, `bad_layout` (+`spots` or `spot`) |
+| `goLive` | `{autoBuy?}` (buy what is short: paper bags and treats) | `stageId`, `units`, `bought` (`{units, treats, price}` or null), `estMs` | `not_started`, `already_live`, `empty_layout`, `no_guests` (nobody on the list eats it), `no_stock` (+`missing`, `missingTreats`, `price`), `cannot_afford` (+`price`) |
+| `endStream` | — (wrap up early) | `recap` | `not_live` |
+| `dismissStreamRecap` | — | — | `no_recap` |
 | `acceptGrant` | `{grantId}` (an offer) | `grant` | `unknown_grant`, `too_many_grants` |
 | `abandonGrant` | `{grantId}` (active) | — | `unknown_grant` |
 | `claimGrant` | `{grantId}` (active and done) | `reward` | `unknown_grant`, `not_complete` |
@@ -435,6 +558,15 @@ Returned by `advance` and inside action results; delivered to `store.onEvent(fn)
 | `milestone` | `subscribers` (the threshold), `reward` | channel milestone (already paid) |
 | `channelStarted` | `name` | `startChannel` |
 | `channelClaimed` | `coins` | `claimChannel` |
+| `streamStarted` | `stageId`, `units`, `bought`, `estMs` | `goLive` |
+| `streamGuest` | `speciesId`, `spot`, `first` (first time on the stream ever), `cell`, `flock` (birds in its party) | a guest lands on the stage (one event per bird of a party) |
+| `streamHop` | `speciesId`, `from`, `to`, `birdId` | a guest hops to a neighbouring dish |
+| `streamGuestLeft` | `speciesId`, `spot` | a guest leaves |
+| `streamClip` | `clip` (`{kind: 'first' \| 'rare' \| 'squabble' \| 'flock' \| 'crowd', speciesId, other?, count?, at, score}`) | a memorable moment |
+| `streamEnded` | `recap` (`{id, stage, startedAt, endedAt, durationMs, reason ('eaten' \| 'stopped' \| 'quiet' (the stage stood empty too long) \| 'scraps' (only scraps were left) \| 'tired' (20 h)), peak, guestCount, guests, species, missed, subs, coins (tips + ads + snack fund), snack, ads, fed (units eaten), bonus: {coins, feathers}, total, used (list price of the food used up), net (total - used), bestClip, clips, layout, units, returned, treatsBack, appeal, cost (list price of all the food put out), seen}`; recaps from before v7 have no snack/ads/fed/used/net) | the food ran out, `endStream`, a quiet stage, only scraps left, or 20 h |
+| `pantryUpgraded` | `level`, `capacity`, `price` | `upgradePantry` |
+| `treatBought` | `treatId`, `qty`, `price` | `buyTreat` |
+| `stageUnlocked` | `stageId`, `price` | `unlockStage` |
 | `grantOffered` | `grantId`, `grant` | a new offer appeared |
 | `grantExpired` | `grantId`, `active` (`true` only for an accepted grant) | an unaccepted offer timed out, or an accepted grant ran out of its 4 days |
 | `grantAccepted` | `grantId`, `grant` | `acceptGrant` |
@@ -445,7 +577,7 @@ Returned by `advance` and inside action results; delivered to `store.onEvent(fn)
 | `tripSighting` | `regionId`, `speciesId`, `isNew` (not on the home list) | during a trip |
 | `tripReady` | `regionId` | the trip is over; call `finishTrip` |
 | `tripFinished` | `regionId`, `speciesId` (or null), `chosen`, `sightings`, `souvenir` (or null) | `finishTrip` |
-| `itemBought` | `itemId`, `qty`, `price` | `buyItem` |
+| `itemBought` | `itemId`, `qty`, `price` (seed also `size`, `units`) | `buyItem` |
 | `itemPlaced` | `itemId`, `spot`, `replaced` | `placeItem` |
 | `itemRemoved` | `itemId`, `spot` | `removeItem` |
 | `spotUnlocked` | `spots`, `price` | `unlockSpot` |
@@ -485,7 +617,7 @@ Returned by `advance` and inside action results; delivered to `store.onEvent(fn)
 | `reserveOptions(state)` | one row per region (home included): `{regionId, region, level, maxLevel, bonus (0.05 x level), nextBonus, price ({coins, trinkets, feathers} or null), listed (birds of that region on the home list), affordable, available, reason}`; `reason` is `null`, `'max_level'`, `'no_birds'` or `'cannot_afford'` |
 | `reservePrice(state, regionId)` | price of that region's next sponsorship level, or `null` at level 10 |
 | `birdStatus(state, speciesId)` | `{speciesId, bird, onHomeList, enabled, known, seenHome, seenAway, visits, firstSeenAt, firstSeenAwayAt, lastSeenAt, hasKeepsake, keepsakeAt, keepsakeMood (see keepsakeOdds), photos, bestPhoto, bestQuality, photoCount, present}`, safe for any species; `null` for an unknown id. `known` = worth showing in the journal (listed or seen anywhere). |
-| `journalCompletion(state)` | `{total: 48, listed, seenHome, seenAway, photographed, keepsakes, fiveStar, byRegion: {[regionId]: same counters}, homeComplete, rosterComplete, complete}` |
+| `journalCompletion(state)` | `{total: 49, listed, seenHome, seenAway, photographed, keepsakes, fiveStar, byRegion: {[regionId]: same counters}, homeComplete, rosterComplete, complete}` |
 | `giftPileTotal(state)` | `{count, coins, trinkets, feathers, keepsakes, cap (240), full}` |
 | `tripBirds(state)` | birds on the home list that came from trips |
 | `tripBaseFare(state, regionId)` | a region's fare before any of its birds are home |
@@ -496,12 +628,20 @@ Returned by `advance` and inside action results; delivered to `store.onEvent(fn)
 | `tripOptions(state)` | one row per other region: `{regionId, region, cost, durationMs, owned: [speciesId], missing: [speciesId], seenAway: [speciesId] (missing ones already sighted), total: 8, complete, affordable, available, reason, guidePrice: {trinkets}, guideDurationMs, guideAffordable, fareStep (coins each new bird adds to every fare; 0 once complete), souvenir ({coins, trinkets, feathers} when complete, else null)}`; `reason` is `null`, `'trip_in_progress'` or `'cannot_afford'` |
 | `tripCost(state, regionId)`, `tripDuration(state, regionId, guide?)`, `tripDistance(state, regionId)`, `guidePrice(state, regionId)` | coins, ms (shorter with a guide), distance rank 1 (nearest) .. 5, `{trinkets}` for a guide |
 | `tripStatus(state, now?)` | `null` or `{regionId, region, startedAt, endsAt, remainingMs, progress (0..1), ready, guide, sightings, newSightings, sightingsToCome}` |
-| `channelIncomeRate(state)` | coins per hour (0 before the channel starts) |
-| `channelInfo(state, now?)` | `{started, canStart, name, subscribers, ratePerHour, unclaimed, cap, full, gearMult, footageHours, live, nextMilestone: {subs, coins?, trinkets?, feathers?} \| null, milestonesReached, earned}` |
+| `channelIncomeRate(state)` | ad money per hour; 0 unless a stream is live |
+| `channelInfo(state, now?)` | `{started, canStart, name, subscribers, ratePerHour, unclaimed (the tip jar), cap (null), full (false), gearMult, footageHours, live, stage, streams, recapWaiting, nextMilestone: {subs, coins?, trinkets?, feathers?} \| null, milestonesReached, earned}` |
+| `pantryInfo(state)` | `{level, name, desc, capacity, used, free, stock: [{seedId, units}], treats: [{treatId, count, max}], next: {level, name, desc, capacity, price, affordable} \| null}` |
+| `seedSizes(state, seedId)` | `[{size, sizeId, units, price, perUnit, discount, locked, fits, affordable}]` (`[]` for mixed seed); `fits` = room in the pantry |
+| `seedPrice(seedId, sizeId?, qty?)` | `{coins}` |
+| `stageOptions(state)` | per stage: `{stage, stageId, unlocked, selected, subs, price, canUnlock, reason ('needs_subscribers' \| 'cannot_afford' \| null)}` |
+| `streamForecast(state, {stageId?, spots?}, now?)` | the live forecast of an arrangement (default: the saved one): `{stageId, stage, spots, filled, units, treats, totalUnits, ready, missing, missingTreats, buyPrice, guests: [{speciesId, rarity, rate, perHour (birds/h), parties, flock, total, share, favourite}], perHour, onStage, peakOnStage, busy, busyWord ('mostly empty' .. 'packed'), estMs, busyMs, lasts: [ms \| null per dish], appeal, appealWord ('quiet' .. 'irresistible'), rareChance (rare guests expected over the run), clipChance, clipWord ('long shot' \| 'low' .. 'high'), estCoins, earn: {tips, ads, snack, clip}, foodCost, net, fans, fansPerHour, vsMixed: {coins, fans, ms, net, fansBase} \| null, bet: {coins, fans} ('up' \| 'down' \| 'same') \| null, value: {seed, treats, total} (list price of all the food), idleFoods, warnings: [{kind: 'idle' \| 'dead' \| 'loss' \| 'slow', text, food?}], mood, centrepiece, distinct, mixPairs, sameEdges, reason ('empty_layout' \| 'no_guests' \| null), tips: [string]}` (see "Channel"). `estMs` is honest: real runs land at about 0.8 .. 1.3x of it, and `estCoins` at 0.75 .. 1.3x (tested). |
+| `streamInfo(state, now?)` | `null` when not live, else `{id, stageId, stage, startedAt, elapsedMs, spots: [{index, cell, units, left, pct} \| null], birds: [{id, speciesId, spot, at, landedAt, until, hopAt, pose}], viewers (wobbles a little every 7 s), peak, guestCount, guests, species, subs, coins (takings so far, snack fund and ad money included), snack, cost, clips, bestClip, appeal, perHour, estEndAt, remainingMs (until the seed runs out, or until it wraps up), wrapAt (null, or when it wraps up on its scraps), unitsLeft, log: [{t, k, sp, n?, spot?, food?, clip?, other?}]}` (the log is what the live chat replays after time away) |
+| `streamFlock(bird)` | how many birds of a species can land together on the stage (1-4) |
+| `streamPose(bird, now)` | `'fly' \| 'peck' \| 'perch' \| 'sing' \| 'fluff'` for a stream guest |
 | `describeGrant(grant)` | `{sponsor, title, text}` ready to print |
 | `grantProgress(grant)` | `{progress, goal, pct (0..1), done}` (footage grants in hours) |
 
-Tab badges: `state.gifts.length` (porch), finished grants + `channelInfo().full` (studio),
+Tab badges: `state.gifts.length` (porch), finished grants + an unseen stream recap (studio),
 `state.trip && state.lastTick >= state.trip.endsAt` (travel).
 
 ## Grants
@@ -511,9 +651,9 @@ Tab badges: `state.gifts.length` (porch), finished grants + `channelInfo().full`
 | `log_visits` | `{speciesId}` (an enabled, reachable home-list bird) | 8 / 6 / 4 / 3 / 2 visits by rarity | each arrival of that species | `45 x rarityCoin x scale` coins + 6 trinkets (rarity 1-2) or 1 feather (rarity 3+) |
 | `photo_group` | `{group: {kind: 'any' \| 'region' \| 'size' \| 'diet', value}}` | 2-4 different species | each new species of the group photographed (trail cam counts); `grant.species` lists them | `35 x goal x scale` coins + 1 feather (goal 3+) or 8 trinkets |
 | `quality_photo` | `{minQuality, minRarity}` | 1 | a photo with at least those stars of a bird at least that rare | `40 x (minQuality - 1) x scale` coins + 2 feathers (4+ stars) or 1 |
-| `footage` | `{hours}` (2-5) | `hours` in ms | time with the channel live and a bird on the porch | `30 x hours x scale` coins + 1 feather (4+ h) or 5 trinkets |
+| `footage` | `{hours}` (2-5) | `hours` in ms | time on air (a stream live) with a guest on the stage | `30 x hours x scale` coins + 1 feather (4+ h) or 5 trinkets |
 
-`scale = 1 + homeList.length / 48`. What "achievable" means, exactly (tested):
+`scale = 1 + homeList.length / BIRDS.length` (49). What "achievable" means, exactly (tested):
 
 - Grants only ever name **reachable** birds: enabled, on the home list, and attractable with what the
   player already owns, i.e. the bird eats free mixed seed, or an owned feeder accepts something it
@@ -582,6 +722,15 @@ toy `play` (added trinket chance for the bird on it); camera `photo: {body?, len
 seats one bird and attracts the birds that list it in `likes` (see "Who visits"). Each can be owned once
 and upgraded three times (see "Decor upgrades"); the tier lives in `state.upgrades`, not on the item.
 
+Livestream catalogue (also in `js/data/items.js`): every seed has `show: {hype, tips, clip, bite, pay, mood}`
+(multipliers for a stream, and `pay` = snack-fund coins per unit a guest eats; see "Channel"). `SEED_SIZES` / `SIZE_BY_ID`: bag 100 units list price, sack 500
+units 15% off, crate 2,000 units 30% off (`pantryLevel: 2`). `PANTRY_LEVELS`: `{level, name, desc, capacity,
+price}` 600 / 1,500 / 4,000 / 10,000. `STREAM_TREATS` / `TREAT_BY_ID` (`STREAM_TREAT_MAX` 9 each): Seed Bell
+30c (mixed, sunflower, nyjer eaters; 36 units, pay 1.4), Fruit Wreath 45c (orange, nectar; 35, pay 2.3), Grub Log 55c
+(suet, mealworms; 40, pay 2.4), each with its own `show` (v7 made them smaller so one bird at a time can finish them
+in a typical stream: a treat with less than 60% left at the end is used up). `STREAM_STAGES` / `STAGE_BY_ID`: `{id, name, desc, cols, rows,
+scoop, centre: [spot], subs, price, viewers}`.
+
 Porch spots: 3 to start; the 4th costs 120 coins + 15 trinkets, the 5th 450 coins + 40 trinkets, the 6th
 1,100 coins + 80 trinkets + 3 feathers (porch growth is a coin sink now that fares no longer climb).
 
@@ -622,7 +771,7 @@ Porch spots: 3 to start; the 4th costs 120 coins + 15 trinkets, the 5th 450 coin
 | `poseBonus`, `photoLuck`, `shyPhoto`, `zoomShy`, `spookChance` | see Photos | photo quality |
 | `discoveryCoins`, `autoPhotoMax` | 12, 3 | discovery bonus base, trail cam star cap |
 | `hype`, `photoSubs` | [0.6, 1.2, 2.5, 6, 14], 0.5 | subscriber gains |
-| `incomePerRootSub`, `channelCapHours` | 0.3, 12 | channel income and bank cap |
+| `stream` | rate 2 / 1.6 / 0.6 / 0.6 / 0.6 by rarity; favWeight 1, sideWeight 0.65, treatWeight 1.4, treatPull 2.2, cluster 0.2; appeal 0.7 + variety 0.1 + mix 0.04 (max 0.4) + treat 0.12 + centre 0.25; rareVariety 0.08, rareTreat 0.1, rareCentre 0.4; nibble s4.5 m7 l9 an hour; drainPerHour 1.5; stay 3-8.5 min, shyStay 0.5, coolMult 0.5; hops every 35-95 s, 60%; firstGuest 15-45 s; quiet 2 h (x max(0.15, dishes left share^2)); max 20 h, 3 heaps; scraps: a quarter of the dishes (at least 1) left -> wrap up 45 min later; tip 0.075 / tipRootDiv 200; adPerRootSub 0.03; snack fund = show.pay a unit eaten; subs 0.2; viewers 3 + 1.6 sqrt(fans), +0.06 per bird; squabble 0.04, x1.6 mixed; clipCoins 2.5 / clipRootDiv 80; clipFeather (score-8)/18 max 0.5; treatBack 0.6; logMax 40 | the livestream (see "Channel") |
 | `milestones` | 10: 20c · 25: 30c+5t · 50: 50c · 100: 80c+1f · 250: 150c+10t · 500: 300c+1f · 1k: 450c+2f · 2.5k: 700c+20t · 5k: 1000c+2f · 10k: 1500c+3f · 25k: 2500c+3f · 50k: 4000c+4f · 100k: 6000c+5f | subscriber milestones |
 | `grantSlots`, `grantActiveMax`, `grantTickMs`, `grantOfferTtlMs`, `grantActiveTtlMs` | 3, 2, 4 h, 24 h, 4 days | grants |
 | `travel` | map position `x, y` and `rich` per region (1, 1.05, 1.1, 1.25, 1.4, 1.5 in region order) | trip pricing inputs |
@@ -658,7 +807,8 @@ less, so the first trip is affordable inside the first session or two.
 `node tools/sim.mjs [profile|all] [days] [seed] [homeRegion] [--runs N]` plays the real engine with a
 scripted player and prints a day-by-day timeline and milestone days. "day N" is the calendar day (day 1
 is the day the game starts). Medians of 6 runs (homes rotate), current tuning (v4 save shape; invitations,
-region-only fare steps and two-seat items):
+region-only fare steps and two-seat items). The three roster rows were re-measured with 49 birds (Carolina
+wren added; `node tools/sim.mjs all 50 1 eastern_backyard --runs 6`); the other rows barely moved:
 
 | Milestone | casual (4 check-ins/day, 3 min) | obsessive (every 45 min, 6 min) | neglectful (≤ 1 check-in/day) |
 | --- | --- | --- | --- |
@@ -666,20 +816,43 @@ region-only fare steps and two-seat items):
 | first purchase | 2 min | 2 min | 2 min .. day 2 |
 | channel started | first minute | first minute | first minute |
 | first trip started | 4.5 h (range 3 min .. 4.6 h) | 5 min (.. 1.4 h) | day 2 |
-| home region: all 8 seen at home | day 4.2 (range day 2.4 .. 6.2) | day 3.5 (2.2 .. 4.4) | day 4.5 (2.5 .. 6) |
-| all 48 on the home list | day 19.4 (18.4 .. 20.2) | day 15.7 (15.3 .. 17.3) | 36-45 of 48 by day 45 (was 34) |
-| all 48 seen at home | day 19.6 | day 16.0 | — |
-| all 48 keepsakes | day 39.4 (36.6 .. 42.4) | day 39.2 | — |
+| home region: all its birds (8, or 9) seen at home | day 4.2 (range day 2.4 .. 6.2) | day 3.5 (2.2 .. 4.4) | day 4.5 (2.5 .. 6) |
+| all 49 on the home list | day 19.0 (17.4 .. 20.0) | day 15.6 (15.3 .. 16.3) | 1 of 6 by day 50 (day 49) |
+| all 49 seen at home | day 19.2 | day 15.7 | — |
+| all 49 keepsakes | day 39.2 (36.4 .. 42.0) | day 34.0 (32.0 .. 39.0) | — |
 | every item bought | day 25 | day 20 | — |
 | gifts lost to a full pile | 0 | 0 | 0 |
 
-Coin sources, casual bot over 50 days: gifts 264k, channel 189k, grants 90k (the channel is about a
-third). Opening the app shows 3.6 birds on average (casual), the feeder is dry at almost no casual
-opening and at about half of a neglectful player's. Long quiet stretches in the news only appear
-after the roster is complete (2-5 days around day 39+).
+Re-measured with the v6 livestream (flocks, hops, nibbling; `node tools/sim.mjs all 50 1 eastern_backyard --runs 4`):
+casual roster day 20.6 (18.2 .. 21.4), all keepsakes day 37.2 (36 .. 40), every item day 21.6; obsessive roster day 16.6,
+keepsakes day 39, every item day 21; neglectful as before
+(no roster by day 50). The bots stream with `streamSetup` in `tools/sim.mjs`: unlock stages and pantry levels as
+they can, put their best paid seeds in patches with mixed seed around them, a treat on the centre spot when rich,
+buy sacks, go live with `autoBuy`, swap foods nobody at home eats for mixed seed, and (v7) go live with whichever of
+the layout, the layout without its treat and plain mixed seed has the best forecast `net + 0.3 x fans`.
 
-Keepsakes against the home list, casual bot (`list/keepsakes`, 6 runs, homes rotate; before this
-tuning they tracked the list one for one):
+Coin sources, casual bot over 50 days, v6 (4 homes): gifts and grants as before, stream tips + ad money 33-44k,
+fan milestones 6.8k; stream seed and treats cost 7-9k. The channel is 34-38% of coins gross and 30-33% net of
+the seed it eats (about a third). Casual bots run ~75-85 streams in 50 days (streams are longer now: a busy
+buffet lasts 12-16 h), reach 28-35k fans, the Garden Buffet or Woodland Banquet and the Potting shed or Seed barn.
+Obsessive players get about half their coins from the channel (52-54% gross), neglectful ones about 30% gross /
+22% net (their streams keep running while they are away). Opening the app shows 3.6 birds on the porch on average
+(casual), the feeder is dry at almost no casual opening and at about half of a neglectful player's. Long quiet
+stretches in the news only appear after the roster is complete (2-5 days around day 39+).
+
+Re-measured with the v7 stream economy (snack fund, wrap-up on scraps, smaller treats; casual bot, 50 days, 6 homes,
+seeds 1-2 each; `tools/sim.mjs` bots now compare their layout, the layout without its treat and plain mixed seed by
+forecast `net + 0.3 x fans` and buy paper bags of paid seed whenever that bet wins): stream takings 41-51k (snack fund
+22-27k, tips 8-10k, ads 6-8k, clip bonuses ~5k) + fan milestones 6.8-10.8k; the food the streams used up 12.5-15k.
+The channel is 38-44% of coins gross and 31-37% net of its food (about a third); 11-20% of the coins of the first
+5 days (it was mostly porch before). ~100 streams in 50 days (8-9 h each; about a third end on their scraps), 42-53k
+fans, the Woodland Banquet by day 50. Obsessive: 44-45% gross / 38% net; neglectful: 31-34% gross / 25-27% net.
+Roster day 18-19.4, every item day 19-32 (median ~22), all keepsakes median day 43-45 (range 34-51: wide; the same
+harness with the stream paid the v6 way (no snack fund, v6 tips and ads) gives 41 (38-43), so the stream rework
+does not move it materially).
+
+Keepsakes against the home list, casual bot (`list/keepsakes`, 6 runs, homes rotate, measured with 48
+birds; before this tuning they tracked the list one for one):
 
 | day | 1 | 5 | 10 | 20 | 30 | 40 | 50 |
 | --- | --- | --- | --- | --- | --- | --- | --- |
@@ -709,6 +882,23 @@ still comes about 0.07 times an hour and the porch earns about a tenth of what i
 - The save lives under `porchlight.save.v1` for ever; the key never changes. `engine.migrate` takes any
   older shape (tested with hand-built v1, v2 and v3 saves in `tests/save-upgrade.test.js`: purse, home
   list, journal, photos and keepsakes all survive) and never throws.
+- New home-region birds reach old saves through `migrate`: every bird of `homeRegion` that is missing
+  from `homeList` is appended (enabled, journal untouched). That is how an existing Eastern Backyard
+  player gets the Carolina wren (the 49th bird) without a reset or a version bump; players with another
+  home meet it on an Eastern Backyard trip like any other bird (tested in `tests/save-upgrade.test.js`).
+- v4 -> v5 (the livestream): the old banked channel money becomes the tip jar (the larger of the saved
+  `unclaimed` and what the old formula owed, so nobody loses coins); channel name, fans, milestones,
+  footage and earnings are kept; the stage starts as the Seed Tray with every bigger stage the player
+  already has the fans for unlocked free; the pantry keeps its seed and starts at Seed bins (level 1) if
+  it held more than 600 units, else the Kitchen shelf; `treats` starts empty. Live, recap, layout and
+  guestbook of a v5 save are sanitised on load (tested in `tests/save-upgrade.test.js`).
+- v5 -> v6 (the busy stage: flocks, hops, nibbling): nothing to convert for the player; a stream on air keeps
+  running. Its birds get an `id`, `landedAt` (= `at`) and `hopAt: null`; `seq`, `quietFrom`, `log` (empty) and
+  `cost` (0) are added. Channel name, fans, jar, stages, layout, pantry and treats are untouched (tested).
+- v6 -> v7 (the snack fund and the wrap-up on scraps): channel name, fans, milestones, jar, stages, layout, pantry and
+  treats are untouched; a stream on air keeps running and gets `fed`, `snack`, `ads` (0: the snack fund pays from the
+  upgrade on) and `scrapsAt` (null, or 45 min from loading when it is already down to its scraps). Older recap cards keep
+  their shape (no snack/used/net; the studio shows them as before). Tested in `tests/save-upgrade.test.js`.
 - Loading a save whose `version` is older than `VERSION` first copies the original text to
   `porchlight.save.backup`.
 - A save that does not parse, or is not a Porchlight save, is copied to `porchlight.save.corrupt`
@@ -740,5 +930,20 @@ still comes about 0.07 times an hour and the porch earns about a tenth of what i
 - `visitor.why` and `birdArrived.why` let the porch say why a bird came ("for the mealworms",
   "pecking at the spill", "for the bird bath"). Optional.
 - The gift pile can hold 360 gifts. The porch draws it as one tappable basket with a count.
+- Livestream: stream guests are their own thing. They do not count as porch visits, do not leave gifts,
+  do not fill the journal or keepsakes and do not count for grants other than `footage`. The porch screen
+  could show a small "on air" badge (`channelInfo().live`) linking to the studio; `streamEnded` is toasted
+  by notify.js when the player is elsewhere, and away recaps list the streams that ended. A stream still on
+  air during an away recap is in `away.onAir` (+ `streamGuests`, `streamSpecies`, `streamClips`); notify.js
+  says so in the recap sheet, reading the stream's numbers *now* from `streamInfo` (a recap can be shown a while
+  after it was made, and `onAir` is only a snapshot), with the total guests so far and the share while away.
+- v7 removed nothing from the forecast but changed the meaning of the `loss` warning (now: the layout's `net` is
+  below 0) and of `slow` (a dish still 35%+ full at the wrap-up, with its real cause). `estCoins` now includes the
+  snack fund; screens should show `net` and `vsMixed` next to it (the studio does).
+- Removed tuning keys: `incomePerRootSub`, `channelCapHours` (the channel no longer earns while idle);
+  `channelInfo().cap` is always `null` and `full` always `false` (kept so old screens do not break).
+- Stream treats and stages are separate exports of `js/data/items.js` (`STREAM_TREATS`, `STREAM_STAGES`),
+  not entries of `ITEMS`, so the item vocabulary in ARCHITECTURE.md is unchanged. Art:
+  `seedPileSVG(seedId)` and `treatSVG(treatId)` in `js/art/items.js`.
 - `npm test` is `node --test tests/`; on Node 22 a directory argument resolves to `tests/index.js`,
   which imports every `*.test.js`.

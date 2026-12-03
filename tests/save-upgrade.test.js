@@ -7,7 +7,7 @@ import { BIRD_BY_ID } from '../js/data/birds.js';
 import { SAVE_KEY, BACKUP_KEY, CORRUPT_KEY, loadSave, readImport, writeImport, exportSave, summarize } from '../js/save.js';
 
 const T0 = 1_790_000_000_000;
-const HOUR = 3600000, DAY = 24 * HOUR;
+const MIN = 60000, HOUR = 3600000, DAY = 24 * HOUR;
 
 function photo(id, speciesId, at, quality, extra = {}) { return { id, speciesId, at, pose: 'perched', spot: 'feeder', itemId: 'tray_feeder', quality, timeOfDay: 'day', ...extra }; }
 
@@ -218,4 +218,161 @@ test('save upgrade: owned furniture, its spot and the feeder setup carry over', 
   assert.equal(s.porch.feeder.itemId, 'tube_feeder');
   assert.equal(s.porch.feeder.seedId, 'sunflower');
   assert.equal(s.pantry.sunflower, 50);
+});
+
+test('save upgrade: an Eastern Backyard player from before the Carolina wren gets it on the home list, nobody else does', () => {
+  // a current-version save written before the 49th bird existed: 8 Eastern Backyard birds + a trip bird, one bird hidden
+  const cur = E.migrate(fixtureV3());
+  const before = JSON.parse(JSON.stringify(cur));
+  before.homeList = before.homeList.filter(id => id !== 'carolina_wren');
+  before.hidden = { mourning_dove: true };
+  assert.equal(before.homeList.length, 9);
+  const s = E.migrate(JSON.parse(JSON.stringify(before)));
+  assert.equal(s.version, E.VERSION);
+  assert.deepEqual(s.homeList, [...before.homeList, 'carolina_wren'], 'old order kept, the wren appended');
+  assert.deepEqual(s.hidden, { mourning_dove: true }, 'the show/hide list is untouched and the wren is allowed to visit');
+  assert.equal(E.birdStatus(s, 'carolina_wren').enabled, true);
+  assert.equal(s.journal.carolina_wren, undefined, 'not marked as seen: the player still gets to discover it');
+  assert.equal(E.journalCompletion(s).byRegion.eastern_backyard.total, 9);
+  // it actually turns up on the old porch
+  let t = s.lastTick;
+  E.actions.placeItem(s, { itemId: 'tray_feeder' }, t);
+  for (let i = 0; i < 60 && !s.journal.carolina_wren?.seenHome; i++) {
+    E.actions.refillSeed(s, { seedId: 'mixed_seed' }, t);
+    t += 2 * HOUR; E.advance(s, t);
+    if (s.away) E.actions.dismissAway(s, {}, t);
+    E.actions.collectGifts(s, {}, t);
+  }
+  assert.ok(s.journal.carolina_wren?.seenHome, 'the wren visits an upgraded Eastern Backyard porch');
+  // a player whose home is elsewhere only meets it by travelling
+  const away = JSON.parse(JSON.stringify(before));
+  away.homeRegion = 'pacific_coast';
+  away.homeList = ['dark_eyed_junco', 'house_finch'];
+  away.hidden = {};
+  const p = E.migrate(away);
+  assert.ok(!p.homeList.includes('carolina_wren'));
+  assert.ok(E.tripOptions(p).find(o => o.regionId === 'eastern_backyard').missing.includes('carolina_wren'));
+});
+
+// v4: the passive-income channel (ad money banked into a 12-hour jar), seed bags kept in a pantry with no shelves.
+test('save upgrade v4 -> v5: the channel keeps its name, fans and jar; seed stock stays in the pantry; streaming works', () => {
+  const old = fixtureV3();
+  old.version = 4;
+  old.lastTick = T0 + 12 * DAY;
+  old.pantry = { sunflower: 650, nyjer: 300, mealworms: 40 };
+  old.channel = { started: true, name: 'Back Step TV', startedAt: T0 + HOUR, subscribers: 1300, unclaimed: 31.2, bank: 20, bankAt: T0 + 12 * DAY - 3 * HOUR, milestone: 7, footageMs: 40 * HOUR, earned: 2400 };
+  const s = E.migrate(JSON.parse(JSON.stringify(old)));
+  assert.equal(s.version, E.VERSION);
+  assert.ok(E.VERSION >= 5);
+  const c = s.channel;
+  assert.deepEqual([c.started, c.name, c.subscribers, c.milestone, c.earned, c.footageMs], [true, 'Back Step TV', 1300, 7, 2400, 40 * HOUR]);
+  // the jar: 20 banked + 3 h of 0.3 x sqrt(1300) coins, the same as the old game would have shown
+  const jar = 20 + 0.3 * Math.sqrt(1300) * 3;
+  assert.ok(Math.abs(c.bank - jar) < 1e-6, `${c.bank} vs ${jar}`);
+  assert.equal(E.channelInfo(s).unclaimed, Math.floor(jar));
+  assert.equal(E.actions.claimChannel(s, {}, s.lastTick).coins, Math.floor(jar));
+  // every seed unit is still in the pantry; a pantry fuller than the kitchen shelf gets the seed bins
+  assert.deepEqual(s.pantry, old.pantry);
+  assert.equal(s.pantryLevel, 1);
+  assert.ok(E.pantryInfo(s).capacity >= 990);
+  // a loyal channel keeps every stage its audience already earned
+  assert.deepEqual(Object.keys(c.stages).sort(), ['garden_buffet', 'log_table', 'stump_spread', 'tray']);
+  assert.equal(c.stage, 'garden_buffet');
+  assert.equal(c.live, null); assert.equal(c.recap, null);
+  assert.equal(c.layout.length, 12);
+  // and it streams
+  c.layout = c.layout.map((_, i) => ({ seedId: i < 6 ? 'sunflower' : 'mixed_seed', scoops: 3 }));
+  const live = E.actions.goLive(s, {}, s.lastTick);
+  assert.equal(live.ok, true, live.error);
+  assert.equal(s.pantry.sunflower, 650 - 6 * 3 * 18);
+  E.advance(s, s.lastTick + 2 * DAY);
+  assert.ok(s.channel.recap && s.channel.recap.guestCount > 0);
+  assert.deepEqual(JSON.parse(JSON.stringify(E.migrate(JSON.parse(JSON.stringify(s))))), JSON.parse(JSON.stringify(s)));
+  // a v1 channel with only an `unclaimed` figure keeps it too
+  const v1 = E.migrate(fixtureV1());
+  assert.equal(v1.channel.bank, 12);
+  assert.equal(v1.pantryLevel, 0);
+  assert.deepEqual(v1.pantry, { sunflower: 50 });
+  // garbage stream state is repaired, never thrown on
+  const junk = JSON.parse(JSON.stringify(s));
+  junk.channel.live = { stage: 'tray', spots: [{ cell: { seedId: 'gravel' } }, 'x', null, { cell: { treatId: 'grub_log' }, units: 'lots', left: -3 }], birds: [{ speciesId: 'dodo' }], clips: 'none' };
+  junk.channel.layout = 'nope'; junk.channel.stages = { moon_base: 1 }; junk.pantryLevel = 99; junk.treats = { grub_log: 400, cake: 2 };
+  const fixed = E.migrate(junk);
+  assert.equal(fixed.channel.live.spots.filter(Boolean).length, 1);
+  assert.deepEqual(fixed.channel.live.birds, []);
+  assert.equal(fixed.pantryLevel, 3);
+  assert.deepEqual(fixed.treats, { grub_log: 9 });
+  assert.ok(Array.isArray(fixed.channel.layout));
+  E.advance(fixed, fixed.lastTick + DAY);
+  assert.equal(fixed.channel.live, null);
+});
+
+// v5: a stream on air in the first livestream shape (one bird per species, no hops, no chat log).
+test('save upgrade v5 -> v6: a stream on air keeps running with flocks and hops', () => {
+  const s0 = E.createInitialState(T0, 9);
+  E.actions.chooseHome(s0, { regionId: 'eastern_backyard' }, T0);
+  let t = T0; while (!s0.stats.visits) { t += 1000; E.advance(s0, t); }
+  E.actions.startChannel(s0, { name: 'Old Rail' }, t);
+  E.actions.goLive(s0, {}, t);
+  E.advance(s0, t + 10 * MIN);
+  const old = JSON.parse(JSON.stringify(s0));
+  old.version = 5;
+  const L = old.channel.live;
+  L.birds = [{ speciesId: 'mourning_dove', spot: 1, at: t + 9 * MIN, until: t + 14 * MIN, poseSeed: 7 }];
+  for (const k of ['seq', 'quietFrom', 'log', 'cost', 'flockClips']) delete L[k];
+  const s = E.migrate(old);
+  assert.equal(s.version, E.VERSION);
+  assert.ok(E.VERSION >= 6);
+  assert.equal(s.channel.name, 'Old Rail');
+  const b = s.channel.live.birds[0];
+  assert.deepEqual([b.speciesId, b.spot, b.landedAt, b.hopAt, typeof b.id], ['mourning_dove', 1, t + 9 * MIN, null, 'number']);
+  assert.deepEqual(s.channel.live.log, []);
+  const info = E.streamInfo(s, s.lastTick);
+  assert.equal(info.birds.length, 1);
+  E.advance(s, s.lastTick + 2 * DAY);
+  assert.equal(s.channel.live, null);
+  assert.ok(s.channel.recap.guestCount > 1);
+  assert.deepEqual(JSON.parse(JSON.stringify(E.migrate(JSON.parse(JSON.stringify(s))))), JSON.parse(JSON.stringify(s)));
+});
+
+// v6: a stream on air from before the snack fund and the wrap-up rule; the channel and pantry must carry over untouched.
+test('save upgrade v6 -> v7: a stream on air keeps running, earns the snack fund from here on and wraps up on its scraps', () => {
+  const s0 = E.createInitialState(T0, 19);
+  E.actions.chooseHome(s0, { regionId: 'eastern_backyard' }, T0);
+  let t = T0; while (!s0.stats.visits) { t += 1000; E.advance(s0, t); }
+  E.actions.startChannel(s0, { name: 'Six Rail' }, t);
+  s0.coins = 2000; s0.channel.subscribers = 140; s0.channel.bank = 37.5;
+  E.actions.buyItem(s0, { itemId: 'sunflower', size: 'sack' }, t);
+  E.actions.buyItem(s0, { itemId: 'nyjer' }, t);
+  E.actions.setStreamLayout(s0, { spots: [{ seedId: 'sunflower', scoops: 1 }, { seedId: 'sunflower', scoops: 1 }, { seedId: 'sunflower', scoops: 1 }, { seedId: 'suet_cake', scoops: 3 }] }, t);
+  assert.equal(E.actions.goLive(s0, { autoBuy: true }, t).ok, true);
+  E.advance(s0, t + 20 * MIN);
+  const old = JSON.parse(JSON.stringify(s0));
+  old.version = 6;
+  for (const k of ['fed', 'snack', 'ads', 'scrapsAt']) delete old.channel.live[k];
+  old.channel.recap = { id: 's1', stage: 'tray', startedAt: t - DAY, endedAt: t - DAY + 5 * HOUR, durationMs: 5 * HOUR, reason: 'eaten', peak: 9, guestCount: 40, guests: { mourning_dove: 40 }, species: 1,
+    missed: 0, subs: 6, coins: 20, bonus: { coins: 5, feathers: 0 }, total: 25, bestClip: null, clips: [], layout: [null, null, null, null], units: 80, returned: {}, treatsBack: {}, appeal: 0.8, cost: 0, seen: true };
+  const pantry = { ...old.pantry };
+  const s = E.migrate(old);
+  assert.equal(s.version, E.VERSION);
+  assert.ok(E.VERSION >= 7);
+  assert.deepEqual([s.channel.name, s.channel.subscribers, s.channel.bank, s.channel.milestone], ['Six Rail', old.channel.subscribers, old.channel.bank, old.channel.milestone]);
+  assert.deepEqual(s.pantry, pantry, 'the pantry is untouched');
+  assert.deepEqual([s.channel.live.fed, s.channel.live.snack, s.channel.live.ads, s.channel.live.scrapsAt], [0, 0, 0, null]);
+  assert.equal(s.channel.recap.snack, undefined, 'an old recap card is kept as it was');
+  E.advance(s, s.lastTick + 2 * DAY);
+  const r = s.channel.recap;
+  assert.equal(s.channel.live, null);
+  assert.ok(r.snack > 0 && r.fed > 0, 'the snack fund paid for what was eaten after the upgrade');
+  assert.ok(['scraps', 'eaten', 'quiet'].includes(r.reason));
+  assert.equal(r.net, r.total - r.used);
+  assert.deepEqual(JSON.parse(JSON.stringify(E.migrate(JSON.parse(JSON.stringify(s))))), JSON.parse(JSON.stringify(s)));
+  // a v6 stream already down to its last dish starts wrapping up on load instead of idling for hours
+  const tail = JSON.parse(JSON.stringify(old));
+  tail.channel.live.spots.forEach((x, i) => { if (x && i < 3) x.left = 0; });
+  const s2 = E.migrate(tail);
+  assert.equal(s2.channel.live.scrapsAt, s2.lastTick + E.TUNING.stream.scrapsMs);
+  E.advance(s2, s2.lastTick + E.TUNING.stream.scrapsMs + MIN);
+  assert.equal(s2.channel.live, null);
+  assert.ok(['scraps', 'eaten', 'quiet'].includes(s2.channel.recap.reason));
 });

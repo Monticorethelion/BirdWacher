@@ -1,6 +1,7 @@
 // Porchlight Birds — bird roster.
 // Schema is fixed by docs/ARCHITECTURE.md. Ids here are final: art, rules and saves key off them.
-// 6 regions x 8 real species. Rarity spread per region: 1,1,1,2,2,3,4,5.
+// 6 regions x 8 real species, plus the Carolina wren as a ninth Eastern Backyard bird (49 in all).
+// Rarity spread per region: 1,1,1,2,2,3,4,5 (Eastern Backyard: 1,1,1,2,2,2,3,4,5).
 
 export const REGIONS = [
   {
@@ -143,6 +144,25 @@ export const BIRDS = [
     blurb: 'Announces himself to the whole street, scatters everyone, then stuffs his throat with seeds like a burglar filling a sack. I adore him.',
     funFact: 'A blue jay has no blue pigment: its feathers are brown, and the blue comes from how their structure scatters light.',
     call: 'jay! jay! jay!',
+  },
+  {
+    id: 'carolina_wren',
+    name: 'Carolina Wren',
+    sci: 'Thryothorus ludovicianus',
+    region: 'eastern_backyard',
+    rarity: 2,
+    size: 's',
+    diet: ['mealworms', 'suet_cake', 'mixed_seed'],
+    likes: ['potted_fern', 'nest_box', 'flower_box'],
+    shy: 0.2,
+    keepsake: {
+      id: 'fern_pot_twig',
+      name: 'Tiny twig doormat',
+      note: 'Woven from twigs out of the fern pot, with a tuft of moss on the corner, and left square in the middle of my real doormat. I think it is a hint to wipe my feet before I water the fern.',
+    },
+    blurb: 'Moved into the hanging fern by my door without asking, built a whole mossy dome in it, and scolds me every time I water it. Nothing this small should be this loud at six in the morning, and I would not change a thing.',
+    funFact: 'Carolina wren pairs stay together all year, and when the male belts out his song the female often answers with a chatter of her own, a little duet.',
+    call: 'teakettle, teakettle, teakettle!',
   },
   {
     id: 'baltimore_oriole',

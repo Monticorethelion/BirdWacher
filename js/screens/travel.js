@@ -2,7 +2,7 @@
 // filled pages folded away), the boarding pass, the trip postcard with live suitcase odds, the bring-home
 // reveal, and the habitat reserves. Owned by the travel part.
 import * as E from '../engine.js';
-import { REGIONS, BIRDS_BY_REGION, BIRD_BY_ID } from '../data/birds.js';
+import { REGIONS, BIRDS, BIRDS_BY_REGION, BIRD_BY_ID } from '../data/birds.js';
 import { ITEM_BY_ID } from '../data/items.js';
 import { birdSVG, signaturePose } from '../art/bird.js';
 import { itemSVG } from '../art/items.js';
@@ -130,7 +130,7 @@ function headHTML(state) {
   const home = state.homeRegion;
   const homeCount = (BIRDS_BY_REGION[home] || []).length;
   const brought = Math.max(0, state.homeList.length - homeCount);
-  const total = 48 - homeCount;
+  const total = BIRDS.length - homeCount;
   // Before the first trip, show the savings jar for the cheapest ticket so the wait has a visible goal.
   let jar = '';
   if (!state.trip && !(state.tripLog && state.tripLog.length)) {
@@ -294,11 +294,11 @@ function destCardHTML(state, o, i) {
     <div class="tv-dest-photo">
       <img alt="" src="${postcardImage(o.regionId)}" loading="lazy">
       <span class="tv-dest-name">${esc(r.name)}</span>
-      <span class="tv-post">${o.owned.length}/8 home</span>
+      <span class="tv-post">${o.owned.length}/${o.total} home</span>
     </div>
     <p class="tv-dest-tag">${esc(r.tagline)}</p>
     ${hookHTML(state, o)}
-    <div class="tv-slots">${slots}</div>
+    <div class="tv-slots" style="grid-template-columns:repeat(${Math.max(8, o.total)}, minmax(0, 1fr))">${slots}</div>
     <p class="tv-slots-note">${o.owned.length ? `${o.owned.length} home` : 'none home yet'}${seenCount ? ` &middot; ${seenCount} spotted, not home yet` : ''} &middot; ${plural(o.missing.length - seenCount, 'never seen', 'never seen')}</p>
     <div class="tv-dest-foot">
       <span class="chip tv-chip" title="+${fmtNum(fi.step)} for each bird you bring home from here">${ICONS.coin}<b>${fmtNum(o.cost)}</b></span>
@@ -341,7 +341,7 @@ function destHTML(state) {
     <p class="tv-dest-help">Tap a bird to mark it <b>wanted</b>. Guides find rare ones twice as often.</p>
     <div class="tv-dests">${open.map((o, i) => destCardHTML(state, o, i)).join('')}</div>` : `
     <h2 class="tv-h2">Every trip is done!</h2>
-    <p class="tv-dest-help">All 48 birds can visit your porch. The holidays below are just for the view.</p>`}
+    <p class="tv-dest-help">All ${BIRDS.length} birds can visit your porch. The holidays below are just for the view.</p>`}
     ${done.length ? `
     <details class="tv-donebox paper" ${doneOpen || !open.length ? 'open' : ''}>
       <summary><span class="label">Filled pages</span><span class="tv-done-count">${done.length}</span><span class="note">every bird home</span></summary>
@@ -381,7 +381,7 @@ function passOddsHTML(state, o, guide) {
   const odds = bringHomeOdds(state, o.regionId, guide) || {};
   const want = wishes[o.regionId];
   const birds = (BIRDS_BY_REGION[o.regionId] || []).filter(b => o.missing.includes(b.id)).sort((a, b) => a.rarity - b.rarity);
-  return `<div class="tv-pass-odds" aria-label="chance each bird comes home">
+  return `<div class="tv-pass-odds" style="grid-template-columns:repeat(${Math.max(8, birds.length)}, minmax(0, 1fr))" aria-label="chance each bird comes home">
     ${birds.map(b => {
       const seen = seenAway(state, b.id);
       return `<span class="tv-po ${seen ? 'seen' : 'sil'} ${b.id === want ? 'wanted' : ''}" title="${esc(seen ? b.name : `a ${RARITY[b.rarity]} bird`)}">${bird(b.id, 34, 'perch')}<b>${pct(odds[b.id])}</b></span>`;
@@ -497,7 +497,7 @@ function revealHTML(state, res, want) {
         <div class="tv-reveal-name">
           <h2>${esc(b.name)}</h2>
           <p class="tv-sci">${esc(b.sci)} &middot; ${RARITY[b.rarity] || ''}</p>
-          ${left ? '' : `<div class="tv-filled"><span class="stamp">Page filled!</span><span>All 8 birds of ${esc(r.name)} live with you now.</span></div>`}
+          ${left ? '' : `<div class="tv-filled"><span class="stamp">Page filled!</span><span>All ${(BIRDS_BY_REGION[res.regionId] || []).length} birds of ${esc(r.name)} live with you now.</span></div>`}
           <div class="tv-joined"><span class="stamp ${granted ? 'granted' : ''}">${granted ? 'Wish granted!' : 'Invited home'}</span><span>It still has to find your porch${b.rarity >= 4 ? ', and rare birds take their time' : ''}.</span></div>
         </div>
         <div class="tv-reveal-text">

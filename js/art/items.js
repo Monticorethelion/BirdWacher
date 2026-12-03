@@ -1027,3 +1027,97 @@ export function itemSVG(itemId, { size = 96, timeOfDay = 'day', placed = false, 
   const allDefs = defs + extra;
   return `<svg xmlns="http://www.w3.org/2000/svg" class="item-art" data-item="${id.replace(/[^a-z0-9_]/gi, '')}" data-mount="${ITEM_MOUNT[id] || ''}" viewBox="0 0 ${VB} ${VB}" width="${size}" height="${size}" role="img" aria-hidden="true" style="overflow:visible">${allDefs ? `<defs>${allDefs}</defs>` : ''}${pre}${under}${inner}${over}</svg>`;
 }
+
+// ───────────────────────── stream stage: seed piles and treats ─────────────────────────
+// seedPileSVG(seedId, { fill = 1, size = 64 }) -> a dish with a pile of that food, shrinking with `fill` (0..1).
+// treatSVG(treatId, { fill = 1, size = 64 })    -> a stream treat (seed bell, fruit wreath, grub log), eaten down with `fill`.
+// Both: 100x80 viewBox, transparent background, flat cut-paper style with a soft offset shadow. Cheap enough to
+// redraw whenever a pile shrinks a step (callers should bucket `fill`, e.g. to eighths).
+const PILE = {
+  mixed_seed: { dish: C.terra, rim: C.terraL, base: '#d9b26b', dots: ['#a23f2c', '#f4e7c8', '#6b4a2e', '#e0a526'] },
+  sunflower: { dish: C.woodD, rim: C.wood, base: '#4a4440', dots: ['#2d2826', '#efe6d5', '#2d2826'] },
+  nyjer: { dish: C.metalD, rim: C.metal, base: '#3a3330', dots: ['#1f1a18', '#5a4f48'] },
+  suet_cake: { dish: C.woodD, rim: C.woodL, base: '#efe0bb', dots: ['#b9873f', '#8a5a2b', '#d6b46a'] },
+  nectar: { dish: '#b8463a', rim: '#e47b6e', base: '#f28a7e', dots: [] },
+  orange_halves: { dish: C.stoneD, rim: C.stone, base: C.orange, dots: [] },
+  mealworms: { dish: '#d8d2c4', rim: C.W, base: '#c9a868', dots: ['#a37e3f'] },
+};
+function dishSVG(p, inner, size, label) {
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 80" width="${size}" height="${Math.round(size * 0.8)}" role="img" aria-label="${label}">
+<ellipse cx="52" cy="66" rx="40" ry="9" fill="#3b2f2a" opacity=".18"/>
+<path d="M10 58 Q12 70 50 71 Q88 70 90 58 Z" fill="${p.dish}" stroke="${C.ink}" stroke-width="1.6" stroke-linejoin="round"/>
+<ellipse cx="50" cy="58" rx="40" ry="8" fill="${p.rim}" stroke="${C.ink}" stroke-width="1.6"/>
+${inner}</svg>`;
+}
+export function seedPileSVG(seedId, { fill = 1, size = 64 } = {}) {
+  const p = PILE[seedId] || PILE.mixed_seed;
+  const fl = Math.max(0, Math.min(1, fill));
+  const r = rngFrom('pile' + seedId);
+  let inner = '';
+  if (fl <= 0.001) inner = `<ellipse cx="50" cy="58" rx="33" ry="5.5" fill="${shade(p.rim, -0.12)}"/>`
+    + [0, 1, 2, 3, 4].map(i => `<circle cx="${f(30 + r() * 40)}" cy="${f(56 + r() * 4)}" r="1" fill="${p.dots[0] || p.base}"/>`).join('');
+  else if (seedId === 'nectar') {
+    const ry = 3 + 4.5 * fl;
+    inner = `<ellipse cx="50" cy="58" rx="${f(18 + 16 * fl)}" ry="${f(ry)}" fill="${p.base}" stroke="#a23f2c" stroke-width="1"/>
+<ellipse cx="44" cy="${f(57 - ry * 0.3)}" rx="${f(6 + 5 * fl)}" ry="1.4" fill="#fff" opacity=".55"/>
+<g transform="translate(74 44)"><path d="M0 14 Q2 6 0 0" stroke="${C.moss}" stroke-width="2" fill="none"/>${[0, 72, 144, 216, 288].map(a => `<ellipse cx="0" cy="-4" rx="2.6" ry="4.2" fill="#e8574a" stroke="${C.ink}" stroke-width=".8" transform="rotate(${a})"/>`).join('')}<circle r="2" fill="${C.sun}"/></g>`;
+  } else if (seedId === 'orange_halves') {
+    const n = Math.max(1, Math.ceil(fl * 3));
+    const xs = [34, 64, 49].slice(0, n);
+    inner = xs.map((x, i) => `<g transform="translate(${x} ${i === 2 ? 49 : 54})"><ellipse rx="13" ry="7.5" fill="${C.orange}" stroke="${C.ink}" stroke-width="1.4"/><ellipse cy="-1.2" rx="10.5" ry="5.4" fill="${C.orangeL}"/>${[0, 45, 90, 135].map(a => `<line x1="0" y1="0" x2="${f(9.5 * Math.cos(a * Math.PI / 180))}" y2="${f(-1.2 + 4.8 * Math.sin(a * Math.PI / 180))}" stroke="#f6dfa8" stroke-width=".9"/>`).join('')}<line x1="-9.5" y1="-1.2" x2="9.5" y2="-1.2" stroke="#f6dfa8" stroke-width=".9"/></g>`).join('');
+  } else if (seedId === 'suet_cake') {
+    const h = 6 + 20 * fl;
+    inner = `<rect x="32" y="${f(57 - h)}" width="36" height="${f(h)}" rx="3" fill="${p.base}" stroke="${C.ink}" stroke-width="1.5"/>
+<rect x="32" y="${f(57 - h)}" width="36" height="4" rx="2" fill="#fbf2d8"/>`
+      + Array.from({ length: Math.round(4 + 10 * fl) }, () => `<circle cx="${f(35 + r() * 30)}" cy="${f(58 - h + 5 + r() * (h - 7))}" r="${f(0.9 + r() * 0.9)}" fill="${p.dots[Math.floor(r() * p.dots.length)]}"/>`).join('');
+  } else if (seedId === 'mealworms') {
+    const n = Math.max(1, Math.round(9 * fl));
+    inner = `<ellipse cx="50" cy="57" rx="${f(20 + 12 * fl)}" ry="${f(3 + 3 * fl)}" fill="#e9e2d0"/>`
+      + Array.from({ length: n }, (_, i) => { const x = 32 + r() * 34, y = 52 + r() * 7 - fl * 4 * (i % 3 === 0 ? 1 : 0), a = r() * 40 - 20;
+        return `<path d="M${f(x)} ${f(y)} q3 -3 6 0 t6 0" transform="rotate(${f(a)} ${f(x + 6)} ${f(y)})" stroke="${p.dots[0]}" stroke-width="3.4" fill="none" stroke-linecap="round"/><path d="M${f(x)} ${f(y)} q3 -3 6 0 t6 0" transform="rotate(${f(a)} ${f(x + 6)} ${f(y)})" stroke="${p.base}" stroke-width="2.2" fill="none" stroke-linecap="round"/>`; }).join('');
+  } else {
+    const h = 4 + 24 * fl, w = 20 + 14 * fl;
+    inner = `<path d="M${f(50 - w)} 58 Q${f(50 - w * 0.55)} ${f(58 - h)} 50 ${f(58 - h)} Q${f(50 + w * 0.55)} ${f(58 - h)} ${f(50 + w)} 58 Z" fill="${p.base}" stroke="${C.ink}" stroke-width="1.4" stroke-linejoin="round"/>`;
+    const n = seedId === 'nyjer' ? Math.round(10 + 40 * fl) : Math.round(6 + 22 * fl);
+    for (let i = 0; i < n; i++) {
+      const u = r() * 2 - 1, v = r();
+      const x = 50 + u * w * 0.85 * (1 - v * 0.7), y = 57 - v * h * (1 - Math.abs(u) * 0.6);
+      const col = p.dots[Math.floor(r() * p.dots.length)];
+      if (seedId === 'sunflower') inner += `<g transform="translate(${f(x)} ${f(y)}) rotate(${f(r() * 180)})"><ellipse rx="2.6" ry="1.3" fill="#2d2826"/><line x1="-2" x2="2" y1="0" y2="0" stroke="#efe6d5" stroke-width=".5"/></g>`;
+      else if (seedId === 'nyjer') inner += `<ellipse cx="${f(x)}" cy="${f(y)}" rx="1.3" ry=".55" transform="rotate(${f(r() * 180)} ${f(x)} ${f(y)})" fill="${col}"/>`;
+      else inner += `<circle cx="${f(x)}" cy="${f(y)}" r="${f(1 + r() * 1.1)}" fill="${col}"/>`;
+    }
+  }
+  return dishSVG(p, inner, size, ITEM_LABEL[seedId] || 'seed');
+}
+const ITEM_LABEL = { mixed_seed: 'mixed seed', sunflower: 'sunflower seed', nyjer: 'nyjer seed', suet_cake: 'suet', nectar: 'nectar', orange_halves: 'orange halves', mealworms: 'mealworms' };
+export function treatSVG(treatId, { fill = 1, size = 64 } = {}) {
+  const fl = Math.max(0, Math.min(1, fill));
+  const r = rngFrom('treat' + treatId);
+  const sh = `<ellipse cx="52" cy="70" rx="34" ry="7" fill="#3b2f2a" opacity=".18"/>`;
+  let body = '';
+  if (treatId === 'seed_bell') {
+    const s = 0.45 + 0.55 * fl;
+    body = `<path d="M50 4 L50 ${f(68 - 52 * s)}" stroke="${C.kraftD}" stroke-width="1.6"/>
+<g transform="translate(50 68) scale(${f(s)})"><path d="M-26 0 Q-26 -30 -14 -42 Q0 -56 14 -42 Q26 -30 26 0 Z" fill="${C.seed}" stroke="${C.ink}" stroke-width="${f(1.6 / s)}"/>
+<path d="M-26 0 Q0 6 26 0" fill="none" stroke="${C.kraftD}" stroke-width="${f(3 / s)}"/>
+${Array.from({ length: 26 }, () => { const a = r() * 2 - 1, b = r(); return `<circle cx="${f(a * 22 * (0.5 + b * 0.5))}" cy="${f(-4 - b * 40)}" r="1.5" fill="${['#6b4a2e', '#2d2826', '#f4e7c8', '#a23f2c'][Math.floor(r() * 4)]}"/>`; }).join('')}
+<path d="M-18 -10 Q0 -14 18 -10" stroke="${C.red}" stroke-width="${f(2.2 / s)}" fill="none"/></g>`;
+  } else if (treatId === 'fruit_wreath') {
+    const n = Math.max(2, Math.round(10 * fl));
+    body = `<circle cx="50" cy="40" r="24" fill="none" stroke="${C.mossD}" stroke-width="7"/><circle cx="50" cy="40" r="24" fill="none" stroke="${C.leaf}" stroke-width="3" stroke-dasharray="4 5"/>`
+      + Array.from({ length: n }, (_, i) => { const a = i / 10 * Math.PI * 2 - Math.PI / 2, x = 50 + 24 * Math.cos(a), y = 40 + 24 * Math.sin(a);
+        return i % 2 ? `<circle cx="${f(x)}" cy="${f(y)}" r="4" fill="#8e2f4f" stroke="${C.ink}" stroke-width="1"/>`
+          : `<g transform="translate(${f(x)} ${f(y)})"><circle r="6.5" fill="${C.orange}" stroke="${C.ink}" stroke-width="1.2"/><circle r="4.6" fill="${C.orangeL}"/><path d="M-4.6 0H4.6M0 -4.6V4.6" stroke="#f6dfa8" stroke-width=".8"/></g>`; }).join('')
+      + `<path d="M50 6 L50 16" stroke="${C.kraftD}" stroke-width="1.6"/><path d="M44 14 Q50 20 56 14" fill="${C.red}" stroke="${C.ink}" stroke-width="1"/>`;
+  } else {
+    const holes = 6, full = Math.round(holes * fl);
+    body = `<rect x="14" y="34" width="72" height="30" rx="14" fill="#efe6d5" stroke="${C.ink}" stroke-width="1.6"/>
+${[0, 1, 2, 3].map(i => `<path d="M${22 + i * 16} 38 q4 2 0 6" stroke="#2d2826" stroke-width="1.4" fill="none" opacity=".7"/>`).join('')}
+<ellipse cx="84" cy="49" rx="6" ry="14.5" fill="${C.woodL}" stroke="${C.ink}" stroke-width="1.4"/><ellipse cx="84" cy="49" rx="3" ry="8" fill="none" stroke="${C.woodD}" stroke-width="1"/>`
+      + Array.from({ length: holes }, (_, i) => { const x = 24 + (i % 3) * 18 + (i > 2 ? 9 : 0), y = i > 2 ? 56 : 43;
+        return `<ellipse cx="${x}" cy="${y}" rx="4.6" ry="3.6" fill="#5b3a22"/>${i < full ? `<ellipse cx="${x}" cy="${f(y - 0.6)}" rx="3.6" ry="2.6" fill="${C.cream}"/><path d="M${x - 2} ${y - 1} q2 -2 4 0" stroke="#a37e3f" stroke-width="1.2" fill="none"/>` : ''}`; }).join('')
+      + `<path d="M30 34 q-6 -10 2 -14" stroke="${C.moss}" stroke-width="2" fill="none"/><ellipse cx="33" cy="20" rx="5" ry="3" fill="${C.leaf}" stroke="${C.ink}" stroke-width=".8"/>`;
+  }
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 80" width="${size}" height="${Math.round(size * 0.8)}" role="img" aria-label="${treatId.replace('_', ' ')}">${sh}${body}</svg>`;
+}

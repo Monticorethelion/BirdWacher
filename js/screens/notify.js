@@ -224,12 +224,25 @@ export function install(ctx) {
     if (recap.tripReady) lines.push('Your trip is over. Come and see who is coming home with you.');
     if (recap.milestones && recap.milestones.length) lines.push(`The channel passed ${recap.milestones.map(fmtNum).join(', ')} subscribers.`);
     else if (recap.subscribersGained >= 1) lines.push(`${fmtNum(recap.subscribersGained)} new subscriber${recap.subscribersGained >= 2 ? 's' : ''} on the feeder channel.`);
+    if (recap.streams && recap.streams.length) {
+      const g = recap.streams.reduce((a, x) => a + (x.guestCount || 0), 0), c = recap.streams.reduce((a, x) => a + (x.total || 0), 0);
+      lines.push(`The livestream ran out of seed: ${fmtNum(g)} guest${g === 1 ? '' : 's'} on camera, ${fmtNum(c)} coins in the tip jar. The recap is in the studio.`);
+    }
+    // a stream still on air: read it as it is now (the recap may have waited a while), not as it was when the recap was made
+    const st0 = store.get(), liveNow = recap.onAir && st0.channel && st0.channel.live && st0.channel.live.id === recap.onAir.id ? E.streamInfo(st0, ctx.now()) : null;
+    if (recap.onAir && !liveNow && !(recap.streams || []).some(x => x.id === recap.onAir.id)) lines.push('The livestream has wrapped up since: the recap is in the studio.');
+    else if (liveNow) {
+      const a = liveNow, g = recap.streamGuests || 0, kinds = Object.keys(recap.streamSpecies || {}).length;
+      const best = (recap.streamClips || [])[0];
+      const left = a.wrapAt ? 'it is wrapping up (only scraps left)' : `seed for about ${fmtDuration(a.remainingMs).replace(/ \d+s$/, '').replace(/^(\d+h) \d+m$/, '$1')} more`;
+      lines.push(`Your livestream is still on air: ${fmtNum(a.guestCount)} guest${a.guestCount === 1 ? '' : 's'} so far (${fmtNum(g)}${kinds > 1 ? ` of ${kinds} kinds` : ''} while you were out)${best ? `, and a moment worth clipping (${esc(birdName(best.speciesId))})` : ''}. ${a.birds.length ? `${a.birds.length} on the stage right now` : 'The stage is quiet right now'}, ${fmtNum(a.viewers)} watching, ${left}.`);
+    } else if (recap.streamGuests && !(recap.streams && recap.streams.length)) lines.push(`${fmtNum(recap.streamGuests)} guests dropped in on the livestream.`);
     if (recap.grantsCompleted && recap.grantsCompleted.length) lines.push(`${recap.grantsCompleted.length} grant${recap.grantsCompleted.length > 1 ? 's' : ''} finished: claim ${recap.grantsCompleted.length > 1 ? 'them' : 'it'} in the studio.`);
     const gifts = (store.get().gifts || []).length;
     const sh = openSheet(`<div class="nt-recap">
         <i class="tape"></i>
         <h2>While you were away</h2>
-        <div class="note nt-when">${span} on the porch · ${recap.visitCount || 0} visit${recap.visitCount === 1 ? '' : 's'}</div>
+        <div class="note nt-when">${span} on the porch · ${recap.visitCount || 0} visit${recap.visitCount === 1 ? '' : 's'}${recap.streamGuests ? ` · ${fmtNum(recap.streamGuests)} on the stream` : ''}</div>
         ${birds ? `<div class="nt-birds">${birds}</div>` : '<p class="note">Nobody came by. It was a quiet one.</p>'}
         ${loot.length || gifts ? `<div class="nt-gifts paper kraft tilt-r"><div class="note">left on the porch for you${gifts ? ` · ${gifts} gift${gifts === 1 ? '' : 's'}` : ''}</div>
           <div class="nt-loot">${loot.join('')}</div>
@@ -294,6 +307,7 @@ export function install(ctx) {
       case 'tripSighting': if (ev.isNew && scr !== 'travel') say(`Trip note: spotted ${aBird(ev.speciesId)}!`, { key: 'sight:' + ev.speciesId, prio: 1 }); break;
       case 'grantComplete': say(`Grant finished! Claim it in the studio.`, { key: 'grant:' + ev.grantId, prio: 2 }); break;
       case 'milestone': say(`The channel reached ${fmtNum(ev.subscribers)} subscribers!${ev.reward ? ' +' + priceText(ev.reward) : ''}`, { key: 'ms:' + ev.subscribers, prio: 2 }); break;
+      case 'streamEnded': if (scr !== 'studio') say(`Stream over! ${fmtNum(ev.recap.guestCount)} guests, peak ${fmtNum(ev.recap.peak)} viewers. The recap is in the studio.`, { key: 'stream:' + ev.recap.id, prio: 2 }); break;
       case 'giftPileFull': say('The gift pile is full. Collect a few so birds can leave more.', { key: 'full', prio: 2, cooldown: 300000 }); break;
       case 'autoPhoto': if (ev.first) say(`The trail cam caught your first photo of ${aBird(ev.speciesId)}.`, { key: 'auto:' + ev.speciesId }); break;
       default: break;

@@ -87,7 +87,7 @@ for (const region of REGIONS) {
 }
 document.getElementById('sheet').innerHTML = html;
 
-// contract self-check: 48 species x 6 poses x flip x sizes x looks, plus keepsakes
+// contract self-check: every species (49) x 6 poses x flip x sizes x looks, plus keepsakes
 const res = checkBirdArt(BIRDS);
 document.getElementById('check').innerHTML = `<span class="stamp check${res.ok ? '' : ' bad'}">${res.ok ? `art check ok · ${res.checked} drawings` : `${res.problems.length} art problems`}</span>` +
   (res.ok ? '' : `<div class="problems">${res.problems.map((p) => `<div>${p}</div>`).join('')}</div>`);

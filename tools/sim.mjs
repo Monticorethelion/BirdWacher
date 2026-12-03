@@ -8,7 +8,7 @@
 import { fileURLToPath } from 'node:url';
 import * as E from '../js/engine.js';
 import { BIRDS, BIRD_BY_ID, REGIONS } from '../js/data/birds.js';
-import { ITEMS, ITEM_BY_ID } from '../js/data/items.js';
+import { ITEMS, ITEM_BY_ID, STAGE_BY_ID, STREAM_TREATS } from '../js/data/items.js';
 
 const MIN = 60000, HOUR = 60 * MIN, DAY = 24 * HOUR;
 const T0 = Date.UTC(2026, 0, 5, 7, 0, 0); // day 1, 07:00 "porch time"
@@ -32,6 +32,7 @@ export function playSession(state, now, log) {
   if (state.away) act('dismissAway');
   if (state.gifts.length) act('collectGifts');
   if (!state.channel.started && E.channelInfo(state, now).canStart) act('startChannel', { name: 'Sim Cam' });
+  if (state.channel.recap && !state.channel.recap.seen) act('dismissStreamRecap');
   if (state.channel.started && E.channelInfo(state, now).unclaimed >= 1) act('claimChannel');
   if (state.trip && now >= state.trip.endsAt) act('finishTrip');
   for (const g of state.grants.active.slice()) if (g.done) act('claimGrant', { grantId: g.id });
@@ -151,6 +152,8 @@ export function playSession(state, now, log) {
   }
   if (E.seedAmount(state, now) <= 0) { if (state.porch.feeder.itemId !== 'tray_feeder') act('placeItem', { itemId: 'tray_feeder' }); act('refillSeed', { seedId: 'mixed_seed' }); }
 
+  if (state.channel.started && !state.channel.live) streamSetup(state, now, act, saving + reserve);
+
   // arrange the porch: the owned items that suit the loaded food best
   const loaded = state.porch.feeder.seedId;
   const placeScore = it => listed.filter(b => b.likes.includes(it.id)).reduce((s, b) => s + birdValue(b) * (b.diet.includes(loaded) ? 1 : 0.35), 0) + (it.comfort || 1) * 0.01 + (it.play || 0);
@@ -161,6 +164,64 @@ export function playSession(state, now, log) {
     if (spot < 0) spot = state.porch.spots.findIndex(id => !wanted.some(w => w.id === id));
     if (spot >= 0) act('placeItem', { itemId: it.id, spot });
   }
+}
+
+/**
+ * The feeder livestream, the way a sensible player runs it: grow the stage when the fans allow, keep the
+ * pantry stocked in bulk, lay out the two foods the most of my birds love in patches (plus free mixed seed),
+ * a treat as the centrepiece when there is money for it, and go live again whenever the last stream is over.
+ * It reads the forecast: foods nobody at home eats are swapped for mixed seed, and of the layout, the layout without its treat and
+ * plain mixed seed it goes live with the best bet (forecast net coins + 0.3 x forecast fans).
+ */
+export function streamSetup(state, now, act, keep = 60) {
+  for (const o of E.stageOptions(state)) {
+    if (o.canUnlock && state.coins >= (o.price.coins || 0) + keep) act('unlockStage', { stageId: o.stageId });
+  }
+  const best = E.stageOptions(state).filter(o => o.unlocked).pop();
+  if (best && state.channel.stage !== best.stageId) act('setStreamLayout', { stageId: best.stageId });
+  const pi = E.pantryInfo(state);
+  if (pi.next && E.canAfford(state, { ...pi.next.price, coins: (pi.next.price.coins || 0) * 2 + keep })) act('upgradePantry');
+  const st = STAGE_BY_ID[state.channel.stage];
+  const n = st.cols * st.rows;
+  const listed = state.homeList.filter(id => !state.hidden[id]).map(id => BIRD_BY_ID[id]);
+  const value = seedId => listed.filter(b => b.diet.includes(seedId)).reduce((a, b) => a + E.TUNING.hype[b.rarity - 1] + E.TUNING.rarityCoin[b.rarity - 1], 0) * ITEM_BY_ID[seedId].show.hype / Math.sqrt(ITEM_BY_ID[seedId].price.coins || 12);
+  const paid = ITEMS.filter(i => i.category === 'seed' && !i.free && value(i.id) > 0).sort((a, b) => value(b.id) - value(a.id)).slice(0, n >= 6 ? 2 : 1).map(i => i.id);
+  const rich = state.coins > 250 + keep;
+  const foods = [...paid, 'mixed_seed'];             // paid seed is bought in paper bags when short; the forecast decides if it is worth it
+  const spots = [];
+  for (let i = 0; i < n; i++) spots.push({ seedId: foods[Math.min(foods.length - 1, Math.floor(i * foods.length / n))], scoops: 3 });
+  if (rich && st.centre.length && state.coins > 600 + keep) {
+    const treat = STREAM_TREATS.map(t => ({ t, v: listed.filter(b => b.diet.some(d => t.eats.includes(d))).length })).sort((a, b) => b.v - a.v)[0].t;
+    spots[st.centre[0]] = { treatId: treat.id };
+  }
+  // stock up in bulk: the biggest sack that fits the pantry and the purse
+  for (const id of paid) {
+    if (!rich) break;
+    const need = spots.filter(c => c.seedId === id).length * st.scoop * 3;
+    if ((state.pantry[id] || 0) >= need * 2) continue;
+    const size = E.seedSizes(state, id).filter(z => !z.locked && z.fits && state.coins >= z.price.coins + keep * 2).pop();
+    if (size) act('buyItem', { itemId: id, size: size.sizeId });
+  }
+  // read the forecast like a player would: compare the layout with and without its treat and against plain mixed seed,
+  // swap foods nobody eats for mixed seed, and pick the best bet (net coins, plus a little for the fans it brings)
+  const plain = spots.map(() => ({ seedId: 'mixed_seed', scoops: 3 }));
+  const cands = [spots, spots.map(c => (c.treatId ? { seedId: 'mixed_seed', scoops: 3 } : c)), plain];
+  let pick = null;
+  for (const cand of cands) {
+    let f = E.streamForecast(state, { stageId: st.id, spots: cand });
+    let lay = cand;
+    if (f.idleFoods.length) {
+      const idle = new Set(f.idleFoods);
+      lay = cand.map(c => (idle.has(c.treatId ? 't:' + c.treatId : c.seedId) ? { seedId: 'mixed_seed', scoops: 3 } : c));
+      f = E.streamForecast(state, { stageId: st.id, spots: lay });
+    }
+    if (f.reason || (!f.ready && f.buyPrice.coins > state.coins - keep)) continue;
+    const score = f.net + 0.3 * f.fans;
+    if (!pick || score > pick.score) pick = { lay, score };
+  }
+  act('setStreamLayout', { stageId: st.id, spots: (pick || { lay: plain }).lay });
+  if (E.streamForecast(state).reason) return;
+  act('goLive', { autoBuy: true });
 }
 
 /** Run one profile. Returns { state, days: [snapshot per day], marks: {milestone: dayNumber}, errors }. */
@@ -190,8 +251,8 @@ export function simulate({ profile = 'casual', days = 45, seed = 1, home = 'east
     if (c.homeComplete) mark('homeComplete', now);
     if (c.rosterComplete) mark('rosterComplete', now);
     if (c.complete) mark('allSeenAtHome', now);
-    if (c.keepsakes === 48) mark('allKeepsakes', now);
-    if (c.photographed === 48) mark('allPhotographed', now);
+    if (c.keepsakes === c.total) mark('allKeepsakes', now);
+    if (c.photographed === c.total) mark('allPhotographed', now);
     if (ITEMS.every(i => i.category === 'seed' || state.owned[i.id])) mark('allItems', now);
   };
   const session = (start) => {
@@ -212,7 +273,7 @@ export function simulate({ profile = 'casual', days = 45, seed = 1, home = 'east
     const c = E.journalCompletion(state);
     snaps.push({ day: d + 1, coins: state.coins, trinkets: state.trinkets, feathers: state.feathers, listed: c.listed, seenHome: c.seenHome,
       home: c.byRegion[home].seenHome, photographed: c.photographed, keepsakes: c.keepsakes, trips: state.stats.trips, visits: state.stats.visits,
-      subs: Math.floor(state.channel.subscribers), income: Math.round(E.channelIncomeRate(state)), grants: state.grants.completed,
+      subs: Math.floor(state.channel.subscribers), income: state.channel.streams, grants: state.grants.completed,
       items: ITEMS.filter(i => i.category !== 'seed' && state.owned[i.id]).length, spots: state.porch.spots.length,
       earned: state.stats.coinsEarned, lost: state.stats.giftsLost, reserves: state.stats.reserves });
   }
@@ -249,10 +310,10 @@ function main(argv) {
     }
     const r = simulate({ profile: name, days, seed, home });
     console.log(`\n== ${r.profile.label} — home ${home}, seed ${seed} ==`);
-    console.log('day  coins trink feath | list seen home photo keep | trips visits  subs inc/h grants items spots | earned lost resv');
+    console.log('day  coins trink feath | list seen home photo keep | trips visits  subs strms grants items spots | earned lost resv');
     for (const s of r.days) {
       if (s.day > 10 && s.day % 5 !== 0 && s.day !== days) continue;
-      console.log(`${String(s.day).padStart(3)} ${String(s.coins).padStart(6)} ${String(s.trinkets).padStart(5)} ${String(s.feathers).padStart(5)} | ${String(s.listed).padStart(4)} ${String(s.seenHome).padStart(4)} ${String(s.home).padStart(3)}/8 ${String(s.photographed).padStart(5)} ${String(s.keepsakes).padStart(4)} | ${String(s.trips).padStart(5)} ${String(s.visits).padStart(6)} ${String(s.subs).padStart(5)} ${String(s.income).padStart(5)} ${String(s.grants).padStart(6)} ${String(s.items).padStart(5)} ${String(s.spots).padStart(5)} | ${String(s.earned).padStart(6)} ${String(s.lost).padStart(4)} ${String(s.reserves).padStart(4)}`);
+      console.log(`${String(s.day).padStart(3)} ${String(s.coins).padStart(6)} ${String(s.trinkets).padStart(5)} ${String(s.feathers).padStart(5)} | ${String(s.listed).padStart(4)} ${String(s.seenHome).padStart(4)} ${String(s.home).padStart(3)}/${BIRDS.filter(b => b.region === home).length} ${String(s.photographed).padStart(5)} ${String(s.keepsakes).padStart(4)} | ${String(s.trips).padStart(5)} ${String(s.visits).padStart(6)} ${String(s.subs).padStart(5)} ${String(s.income).padStart(5)} ${String(s.grants).padStart(6)} ${String(s.items).padStart(5)} ${String(s.spots).padStart(5)} | ${String(s.earned).padStart(6)} ${String(s.lost).padStart(4)} ${String(s.reserves).padStart(4)}`);
     }
     console.log('milestones:');
     for (const k of ['firstBird', 'firstPurchase', 'channelStart', 'firstTripStart', 'firstTripHome', 'homeComplete', 'rosterComplete', 'allSeenAtHome', 'allPhotographed', 'allKeepsakes', 'allItems'])

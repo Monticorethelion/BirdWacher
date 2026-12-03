@@ -1,8 +1,8 @@
 // Shop screen: the "Seed & Sundry" general store, a scrapbook catalogue. Owned by the shop part.
 import * as E from '../engine.js';
-import { ITEM_BY_ID, ITEMS } from '../data/items.js';
+import { ITEM_BY_ID, ITEMS, STREAM_TREATS, STREAM_TREAT_MAX, SIZE_BY_ID } from '../data/items.js';
 import { BIRD_BY_ID } from '../data/birds.js';
-import { itemSVG } from '../art/items.js';
+import { itemSVG, seedPileSVG, treatSVG } from '../art/items.js';
 import { birdSVG } from '../art/bird.js';
 import { ICONS } from '../art/icons.js';
 import { h, esc, openSheet, closeSheet, fmtNum, hash01 } from '../ui.js';
@@ -205,6 +205,7 @@ function cardHTML(state, row, wants) {
   </button>`;
 }
 
+const SHOW_WORD = { cozy: 'cozy and easy, the regulars come', cheery: 'cheery, a good all-rounder', calm: 'a calm chat that watches for ages (more tips), finches', steady: 'long-lasting piles, woodpecker crowd', gasp: 'hummingbirds and big clip chances', bright: 'bright fruit birds, lively chat', hype: 'wrens and robins, the chat goes wild (most fans)' };
 function gearShort(state, it) {
   if (it.photo?.body || it.photo?.lens || it.photo?.steady) {
     const now = cameraStars(state), w = cameraStars(state, [it.id]);
@@ -236,6 +237,35 @@ function gearEffect(it) {
   if (it.autoPhoto) bits.push(`Snaps ${Math.round(it.autoPhoto * 10)} in 10 birds I don't photograph myself, even while I'm away`);
   if (it.stream) bits.push(`+${Math.round(it.stream * 100)}% new fans for every bird on the feeder cam`);
   return bits.join('. ');
+}
+
+// ---------- seed tab: the pantry and stream treats ----------
+function pantryCardHTML(state) {
+  const p = E.pantryInfo(state);
+  const pct = Math.min(100, p.used / p.capacity * 100);
+  const short = { sunflower: 'sunflower', nyjer: 'nyjer', suet_cake: 'suet', nectar: 'nectar', orange_halves: 'oranges', mealworms: 'worms' };
+  const jars = p.stock.map(x => `<span class="sh-jar ${x.units ? '' : 'none'}" title="${esc(ITEM_BY_ID[x.seedId]?.name || x.seedId)}">${seedPileSVG(x.seedId, { size: 40, fill: x.units ? Math.min(1, 0.3 + x.units / 500) : 0 })}<b>${fmtNum(x.units)}</b><small>${esc(short[x.seedId] || x.seedId)}</small></span>`).join('');
+  return `<section class="sh-pantry paper kraft tilt-l">
+    <i class="tape mint"></i>
+    <div class="row"><h3 class="grow">My pantry <small>${esc(p.name)}</small></h3><button class="btn small secondary" data-act="studio">Stream stage</button></div>
+    <div class="sh-pbar"><i style="width:${pct.toFixed(1)}%"></i><span>${fmtNum(p.used)} / ${fmtNum(p.capacity)} scoops stored</span></div>
+    <div class="sh-jars">${jars}</div>
+    <p class="note">Seed waits here for the porch feeder and the livestream stage. Mixed seed is free and never takes room. Sacks and crates are cheaper per scoop.</p>
+    ${p.next ? `<div class="sh-buyrow"><span class="grow note"><b>${esc(p.next.name)}</b>: room for ${fmtNum(p.next.capacity)}${p.next.level === 2 ? ', and bulk crates' : ''}</span><button class="btn small ${p.next.affordable ? 'sun' : 'secondary'}" data-act="pantryup" ${p.next.affordable ? '' : 'disabled'}>${priceHTML(p.next.price, 'inbtn')}</button></div>` : ''}
+  </section>`;
+}
+function treatsHTML(state) {
+  return `<section class="sh-treats paper lined tilt-r">
+    <i class="tape pink"></i>
+    <h3>Stream treats</h3>
+    <p class="note">One per stage spot. On a ★ spot a treat is a centrepiece: rarer guests and bigger clips.</p>
+    ${STREAM_TREATS.map(t => {
+      const have = state.treats[t.id] || 0, full = have >= STREAM_TREAT_MAX, can = !full && E.canAfford(state, t.price);
+      return `<div class="sh-treat"><span class="sh-treatart">${treatSVG(t.id, { size: 64 })}</span>
+        <span class="grow"><b>${esc(t.name)}</b> <span class="note">${have} on the shelf</span><br><span class="sh-small">${esc(t.desc)}</span><br><span class="sh-small sh-treatpay">Eaten up on stream: about ${Math.round(t.units * t.show.pay)} coins from the snack fund, plus fans and clips.</span></span>
+        <button class="btn small ${can ? '' : 'secondary'}" data-act="buytreat" data-id="${t.id}" ${can ? '' : 'disabled'}>${full ? 'shelf full' : priceHTML(t.price, 'inbtn')}</button></div>`;
+    }).join('')}
+  </section>`;
 }
 
 // ---------- porch tab (spots + decor upgrades) ----------
@@ -291,7 +321,7 @@ function previewLine(state, it) {
 function effectsHTML(it) {
   const li = [];
   if (it.category === 'feeder') { li.push(`Holds ${it.capacity} scoops, seats ${it.perches} birds`); li.push(`Takes: ${it.accepts.map(s => ITEM_BY_ID[s]?.name).join(', ')}`); if (it.draw > 1) li.push(`Draws ${Math.round((it.draw - 1) * 100)}% more traffic`); }
-  if (it.category === 'seed') { li.push(it.free ? 'Free and endless: the big sack by the door' : `One bag = ${it.bagUnits} scoops`); if (it.giftMult > 1) li.push(`Birds who came for it leave ${Math.round((it.giftMult - 1) * 100)}% more coins`); }
+  if (it.category === 'seed') { li.push(it.free ? 'Free and endless: the big sack by the door' : `One bag = ${it.bagUnits} scoops; sacks and crates are cheaper per scoop`); if (it.show) li.push(`On the livestream: ${SHOW_WORD[it.show.mood] || 'a nice show'}`); if (it.show && it.show.pay) li.push(it.free ? `Stream snack fund: viewers chip in ${it.show.pay}c for every scoop a guest eats (paid seed earns far more)` : `Stream snack fund: costs ${(it.price.coins / it.bagUnits).toFixed(2)}c a scoop, viewers chip in ${it.show.pay}c for every scoop a guest eats`); if (it.giftMult > 1) li.push(`Birds who came for it leave ${Math.round((it.giftMult - 1) * 100)}% more coins`); }
   if (it.category === 'furniture') li.push(`A comfy seat: birds stay ${Math.round((it.comfort - 1) * 100)}% longer`);
   if (it.category === 'toy') li.push(`A fun perch: +${Math.round(it.play * 100)}% chance of a trinket gift`);
   if (it.seats > 1) li.push(`Room for ${it.seats} birds at once`);
@@ -303,6 +333,7 @@ function openDetail(ctx, itemId) {
   const it = ITEM_BY_ID[itemId];
   if (!it) return;
   let qty = 1;
+  let size = 'bag';
   let receipt = null; // {qty, price} after a purchase
   const sheet = openSheet(`<div class="sh-sheet" data-sheet="${it.id}"></div>`, { onClose: () => { current = null; } });
   const root = sheet.el.querySelector('.sh-sheet');
@@ -335,9 +366,17 @@ function openDetail(ctx, itemId) {
     else if (isSeed && it.free) action = `<p class="label center">On the house. It's always in the feeder sack.</p>`;
     else if (!isSeed && row.owned) action = followUpHTML(state, it, row, true);
     else {
-      const total = isSeed ? scalePrice(it.price, qty) : it.price;
-      const ok = E.canAfford(state, total);
-      action = `${isSeed ? `<div class="sh-qty"><button class="btn secondary" data-act="minus" aria-label="one bag fewer" ${qty <= 1 ? 'disabled' : ''}>−</button><span class="sh-qtyv"><b>${qty}</b> bag${qty === 1 ? '' : 's'}<small>${qty * it.bagUnits} scoops${row.stock ? ` · ${row.stock} in pantry` : ''}</small></span><button class="btn secondary" data-act="plus" aria-label="one more bag" ${qty >= 20 ? 'disabled' : ''}>+</button></div>` : ''}
+      const sizes = isSeed ? E.seedSizes(state, it.id) : [];
+      const sz = sizes.find(x => x.sizeId === size) || sizes[0];
+      const total = isSeed ? E.seedPrice(it.id, sz.sizeId, qty) : it.price;
+      const room = isSeed ? E.pantryInfo(state).free : Infinity;
+      const fits = !isSeed || sz.units * qty <= room;
+      const ok = E.canAfford(state, total) && fits && !(sz && sz.locked);
+      const word = sz ? sz.size.name.toLowerCase().replace('paper ', '').replace('burlap ', '').replace('bulk ', '') : '';
+      action = `${isSeed ? `<div class="sh-sizes" role="radiogroup">${sizes.map(x => `<button class="sh-size ${x.sizeId === sz.sizeId ? 'on' : ''}" data-act="size" data-id="${x.sizeId}" role="radio" aria-checked="${x.sizeId === sz.sizeId}" ${x.locked ? 'disabled' : ''}>
+          <b>${esc(x.size.name)}</b><small>${x.units} scoops</small><small>${x.locked ? 'needs the shed' : x.discount ? `${Math.round(x.discount * 100)}% off` : (x.price.coins / x.units * 100).toFixed(0) + 'c / 100'}</small></button>`).join('')}</div>
+        <div class="sh-qty"><button class="btn secondary" data-act="minus" aria-label="one fewer" ${qty <= 1 ? 'disabled' : ''}>−</button><span class="sh-qtyv"><b>${qty}</b> ${esc(word)}${qty === 1 ? '' : 's'}<small>${qty * sz.units} scoops · pantry room ${fmtNum(room)}${row.stock ? ` · ${row.stock} in` : ''}</small></span><button class="btn secondary" data-act="plus" aria-label="one more" ${qty >= 20 ? 'disabled' : ''}>+</button></div>
+        ${fits ? '' : `<p class="sh-verdict warn">Not enough room in the pantry: pick a smaller size, use some up, or put up bigger shelves (seed tab).</p>`}` : ''}
         ${decor && !state.porch.spots.includes(null) ? `<p class="sh-verdict warn">Porch full: it waits in storage until you clear a spot (Porch tab) or swap something out.</p>` : ''}
         <div class="sh-buyrow big">${priceHTML(total)}<button class="btn ${ok ? '' : 'secondary'}" data-act="buy" ${ok ? '' : 'disabled'}>Buy${isSeed ? '' : ' it'}</button></div>
         ${ok ? '' : `<div class="sh-need center">${esc(shortfall(state, total))}</div>`}`;
@@ -362,11 +401,12 @@ function openDetail(ctx, itemId) {
     const state = ctx.store.get();
     if (act === 'close') { closeSheet(); current = null; return; }
     if (act === 'minus') { qty = Math.max(1, qty - 1); render(); return; }
+    if (act === 'size') { size = b.dataset.id; qty = 1; render(); return; }
     if (act === 'plus') { qty = Math.min(20, qty + 1); render(); return; }
     if (act === 'buy') {
-      const res = ctx.store.dispatch('buyItem', it.category === 'seed' ? { itemId: it.id, qty } : { itemId: it.id });
+      const res = ctx.store.dispatch('buyItem', it.category === 'seed' ? { itemId: it.id, qty, size } : { itemId: it.id });
       if (!res.ok) { ctx.toast(errorText(res.error, state, res.price)); render(); return; }
-      receipt = { qty: it.category === 'seed' ? qty : 1, price: res.price || it.price, n: ++receiptNo };
+      receipt = { qty: it.category === 'seed' ? qty : 1, size: it.category === 'seed' ? SIZE_BY_ID[size].name.toLowerCase() : '', price: res.price || it.price, n: ++receiptNo };
       markSeen(ctx.store.get());
       render(); refreshList(ctx);
       return;
@@ -432,7 +472,7 @@ function receiptHTML(it, r) {
   const parts = priceParts(r.price);
   return `<div class="sh-receipt" role="status">
     <div class="sh-rhead">Seed &amp; Sundry · receipt no. ${r.n}</div>
-    <div class="sh-rline"><span>${r.qty > 1 ? `${r.qty} × ` : ''}${esc(it.name)}</span><span class="sh-dots"></span><span>${parts.map(p => `<span class="sh-rp">${fmtNum(p.n)} ${p.k}</span>`).join('') || 'free'}</span></div>
+    <div class="sh-rline"><span>${r.qty > 1 ? `${r.qty} × ` : ''}${r.size ? esc(r.size) + ' of ' : ''}${esc(it.name)}</span><span class="sh-dots"></span><span>${parts.map(p => `<span class="sh-rp">${fmtNum(p.n)} ${p.k}</span>`).join('') || 'free'}</span></div>
     <div class="sh-rthanks">thank you, come again!</div>
     <span class="sh-paid">PAID</span>
   </div>`;
@@ -478,6 +518,10 @@ function errorText(code, state, price) {
     case 'feeder_full': return 'The feeder is already full';
     case 'max_tier': return 'Already an heirloom';
     case 'already_placed': return 'It is already out';
+    case 'pantry_full': return 'No room in the pantry for that much';
+    case 'size_locked': return 'Bulk crates need the potting shed';
+    case 'shelf_full': return 'The treat shelf is full';
+    case 'max_level': return 'The pantry is as big as it gets';
     default: return 'Hmm, that did not work (' + code + ')';
   }
 }
@@ -509,7 +553,7 @@ export function mount(el, ctx) {
   const list = el.querySelector('.sh-list');
   const tabs = el.querySelector('.sh-tabs');
   let sig = '';
-  const signature = s => [category, Math.floor(s.coins), Math.floor(s.trinkets), Math.floor(s.feathers), JSON.stringify(s.owned), JSON.stringify(s.pantry),
+  const signature = s => [category, Math.floor(s.coins), Math.floor(s.trinkets), Math.floor(s.feathers), JSON.stringify(s.owned), JSON.stringify(s.pantry), JSON.stringify(s.treats), s.pantryLevel,
     s.porch.feeder.itemId, s.porch.feeder.seedId, s.porch.spots.join(','), JSON.stringify(s.upgrades), s.homeList.length, Object.keys(s.hidden).length,
     Object.keys(s.journal).length, s.grants.offers.map(g => g.id).join(','), s.grants.active.map(g => g.id + g.done).join(','), (s.gifts?.length || 0) > 0, Math.floor(s.channel?.subscribers || 0)].join('|');
   const render = (force) => {
@@ -519,7 +563,7 @@ export function mount(el, ctx) {
     sig = k;
     const y = el.scrollTop;
     if (category === 'porch') list.innerHTML = porchHTML(s);
-    else { const wants = grantWants(s); list.innerHTML = `${moneyTipHTML(s)}<div class="sh-grid">${E.shopCatalog(s, category).map(r => cardHTML(s, r, wants)).join('')}</div>`; }
+    else { const wants = grantWants(s); list.innerHTML = `${moneyTipHTML(s)}${category === 'seed' ? pantryCardHTML(s) : ''}<div class="sh-grid">${E.shopCatalog(s, category).map(r => cardHTML(s, r, wants)).join('')}</div>${category === 'seed' ? treatsHTML(s) : ''}`; }
     el.scrollTop = y;
     if (current) current.render();
   };
@@ -535,6 +579,19 @@ export function mount(el, ctx) {
   });
   list.addEventListener('click', e => {
     const act = e.target.closest('[data-act]');
+    if (act && act.dataset.act === 'pantryup') {
+      const res = ctx.store.dispatch('upgradePantry');
+      if (!res.ok) ctx.toast(errorText(res.error, ctx.store.get(), res.price));
+      else ctx.toast(`${E.pantryInfo(ctx.store.get()).name}: room for ${fmtNum(res.capacity)} scoops!`);
+      render(true); return;
+    }
+    if (act && act.dataset.act === 'buytreat') {
+      const res = ctx.store.dispatch('buyTreat', { treatId: act.dataset.id });
+      if (!res.ok) ctx.toast(errorText(res.error, ctx.store.get(), res.price));
+      else ctx.toast(`A ${STREAM_TREATS.find(t => t.id === act.dataset.id).name.toLowerCase()} on the shelf (${res.count})`);
+      render(true); return;
+    }
+    if (act && act.dataset.act === 'studio') { ctx.go('studio', { tab: 'channel' }); return; }
     if (act && act.dataset.act === 'unlock') {
       const res = ctx.store.dispatch('unlockSpot');
       if (!res.ok) ctx.toast(errorText(res.error, ctx.store.get(), res.price));

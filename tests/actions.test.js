@@ -259,7 +259,7 @@ test('setBirdVisible: toggles, refuses strangers and the last enabled bird', () 
   assert.deepEqual([same.ok, same.changed], [true, false]);
   for (const id of s.homeList.slice(1)) assert.equal(E.actions.setBirdVisible(s, { speciesId: id, enabled: false }, T0).ok, true);
   assert.equal(E.actions.setBirdVisible(s, { speciesId: s.homeList[0], enabled: false }, T0).error, 'last_bird');
-  assert.equal(Object.keys(s.hidden).length, 7);
+  assert.equal(Object.keys(s.hidden).length, s.homeList.length - 1);
   assert.equal(E.actions.setBirdVisible(s, { speciesId: 'blue_jay', enabled: true }, T0).changed, true);
   assert.equal(s.hidden.blue_jay, undefined);
   assert.equal(E.birdStatus(s, 'blue_jay').enabled, true);
@@ -271,7 +271,7 @@ test('show/hide and diet are respected: hidden birds never arrive, and every arr
   const localDraw = E.TUNING.localDraw; E.TUNING.localDraw = 0;
   try {
     const s = rich(6);
-    for (const id of ['black_capped_chickadee', 'american_goldfinch']) E.actions.setBirdVisible(s, { speciesId: id, enabled: false }, T0);
+    for (const id of ['black_capped_chickadee', 'american_goldfinch', 'carolina_wren']) E.actions.setBirdVisible(s, { speciesId: id, enabled: false }, T0);
     let t = T0;
     const visited = () => Object.keys(s.journal).filter(id => s.journal[id].visits > 0).sort();
     for (let i = 0; i < 80; i++) { t += 30 * MIN; E.advance(s, t); E.actions.refillSeed(s, {}, t); if (s.away) E.actions.dismissAway(s, {}, t); }

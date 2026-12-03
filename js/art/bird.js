@@ -203,6 +203,22 @@ const SPECIES = {
     wing: { c: '#3f76ba', marks: [...bars(K, 0.4, 0.92, 5, 0.1, 0.6, 0.02, 10), [W, 0.3, 0.3, 0.045, 0.5, 15], [W, 0.6, 0.78, 0.26, 0.1]] },
     tail: { c: '#3f76ba', len: 30, w0: 5.5, w1: 5, end: 'round', marks: [...bars(K, 0.25, 0.75, 4, 0, 1.2, 0.02), [W, 1, 0, 0.13, 1.3]] },
   },
+  carolina_wren: { // round rufous wren: long white eyebrow over a dark eye-line, buffy-cinnamon belly, barred cocked tail
+    bw: 22, bh: 19.5, hr: 15.5, tilt: 20, leg: 8, legC: '#d39c82', hx: 0.74, hy: 0.62,
+    body: '#a8582c', marks: [under('#e6ae72'), ['#f1d3a4', 0.82, 0.32, 0.36, 0.5, -20], ['#97492a', -0.3, -0.62, 0.8, 0.36, -6]],
+    hc: '#a8582c', hm: [
+      // the long white eyebrow arches over the eye and tapers off before the nape and the bill
+      { c: '#fbf3e2', p: [[-0.98, -0.36, 1], [-0.5, -0.55], [0.08, -0.66], [0.52, -0.6], [0.86, -0.42, 1], [0.5, -0.47], [0.1, -0.5], [-0.5, -0.42]] },
+      // the dark line runs from the nape up to the eye and stops there, so the eye always sits on a pale ring
+      { c: '#5b2e19', p: [[-0.96, -0.04, 1], [-0.52, -0.2], [-0.04, -0.21], [0.13, -0.13, 1], [-0.04, -0.05], [-0.52, -0.01]] },
+      { c: '#5b2e19', p: [[0.66, -0.2, 1], [0.82, -0.21], [0.97, -0.15, 1], [0.82, -0.1]] },
+      ['#f6e6c9', 0.6, 0.84, 0.62, 0.5], ...spots('#7a3d1e', 0.1, 0.38, 0.3, 0.14, 5, 0.05, 0.035)],
+    eye: { ring: '#f7ebd2', shut: '#f7ebd2' },
+    bill: { L: 0.72, D: 0.26, c: '#4a3a32', c2: '#c9a088', droop: 0.14, arch: 0.05 },
+    wing: { c: '#9a4f28', marks: [...bars('#3e2416', 0.16, 0.95, 7, 0.08, 0.55, 0.024, 10), ...spots('#f3dcb4', 0.22, -0.32, 0.18, 0.2, 3, 0.03, 0.03)] },
+    tail: { c: '#93492a', len: 24, w0: 4.6, w1: 5.4, end: 'round', droop: -72, marks: [...bars('#3e2416', 0.18, 0.92, 6, 0, 1.3, 0.035)] },
+    fit: [1.02, 0],
+  },
   baltimore_oriole: {
     bw: 26, bh: 17.5, hr: 14, tilt: 32, hx: 0.84, hy: 0.52, legC: '#5a646e',
     body: '#f28c1c', marks: [[K, 0.1, -0.9, 1.0, 0.32], [K, 0.9, -0.3, 0.4, 0.5]],
@@ -758,6 +774,7 @@ function billSVG(bc, R, open, uid) {
 }
 
 // face = { brow: [angle, colour, len?, dy?], lid: [fraction, colour], pupil: scale }
+// e.shut = a pale patch drawn under a closed / happy / squeezed eye, for faces whose dark eye-line would swallow the lid line
 function eyeSVG(e0, R, mode, dark, face = {}) {
   const e = { x: 0.38, y: -0.12, r: 0.2, c: '#231c19', ...e0 };
   const x = e.x * R, y = e.y * R, r = e.r * R;
@@ -766,6 +783,7 @@ function eyeSVG(e0, R, mode, dark, face = {}) {
     let s = '';
     const lidC = typeof dark === 'string' ? dark : K;
     if (dark) s += `<circle cx="${f(x)}" cy="${f(y)}" r="${f(r * 1.45)}" fill="${lidC}"/>`;
+    else if (e.shut) s += `<ellipse cx="${f(x)}" cy="${f(y)}" rx="${f(r * 1.5)}" ry="${f(r * 1.38)}" fill="${e.shut}"/>`; // a pale eye patch keeps a shut eye readable on a dark face mark
     const col = dark ? '#f6efe0' : INK;
     const up = mode === 'happy';
     if (mode === 'squeeze') return s + `<path d="M${f(x - r * 0.9)} ${f(y - r * 0.85)}L${f(x + r * 0.7)} ${f(y)}L${f(x - r * 0.9)} ${f(y + r * 0.85)}" fill="none" stroke="${col}" stroke-width="${f(Math.max(1.3, 0.11 * R))}" stroke-linecap="round" stroke-linejoin="round"/>`;
@@ -806,7 +824,7 @@ const ZED = (x, y, s) => `<path transform="translate(${f(x)} ${f(y)}) scale(${s}
 // Every species keeps the shared six-pose rig, then layers its own behaviour on top:
 //   k     relative size (thumb-sized birds are drawn smaller than crow-sized ones)
 //   face  resting expression: { brow: [angle, colour, len, dy], lid: [fraction, colour], pupil }
-//   call  what the sing pose draws: notes | ramble | aria | coo | ha | buzz | shout | bells | ask | squeak | whistle
+//   call  what the sing pose draws: notes | ramble | aria | coo | ha | buzz | shout | bells | ask | squeak | whistle | kettle
 //   kind  family rig: 'hover' (hummingbirds never just stand there) or 'cling' (woodpeckers on a snag)
 //   sig   per-pose overrides of the pose spec (see poseSpec), e.g. { peck: { hold: 'seed' } }
 //   best  the pose that shows the bird at its most itself (exported through signaturePose)
@@ -818,6 +836,7 @@ const SIG = {
   american_goldfinch: { face: { squint: [0.3, '#f6d32b'] }, ff: 'bath', fl: 'bound', best: 'peck', call: 'ramble', sig: { peck: { mode: 'hang', wire: 'thistle', tilt: 30, headRot: -30, hdx: 0, hdy: 0, tailDroop: 0, spin: -14, hold: 'fluff' } } },
   northern_cardinal: { ff: 'shake', fl: 'up', best: 'peck', face: { brow: [22, K, 1.9, -1.5] }, sig: { peck: { tilt: 18, headRot: 12, hdx: 0, hdy: 0, tailDroop: 0, gape: 0.5, hold: 'seed', fx: ['crack'], raise: 1 }, perch: { raise: 1 } } },
   blue_jay: { ff: 'stretch', fl: 'up', best: 'sing', call: 'shout', face: { brow: [14, K, 1.6, -1.6] }, sig: { sing: { tilt: 14, headRot: -6, eye: 'open', raise: 1.15, hdx: 2 }, peck: { hold: 'seed' } } },
+  carolina_wren: { face: { big: 1.1 }, ff: 'shake', zz: 'ball', fl: 'flutter', best: 'sing', call: 'kettle', sig: { sing: { tilt: 14, headRot: -42, hdx: -1, gape: 1.3, raise: 1, tailAbs: -98, tailLen: 1.3, fx: [] }, perch: { tilt: 8, headRot: 10, hdx: 1, gape: 0.45, raise: 1.1, tailAbs: -104, tailLen: 1.2, fx: ['tick', 'scold'] }, peck: { tailDroop: -40 } } }, // perch = the scold: leaning in, bill ajar, tail flicked bolt upright
   baltimore_oriole: { face: { big: 1.06 }, ff: 'preen', fl: 'glide', best: 'peck', call: 'whistle', sig: { peck: { prop: 'orange' } } },
   ruby_throated_hummingbird: { face: { big: 1.18 }, best: 'perch', kind: 'hover', call: 'buzz', k: 0.88, sig: { perch: { headRot: 6 } } },
   pileated_woodpecker: { fl: 'swoop', best: 'peck', kind: 'cling', post: 'oak', call: 'shout', lining: W, face: { pupil: 0.72 } },
@@ -1031,6 +1050,7 @@ function callSVG(type, x, y, sx) {
     case 'bells': return NOTE(X(0), y, 0.9, A) + star4(X(9), y - 10, 3.4, '#f6cf3a') + star4(X(15), y + 1, 2.4, '#f6cf3a') + star4(X(3), y - 14, 2, '#fffaf0') + NOTE(X(18), y - 12, 0.65, B);
     case 'ask': return NOTE(X(0), y + 1, 0.9, A) + glyph('?', X(sx > 0 ? 8 : 13), y - 15, 1.3, B, sx * 8);
     case 'squeak': return `<g fill="none" stroke="${A}" stroke-width="1.400" stroke-linecap="round"><path d="M${f(X(0))} ${f(y - 5)}l${4 * sx} -4M${f(X(2))} ${f(y)}h${5.5 * sx}M${f(X(0))} ${f(y + 5)}l${4 * sx} 4"/></g>` + NOTE(X(11), y - 9, 0.7, B);
+    case 'kettle': { const x0 = sx > 0 ? 0 : 6; return NOTE(X(x0), y + 3, 0.72, A) + NOTE(X(x0 + 8), y - 4, 0.88, B) + NOTE(X(x0 + 16), y - 12, 1.05, A) + `<path d="M${f(X(x0 - 3))} ${f(y + 10)}l${4 * sx} -3l${4 * sx} 2l${4 * sx} -3l${4 * sx} 2l${4 * sx} -3" ${MO}/>` + glyph('!', X(x0 + 23), y - 6, 1.1, B, sx * 10); }
     case 'whistle': return `<path d="M${f(X(-1))} ${f(y + 2)}q${4 * sx} -5 ${8 * sx} 0t${8 * sx} 0t${8 * sx} 0" fill="none" stroke="${A}" stroke-width="1.500" stroke-linecap="round"/>` + NOTE(X(8), y - 9, 0.85, B);
     default: return NOTE(X(0), y, 1, A) + NOTE(X(9), y - 11, 0.8, B);
   }
@@ -1320,6 +1340,10 @@ function build(id, c0, pose, uid, flip, opts = {}) {
       const x = cx - rx * 0.2, y = cy - ry - sChord * 0.9 - 4;
       fxS += `<path d="M${f(x - 20)} ${f(y - 6)}l7 6M${f(x - 8)} ${f(y - 12)}l3 8M${f(x - 26)} ${f(y + 6)}l8 3" fill="none" stroke="#f0b93a" stroke-width="2" stroke-linecap="round"/>`;
     }
+    else if (fx === 'scold' && tipG && !LOD) { // the wren's churring scold: short sharp ticks fanned out ahead of the bill
+      const [x, y] = tipG;
+      fxS += `<path d="M${f(x + 4)} ${f(y - 6)}l4 -4.500M${f(x + 6)} ${f(y)}h6M${f(x + 4)} ${f(y + 6)}l4 4.500" fill="none" stroke="${INK}" stroke-opacity=".7" stroke-width="1.500" stroke-linecap="round"/>`;
+    }
     else if (fx === 'tug' && tipG) fxS += arcsAt(hx, hy, R * 1.25, headRot + 150, headRot + 190, 2, 3.2);
     else if (fx === 'hop') fxS += `<path d="M${FEET_X - 9} ${GROUND - 1}q-2 -4 -6 -3M${FEET_X + 12} ${GROUND - 1}q2 -4 6 -3M${FEET_X - 3} ${GROUND + 3}h8" ${MO}/>`;
     else if (fx === 'speed') { const x0 = cx - rx - (mode === 'hover' ? 18 : 30), y0 = cy - ry * 0.2; fxS += `<path d="M${f(x0)} ${f(y0)}h10M${f(x0 - 4)} ${f(y0 + 7)}h13M${f(x0 + 2)} ${f(y0 + 14)}h8" ${MO}/>`; }
@@ -1475,6 +1499,17 @@ const KEEPSAKES = {
   bottle_cap: () => { let d = ''; for (let i = 0; i < 18; i++) { const a = (i / 18) * 6.2832, r = i % 2 ? 19.500 : 23; d += (i ? 'L' : 'M') + (32 + Math.cos(a) * r).toFixed(1) + ' ' + (32 + Math.sin(a) * r).toFixed(1); } return `<path d="${d}Z" ${o('#c9ccd0', '#6f7378')} transform="rotate(-12 32 32)"/><circle cx="32" cy="32" r="15" ${o('#8a4a22', '#5a3016', 1.1)}/><path d="m32 22 3 7 7 1-5 5 1 7-6-4-6 4 1-7-5-5 7-1z" fill="#f2d79a"/>${shine('M19 24C22 19 27 16 33 16', 2, 0.5)}`; },
   orange_ribbon: () => `<path d="M8 20C18 10 26 30 34 22C42 14 46 30 56 24L57 34C47 40 42 25 35 32C27 40 18 21 9 30Z" ${o('#f28c1c', '#a8560e')}/><path d="M12 22C19 17 25 33 34 27C42 20 47 33 55 29" ${ln('#ffc36b', 1.3)} opacity=".8"/><path d="M56 24l5 1M57 28l5 2M57 32l4 3M8 20l-4 2M8 25l-5 1M9 30l-4 3" ${ln('#a8560e', 1.1)}/><path d="M30 36C34 44 30 50 36 56" ${ln('#f28c1c', 1.6)}/>`,
   spider_silk_thimble: () => `<path d="M19 50L23 20C24 10 40 10 41 20L45 50Z" ${o('#c9ccd0', '#6f7378')}/><path d="M16 50h32v5H16z" ${o('#aeb2b7', '#6f7378')}/><g fill="#8d9197"><circle cx="27" cy="22" r="1.2"/><circle cx="33" cy="20" r="1.2"/><circle cx="38" cy="24" r="1.2"/><circle cx="26" cy="29" r="1.2"/><circle cx="32" cy="28" r="1.2"/><circle cx="38" cy="31" r="1.2"/><circle cx="25" cy="37" r="1.2"/><circle cx="31" cy="36" r="1.2"/><circle cx="38" cy="38" r="1.2"/><circle cx="27" cy="44" r="1.2"/><circle cx="35" cy="44" r="1.2"/></g><path d="M30 12C24 4 36 2 40 7C46 2 54 8 48 13C56 14 52 22 46 19" ${ln('#fff', 1.4)}/><path d="M30 12C24 4 36 2 40 7C46 2 54 8 48 13C56 14 52 22 46 19" ${ln('#b9c2cc', 0.5)}/>`,
+  fern_pot_twig: (id) => { // a thumb-sized doormat woven from fern-pot twigs, with a moss tuft and one barred tail feather
+    let w = '';
+    for (let k = 0; k < 6; k++) { const y = 22.5 + k * 4; w += `<path d="M12 ${y}C20 ${y - 1.2} 30 ${y + 1.2} 38 ${y}S48 ${y - 1} 52 ${y}" ${ln(k % 2 ? '#8a5a30' : '#a87444', 2.2)}/>`; }
+    for (let k = 0; k < 7; k++) { const x = 15 + k * 5.6; w += `<path d="M${x} 21.5C${x + 1} 28 ${x - 1} 35 ${x} 44.5" ${ln('#6e4424', 1)} stroke-dasharray="3 2.6" stroke-dashoffset="${k % 2 ? 0 : 2.8}"/>`; }
+    return `<g transform="rotate(-9 32 33)">` +
+      `<path d="M7 24l-4-1.500M7 29h-5M7 34l-4.500.5M7 39l-4 1.500M7 43.500l-3 2.500M57 22l4-2M57 27h5M57 32l4.500.5M57 37l4.500 1.500M57 42l3.500 2.500" ${ln('#7a5230', 1.5)}/>` +
+      `<rect x="7" y="18" width="50" height="30" rx="4" ${o('#c99a64', '#5e3a1e', 1.6)}/><clipPath id="${id}m"><rect x="8" y="19" width="48" height="28" rx="3"/></clipPath><g clip-path="url(#${id}m)">${w}</g>` +
+      `<rect x="11" y="22" width="42" height="22" rx="2.500" fill="none" stroke="#5e3a1e" stroke-opacity=".45" stroke-width="1" stroke-dasharray="2 2"/>` +
+      `<path d="M42 49C40 43 44 39 49 41C51 37 57 38 58 42C62 42 63 47 60 49C61 53 55 54 52 52C48 55 42 53 42 49Z" ${o('#8aa24e', '#4f6a2c', 1.2)}/><path d="M47 48l1-3M51 49l0-4M55 48l1-3" ${ln('#c2d47a', 1.1)}/>` +
+      `<g transform="rotate(-28 24 33)"><path d="M14 33C18 29 28 29 34 33C28 37 18 37 14 33Z" ${o('#a8582c', '#5b2e19', 1)}/><path d="M17 31v4M21 30v6M25 30v6M29 31v4" ${ln('#4a2716', 1.4)}/><path d="M11 33H33" ${ln('#f2d6a8', 0.8)}/></g></g>`;
+  },
   oak_chip: () => `<path d="M8 40L15 21L33 13L55 20L57 36L42 51L20 52Z" ${o('#d9b98a', '#8a6238')}/><path d="M8 40L20 52L42 51L57 36L55 41L41 56L19 57L8 45Z" ${o('#b08a58', '#8a6238', 1.1)}/><path d="M15 34C24 28 38 26 51 28M18 42C28 36 40 35 50 36M21 25C28 21 37 20 45 21M26 47C31 44 37 43 42 44" ${ln('#a87a48', 1.1)}/>`,
   fir_cone_scale: () => `<path d="M32 60C29 52 15 42 12 28C10 15 21 7 32 7C43 7 54 15 52 28C49 42 35 52 32 60Z" ${o('#b07a48', '#5e3b1c')}/><path d="M32 58C30 50 20 41 18 29C17 20 24 13 32 13C40 13 47 20 46 29C44 41 34 50 32 58Z" fill="#c48e58"/><g ${ln('#8a5a2c', 0.9)} opacity=".7"><path d="M32 56V16M32 56L20 24M32 56L44 24M32 56L15 32M32 56L49 32"/></g><path d="M32 48L29.500 24L22 9L29 16L32 2L35 16L42 9L34.500 24Z" ${o('#efdcae', '#8a6a3a', 1.1)}/><path d="M32 46V8" ${ln('#c9a86a', 0.8)}/>${shine('M16 22C18 16 23 12 28 11', 1.6, 0.4)}`,
   twist_tie: () => `<path d="M10 50C18 40 22 32 30 30C40 27 44 16 36 13C28 10 22 20 30 30C36 38 46 40 54 50" ${ln('#7d1c1a', 5.4)}/><path d="M10 50C18 40 22 32 30 30C40 27 44 16 36 13C28 10 22 20 30 30C36 38 46 40 54 50" ${ln('#d93a30', 3.4)}/><path d="M10 50C18 40 22 32 30 30M30 30C36 38 46 40 54 50" ${ln('#f6b0a6', 0.8)}/><path d="M7 53l5-5M57 53l-5-5" ${ln('#b9bcc0', 1.6)}/>`,
