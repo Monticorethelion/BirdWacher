@@ -6,6 +6,7 @@
 //   birdSVG(speciesId, { pose = 'perch', size = 96, flip = false }) -> SVG string
 //   keepsakeSVG(keepsakeId, { size = 64 })                          -> SVG string
 //   signaturePose(speciesId)                                        -> the pose where that species does its own thing
+//   birdSVG(id, { props: false }) leaves out the bird's own branch, wire or snag (and hanging poses) so it sits on the porch.
 //   birdSVG(id, { gift: true }) draws the bird carrying its keepsake. Unknown ids warn and return a dashed "?" placeholder.
 //
 // On top of the shared six-pose rig every species has a signature layer (see SIG): woodpeckers cling to a snag and
@@ -1433,7 +1434,7 @@ function unknownBird(id, size, flip) {
  * `gift: true` (optional, not in the base contract) draws the bird carrying its own keepsake in its bill.
  * An unknown species id warns once on the console and returns a dashed "?" placeholder (data-unknown="1").
  */
-export function birdSVG(speciesId, { pose = 'perch', size = 96, flip = false, gift = false, strict = false, edge, variant } = {}) {
+export function birdSVG(speciesId, { pose = 'perch', size = 96, flip = false, gift = false, strict = false, edge, variant, props } = {}) {
   const cfg = hasBird(speciesId) ? SPECIES[speciesId] : null;
   if (!cfg) { unknownId('species', speciesId, strict); return unknownBird(speciesId, size, !!flip); }
   if (!BIRD_POSES.includes(pose)) { if (strict) throw new Error(`[bird art] unknown pose "${pose}"`); warnOnce('pose', pose); pose = 'perch'; }
@@ -1442,7 +1443,7 @@ export function birdSVG(speciesId, { pose = 'perch', size = 96, flip = false, gi
   const px = Number(size) || 96;
   LOD = px <= 56 ? 1 : 0;
   let inner;
-  try { inner = build(String(speciesId), cfg, pose, uid, !!flip, { gift, variant }); } finally { LOD = 0; }
+  try { inner = build(String(speciesId), cfg, pose, uid, !!flip, { gift, variant, props }); } finally { LOD = 0; }
   // Built-in die-cut edge: a cream rim around the whole silhouette, so small sprites stay readable on any ground
   // even when the caller does not wrap them in `.sticker`. On by default up to 64px; `edge: true/false` forces it.
   if (edge ?? px <= 64) {

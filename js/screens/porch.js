@@ -357,7 +357,7 @@ export function mount(el, ctx) {
   function drawPose(b, v, pose) {
     if (b.pose === pose && b.drawnFlip === b.flip) return;
     b.pose = pose; b.drawnFlip = b.flip;
-    b.art.innerHTML = birdSVG(v.speciesId, { pose, size: 64, flip: b.flip });
+    b.art.innerHTML = birdSVG(v.speciesId, { pose, size: 64, flip: b.flip, props: false });
     b.el.dataset.pose = pose;
   }
   function addBird(v, t, animate) {
@@ -564,7 +564,7 @@ export function mount(el, ctx) {
     const pose = yardPose(id, y, t);
     if (pose === y.pose) return;
     y.pose = pose;
-    y.art.innerHTML = birdSVG(id, { pose, size: 56, flip: y.flip });
+    y.art.innerHTML = birdSVG(id, { pose, size: 56, flip: y.flip, props: false });
     y.el.dataset.pose = pose;
   }
   function yardLeave(id) {
@@ -953,7 +953,7 @@ export function mount(el, ctx) {
         return;
       }
       const pose = E.visitorPose(v2, t);
-      if (pose !== lastPose) { lastPose = pose; q('.pb-card-bird-art').innerHTML = birdSVG(v2.speciesId, { pose, size: 132 }); }
+      if (pose !== lastPose) { lastPose = pose; q('.pb-card-bird-art').innerHTML = birdSVG(v2.speciesId, { pose, size: 132, props: false }); }
       const stay = `${stayWords(v2.leaveAt - t)} · ${whyWords(v2)}${v2.liked ? ` · loves the ${itemName(v2.itemId).toLowerCase()}` : ''}`;
       if (q('.pb-card-stay').textContent !== stay) q('.pb-card-stay').textContent = stay;
       const o = E.photoOdds(s2, v2, t);
@@ -990,7 +990,7 @@ export function mount(el, ctx) {
       q('.pb-result').innerHTML = `<div class="pb-photo-row">
         <figure class="polaroid pb-polaroid">
           <div class="pb-photo"><div class="pb-photo-bg">${backdropSVG(home, { timeOfDay: photoTod, porch: false })}</div>
-            <div class="pb-photo-bird">${birdSVG(p.speciesId, { pose: p.pose, size: 120 })}</div></div>
+            <div class="pb-photo-bird">${birdSVG(p.speciesId, { pose: p.pose, size: 120, props: false })}</div></div>
           <figcaption>${starsHTML(p.quality)}</figcaption>${stamps.join('')}
         </figure>
         <div class="pb-photo-words">${lines.map(l => `<p>${l}</p>`).join('')}</div></div>`;

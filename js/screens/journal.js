@@ -95,7 +95,7 @@ function stars(q, cls = '') {
 /** One photographed moment: the bird in the pose it was shot in, against that hour's light.
  *  The porch draws visitors in their standard plumage, so photos do too (no invented variants). */
 function shotHTML(id, p, size) {
-  return `<span class="jr-shot" style="background:${shotBg(id, p)}"><i class="jr-ground" style="background:${groundCol(id)}"></i>${birdSVG(id, { pose: p.pose || 'perch', size, flip: hash01('f' + p.id) < 0.35 })}${p.timeOfDay === 'night' ? '<i class="jr-night"></i>' : ''}</span>`;
+  return `<span class="jr-shot" style="background:${shotBg(id, p)}"><i class="jr-ground" style="background:${groundCol(id)}"></i>${birdSVG(id, { pose: p.pose || 'perch', size, flip: hash01('f' + p.id) < 0.35, props: false })}${p.timeOfDay === 'night' ? '<i class="jr-night"></i>' : ''}</span>`;
 }
 function silhouette(id, size, flip) {
   // The species' own shape, drawn as a dotted outline (filter + dot mask in CSS) with a "?" on top.

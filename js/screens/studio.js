@@ -182,7 +182,7 @@ function channelHTML(state, now) {
     <i class="tape blue"></i>
     ${liveTVHTML(state, now, info)}
     <div class="st-chead">
-      <span class="st-avatar sticker">${birdSVG(state.homeList[0], { size: 52, pose: 'sing' })}</span>
+      <span class="st-avatar sticker">${birdSVG(state.homeList[0], { size: 52, pose: 'sing', props: false })}</span>
       <div class="grow">
         <h2 class="st-cname">${esc(info.name)}</h2>
         <div class="st-csub"><b data-t="subs">${fmtNum(info.subscribers)}</b> fans · about <b>${out.fansPerHour.toFixed(1)}</b> new an hour</div>
