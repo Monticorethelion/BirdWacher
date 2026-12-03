@@ -189,14 +189,49 @@ export function install(ctx) {
       if (currentScreen() === 'onboarding') return;
       // never in the middle of something: wait for an open card to close, for Arrange mode to end,
       // and for a moment without taps
+      if (openRecap && openRecap.sh.el.isConnected) { showRecap(s.away); return; }
       const busy = overlayOpen() || document.querySelector('.porch.arranging') || performance.now() - lastTouch < 2500;
       if (busy) { maybeShowRecap(1200); return; }
       showRecap(s.away);
     }, delay);
   }
+  /** The live stream line of the card: read from the stream as it is now, so it never shows old numbers. */
+  function liveLine(recap) {
+    const st0 = store.get(), live = st0.channel && st0.channel.live;
+    const a = recap.onAir && live && live.id === recap.onAir.id ? E.streamInfo(st0, ctx.now()) : null;
+    if (!a) {
+      if (recap.onAir && !(recap.streams || []).some(x => x.id === recap.onAir.id)) return 'The livestream has wrapped up since: the recap is in the studio.';
+      return '';
+    }
+    const g = recap.streamGuests || 0;
+    const best = a.bestClip || (recap.streamClips || [])[0];
+    const left = a.wrapAt ? 'it is wrapping up (only scraps left)' : `seed for about ${fmtDuration(a.remainingMs).replace(/ \d+s$/, '').replace(/^(\d+h) \d+m$/, '$1')} more`;
+    const away = g ? ` (${g >= a.guestCount ? 'all' : fmtNum(g)} of them while you were out)` : '';
+    return `Your livestream is still on air: ${fmtNum(a.guestCount)} guest${a.guestCount === 1 ? '' : 's'} of ${a.species} kind${a.species === 1 ? '' : 's'} so far${away}${best ? `, and a moment worth clipping (${birdName(best.speciesId)})` : ''}. ${a.birds.length ? `${a.birds.length} on the stage right now` : 'The stage is quiet right now'}, ${fmtNum(a.viewers)} watching, ${left}.`;
+  }
+  /** Two away stretches seen as one (a second gap while the card was still open). */
+  function mergeRecap(a, b) {
+    const out = { ...a, to: b.to, onAir: b.onAir };
+    for (const k of Object.keys(b)) {
+      if (k === 'from' || k === 'to' || k === 'onAir') continue;
+      const x = a[k], y = b[k];
+      if (typeof y === 'number') out[k] = (x || 0) + y;
+      else if (typeof y === 'boolean') out[k] = !!x || y;
+      else if (Array.isArray(y)) out[k] = [...(Array.isArray(x) ? x : []), ...y];
+      else if (y && typeof y === 'object') { const o = { ...(x || {}) }; for (const [kk, v] of Object.entries(y)) o[kk] = typeof v === 'number' ? (o[kk] || 0) + v : v; out[k] = o; }
+    }
+    out.newSpecies = [...new Set(out.newSpecies || [])];
+    out.keepsakes = [...new Set(out.keepsakes || [])];
+    if (out.streamClips) { out.streamClips.sort((p, q) => (q.score || 0) - (p.score || 0) || p.at - q.at); out.streamClips.length = Math.min(3, out.streamClips.length); }
+    return out;
+  }
+  let openRecap = null;   // {sh, recap} while the card is up
   function showRecap(away) {
-    const recap = JSON.parse(JSON.stringify(away));
+    const fresh = JSON.parse(JSON.stringify(away));
     store.dispatch('dismissAway');                 // shown once, whatever happens to the page next
+    // still showing the last card (a second gap went by without it being closed): fold the new stretch into it
+    const merging = openRecap && openRecap.sh.el.isConnected;
+    const recap = merging ? mergeRecap(openRecap.recap, fresh) : fresh;
     lastRecap = { visits: recap.visits || {}, newSpecies: recap.newSpecies || [], shownAt: performance.now() };
     const span = fmtDuration(Math.max(0, recap.to - recap.from)).replace(/ \d+s$/, '');
     const visits = Object.entries(recap.visits || {}).sort((a, b) => b[1] - a[1]);
@@ -222,24 +257,18 @@ export function install(ctx) {
     if (recap.giftsLost) lines.push(`${recap.giftsLost} bird${recap.giftsLost > 1 ? 's' : ''} found no room for a gift: the pile was full.`);
     if (recap.sightings && recap.sightings.length) lines.push(`On the trip: spotted ${recap.sightings.map(birdName).join(', ')}.`);
     if (recap.tripReady) lines.push('Your trip is over. Come and see who is coming home with you.');
-    if (recap.milestones && recap.milestones.length) lines.push(`The channel passed ${recap.milestones.map(fmtNum).join(', ')} subscribers.`);
-    else if (recap.subscribersGained >= 1) lines.push(`${fmtNum(recap.subscribersGained)} new subscriber${recap.subscribersGained >= 2 ? 's' : ''} on the feeder channel.`);
+    if (recap.milestones && recap.milestones.length) lines.push(`The channel passed ${listNames(recap.milestones.map(fmtNum))} fans!`);
+    else if (recap.subscribersGained >= 1) lines.push(`${fmtNum(recap.subscribersGained)} new fan${recap.subscribersGained >= 2 ? 's' : ''} on the feeder channel.`);
     if (recap.streams && recap.streams.length) {
       const g = recap.streams.reduce((a, x) => a + (x.guestCount || 0), 0), c = recap.streams.reduce((a, x) => a + (x.total || 0), 0);
       lines.push(`The livestream ran out of seed: ${fmtNum(g)} guest${g === 1 ? '' : 's'} on camera, ${fmtNum(c)} coins in the tip jar. The recap is in the studio.`);
     }
-    // a stream still on air: read it as it is now (the recap may have waited a while), not as it was when the recap was made
-    const st0 = store.get(), liveNow = recap.onAir && st0.channel && st0.channel.live && st0.channel.live.id === recap.onAir.id ? E.streamInfo(st0, ctx.now()) : null;
-    if (recap.onAir && !liveNow && !(recap.streams || []).some(x => x.id === recap.onAir.id)) lines.push('The livestream has wrapped up since: the recap is in the studio.');
-    else if (liveNow) {
-      const a = liveNow, g = recap.streamGuests || 0, kinds = Object.keys(recap.streamSpecies || {}).length;
-      const best = (recap.streamClips || [])[0];
-      const left = a.wrapAt ? 'it is wrapping up (only scraps left)' : `seed for about ${fmtDuration(a.remainingMs).replace(/ \d+s$/, '').replace(/^(\d+h) \d+m$/, '$1')} more`;
-      lines.push(`Your livestream is still on air: ${fmtNum(a.guestCount)} guest${a.guestCount === 1 ? '' : 's'} so far (${fmtNum(g)}${kinds > 1 ? ` of ${kinds} kinds` : ''} while you were out)${best ? `, and a moment worth clipping (${esc(birdName(best.speciesId))})` : ''}. ${a.birds.length ? `${a.birds.length} on the stage right now` : 'The stage is quiet right now'}, ${fmtNum(a.viewers)} watching, ${left}.`);
-    } else if (recap.streamGuests && !(recap.streams && recap.streams.length)) lines.push(`${fmtNum(recap.streamGuests)} guests dropped in on the livestream.`);
+    const ll = liveLine(recap);
+    if (ll) lines.push(`<span data-nt="live">${esc(ll)}</span>`);
+    else if (recap.streamGuests && !(recap.streams && recap.streams.length)) lines.push(`${fmtNum(recap.streamGuests)} guests dropped in on the livestream.`);
     if (recap.grantsCompleted && recap.grantsCompleted.length) lines.push(`${recap.grantsCompleted.length} grant${recap.grantsCompleted.length > 1 ? 's' : ''} finished: claim ${recap.grantsCompleted.length > 1 ? 'them' : 'it'} in the studio.`);
     const gifts = (store.get().gifts || []).length;
-    const sh = openSheet(`<div class="nt-recap">
+    const html = `<div class="nt-recap">
         <i class="tape"></i>
         <h2>While you were away</h2>
         <div class="note nt-when">${span} on the porch · ${recap.visitCount || 0} visit${recap.visitCount === 1 ? '' : 's'}${recap.streamGuests ? ` · ${fmtNum(recap.streamGuests)} on the stream` : ''}</div>
@@ -252,8 +281,11 @@ export function install(ctx) {
           ${recap.tripReady && currentScreen() !== 'travel' ? '<button class="btn secondary" data-go="travel">See the trip</button>' : ''}
           ${currentScreen() !== 'porch' ? '<button class="btn secondary" data-go="porch">To the porch</button>' : ''}
           <button class="btn ${gifts ? 'secondary' : 'sun'}" data-act="ok">${currentScreen() === 'porch' && visits.length ? 'Go and see' : 'Lovely'}</button>
-        </div></div>`, { center: true });
+        </div></div>`;
+    const sh = merging ? openRecap.sh : openSheet(html, { center: true });
+    if (merging) sh.el.innerHTML = html;
     sh.el.classList.add('pb-sheet', 'nt-recap-sheet');
+    openRecap = { sh, recap };
     sh.el.querySelector('[data-act="ok"]').onclick = () => sh.close();
     const gather = sh.el.querySelector('[data-act="gather"]');
     if (gather) gather.onclick = () => {
@@ -275,10 +307,17 @@ export function install(ctx) {
         next();
       }, ks.length ? 1100 : 1500);
     };
-    const onKey = e => { if (e.key === 'Escape' && sh.el.isConnected) sh.close(); };
-    document.addEventListener('keydown', onKey);
-    const obs = new MutationObserver(() => { if (!sh.el.isConnected) { document.removeEventListener('keydown', onKey); obs.disconnect(); } });
-    obs.observe(document.getElementById('overlay') || document.body, { childList: true });
+    if (!merging) {
+      const onKey = e => { if (e.key === 'Escape' && sh.el.isConnected) sh.close(); };
+      document.addEventListener('keydown', onKey);
+      // the stream line follows the stream while the card is up
+      const unsub = store.subscribe(() => {
+        const n = sh.el.querySelector('[data-nt="live"]');
+        if (n && openRecap && openRecap.sh === sh) { const v = liveLine(openRecap.recap); if (v && n.textContent !== v) n.textContent = v; }
+      });
+      const obs = new MutationObserver(() => { if (!sh.el.isConnected) { document.removeEventListener('keydown', onKey); unsub(); obs.disconnect(); if (openRecap && openRecap.sh === sh) openRecap = null; } });
+      obs.observe(document.getElementById('overlay') || document.body, { childList: true });
+    }
     sh.el.querySelectorAll('[data-go]').forEach(b => b.onclick = () => { sh.close(); ctx.go(b.dataset.go); });
     clearNote();                                    // nothing sits over the recap
   }
@@ -306,7 +345,7 @@ export function install(ctx) {
       case 'tripReady': say(`Your trip to ${regionName(ev.regionId)} is over. Who is coming home?`, { key: 'trip', prio: 3, cooldown: 60000 }); break;
       case 'tripSighting': if (ev.isNew && scr !== 'travel') say(`Trip note: spotted ${aBird(ev.speciesId)}!`, { key: 'sight:' + ev.speciesId, prio: 1 }); break;
       case 'grantComplete': say(`Grant finished! Claim it in the studio.`, { key: 'grant:' + ev.grantId, prio: 2 }); break;
-      case 'milestone': say(`The channel reached ${fmtNum(ev.subscribers)} subscribers!${ev.reward ? ' +' + priceText(ev.reward) : ''}`, { key: 'ms:' + ev.subscribers, prio: 2 }); break;
+      case 'milestone': say(`The channel reached ${fmtNum(ev.subscribers)} fans!${ev.reward ? ' +' + priceText(ev.reward) : ''}`, { key: 'ms:' + ev.subscribers, prio: 2 }); break;
       case 'streamEnded': if (scr !== 'studio') say(`Stream over! ${fmtNum(ev.recap.guestCount)} guests, peak ${fmtNum(ev.recap.peak)} viewers. The recap is in the studio.`, { key: 'stream:' + ev.recap.id, prio: 2 }); break;
       case 'giftPileFull': say('The gift pile is full. Collect a few so birds can leave more.', { key: 'full', prio: 2, cooldown: 300000 }); break;
       case 'autoPhoto': if (ev.first) say(`The trail cam caught your first photo of ${aBird(ev.speciesId)}.`, { key: 'auto:' + ev.speciesId }); break;

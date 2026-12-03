@@ -73,7 +73,7 @@ const IDLE_LINE = ['the light on the stage is gorgeous right now', 'anyone else 
 const EMPTY_LINE = ['where is everyone, come back birds', 'quiet stage... the calm before the flock', 'staring at seed. i am at peace', 'they always come back, be patient chat'];
 let sel = { kind: 'seed', id: 'mixed_seed' };   // what a tap on a stage spot puts there
 let chat = { id: null, seen: 0, recent: [], nextIdle: 0, mood: null, layoutAt: 0 };
-let lastFc = null;          // the forecast numbers before the last change, for the little +/- flags
+let lastFc = null;          // the forecast numbers before the last change: a readout that moved gets a green/red wiggle
 let justUnlocked = null;    // a stage that was just set up: a stamp on the setup card instead of a toast over the grid
 let confirmLive = false;    // the go-live button was tapped on a risky layout: show the "go live anyway?" card
 let onAirUntil = 0;         // just went live: an "on air" stamp on the screen (no toast over the chat)
@@ -90,6 +90,13 @@ function hoursText(ms) {
   if (m < 60) return `${Math.max(1, m)} min`;
   const h = Math.floor(m / 60), r = m % 60;
   return r >= 10 ? `${h} h ${r} min` : `${h} h`;
+}
+/** Compact hours for the tight readouts: "3h 50m", "45m". */
+function hoursShort(ms) {
+  const m = Math.max(1, Math.round((ms || 0) / 60000));
+  if (m < 60) return `${m}m`;
+  const h = Math.floor(m / 60), r = m % 60;
+  return r >= 5 ? `${h}h ${r}m` : `${h}h`;
 }
 function clipCaption(clip) {
   if (!clip) return '';
@@ -150,7 +157,7 @@ function recapHTML(state, r) {
       <button class="btn berry" data-act="again" ${can ? '' : 'disabled'}>${icon('studio')} ${again || 'Set up again'}</button>
       <button class="btn secondary" data-act="relayout">Change the layout</button>
     </div>
-    ${short.length ? `<p class="note center st-againnote">${can ? `The pantry is short of ${esc(short.join(' and '))}: going again buys ${short.length > 1 ? 'them' : 'it'} for ${fmtNum(f.buyPrice.coins)} coins (paper bags; sacks in the shop are cheaper).` : `Not enough coins for ${esc(short.join(' and '))}: change the layout or use what is in the pantry.`}</p>` : ''}
+    ${short.length ? `<p class="note center st-againnote">${can ? `The pantry is short of ${esc(shortWords(f).list)}: going again buys ${short.length > 1 ? 'them' : 'it'} for ${fmtNum(f.buyPrice.coins)} coins.${buyNote(f)}` : `Not enough coins for ${esc(shortWords(f).list)}: change the layout or use what is in the pantry.`}</p>` : ''}
   </section>`;
 }
 
@@ -194,29 +201,31 @@ function boardHTML(state, f) {
 function paletteHTML(state, forecast) {
   const seeds = ITEMS.filter(i => i.category === 'seed');
   const used = forecast.units;
-  const chip = (kind, id, art, name, stockText, warn) => `<button class="st-chip ${sel.kind === kind && sel.id === id ? 'on' : ''} ${warn ? 'short' : ''}" data-act="pick" data-kind="${kind}" data-id="${id}">
+  const chip = (kind, id, art, name, stockText, warn, title) => `<button class="st-chip ${sel.kind === kind && sel.id === id ? 'on' : ''} ${warn ? 'short' : ''}" data-act="pick" data-kind="${kind}" data-id="${id}"${title ? ` title="${esc(title)}"` : ''}>
       <span class="st-chipart">${art}</span><span class="st-chipname">${esc(name)}</span><small>${stockText}</small></button>`;
+  // the stock line always starts from what the pantry holds (the same number as the pantry card): "72 of 440" = 72 out on the stage
   const parts = seeds.map(it => {
     if (it.free) return chip('seed', it.id, seedPileSVG(it.id, { size: 40 }), 'Mixed', 'free');
     const have = state.pantry[it.id] || 0, need = used[it.id] || 0;
-    return chip('seed', it.id, seedPileSVG(it.id, { size: 40, fill: have ? 1 : 0.15 }), FOOD_WORD[it.id], need ? (need > have ? `buy ${need - have}` : `${have - need} left`) : `${have} scoops`, need > have);
+    return chip('seed', it.id, seedPileSVG(it.id, { size: 40, fill: have ? 1 : 0.15 }), FOOD_WORD[it.id],
+      need ? (need > have ? `short ${need - have}` : `${fmtNum(need)} of ${fmtNum(have)}`) : `${fmtNum(have)} in stock`, need > have,
+      need ? `${need} scoops on the stage, ${have} in the pantry` : '');
   });
   for (const t of STREAM_TREATS) {
     const have = state.treats[t.id] || 0, need = forecast.treats[t.id] || 0;
-    parts.push(chip('treat', t.id, treatSVG(t.id, { size: 40 }), t.name, need ? (need > have ? `buy · ${t.price.coins}c` : `${have - need} left`) : `${have} on shelf`, need > have));
+    parts.push(chip('treat', t.id, treatSVG(t.id, { size: 40 }), t.name, need ? (need > have ? `buy · ${t.price.coins}c` : `${need} of ${have}`) : `${have} on shelf`, need > have));
   }
   parts.push(`<button class="st-chip erase ${sel.kind === 'erase' ? 'on' : ''}" data-act="pick" data-kind="erase" data-id="erase"><span class="st-chipart st-eraser">✕</span><span class="st-chipname">Clear</span><small>take back</small></button>`);
   return `<div class="st-palette" role="toolbar" aria-label="Foods">${parts.join('')}</div>`;
 }
+/** One short line under the foods: what a tap does, and who the picked food is for. */
 function hintHTML(state) {
-  const st = stageOf(state);
-  if (sel.kind === 'erase') return '<span class="st-howtap">Tap a dish to clear it (seed goes back to the pantry).</span>';
+  if (sel.kind === 'erase') return '<span class="st-food">Tap a dish to clear it. Seed goes back to the pantry.</span>';
   const p = foodProfile(state, sel.kind, sel.id);
-  const tap = sel.kind === 'treat' ? `Tap a dish for the ${esc(p.name.toLowerCase())}${st.centre.length ? ' (★ = centrepiece)' : ''}.` : `Tap a dish, again to heap it (3 max · ${st.scoop} scoops a heap).`;
-  const who = p.eaters.length ? `${p.eaters.slice(0, 2).map(b => esc(b.name.split(' ').pop().toLowerCase())).join(', ')}${p.eaters.length > 2 ? ` +${p.eaters.length - 2}` : ''}` : '<b class="st-warnword">nobody at home yet</b>';
-  const tags = SHOW_WORD(p.show);
-  const money = p.cost ? `${cents(p.cost)}c a scoop, earns ${cents(p.pay)}c a scoop eaten` : `free, earns ${cents(p.pay)}c a scoop eaten`;
-  return `<span class="st-howtap">${tap}</span><span class="st-food"><b>${esc(p.treat ? p.name : FOOD_WORD[sel.id] || p.name)}</b> ${money} · ${who}${tags.length ? ` · <i>${tags.join(', ')}</i>` : ''}</span>`;
+  const who = p.eaters.length ? `${p.eaters.slice(0, 2).map(b => esc(b.name.split(' ').pop().toLowerCase())).join(', ')}${p.eaters.length > 2 ? ` +${p.eaters.length - 2}` : ''}` : '<b class="st-warnword">nobody here eats it yet</b>';
+  const tags = SHOW_WORD(p.show).slice(0, 2);
+  const tap = sel.kind === 'treat' ? 'tap a dish' : 'tap a dish, again to heap it';
+  return `<span class="st-food"><b>${esc(p.treat ? p.name : FOOD_WORD[sel.id] || p.name)}</b> for ${who}${tags.length ? ` · <i>${tags.join(', ')}</i>` : ''}</span><span class="st-howtap">${tap}</span>`;
 }
 const fmtRate = v => (v < 10 ? v.toFixed(1) : String(Math.round(v)));
 const signed = v => `${v > 0 ? '+' : v < 0 ? '−' : '±'}${fmtNum(Math.abs(Math.round(v)))}`;
@@ -231,27 +240,32 @@ function foodProfile(state, kind, id) {
   const it = ITEM_BY_ID[id];
   return { name: it.name, cost: it.free ? 0 : (it.price.coins || 0) / it.bagUnits, pay: it.show.pay, mood: it.show.mood, eaters: listed.filter(b => b.diet.includes(id)), treat: false, show: it.show };
 }
-const SHOW_WORD = s => [s.hype >= 1.3 ? '+fans' : '', s.tips >= 1.3 ? 'big tips' : '', s.clip >= 1.5 ? 'clips' : '', s.bite <= 0.6 ? 'slow to eat' : s.bite >= 1.3 ? 'goes fast' : ''].filter(Boolean);
-/** The forecast numbers that get a little +/- flag when they change. */
-function fcNums(f) { return { lasts: f.estMs, birds: f.perHour, earn: f.net, fans: f.fans, busy: f.peakOnStage, appeal: f.appeal }; }
-function deltaHTML(k, f) {
-  if (!lastFc || f.reason) return '';
-  const a = lastFc[k], b = fcNums(f)[k];
-  if (a === undefined || b === undefined) return '';
-  const d = b - a;
-  const txt = k === 'lasts' ? (Math.abs(d) >= 60000 ? `${d > 0 ? '+' : '−'}${hoursText(Math.abs(d))}` : '')
-    : k === 'birds' ? (Math.abs(d) >= 0.5 ? `${d > 0 ? '+' : '−'}${fmtRate(Math.abs(d))}/h` : '')
-    : k === 'earn' || k === 'fans' ? (Math.abs(d) >= 1 ? `${d > 0 ? '+' : '−'}${Math.round(Math.abs(d))}` : '')
-    : k === 'busy' ? (Math.abs(d) >= 0.3 ? `${d > 0 ? '+' : '−'}${Math.abs(d).toFixed(1)}` : '')
-    : (Math.abs(d) >= 0.02 ? (d > 0 ? '▲' : '▼') : '');
-  return txt ? `<i class="st-delta ${d > 0 ? 'up' : 'down'}">${txt}</i>` : '';
+const SHOW_WORD = s => [s.hype >= 1.3 ? 'more fans' : '', s.tips >= 1.3 ? 'big tips' : '', s.clip >= 1.5 ? 'clips' : '', s.bite <= 0.6 ? 'lasts long' : s.bite >= 1.3 ? 'eaten fast' : ''].filter(Boolean);
+/** The headline numbers; a readout that changes after a tap gives a little green/red wiggle (no extra numbers). */
+function fcNums(f) { return { lasts: f.estMs, birds: f.perHour, earn: f.net, fans: f.fans, rare: f.rareChance, appeal: f.appeal }; }
+const FC_TOL = { lasts: 60000, birds: 0.5, earn: 1, fans: 1, rare: 0.05, appeal: 0.02 };
+function flashChanges(root, before, f) {
+  if (!before || f.reason) return;
+  const now = fcNums(f);
+  for (const n of root.querySelectorAll('[data-fk]')) {
+    const k = n.dataset.fk, d = now[k] - before[k];
+    if (!(Math.abs(d) >= FC_TOL[k])) continue;
+    n.classList.remove('up', 'down'); void n.offsetWidth; n.classList.add(d > 0 ? 'up' : 'down');
+  }
 }
-/** The forecast in one line, in the food dock, so the effect of every tap is visible without scrolling. */
+/** Short words for the engine's warnings; the long version waits in the full forecast. */
+function warnShort(w) {
+  if (w.kind === 'idle') return `Nobody here eats ${keyName(w.food)} yet.`;
+  if (w.kind === 'dead') return 'Hardly any birds will come for this.';
+  if (w.kind === 'loss') return 'The food costs more than it should bring in.';
+  if (w.kind === 'slow') return `The ${keyName(w.food)} will outlast the other dishes.`;
+  return w.text;
+}
+/** The three headline readouts in the food dock, right above the board, so every tap shows its effect. */
 function miniHTML(f) {
-  if (f.reason === 'empty_layout') return '';
-  if (f.reason === 'no_guests') return '<span class="st-mwarn">! nobody at home eats this</span>';
-  const w = f.warnings.length ? `<span class="st-mwarn">! ${f.warnings.length === 1 ? 'see the note below' : f.warnings.length + ' notes below'}</span>` : '';
-  return `<span><small>lasts</small> ~${hoursText(f.estMs)}${deltaHTML('lasts', f)}</span><span><small>birds</small> ${fmtRate(f.perHour)}/h${deltaHTML('birds', f)}</span><span class="${f.net < 0 ? 'st-neg' : ''}"><small>profit</small> ${signed(f.net)}${deltaHTML('earn', f)}</span><span><small>fans</small> +${fmtNum(Math.round(f.fans))}${deltaHTML('fans', f)}</span>${w}`;
+  if (f.reason === 'empty_layout') return '<span class="st-mnote">Pick a food, then tap a dish.</span>';
+  if (f.reason === 'no_guests') return '<span class="st-mwarn">! nobody here eats this</span>';
+  return `<span data-fk="lasts"><small>lasts</small>~${hoursShort(f.estMs)}</span><span data-fk="birds"><small>birds</small>${fmtRate(f.perHour)}/h</span><span data-fk="earn" class="${f.net < 0 ? 'st-neg' : ''}"><small>profit</small>${icon('coin')}${signed(f.net)}</span>`;
 }
 /** The bet in coins: what the stream should bring in, the food it uses up, and the profit, plus the trade-off against free mixed seed. */
 function betHTML(f) {
@@ -269,11 +283,18 @@ function betHTML(f) {
     <span class="st-bop">−</span>
     <span class="st-bcol"><small>food used</small><b>${fmtNum(f.foodCost)}</b></span>
     <span class="st-bop">=</span>
-    <span class="st-bcol net ${f.net < 0 ? 'neg' : ''}"><small>profit</small><b>${signed(f.net)}</b>${deltaHTML('earn', f)}</span>
+    <span class="st-bcol net ${f.net < 0 ? 'neg' : ''}"><small>profit</small><b>${signed(f.net)}</b></span>
   </div>
   <p class="st-bparts note">${parts.map(([k, v]) => `${esc(k)} ${fmtNum(v)}`).join(' · ')}${f.foodCost ? ' · leftover seed goes back' : ''}</p>
   ${vs}`;
 }
+/** The foods out on the stage, each with its price and pay per scoop (the details behind the bet). */
+function foodsUsedHTML(state, f) {
+  const rows = Object.entries(f.units).map(([id, n]) => { const p = foodProfile(state, 'seed', id); return `<li><b>${esc(FOOD_WORD[id])}</b> ${fmtNum(n)} scoops · ${p.cost ? `${cents(p.cost)}c a scoop` : 'free'}, earns ${cents(p.pay)}c a scoop eaten</li>`; })
+    .concat(Object.entries(f.treats).map(([id, n]) => { const t = TREAT_BY_ID[id]; return `<li><b>${esc(t.name.toLowerCase())}</b> ×${n} · ${t.price.coins}c each</li>`; }));
+  return rows.length ? `<ul class="st-fused">${rows.join('')}</ul>` : '';
+}
+let fcMore = false;   // the full forecast is open (kept across taps)
 function forecastHTML(state, f) {
   if (f.reason === 'empty_layout') return `<div class="st-fc empty"><p class="note">${esc(f.tips[0])}</p></div>`;
   const known = id => !!(state.journal[id]?.seenHome || state.journal[id]?.seenAway || state.channel.guestbook[id]);
@@ -281,28 +302,52 @@ function forecastHTML(state, f) {
   const hearts = Math.max(1, Math.min(5, Math.round((f.appeal - 0.6) / 0.25)));
   const n = f.stage.cols * f.stage.rows;
   const seats = Math.round(f.peakOnStage);
-  const warn = f.warnings.map(w => `<p class="st-fwarn ${w.kind}">${w.kind === 'loss' ? icon('coin') : '!'} ${esc(w.text)}</p>`).join('');
-  const rare = f.rareChance >= 0.95 ? `~${fmtRate(f.rareChance)}` : f.rareChance >= 0.3 ? 'maybe 1' : f.rareChance >= 0.05 ? 'a long shot' : 'none likely';
+  const rare = f.rareChance >= 0.95 ? `~${fmtRate(f.rareChance)}` : f.rareChance >= 0.3 ? 'maybe 1' : f.rareChance >= 0.05 ? 'a long shot' : 'unlikely';
+  if (!f.guests.length) return `<div class="st-fc dead"><p class="st-fwarn dead">! None of my birds eat this. Try mixed seed or sunflower.</p></div>`;
+  const shown = f.guests.slice(0, 6);
+  // birds I have never met stay a mystery: a silhouette and a question mark, so who turns up is still a surprise
+  const guests = shown.map(g => known(g.speciesId)
+    ? `<span class="st-fg ${g.rarity >= 3 ? 'rare' : ''}" title="${esc(birdName(g.speciesId))}"><span class="st-fgb">${birdSVG(g.speciesId, { size: 40 })}</span><small>${often(g)}</small></span>`
+    : `<span class="st-fg mystery" title="someone new"><span class="st-fgb unknown">${birdSVG(g.speciesId, { size: 40 })}<i class="st-q">?</i></span><small>someone new</small></span>`).join('');
+  const warns = f.warnings.slice(0, 2).map(w => `<p class="st-fwarn ${w.kind}">${w.kind === 'loss' ? icon('coin') : '!'} ${esc(warnShort(w))}</p>`).join('');
   return `<div class="st-fc ${f.warnings.some(w => w.kind === 'dead') ? 'dead' : ''}">
-    <div class="st-fchead"><span class="label">Forecast</span><span class="note">${f.mood ? `${esc(f.mood)} chat` : ''}</span></div>
-    ${f.guests.length ? betHTML(f) : ''}
-    ${warn}
-    ${f.guests.length ? `<div class="st-fguests">${f.guests.slice(0, 8).map(g => `<span class="st-fg ${g.rarity >= 3 ? 'rare' : ''}"><span class="st-fgb ${known(g.speciesId) ? '' : 'unknown'}">${birdSVG(g.speciesId, { size: 40 })}${g.flock > 1 ? `<i class="st-flock">×${g.flock}</i>` : ''}</span><small>${often(g)}</small></span>`).join('')}${f.guests.length > 8 ? `<span class="st-hmore">+${f.guests.length - 8}</span>` : ''}</div>`
-      : `<p class="st-fwarn dead">! None of my birds eat this. Try mixed seed or sunflower.</p>`}
-    ${f.guests.length ? `<div class="st-fnums">
-      <span><small>stream lasts</small><b>~${hoursText(f.estMs)}</b>${deltaHTML('lasts', f)}</span>
-      <span><small>birds</small><b>~${fmtRate(f.perHour)}/h</b>${deltaHTML('birds', f)}</span>
-      <span><small>new fans</small><b>+${fmtNum(Math.round(f.fans))}</b>${deltaHTML('fans', f)}</span>
-      <span><small>rare guests</small><b>${esc(rare)}</b><em>clips: ${esc(f.clipWord)}</em></span>
-      <span class="wide"><small>busy</small><b>${seats} of ${n}</b><em>${esc(f.busyWord)} at first</em>${deltaHTML('busy', f)}</span>
-      <span class="wide"><small>viewer appeal</small><b class="st-hearts" aria-label="${hearts} of 5">${'♥'.repeat(hearts)}<i>${'♥'.repeat(5 - hearts)}</i></b><em>${esc(f.appealWord)}</em>${deltaHTML('appeal', f)}</span>
-    </div>` : ''}
-    ${f.tips.length ? `<p class="st-ftip">${icon('star')} ${esc(f.tips[0])}</p>` : ''}
+    <div class="st-fchead"><span class="label">Who might come</span><span class="note">${f.mood ? `${esc(f.mood)} chat` : ''}</span></div>
+    <div class="st-fguests">${guests}${f.guests.length > 6 ? `<span class="st-hmore">+${f.guests.length - 6}</span>` : ''}</div>
+    <div class="st-fbig">
+      <span data-fk="fans"><small>new fans</small><b>+${fmtNum(Math.round(f.fans))}</b></span>
+      <span data-fk="rare"><small>rare guests</small><b>${esc(rare)}</b></span>
+      <span data-fk="appeal"><small>viewers</small><b class="st-hearts" aria-label="${hearts} of 5">${'♥'.repeat(hearts)}<i>${'♥'.repeat(5 - hearts)}</i></b></span>
+    </div>
+    ${warns}
+    ${!warns && f.tips.length ? `<p class="st-ftip">${icon('star')} ${esc(f.tips[0])}</p>` : ''}
+    <details class="st-fmore" ${fcMore ? 'open' : ''}><summary>The full forecast</summary>
+      ${betHTML(f)}
+      <div class="st-fnums">
+        <span><small>birds an hour</small><b>~${fmtRate(f.perHour)}</b></span>
+        <span><small>clip chances</small><b>${esc(f.clipWord)}</b></span>
+        <span><small>busy at first</small><b>${seats} of ${n}</b><em>${esc(f.busyWord)}</em></span>
+        <span><small>viewer appeal</small><b>${esc(f.appealWord)}</b></span>
+      </div>
+      ${foodsUsedHTML(state, f)}
+      ${f.warnings.map(w => `<p class="st-fwarn long ${w.kind}">${esc(w.text)}</p>`).join('')}
+      ${f.tips.slice(warns ? 0 : 1).map(t => `<p class="st-ftip">${icon('star')} ${esc(t)}</p>`).join('')}
+    </details>
   </div>`;
+}
+/** What going live will buy, in plain words: seed comes in paper bags at full price; a treat costs its shop price. */
+function shortWords(f) {
+  const seeds = Object.entries(f.missing).map(([id, n]) => `${n} scoops of ${FOOD_WORD[id]}`);
+  const treats = Object.entries(f.missingTreats).map(([id, n]) => `${n > 1 ? n + ' ' : 'a '}${TREAT_BY_ID[id].name.toLowerCase()}${n > 1 ? 's' : ''}`);
+  const all = seeds.concat(treats);
+  const list = all.length > 1 ? `${all.slice(0, -1).join(', ')} and ${all[all.length - 1]}` : all[0] || '';
+  return { list, seeds: seeds.length, treats: treats.length };
+}
+function buyNote(f) {
+  const w = shortWords(f);
+  return w.seeds ? ' Loose seed costs more than a sack from the shop.' : '';
 }
 function goLiveHTML(state, f) {
   if (f.reason) return `<button class="btn berry st-golive" disabled>${icon('studio')} Go live</button>`;
-  const missing = Object.entries(f.missing).map(([id, n]) => `${n} scoops of ${FOOD_WORD[id]}`).concat(Object.entries(f.missingTreats).map(([id, n]) => `${n} ${TREAT_BY_ID[id].name.toLowerCase()}`));
   const can = f.ready || E.canAfford(state, f.buyPrice);
   const risky = f.warnings.filter(w => w.kind === 'dead' || w.kind === 'loss');
   const free = Object.keys(f.units).every(id => ITEM_BY_ID[id].free) && !Object.keys(f.treats).length;
@@ -311,9 +356,11 @@ function goLiveHTML(state, f) {
       ${risky.map(w => `<p class="st-fwarn">${w.kind === 'loss' ? icon('coin') : '!'} ${esc(w.text)}</p>`).join('')}
       <div class="st-cbtns"><button class="btn secondary" data-act="golive-no">Change it</button><button class="btn berry" data-act="golive-yes">${icon('studio')} Go live anyway</button></div>
     </div>`;
+  const w = shortWords(f);
   return `<button class="btn berry st-golive ${risky.length ? 'risky' : ''}" data-act="golive" ${risky.length ? 'data-risky="1"' : ''} ${can ? '' : 'disabled'}>${icon('studio')} Go live${f.ready ? '' : ` · buy for ${fmtNum(f.buyPrice.coins)}`}</button>
-    <p class="note center st-uses">${f.ready ? `Puts out ${fmtNum(f.totalUnits)} scoops${free ? ' of free mixed seed' : ' from the pantry'}${Object.keys(f.treats).length ? ' and the treats' : ''}. Leftovers come back.` : `Short: ${missing.join(', ')}. ${can ? 'Bought in paper bags when you go live (sacks in the shop are cheaper).' : 'Not enough coins: use what is in the pantry.'}`}</p>`;
+    <p class="note center st-uses">${f.ready ? `Puts out ${fmtNum(f.totalUnits)} scoops${free ? ' of free mixed seed' : ' from the pantry'}${Object.keys(f.treats).length ? ' and the treats' : ''}. Leftovers come back.` : can ? `Short of ${esc(w.list)}: bought as you go live.${buyNote(f)}` : `Short of ${esc(w.list)} and not enough coins: use what is in the pantry.`}</p>`;
 }
+
 function setupHTML(state) {
   const f = E.streamForecast(state);
   const st = stageOf(state);
@@ -576,7 +623,8 @@ function channelHTML(state, now) {
     if (r && !r.seen) parts.push(recapHTML(state, r));
     else parts.push(setupHTML(state));
   }
-  parts.push(`<section class="st-growbox paper">${nextStageHTML(state, info)}</section>`);
+  const grow = nextStageHTML(state, info);
+  if (grow) parts.push(`<section class="st-growbox paper">${grow}</section>`);
   parts.push(pantryHTML(state));
   parts.push(milestonesHTML(state, info));
   parts.push(gearHTML(state));
@@ -639,7 +687,7 @@ function cameraHTML(state) {
 }
 
 // ---------- "what do I need for this?" — grant planning, shared with the shop ----------
-const RARITY_WORD = ['common', 'fairly common', 'uncommon', 'rare', 'very rare'];
+const RARITY_WORD = ['', 'common', 'uncommon', 'scarce', 'rare', 'very rare']; // same words as the porch, journal and travel screens
 const SIZE_WORD = { s: 'small', m: 'medium-sized', l: 'big' };
 const isOn = (state, id) => state.homeList.includes(id) && !state.hidden[id];
 function groupHas(group, b) {
@@ -754,7 +802,7 @@ export function grantTask(g) {
   const p = g.params || {};
   if (g.type === 'log_visits') return `Count ${g.goal} visits from the ${birdName(p.speciesId)} to your porch.`;
   if (g.type === 'photo_group') return `Photograph ${g.goal} different ${groupWords(p.group)}. Trail-cam snaps count too.`;
-  if (g.type === 'quality_photo') return `Send in a ${p.minQuality}-star photo of a bird that is ${RARITY_WORD[p.minRarity - 1]} or rarer.`;
+  if (g.type === 'quality_photo') return `Send in a ${p.minQuality}-star photo of a bird that is ${RARITY_WORD[p.minRarity]} or rarer.`;
   return `Keep the feeder cam rolling: ${p.hours} hours with a bird in frame.`;
 }
 function groupWords(gp) {
@@ -1024,6 +1072,7 @@ export function mount(el, ctx) {
     const pal = body.querySelector('.st-palette'), px = pal ? pal.scrollLeft : 0;
     put('board', boardHTML(s, f)); put('palette', paletteHTML(s, f)); put('hint', hintHTML(s)); put('mini', miniHTML(f)); put('forecast', forecastHTML(s, f)); put('golive', goLiveHTML(s, f));
     const pal2 = body.querySelector('.st-palette'); if (pal2) pal2.scrollLeft = px;
+    flashChanges(body, lastFc, f);
     lastFc = f.reason ? null : fcNums(f);
     sig = signature(s);
   };
@@ -1078,6 +1127,7 @@ export function mount(el, ctx) {
     const spot = body.querySelector(`[data-spot="${i}"]`);
     if (spot) { spot.classList.add('pop'); }
   };
+  body.addEventListener('toggle', e => { if (e.target.classList && e.target.classList.contains('st-fmore')) fcMore = e.target.open; }, true);
   tabsEl.addEventListener('click', e => {
     const b = e.target.closest('[data-tab]'); if (!b || b.dataset.tab === tab) return;
     tab = b.dataset.tab; confirmAbandon = null; el.scrollTop = 0; render(true);
@@ -1115,6 +1165,13 @@ export function mount(el, ctx) {
         return;
       }
       justUnlocked = id; lastFc = null;
+      // unlocked from the recap: tip out the jar and put the recap away so the new stage itself is what shows
+      const s1 = ctx.store.get();
+      if (s1.channel.recap && !s1.channel.recap.seen) {
+        if (E.channelInfo(s1).unclaimed >= 1) { const r2 = ctx.store.dispatch('claimChannel'); if (r2.ok) burst(b, r2.coins, `+${r2.coins}`); }
+        ctx.store.dispatch('dismissStreamRecap');
+      }
+      ctx.toast(`New stage: the ${STAGE_BY_ID[id].name}!`);
       tab = 'channel'; render(true);
       body.querySelector('.st-boardwrap')?.scrollIntoView({ block: 'center', behavior: 'smooth' });
       return;

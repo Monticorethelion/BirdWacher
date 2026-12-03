@@ -937,6 +937,10 @@ still comes about 0.07 times an hour and the porch earns about a tenth of what i
   air during an away recap is in `away.onAir` (+ `streamGuests`, `streamSpecies`, `streamClips`); notify.js
   says so in the recap sheet, reading the stream's numbers *now* from `streamInfo` (a recap can be shown a while
   after it was made, and `onAir` is only a snapshot), with the total guests so far and the share while away.
+  If a second away stretch happens while that sheet is still open (the engine starts a fresh `state.away`
+  once the first was dismissed), notify.js folds the new recap into the open sheet (counts added, `to` moved
+  on) and the stream line keeps following `streamInfo` every tick, so the card never shows old stream numbers.
+  UI text says "fans" for `channel.subscribers` everywhere (the state key keeps its name).
 - v7 removed nothing from the forecast but changed the meaning of the `loss` warning (now: the layout's `net` is
   below 0) and of `slow` (a dish still 35%+ full at the wrap-up, with its real cause). `estCoins` now includes the
   snack fund; screens should show `net` and `vsMixed` next to it (the studio does).
