@@ -1014,14 +1014,14 @@ const svgOpen = (cls, extra = '') => `<svg xmlns="http://www.w3.org/2000/svg" cl
 const pickTime = (t) => (TIMES_OF_DAY.includes(t) ? t : 'day');
 const pickRegion = (r) => (REGION[r] ? r : 'eastern_backyard');
 
-export function backdropSVG(regionId, { timeOfDay = 'day', porch: withPorch = true, foreground: withFg = true, rail = true, lights, lamps, items, hooks } = {}) {
+export function backdropSVG(regionId, { timeOfDay = 'day', porch: withPorch = true, rail = true, lights, lamps, items, hooks } = {}) {
   const rid = pickRegion(regionId), tod = pickTime(timeOfDay), R = REGION[rid];
   const k = kit(rid, tod);
   sky(k, R);
   SCENE[rid](k, R);
   // night: a soft veil so the ground sits back behind the porch
   if (tod === 'night') k.raw(`<rect x="-8" y="${R.hz + 40}" width="${W + 16}" height="${H}" fill="#0f1530" opacity=".1"/>`);
-  if (!withPorch && withFg) foreground(k, R); // foreground: false = scenery only, for a porchSVG layer drawn on top
+  if (!withPorch) foreground(k, R);
   fibres(k);
   if (withPorch) { const kp = kit(rid + ':porch', tod); porch(kp, R, { rail, lights, lamps, items, hooks }); const p = kp.out(); k.raw((p.defs ? `<defs>${p.defs}</defs>` : '') + p.body); }
   const { defs, body } = k.out();

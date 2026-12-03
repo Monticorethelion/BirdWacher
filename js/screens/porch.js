@@ -4,7 +4,7 @@
 import * as E from '../engine.js';
 import { ITEM_BY_ID } from '../data/items.js';
 import { BIRD_BY_ID, REGIONS } from '../data/birds.js';
-import { backdropSVG, porchSVG, porchPlacement, PORCH_ANCHORS } from '../art/scenery.js';
+import { backdropSVG, porchPlacement, PORCH_ANCHORS } from '../art/scenery.js';
 import { itemSVG, ITEM_PERCH } from '../art/items.js';
 import { birdSVG, birdAnchor, keepsakeSVG } from '../art/bird.js';
 import { h, esc, openSheet, fmtNum, fmtDuration, hash01 } from '../ui.js';
@@ -207,7 +207,7 @@ export function mount(el, ctx) {
     </div>
     <div class="porch-scene">
       <div class="pb-box">
-        <div class="pb-backdrop"></div><div class="pb-sky"></div><div class="pb-yard"></div><div class="pb-porchfront"></div><div class="pb-items"></div><div class="pb-spots"></div><div class="pb-birds"></div><div class="pb-gifts"></div>
+        <div class="pb-backdrop"></div><div class="pb-sky"></div><div class="pb-yard"></div><div class="pb-items"></div><div class="pb-spots"></div><div class="pb-birds"></div><div class="pb-gifts"></div>
         <span class="pb-empty-note" hidden><b>empty!</b><small>fill me up below</small></span>
       </div>
       <button class="pb-guests" hidden aria-label="Invited birds you are expecting"></button>
@@ -228,7 +228,7 @@ export function mount(el, ctx) {
 
   const $ = sel => root.querySelector(sel);
   const scene = $('.porch-scene'), backdropEl = $('.pb-backdrop'), itemsEl = $('.pb-items'), spotsEl = $('.pb-spots'),
-    birdsEl = $('.pb-birds'), giftsEl = $('.pb-gifts'), yardEl = $('.pb-yard'), skyEl = $('.pb-sky'), boxEl = $('.pb-box'), porchFrontEl = $('.pb-porchfront');
+    birdsEl = $('.pb-birds'), giftsEl = $('.pb-gifts'), yardEl = $('.pb-yard'), skyEl = $('.pb-sky'), boxEl = $('.pb-box');
   const birdEls = new Map();   // visitorId -> {el, art, pose, spec}
   const giftEls = new Map();   // giftId -> el
   const firstVisit = new Set();
@@ -249,9 +249,7 @@ export function mount(el, ctx) {
     root.dataset.time = tod;
     $('.pb-when').textContent = '· ' + TOD_WORD[tod];
     const list = placedList(s);
-    // scenery behind, then the sky flybys and yard birds, then the porch frame in front of them
-    backdropEl.innerHTML = backdropSVG(home, { timeOfDay: tod, porch: false, foreground: false });
-    porchFrontEl.innerHTML = porchSVG({ regionId: home, timeOfDay: tod, items: list });
+    backdropEl.innerHTML = backdropSVG(home, { timeOfDay: tod, items: list });
     placements = {};
     const lanterns = [];
     const shifts = floorShifts(s);
