@@ -379,7 +379,7 @@ test('save upgrade v6 -> v7: a stream on air keeps running, earns the snack fund
 });
 
 // v7: no feeder-cam rig yet (no vessels, decor, locations or critters); a stream on air must keep running at the backyard.
-test('save upgrade v7 -> v8: the channel gets a starter kit and rigs, a stream on air keeps running, junk is repaired', () => {
+test('save upgrade v7 -> v9: the channel gets a starter kit and rigs, a stream on air keeps running, junk is repaired', () => {
   const s0 = E.createInitialState(T0, 23);
   E.actions.chooseHome(s0, { regionId: 'eastern_backyard' }, T0);
   let t = T0; while (!s0.stats.visits) { t += 1000; E.advance(s0, t); }
@@ -413,15 +413,17 @@ test('save upgrade v7 -> v8: the channel gets a starter kit and rigs, a stream o
     for (const v of r.vessels) if (v) need[v] = (need[v] || 0) + 1;
     for (const [v, n] of Object.entries(need)) assert.ok((ch.kit.vessels[v] || 0) >= n, `${v} x${n} in the kit`);
   }
-  assert.deepEqual(ch.layout, layout, 'the stage layout is kept (every nook has its default vessel)');
-  // the stream on air carries on with the default vessels in the backyard, no critter scheduled mid-stream
+  // v9 simplified the Mossy Log (two small vessels on the branch and a four-nook canoe instead of three and three):
+  // the food follows its vessel, the canoe's new fourth nook is heaped like its neighbour, the third back pot is gone
+  assert.deepEqual(ch.layout, [layout[0], layout[1], layout[3], layout[4], layout[5], layout[5]], 'the stage layout is carried over vessel by vessel');
+  // the stream on air carries on in the backyard, its food on the same vessels, no critter scheduled mid-stream
   const L = s.channel.live;
   assert.equal(L.loc, 'backyard');
-  assert.deepEqual(L.vessels, STAGE_BY_ID.log_table.slots.map(sl => sl.v));
+  assert.deepEqual(L.vessels, ['clay_pot', 'clay_pot', 'bark_canoe'], 'the two back pots and the canoe it went live with');
   assert.equal(L.critAt, null);
   assert.equal(L.crit, null);
   assert.equal(L.critters, 0);
-  assert.deepEqual(L.spots.map(x => x && x.left), live.spots.map(x => x && x.left), 'the food out is untouched');
+  assert.deepEqual(L.spots.map(x => x && x.left), [live.spots[0], live.spots[1], live.spots[3], live.spots[4], live.spots[5], null].map(x => x && x.left), 'the food out is untouched');
   E.advance(s, s.lastTick + 2 * DAY);
   assert.equal(s.channel.live, null);
   assert.equal(s.channel.recap.loc, 'backyard');
@@ -450,4 +452,74 @@ test('save upgrade v7 -> v8: the channel gets a starter kit and rigs, a stream o
     r.roofs.forEach(b => assert.ok(b === null || BIRD_BY_ID[b]));
   }
   assert.equal(E.streamForecast(fixed).reason ?? null, E.streamForecast(fixed).reason ?? null);
+});
+
+test('save upgrade v8 -> v9: big setups with fewer slots keep every vessel, the food and a stream on air (nothing lost)', () => {
+  const s0 = E.createInitialState(T0, 29);
+  E.actions.chooseHome(s0, { regionId: 'eastern_backyard' }, T0);
+  let t = T0; while (!s0.stats.visits) { t += 1000; E.advance(s0, t); }
+  E.actions.startChannel(s0, { name: 'Eight Rail' }, t);
+  s0.coins = 50000; s0.trinkets = 500; s0.feathers = 50; s0.channel.subscribers = 6000;
+  for (const id of ['log_table', 'stump_spread', 'garden_buffet', 'grand_banquet']) assert.equal(E.actions.unlockStage(s0, { stageId: id }, t).ok, true);
+  for (const v of ['frog_bowl', 'gourd_lantern', 'roof_hopper', 'coconut_cup', 'walnut_row']) E.actions.buyVessel(s0, { vesselId: v }, t);
+  for (const d of ['wildflowers', 'mushrooms', 'acorns', 'pebble_stack']) assert.equal(E.actions.buyDecor(s0, { decorId: d }, t).ok, true);
+  s0.pantry = { sunflower: 300, nyjer: 300 }; s0.treats = { grub_log: 2 };
+  assert.equal(E.actions.goLive(s0, { autoBuy: true }, t).ok, true);
+  const old = JSON.parse(JSON.stringify(s0));
+  old.version = 8;
+  const c = old.channel;
+  const kitBefore = JSON.parse(JSON.stringify(c.kit));
+  // the v8 Forest Banquet: owl, canoe (4), totem | frog, turtle (4), fox (4), gourd = 16 nooks; decor on 1 front + 4 back spots
+  const v8Vessels = ['owl_basket', 'bark_canoe', 'roof_hopper', 'frog_bowl', 'turtle_basin', 'fox_trough', 'gourd_lantern'];
+  c.rigs.grand_banquet = { vessels: v8Vessels, roofs: [null, null, 'mourning_dove', null, null, null, null], decor: ['wildflowers', 'mushrooms', 'acorns', 'pebble_stack', 'moss_tuft'] };
+  c.rigs.garden_buffet = { vessels: ['coconut_cup', 'roof_hopper', 'seashell_dish', 'coconut_cup', 'walnut_row', 'hedgehog_log'], roofs: [null, null, null, null, null, null], decor: [null, null, null, 'acorns', null, null] };
+  const sun = n => ({ seedId: 'sunflower', scoops: n }), nyj = { seedId: 'nyjer', scoops: 2 }, mix = { seedId: 'mixed_seed', scoops: 3 };
+  c.stage = 'grand_banquet';
+  c.layout = [sun(1), mix, mix, mix, mix, sun(2), { treatId: 'grub_log' }, sun(3), sun(3), mix, mix, nyj, nyj, mix, mix, nyj];
+  // a stream on air on the v8 banquet: grub log on the frog 75% left, nyjer on the gourd with 20 units left, birds on the frog, the gourd and the turtle
+  const L0 = c.live;
+  L0.stage = 'grand_banquet';
+  L0.vessels = v8Vessels.slice(); L0.roofs = [null, null, null, null, null, null, null]; L0.decor = ['wildflowers', null, null, null, 'moss_tuft'];
+  L0.spots = c.layout.map(cell => ({ cell, units: cell.treatId ? 40 : 22 * cell.scoops, left: cell.treatId ? 30 : 20 }));
+  L0.birds = [6, 15, 7].map((spot, k) => ({ id: k + 1, speciesId: 'blue_jay', spot, at: t, landedAt: t, until: t + 5 * MIN, hopAt: null, poseSeed: 1 }));
+  L0.seq = 3;
+  const pantryBefore = { ...old.pantry }, treatsBefore = { ...old.treats };
+  const s = E.migrate(old);
+  const ch = s.channel;
+  assert.equal(s.version, E.VERSION);
+  assert.deepEqual(ch.kit, kitBefore, 'every vessel card and decor piece is still owned');
+  const st = STAGE_BY_ID.grand_banquet;
+  assert.equal(ch.rigs.grand_banquet.vessels.length, st.slots.length);
+  assert.deepEqual(ch.rigs.grand_banquet.vessels, ['owl_basket', 'bark_canoe', 'roof_hopper', 'turtle_basin', 'fox_trough'], 'each vessel kept its layer and size where a slot is left');
+  assert.equal(ch.rigs.grand_banquet.roofs[2], 'mourning_dove', 'the carved roof bird moves with its hopper');
+  assert.deepEqual(ch.rigs.grand_banquet.decor, ['wildflowers', null, 'mushrooms', 'acorns'], 'decor keeps its layer');
+  assert.equal(ch.rigs.garden_buffet.vessels.length, STAGE_BY_ID.garden_buffet.slots.length);
+  for (const id of Object.keys(ch.rigs)) { const r = ch.rigs[id], need = {}; for (const v of r.vessels) if (v) need[v] = (need[v] || 0) + 1; for (const [v, n] of Object.entries(need)) assert.ok(ch.kit.vessels[v] >= n, `${id}: ${v} x${n} is owned`); }
+  // the plan: food follows its vessel; the frog's treat and the gourd's nyjer have no nook any more
+  assert.equal(ch.layout.length, st.n);
+  assert.deepEqual(ch.layout.slice(0, 6), [sun(1), mix, mix, mix, mix, sun(2)]);
+  assert.deepEqual(ch.layout.slice(6), [sun(3), sun(3), mix, mix, nyj, nyj, mix, mix]);
+  // the stream on air: its food is where its vessels went; what found no nook went back to the pantry and the treat shelf
+  const L = ch.live;
+  assert.ok(L, 'the stream is still on air');
+  assert.equal(L.spots.length, st.n);
+  assert.deepEqual(L.vessels, ['owl_basket', 'bark_canoe', 'roof_hopper', 'turtle_basin', 'fox_trough']);
+  assert.deepEqual(L.decor, ['wildflowers', null, 'moss_tuft', null]);
+  assert.equal(L.spots[6].cell.seedId, 'sunflower');
+  assert.equal(s.pantry.nyjer, (pantryBefore.nyjer || 0) + 20, 'the nyjer left on the gourd went back to the pantry');
+  assert.equal(s.treats.grub_log, (treatsBefore.grub_log || 0) + 1, 'the grub log (75% left) went back on the shelf');
+  assert.deepEqual(L.birds.map(b => b.spot), [6], 'the birds on vessels that are gone flew off; the one on the turtle stayed');
+  E.advance(s, s.lastTick + 2 * DAY);
+  assert.equal(s.channel.live, null, 'the migrated stream runs to its end');
+  assert.ok(s.channel.recap && s.channel.recap.vessels.length === st.slots.length);
+  assert.deepEqual(JSON.parse(JSON.stringify(E.migrate(JSON.parse(JSON.stringify(s))))), JSON.parse(JSON.stringify(s)), 'migrating twice changes nothing');
+  // and a v8 save that is not live, on the Woodland Buffet, keeps its plan
+  const old2 = JSON.parse(JSON.stringify(old));
+  old2.channel.live = null; old2.channel.stage = 'garden_buffet';
+  old2.channel.layout = [sun(1), sun(1), nyj, nyj, mix, mix, mix, mix, sun(2), sun(2), sun(2), sun(2)];
+  const s2 = E.migrate(old2);
+  assert.equal(s2.channel.layout.length, STAGE_BY_ID.garden_buffet.n);
+  assert.ok(s2.channel.layout.filter(Boolean).length >= 10, 'a setup with fewer slots still comes out well filled');
+  assert.deepEqual(s2.channel.kit, kitBefore);
+  assert.equal(E.streamForecast(s2).reason, null);
 });

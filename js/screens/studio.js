@@ -2,9 +2,9 @@
 import * as E from '../engine.js';
 import { ITEM_BY_ID, ITEMS, STAGE_BY_ID, TREAT_BY_ID, STREAM_TREATS, STREAM_STYLES, STYLE_WORD, STREAM_LAYERS, VESSEL_BY_ID, LOCATION_BY_ID } from '../data/items.js';
 import { BIRD_BY_ID, REGIONS } from '../data/birds.js';
-import { itemSVG, treatSVG, camFoodSVG, camFoodInner, vesselSVG, decorSVG, camSpotPoint, camLayerSVG, critterSVG, camSlotBox, camSlotPos, camDecorPos, camBirdW } from '../art/items.js';
+import { itemSVG, treatSVG, camFoodSVG, camFoodInner, vesselSVG, decorSVG, camSpotPoint, camLayerSVG, critterSVG, camSlotBox, camSlotPos, camDecorPos, camBirdW, camBirdLen, camCritterW, camPerchPoints, camMomentSVG } from '../art/items.js';
 import { birdSVG } from '../art/bird.js';
-import { camSetupBackdropSVG } from '../art/scenery.js';
+import { camPlaceSVG, camPlaceFrontSVG, camPlaceLight } from '../art/scenery.js';
 import { ICONS } from '../art/icons.js';
 import { h, esc, fmtNum, fmtDuration, hash01 } from '../ui.js';
 
@@ -79,10 +79,34 @@ const OPEN_LINE = ['we\'re live!! who lands first, place your bets', 'food\'s ou
   'look at that fresh spread, not a seed out of place'];
 const EMPTY_LINE = ['where is everyone, come back birds', 'quiet cam... the calm before the flock', 'staring at seed. i am at peace', 'they always come back, be patient chat'];
 const LOC_LINE = {
-  backyard: ['love a back garden stream', 'i can hear the neighbour\'s wind chime', 'the fence in the back is so cute blurred like that'],
-  woodland_edge: ['ooh the woodland edge, wilder birds today', 'that meadow light!!', 'you can hear the trees from here'],
-  deep_forest: ['DEEP FOREST stream, all hail the moss', 'it feels like a secret clearing', 'shy birds only, chat whisper please'],
+  backyard: ['love a back garden stream', 'is that a shed in the back? i want a shed', 'the fence and the flowers blurred like that, so dreamy', 'the hollyhocks!!',
+    'garden cam is comfort cam', 'you can tell the doves feel at home here', 'someone is mowing a lawn far away, very suburban asmr', 'the regulars know exactly where the porch is'],
+  woodland_edge: ['ooh the meadow edge, wilder birds today', 'that golden light!!', 'the tall grass is swaying, i can hear it', 'look at all the poppies in the back',
+    'the hedge is full of berries, no wonder they come', 'meadow cam on a sunny day, perfect', 'is that a bee? there\'s a bee', 'such a bright, happy spot'],
+  deep_forest: ['DEEP FOREST stream, all hail the moss', 'it feels like a secret clearing', 'shy birds only, chat whisper please', 'those light beams through the trees...',
+    'the trunks are so tall they go off the screen', 'smells like rain and moss through the screen somehow', 'woodpecker hours', 'the ferns!! a fern stream'],
 };
+/** Place moments: little things only the cam at that place sees (a butterfly over the garden, a deer stepping out of the
+ *  meadow, a sunbeam sweeping the forest). Purely for the show: deterministic from the stream and the time on air. */
+const MOMENT_MS = 9 * 60000;
+const MOMENTS = {
+  backyard: [{ kind: 'butterfly', ms: 14000, lines: ['a butterfly photobomb!!', 'BUTTERFLY', 'the butterfly is the real guest of honour', 'tiny butterfly fly-by, so cute'] },
+    { kind: 'chime', ms: 6000, lines: ['the wind chime on the porch!! i heard it', 'that wind chime sound, instant calm', 'chime check: perfect'] }],
+  woodland_edge: [{ kind: 'deer', ms: 26000, lines: ['WAIT is that a DEER in the back', 'a deer!! at the edge of the meadow', 'the deer is just strolling past, no big deal', 'deer cam?? deer cam'] },
+    { kind: 'butterfly', ms: 14000, lines: ['a butterfly over the meadow!!', 'butterfly crossing the shot', 'meadow butterflies are the best butterflies'] }],
+  deep_forest: [{ kind: 'beam', ms: 18000, lines: ['the SUNBEAM. look at the sunbeam', 'the light just hit the buffet, cinema', 'a ray of sun right on the food, gorgeous', 'god rays!!'] },
+    { kind: 'owl', ms: 6000, lines: ['did anyone else hear an owl??', 'hoo hoo! an owl somewhere off camera', 'the owl is awake, spooky and lovely'] }],
+};
+function momentAt(si, now) {
+  const k = Math.floor((now - si.startedAt) / MOMENT_MS);
+  if (k < 1) return null;
+  const seed = `${si.id}:m${k}`;
+  if (hash01(seed) > 0.7) return null;
+  const pool = MOMENTS[si.location] || MOMENTS.backyard;
+  const m = pool[Math.floor(hash01(seed + 'k') * pool.length) % pool.length];
+  const at = si.startedAt + k * MOMENT_MS + Math.floor(hash01(seed + 't') * (MOMENT_MS - m.ms - 30000));
+  return now >= at && now < at + m.ms ? { ...m, at, key: seed } : null;
+}
 const CRITTER_WORD = { grey_squirrel: 'squirrel', red_squirrel: 'red squirrel', chipmunk: 'chipmunk' };
 let sel = { kind: 'seed', id: 'mixed_seed' };   // what a tap on a nook puts there
 let mode = 'food';           // the setup panel: 'food' | 'vessel' | 'decor'
@@ -154,9 +178,11 @@ function channelHeadHTML(state, info) {
  * The layers are stacked divs so birds on the back shelf sit behind the front vessels.
  */
 function camSceneHTML(state, o, now) {
-  const bg = camSetupBackdropSVG(o.location, { regionId: state.homeRegion, timeOfDay: E.timeOfDay(now), stageId: o.stage.id });
+  const tod = E.timeOfDay(now);
+  const bg = camPlaceSVG(o.location, { regionId: state.homeRegion, timeOfDay: tod });
+  const light = camPlaceLight(o.location, tod);
   const roofs = o.vessels.map((v, k) => (VESSEL_BY_ID[v]?.roof ? roofArt(o.roofs[k]) : null));
-  const base = { stage: o.stage, vessels: o.vessels, foods: o.foods, roofs, decor: o.decor, sign: o.sign, select: o.mode === 'setup' && !o.decorMode ? o.select : -1, ghosts: o.mode === 'setup' };
+  const base = { stage: o.stage, vessels: o.vessels, foods: o.foods, roofs, decor: o.decor, sign: o.sign, place: o.location, select: o.mode === 'setup' && !o.decorMode ? o.select : -1, ghosts: o.mode === 'setup' };
   let hot = '';
   if (o.mode === 'setup' && !o.decorMode) hot = o.stage.slots.map((sl, k) => {
     const b = camSlotBox(o.stage, k);
@@ -168,10 +194,12 @@ function camSceneHTML(state, o, now) {
     return `<button class="cam-dspot ${k === selDecor ? 'on' : ''} ${o.decor[k] ? 'full' : ''}" data-dspot="${k}" style="left:${Math.max(7, Math.min(93, p.x / 4)).toFixed(2)}%;top:${(cy / 3).toFixed(2)}%" aria-label="decor spot ${k + 1}">${o.decor[k] ? '' : '+'}</button>`;
   }).join('');
   return `<div class="cam ${o.mode}" data-loc="${esc(o.location)}" data-stage="${esc(o.stage.id)}"><div class="cam-zoom">
-    <div class="cam-bg">${bg}</div>
-    <div class="cam-lay back">${camLayerSVG({ ...base, layer: 'back' })}<div class="cam-birds" data-layer="back"></div></div>
-    <div class="cam-lay front">${camLayerSVG({ ...base, layer: 'front' })}<div class="cam-birds" data-layer="front"></div></div>
-    ${o.mode === 'live' ? '<div class="cam-crit" aria-hidden="true"></div>' : ''}
+    <div class="cam-bg">${bg}</div>${o.mode === 'live' ? '<div class="cam-moment far" aria-hidden="true"></div>' : ''}
+    <div class="cam-lay back" style="filter:${light.filter}">${camLayerSVG({ ...base, layer: 'back' })}<div class="cam-birds" data-layer="back"></div></div>
+    <div class="cam-lay front" style="filter:${light.filter}">${camLayerSVG({ ...base, layer: 'front' })}<div class="cam-birds" data-layer="front"></div></div>
+    ${o.mode === 'live' ? '<div class="cam-crit" aria-hidden="true"></div><div class="cam-moment near" aria-hidden="true"></div>' : ''}
+    <div class="cam-light" aria-hidden="true" style="background:${light.overlay}"></div>
+    <div class="cam-fg" aria-hidden="true">${camPlaceFrontSVG(o.location, { regionId: state.homeRegion, timeOfDay: tod })}</div>
     ${hot ? `<div class="cam-hot">${hot}</div>` : ''}
   </div>${o.mode === 'live' ? '<div class="cam-cut" aria-hidden="true"></div>' : ''}</div>`;
 }
@@ -243,7 +271,7 @@ function clipFrameHTML(state, r, clip) {
   const els = [];
   if (clip.kind === 'critter') {
     const pt = camSpotPoint(st, vessels, spot);
-    els.push({ layer: pt.layer, html: `<span class="cam-crit on still" style="left:${(pt.x / 4).toFixed(2)}%;top:${((pt.y + 3) / 3).toFixed(2)}%;width:${(camBirdW('l', pt.s) * 1.3 / 4).toFixed(2)}%;opacity:1">${critterSVG(clip.critter, { size: 120, pose: 'nibble', flip: pt.x > 200 })}</span>` });
+    els.push({ layer: pt.layer, html: `<span class="cam-crit on still" style="left:${(pt.x / 4).toFixed(2)}%;top:${((pt.y + 3) / 3).toFixed(2)}%;width:${(camCritterW(clip.critter, pt.s) / 4).toFixed(2)}%;opacity:1">${critterSVG(clip.critter, { size: 120, pose: 'nibble', flip: pt.x > 200 })}</span>` });
     if (BIRD_BY_ID[clip.speciesId]) els.push({ ...birdEl(clip.speciesId, 1, 'fly'), html: birdEl(clip.speciesId, 1, 'fly').html.replace('class="cam-bird', 'class="cam-bird flee') });
   } else if (BIRD_BY_ID[clip.speciesId]) {
     els.push(birdEl(clip.speciesId, 0, clip.kind === 'squabble' ? 'fluff' : 'sing', false));
@@ -351,7 +379,7 @@ function vesselPanelHTML(state, info) {
   let roof = '';
   if (sl.vessel && sl.vessel.roof) {
     const birds = info.roofBirds;
-    roof = `<div class="st-roofs"><div class="label">Carve the totem bird <small class="note">(from my journal: that bird drops in a little more often)</small></div>
+    roof = `<div class="st-roofs"><div class="label">Carve the bird on the roof <small class="note">(from my journal: that bird drops in a little more often)</small></div>
       <div class="st-roofrow">${['', ...birds].map(id => `<button class="st-roof ${(sl.roof || '') === id ? 'on' : ''}" data-act="roof" data-id="${id}" title="${id ? esc(birdName(id)) : 'plain carving'}">${id ? birdSVG(id, { size: 40, pose: 'perch', props: false }) : '<span class="st-plain">plain</span>'}</button>`).join('')}</div></div>`;
   }
   return `${slotHeadHTML(info, sl)}${roof}
@@ -492,12 +520,13 @@ function forecastHTML(state, f) {
   if (!f.guests.length) return `<div class="st-fc dead"><p class="st-fwarn dead">! None of my birds eat this. Try mixed seed or sunflower.</p></div>`;
   const shown = f.guests.slice(0, 6);
   // birds I have never met stay a mystery: a silhouette and a question mark, so who turns up is still a surprise
+  const shortName = id => { const w = birdName(id).split(' '); return w.length > 2 ? w.slice(-2).join(' ') : w.join(' '); };
   const guests = shown.map(g => known(g.speciesId)
-    ? `<span class="st-fg ${g.rarity >= 3 ? 'rare' : ''}" title="${esc(birdName(g.speciesId))} (${esc(STYLE_WORD[E.streamStyle(g.speciesId)])})"><span class="st-fgb">${birdSVG(g.speciesId, { size: 40 })}</span><small>${often(g)}</small></span>`
-    : `<span class="st-fg mystery" title="someone new"><span class="st-fgb unknown">${birdSVG(g.speciesId, { size: 40 })}<i class="st-q">?</i></span><small>someone new</small></span>`).join('');
+    ? `<span class="st-fg ${g.rarity >= 3 ? 'rare' : ''}" title="${esc(birdName(g.speciesId))} (${esc(STYLE_WORD[E.streamStyle(g.speciesId)])})"><span class="st-fgb">${birdSVG(g.speciesId, { size: 40 })}</span><span class="st-fgt"><b>${esc(shortName(g.speciesId))}</b><small>${often(g)}</small></span></span>`
+    : `<span class="st-fg mystery" title="someone new"><span class="st-fgb unknown">${birdSVG(g.speciesId, { size: 40 })}<i class="st-q">?</i></span><span class="st-fgt"><b>someone new</b><small>${often(g)}</small></span></span>`).join('');
   const warns = f.warnings.slice(0, 2).map(w => `<p class="st-fwarn ${w.kind}">${w.kind === 'loss' ? icon('coin') : '!'} ${esc(warnShort(w))}</p>`).join('');
   const sty = f.styles || {};
-  const styleBar = `<div class="st-stylebar" aria-label="who the setup suits">${STREAM_STYLES.map(k => `<i class="s-${k}" style="flex:${Math.max(0.04, sty[k] || 0).toFixed(3)}"><span>${Math.round((sty[k] || 0) * 100)}% ${esc(STYLE_WORD[k])}s</span></i>`).join('')}</div>`;
+  const styleBar = `<div class="st-stylebar" aria-label="who the setup suits">${STREAM_STYLES.map(k => `<i class="s-${k}" style="flex:${Math.max(0.04, sty[k] || 0).toFixed(3)}" title="${Math.round((sty[k] || 0) * 100)}% ${esc(STYLE_WORD[k])}s"><span>${(sty[k] || 0) >= 0.16 ? `${Math.round((sty[k] || 0) * 100)}% ${k === 'perch' ? 'perchers' : k === 'cling' ? 'clingers' : 'ground'}` : ''}</span></i>`).join('')}</div>`;
   return `<div class="st-fc ${f.warnings.some(w => w.kind === 'dead') ? 'dead' : ''}">
     <div class="st-fchead"><span class="label">Who might come</span><span class="note">${f.mood ? `${esc(f.mood)} chat` : ''}</span></div>
     <div class="st-fguests">${guests}${f.guests.length > 6 ? `<span class="st-hmore">+${f.guests.length - 6}</span>` : ''}</div>
@@ -585,7 +614,8 @@ function pantryHTML(state) {
   return `<section class="st-pantry paper kraft tilt-l">
     <i class="tape"></i>
     <div class="row"><h3 class="st-mtitle grow">Pantry <small>${esc(p.name)}</small></h3><button class="btn small secondary" data-go="shop" data-cat="seed">Buy seed</button></div>
-    <div class="st-pbar"><i style="width:${pct.toFixed(1)}%"></i><span>${fmtNum(p.used)} / ${fmtNum(p.capacity)} scoops</span></div>
+    <div class="st-pbar ${p.over ? 'over' : ''}"><i style="width:${pct.toFixed(1)}%"></i><span>${p.over ? `full · ${fmtNum(p.capacity)} scoops + ${fmtNum(p.over)} squeezed in` : `${fmtNum(p.used)} / ${fmtNum(p.capacity)} scoops`}</span></div>
+    ${p.over ? `<p class="note st-pover">Stream leftovers always come home, so ${fmtNum(p.over)} scoops are stacked on top of a full pantry. Nothing is lost: use them up first, or get more room, before buying more seed.</p>` : ''}
     <div class="st-jars">${jars}</div>
     <div class="st-jars treats">${treats}</div>
     ${p.next ? `<div class="st-pnext"><span class="grow"><b>${esc(p.next.name)}</b>: room for ${fmtNum(p.next.capacity)} scoops${p.next.level === 2 ? ' and bulk crates' : ''}</span><button class="btn small ${p.next.affordable ? 'sun' : 'secondary'}" data-act="pantryup" ${p.next.affordable ? '' : 'disabled'}>${rewardHTML(p.next.price)}</button></div>` : '<p class="note">The seed barn: room for everything.</p>'}
@@ -614,31 +644,51 @@ function growHTML(state, info) {
 }
 
 // ----- the live cam -----
-function birdBox(stage, vessels, b, i = 0) {
-  const p = camSpotPoint(stage, vessels, b.spot);
+const STAND = 9;   // how far above a nook's base (vessel units) a guest's feet are: on the rim and the heap, not in it
+function birdBox(stage, vessels, b, i = 0, perch = null) {
+  const p = perch || camSpotPoint(stage, vessels, b.spot);
   // birds sharing a nook stand side by side, the later ones a step further back on the rim (higher, a touch smaller)
   const side = i === 0 ? 0 : (i % 2 ? 1 : -1) * Math.ceil(i / 2);
-  const shrink = 1 - 0.08 * Math.min(2, i);
-  const sz = camBirdW(BIRD_BY_ID[b.speciesId]?.size, p.s) * shrink / 4;   // % of the scene width
-  const flip = side ? side > 0 : hash01(String(b.id ?? b.at) + 'f') > 0.5;
-  return { left: (p.x + side * p.w * 0.7) / 4, top: (p.y + 2 * p.s - 5 * p.s * Math.min(2, i)) / 3, w: sz, layer: p.layer, flip, i };
+  const shrink = (1 - 0.08 * Math.min(2, i)) * (p.layer === 'back' ? 0.92 : 1);   // the back shelf is further from the lens
+  const sz = camBirdW(b.speciesId, p.s) * shrink / 4;   // % of the scene width, by the species' real size
+  const flip = perch ? p.x > 200 : side ? side > 0 : hash01(String(b.id ?? b.at) + 'f') > 0.5;
+  // feet on the heap's front shoulder, just above the vessel rim: perched on the food, never sunk into it
+  const lift = perch ? 0 : STAND * p.s;
+  return { left: (p.x + side * p.w * 0.7) / 4, top: (p.y - lift - 5 * p.s * Math.min(2, i)) / 3, w: sz, len: camBirdLen(b.speciesId, p.s * shrink), layer: p.layer, flip, i };
 }
-/** Who is drawn on the cam: at most a vessel's nooks + 1 birds on a long vessel and 2 on a small one (the rest are
- *  counted but wait just out of shot), so a crowd reads as a few individuals rather than a heap of stickers. */
+/** How many birds the cam draws at once on a setup (the rest are counted but wait just out of shot): a calm picture. */
+const CAST_CAP = { tray: 3, log_table: 5, stump_spread: 6, garden_buffet: 7, grand_banquet: 8 };
+/** Who is drawn on the cam: on a long vessel about one bird for every other nook in the wide shot (one a nook up
+ *  close), one on a small vessel, and never more than the setup's cap. Birds never stand on top of each other: one
+ *  that would overlap a bird already drawn (by more than a little) waits on a perch of the stand instead (a rail
+ *  end, the log between vessels), or just out of shot. So a crowd reads as individuals with room around them
+ *  rather than a heap of stickers. The earliest arrivals keep their place. */
 function camCast(si, wide = false) {
-  const st = si.stage, perSlot = new Map(), perSpot = new Map(), out = new Map();
+  const st = si.stage, perSlot = new Map(), perSpot = new Map(), out = new Map(), placed = [], waiting = [];
+  const cap = (CAST_CAP[st.id] || 5) + (wide ? 0 : 1);
   const birds = si.birds.slice().sort((a, b) => (a.landedAt ?? a.at) - (b.landedAt ?? b.at) || String(a.id).localeCompare(String(b.id)));
+  const clear = (box) => placed.every(q => q.layer !== box.layer || Math.abs(q.left - box.left) * 4 >= (q.len + box.len) / 2 * 0.78);
   for (const b of birds) {
+    if (out.size >= cap) break;
     const k = st.spotSlot[b.spot];
     if (k === undefined) continue;
     const sl = st.slots[k], c = perSlot.get(k) || 0;
-    // the wide shot of a big spread pulls back: fewer birds per vessel so they never pile up into a heap
-    const cap = wide ? (sl.size === 'big' ? Math.max(2, sl.nooks - 1) : 1) : sl.size === 'big' ? sl.nooks + 1 : 2;
-    if (c >= cap) continue;
+    const slotCap = sl.size === 'big' ? (wide ? Math.ceil(sl.nooks * 0.6) : sl.nooks) : 1;
     const i = perSpot.get(b.spot) || 0;
-    if (i >= (wide ? 1 : 3)) continue;
-    perSlot.set(k, c + 1); perSpot.set(b.spot, i + 1);
-    out.set(String(b.id ?? `${b.speciesId}@${b.at}`), { b, i });
+    const box = birdBox(st, si.vessels, b, 0);
+    if (c >= slotCap || i >= 1 || !clear(box)) { waiting.push(b); continue; }
+    perSlot.set(k, c + 1); perSpot.set(b.spot, i + 1); placed.push(box);
+    out.set(String(b.id ?? `${b.speciesId}@${b.at}`), { b, i: 0 });
+  }
+  // the overflow waits its turn on the stand, in the open
+  const perches = camPerchPoints(st).map((p, n) => ({ ...p, n }));
+  for (const b of waiting) {
+    if (out.size >= cap || !perches.length) break;
+    const at = perches.findIndex(p => clear(birdBox(st, si.vessels, b, 0, p)));
+    if (at < 0) continue;
+    const p = perches.splice(at, 1)[0];
+    placed.push(birdBox(st, si.vessels, b, 0, p));
+    out.set(String(b.id ?? `${b.speciesId}@${b.at}`), { b, i: 0, perch: p });
   }
   return out;
 }
@@ -795,7 +845,7 @@ let camBirds = new Map();   // bird id -> {el, layer, spot, pose}
 function camBirdsTick(body, si, now) {
   const scene = body.querySelector('.st-live .cam');
   if (!scene) return;
-  const want = camCast(si, !!(dir.shots[dir.cur]?.wide && si.stage.n > 9));
+  const want = camCast(si, !dir.shots[dir.cur] || !!dir.shots[dir.cur].wide);
   const tus = dir.tussle && dir.tussle.until > now ? dir.tussle : null;
   for (const [id, o] of camBirds) {
     if (!want.has(id) || !o.el.isConnected) {
@@ -803,8 +853,8 @@ function camBirdsTick(body, si, now) {
       if (o.el.isConnected) { o.el.classList.add('leave'); setTimeout(() => o.el.remove(), 700); }
     }
   }
-  for (const [id, { b, i }] of want) {
-    const box = birdBox(si.stage, si.vessels, b, i);
+  for (const [id, { b, i, perch }] of want) {
+    const box = birdBox(si.stage, si.vessels, b, i, perch);
     let o = camBirds.get(id);
     if (o && o.layer !== box.layer) { o.el.remove(); camBirds.delete(id); o = null; }
     if (!o) {
@@ -817,12 +867,13 @@ function camBirdsTick(body, si, now) {
       o = { el, layer: box.layer, spot: '', pose: '', flip: null };
       camBirds.set(id, o);
     }
-    const pk = `${b.spot}:${i}`;
+    const pk = perch ? `p${perch.n}` : `${b.spot}:${i}`;
+    const pose = perch && b.pose === 'peck' ? 'perch' : b.pose;   // nothing to peck at on a rail
     if (o.spot !== pk) {
       o.spot = pk;
       Object.assign(o.el.style, { left: `${box.left.toFixed(2)}%`, top: `${box.top.toFixed(2)}%`, width: `${box.w.toFixed(2)}%`, zIndex: String(Math.round(box.top * 10) - i * 40) });
     }
-    if (o.pose !== b.pose || o.flip !== box.flip) { o.pose = b.pose; o.flip = box.flip; o.el.classList.toggle('flip', box.flip); o.el.innerHTML = birdSVG(b.speciesId, { pose: b.pose, size: 96, flip: box.flip, props: false }); }
+    if (o.pose !== pose || o.flip !== box.flip) { o.pose = pose; o.flip = box.flip; o.el.classList.toggle('flip', box.flip); o.el.innerHTML = birdSVG(b.speciesId, { pose, size: 96, flip: box.flip, props: false }); }
     o.el.classList.toggle('tussle', !!(tus && (b.speciesId === tus.sp || b.speciesId === tus.other)));
   }
   // the critter crashing the buffet
@@ -837,7 +888,7 @@ function camBirdsTick(body, si, now) {
       const flip = p.x > 200;
       if (ce.dataset.k !== key) {
         ce.dataset.k = key; ce.dataset.pose = ''; ce.classList.remove('leave'); ce.classList.add('on');
-        Object.assign(ce.style, { left: `${(p.x / 4).toFixed(2)}%`, top: `${((p.y + 3) / 3).toFixed(2)}%`, width: `${(camBirdW('l', p.s) * 1.3 / 4).toFixed(2)}%`, '--fx': flip ? '-1' : '1' });
+        Object.assign(ce.style, { left: `${(p.x / 4).toFixed(2)}%`, top: `${((p.y + 3) / 3).toFixed(2)}%`, width: `${(camCritterW(c.kind, p.s) / 4).toFixed(2)}%`, '--fx': flip ? '-1' : '1' });
         ce.classList.toggle('back', p.layer === 'back');
       }
       if (ce.dataset.pose !== pose) { ce.dataset.pose = pose; ce.innerHTML = critterSVG(c.kind, { size: 120, pose, flip }); }
@@ -857,7 +908,7 @@ function camShots(stage, vessels) {
   // a close shot keeps the whole height of the setup in frame: the heads of the birds on the back shelf at the top,
   // the food line of the front vessels at the bottom; only the sides are cropped, so 2-3 vessels fill the frame
   const F = camSlotPos(stage, fronts[0]), B = backs.length ? camSlotPos(stage, backs[0]) : null;
-  const top = B ? Math.min(B.y - 92 * B.s, F.y - 110 * F.s) : F.y - 110 * F.s, bottom = Math.min(300, F.y + 22 * F.s);
+  const top = B ? Math.min(B.y - 128 * B.s, F.y - 120 * F.s) : F.y - 120 * F.s, bottom = Math.min(300, F.y + 22 * F.s);
   const z = Math.max(1.15, Math.min(closeZoom(stage.n), CAM_FH / (bottom - top))), w = 400 / z, hh = CAM_FH / z;
   const y0 = Math.max(0, Math.min(300 - hh, bottom - hh));
   const seen = [];
@@ -958,6 +1009,7 @@ function tickLive(body, state, now) {
   }
   camDirect(body, si, now);
   camBirdsTick(body, si, now);
+  camMomentTick(body, si, now);
   // chat reacts to what is on screen
   const log = body.querySelector('.st-chatlog');
   if (log && chat.id !== si.id) { log.innerHTML = ''; seedChat(state, si, log, now); }
@@ -993,6 +1045,7 @@ function tickLive(body, state, now) {
       const on = si.birds[slot % Math.max(1, si.birds.length)];
       let text = '', sp = null;
       if (now >= chat.layoutAt && r < 0.3) { text = layoutLine(si, slot); chat.layoutAt = now + 25000; }
+      if (!text && r >= 0.3 && r < 0.42) text = fresh(LOC_LINE[si.location] || [], slot + 'p');
       if (!text && si.critter && r < 0.7) text = fresh(critterLines({ crit: si.critter.kind, n: 0 }), slot + 'c');
       if (!text && on && r < 0.65) {
         const c = si.spots[on.spot] ? si.spots[on.spot].cell : null;
@@ -1011,6 +1064,20 @@ function tickLive(body, state, now) {
   }
 }
 
+let momentKey = '';
+function camMomentTick(body, si, now) {
+  const m = momentAt(si, now);
+  if (!m || momentKey === m.key) return;
+  momentKey = m.key;
+  if (now - m.at > 4000) return;   // came back in the middle of it: let it pass
+  const far = body.querySelector('.st-live .cam-moment.far'), near = body.querySelector('.st-live .cam-moment.near');
+  const add = (host, cls, html = '') => { if (!host) return; const el = document.createElement('span'); el.className = cls; el.innerHTML = html; host.appendChild(el); setTimeout(() => el.remove(), m.ms + 500); };
+  if (m.kind === 'deer') add(far, 'cam-mo-deer', camMomentSVG('deer'));
+  if (m.kind === 'butterfly') add(near, 'cam-mo-fly', camMomentSVG(si.location === 'woodland_edge' ? 'butterfly_blue' : 'butterfly'));
+  if (m.kind === 'beam') add(near, 'cam-mo-beam');
+  const log = body.querySelector('.st-chatlog');
+  for (let j = 0; j < (m.kind === 'chime' || m.kind === 'owl' ? 1 : 2); j++) chatAdd(log, pick(HANDLES, m.key + j), fresh(m.lines, m.key + 'l' + j), null, j ? '' : 'clip');
+}
 function channelHTML(state, now) {
   const info = E.channelInfo(state, now);
   if (!info.started) return startHTML(state, info);
@@ -1601,7 +1668,7 @@ export function mount(el, ctx) {
     }
     if (act === 'roof') {
       const roofs = curRig().roofs.slice(); roofs[selSlot] = id || null;
-      rig({ roofs }, id ? `Carved ${/^[aeiou]/i.test(birdName(id)) ? 'an' : 'a'} ${birdName(id)} on the totem` : ''); return;
+      rig({ roofs }, id ? `Carved ${/^[aeiou]/i.test(birdName(id)) ? 'an' : 'a'} ${birdName(id)} for the hopper roof` : ''); return;
     }
     if (act === 'dspot') { selDecor = Number(b.dataset.dspot); refreshSetup(); return; }
     if (act === 'decor') {
@@ -1766,7 +1833,19 @@ export function mount(el, ctx) {
   });
   render(true);
   const unsub = ctx.store.subscribe(() => render(false));
-  return () => { unsub(); };
+  // a fan milestone: on air it is a stamp on the cam and a cheer in the chat (never a note over the live panel);
+  // off air a short note. (notify.js leaves milestones to this screen while it is open.)
+  const unEvent = ctx.store.onEvent(ev => {
+    if (ev.type !== 'milestone' || !body.isConnected) return;
+    const r = ev.reward || {}, pay = [r.coins ? `${fmtNum(r.coins)} coins` : '', r.trinkets ? `${fmtNum(r.trinkets)} trinkets` : '', r.feathers ? `${r.feathers} feather${r.feathers > 1 ? 's' : ''}` : ''].filter(Boolean).join(', ');
+    const fl = body.querySelector('.st-live [data-t="clipflash"]');
+    if (fl) {
+      fl.textContent = `${subsLabel(ev.subscribers)} fans!`;
+      fl.classList.remove('go'); void fl.offsetWidth; fl.classList.add('go');
+      chatAdd(body.querySelector('.st-chatlog'), pick(HANDLES, 'ms' + ev.subscribers), `${fmtNum(ev.subscribers)} FANS!! congrats on the milestone${pay ? ` (+${pay})` : ''}`, null, 'clip');
+    } else ctx.toast(`The channel reached ${fmtNum(ev.subscribers)} fans!${pay ? ` +${pay}` : ''}`);
+  });
+  return () => { unsub(); unEvent(); };
 }
 
 function burst(btn, coins, label) {

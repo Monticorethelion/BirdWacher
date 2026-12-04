@@ -1186,7 +1186,7 @@ export function camFoodInner(cell, fill = 1, w = 34, seed = 'x') {
   // A heap is the eye candy of a feeder cam: it stands proud of the rim and spills over it, and every food has its own
   // silhouette, colour and grain so the piles are told apart at a glance (1 heap: a low pile, 3 heaps: a tall mound).
   const s = w / 34;
-  const h = w * (0.24 + 0.62 * fl), ww = hw * (0.86 + 0.5 * fl);
+  const h = w * (0.2 + 0.4 * fl), ww = hw * (0.9 + 0.46 * fl);   // low, wide and generous: a heap, never a cone a bird would vanish behind
   const mound = (col, hh = h, wq = ww, peak = 0.7) => `<path d="M${f(-wq)} 0 Q${f(-wq * peak)} ${f(-hh)} 0 ${f(-hh)} Q${f(wq * peak)} ${f(-hh)} ${f(wq)} 0 Z" fill="${col}" ${ink(1.1)}/>`;
   // points spread over the visible face of a mound, biggest near the top so the grain reads
   const inMound = (n, fn, hh = h, wq = ww) => { let o = ''; for (let i = 0; i < n; i++) { const u = r() * 2 - 1, v = r(); o += fn(u * wq * 0.86 * (1 - v * 0.5), -v * hh * (1 - Math.abs(u) * 0.5) * 0.92 - 1.2 * s, v); } return o; };
@@ -1210,18 +1210,25 @@ export function camFoodInner(cell, fill = 1, w = 34, seed = 'x') {
     return o + spillAt(8, (x, y) => (r() < 0.6 ? seedTear(x, y, 5.4 * s, '#1d1917', '#f1ece0', r() * 180) : `<path d="M${f(x)} ${f(y)} l${f(2.4 * s)} ${f(-1 * s)} l${f(0.4 * s)} ${f(1.4 * s)} Z" fill="#cfc7b6"/>`));
   }
   if (id === 'nyjer') {
-    // fine black seed poured into a steep little cone, like sand, with olive glints and a glossy sheen
-    const hh = h * 1.08, wq = ww * 0.92;
-    let o = `<path d="M${f(-wq)} 0 Q${f(-wq * 0.35)} ${f(-hh * 0.55)} 0 ${f(-hh)} Q${f(wq * 0.35)} ${f(-hh * 0.55)} ${f(wq)} 0 Z" fill="#221e1a" ${ink(1.1)}/>`;
+    // fine black seed poured into a soft dune, like sand, with olive glints and a glossy sheen
+    const hh = h * 0.95, wq = ww * 0.96;
+    let o = `<path d="M${f(-wq)} 0 Q${f(-wq * 0.55)} ${f(-hh * 0.9)} 0 ${f(-hh)} Q${f(wq * 0.55)} ${f(-hh * 0.9)} ${f(wq)} 0 Z" fill="#221e1a" ${ink(1.1)}/>`;
     o += `<path d="M${f(-wq * 0.14)} ${f(-hh * 0.86)} Q${f(-wq * 0.34)} ${f(-hh * 0.42)} ${f(-wq * 0.62)} ${f(-hh * 0.12)}" stroke="#9a9567" stroke-width="${f(1.4 * s)}" fill="none" opacity=".75" stroke-linecap="round"/>`;
     for (let i = 0; i < Math.round(30 + 40 * fl); i++) { const v = r(), u = (r() * 2 - 1) * (1 - v) * 0.9; o += `<rect x="${f(u * wq)}" y="${f(-v * hh * 0.95 - 0.6 * s)}" width="${f(1.3 * s)}" height="${f(0.55 * s)}" rx="${f(0.25 * s)}" fill="${r() < 0.35 ? '#b4ab72' : '#0f0d0b'}"/>`; }
     return o + spillAt(12, (x, y) => `<rect x="${f(x)}" y="${f(y)}" width="${f(1.3 * s)}" height="${f(0.55 * s)}" fill="#14110f"/>`);
   }
   if (id === 'suet_cake') {
-    const bh = w * (0.22 + 0.42 * fl), bw = hw * 1.5;
-    let o = `<path d="M${f(-bw / 2)} 0 L${f(-bw / 2)} ${f(-bh)} Q0 ${f(-bh - 3 * s)} ${f(bw / 2)} ${f(-bh)} L${f(bw / 2)} 0 Z" fill="#f1e3bf" ${ink(1.1)}/><path d="M${f(-bw / 2 + 1)} ${f(-bh + 1.4 * s)} Q0 ${f(-bh - 1.6 * s)} ${f(bw / 2 - 1)} ${f(-bh + 1.4 * s)}" stroke="#fff8e4" stroke-width="${f(1.8 * s)}" fill="none"/>`;
-    for (let i = 0; i < Math.round(7 + 10 * fl); i++) { const c = ['#b9873f', '#8a5a2b', '#a23f2c', '#e0a526'][Math.floor(r() * 4)]; o += `<ellipse cx="${f((r() - 0.5) * bw * 0.84)}" cy="${f(-bh * (0.12 + r() * 0.76))}" rx="${f(s * (1.1 + r() * 0.8))}" ry="${f(s * (0.8 + r() * 0.5))}" fill="${c}"/>`; }
-    return o + `<path d="M${f(-bw / 2)} ${f(-bh * 0.5)} l${f(2 * s)} ${f(1.5 * s)} M${f(bw / 2)} ${f(-bh * 0.35)} l${f(-2 * s)} ${f(2 * s)}" stroke="#d9c79c" stroke-width="${f(0.8 * s)}"/>`;
+    // crumbly suet nuggets heaped in the nook: pale rounded lumps studded with seed and berry bits
+    const n = fl > 0.66 ? 6 : fl > 0.33 ? 4 : 2, lumps = [[-0.42, 0, 1], [0.4, 0, 0.95], [0, 0, 1.05], [-0.2, -0.55, 0.9], [0.24, -0.5, 0.88], [0.02, -1, 0.8]].slice(0, n).sort((p, q) => q[1] - p[1]);
+    const u = w * 0.2;
+    let o = '';
+    for (const [x, y, k] of lumps) {
+      const cx = x * hw * 1.05, cy = y * u * 1.15 - u * 0.62 * k, rx = u * 0.82 * k, ry = u * 0.62 * k;
+      o += `<path d="M${f(cx - rx)} ${f(cy + ry * 0.2)} Q${f(cx - rx)} ${f(cy - ry)} ${f(cx)} ${f(cy - ry)} Q${f(cx + rx * 1.05)} ${f(cy - ry * 0.9)} ${f(cx + rx)} ${f(cy + ry * 0.3)} Q${f(cx)} ${f(cy + ry * 1.05)} ${f(cx - rx)} ${f(cy + ry * 0.2)} Z" fill="#f1e3bf" ${ink(1)}/>`
+        + `<path d="M${f(cx - rx * 0.6)} ${f(cy - ry * 0.55)} q${f(rx * 0.5)} ${f(-ry * 0.3)} ${f(rx * 0.9)} 0" stroke="#fff8e4" stroke-width="${f(1.4 * s)}" fill="none"/>`;
+      for (let i = 0; i < 3; i++) { const c = ['#b9873f', '#8a5a2b', '#a23f2c', '#e0a526'][Math.floor(r() * 4)]; o += `<ellipse cx="${f(cx + (r() - 0.5) * rx * 1.2)}" cy="${f(cy + (r() - 0.6) * ry)}" rx="${f(s * 1.1)}" ry="${f(s * 0.8)}" fill="${c}"/>`; }
+    }
+    return o + spillAt(4, (x, y) => `<circle cx="${f(x)}" cy="${f(y)}" r="${f(1.3 * s)}" fill="#efe0b8" stroke="#c9b38a" stroke-width="${f(0.4 * s)}"/>`);
   }
   if (id === 'nectar') {
     // sugar water in a little clay saucer, with a paper flower stuck beside it
@@ -1369,16 +1376,26 @@ const VESSEL_DRAW = {
     };
   },
   roof_hopper() {
-    // a hollowed birch stump: a seed hatch at its foot spills onto a bark lip, and a carved, painted bird sits on its lid
-    let dash = '';
-    for (const [x, y, w] of [[-12, -38, 6], [4, -33, 7], [-8, -27, 5], [6, -42, 5], [-13, -21, 4], [9, -24, 4]]) dash += `<path d="M${x} ${y} h${w}" stroke="#2d2826" stroke-width="1.8" stroke-linecap="round"/>`;
+    // a little plank hopper house: a seed window in its front, a tray lip at its foot where the seed spills out, a
+    // steep roof of overlapping bark shingles, and up on the ridge a small carved, hand-painted wooden bird on a peg
+    // bark shingles in three staggered rows, clipped to the roof's triangle
+    let shingles = '';
+    for (let row = 0; row < 3; row++) {
+      const y = -59 + row * 6.5, half = 6 + row * 9;
+      for (let x0 = -half - (row % 2) * 4; x0 < half; x0 += 9) shingles += `<path d="M${x0} ${y} q4.5 4 9 0 l0 6.5 q-4.5 3.5 -9 0 Z" fill="${(row + Math.round(x0)) % 2 ? '#7a5434' : '#8a6542'}" stroke="#4f3a26" stroke-width=".8"/>`;
+    }
     return {
-      back: `<path d="M-16 -1 L-15 -46 Q0 -50 15 -46 L16 -1 Z" fill="#f1ece0" ${ink(1.2)}/>${dash}<path d="M10 -44 L11 -4" stroke="#d6cfbd" stroke-width="3"/>`
-        + `<path d="M-10 -2 L-10 -14 Q0 -24 10 -14 L10 -2 Z" fill="#4a3018" ${ink(1)}/>`
-        + `<ellipse cx="0" cy="-47" rx="20" ry="6.5" fill="#8a6542" ${ink(1.1)}/><ellipse cx="0" cy="-48.5" rx="16" ry="4" fill="#a87e52"/><path d="M-14 -50 q6 -3 12 -1" stroke="${C.moss}" stroke-width="3" fill="none" stroke-linecap="round"/>`,
-      front: `<path d="M-24 -6 Q0 -1 24 -6 L22 0 Q0 4 -22 0 Z" fill="#8a6542" ${ink(1.1)}/><path d="M-16 -3 h10 m6 1 h12" stroke="#5c4229" stroke-width="1"/>`,
-      nooks: [{ x: 0, y: -5, w: 34 }],
-      roof: { x: 0, y: -51 },
+      back: `<clipPath id="hopRoof"><path d="M-28 -43 L0 -63.5 L28 -43 L28 -39 L-28 -39 Z"/></clipPath><rect x="-17" y="-46" width="34" height="40" fill="#d8b384" ${ink(1.2)}/><path d="M-6 -46 v40 M6 -46 v40" stroke="#b78f5e" stroke-width="1.1"/>`
+        + `<rect x="-10" y="-38" width="20" height="18" rx="2" fill="#5c3b22" ${ink(1)}/><rect x="-8.5" y="-36.5" width="17" height="15" rx="1.5" fill="#e3c58b"/>`
+        + `<path d="M-8 -26 q3 -3 6 0 t6 0 t5 0" stroke="#a8823e" stroke-width="2" fill="none"/><path d="M-8 -31 q4 -2 8 0 t8 0" stroke="#c7a15a" stroke-width="1.6" fill="none"/>`
+        + `<path d="M-30 -44 L0 -66 L30 -44 L26 -42 L0 -61 L-26 -42 Z" fill="#6b4a2e" ${ink(1.2)}/>`
+        + `<path d="M-28 -44 L0 -64 L28 -44 L28 -39 L-28 -39 Z" fill="#8a6542" ${ink(1.1)}/><g clip-path="url(#hopRoof)">${shingles}</g>`
+        + `<path d="M-30 -44 L0 -66 L30 -44" fill="none" ${ink(1.4)}/><path d="M-3 -66 h6" stroke="#4f3a26" stroke-width="3" stroke-linecap="round"/>`
+        + `<path d="M0 -66 v-6" stroke="#6b4a2e" stroke-width="2.6" stroke-linecap="round"/>`,
+      front: `<path d="M-24 -9 L24 -9 L22 -1 Q0 3 -22 -1 Z" fill="#a8784a" ${ink(1.1)}/><path d="M-24 -9 L24 -9" stroke="#cfa06a" stroke-width="2"/>`
+        + `<path d="M-15 -4 h8 m6 0 h10" stroke="#7d5a3c" stroke-width="1"/>`,
+      nooks: [{ x: 0, y: -8, w: 26 }],
+      roof: { x: 0, y: -71 },
     };
   },
   coconut_cup() {
@@ -1432,17 +1449,24 @@ const VESSEL_DRAW = {
 };
 /** Nook points of a vessel in its own coords (base centre at 0,0). */
 export function vesselNooks(vesselId, nooks = 1) { return (VESSEL_DRAW[vesselId] || VESSEL_DRAW.clay_pot)(nooks).nooks; }
-/** A plain carved wooden bird sitting on the lid, for a totem stump with no bird chosen yet. */
+/** A plain carved wooden bird on the ridge peg, for a hopper with no bird chosen yet (raw wood, a few knife marks). */
 function carvedRoof() {
-  return `<g><path d="M-14 -2 Q-16 -14 -2 -16 Q10 -17 12 -8 Q12 -1 2 0 Z" fill="#c79a63" ${ink(1.1)}/><path d="M-13 -6 L-24 -12 L-22 -4 Z" fill="#b48452" ${ink(1)}/>`
-    + `<circle cx="9" cy="-19" r="6.5" fill="#c79a63" ${ink(1.1)}/><path d="M15 -20 l6 1.5 l-6 1.5 Z" fill="#946b40" ${ink(0.8)}/><circle cx="10.5" cy="-20.5" r="1.3" fill="#2d2826"/>`
-    + `<path d="M-8 -9 q6 -4 12 0" stroke="#946b40" stroke-width="1.2" fill="none"/></g>`;
+  return `<g><ellipse cx="0" cy="0" rx="7" ry="2.2" fill="#6b4a2e" ${ink(0.9)}/><path d="M-11 -3 Q-13 -13 -1 -14 Q9 -15 11 -7 Q11 -1 2 -1 Z" fill="#c79a63" ${ink(1.1)}/><path d="M-10 -6 L-20 -11 L-18 -4 Z" fill="#b48452" ${ink(1)}/>`
+    + `<circle cx="8" cy="-16" r="5.5" fill="#c79a63" ${ink(1.1)}/><path d="M13 -17 l5 1.3 l-5 1.3 Z" fill="#946b40" ${ink(0.8)}/><circle cx="9.3" cy="-17.2" r="1.1" fill="#2d2826"/>`
+    + `<path d="M-7 -8 q5 -3 10 0 M-5 -5 l2 -2 M0 -5 l2 -2" stroke="#946b40" stroke-width="1" fill="none"/></g>`;
 }
 function roofG(roof, at, uid) {
-  // the totem bird: a painted bird sticker (birdSVG, perched) standing on the stump's lid
+  // the chosen species, carved and hand-painted: its own colours, but flat and matt like paint on wood (desaturated,
+  // warmed, wood grain over it), smaller than a real bird and standing on a turned wooden base on the ridge peg, so it
+  // never reads as a guest
   if (!roof) return `<g transform="translate(${at.x} ${f(at.y + 1)})">${carvedRoof()}</g>`;
-  const sz = 46;
-  return roof.replace(/^<svg[^>]*?viewBox="([^"]*)"[^>]*>/, (m, vb) => `<svg x="${f(at.x - sz / 2)}" y="${f(at.y - sz * 0.83)}" width="${sz}" height="${sz}" viewBox="${vb}" overflow="visible" data-roof="${uid}">`);
+  const sz = 34, fid = 'pw' + uid;
+  const defs = `<filter id="${fid}" x="-10%" y="-10%" width="120%" height="120%" color-interpolation-filters="sRGB">`
+    + `<feColorMatrix type="saturate" values=".62"/><feColorMatrix type="matrix" values=".66 0 0 0 .25  0 .63 0 0 .16  0 0 .58 0 .07  0 0 0 1 0" result="p"/>`
+    + `<feTurbulence type="fractalNoise" baseFrequency=".015 .35" numOctaves="1" seed="4" result="g"/><feColorMatrix in="g" type="matrix" values="0 0 0 0 .3  0 0 0 0 .18  0 0 0 0 .08  0 0 0 .9 -.25" result="gr"/>`
+    + `<feComposite in="gr" in2="p" operator="in" result="gi"/><feMerge><feMergeNode in="p"/><feMergeNode in="gi"/></feMerge></filter>`;
+  const bird = roof.replace(/^<svg[^>]*?viewBox="([^"]*)"[^>]*>/, (m, vb) => `<svg x="${f(at.x - sz * 0.47)}" y="${f(at.y - 3 - sz * 0.83)}" width="${sz}" height="${sz}" viewBox="${vb}" overflow="visible" data-roof="${uid}">`);
+  return `<defs>${defs}</defs><ellipse cx="${at.x}" cy="${f(at.y - 1)}" rx="9" ry="2.6" fill="#6b4a2e" ${ink(0.9)}/><rect x="${at.x - 6}" y="${f(at.y - 4)}" width="12" height="3.4" rx="1.5" fill="#8a6542" ${ink(0.8)}/><g filter="url(#${fid})">${bird}</g>`;
 }
 /** A standalone vessel icon for the vessel drawer: { size, nooks, foods: [{cell, fill}], roof (a bird SVG string) }. */
 export function vesselSVG(vesselId, { size = 72, nooks, foods = [], roof = null } = {}) {
@@ -1463,11 +1487,11 @@ const VESSEL_BY_SIZE = { bark_canoe: 'big', river_dish: 'big', fox_trough: 'big'
 // render x, and each layer has its own baseline y and scale per setup, so a one-vessel porch step fills the frame and
 // the forest banquet pulls back just enough to keep every nook in view. Top CAM.top units are cropped by the cam frame.
 const VIEW = {
-  tray: { front: { y: 280, s: 2.05 }, back: { y: 194, s: 1.36 }, x: [318, 198], decor: [[24, 0], [378, 0], [170, 0]], sup: ['step', 'bracket'] },
-  log_table: { front: { y: 244, s: 1.76 }, back: { y: 170, s: 1.12 }, x: [80, 200, 320, 200], decor: [[26, 6], [374, 6], [140, 0], [260, 0]], sup: ['log', 'branch'] },
-  stump_spread: { front: { y: 242, s: 1.2 }, back: { y: 172, s: 1.0 }, x: [72, 200, 328, 104, 296], decor: [[200, 26], [392, 30], [136, 0], [264, 0], [16, 0]], sup: ['stumps', 'branch'] },
-  garden_buffet: { front: { y: 248, s: 1.1 }, back: { y: 178, s: 0.94 }, x: [54, 151, 249, 346, 103, 297], decor: [[200, 4], [12, 6], [388, 6], [102, 0], [200, 0], [298, 0]], sup: ['plank', 'shelf'] },
-  grand_banquet: { front: { y: 268, s: 1.0 }, back: { y: 196, s: 0.92 }, x: [58, 200, 342, 32, 125, 275, 368], decor: [[200, 10], [106, 0], [294, 0], [390, 0], [10, 0]], sup: ['biglog', 'twigs'] },
+  tray: { front: { y: 276, s: 1.45 }, back: { y: 196, s: 1.02 }, x: [318, 184], decor: [[24, 0], [378, 0], [170, 0]], sup: ['step', 'bracket'], perch: [['back', 384, -4], ['front', 330, -16]] },
+  log_table: { front: { y: 262, s: 1.34 }, back: { y: 180, s: 0.98 }, x: [104, 302, 200], decor: [[22, 8], [380, 8], [204, 0]], sup: ['log', 'branch'], perch: [['back', 26, 0], ['front', 354, -6], ['back', 376, 0]] },
+  stump_spread: { front: { y: 248, s: 1.14 }, back: { y: 170, s: 0.98 }, x: [204, 104, 296], decor: [[200, 30], [84, 0], [322, 0]], sup: ['stumps', 'branch'], perch: [['back', 30, 0], ['back', 376, 0], ['back', 140, 0]] },
+  garden_buffet: { front: { y: 254, s: 1.08 }, back: { y: 180, s: 0.86 }, x: [146, 308, 116, 294], decor: [[200, 22], [14, 8], [372, 0]], sup: ['plank', 'shelf'], perch: [['back', 30, -2], ['back', 236, -2], ['front', 384, -12]] },
+  grand_banquet: { front: { y: 264, s: 1.12 }, back: { y: 188, s: 0.84 }, x: [64, 200, 336, 104, 296], decor: [[200, 26], [390, 10], [126, 0], [274, 0]], sup: ['biglog', 'twigs'], perch: [['back', 382, -2], ['back', 18, -2], ['back', 130, -2]] },
 };
 function viewOf(stage) { return VIEW[stage.id] || VIEW.tray; }
 /** Where slot k of a setup is drawn: {x, y, s, layer}. */
@@ -1481,13 +1505,67 @@ export function camSlotBox(stage, k) {
   const w = (big ? bigW(stage.slots[k].nooks) + 16 : 60) * p.s, h = (big ? 52 : 70) * p.s;
   return { x: p.x, y: p.y - h / 2, w, h };
 }
+/** Waiting perches on the setup's stand (a rail end, the log between two vessels): where a guest who has no room at
+ *  the food stands in the open for a while, so a busy buffet shows its crowd without birds piling onto one heap. */
+export function camPerchPoints(stage) {
+  const v = viewOf(stage);
+  return (v.perch || []).map(([layer, x, dy]) => ({ x, y: v[layer].y + dy * v[layer].s, s: v[layer].s, layer, w: 30 * v[layer].s }));
+}
 /** Where decor spot k sits: {x, y, s, layer}. */
 export function camDecorPos(stage, k) {
   const v = viewOf(stage), d = stage.decor[k], L = v[d.layer], o = v.decor[k] || [d.x, 0];
   return { x: o[0], y: L.y + o[1], s: Math.min(1.5, L.s) * 1.1, layer: d.layer };
 }
-/** How wide a bird of size 's' | 'm' | 'l' is drawn on a layer of scale s (scene units). Birds read big, like a close lens. */
-export function camBirdW(size, s) { return ({ s: 86, m: 100, l: 120 }[size] || 100) * (0.6 + 0.4 * s); }
+// Real sizes on the cam: every species is drawn by its real length (bill to tail, cm), on a straight line (no
+// squeezing toward a middle size), against vessels of a real size: the 4-heap bark canoe is about 38 cm long, so a
+// cardinal is a bit over half of it, a goldfinch or wren about a third, a dove three quarters. ART_FILL corrects for how
+// much of its 120-unit box each species' art fills, so the drawn bird (not its box) has the real length.
+const BIRD_CM = {
+  black_capped_chickadee: 13, mourning_dove: 30, american_goldfinch: 12, northern_cardinal: 22, blue_jay: 28, carolina_wren: 13, baltimore_oriole: 20,
+  ruby_throated_hummingbird: 8, pileated_woodpecker: 45, dark_eyed_junco: 15, house_finch: 14, chestnut_backed_chickadee: 12, stellers_jay: 31,
+  annas_hummingbird: 10, acorn_woodpecker: 22, varied_thrush: 23, western_tanager: 18, gambels_quail: 26, white_winged_dove: 29, lesser_goldfinch: 11,
+  cactus_wren: 20, gila_woodpecker: 23, costas_hummingbird: 8, vermilion_flycatcher: 14, greater_roadrunner: 54, european_robin: 14, blue_tit: 12,
+  common_chaffinch: 15, european_goldfinch: 13, long_tailed_tit: 14, great_spotted_woodpecker: 23, eurasian_bullfinch: 16, bohemian_waxwing: 20,
+  rufous_collared_sparrow: 15, blue_gray_tanager: 17, clay_colored_thrush: 24, green_honeycreeper: 13, white_necked_jacobin: 12, lessons_motmot: 40,
+  keel_billed_toucan: 48, resplendent_quetzal: 38, galah: 36, zebra_finch: 10, crested_pigeon: 33, budgerigar: 18, australian_magpie: 40,
+  laughing_kookaburra: 44, splendid_fairywren: 14, pink_cockatoo: 37,
+};
+const ART_FILL = {
+  black_capped_chickadee: 0.72, mourning_dove: 0.91, american_goldfinch: 0.62, northern_cardinal: 0.86, blue_jay: 0.98, carolina_wren: 0.68, baltimore_oriole: 0.84,
+  ruby_throated_hummingbird: 0.75, pileated_woodpecker: 0.77, dark_eyed_junco: 0.77, house_finch: 0.78, chestnut_backed_chickadee: 0.77, stellers_jay: 0.9,
+  annas_hummingbird: 0.78, acorn_woodpecker: 0.76, varied_thrush: 0.85, western_tanager: 0.82, gambels_quail: 0.87, white_winged_dove: 0.89, lesser_goldfinch: 0.68,
+  cactus_wren: 0.96, gila_woodpecker: 0.71, costas_hummingbird: 0.69, vermilion_flycatcher: 0.66, greater_roadrunner: 0.9, european_robin: 0.65, blue_tit: 0.72,
+  common_chaffinch: 0.91, european_goldfinch: 0.71, long_tailed_tit: 0.74, great_spotted_woodpecker: 0.84, eurasian_bullfinch: 0.82, bohemian_waxwing: 0.87,
+  rufous_collared_sparrow: 0.66, blue_gray_tanager: 0.79, clay_colored_thrush: 0.86, green_honeycreeper: 0.74, white_necked_jacobin: 0.81, lessons_motmot: 0.9,
+  keel_billed_toucan: 0.71, resplendent_quetzal: 0.86, galah: 0.88, zebra_finch: 0.7, crested_pigeon: 0.88, budgerigar: 0.61, australian_magpie: 0.85,
+  laughing_kookaburra: 0.75, splendid_fairywren: 0.56, pink_cockatoo: 0.69,
+};
+const SIZE_CM = { s: 13, m: 24, l: 40 };
+/** Scene units per real cm on a layer of scale 1 (the 4-heap canoe, 154 units, is about 38 cm: a cosy, bird-sized vessel). */
+export const CAM_UNITS_PER_CM = 4;
+/** Above a dove's length the giants (woodpeckers, kookaburras, the long-tailed roadrunner and the toucan) grow more
+ *  gently, so they still stand on a vessel instead of dwarfing it; the order of sizes is kept. */
+const CM_KNEE = 30, CM_SOFT = 0.3;
+const camCmDrawn = cm => (cm <= CM_KNEE ? cm : CM_KNEE + (cm - CM_KNEE) * CM_SOFT);
+/** A bird's real length in cm (a species id, or a size letter 's' | 'm' | 'l'). */
+export function camBirdCm(id) { return BIRD_CM[id] || SIZE_CM[id] || 20; }
+/** How long the bird itself is drawn on a layer of scale s (scene units): straight from its real length. */
+export function camBirdLen(id, s) { return camCmDrawn(camBirdCm(id)) * CAM_UNITS_PER_CM * s; }
+/**
+ * How wide a bird's 120-unit art box is drawn on a layer of scale s (scene units), so that the bird inside it has
+ * its real length: a goldfinch about half a cardinal, a dove bigger, a hummingbird a third of a dove.
+ */
+export function camBirdW(id, s) {
+  return camBirdLen(id, s) / Math.max(0.55, ART_FILL[id] || 0.78);
+}
+// Buffet crashers by their real size, nose to tail tip (the curled-up tail counts a little less, as it stands up, not out):
+// a chipmunk a bit shorter than a dove, a squirrel a quarter longer than one and much bulkier.
+const CRITTER_CM = { chipmunk: 24, red_squirrel: 31, grey_squirrel: 37 };
+const CRITTER_FILL = 0.68;   // the critter art (tail included) fills about this much of its 120-unit box
+/** A critter's real length in cm. */
+export function camCritterCm(kind) { return CRITTER_CM[kind] || 40; }
+/** How wide a critter's 120-unit art box is drawn on a layer of scale s (scene units). */
+export function camCritterW(kind, s) { return camCritterCm(kind) * CAM_UNITS_PER_CM * s / CRITTER_FILL; }
 
 function fern(x, y, sc, flip, col = C.moss) {
   let o = `<g transform="translate(${f(x)} ${f(y)}) scale(${flip ? -sc : sc} ${sc})"><path d="M0 0 Q10 -30 34 -46" stroke="${C.mossD}" stroke-width="2" fill="none"/>`;
@@ -1553,35 +1631,115 @@ function supportFront(kind, xs, y, s, stage) {
   }
   return '';
 }
-function supportBack(kind, y, s, stage, xs) {
-  const W = CAM.W;
-  if (kind === 'bracket') {
-    const x0 = 112, x1 = W + 10, t = 8 * s;
-    return `<rect x="${x0}" y="${y - 2}" width="${x1 - x0}" height="${f(t)}" rx="2" fill="#c08f5c" ${ink(1.2)}/><path d="M${x0} ${y - 2} h${x1 - x0}" stroke="#d9ad7a" stroke-width="2"/>`
-      + `<path d="M${x0 + 30} ${f(y + t)} l0 ${f(30 * s)} l${f(22 * s)} ${f(-30 * s)} Z M${W - 30} ${f(y + t)} l0 ${f(30 * s)} l${f(-22 * s)} ${f(-30 * s)} Z" fill="#a47647" ${ink(1)}/>`
-      + `<path d="M${x0 + 4} ${y - 3} q30 -4 60 0" stroke="${C.moss}" stroke-width="3" fill="none" stroke-linecap="round"/>`;
-  }
-  if (kind === 'branch') {
-    const t = 12 * s;
-    return `<path d="M-14 ${f(y + t * 0.5)} Q${W / 3} ${f(y - t * 0.2)} ${W / 2} ${f(y + t * 0.4)} T${W + 14} ${f(y + t * 0.3)}" stroke="#5e4029" stroke-width="${f(t * 1.2)}" fill="none" stroke-linecap="round"/>`
-      + `<path d="M-14 ${f(y + t * 0.3)} Q${W / 3} ${f(y - t * 0.4)} ${W / 2} ${f(y + t * 0.2)} T${W + 14} ${f(y + t * 0.1)}" stroke="#8a6644" stroke-width="${f(t * 0.5)}" fill="none" stroke-linecap="round"/>`
-      + `<path d="M${W * 0.36} ${y} q16 -22 36 -26 M${W * 0.68} ${y} q-8 -20 -26 -28" stroke="#5e4029" stroke-width="${f(3 * s)}" fill="none" stroke-linecap="round"/>`
-      + `<ellipse cx="${W * 0.36 + 36}" cy="${y - 27}" rx="9" ry="4" fill="${C.leaf}" ${ink(0.8)}/><ellipse cx="${W * 0.68 - 26}" cy="${y - 29}" rx="9" ry="4" fill="${C.leaf}" ${ink(0.8)}/>`
-      + `<path d="M30 ${f(y - t * 0.1)} q20 -6 40 0 M250 ${f(y - t * 0.1)} q24 -6 46 0" stroke="${C.moss}" stroke-width="${f(5 * s)}" fill="none" stroke-linecap="round"/>`;
-  }
-  if (kind === 'shelf' || kind === 'twigs') {
-    const t = 10 * s;
+// ---- each place dresses the stand its own way ----
+// The setup decides the SHAPE of the stand (a porch step, a mossy log, two stumps, a plank, a giant log); the place
+// decides its MATERIAL and what grows around it, so moving the cam reads as a new place even with the same vessels:
+// the Back Garden is warm honey wood, a painted shelf with a geranium pot; the Woodland Edge is sun-bleached silvery
+// wood, a split-rail fence behind and tall grass with poppies and cornflowers growing up in front; the Deep Forest is
+// dark damp wood under a thick moss blanket, a fallen mossy branch behind with bracket fungus and hanging lichen.
+const PLACE_TONE = {
+  woodland_edge: { sat: 0.42, mix: '#d4ccb6', k: 0.3 },
+  deep_forest: { sat: 0.85, mix: '#25301f', k: 0.36 },
+};
+function toneHex(h, t) {
+  const [r, g, b] = hex2rgb(h), l = 0.299 * r + 0.587 * g + 0.114 * b;
+  const [mr, mg, mb] = hex2rgb(t.mix);
+  const c = [r, g, b].map((v, i) => { const d = l + (v - l) * t.sat; return Math.max(0, Math.min(255, Math.round(d + ([mr, mg, mb][i] - d) * t.k))); });
+  return '#' + c.map(v => v.toString(16).padStart(2, '0')).join('');
+}
+const toneSVG = (svg, loc) => (PLACE_TONE[loc] ? svg.replace(/#[0-9a-fA-F]{6}\b/g, h => toneHex(h, PLACE_TONE[loc])) : svg);
+// the top of each front stand relative to the layer baseline (what pots and grass stand on)
+const SUP_TOP = { step: -18, log: -8, biglog: -8, stumps: 12, plank: -12 };
+function geraniumPot(x, y, sc, col = '#d9453a') {
+  let o = `<g transform="translate(${f(x)} ${f(y)}) scale(${f(sc)})"><path d="M-17 -30 L17 -30 L13 0 L-13 0 Z" fill="${C.terra}" ${ink(1.2)}/><rect x="-19" y="-34" width="38" height="7" rx="2" fill="${C.terraL}" ${ink(1.1)}/>`;
+  for (const [lx, ly, a] of [[-14, -38, -30], [12, -40, 30], [-4, -46, -8], [6, -36, 60], [-20, -34, -70]]) o += `<ellipse cx="${lx}" cy="${ly}" rx="9" ry="6.5" fill="${C.moss}" transform="rotate(${a} ${lx} ${ly})" ${ink(0.9)}/>`;
+  for (const [fx, fy] of [[-6, -58], [8, -54], [0, -64]]) { o += `<path d="M${fx} ${fy + 4} L${fx / 2} -40" stroke="${C.mossD}" stroke-width="1.6"/>`; for (let a = 0; a < 6; a++) o += `<circle cx="${f(fx + Math.cos(a) * 3.6)}" cy="${f(fy + Math.sin(a) * 3.6)}" r="3" fill="${col}"/>`; o += `<circle cx="${fx}" cy="${fy}" r="2" fill="#f6c5b8"/>`; }
+  return o + '</g>';
+}
+function grassTuft(x, y, sc, r, cols = ['#b9a24a', '#a7a65a', '#cdb766']) {
+  let o = '';
+  for (let i = 0; i < 9; i++) { const h = (34 + r() * 40) * sc, lean = (r() - 0.5) * 30 * sc, bx = x + (r() - 0.5) * 18 * sc; o += `<path d="M${f(bx)} ${f(y)} q${f(lean * 0.3)} ${f(-h * 0.6)} ${f(lean)} ${f(-h)}" stroke="${cols[i % cols.length]}" stroke-width="${f((2.4 + r() * 1.6) * sc)}" fill="none" stroke-linecap="round"/>`; }
+  return o;
+}
+function meadowFlower(x, y, sc, col, h = 40) {
+  return `<path d="M${f(x)} ${f(y)} q${f(-3 * sc)} ${f(-h * sc * 0.5)} ${f(1 * sc)} ${f(-h * sc)}" stroke="#6f8a4a" stroke-width="${f(1.8 * sc)}" fill="none"/>`
+    + [0, 72, 144, 216, 288].map(a => `<ellipse cx="${f(x + sc)}" cy="${f(y - h * sc - 3.6 * sc)}" rx="${f(3 * sc)}" ry="${f(4.2 * sc)}" fill="${col}" stroke="${INKC}" stroke-width=".6" transform="rotate(${a} ${f(x + sc)} ${f(y - h * sc)})"/>`).join('')
+    + `<circle cx="${f(x + sc)}" cy="${f(y - h * sc)}" r="${f(2.2 * sc)}" fill="${col === '#fbf6ea' ? C.gold : '#2d2826'}"/>`;
+}
+function hangingMoss(x, y, len, r) {
+  let o = '';
+  for (let i = 0; i < 4; i++) { const dx = (r() - 0.5) * 14, l = len * (0.5 + r() * 0.6); o += `<path d="M${f(x + dx)} ${f(y)} q${f(-3 + r() * 6)} ${f(l / 2)} ${f(-2 + r() * 4)} ${f(l)}" stroke="#9fb27a" stroke-width="${f(1.6 + r() * 1.4)}" fill="none" stroke-linecap="round" opacity=".9"/>`; }
+  return o;
+}
+/** What grows around a front stand at a place, drawn just after the stand (behind the vessels). */
+function placeDressFront(loc, kind, y, s, stage) {
+  const W = CAM.W, B = CAM.H + 10, top = y + (SUP_TOP[kind] ?? -8), r = rngFrom('dress' + loc + kind);
+  if (loc === 'woodland_edge') {
+    // tall grass with poppies, cornflowers and oxeye daisies growing up in front of the stand's face, a bramble at the side
     let o = '';
-    for (const px of [30, W - 30]) o += `<path d="M${px - 5} ${f(y + t)} L${px - 7} ${CAM.H} L${px + 7} ${CAM.H} L${px + 5} ${f(y + t)} Z" fill="#6e5136" ${ink(1)}/>`;
-    if (kind === 'twigs') {
-      // lashed branches: three round poles tied with twine
-      for (let i = 0; i < 3; i++) o += `<path d="M-14 ${f(y + i * t * 0.45)} L${W + 14} ${f(y - 2 + i * t * 0.45)}" stroke="${['#7a5a3c', '#8c6a46', '#6b4a2e'][i]}" stroke-width="${f(t * 0.55)}" stroke-linecap="round"/>`;
-      for (const px of [30, 140, 260, W - 30]) o += `<path d="M${px - 4} ${f(y - 3)} l8 ${f(t + 2)} M${px + 4} ${f(y - 3)} l-8 ${f(t + 2)}" stroke="#d9c39a" stroke-width="1.6"/>`;
-    } else o += `<rect x="-10" y="${y - 2}" width="${W + 20}" height="${f(t)}" rx="2" fill="#c08f5c" ${ink(1.1)}/>`;
-    o += `<path d="M-10 ${y - 1} q40 -5 70 0 q50 -6 90 -1 M260 ${y - 1} q40 -5 90 0" stroke="${C.moss}" stroke-width="${f(5 * s)}" fill="none" stroke-linecap="round"/>`;
+    for (const x of [-4, 64, 150, 250, 336, 404]) o += grassTuft(x, B, 1.15, r);
+    for (const [x, c, h] of [[22, '#d9452f', 70], [118, '#5b7fd1', 56], [196, '#fbf6ea', 50], [292, '#d9452f', 64], [372, '#5b7fd1', 76]]) o += meadowFlower(x, B, 1, c, h);
+    o += `<path d="M-6 ${f(top + 4)} q30 -24 52 -6" stroke="#6b3d3a" stroke-width="2.4" fill="none"/>` + [[18, top - 10], [30, top - 13], [40, top - 9]].map(([x, yy]) => `<circle cx="${x}" cy="${f(yy)}" r="3.4" fill="#5b2a4a" ${ink(0.7)}/>`).join('');
     return o;
   }
-  return '';
+  if (loc === 'deep_forest') {
+    // a heavy moss blanket along the stand's top edge with drips, bracket fungus on its face, lichen, tiny toadstools at its foot
+    let moss = `M-20 ${f(top + 10)}`;
+    for (let x = -20; x <= W + 20; x += 18) moss += ` Q${x + 9} ${f(top + 12 + r() * 14)} ${x + 18} ${f(top + 8 + r() * 6)}`;
+    moss += ` L${W + 20} ${f(top - 3)} Q${W / 2} ${f(top - 9)} -20 ${f(top - 3)} Z`;
+    let o = kind === 'log' || kind === 'biglog' ? '' : `<path d="${moss}" fill="#4f7a3e" ${ink(1)}/>`;
+    for (let i = 0; i < 18; i++) o += `<circle cx="${f(r() * W)}" cy="${f(top - 1 + r() * 8)}" r="${f(1.4 + r() * 2)}" fill="${r() < 0.5 ? '#8fb36a' : '#5e8a4b'}"/>`;
+    o += fungus(36, top + 34, 1.1) + fungus(W - 46, top + 28, 0.95) + fungus(W - 30, top + 46, 0.7);
+    for (const x of [80, 168, 300]) o += hangingMoss(x, top + 10, 18, r);
+    o += `<g transform="translate(118 ${B - 18})"><rect x="-2" y="-9" width="3" height="9" fill="#f4ecd8"/><path d="M-7 -8 Q0 -16 7 -8 Z" fill="#c98a3c" ${ink(0.8)}/></g><g transform="translate(130 ${B - 14}) scale(.7)"><rect x="-2" y="-9" width="3" height="9" fill="#f4ecd8"/><path d="M-7 -8 Q0 -16 7 -8 Z" fill="#c98a3c" ${ink(0.8)}/></g>`;
+    o += fern(-14, B - 4, 1.6, false, '#4f7a3e') + fern(W + 14, B - 4, 1.5, true, '#5e8a4b');
+    return o;
+  }
+  // the Back Garden: a geranium pot standing on the stand at each side, a clover lawn edge
+  let o = `<path d="M-10 ${B - 16} q40 -8 80 0 t80 0 t80 0 t80 0 t100 0 L${W + 10} ${B} L-10 ${B} Z" fill="#7fa468" opacity=".85"/>`;
+  for (let i = 0; i < 12; i++) o += `<circle cx="${f(r() * W)}" cy="${f(B - 10 + r() * 6)}" r="${f(2 + r() * 1.5)}" fill="${i % 3 ? '#fbf6ea' : '#e99ab0'}"/>`;
+  o += geraniumPot(-8, top + 2, 0.95 * Math.min(1.3, s)) + geraniumPot(W + 6, top + 2, 0.85 * Math.min(1.3, s), '#e86a8c');
+  return o;
+}
+/** The stand behind (the back layer) at a place: a painted garden shelf, a split-rail fence, a fallen mossy branch.
+ *  The setup only decides how far it runs (a short bracket on the porch step, the whole width otherwise). */
+function placeStandBack(loc, kind, y, s) {
+  const W = CAM.W, x0 = kind === 'bracket' ? 112 : -14, x1 = W + 14, r = rngFrom('stand' + loc + kind);
+  if (loc === 'woodland_edge') {
+    // a split-rail fence: a rough silver rail with a flat top, a lower rail, cleft posts, grass and a cornflower at their feet
+    const t = 11 * s, posts = kind === 'bracket' ? [W - 26] : [28, W - 28];
+    let o = '';
+    for (const px of posts) o += `<path d="M${px - 8 * s} ${f(y - 14 * s)} L${px - 9 * s} ${CAM.H} L${px + 9 * s} ${CAM.H} L${px + 8 * s} ${f(y - 14 * s)} Q${px} ${f(y - 20 * s)} ${px - 8 * s} ${f(y - 14 * s)} Z" fill="#a39b88" ${ink(1.1)}/><path d="M${px - 2} ${f(y - 8 * s)} V${CAM.H}" stroke="#7d7563" stroke-width="1.4"/>`;
+    o += `<path d="M${x0} ${f(y + 46 * s)} L${x1} ${f(y + 42 * s)}" stroke="#958d79" stroke-width="${f(t * 0.9)}" stroke-linecap="round"/>`;
+    o += `<path d="M${x0} ${f(y - 1)} L${x1} ${f(y - 3)} L${x1} ${f(y + t)} Q${(x0 + x1) / 2} ${f(y + t + 3)} ${x0} ${f(y + t)} Z" fill="#b3ab97" ${ink(1.2)}/><path d="M${x0 + 6} ${f(y + t * 0.5)} q60 -3 120 1 t130 -1" stroke="#857d6b" stroke-width="1.2" fill="none"/><path d="M${x0} ${f(y - 1)} L${x1} ${f(y - 3)}" stroke="#d6cfbd" stroke-width="2"/>`;
+    for (const px of posts) o += grassTuft(px, CAM.H, 1.2 * s, r, ['#c9b25a', '#a7a65a']) + meadowFlower(px + 14, CAM.H, 0.9, '#5b7fd1', 70);
+    return o;
+  }
+  if (loc === 'deep_forest') {
+    // a fallen branch, thick and dark, under a moss blanket that drips over its face; bracket fungus and lichen strands
+    const t = 16 * s;
+    let o = `<path d="M${x0} ${f(y - 2)} Q${(x0 + x1) * 0.35} ${f(y - 6)} ${(x0 + x1) / 2} ${f(y - 2)} T${x1} ${f(y - 3)} L${x1} ${f(y + t)} Q${(x0 + x1) / 2} ${f(y + t + 4)} ${x0} ${f(y + t)} Z" fill="#4a3826" ${ink(1.3)}/>`;
+    for (let i = 0; i < 6; i++) { const x = x0 + 20 + r() * (x1 - x0 - 40); o += `<path d="M${f(x)} ${f(y + t * 0.55)} h${f(16 + r() * 26)}" stroke="#35281b" stroke-width="1.6" stroke-linecap="round"/>`; }
+    let moss = `M${x0} ${f(y + 5)}`;
+    for (let x = x0; x <= x1; x += 16) moss += ` Q${x + 8} ${f(y + 6 + r() * 9)} ${x + 16} ${f(y + 3 + r() * 4)}`;
+    moss += ` L${x1} ${f(y - 6)} Q${(x0 + x1) / 2} ${f(y - 9)} ${x0} ${f(y - 5)} Z`;
+    o += `<path d="${moss}" fill="#5e8a4b" ${ink(1)}/>`;
+    for (let i = 0; i < 14; i++) o += `<circle cx="${f(x0 + r() * (x1 - x0))}" cy="${f(y - 4 + r() * 6)}" r="${f(1.3 + r() * 1.8)}" fill="${r() < 0.5 ? '#8fb36a' : '#47703a'}"/>`;
+    o += fungus(kind === 'bracket' ? 170 : 96, y + t * 0.8, 0.75 * s + 0.2) + fungus(W - 70, y + t * 0.7, 0.6 * s + 0.15);
+    for (const x of (kind === 'bracket' ? [240, 340] : [40, 200, 330])) o += hangingMoss(x, y + t, 22 * s, r);
+    return o;
+  }
+  // the Back Garden: a cream-painted shelf with a scalloped edge on two carved brackets, a pot of lavender at one end
+  const t = 9 * s, br = kind === 'bracket' ? [x0 + 34, W - 30] : [40, W / 2, W - 40];
+  let o = '';
+  for (const px of br) o += `<path d="M${px - 4 * s} ${f(y + t)} L${px - 4 * s} ${f(y + t + 30 * s)} Q${px} ${f(y + t + 34 * s)} ${px + 4 * s} ${f(y + t + 24 * s)} Q${px + 18 * s} ${f(y + t + 4 * s)} ${px + 22 * s} ${f(y + t)} Z" fill="#d9cdb4" ${ink(1)}/>`;
+  o += `<rect x="${x0}" y="${f(y - 2)}" width="${x1 - x0}" height="${f(t)}" rx="2" fill="#efe6d2" ${ink(1.2)}/><path d="M${x0} ${f(y - 1)} h${x1 - x0}" stroke="#fffaf0" stroke-width="2"/>`;
+  let sc = `M${x0} ${f(y - 2 + t)}`;
+  for (let x = x0; x < x1; x += 14) sc += ` q7 ${f(6 * s)} 14 0`;
+  o += `<path d="${sc}" fill="#e3d6bb" ${ink(0.9)}/>`;
+  const lx = kind === 'bracket' ? x0 + 14 : 8;
+  o += `<g transform="translate(${lx} ${f(y - 2)}) scale(${f(0.7 * s)})"><path d="M-12 -22 L12 -22 L9 0 L-9 0 Z" fill="${C.terra}" ${ink(1)}/>` + [-8, -3, 2, 7].map((dx, i) => `<path d="M${dx} -22 q${i - 2} -18 ${i * 2 - 3} -32" stroke="#7d8f5b" stroke-width="1.6" fill="none"/><ellipse cx="${i * 2 - 3 + dx}" cy="-52" rx="2.4" ry="7" fill="#9b84c9" transform="rotate(${(i - 1.5) * 8} ${i * 2 - 3 + dx} -52)"/>`).join('') + '</g>';
+  return o;
 }
 
 // ---- decor (purely for looks) ----
@@ -1618,12 +1776,13 @@ export function camSpotPoint(stage, vessels, spot) {
  * One editable layer of the cam scene as an <svg> (400x300, transparent): its support, the vessels in its slots,
  * a pile of food in every filled nook (<g data-pile="spot">, redraw its inside with camFoodInner), the decor.
  * { stage, layer: 'front' | 'back', vessels: [per slot], foods: [{cell, fill} | null per spot], roofs: [bird SVG string | null per slot],
- *   decor: [decorId | null per decor spot], sign, select: slot index to outline (setup), ghosts: true to draw empty slots as dashed outlines }
+ *   decor: [decorId | null per decor spot], sign, select: slot index to outline (setup), ghosts: true to draw empty slots as dashed outlines,
+ *   place: the location id, which dresses the stand (material, the stand behind, what grows around it) }
  */
-export function camLayerSVG({ stage, layer, vessels = [], foods = [], roofs = [], decor = [], sign = '', select = -1, ghosts = false }) {
+export function camLayerSVG({ stage, layer, vessels = [], foods = [], roofs = [], decor = [], sign = '', select = -1, ghosts = false, place = 'backyard' }) {
   const V = viewOf(stage), L = V[layer], uid = 'c' + (++CUID);
   const xs = stage.slots.map((sl, k) => (sl.layer === 'front' && sl.size === 'big' ? camSlotPos(stage, k).x : null)).filter(x => x !== null);
-  let o = layer === 'front' ? supportFront(V.sup[0], xs.length ? xs : [200], L.y, L.s, stage) : supportBack(V.sup[1], L.y, L.s, stage);
+  let o = layer === 'front' ? toneSVG(supportFront(V.sup[0], xs.length ? xs : [200], L.y, L.s, stage), place) + placeDressFront(place, V.sup[0], L.y, L.s, stage) : placeStandBack(place, V.sup[1], L.y, L.s);
   // decor behind the vessels (back half of the spots) and in front (the rest): it is just for looks
   const deco = (front) => stage.decor.map((d, k) => {
     if (d.layer !== layer || !decor[k] || !DECOR_DRAW[decor[k]]) return '';
@@ -1679,4 +1838,25 @@ export function critterSVG(kind, { size = 96, pose = 'sit', flip = false } = {})
   const feet = `<ellipse cx="46" cy="104" rx="8" ry="3" fill="${c.dark}"/><ellipse cx="64" cy="104" rx="7" ry="3" fill="${c.dark}"/>`;
   const g = `${tail}${body}${feet}${paws}${head}`;
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120" width="${size}" height="${size}" aria-hidden="true" style="overflow:visible"><ellipse cx="58" cy="106" rx="26" ry="4" fill="#1f1820" opacity=".2"/><g ${flip ? 'transform="translate(120 0) scale(-1 1)"' : ''}>${g}</g></svg>`;
+}
+
+// ---- place moments on the cam (purely for the show) ----
+/** camMomentSVG('deer' | 'butterfly' | 'butterfly_blue') -> a small sticker for a cam moment, 100x100 box. */
+export function camMomentSVG(kind) {
+  let o = '';
+  if (kind === 'deer') {
+    // a roe deer walking to the right, seen side on: slim legs, a raised head, big ears, a pale rump
+    o = `<path d="M24 52 Q22 40 36 38 L62 37 Q72 36 76 28 L80 18 Q82 14 86 16 L90 20 Q92 24 88 26 L82 30 Q78 44 70 50 Q60 56 40 56 Q28 58 24 52 Z" fill="#a8744a" ${ink(1.2)}/>`
+      + `<path d="M80 18 L78 9 L83 15 M86 16 L88 7 L90 16" fill="#8a5a34" ${ink(1)}/><circle cx="87" cy="21" r="1.2" fill="#2d2826"/><path d="M91 23 l2 1" stroke="#2d2826" stroke-width="1.6"/>`
+      + `<ellipse cx="27" cy="47" rx="5" ry="6" fill="#f1e3c8"/>`
+      + `<path d="M32 54 L30 80 M38 55 L40 80 M62 52 L60 80 M68 50 L72 80" stroke="#7a5134" stroke-width="3.2" stroke-linecap="round"/>`
+      + `<path d="M40 44 q12 -3 24 0" stroke="#c49166" stroke-width="2" fill="none"/>`;
+  } else {
+    const blue = kind === 'butterfly_blue', a = blue ? '#7fa6e0' : '#f2a04a', b = blue ? '#4f74b8' : '#d9692e';
+    o = `<g transform="translate(50 50)"><path d="M0 0 Q-30 -34 -36 -8 Q-34 6 0 2 Z" fill="${a}" ${ink(1.2)}/><path d="M0 0 Q30 -34 36 -8 Q34 6 0 2 Z" fill="${a}" ${ink(1.2)}/>`
+      + `<path d="M0 2 Q-24 8 -22 24 Q-8 26 0 6 Z" fill="${b}" ${ink(1.1)}/><path d="M0 2 Q24 8 22 24 Q8 26 0 6 Z" fill="${b}" ${ink(1.1)}/>`
+      + `<circle cx="-22" cy="-12" r="4" fill="#fbf6ea"/><circle cx="22" cy="-12" r="4" fill="#fbf6ea"/><ellipse cx="0" cy="4" rx="2.4" ry="12" fill="#3b2f2a"/>`
+      + `<path d="M-1 -8 q-4 -8 -8 -10 M1 -8 q4 -8 8 -10" stroke="#3b2f2a" stroke-width="1.2" fill="none"/></g>`;
+  }
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" aria-hidden="true">${o}</svg>`;
 }

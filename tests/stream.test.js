@@ -266,7 +266,7 @@ test('stages unlock with fans and coins; the layout carries over', () => {
   // carried over layer by layer: the back nook onto the back shelf, the front nooks onto the front vessel;
   // the new nooks come heaped with free mixed seed, so the bigger setup never looks emptier than the old one
   const pre = { seedId: 'mixed_seed', scoops: E.TUNING.stream.prefillScoops };
-  assert.deepEqual(s.channel.layout, [{ seedId: 'sunflower', scoops: 1 }, pre, pre, { seedId: 'nyjer', scoops: 2 }, { seedId: 'mixed_seed', scoops: 3 }, pre]);
+  assert.deepEqual(s.channel.layout, [{ seedId: 'sunflower', scoops: 1 }, pre, { seedId: 'nyjer', scoops: 2 }, { seedId: 'mixed_seed', scoops: 3 }, pre, pre]);
   assert.ok(s.channel.layout.every(Boolean), 'every nook of the new setup holds food');
   // the new stage came with its vessels
   assert.deepEqual(E.setupInfo(s).rig.vessels, STAGE_BY_ID.log_table.slots.map(sl => sl.v));
@@ -706,7 +706,18 @@ test('feeder cam: a new channel gets a rookie boost on tips and the snack fund t
   };
   const rookie = run(0), pro = run(E.TUNING.stream.rookieFans);
   assert.ok(rookie.fed > 0 && pro.fed > 0);
-  const ratio = (rookie.snack / rookie.fed) / (pro.snack / pro.fed);
+  // the snack fund is paid in whole coins: measure the boost on sunflower, where a stream's fund is big enough to round well
+  const runSun = subs => {
+    const s = channel(47);
+    s.channel.subscribers = subs;
+    s.pantry.sunflower = 400;
+    E.actions.setStreamLayout(s, { spots: fill('tray', { seedId: 'sunflower', scoops: 2 }) }, s.lastTick);
+    E.actions.goLive(s, { autoBuy: true }, s.lastTick);
+    E.advance(s, s.lastTick + DAY);
+    return s.channel.recap;
+  };
+  const r2 = runSun(0), p2 = runSun(E.TUNING.stream.rookieFans);
+  const ratio = (r2.snack / r2.fed) / (p2.snack / p2.fed);
   assert.ok(ratio > 1.6 && ratio < 2.7, `snack per scoop is boosted x${ratio.toFixed(2)} (whole coins, so roughly x${1 + E.TUNING.stream.rookie})`);
   assert.ok(rookie.net > 15, 'the very first free-seed stream pays a real amount');
 });
@@ -724,6 +735,69 @@ test('feeder cam: each place brings its own cast (the birds it is known for come
   assert.ok(rate('deep_forest', 'blue_jay') > 1.8 * rate('backyard', 'blue_jay'));
   assert.ok(rate('woodland_edge', 'baltimore_oriole') > 4 * rate('backyard', 'baltimore_oriole'), 'orioles at the woodland edge');
   const goldfinch = ['backyard', 'deep_forest'].map(l => rate(l, 'american_goldfinch'));
-  assert.ok(goldfinch[1] < 1.3 * goldfinch[0], 'the regulars are not the ones who change');
+  assert.ok(goldfinch[1] < 0.5 * goldfinch[0], 'open-country birds keep out of the deep forest');
+  const dove = ['backyard', 'woodland_edge', 'deep_forest'].map(l => rate(l, 'mourning_dove'));
+  assert.ok(dove[0] > dove[1] && dove[1] > 2 * dove[2], 'the doves belong to the garden lawn');
+  // every place has its own headliners: the top three guests differ from place to place
+  const top = loc => { E.actions.setStreamRig(s, { location: loc }, t); return E.streamForecast(s).guests.slice().sort((a, b) => b.perHour - a.perHour).slice(0, 3).map(g => g.speciesId).join(','); };
+  const tops = STREAM_LOCATIONS.map(l => top(l.id));
+  assert.equal(new Set(tops).size, 3, `three different casts: ${tops.join(' | ')}`);
+  for (const l of STREAM_LOCATIONS) for (const id of l.shun || []) assert.ok(BIRD_BY_ID[id] && !(l.known || []).includes(id), `${l.id} shuns a real bird it is not known for: ${id}`);
   for (const l of STREAM_LOCATIONS) for (const id of l.known || []) assert.ok(BIRD_BY_ID[id], `${l.id} knows a real bird: ${id}`);
+});
+
+test('feeder cam: a vessel set into an empty slot comes heaped with free mixed seed (it never starts bare)', () => {
+  const s = rich(47, 800);
+  const t = s.lastTick;
+  const st = STAGE_BY_ID[s.channel.stage];
+  const back = st.slots.findIndex(sl => sl.layer === 'back');
+  const vessels = E.setupInfo(s).rig.vessels.slice();
+  vessels[back] = null;
+  assert.equal(E.actions.setStreamRig(s, { vessels }, t).ok, true);
+  for (const i of st.slotSpots[back]) assert.equal(s.channel.layout[i], null, 'an empty slot holds no food');
+  E.actions.buyVessel(s, { vesselId: 'roof_hopper' }, t);
+  vessels[back] = 'roof_hopper';
+  assert.equal(E.actions.setStreamRig(s, { vessels }, t).ok, true);
+  for (const i of st.slotSpots[back]) assert.deepEqual(s.channel.layout[i], { seedId: 'mixed_seed', scoops: E.TUNING.stream.prefillScoops });
+  // swapping one vessel for another keeps the food that was in it
+  s.channel.layout[st.slotSpots[back][0]] = { seedId: 'sunflower', scoops: 3 };
+  vessels[back] = 'clay_pot';
+  assert.equal(E.actions.setStreamRig(s, { vessels }, t).ok, true);
+  assert.deepEqual(s.channel.layout[st.slotSpots[back][0]], { seedId: 'sunflower', scoops: 3 });
+});
+
+test('feeder cam: switching back to an unlocked bigger setup never shows bare vessels (new nooks come heaped)', () => {
+  const s = rich(53, 2000);
+  const t = s.lastTick;
+  for (const id of ['log_table', 'stump_spread', 'garden_buffet']) assert.equal(E.actions.unlockStage(s, { stageId: id }, t).ok, true);
+  // back down to the porch step with its own food, then up again with no spots: every vessel of the buffet holds food
+  assert.equal(E.actions.setStreamLayout(s, { stageId: 'tray', spots: fill('tray', { seedId: 'sunflower', scoops: 3 }) }, t).ok, true);
+  for (const id of ['stump_spread', 'garden_buffet', 'log_table']) {
+    assert.equal(E.actions.setStreamLayout(s, { stageId: id }, t).ok, true);
+    const rig = E.setupInfo(s).rig;
+    STAGE_BY_ID[id].spotSlot.forEach((k, i) => { if (rig.vessels[k]) assert.ok(s.channel.layout[i], `${id} nook ${i} (${rig.vessels[k]}) holds food`); });
+    assert.ok(s.channel.layout.some(c => c && c.seedId === 'sunflower'), 'the food carried over stays');
+  }
+  // re-selecting the setup that is already chosen leaves an emptied nook alone (the player's choice)
+  const L = s.channel.layout.slice(); L[0] = null;
+  assert.equal(E.actions.setStreamLayout(s, { spots: L }, t).ok, true);
+  assert.equal(E.actions.setStreamLayout(s, { stageId: s.channel.stage }, t).ok, true);
+  assert.equal(s.channel.layout[0], null);
+});
+
+test('pantry: stream leftovers come home even into a full pantry, and pantryInfo says how far over it is', () => {
+  const s = channel(57);
+  const t = s.lastTick;
+  const cap = E.pantryInfo(s).capacity;
+  s.pantry.sunflower = cap - 10;
+  E.actions.setStreamLayout(s, { spots: fill('tray', { seedId: 'sunflower', scoops: 3 }) }, t);
+  assert.equal(E.actions.goLive(s, {}, t).ok, true);
+  s.pantry.nyjer = 200;   // the pantry fills up again while the stream is on
+  E.advance(s, t + 20 * MIN);
+  assert.equal(E.actions.endStream(s, {}, t + 20 * MIN).ok, true);
+  const p = E.pantryInfo(s);
+  assert.ok(p.used > cap, 'nothing was thrown away');
+  assert.equal(p.over, p.used - cap);
+  assert.equal(p.free, 0);
+  assert.ok(E.seedSizes(s, 'sunflower').every(z => !z.fits), 'no more seed fits until the extra is used');
 });

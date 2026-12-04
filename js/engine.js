@@ -12,7 +12,7 @@ import { BIRDS, BIRD_BY_ID, REGIONS } from './data/birds.js';
 import { ITEMS, ITEM_BY_ID, SEED_SIZES, SIZE_BY_ID, PANTRY_LEVELS, STREAM_TREATS, TREAT_BY_ID, STREAM_TREAT_MAX, STREAM_STAGES, STAGE_BY_ID,
   STREAM_VESSELS, VESSEL_BY_ID, VESSEL_MAX, STREAM_DECOR, DECOR_BY_ID, STREAM_LOCATIONS, LOCATION_BY_ID, CRITTER_BY_ID, STREAM_LAYERS, STREAM_STYLE_OF } from './data/items.js';
 
-export const VERSION = 8;
+export const VERSION = 9;
 const MIN = 60 * 1000, HOUR = 60 * MIN, DAY = 24 * HOUR;
 
 // ───────────────────────────── tuning ─────────────────────────────
@@ -101,6 +101,7 @@ export const TUNING = {
     // the cam setup (v8): vessels on two layers suit feeding styles (data: STREAM_VESSELS, STREAM_LAYERS, STREAM_LOCATIONS)
     charmMax: 0.3,                       // cute vessels add their charm to the viewer appeal, at most this much
     roofDraw: 1.2,
+    shunDraw: 0.3,                       // a bird a location is shunned by (location.shun: open-country birds in the deep forest ...) comes this much as often there
     specialistDraw: 2.5, specialistRare: 6,   // a bird a location is known for (location.known) comes this much more often there (rarity 3+: specialistRare): the forest brings its own cast
     prefillScoops: 2,                    // unlocking a setup heaps its new nooks with this many heaps of free mixed seed                       // a species carved on a hopper roof drops in this much more often ("who is that handsome stranger?")
     // a critter crashing the buffet: arrives at location.critterPerHour (x treatMult with a treat out), never in the first
@@ -224,6 +225,7 @@ export function createInitialState(now = 0, seed) {
 export function migrate(saved) {
   if (!saved || typeof saved !== 'object' || Array.isArray(saved)) return createInitialState(0);
   const num = (v, d = 0) => (typeof v === 'number' && isFinite(v) ? v : d);
+  if (num(saved.version, 1) < 9) saved = refitV8Setups(saved, num);
   const base = createInitialState(num(saved.lastTick, num(saved.createdAt, 0)), num(saved.rng, 1));
   const s = { ...base, ...saved };
   s.version = VERSION;
@@ -352,6 +354,104 @@ export function migrate(saved) {
   if (s.homeRegion && s.nextArrivalAt === null) scheduleArrival(s, s.lastTick);   // older saves, or a save caught between draws
   sync(s, s.lastTick);
   return s;
+}
+
+// ───────────── v8 -> v9: the setups got fewer, bigger vessels ─────────────
+// The v8 slots of every setup ([layer, size, nooks, starting vessel]) and how many decor spots it had. v9 has fewer
+// slots (STREAM_STAGES); an old save's vessels, food, decor and a stream on air are carried over by layer: a vessel goes
+// to a new slot of its size on the same layer, its food with it; food that has no vessel any more fills the empty nooks
+// of that layer in order. Vessels that no longer have a slot simply stay in the kit (they are owned, nothing is lost);
+// food of a stream on air that finds no nook goes back to the pantry (seed) or the treat shelf (a treat 60%+ left).
+const V8_SETUPS = {
+  tray: { slots: [['back', 'small', 1, 'clay_pot'], ['front', 'big', 3, 'bark_canoe']], decor: ['front', 'front', 'back'] },
+  log_table: { slots: [['back', 'small', 1, 'clay_pot'], ['back', 'small', 1, 'clay_pot'], ['back', 'small', 1, 'roof_hopper'], ['front', 'big', 3, 'bark_canoe']], decor: ['front', 'front', 'back', 'back'] },
+  stump_spread: { slots: [['back', 'small', 1, 'coconut_cup'], ['back', 'small', 1, 'clay_pot'], ['back', 'small', 1, 'roof_hopper'], ['front', 'big', 3, 'bark_canoe'], ['front', 'big', 3, 'fox_trough']],
+    decor: ['front', 'front', 'back', 'back', 'back'] },
+  garden_buffet: { slots: [['back', 'small', 1, 'coconut_cup'], ['back', 'small', 1, 'roof_hopper'], ['back', 'small', 1, 'seashell_dish'], ['back', 'small', 1, 'coconut_cup'], ['front', 'big', 4, 'walnut_row'], ['front', 'big', 4, 'hedgehog_log']],
+    decor: ['front', 'front', 'front', 'back', 'back', 'back'] },
+  grand_banquet: { slots: [['back', 'small', 1, 'owl_basket'], ['back', 'big', 4, 'bark_canoe'], ['back', 'small', 1, 'roof_hopper'], ['front', 'small', 1, 'frog_bowl'], ['front', 'big', 4, 'turtle_basin'], ['front', 'big', 4, 'fox_trough'], ['front', 'small', 1, 'gourd_lantern']],
+    decor: ['front', 'back', 'back', 'back', 'back'] },
+};
+/** Old spot list of a v8 setup: [{slot, nook, layer}], back layer first (slots in order), then the front. */
+function v8Spots(old) {
+  const out = [];
+  for (const layer of ['back', 'front']) old.slots.forEach((sl, k) => { if (sl[0] === layer) for (let j = 0; j < sl[2]; j++) out.push({ slot: k, nook: j, layer }); });
+  return out;
+}
+/**
+ * Carry one v8 arrangement over to the v9 stage: {vessels, roofs, decor, spotMap (old spot -> new spot or -1)}.
+ * vessels / roofs / decor are the old arrays (missing = the v8 defaults); the result still goes through cleanRig.
+ */
+function refitV8Rig(stageId, r) {
+  const old = V8_SETUPS[stageId], st = STAGE_BY_ID[stageId];
+  const ov = old.slots.map((sl, k) => (r && Array.isArray(r.vessels) && k < r.vessels.length ? r.vessels[k] : sl[3]));
+  const or = old.slots.map((_, k) => (r && Array.isArray(r.roofs) ? r.roofs[k] ?? null : null));
+  const slotOf = st.slots.map(() => -1), taken = new Set();
+  st.slots.forEach((sl, k) => {
+    // a vessel of the slot's size on the same layer first, then one of its size from the other layer
+    let m = old.slots.findIndex((o, j) => !taken.has(j) && o[0] === sl.layer && o[1] === sl.size && ov[j]);
+    if (m < 0) m = old.slots.findIndex((o, j) => !taken.has(j) && o[1] === sl.size && ov[j]);
+    if (m >= 0) { taken.add(m); slotOf[k] = m; }
+  });
+  const vessels = st.slots.map((sl, k) => (slotOf[k] >= 0 ? ov[slotOf[k]] : sl.v));
+  const roofs = st.slots.map((_, k) => (slotOf[k] >= 0 ? or[slotOf[k]] : null));
+  const os = v8Spots(old), spotMap = os.map(() => -1), used = new Set();
+  // food follows its vessel nook by nook
+  os.forEach((o, i) => {
+    const k = slotOf.indexOf(o.slot);
+    if (k >= 0 && o.nook < st.slots[k].nooks) { const to = st.slotSpots[k][o.nook]; spotMap[i] = to; used.add(to); }
+  });
+  // the rest fills the free nooks of its layer, left to right
+  os.forEach((o, i) => {
+    if (spotMap[i] >= 0) return;
+    for (let to = 0; to < st.n; to++) if (!used.has(to) && st.slots[st.spotSlot[to]].layer === o.layer) { spotMap[i] = to; used.add(to); return; }
+  });
+  const od = r && Array.isArray(r.decor) ? r.decor : [];
+  const decor = st.decor.map(() => null);
+  for (const layer of ['back', 'front']) {
+    const src = old.decor.map((l, k) => (l === layer ? od[k] : undefined)).filter(d => d);
+    let j = 0;
+    st.decor.forEach((d, k) => { if (d.layer === layer && j < src.length) decor[k] = src[j++]; });
+  }
+  return { vessels, roofs, decor, spotMap };
+}
+/** The v8 -> v9 pre-pass over a raw save (returns a shallow copy with channel, pantry and treats refitted). */
+function refitV8Setups(saved, num) {
+  const sc = saved.channel;
+  if (!sc || typeof sc !== 'object') return saved;
+  const out = { ...saved, channel: { ...sc }, pantry: { ...(saved.pantry && typeof saved.pantry === 'object' ? saved.pantry : {}) }, treats: { ...(saved.treats && typeof saved.treats === 'object' ? saved.treats : {}) } };
+  const ch = out.channel;
+  if (sc.rigs && typeof sc.rigs === 'object') {
+    ch.rigs = {};
+    for (const id of Object.keys(sc.rigs)) if (V8_SETUPS[id]) { const x = refitV8Rig(id, sc.rigs[id]); ch.rigs[id] = { vessels: x.vessels, roofs: x.roofs, decor: x.decor }; }
+  }
+  if (V8_SETUPS[sc.stage] && Array.isArray(sc.layout)) {
+    const x = refitV8Rig(sc.stage, sc.rigs && sc.rigs[sc.stage]), lay = new Array(STAGE_BY_ID[sc.stage].n).fill(null);
+    x.spotMap.forEach((to, i) => { if (to >= 0) lay[to] = sc.layout[i] ?? null; });
+    // a long vessel that grew a nook: heap it with what its neighbour holds (it is only the plan; going live takes it from the pantry)
+    const st = STAGE_BY_ID[sc.stage];
+    st.slotSpots.forEach(sp => { for (let j = 1; j < sp.length; j++) if (!lay[sp[j]] && lay[sp[j - 1]] && !lay[sp[j - 1]].treatId) lay[sp[j]] = { ...lay[sp[j - 1]] }; });
+    ch.layout = lay;
+  }
+  const sl = sc.live;
+  if (sl && typeof sl === 'object' && V8_SETUPS[sl.stage] && Array.isArray(sl.spots)) {
+    const x = refitV8Rig(sl.stage, { vessels: sl.vessels, roofs: sl.roofs, decor: sl.decor }), st = STAGE_BY_ID[sl.stage];
+    const spots = new Array(st.n).fill(null);
+    sl.spots.forEach((sp, i) => {
+      if (!sp || typeof sp !== 'object' || !sp.cell) return;
+      const to = i < x.spotMap.length ? x.spotMap[i] : -1;
+      if (to >= 0) { spots[to] = sp; return; }
+      // no nook for it any more: back where it came from, like at the end of a stream
+      const left = Math.max(0, num(sp.left)), units = Math.max(0, num(sp.units));
+      if (sp.cell.treatId && TREAT_BY_ID[sp.cell.treatId]) { if (units > 0 && left / units >= T.stream.treatBack) out.treats[sp.cell.treatId] = Math.min(STREAM_TREAT_MAX, Math.floor(num(out.treats[sp.cell.treatId])) + 1); }
+      else if (ITEM_BY_ID[sp.cell.seedId] && !ITEM_BY_ID[sp.cell.seedId].free && left >= 1) out.pantry[sp.cell.seedId] = Math.floor(num(out.pantry[sp.cell.seedId])) + Math.floor(left);
+    });
+    const remap = i => (Number.isInteger(i) && i >= 0 && i < x.spotMap.length ? x.spotMap[i] : -1);
+    ch.live = { ...sl, spots, vessels: x.vessels, roofs: x.roofs, decor: x.decor,
+      birds: (Array.isArray(sl.birds) ? sl.birds : []).filter(b => b && remap(b.spot) >= 0).map(b => ({ ...b, spot: remap(b.spot) })),
+      crit: sl.crit && typeof sl.crit === 'object' && remap(sl.crit.spot) >= 0 ? { ...sl.crit, spot: remap(sl.crit.spot) } : null };
+  }
+  return out;
 }
 
 /** A stage's starting arrangement: the vessels its slots come with, no roof birds yet, a moss tuft and pinecones. */
@@ -830,7 +930,7 @@ function stagePool(state, stage, cells, t) {
     const loc = stage.loc, style = streamStyle(bird.id);
     const where = loc ? loc.style[style] * (rare ? loc.rare : 1) : 1;
     const roof = stage.roofOf && stage.roofOf.includes(bird.id) ? S.roofDraw : 1;
-    const known = loc && loc.known && loc.known.includes(bird.id) ? (rare ? S.specialistRare : S.specialistDraw) : 1;
+    const known = loc && loc.known && loc.known.includes(bird.id) ? (rare ? S.specialistRare : S.specialistDraw) : loc && loc.shun && loc.shun.includes(bird.id) ? S.shunDraw : 1;
     const rate = S.rate[bird.rarity - 1] * T.visitsPerHour[bird.rarity - 1] * Math.sqrt(food) * (1 + T.reserve.bonus * (state.reserves[bird.region] || 0))
       * (rare ? rareBoost * fame : 1) * where * roof * known;
     rows.push({ bird, rate, food, favourite });
@@ -1957,8 +2057,12 @@ export const actions = {
     if (!c.stages[stageId]) return fail('stage_locked');
     const n = st.n, rig = draftRig(state, stageId);
     let layout;
-    if (spots === undefined) layout = openOnly(rig, refitLayout(c.layout, STAGE_BY_ID[c.stage], st));
-    else {
+    if (spots === undefined) {
+      layout = openOnly(rig, refitLayout(c.layout, STAGE_BY_ID[c.stage], st));
+      // switching to another setup never shows bare vessels: every nook the carried-over food leaves empty comes
+      // heaped with free mixed seed, like unlocking it did (re-selecting the same setup changes nothing)
+      if (stageId !== c.stage) layout = layout.map((cell, i) => (cell || !rig.open[i] ? cell : { seedId: 'mixed_seed', scoops: T.stream.prefillScoops }));
+    } else {
       if (!Array.isArray(spots) || spots.length !== n) return fail('bad_layout', { spots: n });
       layout = spots.map(cleanCell);
       for (let i = 0; i < n; i++) if (spots[i] !== null && spots[i] !== undefined && (!layout[i] || !rig.open[i])) return fail('bad_layout', { spot: i });
@@ -2122,7 +2226,11 @@ export const actions = {
     }
     if (sign !== undefined) c.sign = cleanSign(sign);
     c.rigs[stageId] = next;
-    if (stageId === c.stage) c.layout = openOnly(draftRig(state), c.layout);
+    if (stageId === c.stage) {
+      // a vessel set into an empty slot comes heaped with free mixed seed, like a new setup: it never starts out bare
+      const before = rigOf(st, cur, c.location).open, after = draftRig(state).open;
+      c.layout = openOnly(draftRig(state), c.layout).map((cell, i) => (cell || !after[i] || before[i] ? cell : { seedId: 'mixed_seed', scoops: T.stream.prefillScoops }));
+    }
     return { stageId, rig: { vessels: next.vessels.slice(), roofs: next.roofs.slice(), decor: next.decor.slice() }, location: c.location, sign: c.sign };
   }),
 
@@ -2600,12 +2708,13 @@ export function channelInfo(state, now = state.lastTick) {
     live: !!(c.started && c.live), stage: c.stage, streams: c.streams, recapWaiting: !!(c.recap && !c.recap.seen),
     nextMilestone: next, milestonesReached: c.milestone, earned: c.earned };
 }
-/** The pantry: {level, name, capacity, used, free, stock: [{seedId, units}], treats: [{treatId, count}], next: {level, name, capacity, price, affordable} | null}. */
+/** The pantry: {level, name, capacity, used, free, over (units above capacity: stream leftovers squeezed in), stock: [{seedId, units}], treats: [{treatId, count}], next: {level, name, capacity, price, affordable} | null}. */
 export function pantryInfo(state) {
   const lv = PANTRY_LEVELS[Math.min(PANTRY_LEVELS.length - 1, state.pantryLevel || 0)];
   const used = pantryUsed(state);
   const nx = PANTRY_LEVELS[lv.level + 1] || null;
   return { level: lv.level, name: lv.name, desc: lv.desc, capacity: lv.capacity, used, free: Math.max(0, lv.capacity - used),
+    over: Math.max(0, used - lv.capacity),   // stream leftovers always come home, even into a full pantry (nothing is thrown away)
     stock: ITEMS.filter(it => it.category === 'seed' && !it.free).map(it => ({ seedId: it.id, units: state.pantry[it.id] || 0 })),
     treats: STREAM_TREATS.map(t => ({ treatId: t.id, count: state.treats[t.id] || 0, max: STREAM_TREAT_MAX })),
     next: nx ? { level: nx.level, name: nx.name, desc: nx.desc, capacity: nx.capacity, price: nx.price, affordable: canAfford(state, nx.price) } : null };
