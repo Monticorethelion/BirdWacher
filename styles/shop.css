@@ -755,3 +755,171 @@
   .st-chip { min-height: 48px; }
   .st-dock { padding-bottom: 3px; }
 }
+
+/* ===== the feeder cam (v8): blurred location backdrop, a back layer, a front layer ===== */
+.cam { position: relative; width: 100%; aspect-ratio: 400 / 250; overflow: hidden; border-radius: 8px; background: #b9c9a8; isolation: isolate; container-type: inline-size; }
+.cam-zoom, .cam-bg, .cam-lay, .cam-hot { position: absolute; inset: 0; }
+.cam-bg svg { width: 100%; height: 100%; display: block; }
+/* the scene is 400x300; the frame crops its top 50 units (CAM.top) (sky nobody needs), like a lens framed on the food */
+.cam > .cam-zoom { inset: auto 0 0 0; aspect-ratio: 4 / 3; }
+.cam-lay > svg { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+.cam-lay.back > svg, .cam-lay.back .cam-birds { filter: blur(.6px) saturate(.9) brightness(.97); opacity: .94; }
+.cam-lay.front { z-index: 2; }
+.cam::after { content: ''; position: absolute; inset: 0; z-index: 4; pointer-events: none; border-radius: inherit;
+  box-shadow: inset 0 0 40px rgba(30, 22, 18, .35); background: radial-gradient(ellipse at 50% 45%, transparent 62%, rgba(30, 22, 18, .18)); }
+.cam-birds { position: absolute; inset: 0; pointer-events: none; }
+.cam-bird { position: absolute; display: block; aspect-ratio: 1; transform: translate(-46.7%, -83.3%); transition: left .9s cubic-bezier(.4, 1.3, .5, 1), top .9s cubic-bezier(.4, 1.3, .5, 1), opacity .6s; }
+.cam-bird.flip { transform: translate(-53.3%, -83.3%); }
+.cam-bird svg { width: 100%; height: 100%; display: block; overflow: visible; }
+.cam-bird.land { animation: cam-land .8s cubic-bezier(.3, 1.3, .5, 1); }
+.cam-bird.hop { animation: cam-hop .6s ease-out; }
+.cam-bird.leave { opacity: 0; translate: 0 -40%; transition: opacity .6s, translate .6s; }
+@keyframes cam-land { from { opacity: 0; translate: 0 -60%; } 60% { opacity: 1; } to { translate: 0 0; } }
+@keyframes cam-hop { 40% { translate: 0 -18%; } }
+.cam-crit { position: absolute; z-index: 3; aspect-ratio: 1; transform: translate(-50%, -86.7%); pointer-events: none; opacity: 0; transition: opacity .5s; }
+.cam-crit.on { opacity: 1; animation: cam-crash .7s cubic-bezier(.3, 1.4, .5, 1); }
+.cam-crit.back { z-index: 1; filter: blur(.5px); }
+.cam-crit.leave { opacity: 0; translate: 30% -30%; transition: opacity .6s, translate .6s; }
+.cam-crit svg { width: 100%; height: 100%; display: block; overflow: visible; }
+@keyframes cam-crash { from { translate: calc(var(--fx, 1) * -80%) -70%; rotate: -14deg; } to { translate: 0 0; rotate: 0deg; } }
+.cam-crash { position: absolute; left: 50%; top: 34%; z-index: 6; transform: translate(-50%, -50%) rotate(-6deg); font: 700 2rem/1 var(--font-hand); color: #fffaf0;
+  background: var(--berry); padding: 4px 14px; border-radius: 6px; box-shadow: 0 3px 0 rgba(0,0,0,.25); opacity: 0; pointer-events: none; white-space: nowrap; }
+.cam-crash.go { animation: cam-banner 2.6s ease-out; }
+@keyframes cam-banner { 0% { opacity: 0; scale: .4; } 12% { opacity: 1; scale: 1.15; } 20% { scale: 1; } 80% { opacity: 1; } 100% { opacity: 0; scale: 1; } }
+
+/* setup hotspots over the scene (each at least 44px) */
+.cam-hot { z-index: 5; pointer-events: none; }
+.cam-slot { position: absolute; pointer-events: auto; transform: translate(-50%, -50%); min-width: 44px; min-height: 44px; border: 0; background: transparent; border-radius: 12px; cursor: pointer; padding: 0; }
+.cam-slot:focus-visible { outline: 3px solid var(--sun); }
+.cam-slot.on { box-shadow: 0 0 0 2px rgba(242, 193, 78, .0); }
+.cam-dspot { position: absolute; pointer-events: auto; transform: translate(-50%, -50%); width: 44px; height: 44px; border-radius: 50%; border: 2px dashed rgba(255, 250, 240, .9);
+  background: rgba(59, 47, 42, .25); color: #fffaf0; font: 700 1.4rem/1 var(--font-body); cursor: pointer; padding: 0; }
+.cam-dspot.full { border-style: solid; background: rgba(255, 250, 240, .12); }
+.cam-dspot.on { border-color: var(--sun); box-shadow: 0 0 0 3px rgba(242, 193, 78, .6); background: rgba(242, 193, 78, .25); }
+
+.st-camwrap { position: relative; margin: 6px 0 4px; }
+.st-camwrap .cam { box-shadow: 0 0 0 5px #3d332e, 0 4px 10px rgba(59,47,42,.35); margin: 5px 0; width: calc(100% - 10px); margin-left: 5px; }
+.st-locnote { display: block; margin-top: 8px; font-size: .85rem; text-align: center; }
+.st-chiprow { display: flex; align-items: center; gap: 6px; min-width: 0; }
+.st-chiprow .st-stages { flex: 1; min-width: 0; margin: 0; padding: 4px 2px 6px; }
+.st-rowlab { flex: 0 0 auto; width: 3.2em; font: 700 .78rem var(--font-body); text-transform: uppercase; letter-spacing: .06em; color: var(--ink-soft); }
+.st-stage.loc b { font-size: 1.05rem; }
+.st-modes { display: flex; gap: 4px; margin: 8px 0 6px; background: var(--paper-dark, #e6d7b8); padding: 3px; border-radius: 8px; }
+.st-mode { flex: 1; min-height: 44px; border: 0; border-radius: 6px; background: transparent; font: 700 1rem var(--font-body); color: var(--ink-soft); cursor: pointer; }
+.st-mode[aria-selected="true"] { background: var(--paper-light, #fffaf0); color: var(--ink); box-shadow: 0 1px 3px rgba(59,47,42,.25); }
+.st-panel { min-width: 0; }
+.st-slothead { display: flex; align-items: center; gap: 8px; margin: 4px 0 6px; min-width: 0; }
+.st-slothead .grow { min-width: 0; display: flex; flex-direction: column; }
+.st-slothead b { font-size: 1.05rem; line-height: 1.2; }
+.st-slothead small { font-size: .8rem; color: var(--ink-soft); }
+.st-slotnav { flex: 0 0 44px; height: 44px; border: 0; border-radius: 50%; background: var(--paper-dark, #e6d7b8); font: 700 1.5rem/1 var(--font-body); color: var(--ink); cursor: pointer; }
+.st-slotart { flex: 0 0 64px; height: 50px; display: flex; align-items: flex-end; justify-content: center; }
+.st-slotart svg { max-width: 64px; max-height: 50px; }
+.st-noslot { display: inline-flex; width: 44px; height: 44px; align-items: center; justify-content: center; border: 2px dashed var(--ink-soft); border-radius: 10px; font-style: normal; color: var(--ink-soft); font-weight: 700; }
+.st-suits { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 2px; }
+.st-suit { display: inline-flex; gap: 3px; align-items: baseline; font-size: .72rem; color: var(--ink-soft); }
+.st-suit i { font-style: normal; }
+.st-suit b { font-size: .7rem; letter-spacing: -1px; color: var(--moss); }
+.st-suit.d0 b { color: #b9a98e; }
+.st-nooks { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; margin: 4px 0 6px; }
+.st-nooks.n1 { grid-template-columns: minmax(0, 120px); justify-content: center; }
+.st-nooks.n2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.st-nooks.n3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.st-nook { position: relative; min-height: 64px; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; gap: 1px; padding: 4px 2px 3px; border: 0; border-radius: 10px;
+  background: #efe3c8; box-shadow: inset 0 2px 0 rgba(255,255,255,.5), 0 2px 0 rgba(59,47,42,.18); cursor: pointer; color: var(--ink); font: inherit; }
+.st-nook.empty { background: repeating-linear-gradient(-45deg, #efe3c8 0 6px, #e8dabb 6px 12px); }
+.st-nook .st-pile svg { width: 52px; height: auto; display: block; }
+.st-nook small { font-size: .72rem; line-height: 1.1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
+.st-nook.pop { animation: st-pop .35s cubic-bezier(.3,1.6,.5,1); }
+.st-nook.idle { box-shadow: 0 0 0 2px var(--berry); }
+.st-plus1 { font: 700 1.6rem/1 var(--font-body); color: var(--ink-soft); margin-bottom: 6px; }
+.st-nook .st-scoops { position: static; display: flex; gap: 2px; } .st-nook .st-scoops i { width: 6px; height: 6px; border-radius: 50%; background: #d6c5a2; box-shadow: none; } .st-nook .st-scoops i.on { background: var(--moss); }
+.st-idle { position: absolute; right: 4px; top: 3px; width: 16px; height: 16px; border-radius: 50%; background: var(--berry); color: #fff; font: 700 .7rem/16px var(--font-body); text-align: center; }
+.st-quick { display: flex; gap: 6px; justify-content: center; margin: 4px 0 2px; }
+.st-quick .btn, .st-signrow .btn { min-height: 44px; }
+.st-vcards { display: flex; gap: 8px; overflow-x: auto; padding: 6px 2px 10px; scrollbar-width: none; scroll-snap-type: x proximity; }
+.st-vcards::-webkit-scrollbar { display: none; }
+.st-vcard, .st-dcard { flex: 0 0 128px; scroll-snap-align: start; min-height: 44px; display: flex; flex-direction: column; align-items: center; gap: 1px; padding: 6px 6px 8px; border: 0; border-radius: 8px;
+  background: var(--paper-light, #fffaf0); box-shadow: 0 2px 4px rgba(59,47,42,.2); cursor: pointer; color: var(--ink); font: inherit; text-align: center; }
+.st-dcard { flex-basis: 84px; }
+.st-vcard.on, .st-dcard.on { box-shadow: 0 0 0 3px var(--sun), 0 2px 4px rgba(59,47,42,.25); background: #fff6d8; }
+.st-vcard.unowned, .st-dcard.unowned { background: #f2e8d2; }
+.st-vcard.locked { opacity: .65; }
+.st-vcard.out, .st-dcard.out { background: transparent; box-shadow: inset 0 0 0 2px #d6c5a2; justify-content: center; }
+.st-vart { height: 64px; display: flex; align-items: flex-end; justify-content: center; }
+.st-vart svg { max-width: 116px; max-height: 64px; width: auto; height: auto; }
+.st-vcard b, .st-dcard b { font-size: .88rem; line-height: 1.15; }
+.st-vcard > small { font-size: .72rem; color: var(--ink-soft); }
+.st-vcard .st-suits { justify-content: center; gap: 4px; }
+.st-vcard .st-suit { flex-direction: column; align-items: center; gap: 0; }
+.st-vst { font-style: normal; font-size: .74rem; margin-top: 3px; padding: 1px 6px; border-radius: 4px; background: #e8dcc0; display: inline-flex; align-items: center; gap: 2px; }
+.st-vst.on { background: var(--moss); color: #fffaf0; }
+.st-vst.buy { background: #fff1c4; }
+.st-vst .st-ic { width: 13px; height: 13px; }
+.st-roofs { margin: 4px 0; }
+.st-roofrow { display: flex; gap: 6px; overflow-x: auto; padding: 4px 2px 6px; scrollbar-width: none; }
+.st-roof { flex: 0 0 48px; height: 48px; border: 0; border-radius: 50%; background: var(--paper-light, #fffaf0); box-shadow: 0 1px 3px rgba(59,47,42,.25); cursor: pointer; display: flex; align-items: center; justify-content: center; padding: 0; }
+.st-roof.on { box-shadow: 0 0 0 3px var(--sun); }
+.st-roof svg { width: 40px; height: 40px; }
+.st-plain { font-size: .72rem; color: var(--ink-soft); }
+.st-signrow { margin: 6px 0; } .st-signrow .row { display: flex; gap: 6px; } .st-signrow input { flex: 1; min-width: 0; min-height: 44px; }
+.st-how { font-size: .82rem; margin: 4px 0; }
+.st-stylebar { display: flex; height: 20px; border-radius: 10px; overflow: hidden; margin: 6px 0; font-size: .7rem; color: #fffaf0; }
+.st-stylebar i { display: flex; align-items: center; justify-content: center; font-style: normal; white-space: nowrap; overflow: hidden; min-width: 0; }
+.st-stylebar span { overflow: hidden; text-overflow: ellipsis; padding: 0 4px; }
+.st-stylebar .s-ground { background: #9a7148; } .st-stylebar .s-perch { background: #6f8f5b; } .st-stylebar .s-cling { background: #427b7d; }
+.st-advice { display: flex; flex-direction: column; gap: 6px; margin: 6px 0; }
+.st-adv { display: flex; align-items: center; gap: 8px; padding: 6px 8px; border-radius: 8px; background: #fff6d8; box-shadow: inset 0 0 0 1px #f0dc9c; }
+.st-adv .grow { min-width: 0; font-size: .9rem; line-height: 1.25; }
+.st-adv small { display: block; color: var(--moss); font-weight: 700; font-size: .78rem; }
+.st-adv .btn { min-height: 44px; flex: 0 0 auto; }
+.st-adv .st-ic { width: 14px; height: 14px; }
+.st-live .st-tvscreen { height: auto; background: none; }
+.st-live .st-tvscreen .cam { border-radius: 6px; }
+.st-live .st-onair, .st-live .st-watch, .st-loctag, .st-live .st-timer { z-index: 7; }
+.st-live .st-watch { left: 70px; right: auto; top: 8px; bottom: auto; line-height: 1.55; }
+.st-loctag { position: absolute; right: 8px; top: 8px; padding: 0 7px; background: rgba(59,47,42,.6); color: #fff; border-radius: 4px; font-size: .8rem; }
+.st-live .st-timer { position: absolute; right: 8px; top: 8px; padding: 0 7px; background: rgba(59,47,42,.6); color: #fff; border-radius: 4px; font-size: .8rem; }
+.st-live .st-clipflash, .st-live .st-onairstamp { z-index: 7; }
+.st-livestats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 4px 6px; }
+.st-cl.crash { background: #fde3dc; border-radius: 4px; }
+.st-cl .st-nbird svg { width: 26px; height: 26px; }
+.st-moments ul { list-style: none; padding: 0; margin: 4px 0; display: flex; flex-direction: column; gap: 3px; }
+.st-moments li { display: flex; align-items: center; gap: 6px; font-size: .88rem; }
+.st-mart svg { width: 30px; height: 30px; display: block; }
+.st-gart { flex: 0 0 64px; display: flex; justify-content: center; } .st-gart svg { max-width: 64px; max-height: 44px; }
+.st-growbox .st-nextstage + .st-nextstage { margin-top: 8px; padding-top: 8px; border-top: 1px dashed #d6c5a2; }
+
+/* ===== the live feeder cam, round 2: a taller frame, a director that cuts between close shots, chat right under the cam ===== */
+.st-live .cam { aspect-ratio: 400 / 285; }
+.st-live .cam > .cam-zoom { inset: 0 auto auto 0; width: 100%; aspect-ratio: 4 / 3; transform-origin: 0 0; transform: translate(0, -5%); will-change: transform; }
+.cam-cut { position: absolute; inset: 0; z-index: 5; pointer-events: none; background: #1f1820; opacity: 0; }
+.cam-cut.go { animation: cam-cut .45s ease-out; }
+@keyframes cam-cut { 0% { opacity: .55; } 100% { opacity: 0; } }
+.st-camtag { position: absolute; left: 8px; bottom: 8px; z-index: 7; padding: 0 7px; border-radius: 4px; background: rgba(59,47,42,.55); color: #fffaf0;
+  font: .78rem/1.5 var(--font-body); letter-spacing: .02em; max-width: 70%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; pointer-events: none; }
+.st-camtag::before { content: ''; display: inline-block; width: 6px; height: 6px; margin-right: 5px; border-radius: 50%; background: #e8574a; vertical-align: 1px; }
+.cam-bird.tussle svg { animation: cam-tussle .32s ease-in-out infinite alternate; transform-origin: 50% 90%; }
+.cam-bird.tussle::after { content: ''; position: absolute; left: 30%; top: 8%; width: 40%; height: 30%; pointer-events: none;
+  background: radial-gradient(circle, #fffaf0 0 18%, transparent 20%) 0 0 / 33% 50%; opacity: .9; animation: cam-puff .64s ease-out infinite; }
+@keyframes cam-tussle { from { rotate: -9deg; translate: -4% 0; } to { rotate: 8deg; translate: 5% -7%; } }
+@keyframes cam-puff { from { opacity: .9; scale: .6; } to { opacity: 0; scale: 1.5; translate: 0 -30%; } }
+.st-live .st-chatbox { margin-top: 8px; }
+.st-live .st-chatlog { height: 150px; }
+.st-chatn { font: .8rem var(--font-body); color: var(--pencil); margin-left: 6px; }
+.st-live .st-livestats { margin-top: 8px; gap: 3px 4px; }
+.st-live .st-livestats > span { padding: 2px 3px; min-width: 0; }
+.st-live .st-livestats small { font-size: .68rem; white-space: nowrap; }
+.st-live .st-livestats b { font-size: 1rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+@media (prefers-reduced-motion: reduce) { .cam-bird.tussle svg, .cam-bird.tussle::after { animation: none; } }
+/* the recap's clip of the day: a still from the cam itself */
+.st-clipday.wide { flex-direction: column; align-items: stretch; gap: 6px; }
+.st-clipframe { margin: 0 4px; padding: 7px 7px 30px; transform: rotate(-1.5deg); width: auto; height: auto; }
+.st-clipcam { position: relative; }
+.st-clipcam .cam { aspect-ratio: 400 / 285; border-radius: 3px; }
+.st-clipcam .cam > .cam-zoom { inset: 0 auto auto 0; width: 100%; aspect-ratio: 4 / 3; transform-origin: 0 0; }
+.st-clipcam .st-onair { position: absolute; left: 6px; top: 6px; z-index: 7; }
+.st-clipcam .cam-crit.still { animation: none; }
+.cam-bird.flee { translate: 70% -75%; rotate: -14deg; }
+.st-clipday.wide .st-clipcap { text-align: center; }
+.st-replay i { background: #f2c14e; }

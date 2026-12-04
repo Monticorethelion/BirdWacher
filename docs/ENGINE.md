@@ -8,6 +8,7 @@ catalogue. This file is the contract screens code against. Everything here is co
 import * as E from './engine.js';                  // from a screen: '../engine.js'
 import { ITEMS, ITEM_BY_ID, ITEMS_BY_CATEGORY } from './data/items.js';
 import { SEED_SIZES, PANTRY_LEVELS, STREAM_TREATS, STREAM_STAGES } from './data/items.js';   // the livestream catalogue
+import { STREAM_VESSELS, STREAM_DECOR, STREAM_LOCATIONS, STREAM_LAYERS } from './data/items.js';  // the feeder cam (v8)
 
 E.createInitialState(now, seed?) -> state          // homeRegion null until chooseHome
 E.advance(state, now)            -> events[]       // simulate lastTick..now (offline gaps too), mutates state
@@ -123,9 +124,16 @@ Treat the state as read-only outside the engine. It is plain JSON (safe to `JSON
     milestone,                    // how many TUNING.milestones have been paid
     footageMs,                    // total time on air with a bird on the stage
     earned,                       // coins ever claimed
-    stage,                        // selected stage id (STREAM_STAGES)
-    stages: { [stageId]: 1 },     // unlocked stages ('tray' always)
-    layout: [cell | null, ...],   // the arranged stage, one entry per spot (cols x rows); cell = {seedId, scoops 1-3} | {treatId}
+    stage,                        // selected setup id (STREAM_STAGES; the UI says "setup")
+    stages: { [stageId]: 1 },     // unlocked setups ('tray' always)
+    layout: [cell | null, ...],   // the food, one entry per nook (stage.n; see "The feeder cam"); cell = {seedId, scoops 1-3} | {treatId}
+                                  // a nook whose slot has no vessel is always null
+    rigs: { [stageId]: { vessels: [vesselId | null per slot], roofs: [speciesId | null per slot], decor: [decorId | null per decor spot] } },
+                                  // the crafted setup of every unlocked setup (v8)
+    kit: { vessels: { [vesselId]: count (1-4) }, decor: { [decorId]: 1 } },   // vessel cards and decor owned (v8)
+    location,                     // where the cam films: 'backyard' | 'woodland_edge' | 'deep_forest' (v8)
+    locations: { [locationId]: 1 },   // unlocked places ('backyard' always)
+    sign,                         // the carved sign's words (max 24 characters, only shown with the wood_sign decor)
     live: null | {                // the stream on air - use E.streamInfo
       id, stage, startedAt, lastAt, nextAt,
       spots: [{ cell, units, left } | null],   // units put out / left at lastAt (between events every pile goes down in a straight line)
@@ -133,10 +141,14 @@ Treat the state as read-only outside the engine. It is plain JSON (safe to `JSON
       cool, guests: { [speciesId]: n }, guestCount, missed, peak, subs, coins, clips, appeal, units, crowd, flockClips,
       seq,                        // bird ids
       quietFrom,                  // when the stage last went empty (null while birds are on it)
-      log: [{ t, k: 'land' | 'hop' | 'clip', sp, n?, spot?, from?, food?, clip?, other? }],  // the last 40 happenings, for the live chat
+      log: [{ t, k: 'land' | 'hop' | 'clip' | 'critter', sp, n?, spot?, from?, food?, clip?, other?, crit? }],  // the last 40 happenings, for the live chat
       cost,                       // what the food put out was worth at list price (coins)
       fed, snack, ads,            // units guests have eaten, the snack fund they paid (coins), ad money so far (all floats, already in coins)
       scrapsAt,                   // null, or when the stream wraps up because only scraps are left (see "Channel")
+      vessels, roofs, decor, loc, sign,   // the crafted setup it went live with (v8; changing the setup later does not touch it)
+      critters, critN,            // buffet crashers so far, and the critter dice counter
+      critAt,                     // when the next critter comes (null: none due)
+      crit: null | { kind, spot, at, until },   // a squirrel / chipmunk at the buffet right now
     },
     recap: null | recap,          // the last stream's recap card (see streamEnded); seen: true once dismissed
     streams,                      // streams finished
@@ -324,11 +336,13 @@ With a `trail_cam`, any visitor the player did not photograph has a 40% chance o
 as it leaves (1-3 stars, `auto: true`); this is what fills the journal while away.
 
 **Channel (the feeder livestream).** `startChannel` is possible after the first visit; it pays 3 fans and
-prefills the 2x2 Seed Tray with free mixed seed (2 heaps a dish) so the first stream is one tap away. The
+prefills the Porch Step (a bark canoe at the front, a clay pot on the shelf behind) with free mixed seed (2 heaps a
+nook) so the first stream is one tap away. The
 channel only earns **while a stream is live**; porch arrivals no longer add fans (photos still do:
 `0.5 x stars x rarity x gear`). Gear multiplier = 1 + trail cam 0.1 + streaming kit 0.5 + parabolic mic 0.4.
 
-*Setting up.* A stage is a grid of dishes (`STREAM_STAGES`). The player picks a food and taps a dish:
+*Setting up.* A setup is a set of vessels with nooks (`STREAM_STAGES`, see "The feeder cam"); a nook is what this
+section calls a dish. The player picks a food and taps a nook:
 a seed dish holds 1-3 heaps (`stage.scoop` units each; the UI calls one unit a "scoop" everywhere, pantry and
 feeder included, and a dish's 1-3 steps "heaps"), a treat (`STREAM_TREATS`, bought onto the treat shelf, 9 max
 each) is one dish. `setStreamLayout` saves the arrangement; `streamForecast` reads it back live. What the layout decides:
@@ -402,17 +416,73 @@ grown roster runs at 9-12 of 12; the free starter tray averages about 3 of 4 (te
 
 *Clips.* First-ever guests (`first`), rarity 3+ guests (`rare`), a squabble when a party lands next to a
 different bird (4% x show.clip, x1.6 if they are on different foods), a flock of 3+ (`flock`, once) and a full
-stage (`crowd`, once) make clips; the best 5 are kept, the best is the clip of the day. When the stream ends its
+stage (`crowd`, once) make clips; the best 5 are kept, the best is the clip of the day. The same moment is kept
+once: a second clip of the same kind and bird(s) (a second rare oriole, the same pair squabbling again) replaces the
+first only if it scores higher (critter clips are each their own moment, at most two). When the stream ends its
 takings plus a clip bonus (`2.5 x score x (1 + sqrt(fans)/80)` coins, and a golden feather with chance
 `(score - 8)/18`, max 50%) go into the tip jar (`claimChannel`); leftover paid seed goes back into the
 pantry and a treat with at least 60% left goes back on the treat shelf (`recap.treatsBack`). `endStream` wraps
 up early. The recap waits in `channel.recap` until `dismissStreamRecap`.
 
-*Progression.* Bigger stages need fans and coins (`unlockStage`): Seed Tray 2x2 (free), Log Table 3x2
-(40 fans, 180c, 1 centre spot), Stump Spread 3x3 (250 fans, 700c + 20t), Garden Buffet 4x3 (1,200 fans,
-2,200c + 3f), Grand Banquet 4x4 (5,000 fans, 6,000c + 6f); each pulls more viewers (x1.1 .. x1.7).
+*Progression.* Bigger setups need fans and coins (`unlockStage`; every nook of the new setup that the carried-over
+layout leaves empty comes heaped with `prefillScoops` 2 heaps of free mixed seed, so an upgrade never looks emptier): Porch Step (4 nooks, free), Mossy Log
+(6 nooks, 40 fans, 180c, a centre pedestal), Stump Spread (9, 250 fans, 700c + 20t), Woodland Buffet (12, 1,200 fans,
+2,200c + 3f), Forest Banquet (16, 5,000 fans, 6,000c + 6f); each pulls more viewers (x1.1 .. x1.7). Places to film
+(`unlockLocation`) and vessel cards (`buyVessel`) grow alongside (see "The feeder cam").
+Each setup comes with its own vessels (slot `v`, handed over into the kit on unlock), so every tier looks different
+at once: Porch Step a bark canoe and a tipped pot; Mossy Log the canoe on a fallen log, two pots and a Bird Totem Stump;
+Stump Spread a canoe and a Sleeping Fox on two stumps, a coconut cup; Woodland Buffet a Walnut-Shell Row and a Pinecone
+Hedgehog on a plank, a Big Scallop Shell and coconut cups; Forest Banquet a Stone Turtle, the fox, a Stone Frog and a
+Gourd House on a giant log, a Willow Owl and a back canoe (saves from before this change get the new vessels in their kit on load; the save shape is unchanged).
 Fan milestones pay their bonus automatically (event `milestone`). The channel is about a third of a
 casual player's coins (see Pacing).
+
+**The feeder cam (v8).** The stream is an eye-level camera on a crafted setup in front of a blurred location
+backdrop. A setup (`STREAM_STAGES`) has **slots** on two layers: `front` (close, big, low) and `back` (a shelf or
+branch behind, higher and smaller). Every slot takes one **vessel** of its size (`big`: long, 3-4 nooks; `small`:
+1 nook), and every nook holds one food cell. The engine's spots are the nooks, numbered back layer first (slots in
+order, nooks left to right), then front; `stage.n` nooks in all (4 / 6 / 9 / 12 / 16, the same counts as the old
+grids, so layouts carried over). Derived per stage: `spotSlot`, `spotNook`, `slotSpots`, `centre` (the nooks of a
+`feature` slot: the ★ pedestal where a treat is a centrepiece), `decor` (`[{layer, x}]` decor anchors).
+Neighbours (`E.stageNeighbours`): nooks side by side in a vessel, the end nooks of the next slot on the same layer,
+and each back nook to the nearest front nook within 80 units (hops and patches use these).
+
+- *Vessels* (`STREAM_VESSELS`, natural materials only): each has `suits: {ground, perch, cling}` and a little
+  `charm` (viewer appeal, total at most +0.3). Feeding style per species: `E.streamStyle(id)` (`STREAM_STYLE_OF`:
+  doves, sparrows, juncos, towhees, quail ... are `ground`; woodpeckers, nuthatches, creepers, chickadee-like
+  hangers are `cling`; everyone else `perch`). Layer multipliers (`STREAM_LAYERS`): front ground 1.15 / perch 1 /
+  cling 0.9, back 0.85 / 1.1 / 1.15. A nook's **fit** for a bird = `vessel.suits[style] x layer[style]`; it multiplies
+  that nook's food weight in the pool (who comes) and the dish choice when a guest lands or hops. So a low stone dish
+  at the front pulls doves, a walnut row on the back shelf pulls finches and chickadees.
+- *Bird Totem Stump* (id `roof_hopper`, `roof: true`, small; a hollowed birch stump with a carved, painted bird sitting
+  on its lid): the player carves a species from their journal (seen at home or away) for the lid (`rig.roofs[slot]`).
+  That species' rate is x`roofDraw` 1.2 while the stump is out.
+- *Decor* (`STREAM_DECOR`): moss tuft and pinecones free, the rest 4-16 trinkets (`buyDecor`); placed on decor
+  anchors on either layer. **No gameplay effect at all** (tested: forecast and whole streams are identical). The
+  carved sign shows `channel.sign`.
+- *Locations* (`STREAM_LOCATIONS`): Back Garden (free; ground x1.1, cling x0.95; critters 0.15/h: chipmunk, grey
+  squirrel), Woodland Edge (60 fans + 300c; perch x1.15, cling x1.1, rare x1.3, viewers x1.1; 0.22/h), Deep Forest
+  (600 fans + 1,400c + 20t; perch x1.1, cling x1.3, rare x1.7, viewers x1.25; 0.3/h). The style multiplier scales
+  each guest's rate, `rare` scales rarity 3+ birds. A stream keeps the place it went live at (`live.loc`).
+  Each place beyond the garden is **known for** some birds (`location.known`, species from every region; only the
+  ones on my list matter): they come x`specialistDraw` 2.5 more often there, rarity 3+ x`specialistRare` 6. So moving
+  the cam changes the cast, like pulling the feeder sled to a new clearing: Woodland Edge brings cardinals, orioles and
+  hummingbirds (Eastern Backyard), Deep Forest jays, wrens and the pileated woodpecker. Measured on a grown Forest
+  Banquet (Eastern Backyard, word got round): Back Garden 7-8 kinds, 6-11 orioles, no woodpecker; Woodland Edge 8-9 kinds,
+  32-36 orioles, 2x the cardinals; Deep Forest 9 kinds, 2x the jays and wrens, 3-4 pileated woodpeckers a stream.
+- *Critters* (`STREAM_CRITTERS`): from 12 min after going live, a squirrel or chipmunk comes at the location's rate
+  (x1.4 when a treat is out). It picks a front nook with food (weighted by what is left), scares every bird off,
+  eats `min(5, half the pile)`, stays 50-120 s and blocks arrivals until 20 s after it leaves. It makes a `critter`
+  clip (score 5.5 + 0.7 per bird scared, max 11; 2.5 if nobody was there) and a log line, so the chat explodes and
+  the recap lists it; at most two critter clips are kept per stream. Critter dice come from their own hash of
+  (stream start, `critN`), so they never shift the porch's random numbers; offline catch-up equals live play (tested).
+- *Rookie help*: tips, the snack fund and ad money are x`(1 + 1.2 x (1 - fans/300))` below 300 fans, so the very
+  first free stream on the Porch Step nets about 30-40 coins.
+- *Advice*: `streamForecast(state, {advice: true})` tries real changes (heap seed nooks, swap one food, a treat on
+  the pedestal, a better vessel from the kit or the shop, moving foods between layers) through the same estimate and
+  returns only those that raise `net + 0.3 x fans` (`advice: [{kind, text, gain: {coins, fans, birds, score},
+  spots? | vessels?}]`, ready for `setStreamLayout` / `setStreamRig`). The old generic "mix your foods" tips are
+  gone; what the UI says now always agrees with the numbers (tested).
 
 **Pantry and sack sizes.** Paid seed waits in the pantry, which holds 600 units (Kitchen shelf); upgrades
 (`upgradePantry`): Seed bins 1,500 (300c), Potting shed 4,000 (1,200c + 30t), Seed barn 10,000 (4,000c +
@@ -505,11 +575,15 @@ Failure: `{ ok: false, error: 'code', ... }` and the state is unchanged (apart f
 | `claimChannel` | — (empties the tip jar) | `coins` | `not_started`, `nothing_to_claim` |
 | `upgradePantry` | — | `level`, `capacity`, `price` | `max_level`, `cannot_afford` (+`price`) |
 | `buyTreat` | `{treatId, qty?}` (1-9) | `price`, `count` | `unknown_treat`, `bad_quantity`, `shelf_full` (+`room`), `cannot_afford` (+`price`) |
-| `unlockStage` | `{stageId}` (also selects it; the layout is carried over row by row) | `stageId`, `price` | `unknown_stage`, `not_started`, `already_unlocked`, `needs_subscribers` (+`subs`), `cannot_afford` (+`price`) |
+| `unlockStage` | `{stageId}` (also selects it and gives it a default rig; the starter vessels it needs go in the kit; the layout is carried over by layer and every other nook is heaped with free mixed seed) | `stageId`, `price` | `unknown_stage`, `not_started`, `already_unlocked`, `needs_subscribers` (+`subs`), `cannot_afford` (+`price`) |
 | `setStreamLayout` | `{stageId?, spots?}`: `spots` one entry per spot, `null` \| `{seedId, scoops}` \| `{treatId}`; without `spots` a stage switch carries the layout over | `stageId`, `layout` | `not_started`, `unknown_stage`, `stage_locked`, `bad_layout` (+`spots` or `spot`) |
 | `goLive` | `{autoBuy?}` (buy what is short: paper bags and treats) | `stageId`, `units`, `bought` (`{units, treats, price}` or null), `estMs` | `not_started`, `already_live`, `empty_layout`, `no_guests` (nobody on the list eats it), `no_stock` (+`missing`, `missingTreats`, `price`), `cannot_afford` (+`price`) |
 | `endStream` | — (wrap up early) | `recap` | `not_live` |
 | `dismissStreamRecap` | — | — | `no_recap` |
+| `buyVessel` | `{vesselId}` (one more card of it; max 4 of each) | `vesselId`, `count`, `price` | `unknown_vessel`, `not_started`, `max_owned`, `needs_subscribers` (+`subs`), `cannot_afford` (+`price`) |
+| `buyDecor` | `{decorId}` | `decorId`, `price` | `unknown_decor`, `not_started`, `already_owned`, `cannot_afford` |
+| `unlockLocation` | `{locationId}` (also moves the cam there) | `locationId`, `price` | `unknown_location`, `not_started`, `already_unlocked`, `needs_subscribers` (+`subs`), `cannot_afford` (+`price`) |
+| `setStreamRig` | `{stageId?, vessels?, roofs?, decor?, sign?, location?}`: whole arrays per slot / decor spot, `null` = empty; food in nooks without a vessel is cleared | `stageId`, `rig`, `location`, `sign` | `not_started`, `unknown_stage`, `stage_locked`, `bad_rig` (wrong length or size), `not_enough` (more of a vessel than owned), `unknown_bird` (roof bird not in the journal), `unknown_location`, `location_locked` |
 | `acceptGrant` | `{grantId}` (an offer) | `grant` | `unknown_grant`, `too_many_grants` |
 | `abandonGrant` | `{grantId}` (active) | — | `unknown_grant` |
 | `claimGrant` | `{grantId}` (active and done) | `reward` | `unknown_grant`, `not_complete` |
@@ -562,8 +636,11 @@ Returned by `advance` and inside action results; delivered to `store.onEvent(fn)
 | `streamGuest` | `speciesId`, `spot`, `first` (first time on the stream ever), `cell`, `flock` (birds in its party) | a guest lands on the stage (one event per bird of a party) |
 | `streamHop` | `speciesId`, `from`, `to`, `birdId` | a guest hops to a neighbouring dish |
 | `streamGuestLeft` | `speciesId`, `spot` | a guest leaves |
-| `streamClip` | `clip` (`{kind: 'first' \| 'rare' \| 'squabble' \| 'flock' \| 'crowd', speciesId, other?, count?, at, score}`) | a memorable moment |
-| `streamEnded` | `recap` (`{id, stage, startedAt, endedAt, durationMs, reason ('eaten' \| 'stopped' \| 'quiet' (the stage stood empty too long) \| 'scraps' (only scraps were left) \| 'tired' (20 h)), peak, guestCount, guests, species, missed, subs, coins (tips + ads + snack fund), snack, ads, fed (units eaten), bonus: {coins, feathers}, total, used (list price of the food used up), net (total - used), bestClip, clips, layout, units, returned, treatsBack, appeal, cost (list price of all the food put out), seen}`; recaps from before v7 have no snack/ads/fed/used/net) | the food ran out, `endStream`, a quiet stage, only scraps left, or 20 h |
+| `streamClip` | `clip` (`{kind: 'first' \| 'rare' \| 'squabble' \| 'flock' \| 'crowd' \| 'critter', speciesId, other?, count?, critter?, at, score}`) | a memorable moment |
+| `streamCritter` | `critter`, `spot`, `scared` (birds that fled), `speciesId` (one of them, for the clip art) | a squirrel crashes the buffet |
+| `streamCritterLeft` | `critter` | it scampers off |
+| `locationUnlocked` | `locationId`, `price` | `unlockLocation` |
+| `streamEnded` | `recap` (`{id, stage, startedAt, endedAt, durationMs, reason ('eaten' \| 'stopped' \| 'quiet' (the stage stood empty too long) \| 'scraps' (only scraps were left) \| 'tired' (20 h)), peak, guestCount, guests, species, missed, subs, coins (tips + ads + snack fund), snack, ads, fed (units eaten), bonus: {coins, feathers}, total, used (list price of the food used up), net (total - used), bestClip, clips, layout, units, returned, treatsBack, appeal, cost (list price of all the food put out), loc, vessels, roofs, decor, sign, critters, seen}`; recaps from before v7 have no snack/ads/fed/used/net, from before v8 no loc/vessels/roofs/critters; `decor` and `sign` (the setup's decor and sign, for the recap's still of the clip of the day) are newer still and may be missing) | the food ran out, `endStream`, a quiet stage, only scraps left, or 20 h |
 | `pantryUpgraded` | `level`, `capacity`, `price` | `upgradePantry` |
 | `treatBought` | `treatId`, `qty`, `price` | `buyTreat` |
 | `stageUnlocked` | `stageId`, `price` | `unlockStage` |
@@ -634,8 +711,12 @@ Returned by `advance` and inside action results; delivered to `store.onEvent(fn)
 | `seedSizes(state, seedId)` | `[{size, sizeId, units, price, perUnit, discount, locked, fits, affordable}]` (`[]` for mixed seed); `fits` = room in the pantry |
 | `seedPrice(seedId, sizeId?, qty?)` | `{coins}` |
 | `stageOptions(state)` | per stage: `{stage, stageId, unlocked, selected, subs, price, canUnlock, reason ('needs_subscribers' \| 'cannot_afford' \| null)}` |
-| `streamForecast(state, {stageId?, spots?}, now?)` | the live forecast of an arrangement (default: the saved one): `{stageId, stage, spots, filled, units, treats, totalUnits, ready, missing, missingTreats, buyPrice, guests: [{speciesId, rarity, rate, perHour (birds/h), parties, flock, total, share, favourite}], perHour, onStage, peakOnStage, busy, busyWord ('mostly empty' .. 'packed'), estMs, busyMs, lasts: [ms \| null per dish], appeal, appealWord ('quiet' .. 'irresistible'), rareChance (rare guests expected over the run), clipChance, clipWord ('long shot' \| 'low' .. 'high'), estCoins, earn: {tips, ads, snack, clip}, foodCost, net, fans, fansPerHour, vsMixed: {coins, fans, ms, net, fansBase} \| null, bet: {coins, fans} ('up' \| 'down' \| 'same') \| null, value: {seed, treats, total} (list price of all the food), idleFoods, warnings: [{kind: 'idle' \| 'dead' \| 'loss' \| 'slow', text, food?}], mood, centrepiece, distinct, mixPairs, sameEdges, reason ('empty_layout' \| 'no_guests' \| null), tips: [string]}` (see "Channel"). `estMs` is honest: real runs land at about 0.8 .. 1.3x of it, and `estCoins` at 0.75 .. 1.3x (tested). |
-| `streamInfo(state, now?)` | `null` when not live, else `{id, stageId, stage, startedAt, elapsedMs, spots: [{index, cell, units, left, pct} \| null], birds: [{id, speciesId, spot, at, landedAt, until, hopAt, pose}], viewers (wobbles a little every 7 s), peak, guestCount, guests, species, subs, coins (takings so far, snack fund and ad money included), snack, cost, clips, bestClip, appeal, perHour, estEndAt, remainingMs (until the seed runs out, or until it wraps up), wrapAt (null, or when it wraps up on its scraps), unitsLeft, log: [{t, k, sp, n?, spot?, food?, clip?, other?}]}` (the log is what the live chat replays after time away) |
+| `setupInfo(state, stageId?)` | the crafting screen in one call: `{stage, rig, slots: [{index, layer, size, nooks, x, feature, vesselId, vessel, roof, spots, suits (vessel x layer)}], kit: [{vessel, owned, used, free, max, subs, price, canBuy, reason}], decor: [{decorId, decor, owned, price}], decorSpots: [{layer, x, decorId}], sign, locations: [{location, locationId, unlocked, selected, canUnlock, reason}], location, roofBirds (journal birds for the hopper roof)}` |
+| `stageNeighbours(stageId, spot)` | the nooks next to a nook (see "The feeder cam") |
+| `streamStyle(speciesId)` | `'ground' \| 'perch' \| 'cling'` |
+| `spotX(stage, spot)` | legacy helper: an x position for a nook |
+| `streamForecast(state, {stageId?, spots?, rig?, location?, advice?}, now?)` | the live forecast of an arrangement (default: the saved one): `{stageId, stage, spots, filled, units, treats, totalUnits, ready, missing, missingTreats, buyPrice, guests: [{speciesId, rarity, rate, perHour (birds/h), parties, flock, total, share, favourite}], perHour, onStage, peakOnStage, busy, busyWord ('mostly empty' .. 'packed'), estMs, busyMs, lasts: [ms \| null per dish], appeal, appealWord ('quiet' .. 'irresistible'), rareChance (rare guests expected over the run), clipChance, clipWord ('long shot' \| 'low' .. 'high'), estCoins, earn: {tips, ads, snack, clip}, foodCost, net, fans, fansPerHour, vsMixed: {coins, fans, ms, net, fansBase} \| null, bet: {coins, fans} ('up' \| 'down' \| 'same') \| null, value: {seed, treats, total} (list price of all the food), idleFoods, warnings: [{kind: 'idle' \| 'dead' \| 'loss' \| 'slow', text, food?}], mood, centrepiece, distinct, mixPairs, sameEdges, reason ('empty_layout' \| 'no_guests' \| null), tips: [string], rig (the rig it used), styles: {ground, perch, cling} (share of guests), crashes (critter visits expected), advice (with `advice: true \| 'food' \| 'heap' \| 'vessel'`)}` (see "Channel" and "The feeder cam"). `estMs` is honest: real runs land at about 0.8 .. 1.3x of it, and `estCoins` at 0.75 .. 1.3x (tested). |
+| `streamInfo(state, now?)` | `null` when not live, else `{id, stageId, stage, startedAt, elapsedMs, spots: [{index, cell, units, left, pct} \| null], birds: [{id, speciesId, spot, at, landedAt, until, hopAt, pose}], viewers (wobbles a little every 7 s), peak, guestCount, guests, species, subs, coins (takings so far, snack fund and ad money included), snack, cost, clips, bestClip, appeal, perHour, estEndAt, remainingMs (until the seed runs out, or until it wraps up), wrapAt (null, or when it wraps up on its scraps), unitsLeft, log: [{t, k, sp, n?, spot?, food?, clip?, other?, crit?}], vessels, roofs, decor, location, sign, critter ({kind, spot, at, until} while one is at the buffet, else null), critters}` (the log is what the live chat replays after time away) |
 | `streamFlock(bird)` | how many birds of a species can land together on the stage (1-4) |
 | `streamPose(bird, now)` | `'fly' \| 'peck' \| 'perch' \| 'sing' \| 'fluff'` for a stream guest |
 | `describeGrant(grant)` | `{sponsor, title, text}` ready to print |
@@ -728,8 +809,15 @@ units 15% off, crate 2,000 units 30% off (`pantryLevel: 2`). `PANTRY_LEVELS`: `{
 price}` 600 / 1,500 / 4,000 / 10,000. `STREAM_TREATS` / `TREAT_BY_ID` (`STREAM_TREAT_MAX` 9 each): Seed Bell
 30c (mixed, sunflower, nyjer eaters; 36 units, pay 1.4), Fruit Wreath 45c (orange, nectar; 35, pay 2.3), Grub Log 55c
 (suet, mealworms; 40, pay 2.4), each with its own `show` (v7 made them smaller so one bird at a time can finish them
-in a typical stream: a treat with less than 60% left at the end is used up). `STREAM_STAGES` / `STAGE_BY_ID`: `{id, name, desc, cols, rows,
-scoop, centre: [spot], subs, price, viewers}`.
+in a typical stream: a treat with less than 60% left at the end is used up); v8 adds the Peanut Wreath 38c (sunflower and
+suet eaters; 36 units, pay 1.9, cheery). `STREAM_STAGES` / `STAGE_BY_ID` (v8): `{id, name, desc, scoop, subs, price, viewers,
+slots: [{layer, size, nooks, x, v (default vessel), feature}], decor: [{layer, x}], n, spotSlot, spotNook, slotSpots, centre}`
+(`cols` / `rows` are gone). `STREAM_VESSELS` / `VESSEL_BY_ID` (`{id, size, name, material, price, subs, suits, charm, desc,
+starter?, roof?}`; `VESSEL_MAX` 4 of each): big Bark Canoe (starter), River-Stone Dish 60c, Sleeping Fox 220c + 10t,
+Walnut-Shell Row 380c, Pinecone Hedgehog 650c + 20t, Stone Turtle 1,200c + 2f; small Tipped Clay Pot (starter),
+Bird Totem Stump 45c, Coconut Cup 70c, Big Scallop Shell 120c + 5t, Willow Owl 400c + 15t, Stone Frog 700c + 20t,
+Gourd House 1,600c + 2f (each also needs a few fans: 8 .. 1,500). `STREAM_DECOR` / `DECOR_BY_ID`, `STREAM_LOCATIONS` /
+`LOCATION_BY_ID`, `STREAM_CRITTERS` / `CRITTER_BY_ID`, `STREAM_STYLES`, `STREAM_STYLE_OF`, `STYLE_WORD`, `STREAM_LAYERS`.
 
 Porch spots: 3 to start; the 4th costs 120 coins + 15 trinkets, the 5th 450 coins + 40 trinkets, the 6th
 1,100 coins + 80 trinkets + 3 feathers (porch growth is a coin sink now that fares no longer climb).
@@ -771,7 +859,7 @@ Porch spots: 3 to start; the 4th costs 120 coins + 15 trinkets, the 5th 450 coin
 | `poseBonus`, `photoLuck`, `shyPhoto`, `zoomShy`, `spookChance` | see Photos | photo quality |
 | `discoveryCoins`, `autoPhotoMax` | 12, 3 | discovery bonus base, trail cam star cap |
 | `hype`, `photoSubs` | [0.6, 1.2, 2.5, 6, 14], 0.5 | subscriber gains |
-| `stream` | rate 2 / 1.6 / 0.6 / 0.6 / 0.6 by rarity; favWeight 1, sideWeight 0.65, treatWeight 1.4, treatPull 2.2, cluster 0.2; appeal 0.7 + variety 0.1 + mix 0.04 (max 0.4) + treat 0.12 + centre 0.25; rareVariety 0.08, rareTreat 0.1, rareCentre 0.4; nibble s4.5 m7 l9 an hour; drainPerHour 1.5; stay 3-8.5 min, shyStay 0.5, coolMult 0.5; hops every 35-95 s, 60%; firstGuest 15-45 s; quiet 2 h (x max(0.15, dishes left share^2)); max 20 h, 3 heaps; scraps: a quarter of the dishes (at least 1) left -> wrap up 45 min later; tip 0.075 / tipRootDiv 200; adPerRootSub 0.03; snack fund = show.pay a unit eaten; subs 0.2; viewers 3 + 1.6 sqrt(fans), +0.06 per bird; squabble 0.04, x1.6 mixed; clipCoins 2.5 / clipRootDiv 80; clipFeather (score-8)/18 max 0.5; treatBack 0.6; logMax 40 | the livestream (see "Channel") |
+| `stream` | rate 2 / 1.6 / 0.6 / 0.6 / 0.6 by rarity; favWeight 1, sideWeight 0.65, treatWeight 1.4, treatPull 2.2, cluster 0.2; appeal 0.7 + variety 0.1 + mix 0.04 (max 0.4) + treat 0.12 + centre 0.25; rareVariety 0.08, rareTreat 0.1, rareCentre 0.4; nibble s4.5 m7 l9 an hour; drainPerHour 1.5; stay 3-8.5 min, shyStay 0.5, coolMult 0.5; hops every 35-95 s, 60%; firstGuest 15-45 s; quiet 2 h (x max(0.15, dishes left share^2)); max 20 h, 3 heaps; scraps: a quarter of the dishes (at least 1) left -> wrap up 45 min later; tip 0.075 / tipRootDiv 200; adPerRootSub 0.03; snack fund = show.pay a unit eaten; subs 0.2; viewers 3 + 1.6 sqrt(fans), +0.06 per bird; squabble 0.04, x1.6 mixed; clipCoins 2.5 / clipRootDiv 80; clipFeather (score-8)/18 max 0.5; treatBack 0.6; logMax 40; v8: charmMax 0.3, roofDraw 1.2, critter {firstMs 12 min, stay 50-120 s, bite 5, treatMult 1.4, score 5.5 + 0.7 per bird scared (max 11; 2.5 empty), calmMs 20 s}, rookie 1.2 until rookieFans 300, specialistDraw 2.5, specialistRare 6, prefillScoops 2 | the livestream (see "Channel") |
 | `milestones` | 10: 20c · 25: 30c+5t · 50: 50c · 100: 80c+1f · 250: 150c+10t · 500: 300c+1f · 1k: 450c+2f · 2.5k: 700c+20t · 5k: 1000c+2f · 10k: 1500c+3f · 25k: 2500c+3f · 50k: 4000c+4f · 100k: 6000c+5f | subscriber milestones |
 | `grantSlots`, `grantActiveMax`, `grantTickMs`, `grantOfferTtlMs`, `grantActiveTtlMs` | 3, 2, 4 h, 24 h, 4 days | grants |
 | `travel` | map position `x, y` and `rich` per region (1, 1.05, 1.1, 1.25, 1.4, 1.5 in region order) | trip pricing inputs |
@@ -851,6 +939,18 @@ Roster day 18-19.4, every item day 19-32 (median ~22), all keepsakes median day 
 harness with the stream paid the v6 way (no snack fund, v6 tips and ads) gives 41 (38-43), so the stream rework
 does not move it materially).
 
+Re-measured with the v8 feeder cam (vessels on two layers, locations, critters, the rookie boost, the trial-based
+advice; casual bot, 50 days, Eastern Backyard, seeds 1-3; obsessive and neglectful seed 1). `streamSetup` in
+`tools/sim.mjs` now also unlocks places when it has twice their price spare, buys the cheapest vessel card it can
+(up to 2 of each) when it has three times the price spare, and takes the forecast's vessel advice. Casual: ~100
+streams, takings 43-50k (snack fund 21-24k), food used 12-14k, so 33-37% of coins gross and 24-26% net; 45-56k fans;
+Mossy Log day 2.4-6, Stump Spread day 14-23, Woodland Buffet day 27-32, Forest Banquet day 49-50; Woodland Edge day
+12-24, Deep Forest day 33-36; about 2 critter visits a stream (1.9-2.3). The very first free stream on the Porch Step
+(rookie boost) runs ~5.4 h and nets 38-49 coins with 30-37 fans (v7: about 25 coins). Obsessive: 41% gross / 30% net,
+Banquet day 42, Deep Forest day 29. Neglectful: 23% gross / 16% net, Stump Spread day 24, Woodland Edge day 31.
+Milestones from `node tools/sim.mjs all 50 1`: casual roster day 17.6, all keepsakes day 35 (measure.mjs runs: roster
+day 18-18.4, keepsakes day 39-40), every item day 17-21; obsessive roster day 15-16, keepsakes 33-37.5.
+
 Keepsakes against the home list, casual bot (`list/keepsakes`, 6 runs, homes rotate, measured with 48
 birds; before this tuning they tracked the list one for one):
 
@@ -899,6 +999,13 @@ still comes about 0.07 times an hour and the porch earns about a tenth of what i
   treats are untouched; a stream on air keeps running and gets `fed`, `snack`, `ads` (0: the snack fund pays from the
   upgrade on) and `scrapsAt` (null, or 45 min from loading when it is already down to its scraps). Older recap cards keep
   their shape (no snack/used/net; the studio shows them as before). Tested in `tests/save-upgrade.test.js`.
+- v7 -> v8 (the feeder cam): channel name, fans, jar, stages, layout, pantry and treats are untouched. The channel
+  gets a kit with the starter vessels and the default vessels of every setup it has unlocked (so every old nook still
+  has a vessel and the layout stays as it was), a default rig per unlocked setup, the free decor, `location:
+  'backyard'`, `locations: {backyard: 1}` and an empty sign. A stream on air keeps running with the default vessels in
+  the back garden, no critter scheduled (`critAt: null`), `critters: 0`. Junk in a v8 save (unknown vessels or decor,
+  negative counts, a wrong-sized vessel in a slot, an unknown roof bird or place, a long sign) is repaired, never
+  thrown away. Tested in `tests/save-upgrade.test.js`.
 - Loading a save whose `version` is older than `VERSION` first copies the original text to
   `porchlight.save.backup`.
 - A save that does not parse, or is not a Porchlight save, is copied to `porchlight.save.corrupt`
@@ -951,3 +1058,22 @@ still comes about 0.07 times an hour and the porch earns about a tenth of what i
   `seedPileSVG(seedId)` and `treatSVG(treatId)` in `js/art/items.js`.
 - `npm test` is `node --test tests/`; on Node 22 a directory argument resolves to `tests/index.js`,
   which imports every `*.test.js`.
+- v8 feeder cam: `js/screens/shop.js` (not owned by the stream part) still describes stream treats as "One per stage
+  spot. On a ★ spot a treat is a centrepiece"; with v8 that reads "one per nook; on the ★ pedestal a treat is a
+  centrepiece". The art helpers `seedPileSVG` / `treatSVG` stay exported for the shop; the studio's piles use
+  `camFoodSVG` / `camFoodInner` (each food has its own look). `notify.js` does not toast `streamCritter` (the studio
+  shows a banner and a chat burst; recaps list the crasher as a moment).
+
+**The live feeder cam (UI only, `js/screens/studio.js`; no engine effect).** The live frame is taller (400 x 285 of the
+400 x 300 scene) and a small "director" cuts between shots: a wide shot of the whole setup and one close shot per front
+vessel (zoom 1.2 on the Porch Step up to about 1.6 on the Forest Banquet, keeping the back shelf's birds and the front
+food line in frame). Shots hold 12-18 s (wide 7-10 s, every fourth cut and an empty stage go wide); a buffet crasher or
+a squabble cuts straight to it. Birds sharing a nook stand side by side and a step back; at most nooks + 1 birds are
+drawn on a long vessel and 2 on a small one (the wide shot of a 10+ nook setup draws one per nook): the rest are still
+counted ("at the dishes"), just out of shot. Squabble clips make the two birds tussle on the cam. Food heaps
+(`camFoodInner`) stand proud of the rim with their own silhouette per food (golden mixed-seed mound with millet, milo
+and corn; striped sunflower heap; steep black nyjer cone; wriggly mealworm tangle; tipped orange halves; suet block;
+nectar saucer). `camSetupBackdropSVG` (scenery) adds a setup-specific blurred layer to the Back Garden (birch, hollyhocks,
+ivy arbour, lilac and willow) and a warm low sun to the Woodland Edge. The recap's clip of the day is a still of the
+actual setup (from `recap.vessels/layout/roofs/decor/loc`) with the moment's birds or crasher on it; recaps too old to
+carry a setup fall back to the sticker polaroid.

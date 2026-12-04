@@ -9,9 +9,10 @@
 // The simulation is event-driven: every random draw happens at a scheduled event time that is stored
 // on the state, so advancing in one big jump or in a thousand small steps gives the same result.
 import { BIRDS, BIRD_BY_ID, REGIONS } from './data/birds.js';
-import { ITEMS, ITEM_BY_ID, SEED_SIZES, SIZE_BY_ID, PANTRY_LEVELS, STREAM_TREATS, TREAT_BY_ID, STREAM_TREAT_MAX, STREAM_STAGES, STAGE_BY_ID } from './data/items.js';
+import { ITEMS, ITEM_BY_ID, SEED_SIZES, SIZE_BY_ID, PANTRY_LEVELS, STREAM_TREATS, TREAT_BY_ID, STREAM_TREAT_MAX, STREAM_STAGES, STAGE_BY_ID,
+  STREAM_VESSELS, VESSEL_BY_ID, VESSEL_MAX, STREAM_DECOR, DECOR_BY_ID, STREAM_LOCATIONS, LOCATION_BY_ID, CRITTER_BY_ID, STREAM_LAYERS, STREAM_STYLE_OF } from './data/items.js';
 
-export const VERSION = 7;
+export const VERSION = 8;
 const MIN = 60 * 1000, HOUR = 60 * MIN, DAY = 24 * HOUR;
 
 // ───────────────────────────── tuning ─────────────────────────────
@@ -97,6 +98,17 @@ export const TUNING = {
     // the snack fund: viewers chip in show.pay coins for every unit a guest eats on camera (spoiled food pays nothing)
     scrapsShare: 0.25, scrapsMs: 45 * MIN,   // once only a quarter of the dishes (at least 1) still hold food anyone eats, the stream wraps up scrapsMs later
     logMax: 40,                          // recent stage happenings kept for the live chat (live.log)
+    // the cam setup (v8): vessels on two layers suit feeding styles (data: STREAM_VESSELS, STREAM_LAYERS, STREAM_LOCATIONS)
+    charmMax: 0.3,                       // cute vessels add their charm to the viewer appeal, at most this much
+    roofDraw: 1.2,
+    specialistDraw: 2.5, specialistRare: 6,   // a bird a location is known for (location.known) comes this much more often there (rarity 3+: specialistRare): the forest brings its own cast
+    prefillScoops: 2,                    // unlocking a setup heaps its new nooks with this many heaps of free mixed seed                       // a species carved on a hopper roof drops in this much more often ("who is that handsome stranger?")
+    // a critter crashing the buffet: arrives at location.critterPerHour (x treatMult with a treat out), never in the first
+    // firstMs; scares every bird off, helps itself to `bite` units (at most half a pile), stays stayMs; birds come back
+    // calmMs after it leaves. Makes a 'critter' clip: score + perScared per bird it scared off (max scoreMax).
+    critter: { firstMs: 12 * MIN, stayMs: [50000, 120000], bite: 5, treatMult: 1.4, score: 5.5, perScared: 0.7, scoreMax: 11, emptyScore: 2.5, calmMs: 20000 },
+    // a new channel gets a little help: tips, the snack fund and ad money x(1 + rookie x (1 - fans / rookieFans)) until rookieFans
+    rookie: 1.2, rookieFans: 300,
   },
   milestones: [
     { subs: 10, coins: 20 }, { subs: 25, coins: 30, trinkets: 5 }, { subs: 50, coins: 50 },
@@ -342,11 +354,47 @@ export function migrate(saved) {
   return s;
 }
 
+/** A stage's starting arrangement: the vessels its slots come with, no roof birds yet, a moss tuft and pinecones. */
+function blankRig(stage) {
+  return { vessels: stage.slots.map(sl => sl.v), roofs: stage.slots.map(() => null), decor: stage.decor.map((_, i) => (i === 0 ? 'moss_tuft' : i === 1 ? 'pinecones' : null)) };
+}
+/** A stage hands over the vessels its slots start with: top up the kit so its default arrangement can always be set out. */
+function kitTopUp(kit, stage) {
+  const need = {};
+  for (const sl of stage.slots) need[sl.v] = (need[sl.v] || 0) + 1;
+  for (const id of Object.keys(need)) kit.vessels[id] = Math.min(VESSEL_MAX, Math.max(kit.vessels[id] || 0, need[id]));
+}
+function blankKit() {
+  const kit = { vessels: {}, decor: {} };
+  for (const v of STREAM_VESSELS) if (v.starter) kit.vessels[v.id] = 1;
+  for (const d of STREAM_DECOR) if (d.starter) kit.decor[d.id] = 1;
+  kitTopUp(kit, STAGE_BY_ID.tray);
+  return kit;
+}
 function blankChannel(now) {
   return { started: false, name: '', startedAt: null, subscribers: 0, unclaimed: 0, bank: 0, bankAt: now, milestone: 0, footageMs: 0, earned: 0,
-    stage: 'tray', stages: { tray: 1 }, layout: new Array(STAGE_BY_ID.tray.cols * STAGE_BY_ID.tray.rows).fill(null),
+    stage: 'tray', stages: { tray: 1 }, layout: new Array(STAGE_BY_ID.tray.n).fill(null),
+    rigs: { tray: blankRig(STAGE_BY_ID.tray) }, kit: blankKit(), location: 'backyard', locations: { backyard: 1 }, sign: '',
     live: null, recap: null, streams: 0, guestbook: {} };
 }
+/** A clean stage arrangement (vessels a slot can take and the kit has enough of; roofs only on roof vessels; owned decor). */
+function cleanRig(r, stage, kit) {
+  const out = blankRig(stage);
+  if (!r || typeof r !== 'object') return out;
+  const used = {};
+  if (Array.isArray(r.vessels)) stage.slots.forEach((sl, k) => {
+    const v = r.vessels[k];
+    if (v === null) { out.vessels[k] = null; return; }
+    const vs = VESSEL_BY_ID[v];
+    if (vs && vs.size === sl.size && (used[v] || 0) < (kit.vessels[v] || 0)) out.vessels[k] = v;
+  });
+  // a default that no longer fits the kit (the player swapped it elsewhere) leaves the slot empty instead of double-booking
+  out.vessels = out.vessels.map(v => { if (!v) return null; if ((used[v] || 0) >= (kit.vessels[v] || 0)) return null; used[v] = (used[v] || 0) + 1; return v; });
+  if (Array.isArray(r.roofs)) stage.slots.forEach((_, k) => { const b = r.roofs[k]; out.roofs[k] = VESSEL_BY_ID[out.vessels[k]]?.roof && BIRD_BY_ID[b] ? b : null; });
+  if (Array.isArray(r.decor)) stage.decor.forEach((_, k) => { const d = r.decor[k]; out.decor[k] = DECOR_BY_ID[d] && kit.decor[d] ? d : null; });
+  return out;
+}
+const cleanSign = t => (typeof t === 'string' ? t.replace(/[\u0000-\u001f<>]/g, '').trim().slice(0, 24) : '');
 /** The channel part of migrate(): old passive-income channels keep their name, fans and jar; stream state is repaired. */
 function migrateChannel(saved, s, num) {
   const sc = saved.channel && typeof saved.channel === 'object' ? saved.channel : {};
@@ -371,13 +419,26 @@ function migrateChannel(saved, s, num) {
     if (sc.stages && typeof sc.stages === 'object') for (const id of Object.keys(sc.stages)) if (STAGE_BY_ID[id] && sc.stages[id]) ch.stages[id] = 1;
     if (STAGE_BY_ID[sc.stage] && ch.stages[sc.stage]) ch.stage = sc.stage;
   }
-  const stage = STAGE_BY_ID[ch.stage], n = stage.cols * stage.rows;
+  // v8: the cam setup. Every unlocked stage hands over its vessels; arrangements, decor, location and sign are cleaned.
+  const sk = sc.kit && typeof sc.kit === 'object' ? sc.kit : {};
+  if (sk.vessels && typeof sk.vessels === 'object') for (const id of Object.keys(sk.vessels)) if (VESSEL_BY_ID[id]) ch.kit.vessels[id] = Math.min(VESSEL_MAX, Math.max(ch.kit.vessels[id] || 0, Math.floor(num(sk.vessels[id]))));
+  if (sk.decor && typeof sk.decor === 'object') for (const id of Object.keys(sk.decor)) if (DECOR_BY_ID[id] && sk.decor[id]) ch.kit.decor[id] = 1;
+  for (const id of Object.keys(ch.stages)) kitTopUp(ch.kit, STAGE_BY_ID[id]);
+  for (const id of Object.keys(ch.kit.vessels)) if (!(ch.kit.vessels[id] > 0)) delete ch.kit.vessels[id];
+  ch.rigs = {};
+  for (const id of Object.keys(ch.stages)) ch.rigs[id] = cleanRig(sc.rigs && sc.rigs[id], STAGE_BY_ID[id], ch.kit);
+  if (sc.locations && typeof sc.locations === 'object') for (const id of Object.keys(sc.locations)) if (LOCATION_BY_ID[id] && sc.locations[id]) ch.locations[id] = 1;
+  if (LOCATION_BY_ID[sc.location] && ch.locations[sc.location]) ch.location = sc.location;
+  ch.sign = cleanSign(sc.sign);
+  const stage = STAGE_BY_ID[ch.stage], n = stage.n;
   ch.layout = new Array(n).fill(null);
   if (Array.isArray(sc.layout)) for (let i = 0; i < n; i++) ch.layout[i] = cleanCell(sc.layout[i]);
+  const rig0 = rigOf(stage, ch.rigs[ch.stage], ch.location);
+  ch.layout = ch.layout.map((c, i) => (rig0.open[i] ? c : null));
   if (sc.guestbook && typeof sc.guestbook === 'object') for (const id of Object.keys(sc.guestbook)) if (BIRD_BY_ID[id] && num(sc.guestbook[id]) > 0) ch.guestbook[id] = Math.floor(sc.guestbook[id]);
   const sl = sc.live;
   if (ch.started && sl && typeof sl === 'object' && STAGE_BY_ID[sl.stage] && Array.isArray(sl.spots)) {
-    const st = STAGE_BY_ID[sl.stage], m = st.cols * st.rows;
+    const st = STAGE_BY_ID[sl.stage], m = st.n;
     const spots = [];
     for (let i = 0; i < m; i++) {
       const x = sl.spots[i], cell = x && typeof x === 'object' ? cleanCell(x.cell) : null;
@@ -401,11 +462,30 @@ function migrateChannel(saved, s, num) {
       scrapsAt: typeof sl.scrapsAt === 'number' && isFinite(sl.scrapsAt) ? Math.floor(sl.scrapsAt) : null,
       log: (Array.isArray(sl.log) ? sl.log : []).filter(e => e && typeof e === 'object' && typeof e.t === 'number' && typeof e.k === 'string' && BIRD_BY_ID[e.sp]).slice(-T.stream.logMax).map(e => ({ ...e })),
     };
+    // v7 -> v8: a stream on air keeps its stage's starting vessels in the back garden (no critter on the way)
+    if (ch.live) {
+      const L = ch.live, lr = cleanRig({ vessels: sl.vessels, roofs: sl.roofs, decor: sl.decor }, st, { vessels: Object.fromEntries(STREAM_VESSELS.map(v => [v.id, VESSEL_MAX])), decor: Object.fromEntries(STREAM_DECOR.map(d => [d.id, 1])) });
+      L.vessels = lr.vessels; L.roofs = lr.roofs; L.decor = lr.decor;
+      L.loc = LOCATION_BY_ID[sl.loc] ? sl.loc : 'backyard';
+      L.sign = cleanSign(sl.sign);
+      L.critters = Math.max(0, Math.floor(num(sl.critters)));
+      L.critN = Math.max(0, Math.floor(num(sl.critN)));
+      L.critAt = typeof sl.critAt === 'number' && isFinite(sl.critAt) ? Math.floor(sl.critAt) : null;
+      const cr = sl.crit;
+      L.crit = cr && typeof cr === 'object' && CRITTER_BY_ID[cr.kind] && Number.isInteger(cr.spot) && cr.spot >= 0 && cr.spot < m && typeof cr.until === 'number' && isFinite(cr.until)
+        ? { kind: cr.kind, spot: cr.spot, at: Math.floor(num(cr.at, cr.until)), until: Math.floor(cr.until) } : null;
+      // spots whose vessel is gone hold nothing
+      const lrig = liveRig(L);
+      L.spots = L.spots.map((x, i) => (lrig.open[i] ? x : null));
+      L.birds = L.birds.filter(b => L.spots[b.spot]);
+      if (!L.spots.some(Boolean)) ch.live = null;
+    }
     if (ch.live && !ch.live.birds.length && ch.live.quietFrom === null) ch.live.quietFrom = ch.live.lastAt;
+    if (ch.live && ch.live.birds.length) ch.live.quietFrom = null;
     // v6 -> v7: a stream already down to its scraps starts wrapping up now (the snack fund starts from here)
     if (ch.live && ch.live.scrapsAt === null) {
-      const L = ch.live, st = STAGE_BY_ID[L.stage];
-      if (L.spots.some(x => x && x.left <= 0) && eatenDishes(s, st, liveCells(L), L.lastAt) <= scrapsAt(L.spots.filter(Boolean).length)) L.scrapsAt = Math.max(L.lastAt, s.lastTick) + T.stream.scrapsMs;
+      const L = ch.live;
+      if (L.spots.some(x => x && x.left <= 0) && eatenDishes(s, liveRig(L), liveCells(L), L.lastAt) <= scrapsAt(L.spots.filter(Boolean).length)) L.scrapsAt = Math.max(L.lastAt, s.lastTick) + T.stream.scrapsMs;
     }
   }
   const sr = sc.recap;
@@ -603,7 +683,8 @@ function streamMult(state) {
 export function channelIncomeRate(state) {
   const L = state.channel.live;
   if (!state.channel.started || !L) return 0;
-  return T.stream.adPerRootSub * Math.sqrt(Math.max(0, state.channel.subscribers)) * L.appeal * (STAGE_BY_ID[L.stage]?.viewers || 1);
+  return T.stream.adPerRootSub * Math.sqrt(Math.max(0, state.channel.subscribers)) * L.appeal * (STAGE_BY_ID[L.stage]?.viewers || 1)
+    * (LOCATION_BY_ID[L.loc]?.viewers || 1) * rookieMult(state);
 }
 function channelUnclaimed(state) { return state.channel.started ? state.channel.bank : 0; }
 function addSubs(state, n, t, events) {
@@ -626,14 +707,73 @@ const cellEats = c => (c ? (c.treatId ? TREAT_BY_ID[c.treatId].eats : [c.seedId]
 const cellShow = c => (c.treatId ? TREAT_BY_ID[c.treatId].show : ITEM_BY_ID[c.seedId].show);
 /** Units a layout cell puts on the stage. */
 function cellUnits(stage, c) { return !c ? 0 : c.treatId ? TREAT_BY_ID[c.treatId].units : stage.scoop * c.scoops; }
-function neighbours(stage, i) {
-  const r = Math.floor(i / stage.cols), col = i % stage.cols, out = [];
-  if (col > 0) out.push(i - 1);
-  if (col < stage.cols - 1) out.push(i + 1);
-  if (r > 0) out.push(i - stage.cols);
-  if (r < stage.rows - 1) out.push(i + stage.cols);
-  return out;
+/** Spots next to spot i: nooks side by side in one vessel, the end nooks of neighbouring vessels on a layer, and a back nook with the front nook below it. */
+function neighbours(stage, i) { return (stage.nbr || stageNbr(stage))[i] || []; }
+const NBR_CACHE = Object.create(null);
+/** The x of every spot in the 400-wide cam scene (big vessels lay their nooks out side by side). */
+export function spotX(stage, i) {
+  const sl = stage.slots[stage.spotSlot[i]], j = stage.spotNook[i];
+  const step = sl.nooks >= 4 ? 30 : 38;
+  return sl.x + (j - (sl.nooks - 1) / 2) * step;
 }
+function stageNbr(stage) {
+  if (NBR_CACHE[stage.id]) return NBR_CACHE[stage.id];
+  const n = stage.n, out = Array.from({ length: n }, () => new Set());
+  const link = (a, b) => { if (a !== b && a >= 0 && b >= 0) { out[a].add(b); out[b].add(a); } };
+  stage.slotSpots.forEach(sp => { for (let j = 1; j < sp.length; j++) link(sp[j - 1], sp[j]); });
+  for (const layer of ['back', 'front']) {
+    const ks = stage.slots.map((sl, k) => k).filter(k => stage.slots[k].layer === layer).sort((a, b) => stage.slots[a].x - stage.slots[b].x);
+    for (let j = 1; j < ks.length; j++) { const a = stage.slotSpots[ks[j - 1]], b = stage.slotSpots[ks[j]]; link(a[a.length - 1], b[0]); }
+  }
+  const front = [], back = [];
+  for (let i = 0; i < n; i++) (stage.slots[stage.spotSlot[i]].layer === 'front' ? front : back).push(i);
+  for (const b of back) {
+    let best = -1, d = Infinity;
+    for (const f of front) { const x = Math.abs(spotX(stage, f) - spotX(stage, b)); if (x < d) { d = x; best = f; } }
+    if (best >= 0 && d <= 80) link(b, best);
+  }
+  return (NBR_CACHE[stage.id] = out.map(x => [...x].sort((a, b) => a - b)));
+}
+/** How a species feeds on the stream: 'ground' | 'perch' | 'cling' (decides which vessels and layer suit it). */
+export const streamStyle = speciesId => STREAM_STYLE_OF[speciesId] || 'perch';
+const RIG_CACHE = new Map();
+/**
+ * A stage as it is arranged: its vessels (one per slot, null = empty slot), roof birds and the location.
+ * {...stage, vessels, roofs, loc (location object), open[spot] (the nook has a vessel), fit[spot] {ground, perch, cling} | null,
+ *  roofOf[spot], charm (viewer appeal from the vessels, capped), nbr}. Cached: treat as read-only.
+ */
+function rigOf(stage, r, locId) {
+  const vessels = stage.slots.map((_, k) => (r && Array.isArray(r.vessels) && VESSEL_BY_ID[r.vessels[k]] ? r.vessels[k] : null));
+  const roofs = stage.slots.map((_, k) => (r && Array.isArray(r.roofs) && BIRD_BY_ID[r.roofs[k]] && VESSEL_BY_ID[vessels[k]]?.roof ? r.roofs[k] : null));
+  const loc = LOCATION_BY_ID[locId] || LOCATION_BY_ID.backyard;
+  const key = `${stage.id}|${vessels.join(',')}|${roofs.join(',')}|${loc.id}`;
+  let rig = RIG_CACHE.get(key);
+  if (rig) return rig;
+  const open = [], fit = [], roofOf = [];
+  let charm = 0;
+  for (const v of vessels) if (v) charm += VESSEL_BY_ID[v].charm || 0;
+  for (let i = 0; i < stage.n; i++) {
+    const k = stage.spotSlot[i], v = VESSEL_BY_ID[vessels[k]], lay = STREAM_LAYERS[stage.slots[k].layer];
+    open.push(!!v);
+    fit.push(v ? { ground: v.suits.ground * lay.ground, perch: v.suits.perch * lay.perch, cling: v.suits.cling * lay.cling } : null);
+    roofOf.push(v && v.roof ? roofs[k] : null);
+  }
+  rig = { ...stage, vessels, roofs, loc, open, fit, roofOf, charm: Math.min(T.stream.charmMax, Math.round(charm * 1000) / 1000), nbr: stageNbr(stage), rigKey: key };
+  if (RIG_CACHE.size > 400) RIG_CACHE.clear();
+  RIG_CACHE.set(key, rig);
+  return rig;
+}
+/** The arrangement on air. */
+const liveRig = L => rigOf(STAGE_BY_ID[L.stage], { vessels: L.vessels, roofs: L.roofs }, L.loc);
+/** The draft arrangement for a stage (default: the selected one). */
+function draftRig(state, stageId) {
+  const c = state.channel, st = STAGE_BY_ID[stageId] || STAGE_BY_ID[c.stage] || STAGE_BY_ID.tray;
+  return rigOf(st, (c.rigs && c.rigs[st.id]) || blankRig(st), c.location);
+}
+/** How well spot i suits a bird (vessel x layer for its feeding style); 1 without a rig. */
+const fitOf = (rig, i, bird) => (rig.fit ? (rig.fit[i] ? rig.fit[i][streamStyle(bird.id)] : 0) : 1);
+/** The early-channel help on tips, the snack fund and ads. */
+const rookieMult = state => 1 + T.stream.rookie * Math.max(0, 1 - state.channel.subscribers / T.stream.rookieFans);
 /** A clean layout cell, or null for anything that is not one. */
 function cleanCell(c) {
   if (!c || typeof c !== 'object') return null;
@@ -650,7 +790,7 @@ function cleanCell(c) {
  * cells: one entry per stage spot, null or a layout cell (live spots that are eaten up are passed as null).
  */
 function stagePool(state, stage, cells, t) {
-  const S = T.stream, n = stage.cols * stage.rows;
+  const S = T.stream, n = stage.n;
   const keys = [], same = [];
   for (let i = 0; i < n; i++) keys.push(cellKey(cells[i] || null));
   let mixPairs = 0, sameEdges = 0;
@@ -669,7 +809,7 @@ function stagePool(state, stage, cells, t) {
   const treats = used.filter(c => c.treatId).length;
   const centrepiece = stage.centre.some(i => cells[i] && cells[i].treatId);
   const appeal = S.baseAppeal + S.varietyAppeal * Math.min(distinct, 6) + Math.min(S.mixAppealMax, S.mixAppeal * mixPairs)
-    + S.treatAppeal * Math.min(treats, 3) + (centrepiece ? S.centreAppeal : 0);
+    + S.treatAppeal * Math.min(treats, 3) + (centrepiece ? S.centreAppeal : 0) + (stage.charm || 0);
   const rareBoost = 1 + S.rareVariety * Math.max(0, distinct - 1) + S.rareTreat * Math.min(treats, 3) + (centrepiece ? S.rareCentre : 0);
   const fame = porchFame(state, t);
   const rows = [];
@@ -683,12 +823,16 @@ function stagePool(state, stage, cells, t) {
       if (!c || !cellEats(c).some(e => bird.diet.includes(e))) continue;
       const fav = c.treatId ? false : bird.diet[0] === c.seedId;
       if (fav || (c.treatId && cellEats(c).includes(bird.diet[0]))) favourite = true;
-      food += (c.treatId ? S.treatWeight : fav ? S.favWeight : S.sideWeight) * (1 + S.cluster * same[i]);
+      food += (c.treatId ? S.treatWeight : fav ? S.favWeight : S.sideWeight) * (1 + S.cluster * same[i]) * fitOf(stage, i, bird);
     }
     if (!food) continue;
     const rare = bird.rarity >= T.newPorchRarity;
+    const loc = stage.loc, style = streamStyle(bird.id);
+    const where = loc ? loc.style[style] * (rare ? loc.rare : 1) : 1;
+    const roof = stage.roofOf && stage.roofOf.includes(bird.id) ? S.roofDraw : 1;
+    const known = loc && loc.known && loc.known.includes(bird.id) ? (rare ? S.specialistRare : S.specialistDraw) : 1;
     const rate = S.rate[bird.rarity - 1] * T.visitsPerHour[bird.rarity - 1] * Math.sqrt(food) * (1 + T.reserve.bonus * (state.reserves[bird.region] || 0))
-      * (rare ? rareBoost * fame : 1);
+      * (rare ? rareBoost * fame : 1) * where * roof * known;
     rows.push({ bird, rate, food, favourite });
     total += rate;
   }
@@ -733,7 +877,7 @@ function streamSettle(state, t) {
     const r = spotRate(L, i), used = s.left - left[i];
     if (!(r > 0) || !(used > 0)) return;
     const ate = used * (r - T.stream.drainPerHour) / r;
-    if (ate > 0) { L.fed = (L.fed || 0) + ate; const pay = ate * (cellShow(s.cell).pay || 0); L.snack = (L.snack || 0) + pay; L.coins += pay; }
+    if (ate > 0) { L.fed = (L.fed || 0) + ate; const pay = ate * (cellShow(s.cell).pay || 0) * rookieMult(state); L.snack = (L.snack || 0) + pay; L.coins += pay; }
   });
   L.spots.forEach((s, i) => { if (s) s.left = left[i] <= 1e-6 ? 0 : left[i]; });
   L.lastAt = t;
@@ -759,16 +903,23 @@ function streamSpotEmptyAt(L) {
 }
 function streamViewers(state, L, birdsOnStage) {
   const S = T.stream, stage = STAGE_BY_ID[L.stage];
-  return Math.max(1, Math.round((S.viewersBase + S.viewersPerRootSub * Math.sqrt(state.channel.subscribers)) * L.appeal * stage.viewers
+  return Math.max(1, Math.round((S.viewersBase + S.viewersPerRootSub * Math.sqrt(state.channel.subscribers)) * L.appeal * stage.viewers * (LOCATION_BY_ID[L.loc]?.viewers || 1)
     * Math.sqrt(streamMult(state)) * (1 + S.viewersPerBird * birdsOnStage)));
 }
 function scheduleGuest(state, t, total) {
   const L = state.channel.live;
   L.nextAt = total > 0 ? t + Math.max(T.minGapMs, Math.round(-Math.log(1 - rnd(state)) / total * HOUR)) : null;
 }
+const clipKey = c => (c.kind === 'critter' ? `critter@${c.at}` : `${c.kind}:${[c.speciesId, c.other || ''].sort().join('+')}`);
 function addClip(L, clip, events) {
-  L.clips.push(clip);
+  // the same moment twice (a second rare oriole, the same two birds squabbling again) is one clip: the better take wins
+  const key = clipKey(clip), twin = L.clips.findIndex(c => clipKey(c) === key);
+  if (twin < 0) L.clips.push(clip);
+  else if (clip.score > L.clips[twin].score) L.clips[twin] = clip;
   L.clips.sort((a, b) => b.score - a.score || a.at - b.at);
+  // at most two squirrel clips are kept: a stream full of crashers still remembers its birds
+  let crit = 0;
+  L.clips = L.clips.filter(c => c.kind !== 'critter' || ++crit <= 2);
   if (L.clips.length > 5) L.clips.length = 5;
   streamLog(L, { t: clip.at, k: 'clip', sp: clip.speciesId, clip: clip.kind, other: clip.other || null, n: clip.count || 0 });
   events.push({ type: 'streamClip', at: clip.at, clip });
@@ -779,11 +930,12 @@ function streamLog(L, e) {
   if (L.log.length > T.stream.logMax) L.log.splice(0, L.log.length - T.stream.logMax);
 }
 /** How much a guest fancies a dish: its favourite food, a treat, and a full pile over a picked-over one. */
-const spotWeight = (bird, cell, s) => (cell.seedId === bird.diet[0] ? 1.6 : 1) * (cell.treatId ? T.stream.treatPull : 1) * (s && s.units > 0 ? 0.25 + Math.max(0, s.left) / s.units : 1);
+const spotWeight = (bird, cell, s, fit = 1) => (cell.seedId === bird.diet[0] ? 1.6 : 1) * (cell.treatId ? T.stream.treatPull : 1) * (s && s.units > 0 ? 0.25 + Math.max(0, s.left) / s.units : 1) * fit;
 function streamArrive(state, t, events) {
-  const c = state.channel, L = c.live, S = T.stream, stage = STAGE_BY_ID[L.stage];
+  const c = state.channel, L = c.live, S = T.stream, stage = liveRig(L);
   streamSettle(state, t);
   L.nextAt = null;
+  if (L.crit && L.crit.until > t) { L.nextAt = L.crit.until + S.critter.calmMs; return; }   // nobody lands while a squirrel is in the buffet
   const pool = stagePool(state, stage, liveCells(L), t);
   if (!(pool.total > 0)) { endStream(state, t, events, 'eaten'); return; }
   const row = pickWeighted(state, pool.rows, r => r.rate);
@@ -801,7 +953,7 @@ function streamArrive(state, t, events) {
       const spots = [];
       while (spots.length < want && free.length) {
         const near = new Set(spots.flatMap(i => neighbours(stage, i)));
-        const spot = pickWeighted(state, free, i => spotWeight(bird, cells[i], L.spots[i]) * (spots.length && near.has(i) ? 4 : 1));
+        const spot = pickWeighted(state, free, i => spotWeight(bird, cells[i], L.spots[i], fitOf(stage, i, bird)) * (spots.length && near.has(i) ? 4 : 1));
         spots.push(spot); taken.add(spot);
         free = free.filter(i => i !== spot);
       }
@@ -819,7 +971,7 @@ function streamArrive(state, t, events) {
         L.guestCount++;
         const first = !c.guestbook[bird.id];
         c.guestbook[bird.id] = (c.guestbook[bird.id] || 0) + 1;
-        L.coins += S.tip * T.rarityCoin[r] * show.tips * (1 + Math.sqrt(c.subscribers) / S.tipRootDiv);
+        L.coins += S.tip * T.rarityCoin[r] * show.tips * (1 + Math.sqrt(c.subscribers) / S.tipRootDiv) * rookieMult(state);
         events.push({ type: 'streamGuest', at: t, speciesId: bird.id, spot, first, cell: s.cell, flock: spots.length });
         addSubs(state, T.hype[r] * streamMult(state) * show.hype * L.appeal * S.subs, t, events);
         // memorable moments: the best one of the stream is its "clip of the day" and pays a bonus at the end
@@ -843,7 +995,7 @@ function streamArrive(state, t, events) {
         addClip(L, { kind: 'flock', speciesId: bird.id, at: t, score: 1 + party.length / 2, count: party.length }, events);
       }
       L.peak = Math.max(L.peak, streamViewers(state, L, L.birds.length));
-      const n = stage.cols * stage.rows;
+      const n = L.spots.filter(Boolean).length;
       if (!L.crowd && L.birds.length >= Math.max(4, n - 1)) {
         L.crowd = true;
         addClip(L, { kind: 'crowd', speciesId: bird.id, at: t, score: 1 + L.birds.length / 2, count: L.birds.length }, events);
@@ -874,7 +1026,7 @@ function streamLeave(state, t, events) {
 }
 /** A guest may hop to a free neighbouring dish with food it eats (birds working their way along the table). */
 function streamHop(state, t, events, force = false) {
-  const L = state.channel.live, S = T.stream, stage = STAGE_BY_ID[L.stage];
+  const L = state.channel.live, S = T.stream, stage = liveRig(L);
   streamSettle(state, t);
   for (const b of L.birds) {
     const onEmpty = !(L.spots[b.spot]?.left > 0);
@@ -884,7 +1036,7 @@ function streamHop(state, t, events, force = false) {
     const opts = neighbours(stage, b.spot).filter(i => !taken.has(i) && L.spots[i] && L.spots[i].left > 0 && cellEats(L.spots[i].cell).some(e => bird.diet.includes(e)));
     if (onEmpty && !opts.length) { b.until = t; b.hopAt = null; continue; }   // the dish is licked clean and nothing next door: off it goes
     if (opts.length && (onEmpty || rnd(state) < S.hopChance)) {
-      const to = pickWeighted(state, opts, i => spotWeight(bird, L.spots[i].cell, L.spots[i]));
+      const to = pickWeighted(state, opts, i => spotWeight(bird, L.spots[i].cell, L.spots[i], fitOf(stage, i, bird)));
       events.push({ type: 'streamHop', at: t, speciesId: b.speciesId, from: b.spot, to, birdId: b.id });
       streamLog(L, { t, k: 'hop', sp: b.speciesId, from: b.spot, spot: to, food: cellKey(L.spots[to].cell) });
       b.spot = to; b.landedAt = t;
@@ -901,11 +1053,60 @@ function streamSpotEmpty(state, t, events) {
   streamHop(state, t, events, true);
   if (!state.channel.live) return;
   if (L.spots.every(s => !s || s.left <= 0)) { endStream(state, t, events, 'eaten'); return; }
-  const stage = STAGE_BY_ID[L.stage];
+  const stage = liveRig(L);
   const pool = stagePool(state, stage, liveCells(L), t);
   if (!(pool.total > 0)) { endStream(state, t, events, 'eaten'); return; }
   // only scraps left (a quarter of the dishes or fewer): the viewers start saying goodbye, the stream wraps up soon
   if (L.scrapsAt == null && eatenDishes(state, stage, liveCells(L), t) <= scrapsAt(L.spots.filter(Boolean).length)) L.scrapsAt = t + T.stream.scrapsMs;
+}
+/** Critters an hour at this location with what is on the stage (a treat out draws them more). */
+function critterRate(L) {
+  const loc = LOCATION_BY_ID[L.loc] || LOCATION_BY_ID.backyard;
+  const treat = L.spots.some(s => s && s.cell.treatId && s.left > 0);
+  return loc.critterPerHour * (treat ? T.stream.critter.treatMult : 1);
+}
+/** Critters draw from their own little stream of numbers (seeded by the stream), so they never shift the porch's luck. */
+function critRnd(L) { L.critN = (L.critN || 0) + 1; return hashInt((L.startedAt >>> 0) ^ 0x5bd1e995, L.critN * 7919 + 17) / 4294967296; }
+function scheduleCritter(state, L, from) {
+  const r = critterRate(L);
+  L.critAt = r > 0 ? from + Math.max(T.minGapMs, Math.round(-Math.log(1 - critRnd(L)) / r * HOUR)) : null;
+}
+/** A squirrel (or a chipmunk) crashes the buffet: every bird bolts, it helps itself, the chat explodes, a clip is made. */
+function streamCritter(state, t, events) {
+  const L = state.channel.live, CR = T.stream.critter;
+  streamSettle(state, t);
+  L.critAt = null;
+  const rig = liveRig(L);
+  const withFood = L.spots.map((x, i) => (x && x.left > 1 ? i : -1)).filter(i => i >= 0);
+  if (!withFood.length) return;
+  const front = withFood.filter(i => rig.slots[rig.spotSlot[i]].layer === 'front');
+  const opts = front.length ? front : withFood;
+  let roll = critRnd(L) * opts.reduce((a, i) => a + L.spots[i].left, 0), spot = opts[opts.length - 1];
+  for (const i of opts) { roll -= L.spots[i].left; if (roll <= 0) { spot = i; break; } }
+  const loc = LOCATION_BY_ID[L.loc] || LOCATION_BY_ID.backyard;
+  const kind = loc.critters[Math.floor(critRnd(L) * loc.critters.length) % loc.critters.length];
+  const scared = L.birds.filter(b => b.until > t);
+  for (const b of scared) { b.until = t; b.hopAt = null; }
+  const sp0 = L.spots[spot];
+  sp0.left = Math.max(0, sp0.left - Math.min(CR.bite, sp0.left * 0.5));
+  const stay = Math.round(CR.stayMs[0] + critRnd(L) * (CR.stayMs[1] - CR.stayMs[0]));
+  L.crit = { kind, spot, at: t, until: t + stay };
+  L.critters = (L.critters || 0) + 1;
+  if (L.nextAt !== null && L.nextAt < t + stay + CR.calmMs) L.nextAt = t + stay + CR.calmMs;
+  const last = (L.log || []).length ? L.log[L.log.length - 1].sp : null;
+  const sp = scared.length ? scared[0].speciesId : BIRD_BY_ID[last] ? last : state.homeList.find(id => BIRD_BY_ID[id]) || BIRDS[0].id;
+  events.push({ type: 'streamCritter', at: t, critter: kind, spot, scared: scared.length, speciesId: sp });
+  streamLog(L, { t, k: 'critter', sp, crit: kind, n: scared.length, spot });
+  addClip(L, { kind: 'critter', speciesId: sp, critter: kind, count: scared.length, at: t, score: scared.length ? Math.round(Math.min(CR.scoreMax, CR.score + CR.perScared * scared.length) * 10) / 10 : CR.emptyScore }, events);
+  streamLeave(state, t, events);
+}
+function streamCritterGo(state, t, events) {
+  const L = state.channel.live;
+  streamSettle(state, t);
+  const kind = L.crit ? L.crit.kind : null;
+  L.crit = null;
+  events.push({ type: 'streamCritterLeft', at: t, critter: kind });
+  scheduleCritter(state, L, t);
 }
 /** The stream is over: leftovers go back to the pantry, the takings and the clip-of-the-day bonus go to the jar. */
 function endStream(state, t, events, reason) {
@@ -944,7 +1145,8 @@ function endStream(state, t, events, reason) {
     peak: L.peak, guestCount: L.guestCount, guests: { ...L.guests }, species: Object.keys(L.guests).length, missed: L.missed,
     subs: Math.round(L.subs * 10) / 10, coins: tips, bonus, total: tips + bonus.coins, bestClip: best, clips: L.clips.slice(),
     layout: L.spots.map(s => (s ? { ...s.cell } : null)), units: L.units, returned, treatsBack, appeal: L.appeal, cost: L.cost || 0,
-    snack: Math.floor(L.snack || 0), ads: Math.floor(L.ads || 0), fed: Math.round(L.fed || 0), used, net: tips + bonus.coins - used, seen: false };
+    snack: Math.floor(L.snack || 0), ads: Math.floor(L.ads || 0), fed: Math.round(L.fed || 0), used, net: tips + bonus.coins - used,
+    loc: L.loc || 'backyard', vessels: (L.vessels || []).slice(), roofs: (L.roofs || []).slice(), decor: (L.decor || []).slice(), sign: L.sign || '', critters: L.critters || 0, seen: false };
   c.recap = recap;
   c.live = null;
   events.push({ type: 'streamEnded', at: t, recap });
@@ -1317,6 +1519,8 @@ function nextEvent(state) {
     if (!L.birds.length && L.quietFrom != null) offer(L.quietFrom + streamQuietMs(L), 'streamQuiet');
     offer(L.scrapsAt, 'streamScraps');
     offer(L.startedAt + T.stream.maxMs, 'streamCap');
+    offer(L.critAt, 'streamCritter');
+    if (L.crit) offer(L.crit.until, 'streamCritterGo');
   }
   return best;
 }
@@ -1398,6 +1602,8 @@ export function advance(state, now) {
         case 'streamLeave': streamLeave(state, t, events); break;
         case 'streamHop': streamHop(state, t, events); break;
         case 'streamSpot': streamSpotEmpty(state, t, events); break;
+        case 'streamCritter': streamCritter(state, t, events); break;
+        case 'streamCritterGo': streamCritterGo(state, t, events); break;
         case 'streamQuiet': case 'streamCap': case 'streamScraps': endStream(state, t, events, nx.kind === 'streamCap' ? 'tired' : nx.kind === 'streamScraps' ? 'scraps' : 'quiet'); break;
       }
     }
@@ -1725,8 +1931,14 @@ export const actions = {
     if (!canAfford(state, st.price)) return fail('cannot_afford', { price: st.price });
     pay(state, st.price);
     c.stages[stageId] = 1;
+    kitTopUp(c.kit, st);
+    c.rigs[stageId] = blankRig(st);
     c.layout = refitLayout(c.layout, STAGE_BY_ID[c.stage], st);
     c.stage = stageId;
+    c.layout = openOnly(draftRig(state), c.layout);
+    // a bigger setup must look fuller at once: every new nook comes heaped with free mixed seed
+    const open = draftRig(state).open;
+    c.layout = c.layout.map((cell, i) => (cell || !open[i] ? cell : { seedId: 'mixed_seed', scoops: T.stream.prefillScoops }));
     events.push({ type: 'stageUnlocked', at: now, stageId, price: st.price });
     return { stageId, price: st.price };
   }),
@@ -1743,13 +1955,13 @@ export const actions = {
     const st = STAGE_BY_ID[stageId];
     if (!st) return fail('unknown_stage');
     if (!c.stages[stageId]) return fail('stage_locked');
-    const n = st.cols * st.rows;
+    const n = st.n, rig = draftRig(state, stageId);
     let layout;
-    if (spots === undefined) layout = refitLayout(c.layout, STAGE_BY_ID[c.stage], st);
+    if (spots === undefined) layout = openOnly(rig, refitLayout(c.layout, STAGE_BY_ID[c.stage], st));
     else {
       if (!Array.isArray(spots) || spots.length !== n) return fail('bad_layout', { spots: n });
       layout = spots.map(cleanCell);
-      for (let i = 0; i < n; i++) if (spots[i] !== null && spots[i] !== undefined && !layout[i]) return fail('bad_layout', { spot: i });
+      for (let i = 0; i < n; i++) if (spots[i] !== null && spots[i] !== undefined && (!layout[i] || !rig.open[i])) return fail('bad_layout', { spot: i });
     }
     c.stage = stageId; c.layout = layout;
     return { stageId, layout: layout.map(x => (x ? { ...x } : null)) };
@@ -1763,8 +1975,8 @@ export const actions = {
     const c = state.channel;
     if (!c.started) return fail('not_started');
     if (c.live) return fail('already_live');
-    const st = STAGE_BY_ID[c.stage];
-    const cells = c.layout;
+    const st = draftRig(state);
+    const cells = openOnly(st, c.layout);
     if (!cells.some(Boolean)) return fail('empty_layout');
     const pool = stagePool(state, st, cells, now);
     if (!(pool.total > 0)) return fail('no_guests');
@@ -1795,11 +2007,14 @@ export const actions = {
       birds: [], cool: {}, guests: {}, guestCount: 0, missed: 0, peak: 0, subs: 0, coins: 0, clips: [],
       appeal: Math.round(pool.appeal * 1000) / 1000, units: needs.total, crowd: false, flockClips: 0,
       seq: 0, quietFrom: now, log: [], cost: layoutValue(needs).total, fed: 0, snack: 0, ads: 0, scrapsAt: null,
+      vessels: st.vessels.slice(), roofs: st.roofs.slice(), decor: (c.rigs[st.id]?.decor || []).slice(), loc: st.loc.id, sign: c.sign || '',
+      crit: null, critAt: null, critters: 0, critN: 0,
     };
     L.peak = streamViewers(state, L, 0);
     L.nextAt = now + Math.round(between(state, T.stream.firstGuestMs));   // somebody is always quick to notice fresh food
+    scheduleCritter(state, L, now + T.stream.critter.firstMs);
     const forecast = streamForecast(state, { stageId: st.id, spots: cells });
-    events.push({ type: 'streamStarted', at: now, stageId: st.id, units: needs.total, bought, estMs: forecast.estMs });
+    events.push({ type: 'streamStarted', at: now, stageId: st.id, units: needs.total, bought, estMs: forecast.estMs, location: st.loc.id });
     return { stageId: st.id, units: needs.total, bought, estMs: forecast.estMs };
   }),
 
@@ -1808,6 +2023,107 @@ export const actions = {
     if (!state.channel.live) return fail('not_live');
     const recap = endStream(state, now, events, 'stopped');
     return { recap };
+  }),
+
+  /** Buy one more of a feeder-cam vessel (needs the fans and the price; up to VESSEL_MAX of each). Payload {vesselId}. */
+  buyVessel: action((state, { vesselId }, now, events) => {
+    const v = VESSEL_BY_ID[vesselId], c = state.channel;
+    if (!v) return fail('unknown_vessel');
+    if (!c.started) return fail('not_started');
+    if ((c.kit.vessels[vesselId] || 0) >= VESSEL_MAX) return fail('max_owned');
+    if (c.subscribers < v.subs) return fail('needs_subscribers', { subs: v.subs });
+    if (!canAfford(state, v.price)) return fail('cannot_afford', { price: v.price });
+    pay(state, v.price);
+    c.kit.vessels[vesselId] = (c.kit.vessels[vesselId] || 0) + 1;
+    events.push({ type: 'vesselBought', at: now, vesselId, price: v.price, count: c.kit.vessels[vesselId] });
+    return { vesselId, price: v.price, count: c.kit.vessels[vesselId] };
+  }),
+
+  /** Buy a piece of cam decor (purely for looks; owned once, placed as often as I like). Payload {decorId}. */
+  buyDecor: action((state, { decorId }, now, events) => {
+    const d = DECOR_BY_ID[decorId], c = state.channel;
+    if (!d) return fail('unknown_decor');
+    if (!c.started) return fail('not_started');
+    if (c.kit.decor[decorId]) return fail('already_owned');
+    if (!canAfford(state, d.price)) return fail('cannot_afford', { price: d.price });
+    pay(state, d.price);
+    c.kit.decor[decorId] = 1;
+    events.push({ type: 'decorBought', at: now, decorId, price: d.price });
+    return { decorId, price: d.price };
+  }),
+
+  /** Open up a new spot for the feeder cam (needs the fans and the price) and move the cam there. Payload {locationId}. */
+  unlockLocation: action((state, { locationId }, now, events) => {
+    const loc = LOCATION_BY_ID[locationId], c = state.channel;
+    if (!loc) return fail('unknown_location');
+    if (!c.started) return fail('not_started');
+    if (c.locations[locationId]) return fail('already_unlocked');
+    if (c.subscribers < loc.subs) return fail('needs_subscribers', { subs: loc.subs });
+    if (!canAfford(state, loc.price)) return fail('cannot_afford', { price: loc.price });
+    pay(state, loc.price);
+    c.locations[locationId] = 1;
+    c.location = locationId;
+    events.push({ type: 'locationUnlocked', at: now, locationId, price: loc.price });
+    return { locationId, price: loc.price };
+  }),
+
+  /**
+   * Craft the cam setup (the draft the next goLive puts out). Payload {stageId?, vessels?, roofs?, decor?, sign?, location?}:
+   * vessels: one entry per slot of the stage, a vessel id of the slot's size or null (the kit must have enough of each);
+   * roofs: per slot, a species from the journal for a roof hopper (or null); decor: per decor spot, an owned decor id or null;
+   * sign: the carved sign's text; location: an unlocked location. Nooks of a slot left empty lose their food in the layout.
+   */
+  setStreamRig: action((state, { stageId, vessels, roofs, decor, sign, location }) => {
+    const c = state.channel;
+    if (!c.started) return fail('not_started');
+    stageId = stageId || c.stage;
+    const st = STAGE_BY_ID[stageId];
+    if (!st) return fail('unknown_stage');
+    if (!c.stages[stageId]) return fail('stage_locked');
+    const cur = c.rigs[stageId] || blankRig(st);
+    const next = { vessels: cur.vessels.slice(), roofs: cur.roofs.slice(), decor: cur.decor.slice() };
+    if (vessels !== undefined) {
+      if (!Array.isArray(vessels) || vessels.length !== st.slots.length) return fail('bad_rig', { slots: st.slots.length });
+      const used = {};
+      for (let k = 0; k < vessels.length; k++) {
+        const v = vessels[k];
+        if (v === null || v === undefined) { next.vessels[k] = null; continue; }
+        const vs = VESSEL_BY_ID[v];
+        if (!vs || vs.size !== st.slots[k].size) return fail('bad_rig', { slot: k });
+        used[v] = (used[v] || 0) + 1;
+        if (used[v] > (c.kit.vessels[v] || 0)) return fail('not_enough', { vesselId: v, have: c.kit.vessels[v] || 0 });
+        next.vessels[k] = v;
+      }
+    }
+    if (roofs !== undefined) {
+      if (!Array.isArray(roofs) || roofs.length !== st.slots.length) return fail('bad_rig', { slots: st.slots.length });
+      for (let k = 0; k < roofs.length; k++) {
+        const b = roofs[k];
+        if (b === null || b === undefined) { next.roofs[k] = null; continue; }
+        const e = state.journal[b];
+        if (!BIRD_BY_ID[b] || !e || !(e.seenHome || e.seenAway)) return fail('unknown_bird', { slot: k });
+        next.roofs[k] = b;
+      }
+    }
+    next.roofs = next.roofs.map((b, k) => (VESSEL_BY_ID[next.vessels[k]]?.roof ? b : null));
+    if (decor !== undefined) {
+      if (!Array.isArray(decor) || decor.length !== st.decor.length) return fail('bad_rig', { decor: st.decor.length });
+      for (let k = 0; k < decor.length; k++) {
+        const d = decor[k];
+        if (d === null || d === undefined) { next.decor[k] = null; continue; }
+        if (!DECOR_BY_ID[d] || !c.kit.decor[d]) return fail('bad_rig', { decorSpot: k });
+        next.decor[k] = d;
+      }
+    }
+    if (location !== undefined) {
+      if (!LOCATION_BY_ID[location]) return fail('unknown_location');
+      if (!c.locations[location]) return fail('location_locked');
+      c.location = location;
+    }
+    if (sign !== undefined) c.sign = cleanSign(sign);
+    c.rigs[stageId] = next;
+    if (stageId === c.stage) c.layout = openOnly(draftRig(state), c.layout);
+    return { stageId, rig: { vessels: next.vessels.slice(), roofs: next.roofs.slice(), decor: next.decor.slice() }, location: c.location, sign: c.sign };
   }),
 
   /** Mark the last stream's recap card as read. No payload. */
@@ -1941,15 +2257,19 @@ export const actions = {
     return {};
   }),
 };
-/** Carry a stage arrangement over to another stage, spot by spot (same row and column). */
+/** Carry an arrangement over to another stage, layer by layer (the back nooks in order onto the back, the front onto the front). */
 function refitLayout(layout, from, to) {
-  const out = new Array(to.cols * to.rows).fill(null);
-  for (let i = 0; i < (layout || []).length; i++) {
-    const r = Math.floor(i / from.cols), col = i % from.cols;
-    if (r < to.rows && col < to.cols) out[r * to.cols + col] = cleanCell(layout[i]);
+  const out = new Array(to.n).fill(null);
+  for (const layer of ['back', 'front']) {
+    const src = [], dst = [];
+    for (let i = 0; i < from.n; i++) if (from.slots[from.spotSlot[i]].layer === layer) src.push(i);
+    for (let i = 0; i < to.n; i++) if (to.slots[to.spotSlot[i]].layer === layer) dst.push(i);
+    dst.forEach((d, j) => { if (j < src.length) out[d] = cleanCell((layout || [])[src[j]]); });
   }
   return out;
 }
+/** Food only in nooks that have a vessel. */
+const openOnly = (rig, cells) => rig.open.map((o, i) => (o ? cleanCell((cells || [])[i]) : null));
 function souvenirFor(cost) { return { coins: Math.floor(cost * T.souvenir.coinShare / 5) * 5, trinkets: T.souvenir.trinkets, feathers: T.souvenir.feathers }; }
 function cleanName(name) { return typeof name === 'string' ? name.replace(/[\u0000-\u001f<>]/g, '').trim().slice(0, 28) : ''; }
 
@@ -2310,6 +2630,47 @@ export function stageOptions(state) {
     return { stage: st, stageId: st.id, unlocked, selected: c.stage === st.id, subs: st.subs, price: st.price, canUnlock: c.started && !unlocked && !reason, reason };
   });
 }
+/**
+ * Everything the cam-setup screen needs for a stage (default: the selected one):
+ * {stage, rig: {vessels, roofs, decor}, slots: [{index, layer, size, nooks, x, feature, vesselId, vessel, roof, spots: [spot], suits: {ground, perch, cling} (vessel x layer)}],
+ *  kit: [{vessel, vesselId, owned, used (in this stage's slots), free, max, subs, price, canBuy, reason}],
+ *  decor: [{decor, decorId, owned, price, canBuy}], decorSpots: [{index, layer, x, decorId}], sign,
+ *  locations: [{location, locationId, unlocked, selected, subs, price, canUnlock, reason}], location,
+ *  roofBirds: [speciesId] (species I have met, for a hopper roof)}
+ */
+export function setupInfo(state, stageId) {
+  const c = state.channel;
+  const st = STAGE_BY_ID[stageId] || STAGE_BY_ID[c.stage] || STAGE_BY_ID.tray;
+  const r = (c.rigs && c.rigs[st.id]) || blankRig(st);
+  const rig = rigOf(st, r, c.location);
+  const used = {};
+  for (const v of rig.vessels) if (v) used[v] = (used[v] || 0) + 1;
+  const why = (subs, price) => (c.subscribers < subs ? 'needs_subscribers' : !canAfford(state, price) ? 'cannot_afford' : null);
+  return {
+    stage: st, rig: { vessels: rig.vessels.slice(), roofs: rig.roofs.slice(), decor: r.decor.slice() },
+    slots: st.slots.map((sl, k) => {
+      const v = VESSEL_BY_ID[rig.vessels[k]] || null, lay = STREAM_LAYERS[sl.layer];
+      return { index: k, layer: sl.layer, size: sl.size, nooks: sl.nooks, x: sl.x, feature: sl.feature, vesselId: v ? v.id : null, vessel: v, roof: rig.roofs[k],
+        spots: st.slotSpots[k].slice(), suits: v ? { ground: v.suits.ground * lay.ground, perch: v.suits.perch * lay.perch, cling: v.suits.cling * lay.cling } : null };
+    }),
+    kit: STREAM_VESSELS.map(v => {
+      const owned = (c.kit && c.kit.vessels[v.id]) || 0, reason = owned >= VESSEL_MAX ? 'max_owned' : why(v.subs, v.price);
+      return { vessel: v, vesselId: v.id, owned, used: used[v.id] || 0, free: Math.max(0, owned - (used[v.id] || 0)), max: VESSEL_MAX, subs: v.subs, price: v.price,
+        canBuy: c.started && !reason, reason };
+    }),
+    decor: STREAM_DECOR.map(d => ({ decor: d, decorId: d.id, owned: !!(c.kit && c.kit.decor[d.id]), price: d.price, canBuy: c.started && !(c.kit && c.kit.decor[d.id]) && canAfford(state, d.price) })),
+    decorSpots: st.decor.map((d, k) => ({ index: k, layer: d.layer, x: d.x, decorId: r.decor[k] || null })),
+    sign: c.sign || '',
+    locations: STREAM_LOCATIONS.map(l => {
+      const unlocked = !!c.locations[l.id], reason = unlocked ? null : why(l.subs, l.price);
+      return { location: l, locationId: l.id, unlocked, selected: c.location === l.id, subs: l.subs, price: l.price, canUnlock: c.started && !unlocked && !reason, reason };
+    }),
+    location: c.location,
+    roofBirds: Object.keys(state.journal).filter(id => BIRD_BY_ID[id] && (state.journal[id].seenHome || state.journal[id].seenAway)),
+  };
+}
+/** Stage neighbours of a spot (for the UI and tests): nooks side by side, vessel to vessel along a layer, back to front. */
+export function stageNeighbours(stageId, spot) { const st = STAGE_BY_ID[stageId]; return st ? neighbours(st, spot).slice() : []; }
 const APPEAL_WORDS = [[0.95, 'quiet'], [1.15, 'pleasant'], [1.35, 'lively'], [1.6, 'buzzing'], [Infinity, 'irresistible']];
 const BUSY_WORDS = [[0.12, 'mostly empty'], [0.3, 'a few birds'], [0.5, 'busy'], [0.7, 'bustling'], [Infinity, 'packed']];
 const foodName = key => (key && key.startsWith('t:') ? TREAT_BY_ID[key.slice(2)]?.name : ITEM_BY_ID[key]?.name) || 'that';
@@ -2325,12 +2686,13 @@ const foodName = key => (key && key.startsWith('t:') ? TREAT_BY_ID[key.slice(2)]
  * foodCost = list price of the food the stream should use up (leftover seed goes back); net = estCoins - foodCost;
  * vsMixed = this layout against the same dishes heaped with free mixed seed (null when it is all mixed seed).
  */
-export function streamForecast(state, { stageId, spots } = {}, now = state.lastTick, lefts = null, live = null) {
+export function streamForecast(state, { stageId, spots, rig: rigIn, location, advice = false } = {}, now = state.lastTick, lefts = null, live = null) {
   const c = state.channel;
-  const st = STAGE_BY_ID[stageId] || STAGE_BY_ID[c.stage] || STAGE_BY_ID.tray;
-  const n = st.cols * st.rows;
+  const st0 = STAGE_BY_ID[stageId] || STAGE_BY_ID[c.stage] || STAGE_BY_ID.tray;
+  const st = rigIn && rigIn.rigKey ? rigIn : rigOf(st0, rigIn || (c.rigs && c.rigs[st0.id]) || blankRig(st0), location || c.location);
+  const n = st.n;
   const cells = [];
-  for (let i = 0; i < n; i++) cells.push(cleanCell((spots || c.layout)[i]));
+  for (let i = 0; i < n; i++) cells.push(st.open[i] ? cleanCell((spots || c.layout)[i]) : null);
   const est = streamEstimate(state, st, cells, lefts, now, live);
   const { pool, run, hours } = est;
   const needs = layoutNeeds(st, cells);
@@ -2348,7 +2710,7 @@ export function streamForecast(state, { stageId, spots } = {}, now = state.lastT
   const clipWeight = run.rare + 0.15 * Math.min(6, est.squabbles);
   const clipWord = perHour < 1 ? 'long shot' : clipWeight >= 2.5 ? 'high' : clipWeight >= 1 ? 'good' : clipWeight >= 0.3 ? 'some' : 'low';
   const value = layoutValue(needs);
-  const busy = n ? run.peak / n : 0;
+  const busy = n ? run.peak / Math.max(1, st.open.filter(Boolean).length) : 0;
   const lasts = run.lasts.map(x => (x === null ? null : Math.round(x)));
   // the bet: the same dishes heaped with free mixed seed instead
   let vsMixed = null;
@@ -2397,11 +2759,11 @@ export function streamForecast(state, { stageId, spots } = {}, now = state.lastT
         warnings.push({ kind: 'slow', food: key, text });
       }
     }
-    if (pool.distinct < 2) tips.push('Mix in a second food: variety pulls in viewers and rarer guests.');
-    if (st.centre.length && !pool.centrepiece) tips.push('A treat on a starred spot makes a centrepiece: rare guests and bigger clips.');
-    if (!pool.sameEdges && filled >= 3) tips.push('Put two spots of the same food side by side: flocks settle into a patch.');
-    if (filled < n) tips.push(`${n - filled} empty spot${n - filled === 1 ? '' : 's'}: more food means more birds and a longer show.`);
+    const open = st.open.filter(Boolean).length;
+    if (filled < open) tips.push(`${open - filled} empty nook${open - filled === 1 ? '' : 's'}: more food means more birds and a longer show.`);
   }
+  // advice the maths agrees with: every suggestion is a real change tried through the same forecast, kept only if it pays
+  const advise = advice && !lefts && filled && pool.rows.length ? streamAdvice(state, st, cells, now, est, advice) : [];
   return { stageId: st.id, stage: st, spots: cells, filled, units: needs.units, treats: needs.treats, totalUnits: needs.total,
     ready: short.ok, missing: short.missing, missingTreats: short.missingTreats, buyPrice: short.price,
     guests, perHour, onStage: run.onStage, peakOnStage: run.peak, busy, busyWord: BUSY_WORDS.find(([v]) => busy < v)[1], estMs: run.ms, busyMs: run.busyMs, lasts,
@@ -2409,7 +2771,9 @@ export function streamForecast(state, { stageId, spots } = {}, now = state.lastT
     rareChance: run.rare, clipChance: est.clipChance, clipWord, estCoins: est.estCoins, earn: est.earn, foodCost: est.foodCost, net: est.net,
     fans: run.fans, fansPerHour: hours > 0 ? run.fans / hours : 0, value, vsMixed, bet, idleFoods, warnings,
     mood, centrepiece: pool.centrepiece, distinct: pool.distinct, mixPairs: pool.mixPairs, sameEdges: pool.sameEdges,
-    reason: !filled ? 'empty_layout' : !pool.rows.length ? 'no_guests' : null, tips };
+    reason: !filled ? 'empty_layout' : !pool.rows.length ? 'no_guests' : null, tips, advice: advise,
+    rig: { vessels: st.vessels.slice(), roofs: st.roofs.slice(), location: st.loc.id, charm: st.charm, open: st.open.slice() },
+    crashes: est.crashes, styles: est.styles };
 }
 const fmtInt = v => String(Math.max(0, Math.round(v))).replace(/\B(?=(\d{3})+(?!\d))/g, ',');
 /** The money side of a layout's expected run (shared by the forecast and its free-mixed-seed comparison). */
@@ -2443,7 +2807,12 @@ function streamEstimate(state, st, cells, lefts, now, live) {
     if (g.flock >= 3 && g.parties * hours >= 2) bestScore = Math.max(bestScore, 2.5);
   }
   if (squabbles >= 0.7) bestScore = Math.max(bestScore, (2 + 1.5) * clip);
-  const ad = S.adPerRootSub * Math.sqrt(Math.max(0, c.subscribers)) * pool.appeal * st.viewers;
+  // a critter crashing the buffet: expected crashes over the run (none in the first critter.firstMs)
+  const CR = S.critter, treat = cells.some(cell => cell && cell.treatId);
+  const crashes = st.loc ? st.loc.critterPerHour * (treat ? CR.treatMult : 1) * Math.max(0, hours - CR.firstMs / HOUR) : 0;
+  if (crashes >= 0.7 && run.onStage >= 1) bestScore = Math.max(bestScore, Math.min(CR.scoreMax, CR.score + CR.perScared * run.onStage));
+  const rook = rookieMult(state);
+  const ad = S.adPerRootSub * Math.sqrt(Math.max(0, c.subscribers)) * pool.appeal * st.viewers * (st.loc ? st.loc.viewers : 1) * rook;
   const clipCoins = bestScore ? S.clipCoins * bestScore * (1 + Math.sqrt(c.subscribers) / S.clipRootDiv) : 0;
   const earn = { tips: Math.round(run.tips), ads: Math.round(ad * hours), snack: Math.round(run.snack), clip: Math.round(clipCoins) };
   const estCoins = earn.tips + earn.ads + earn.snack + earn.clip;
@@ -2456,7 +2825,68 @@ function streamEstimate(state, st, cells, lefts, now, live) {
     if (!seed.free) foodCost += (cellUnits(st, cell) - Math.floor(run.left[i])) * (seed.price.coins || 0) / seed.bagUnits;
   });
   foodCost = Math.round(foodCost);
-  return { pool, run, hours, eaten, guests, perHour, clipsExpected, squabbles, clipChance, estCoins, earn, foodCost, net: estCoins - foodCost };
+  // who the setup suits: the share of guests by feeding style
+  const styles = { ground: 0, perch: 0, cling: 0 };
+  for (const g of guests) styles[streamStyle(g.speciesId)] += g.share || 0;
+  return { pool, run, hours, eaten, guests, perHour, clipsExpected, squabbles, clipChance, estCoins, earn, foodCost, net: estCoins - foodCost, crashes, styles };
+}
+/** The score advice is judged by: what the stream nets in coins plus a little for the fans it brings (same as tools/sim.mjs). */
+const adviceScore = e => e.net + 0.3 * e.run.fans;
+/**
+ * Suggestions the forecast agrees with: each is a real change tried through the same estimate and kept only if it
+ * scores better (net coins + 0.3 x fans). [{kind: 'food' | 'heap' | 'vessel', text, gain: {coins, fans, birds, score}, spots?, vessels?}]
+ * best first, at most one of each kind. spots / vessels are the whole changed arrangement, ready for setStreamLayout / setStreamRig.
+ */
+function streamAdvice(state, rig, cells, now, est0, only = true) {
+  const want = k => only === true || only === k;
+  const base = adviceScore(est0), tol = Math.max(3, Math.abs(base) * 0.06);
+  const name = cell => (foodName(cellKey(cell)) || 'that').toLowerCase();
+  const gainOf = e => ({ coins: Math.round(e.net - est0.net), fans: Math.round(e.run.fans - est0.run.fans), birds: Math.round((e.perHour - est0.perHour) * 10) / 10, score: adviceScore(e) - base });
+  const best = {};
+  const consider = (kind, r, cs, text, extra) => {
+    const e = streamEstimate(state, r, cs, null, now, null);
+    if (!e.pool.rows.length) return;
+    const g = gainOf(e);
+    if (g.score > tol && (!best[kind] || g.score > best[kind].gain.score)) best[kind] = { kind, text, gain: g, ...extra };
+  };
+  const foods = [...ITEMS.filter(it => it.category === 'seed').map(it => ({ seedId: it.id, scoops: 2 })), ...STREAM_TREATS.map(t => ({ treatId: t.id }))];
+  const empty = want('food') ? cells.findIndex((x, i) => rig.open[i] && !x) : -1;
+  if (empty >= 0) for (const cand of foods) { const cs = cells.slice(); cs[empty] = cand; consider('food', rig, cs, `Fill the empty nook with ${name(cand)}`, { spots: cs }); }
+  const byKey = {};
+  cells.forEach((x, i) => { if (x) (byKey[cellKey(x)] ||= []).push(i); });
+  if (want('food')) for (const k of Object.keys(byKey).sort((a, b) => byKey[b].length - byKey[a].length).slice(0, 2)) {
+    const i = byKey[k][byKey[k].length - 1], was = cells[i];
+    for (const cand of foods) {
+      if (cellKey(cand) === k) continue;
+      const cs = cells.slice(); cs[i] = cand.seedId ? { seedId: cand.seedId, scoops: was.scoops || 2 } : cand;
+      consider('food', rig, cs, `Swap one ${name(was)} nook for ${name(cand)}`, { spots: cs });
+    }
+  }
+  if (want('heap') && cells.some(x => x && x.seedId && x.scoops < T.stream.maxScoops)) {
+    const cs = cells.map(x => (x && x.seedId ? { seedId: x.seedId, scoops: T.stream.maxScoops } : x));
+    consider('heap', rig, cs, `Heap every seed nook up to ${T.stream.maxScoops}`, { spots: cs });
+  }
+  // vessels: swap two of a size round, or bring out a spare one from the kit
+  const kit = state.channel.kit ? state.channel.kit.vessels : {};
+  const slots = rig.slots, vs = rig.vessels;
+  const used = {};
+  for (const v of vs) if (v) used[v] = (used[v] || 0) + 1;
+  const where = k => `${slots[k].layer === 'back' ? 'on the back shelf' : 'at the front'}`;
+  if (want('vessel')) for (let a = 0; a < slots.length; a++) for (let b = a + 1; b < slots.length; b++) {
+    if (!vs[a] || !vs[b] || vs[a] === vs[b] || slots[a].size !== slots[b].size) continue;
+    const nv = vs.slice(); nv[a] = vs[b]; nv[b] = vs[a];
+    const nr = rig.roofs.slice(); nr[a] = rig.roofs[b]; nr[b] = rig.roofs[a];
+    consider('vessel', rigOf(STAGE_BY_ID[rig.id], { vessels: nv, roofs: nr }, rig.loc.id), cells, `Swap the ${VESSEL_BY_ID[vs[a]].name} and the ${VESSEL_BY_ID[vs[b]].name} round`, { vessels: nv });
+  }
+  if (want('vessel')) for (const v of STREAM_VESSELS) {
+    if ((kit[v.id] || 0) <= (used[v.id] || 0)) continue;
+    slots.forEach((sl, k) => {
+      if (!vs[k] || vs[k] === v.id || sl.size !== v.size) return;
+      const nv = vs.slice(); nv[k] = v.id;
+      consider('vessel', rigOf(STAGE_BY_ID[rig.id], { vessels: nv, roofs: rig.roofs }, rig.loc.id), cells, `Put the ${v.name} ${where(k)} instead of the ${VESSEL_BY_ID[vs[k]].name}`, { vessels: nv });
+    });
+  }
+  return Object.values(best).sort((a, b) => b.gain.score - a.gain.score);
 }
 const DISH_SEAT = 0.9;   // a dish seats one bird; with comings and goings it is busy at most this share of the time
 /**
@@ -2473,7 +2903,7 @@ function streamFluid(state, st, cells, lefts, now, live = null) {
   const left = cells.map((cell, i) => (cell ? Math.max(0, lefts[i] || 0) : 0));
   const full = cells.map(cell => cellUnits(st, cell) || 1);
   const out = { ms: 0, birds: 0, parties: 0, species: {}, rare: 0, tips: 0, snack: 0, fed: 0, fans: 0, onStage: 0, peak: 0, busyMs: null, lasts: cells.map(() => null), left };
-  const tipMult = 1 + Math.sqrt(c.subscribers) / S.tipRootDiv, mult = streamMult(state);
+  const rook = rookieMult(state), tipMult = (1 + Math.sqrt(c.subscribers) / S.tipRootDiv) * rook, mult = streamMult(state);
   const all = live ? live.all : cells.filter(Boolean).length;
   const thr = scrapsAt(all);
   let scraps = live && live.scrapsLeftMs != null ? Math.max(0, live.scrapsLeftMs) / HOUR : null;
@@ -2487,7 +2917,7 @@ function streamFluid(state, st, cells, lefts, now, live = null) {
     const rows = pool.rows.map(r => {
       const dishes = [];
       let w = 0;
-      liveCells_.forEach((cell, i) => { if (cell && cellEats(cell).some(e => r.bird.diet.includes(e))) { const x = spotWeight(r.bird, cell, { units: full[i], left: left[i] }); dishes.push([i, x]); w += x; } });
+      liveCells_.forEach((cell, i) => { if (cell && cellEats(cell).some(e => r.bird.diet.includes(e))) { const x = spotWeight(r.bird, cell, { units: full[i], left: left[i] }, fitOf(st, i, r.bird)); if (x > 0) { dishes.push([i, x]); w += x; } } });
       const parties = streamPerHour(r.bird, r.rate);
       return { bird: r.bird, parties, size: Math.min((1 + streamFlock(r.bird)) / 2, dishes.length), stayH: streamStay(r.bird) / HOUR, dishes, w };
     });
@@ -2543,7 +2973,7 @@ function streamFluid(state, st, cells, lefts, now, live = null) {
       out.tips += bh * S.tip * T.rarityCoin[r.bird.rarity - 1] * tips * tipMult;
       out.fans += bh * T.hype[r.bird.rarity - 1] * mult * hype * pool.appeal * S.subs;
     }
-    for (const i of eatenSet) { const e = ate[i] * dt; out.fed += e; out.snack += e * (cellShow(cells[i]).pay || 0); }
+    for (const i of eatenSet) { const e = ate[i] * dt; out.fed += e; out.snack += e * (cellShow(cells[i]).pay || 0) * rook; }
     out.birds += birdsH * dt; out.parties += partiesH * dt;
     occ += onStage * dt;
     for (const i of eatenSet) left[i] = Math.max(0, left[i] - rate[i] * dt);
@@ -2576,7 +3006,7 @@ export function streamInfo(state, now = state.lastTick) {
   const unitsLeft = spots.reduce((a, s) => a + (s ? s.left : 0), 0);
   // what is left, at the pace the forecast expects for what is left
   const wrapAt = L.scrapsAt ?? null;
-  const f = streamForecast(state, { stageId: L.stage, spots: cells }, now, spots.map(s => (s ? s.left : 0)),
+  const f = streamForecast(state, { stageId: L.stage, spots: cells, rig: liveRig(L) }, now, spots.map(s => (s ? s.left : 0)),
     { all: L.spots.filter(Boolean).length, scrapsLeftMs: wrapAt === null ? null : wrapAt - now, elapsedMs: now - L.startedAt });
   const remainingMs = Math.max(0, Math.min(f.estMs, L.startedAt + T.stream.maxMs - now, wrapAt === null ? Infinity : wrapAt - now));
   const wobble = 0.9 + 0.2 * (hashInt(Math.floor(now / 7000), L.startedAt % 100000) / 4294967296);
@@ -2585,13 +3015,15 @@ export function streamInfo(state, now = state.lastTick) {
   if (now > L.lastAt) L.spots.forEach((s, i) => {   // the snack fund since the last stage event (not yet settled)
     if (!s || s.left <= 0) return;
     const r = spotRate(L, i), used = s.left - spots[i].left;
-    if (r > 0 && used > 0) { const p = used * (r - T.stream.drainPerHour) / r * (cellShow(s.cell).pay || 0); ad += p; snack += p; }
+    if (r > 0 && used > 0) { const p = used * (r - T.stream.drainPerHour) / r * (cellShow(s.cell).pay || 0) * rookieMult(state); ad += p; snack += p; }
   });
   return { id: L.id, stageId: L.stage, stage: st, startedAt: L.startedAt, elapsedMs: Math.max(0, now - L.startedAt), spots, birds,
     viewers: Math.max(1, Math.round(streamViewers(state, L, birds.length) * wobble)), peak: L.peak, guestCount: L.guestCount, guests: { ...L.guests },
     species: Object.keys(L.guests).length, subs: L.subs, coins: Math.floor(L.coins + ad), clips: L.clips.slice(), bestClip: L.clips[0] || null,
     appeal: L.appeal, perHour: f.perHour, estEndAt: now + remainingMs, remainingMs, unitsLeft, wrapAt, snack: Math.floor(snack), cost: L.cost || 0,
-    log: (L.log || []).map(e => ({ ...e })) };
+    log: (L.log || []).map(e => ({ ...e })),
+    vessels: (L.vessels || []).slice(), roofs: (L.roofs || []).slice(), decor: (L.decor || []).slice(), location: L.loc || 'backyard', sign: L.sign || '',
+    critter: L.crit && L.crit.until > now ? { ...L.crit } : null, critters: L.critters || 0 };
 }
 /** A stream guest's pose: 'fly' as it lands and leaves, otherwise peck / perch / sing / fluff in 12 s slots. */
 export function streamPose(b, now) {

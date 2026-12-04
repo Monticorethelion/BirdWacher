@@ -181,8 +181,13 @@ export function streamSetup(state, now, act, keep = 60) {
   if (best && state.channel.stage !== best.stageId) act('setStreamLayout', { stageId: best.stageId });
   const pi = E.pantryInfo(state);
   if (pi.next && E.canAfford(state, { ...pi.next.price, coins: (pi.next.price.coins || 0) * 2 + keep })) act('upgradePantry');
+  // the cam setup: new spots for the cam when they open, a new vessel now and then (cheapest first), and the
+  // vessel advice from the forecast (it is only given when it pays)
+  for (const o of E.setupInfo(state).locations) if (o.canUnlock && state.coins >= (o.price.coins || 0) * 2 + keep) act('unlockLocation', { locationId: o.locationId });
+  const buyable = E.setupInfo(state).kit.filter(k => k.canBuy && k.owned < 2).sort((a, b) => (a.price.coins || 0) - (b.price.coins || 0))[0];
+  if (buyable && state.coins >= (buyable.price.coins || 0) * 3 + keep) act('buyVessel', { vesselId: buyable.vesselId });
   const st = STAGE_BY_ID[state.channel.stage];
-  const n = st.cols * st.rows;
+  const n = st.n;
   const listed = state.homeList.filter(id => !state.hidden[id]).map(id => BIRD_BY_ID[id]);
   const value = seedId => listed.filter(b => b.diet.includes(seedId)).reduce((a, b) => a + E.TUNING.hype[b.rarity - 1] + E.TUNING.rarityCoin[b.rarity - 1], 0) * ITEM_BY_ID[seedId].show.hype / Math.sqrt(ITEM_BY_ID[seedId].price.coins || 12);
   const paid = ITEMS.filter(i => i.category === 'seed' && !i.free && value(i.id) > 0).sort((a, b) => value(b.id) - value(a.id)).slice(0, n >= 6 ? 2 : 1).map(i => i.id);
@@ -220,6 +225,14 @@ export function streamSetup(state, now, act, keep = 60) {
     if (!pick || score > pick.score) pick = { lay, score };
   }
   act('setStreamLayout', { stageId: st.id, spots: (pick || { lay: plain }).lay });
+  // film where this layout does best: each place brings its own cast (the birds it is known for)
+  const where = E.setupInfo(state).locations.filter(o => o.unlocked).map(o => {
+    const f = E.streamForecast(state, { location: o.locationId });
+    return { id: o.locationId, score: f.reason ? -Infinity : f.net + 0.3 * f.fans };
+  }).sort((a, b) => b.score - a.score)[0];
+  if (where && where.id !== state.channel.location) act('setStreamRig', { location: where.id });
+  const adv = E.streamForecast(state, { advice: 'vessel' }).advice[0];
+  if (adv) act('setStreamRig', { vessels: adv.vessels });
   if (E.streamForecast(state).reason) return;
   act('goLive', { autoBuy: true });
 }

@@ -1,10 +1,10 @@
 // Studio screen: the feeder-cam livestream channel, science grants and camera gear. Owned by the shop part.
 import * as E from '../engine.js';
-import { ITEM_BY_ID, ITEMS, STAGE_BY_ID, TREAT_BY_ID, STREAM_TREATS } from '../data/items.js';
+import { ITEM_BY_ID, ITEMS, STAGE_BY_ID, TREAT_BY_ID, STREAM_TREATS, STREAM_STYLES, STYLE_WORD, STREAM_LAYERS, VESSEL_BY_ID, LOCATION_BY_ID } from '../data/items.js';
 import { BIRD_BY_ID, REGIONS } from '../data/birds.js';
-import { itemSVG, seedPileSVG, treatSVG } from '../art/items.js';
+import { itemSVG, treatSVG, camFoodSVG, camFoodInner, vesselSVG, decorSVG, camSpotPoint, camLayerSVG, critterSVG, camSlotBox, camSlotPos, camDecorPos, camBirdW } from '../art/items.js';
 import { birdSVG } from '../art/bird.js';
-import { backdropSVG } from '../art/scenery.js';
+import { camSetupBackdropSVG } from '../art/scenery.js';
 import { ICONS } from '../art/icons.js';
 import { h, esc, fmtNum, fmtDuration, hash01 } from '../ui.js';
 
@@ -54,9 +54,9 @@ function startHTML(state, info) {
   </section>`;
 }
 
-// ---------- the feeder livestream: setup, live view, recap ----------
-// Words: one "scoop" is one unit of seed (pantry, sacks, feeder). On the stage a dish holds 1-3 "heaps";
-// a heap is stage.scoop scoops (10 on the tray, more on the bigger stages).
+// ---------- the feeder cam: crafting the setup, the live cam, the recap ----------
+// Words: one "scoop" is one unit of seed (pantry, sacks, feeder). A nook of a vessel holds 1-3 "heaps";
+// a heap is stage.scoop scoops (10 on the porch step, more on the bigger setups).
 const FOOD_WORD = { mixed_seed: 'mixed seed', sunflower: 'sunflower', nyjer: 'nyjer', suet_cake: 'suet', nectar: 'nectar', orange_halves: 'oranges', mealworms: 'mealworms' };
 const MOOD_LINE = {
   cozy: ['cozy little spread today', 'mixed seed and a cup of tea, perfect', 'the classics never miss', 'this is my comfort stream'],
@@ -67,23 +67,42 @@ const MOOD_LINE = {
   bright: ['the oranges pop so much on camera', 'citrus cam!!', 'smells like summer through the screen', 'orange slices are such a vibe'],
   hype: ['MEALWORM MAYHEM', 'chat is going feral for the worms', 'this is the good stuff, bring everyone', 'worm count update: dropping fast'],
 };
-const IDLE_LINE = ['the light on the stage is gorgeous right now', 'anyone else leave this on while they work?', 'hi from my lunch break', 'the little seed piles are so neat',
-  'first time here, this is lovely', 'is that a squirrel tail in the corner lol', 'saving this channel forever', 'hello from the night shift', 'my cat is watching this with me',
-  'the dish arrangement is so satisfying', 'can we get a name for the regulars', 'i can hear a car going past lol', 'this is my screensaver now', 'the wind in the leaves, so relaxing'];
-const EMPTY_LINE = ['where is everyone, come back birds', 'quiet stage... the calm before the flock', 'staring at seed. i am at peace', 'they always come back, be patient chat'];
-let sel = { kind: 'seed', id: 'mixed_seed' };   // what a tap on a stage spot puts there
+const IDLE_LINE = ['the light on the cam is gorgeous right now', 'anyone else leave this on while they work?', 'hi from my lunch break', 'the little seed piles are so neat',
+  'first time here, this is lovely', 'saving this channel forever', 'hello from the night shift', 'my cat is watching this with me',
+  'who carved that little vessel?? so cute', 'i can hear a car going past lol', 'this is my screensaver now', 'the wind in the leaves, so relaxing',
+  'the background blur is so dreamy', 'the setup gets cuter every stream', 'love when the cam cuts to the close-up', 'the heaps look so good on the close cam',
+  'tea in hand, cam on, perfect evening', 'whoever arranged the food: chef\'s kiss', 'putting this on the big tv', 'that moss looks so soft'];
+// lines that only make sense once birds have been coming for a while
+const REGULAR_LINE = ['can we get a name for the regulars', 'the regulars know the drill by now', 'same crew as yesterday? i think i recognise them', 'they really trust this spot'];
+// the opening line of a stream, before anyone has landed
+const OPEN_LINE = ['we\'re live!! who lands first, place your bets', 'food\'s out, the cam is rolling', 'first! (the birds aren\'t though)', 'just in time for the opening', 'the calm before the first guest',
+  'look at that fresh spread, not a seed out of place'];
+const EMPTY_LINE = ['where is everyone, come back birds', 'quiet cam... the calm before the flock', 'staring at seed. i am at peace', 'they always come back, be patient chat'];
+const LOC_LINE = {
+  backyard: ['love a back garden stream', 'i can hear the neighbour\'s wind chime', 'the fence in the back is so cute blurred like that'],
+  woodland_edge: ['ooh the woodland edge, wilder birds today', 'that meadow light!!', 'you can hear the trees from here'],
+  deep_forest: ['DEEP FOREST stream, all hail the moss', 'it feels like a secret clearing', 'shy birds only, chat whisper please'],
+};
+const CRITTER_WORD = { grey_squirrel: 'squirrel', red_squirrel: 'red squirrel', chipmunk: 'chipmunk' };
+let sel = { kind: 'seed', id: 'mixed_seed' };   // what a tap on a nook puts there
+let mode = 'food';           // the setup panel: 'food' | 'vessel' | 'decor'
+let selSlot = -1;            // the slot being crafted (-1: the first front slot)
+let selDecor = 0;            // the decor spot being decorated
 let chat = { id: null, seen: 0, recent: [], nextIdle: 0, mood: null, layoutAt: 0 };
 let lastFc = null;          // the forecast numbers before the last change: a readout that moved gets a green/red wiggle
-let justUnlocked = null;    // a stage that was just set up: a stamp on the setup card instead of a toast over the grid
+let justUnlocked = null;    // a setup that was just unlocked: a stamp on the scene instead of a toast
 let confirmLive = false;    // the go-live button was tapped on a risky layout: show the "go live anyway?" card
 let onAirUntil = 0;         // just went live: an "on air" stamp on the screen (no toast over the chat)
 
 const stageOf = state => STAGE_BY_ID[state.channel.stage] || STAGE_BY_ID.tray;
-const cellArt = (cell, fill, size) => (cell.treatId ? treatSVG(cell.treatId, { fill, size }) : seedPileSVG(cell.seedId, { fill, size }));
 const cellName = cell => (cell.treatId ? TREAT_BY_ID[cell.treatId].name : ITEM_BY_ID[cell.seedId]?.name || 'seed');
 const keyName = key => (!key ? 'seed' : key.startsWith('t:') ? TREAT_BY_ID[key.slice(2)]?.name.toLowerCase() || 'treat' : FOOD_WORD[key] || 'seed');
+const cellKey = c => (c ? (c.treatId ? 't:' + c.treatId : c.seedId) : null);
 const bucket = p => Math.ceil(Math.max(0, Math.min(1, p)) * 8) / 8;
 const plural = name => (/(ch|sh|s|x)$/.test(name) ? name + 'es' : name + 's');
+const heapFill = cell => (cell.treatId ? 1 : 0.45 + 0.18 * (cell.scoops || 1));
+const roofArt = id => (id && BIRD_BY_ID[id] ? birdSVG(id, { pose: 'perch', size: 72, props: false }) : null);
+const LAYER_WORD = { front: 'front', back: 'back shelf' };
 function hoursText(ms) {
   if (!(ms > 0)) return 'a moment';
   const m = Math.round(ms / 60000);
@@ -102,12 +121,14 @@ function clipCaption(clip) {
   if (!clip) return '';
   const b = birdName(clip.speciesId);
   if (clip.kind === 'first') return `First time on camera: the ${b}!`;
-  if (clip.kind === 'rare') return `A ${b} on the stage! Chat lost it.`;
-  if (clip.kind === 'squabble') return `${b} vs ${birdName(clip.other)}: the great standoff`;
+  if (clip.kind === 'rare') return `A ${b} on the cam! Chat lost it.`;
+  if (clip.kind === 'squabble') return `${b} vs ${birdName(clip.other)}: a squabble over the best perch`;
   if (clip.kind === 'crowd') return `Full house: ${clip.count || 'so many'} birds at once`;
   if (clip.kind === 'flock') return `A flock of ${clip.count || 'several'} ${plural(b)} drops in`;
+  if (clip.kind === 'critter') return `A ${CRITTER_WORD[clip.critter] || 'squirrel'} crashes the buffet${clip.count ? ` and ${clip.count} bird${clip.count === 1 ? '' : 's'} scatter` : ''}!`;
   return 'A lovely moment';
 }
+const clipArt = (clip, size) => (clip.kind === 'critter' ? critterSVG(clip.critter, { size, pose: 'sit' }) : birdSVG(clip.speciesId, { size, pose: clip.kind === 'squabble' ? 'fluff' : 'sing' }));
 
 function channelHeadHTML(state, info) {
   return `<section class="st-channel paper">
@@ -127,40 +148,115 @@ function channelHeadHTML(state, info) {
   </section>`;
 }
 
+// ----- the cam scene: blurred location backdrop, the back layer, the front layer (setup and live share it) -----
+/**
+ * o: {stage, vessels, roofs, decor, sign, location, foods: [{cell, fill} | null per spot], mode: 'setup' | 'live', select, decorMode}
+ * The layers are stacked divs so birds on the back shelf sit behind the front vessels.
+ */
+function camSceneHTML(state, o, now) {
+  const bg = camSetupBackdropSVG(o.location, { regionId: state.homeRegion, timeOfDay: E.timeOfDay(now), stageId: o.stage.id });
+  const roofs = o.vessels.map((v, k) => (VESSEL_BY_ID[v]?.roof ? roofArt(o.roofs[k]) : null));
+  const base = { stage: o.stage, vessels: o.vessels, foods: o.foods, roofs, decor: o.decor, sign: o.sign, select: o.mode === 'setup' && !o.decorMode ? o.select : -1, ghosts: o.mode === 'setup' };
+  let hot = '';
+  if (o.mode === 'setup' && !o.decorMode) hot = o.stage.slots.map((sl, k) => {
+    const b = camSlotBox(o.stage, k);
+    const v = VESSEL_BY_ID[o.vessels[k]];
+    return `<button class="cam-slot ${k === o.select ? 'on' : ''} ${v ? '' : 'empty'}" data-slot="${k}" style="left:${(b.x / 4).toFixed(2)}%;top:${(b.y / 3).toFixed(2)}%;width:${(b.w / 4).toFixed(2)}%;height:${(b.h / 3).toFixed(2)}%" aria-label="${esc(LAYER_WORD[sl.layer])} slot ${k + 1}: ${v ? esc(v.name) : 'empty'}"></button>`;
+  }).join('');
+  if (o.mode === 'setup' && o.decorMode) hot = o.stage.decor.map((d, k) => {
+    const p = camDecorPos(o.stage, k), cy = p.y - 14 * p.s;
+    return `<button class="cam-dspot ${k === selDecor ? 'on' : ''} ${o.decor[k] ? 'full' : ''}" data-dspot="${k}" style="left:${Math.max(7, Math.min(93, p.x / 4)).toFixed(2)}%;top:${(cy / 3).toFixed(2)}%" aria-label="decor spot ${k + 1}">${o.decor[k] ? '' : '+'}</button>`;
+  }).join('');
+  return `<div class="cam ${o.mode}" data-loc="${esc(o.location)}" data-stage="${esc(o.stage.id)}"><div class="cam-zoom">
+    <div class="cam-bg">${bg}</div>
+    <div class="cam-lay back">${camLayerSVG({ ...base, layer: 'back' })}<div class="cam-birds" data-layer="back"></div></div>
+    <div class="cam-lay front">${camLayerSVG({ ...base, layer: 'front' })}<div class="cam-birds" data-layer="front"></div></div>
+    ${o.mode === 'live' ? '<div class="cam-crit" aria-hidden="true"></div>' : ''}
+    ${hot ? `<div class="cam-hot">${hot}</div>` : ''}
+  </div>${o.mode === 'live' ? '<div class="cam-cut" aria-hidden="true"></div>' : ''}</div>`;
+}
+// ----- the recap -----
 const END_WORD = { stopped: 'wrapped early', tired: 'the light went', quiet: 'the viewers drifted off', eaten: 'every crumb eaten', scraps: 'only scraps left' };
 function recapHTML(state, r) {
   const st = STAGE_BY_ID[r.stage];
+  const loc = LOCATION_BY_ID[r.loc] || LOCATION_BY_ID.backyard;
   const guests = Object.entries(r.guests).sort((a, b) => b[1] - a[1]);
   const f = E.streamForecast(state);
-  const again = f.reason ? '' : f.ready ? 'Set up again (same layout)' : `Set up again · buy food ${fmtNum(f.buyPrice.coins)}`;
+  const again = f.reason ? '' : f.ready ? 'Set up again (same setup)' : `Set up again · buy food ${fmtNum(f.buyPrice.coins)}`;
   const short = f.reason || f.ready ? [] : Object.entries(f.missing).map(([id, n]) => `${n} scoops of ${FOOD_WORD[id]}`).concat(Object.entries(f.missingTreats).map(([id, n]) => `${n > 1 ? n + ' ' : 'a '}${TREAT_BY_ID[id].name.toLowerCase()}${n > 1 ? 's' : ''}`));
   const can = !f.reason && (f.ready || E.canAfford(state, f.buyPrice));
   const clip = r.bestClip;
   const back = [...Object.entries(r.returned || {}).map(([id, n]) => `${n} scoops of ${esc(FOOD_WORD[id] || id)}`),
     ...Object.entries(r.treatsBack || {}).map(([id, n]) => `${n > 1 ? n + ' ' : 'the '}${esc(TREAT_BY_ID[id]?.name.toLowerCase() || id)}${n > 1 ? 's' : ''} (barely touched)`)];
+  // the moments: the best of each kind first (a stream full of squirrels still shows its squabbles and first-timers)
+  const caps = new Set(clip ? [clipCaption(clip)] : []);
+  const all = (r.clips || []).filter(c => c && c !== clip && !caps.has(clipCaption(c)) && caps.add(clipCaption(c))), seen = new Set(), moments = [];
+  const frame = clip ? clipFrameHTML(state, r, clip) : null;
+  for (const c of all) if (!seen.has(c.kind)) { seen.add(c.kind); moments.push(c); }
+  for (const c of all) if (moments.length < 5 && !moments.includes(c) && moments.filter(m => m.kind === c.kind).length < 2) moments.push(c);
+  moments.splice(5);
   return `<section class="st-recap paper lined tilt-r">
     <i class="tape pink"></i>
     <span class="stamp st-wrap">that's a wrap</span>
     <h3 class="st-rtitle">Stream recap</h3>
-    <p class="note st-rsub">${esc(st.name)} · ${hoursText(r.durationMs)} on air · ${END_WORD[r.reason] || END_WORD.eaten}</p>
+    <p class="note st-rsub">${esc(st.name)} at the ${esc(loc.name)} · ${hoursText(r.durationMs)} on air · ${END_WORD[r.reason] || END_WORD.eaten}${r.critters ? ` · ${r.critters} buffet crasher${r.critters === 1 ? '' : 's'}` : ''}</p>
     <div class="st-rstats">
       <span><b>${fmtNum(r.peak)}</b><small>peak viewers</small></span>
       <span><b>${fmtNum(r.guestCount)}</b><small>guests · ${r.species} kind${r.species === 1 ? '' : 's'}</small></span>
       <span><b>+${fmtNum(Math.round(r.subs))}</b><small>fans</small></span>
     </div>
-    ${clip ? `<div class="st-clipday"><figure class="polaroid st-clippic"><span class="st-clipbird">${birdSVG(clip.speciesId, { size: 84, pose: clip.kind === 'squabble' ? 'fluff' : 'sing' })}</span>${clip.other ? `<span class="st-clipbird two">${birdSVG(clip.other, { size: 60, pose: 'fluff', flip: true })}</span>` : ''}<figcaption>clip of the day</figcaption></figure>
-      <p class="st-clipcap">${esc(clipCaption(clip))}</p></div>` : ''}
+    ${clip ? (frame ? `<div class="st-clipday wide"><figure class="polaroid st-clipframe"><div class="st-clipcam">${frame}<span class="st-onair st-replay"><i></i>replay</span></div><figcaption>clip of the day</figcaption></figure>
+      <p class="st-clipcap">${esc(clipCaption(clip))}</p></div>` : `<div class="st-clipday"><figure class="polaroid st-clippic"><span class="st-clipbird">${clipArt(clip, 84)}</span>${clip.other ? `<span class="st-clipbird two">${birdSVG(clip.other, { size: 60, pose: 'fluff', flip: true })}</span>` : ''}<figcaption>clip of the day</figcaption></figure>
+      <p class="st-clipcap">${esc(clipCaption(clip))}</p></div>`) : ''}
+    ${moments.length ? `<div class="st-moments"><div class="label">${moments.length > 1 ? 'More moments the chat loved' : 'Another moment the chat loved'}</div><ul>${moments.map(m => `<li><span class="st-mart">${clipArt(m, 30)}</span><span>${esc(clipCaption(m))}</span></li>`).join('')}</ul></div>` : ''}
     <div class="st-rguests">${guests.slice(0, 10).map(([id, n]) => `<span class="st-rg" title="${esc(birdName(id))}">${birdSVG(id, { size: 38 })}<i>x${n}</i></span>`).join('')}${guests.length > 10 ? `<span class="st-hmore">+${guests.length - 10}</span>` : ''}</div>
     ${recapMoneyHTML(r)}
     ${back.length ? `<p class="note">Back in the pantry: ${back.join(', ')}.</p>` : ''}
     <div class="st-rbtns">
       <button class="btn berry" data-act="again" ${can ? '' : 'disabled'}>${icon('studio')} ${again || 'Set up again'}</button>
-      <button class="btn secondary" data-act="relayout">Change the layout</button>
+      <button class="btn secondary" data-act="relayout">Change the setup</button>
     </div>
-    ${short.length ? `<p class="note center st-againnote">${can ? `The pantry is short of ${esc(shortWords(f).list)}: going again buys ${short.length > 1 ? 'them' : 'it'} for ${fmtNum(f.buyPrice.coins)} coins.${buyNote(f)}` : `Not enough coins for ${esc(shortWords(f).list)}: change the layout or use what is in the pantry.`}</p>` : ''}
+    ${short.length ? `<p class="note center st-againnote">${can ? `The pantry is short of ${esc(shortWords(f).list)}: going again buys ${short.length > 1 ? 'them' : 'it'} for ${fmtNum(f.buyPrice.coins)} coins.${buyNote(f)}` : `Not enough coins for ${esc(shortWords(f).list)}: change the setup or use what is in the pantry.`}</p>` : ''}
   </section>`;
 }
-
+/** The clip of the day as a still from the cam: the setup that streamed, the food, and the moment's birds (or the
+ *  crasher) on the vessel it happened at, framed like the close cam. null when the recap is too old to have a setup. */
+function clipFrameHTML(state, r, clip) {
+  const st = STAGE_BY_ID[r.stage];
+  if (!st || !Array.isArray(r.vessels) || r.vessels.length !== st.slots.length) return null;
+  const vessels = r.vessels.map(v => (VESSEL_BY_ID[v] ? v : null));
+  const layout = Array.isArray(r.layout) ? r.layout : [];
+  const foods = st.spotSlot.map((k, i) => (vessels[k] && layout[i] && (layout[i].seedId || layout[i].treatId) ? { cell: layout[i], fill: 0.75 } : null));
+  const cands = foods.map((fd, i) => (fd ? i : -1)).filter(i => i >= 0);
+  if (!cands.length) return null;
+  const front = cands.filter(i => st.slots[st.spotSlot[i]].layer === 'front');
+  // the moment happens where it would: at a dish of the bird's own food if there is one
+  const diet = BIRD_BY_ID[clip.speciesId]?.diet || [];
+  const fav = cands.filter(i => diet.includes(foods[i].cell.seedId));
+  const pool = clip.kind !== 'critter' && fav.length ? fav : front.length ? front : cands;
+  const spot = pool[Math.floor(hash01(`${clip.at}${clip.kind}`) * pool.length) % pool.length];
+  const html = camSceneHTML(state, { stage: st, vessels, roofs: Array.isArray(r.roofs) ? r.roofs : [], decor: Array.isArray(r.decor) ? r.decor : [], sign: r.sign || '', location: LOCATION_BY_ID[r.loc] ? r.loc : 'backyard', foods, mode: 'clip' }, clip.at || r.endedAt || 0);
+  const birdEl = (sp, i, pose, flip) => {
+    const box = birdBox(st, vessels, { spot, speciesId: sp, id: `${clip.at}${i}` }, i);
+    return { layer: box.layer, html: `<span class="cam-bird ${flip ?? box.flip ? 'flip' : ''}" style="left:${box.left.toFixed(2)}%;top:${box.top.toFixed(2)}%;width:${box.w.toFixed(2)}%;z-index:${Math.round(box.top * 10) - i * 40}">${birdSVG(sp, { pose, size: 96, flip: flip ?? box.flip, props: false })}</span>` };
+  };
+  const els = [];
+  if (clip.kind === 'critter') {
+    const pt = camSpotPoint(st, vessels, spot);
+    els.push({ layer: pt.layer, html: `<span class="cam-crit on still" style="left:${(pt.x / 4).toFixed(2)}%;top:${((pt.y + 3) / 3).toFixed(2)}%;width:${(camBirdW('l', pt.s) * 1.3 / 4).toFixed(2)}%;opacity:1">${critterSVG(clip.critter, { size: 120, pose: 'nibble', flip: pt.x > 200 })}</span>` });
+    if (BIRD_BY_ID[clip.speciesId]) els.push({ ...birdEl(clip.speciesId, 1, 'fly'), html: birdEl(clip.speciesId, 1, 'fly').html.replace('class="cam-bird', 'class="cam-bird flee') });
+  } else if (BIRD_BY_ID[clip.speciesId]) {
+    els.push(birdEl(clip.speciesId, 0, clip.kind === 'squabble' ? 'fluff' : 'sing', false));
+    if (clip.kind === 'squabble' && BIRD_BY_ID[clip.other]) els.push(birdEl(clip.other, 1, 'fluff', true));
+    if ((clip.kind === 'flock' || clip.kind === 'crowd') && clip.count > 1) els.push(birdEl(clip.speciesId, 1, 'peck'), birdEl(clip.speciesId, 2, 'perch'));
+  }
+  let out = html;
+  for (const layer of ['back', 'front']) out = out.replace(`<div class="cam-birds" data-layer="${layer}"></div>`, `<div class="cam-birds" data-layer="${layer}">${els.filter(e => e.layer === layer).map(e => e.html).join('')}</div>`);
+  // frame it like the close cam on that vessel
+  const pt = camSpotPoint(st, vessels, spot), shots = camShots(st, vessels);
+  const shot = shots.filter(s => !s.wide).sort((a, b) => Math.abs(a.x0 + 200 / a.z - pt.x) - Math.abs(b.x0 + 200 / b.z - pt.x))[0] || shots[0];
+  return out.replace('<div class="cam-zoom">', `<div class="cam-zoom" style="transform:scale(${shot.z}) translate(${(-shot.x0 / 4).toFixed(3)}%, ${(-shot.y0 / 3).toFixed(3)}%)">`);
+}
 /** The recap's money: every source of takings, the food used up, and what the stream really made. */
 function recapMoneyHTML(r) {
   const snack = r.snack || 0, ads = r.ads || 0;
@@ -176,55 +272,136 @@ function recapMoneyHTML(r) {
     <div class="st-rrow total ${net !== null && net < 0 ? 'neg' : ''}"><span>${used ? 'profit' : 'into the tip jar'}</span><b>${icon('coin')}${net !== null && used ? signed(net) : fmtNum(r.total)}</b></div>
   </div>`;
 }
-function stageChipsHTML(state) {
-  return `<div class="st-stages" role="list">${E.stageOptions(state).map(o => {
-    const st = o.stage;
-    if (o.unlocked) return `<button class="st-stage ${o.selected ? 'on' : ''}" data-act="stage" data-id="${st.id}" role="listitem"><b>${esc(st.name)}</b><small>${st.cols}×${st.rows}</small></button>`;
-    return `<button class="st-stage locked ${o.canUnlock ? 'ready' : ''}" data-act="unlockstage" data-id="${st.id}" role="listitem"><b>${icon('lock')} ${esc(st.name)}</b><small>${o.reason === 'needs_subscribers' ? `${fmtNum(st.subs)} fans` : rewardHTML(st.price)}</small></button>`;
-  }).join('')}</div>`;
+
+// ----- crafting the setup -----
+/** The birds a place is known for, from my list: "jays · wrens · woodpeckers". */
+function knownWord(state, l) {
+  const words = [...new Set((l.known || []).filter(id => state.homeList.includes(id)).map(id => plural(birdName(id).split(' ').pop().toLowerCase())))];
+  return words.length ? words.slice(0, 3).join(' · ') : l.rare > 1 ? `rare x${l.rare}` : 'the regulars';
 }
-function boardHTML(state, f) {
-  const st = stageOf(state);
-  const cells = state.channel.layout;
+function chipsHTML(state, info) {
+  const locs = info.locations.map(o => {
+    const l = o.location;
+    if (o.unlocked) return `<button class="st-stage loc ${o.selected ? 'on' : ''}" data-act="loc" data-id="${l.id}"><b>${esc(l.name)}</b><small>${esc(knownWord(state, l))}</small></button>`;
+    return `<button class="st-stage loc locked ${o.canUnlock ? 'ready' : ''}" data-act="unlockloc" data-id="${l.id}"><b>${icon('lock')} ${esc(l.name)}</b><small>${o.reason === 'needs_subscribers' ? `${fmtNum(l.subs)} fans` : rewardHTML(l.price)}</small></button>`;
+  }).join('');
+  const stages = E.stageOptions(state).map(o => {
+    const st = o.stage;
+    if (o.unlocked) return `<button class="st-stage ${o.selected ? 'on' : ''}" data-act="stage" data-id="${st.id}"><b>${esc(st.name)}</b><small>${st.slots.length} vessels · ${st.n} nooks</small></button>`;
+    return `<button class="st-stage locked ${o.canUnlock ? 'ready' : ''}" data-act="unlockstage" data-id="${st.id}"><b>${icon('lock')} ${esc(st.name)}</b><small>${o.reason === 'needs_subscribers' ? `${fmtNum(st.subs)} fans` : rewardHTML(st.price)}</small></button>`;
+  }).join('');
+  return `<div class="st-chiprow"><span class="st-rowlab">Where</span><div class="st-stages" role="list">${locs}</div></div>
+    <div class="st-chiprow"><span class="st-rowlab">Setup</span><div class="st-stages" role="list">${stages}</div></div>`;
+}
+function setupFoods(state, st) {
+  return st.spotSlot.map((_, i) => { const c = state.channel.layout[i]; return c ? { cell: c, fill: heapFill(c) } : null; });
+}
+function setupSceneHTML(state, info, now) {
+  const st = info.stage;
+  return camSceneHTML(state, { stage: st, vessels: info.rig.vessels, roofs: info.rig.roofs, decor: info.rig.decor, sign: info.sign, location: info.location,
+    foods: setupFoods(state, st), mode: 'setup', select: selSlot, decorMode: mode === 'decor' }, now);
+}
+const DOTS = v => (v >= 1.3 ? 3 : v >= 1.05 ? 2 : v >= 0.85 ? 1 : 0);
+function suitsHTML(suits) {
+  if (!suits) return '';
+  return `<span class="st-suits">${STREAM_STYLES.map(k => `<span class="st-suit d${DOTS(suits[k])}" title="how much ${esc(STYLE_WORD[k])}s like it"><i>${k}</i><b>${'●'.repeat(DOTS(suits[k]))}${'○'.repeat(3 - DOTS(suits[k]))}</b></span>`).join('')}</span>`;
+}
+function slotHeadHTML(info, sl) {
+  const v = sl.vessel;
+  return `<div class="st-slothead">
+    <button class="st-slotnav" data-act="slotprev" aria-label="Previous vessel">‹</button>
+    <span class="st-slotart">${v ? vesselSVG(v.id, { size: v.size === 'big' ? 64 : 36, nooks: sl.nooks, roof: v.roof ? roofArt(sl.roof) : null }) : '<i class="st-noslot">+</i>'}</span>
+    <span class="grow"><b>${v ? esc(v.name) : 'Empty slot'}</b><small>${esc(LAYER_WORD[sl.layer])} · ${sl.size === 'big' ? `long vessel, ${sl.nooks} nooks` : 'small vessel, 1 nook'}${sl.feature ? ' · ★ centrepiece spot' : ''}</small>${suitsHTML(sl.suits)}</span>
+    <button class="st-slotnav" data-act="slotnext" aria-label="Next vessel">›</button>
+  </div>`;
+}
+function foodPanelHTML(state, info, f) {
+  const sl = info.slots[selSlot];
+  if (!sl.vessel) return `${slotHeadHTML(info, sl)}<p class="note">Nothing stands here yet. <button class="btn small secondary" data-act="mode" data-id="vessel">Pick a vessel</button></p>`;
   const idle = new Set(f ? f.idleFoods : []);
-  return `<div class="st-board" style="--cols:${st.cols}" data-stage="${st.id}">${cells.map((c, i) => {
-    const star = st.centre.includes(i);
-    const key = c ? (c.treatId ? 't:' + c.treatId : c.seedId) : null;
+  const nooks = sl.spots.map((spot, j) => {
+    const c = state.channel.layout[spot];
+    const key = cellKey(c);
     const dots = c && c.seedId ? `<span class="st-scoops" aria-hidden="true">${[1, 2, 3].map(k => `<i class="${k <= c.scoops ? 'on' : ''}"></i>`).join('')}</span>` : '';
-    return `<button class="st-spot ${c ? 'full' : 'empty'} ${star ? 'star' : ''} ${key && idle.has(key) ? 'idle' : ''}" data-spot="${i}" aria-label="spot ${i + 1}: ${c ? esc(cellName(c)) + (c.scoops ? `, ${c.scoops} heap${c.scoops > 1 ? 's' : ''}` : '') : 'empty'}">
-      ${star ? '<span class="st-star" aria-hidden="true">★</span>' : ''}
-      ${c ? `<span class="st-pile">${cellArt(c, c.treatId ? 1 : 0.35 + 0.22 * c.scoops, 64)}</span>${dots}` : '<span class="st-plus1">+</span>'}
+    return `<button class="st-nook ${c ? 'full' : 'empty'} ${key && idle.has(key) ? 'idle' : ''}" data-spot="${spot}" aria-label="nook ${j + 1}: ${c ? esc(cellName(c)) + (c.scoops ? `, ${c.scoops} heap${c.scoops > 1 ? 's' : ''}` : '') : 'empty'}">
+      ${c ? `<span class="st-pile">${camFoodSVG(c, { fill: heapFill(c), size: 46 })}</span>${dots}<small>${esc(c.treatId ? TREAT_BY_ID[c.treatId].name : FOOD_WORD[c.seedId])}</small>` : '<span class="st-plus1">+</span><small>empty</small>'}
       ${key && idle.has(key) ? '<span class="st-idle" aria-hidden="true">?</span>' : ''}
     </button>`;
-  }).join('')}</div>`;
+  }).join('');
+  return `${slotHeadHTML(info, sl)}
+    <div class="st-nooks n${sl.nooks}">${nooks}</div>
+    <div data-part="palette">${paletteHTML(state, f)}</div>
+    <p class="note st-how" data-part="hint">${hintHTML(state)}</p>
+    <div class="st-quick"><button class="btn small secondary" data-act="fillall">Fill empty nooks</button><button class="btn small secondary" data-act="clearall">Clear all</button></div>`;
+}
+function vesselPanelHTML(state, info) {
+  const sl = info.slots[selSlot];
+  const cards = info.kit.filter(k => k.vessel.size === sl.size).map(k => {
+    const v = k.vessel, here = sl.vesselId === v.id;
+    const status = here ? '<em class="st-vst on">here</em>' : k.free > 0 ? `<em class="st-vst">${k.free} free</em>`
+      : k.owned > 0 ? (k.canBuy ? `<em class="st-vst buy">+1 ${rewardHTML(v.price)}</em>` : `<em class="st-vst">all in use</em>`)
+      : k.reason === 'needs_subscribers' ? `<em class="st-vst lock">${icon('lock')} ${fmtNum(v.subs)} fans</em>` : `<em class="st-vst buy">${rewardHTML(v.price)}</em>`;
+    const lay = STREAM_LAYERS[sl.layer];
+    const suits = { ground: v.suits.ground * lay.ground, perch: v.suits.perch * lay.perch, cling: v.suits.cling * lay.cling };
+    return `<button class="st-vcard ${here ? 'on' : ''} ${k.owned ? '' : 'unowned'} ${k.reason === 'needs_subscribers' && !k.owned ? 'locked' : ''}" data-act="vessel" data-id="${v.id}" title="${esc(v.desc)}">
+      <span class="st-vart">${vesselSVG(v.id, { size: v.size === 'big' ? 110 : 60, nooks: sl.nooks, roof: v.roof ? roofArt(here ? sl.roof : null) : null })}</span>
+      <b>${esc(v.name)}</b><small>${esc(v.material)}</small>${suitsHTML(suits)}${status}</button>`;
+  }).join('');
+  const out = sl.vessel ? `<button class="st-vcard out" data-act="vessel" data-id="">${'<span class="st-vart st-noslot">✕</span>'}<b>Take it away</b><small>leave the slot empty</small></button>` : '';
+  let roof = '';
+  if (sl.vessel && sl.vessel.roof) {
+    const birds = info.roofBirds;
+    roof = `<div class="st-roofs"><div class="label">Carve the totem bird <small class="note">(from my journal: that bird drops in a little more often)</small></div>
+      <div class="st-roofrow">${['', ...birds].map(id => `<button class="st-roof ${(sl.roof || '') === id ? 'on' : ''}" data-act="roof" data-id="${id}" title="${id ? esc(birdName(id)) : 'plain carving'}">${id ? birdSVG(id, { size: 40, pose: 'perch', props: false }) : '<span class="st-plain">plain</span>'}</button>`).join('')}</div></div>`;
+  }
+  return `${slotHeadHTML(info, sl)}${roof}
+    <p class="note st-how">Dots: how much ground-feeders, perchers and clingers like this vessel in this spot. Low dishes at the front suit ground-feeders; perchers and clingers like the back shelf.</p>
+    <div class="st-vcards" role="list">${cards}${out}</div>`;
+}
+function decorPanelHTML(state, info) {
+  const d = info.decorSpots[selDecor] || info.decorSpots[0];
+  const cards = info.decor.map(x => {
+    const on = d && d.decorId === x.decorId;
+    return `<button class="st-dcard ${on ? 'on' : ''} ${x.owned ? '' : 'unowned'}" data-act="decor" data-id="${x.decorId}" title="${esc(x.decor.desc)}">
+      <span>${decorSVG(x.decorId, { size: 44, sign: info.sign })}</span><b>${esc(x.decor.name)}</b>${x.owned ? '' : `<em class="st-vst buy">${rewardHTML(x.price)}</em>`}</button>`;
+  }).join('');
+  const hasSign = info.rig.decor.includes('wood_sign');
+  return `<div class="st-slothead"><span class="grow"><b>Decorate the cam</b><small>${d ? `spot ${selDecor + 1} of ${info.decorSpots.length}, ${esc(LAYER_WORD[d.layer])}` : ''} · tap a + on the cam to pick a spot</small></span></div>
+    <p class="note st-how">Just for looks: decor never changes who comes or what the stream earns. It is mine.</p>
+    <div class="st-vcards decor">${cards}<button class="st-dcard out" data-act="decor" data-id=""><span class="st-noslot">✕</span><b>Clear spot</b></button></div>
+    ${hasSign ? `<div class="st-signrow"><label class="label" for="st-sign">The carved sign says</label><div class="row"><input id="st-sign" class="st-input" maxlength="24" value="${esc(info.sign)}" placeholder="Free seeds!"><button class="btn small" data-act="savesign">Carve</button></div></div>` : ''}`;
+}
+function panelHTML(state, info, f) {
+  if (mode === 'vessel') return vesselPanelHTML(state, info);
+  if (mode === 'decor') return decorPanelHTML(state, info);
+  return foodPanelHTML(state, info, f);
 }
 function paletteHTML(state, forecast) {
   const seeds = ITEMS.filter(i => i.category === 'seed');
   const used = forecast.units;
   const chip = (kind, id, art, name, stockText, warn, title) => `<button class="st-chip ${sel.kind === kind && sel.id === id ? 'on' : ''} ${warn ? 'short' : ''}" data-act="pick" data-kind="${kind}" data-id="${id}"${title ? ` title="${esc(title)}"` : ''}>
       <span class="st-chipart">${art}</span><span class="st-chipname">${esc(name)}</span><small>${stockText}</small></button>`;
-  // the stock line always starts from what the pantry holds (the same number as the pantry card): "72 of 440" = 72 out on the stage
   const parts = seeds.map(it => {
-    if (it.free) return chip('seed', it.id, seedPileSVG(it.id, { size: 40 }), 'Mixed', 'free');
+    if (it.free) return chip('seed', it.id, camFoodSVG({ seedId: it.id, scoops: 3 }, { size: 40 }), 'Mixed', 'free');
     const have = state.pantry[it.id] || 0, need = used[it.id] || 0;
-    return chip('seed', it.id, seedPileSVG(it.id, { size: 40, fill: have ? 1 : 0.15 }), FOOD_WORD[it.id],
+    return chip('seed', it.id, camFoodSVG({ seedId: it.id, scoops: 3 }, { size: 40, fill: have ? 1 : 0.4 }), FOOD_WORD[it.id],
       need ? (need > have ? `short ${need - have}` : `${fmtNum(need)} of ${fmtNum(have)}`) : `${fmtNum(have)} in stock`, need > have,
-      need ? `${need} scoops on the stage, ${have} in the pantry` : '');
+      need ? `${need} scoops out, ${have} in the pantry` : '');
   });
   for (const t of STREAM_TREATS) {
     const have = state.treats[t.id] || 0, need = forecast.treats[t.id] || 0;
-    parts.push(chip('treat', t.id, treatSVG(t.id, { size: 40 }), t.name, need ? (need > have ? `buy · ${t.price.coins}c` : `${need} of ${have}`) : `${have} on shelf`, need > have));
+    parts.push(chip('treat', t.id, camFoodSVG({ treatId: t.id }, { size: 40 }), t.name, need ? (need > have ? `buy · ${t.price.coins}c` : `${need} of ${have}`) : `${have} on shelf`, need > have));
   }
   parts.push(`<button class="st-chip erase ${sel.kind === 'erase' ? 'on' : ''}" data-act="pick" data-kind="erase" data-id="erase"><span class="st-chipart st-eraser">✕</span><span class="st-chipname">Clear</span><small>take back</small></button>`);
   return `<div class="st-palette" role="toolbar" aria-label="Foods">${parts.join('')}</div>`;
 }
 /** One short line under the foods: what a tap does, and who the picked food is for. */
 function hintHTML(state) {
-  if (sel.kind === 'erase') return '<span class="st-food">Tap a dish to clear it. Seed goes back to the pantry.</span>';
+  if (sel.kind === 'erase') return '<span class="st-food">Tap a nook to clear it. Seed goes back to the pantry.</span>';
   const p = foodProfile(state, sel.kind, sel.id);
   const who = p.eaters.length ? `${p.eaters.slice(0, 2).map(b => esc(b.name.split(' ').pop().toLowerCase())).join(', ')}${p.eaters.length > 2 ? ` +${p.eaters.length - 2}` : ''}` : '<b class="st-warnword">nobody here eats it yet</b>';
   const tags = SHOW_WORD(p.show).slice(0, 2);
-  const tap = sel.kind === 'treat' ? 'tap a dish' : 'tap a dish, again to heap it';
+  const tap = sel.kind === 'treat' ? 'tap a nook' : 'tap a nook, again to heap it';
   return `<span class="st-food"><b>${esc(p.treat ? p.name : FOOD_WORD[sel.id] || p.name)}</b> for ${who}${tags.length ? ` · <i>${tags.join(', ')}</i>` : ''}</span><span class="st-howtap">${tap}</span>`;
 }
 const fmtRate = v => (v < 10 ? v.toFixed(1) : String(Math.round(v)));
@@ -258,14 +435,14 @@ function warnShort(w) {
   if (w.kind === 'idle') return `Nobody here eats ${keyName(w.food)} yet.`;
   if (w.kind === 'dead') return 'Hardly any birds will come for this.';
   if (w.kind === 'loss') return 'The food costs more than it should bring in.';
-  if (w.kind === 'slow') return `The ${keyName(w.food)} will outlast the other dishes.`;
+  if (w.kind === 'slow') return `The ${keyName(w.food)} will outlast the other nooks.`;
   return w.text;
 }
-/** The three headline readouts in the food dock, right above the board, so every tap shows its effect. */
+/** The three headline readouts right under the cam, so every tap shows its effect. */
 function miniHTML(f) {
-  if (f.reason === 'empty_layout') return '<span class="st-mnote">Pick a food, then tap a dish.</span>';
+  if (f.reason === 'empty_layout') return '<span class="st-mnote">Pick a food, then tap a nook.</span>';
   if (f.reason === 'no_guests') return '<span class="st-mwarn">! nobody here eats this</span>';
-  return `<span data-fk="lasts"><small>lasts</small>~${hoursShort(f.estMs)}</span><span data-fk="birds"><small>birds</small>${fmtRate(f.perHour)}/h</span><span data-fk="earn" class="${f.net < 0 ? 'st-neg' : ''}"><small>profit</small>${icon('coin')}${signed(f.net)}</span>`;
+  return `<span data-fk="lasts"><small>lasts</small>~${hoursShort(f.estMs)}</span><span data-fk="birds"><small>birds</small>${fmtRate(f.perHour)}/h</span><span data-fk="fans"><small>fans</small>+${fmtNum(Math.round(f.fans))}</span><span data-fk="earn" class="${f.net < 0 ? 'st-neg' : ''}"><small>profit</small>${icon('coin')}${signed(f.net)}</span>`;
 }
 /** The bet in coins: what the stream should bring in, the food it uses up, and the profit, plus the trade-off against free mixed seed. */
 function betHTML(f) {
@@ -288,49 +465,61 @@ function betHTML(f) {
   <p class="st-bparts note">${parts.map(([k, v]) => `${esc(k)} ${fmtNum(v)}`).join(' · ')}${f.foodCost ? ' · leftover seed goes back' : ''}</p>
   ${vs}`;
 }
-/** The foods out on the stage, each with its price and pay per scoop (the details behind the bet). */
+/** The foods out, each with its price and pay per scoop (the details behind the bet). */
 function foodsUsedHTML(state, f) {
   const rows = Object.entries(f.units).map(([id, n]) => { const p = foodProfile(state, 'seed', id); return `<li><b>${esc(FOOD_WORD[id])}</b> ${fmtNum(n)} scoops · ${p.cost ? `${cents(p.cost)}c a scoop` : 'free'}, earns ${cents(p.pay)}c a scoop eaten</li>`; })
     .concat(Object.entries(f.treats).map(([id, n]) => { const t = TREAT_BY_ID[id]; return `<li><b>${esc(t.name.toLowerCase())}</b> ×${n} · ${t.price.coins}c each</li>`; }));
   return rows.length ? `<ul class="st-fused">${rows.join('')}</ul>` : '';
 }
-let fcMore = false;   // the full forecast is open (kept across taps)
+/** The forecast's own suggestions: each one was tried through the same forecast, so the numbers agree with it. */
+function adviceHTML(f) {
+  if (!f.advice || !f.advice.length) return '';
+  return `<div class="st-advice">${f.advice.slice(0, 2).map((a, i) => {
+    const g = a.gain, bits = [g.coins ? `${signed(g.coins)} coins` : '', g.fans ? `${signed(g.fans)} fans` : '', Math.abs(g.birds) >= 0.5 ? `${signed(g.birds)} birds/h` : ''].filter(Boolean);
+    return `<div class="st-adv"><span class="grow">${icon('star')} ${esc(a.text)}<small>${bits.join(' · ')}</small></span><button class="btn small sun" data-act="advice" data-i="${i}">Try it</button></div>`;
+  }).join('')}</div>`;
+}
+let fcMore = false;
+let lastAdvice = [];   // the advice shown, so "Try it" applies exactly what was promised   // the full forecast is open (kept across taps)
 function forecastHTML(state, f) {
-  if (f.reason === 'empty_layout') return `<div class="st-fc empty"><p class="note">${esc(f.tips[0])}</p></div>`;
+  if (f.reason === 'empty_layout') return `<div class="st-fc empty"><p class="note">${esc(f.tips[0] || 'Pick a food, then tap a nook.')}</p></div>`;
   const known = id => !!(state.journal[id]?.seenHome || state.journal[id]?.seenAway || state.channel.guestbook[id]);
   const often = g => (g.perHour >= 6 ? 'lots' : g.perHour >= 1.5 ? 'often' : g.perHour >= 0.3 ? 'sometimes' : g.rarity >= 3 ? 'rare chance' : 'now and then');
   const hearts = Math.max(1, Math.min(5, Math.round((f.appeal - 0.6) / 0.25)));
-  const n = f.stage.cols * f.stage.rows;
+  const n = f.rig.open.filter(Boolean).length;
   const seats = Math.round(f.peakOnStage);
   const rare = f.rareChance >= 0.95 ? `~${fmtRate(f.rareChance)}` : f.rareChance >= 0.3 ? 'maybe 1' : f.rareChance >= 0.05 ? 'a long shot' : 'unlikely';
   if (!f.guests.length) return `<div class="st-fc dead"><p class="st-fwarn dead">! None of my birds eat this. Try mixed seed or sunflower.</p></div>`;
   const shown = f.guests.slice(0, 6);
   // birds I have never met stay a mystery: a silhouette and a question mark, so who turns up is still a surprise
   const guests = shown.map(g => known(g.speciesId)
-    ? `<span class="st-fg ${g.rarity >= 3 ? 'rare' : ''}" title="${esc(birdName(g.speciesId))}"><span class="st-fgb">${birdSVG(g.speciesId, { size: 40 })}</span><small>${often(g)}</small></span>`
+    ? `<span class="st-fg ${g.rarity >= 3 ? 'rare' : ''}" title="${esc(birdName(g.speciesId))} (${esc(STYLE_WORD[E.streamStyle(g.speciesId)])})"><span class="st-fgb">${birdSVG(g.speciesId, { size: 40 })}</span><small>${often(g)}</small></span>`
     : `<span class="st-fg mystery" title="someone new"><span class="st-fgb unknown">${birdSVG(g.speciesId, { size: 40 })}<i class="st-q">?</i></span><small>someone new</small></span>`).join('');
   const warns = f.warnings.slice(0, 2).map(w => `<p class="st-fwarn ${w.kind}">${w.kind === 'loss' ? icon('coin') : '!'} ${esc(warnShort(w))}</p>`).join('');
+  const sty = f.styles || {};
+  const styleBar = `<div class="st-stylebar" aria-label="who the setup suits">${STREAM_STYLES.map(k => `<i class="s-${k}" style="flex:${Math.max(0.04, sty[k] || 0).toFixed(3)}"><span>${Math.round((sty[k] || 0) * 100)}% ${esc(STYLE_WORD[k])}s</span></i>`).join('')}</div>`;
   return `<div class="st-fc ${f.warnings.some(w => w.kind === 'dead') ? 'dead' : ''}">
     <div class="st-fchead"><span class="label">Who might come</span><span class="note">${f.mood ? `${esc(f.mood)} chat` : ''}</span></div>
     <div class="st-fguests">${guests}${f.guests.length > 6 ? `<span class="st-hmore">+${f.guests.length - 6}</span>` : ''}</div>
+    ${styleBar}
     <div class="st-fbig">
-      <span data-fk="fans"><small>new fans</small><b>+${fmtNum(Math.round(f.fans))}</b></span>
       <span data-fk="rare"><small>rare guests</small><b>${esc(rare)}</b></span>
+      <span><small>busy at first</small><b>${seats} of ${n}</b></span>
       <span data-fk="appeal"><small>viewers</small><b class="st-hearts" aria-label="${hearts} of 5">${'♥'.repeat(hearts)}<i>${'♥'.repeat(5 - hearts)}</i></b></span>
     </div>
     ${warns}
-    ${!warns && f.tips.length ? `<p class="st-ftip">${icon('star')} ${esc(f.tips[0])}</p>` : ''}
+    ${adviceHTML(f)}
     <details class="st-fmore" ${fcMore ? 'open' : ''}><summary>The full forecast</summary>
       ${betHTML(f)}
       <div class="st-fnums">
         <span><small>birds an hour</small><b>~${fmtRate(f.perHour)}</b></span>
         <span><small>clip chances</small><b>${esc(f.clipWord)}</b></span>
-        <span><small>busy at first</small><b>${seats} of ${n}</b><em>${esc(f.busyWord)}</em></span>
-        <span><small>viewer appeal</small><b>${esc(f.appealWord)}</b></span>
+        <span><small>squirrel visits</small><b>${f.crashes >= 1.5 ? `~${Math.round(f.crashes)}` : f.crashes >= 0.5 ? 'maybe 1' : 'unlikely'}</b></span>
+        <span><small>viewer appeal</small><b>${esc(f.appealWord)}</b><em>${f.rig.charm ? `+${Math.round(f.rig.charm * 100)}% cute vessels` : ''}</em></span>
       </div>
       ${foodsUsedHTML(state, f)}
       ${f.warnings.map(w => `<p class="st-fwarn long ${w.kind}">${esc(w.text)}</p>`).join('')}
-      ${f.tips.slice(warns ? 0 : 1).map(t => `<p class="st-ftip">${icon('star')} ${esc(t)}</p>`).join('')}
+      ${f.tips.map(t => `<p class="st-ftip">${icon('star')} ${esc(t)}</p>`).join('')}
     </details>
   </div>`;
 }
@@ -352,7 +541,7 @@ function goLiveHTML(state, f) {
   const risky = f.warnings.filter(w => w.kind === 'dead' || w.kind === 'loss');
   const free = Object.keys(f.units).every(id => ITEM_BY_ID[id].free) && !Object.keys(f.treats).length;
   if (confirmLive && risky.length && can) return `<div class="st-confirm paper">
-      <p class="st-ctitle">Go live with this layout?</p>
+      <p class="st-ctitle">Go live with this setup?</p>
       ${risky.map(w => `<p class="st-fwarn">${w.kind === 'loss' ? icon('coin') : '!'} ${esc(w.text)}</p>`).join('')}
       <div class="st-cbtns"><button class="btn secondary" data-act="golive-no">Change it</button><button class="btn berry" data-act="golive-yes">${icon('studio')} Go live anyway</button></div>
     </div>`;
@@ -360,29 +549,37 @@ function goLiveHTML(state, f) {
   return `<button class="btn berry st-golive ${risky.length ? 'risky' : ''}" data-act="golive" ${risky.length ? 'data-risky="1"' : ''} ${can ? '' : 'disabled'}>${icon('studio')} Go live${f.ready ? '' : ` · buy for ${fmtNum(f.buyPrice.coins)}`}</button>
     <p class="note center st-uses">${f.ready ? `Puts out ${fmtNum(f.totalUnits)} scoops${free ? ' of free mixed seed' : ' from the pantry'}${Object.keys(f.treats).length ? ' and the treats' : ''}. Leftovers come back.` : can ? `Short of ${esc(w.list)}: bought as you go live.${buyNote(f)}` : `Short of ${esc(w.list)} and not enough coins: use what is in the pantry.`}</p>`;
 }
-
-function setupHTML(state) {
-  const f = E.streamForecast(state);
-  const st = stageOf(state);
+function fixSel(info) {
+  if (selSlot < 0 || selSlot >= info.slots.length) {
+    const front = info.slots.findIndex(s => s.layer === 'front' && s.vessel);
+    selSlot = front >= 0 ? front : 0;
+  }
+  if (selDecor >= info.decorSpots.length) selDecor = 0;
+}
+function setupHTML(state, now) {
+  const info = E.setupInfo(state);
+  fixSel(info);
+  const f = E.streamForecast(state, { advice: true });
+  lastAdvice = f.advice || [];
+  const st = info.stage;
   const fresh = justUnlocked === st.id;
   return `<section class="st-setup paper ${fresh ? 'fresh' : ''}">
     <i class="tape mint"></i>
-    <h3 class="st-mtitle">Set the stage <small>${esc(st.desc)}</small></h3>
-    ${stageChipsHTML(state)}
-    <div class="st-dock">
-      <div data-part="palette">${paletteHTML(state, f)}</div>
-      <p class="note st-how" data-part="hint">${hintHTML(state)}</p>
-      <div class="st-mini" data-part="mini">${miniHTML(f)}</div>
-    </div>
-    <div class="st-boardwrap">${fresh ? '<span class="stamp st-newstage">new stage!</span>' : ''}<div data-part="board">${boardHTML(state, f)}</div></div>
-    <div class="st-quick"><button class="btn small secondary" data-act="fillall">Fill empty dishes</button><button class="btn small secondary" data-act="clearall">Clear all</button></div>
+    <h3 class="st-mtitle">Set up the cam <small>${esc(st.desc)}</small></h3>
+    <div class="st-camwrap">${fresh ? '<span class="stamp st-newstage">new setup!</span>' : ''}<div data-part="scene">${setupSceneHTML(state, info, now)}</div>
+      <span class="st-locnote note">${esc((LOCATION_BY_ID[info.location] || LOCATION_BY_ID.backyard).desc)} Tap a vessel to fill it.</span></div>
+    ${chipsHTML(state, info)}
+    <div class="st-mini" data-part="mini">${miniHTML(f)}</div>
+    <div class="st-modes" role="tablist">${[['food', 'Food'], ['vessel', 'Vessels'], ['decor', 'Decor']].map(([k, l]) => `<button class="st-mode" role="tab" aria-selected="${mode === k}" data-act="mode" data-id="${k}">${l}</button>`).join('')}</div>
+    <div class="st-panel" data-part="panel">${panelHTML(state, info, f)}</div>
     <div data-part="forecast">${forecastHTML(state, f)}</div>
     <div data-part="golive">${goLiveHTML(state, f)}</div>
   </section>`;
 }
+
 function pantryHTML(state) {
   const p = E.pantryInfo(state);
-  const jars = p.stock.map(s => `<span class="st-jarcell ${s.units ? '' : 'none'}" title="${esc(ITEM_BY_ID[s.seedId].name)}">${seedPileSVG(s.seedId, { size: 44, fill: s.units ? Math.min(1, 0.3 + s.units / 500) : 0 })}<b>${fmtNum(s.units)}</b><small>${esc(FOOD_WORD[s.seedId])}</small></span>`).join('');
+  const jars = p.stock.map(s => `<span class="st-jarcell ${s.units ? '' : 'none'}" title="${esc(ITEM_BY_ID[s.seedId].name)}">${camFoodSVG({ seedId: s.seedId, scoops: 3 }, { size: 44, fill: s.units ? Math.min(1, 0.35 + s.units / 500) : 0.2 })}<b>${fmtNum(s.units)}</b><small>${esc(FOOD_WORD[s.seedId])}</small></span>`).join('');
   const treats = p.treats.map(t => `<span class="st-jarcell ${t.count ? '' : 'none'}">${treatSVG(t.treatId, { size: 40 })}<b>${t.count}</b><small>${esc(TREAT_BY_ID[t.treatId].name)}</small></span>`).join('');
   const pct = Math.min(100, p.used / p.capacity * 100);
   return `<section class="st-pantry paper kraft tilt-l">
@@ -394,181 +591,373 @@ function pantryHTML(state) {
     ${p.next ? `<div class="st-pnext"><span class="grow"><b>${esc(p.next.name)}</b>: room for ${fmtNum(p.next.capacity)} scoops${p.next.level === 2 ? ' and bulk crates' : ''}</span><button class="btn small ${p.next.affordable ? 'sun' : 'secondary'}" data-act="pantryup" ${p.next.affordable ? '' : 'disabled'}>${rewardHTML(p.next.price)}</button></div>` : '<p class="note">The seed barn: room for everything.</p>'}
   </section>`;
 }
-function nextStageHTML(state, info) {
+/** What the channel grows into next: the next setup, the next place to film, the next vessel. */
+function growHTML(state, info) {
+  const rows = [];
+  const ring = (have, need) => { const pct = Math.min(1, have / Math.max(1, need)); return `<span class="st-ring" style="--p:${(pct * 100).toFixed(0)}"><i>${Math.round(pct * 100)}%</i></span>`; };
   const o = E.stageOptions(state).find(x => !x.unlocked);
-  if (!o) return '';
-  const st = o.stage;
-  const pct = Math.min(1, info.subscribers / Math.max(1, st.subs));
-  return `<div class="st-nextstage"><span class="grow"><b>Next stage: ${esc(st.name)}</b> (${st.cols}×${st.rows}${st.centre.length ? ', centrepiece spot' : ''})<br><span class="note">${o.reason === 'needs_subscribers' ? `${fmtNum(info.subscribers)} / ${fmtNum(st.subs)} fans` : `ready! ${o.canUnlock ? '' : 'save up:'}`}</span></span>
-    ${o.reason === 'needs_subscribers' ? `<span class="st-ring" style="--p:${(pct * 100).toFixed(0)}"><i>${Math.round(pct * 100)}%</i></span>` : `<button class="btn small ${o.canUnlock ? 'sun' : 'secondary'}" data-act="unlockstage" data-id="${st.id}" ${o.canUnlock ? '' : 'disabled'}>${rewardHTML(st.price)}</button>`}</div>`;
+  if (o) {
+    const st = o.stage;
+    rows.push(`<div class="st-nextstage"><span class="grow"><b>Next setup: ${esc(st.name)}</b><br><span class="note">${st.slots.length} vessels on ${st.slots.some(s => s.layer === 'back') ? 'two layers' : 'one layer'}, ${st.n} nooks · ${o.reason === 'needs_subscribers' ? `${fmtNum(info.subscribers)} / ${fmtNum(st.subs)} fans` : o.canUnlock ? 'ready!' : 'save up'}</span></span>
+      ${o.reason === 'needs_subscribers' ? ring(info.subscribers, st.subs) : `<button class="btn small ${o.canUnlock ? 'sun' : 'secondary'}" data-act="unlockstage" data-id="${st.id}" ${o.canUnlock ? '' : 'disabled'}>${rewardHTML(st.price)}</button>`}</div>`);
+  }
+  const si = E.setupInfo(state);
+  const lo = si.locations.find(x => !x.unlocked);
+  if (lo) {
+    const l = lo.location;
+    rows.push(`<div class="st-nextstage"><span class="grow"><b>Film at the ${esc(l.name)}</b><br><span class="note">${esc(l.desc)} · ${lo.reason === 'needs_subscribers' ? `${fmtNum(info.subscribers)} / ${fmtNum(l.subs)} fans` : lo.canUnlock ? 'ready!' : 'save up'}</span></span>
+      ${lo.reason === 'needs_subscribers' ? ring(info.subscribers, l.subs) : `<button class="btn small ${lo.canUnlock ? 'sun' : 'secondary'}" data-act="unlockloc" data-id="${l.id}" ${lo.canUnlock ? '' : 'disabled'}>${rewardHTML(l.price)}</button>`}</div>`);
+  }
+  const nv = si.kit.filter(k => !k.owned).sort((a, b) => a.vessel.subs - b.vessel.subs)[0];
+  if (nv) rows.push(`<div class="st-nextstage"><span class="st-gart">${vesselSVG(nv.vessel.id, { size: nv.vessel.size === 'big' ? 64 : 34, nooks: nv.vessel.size === 'big' ? 3 : 1 })}</span><span class="grow"><b>New vessel: ${esc(nv.vessel.name)}</b><br><span class="note">${nv.reason === 'needs_subscribers' ? `at ${fmtNum(nv.vessel.subs)} fans` : `in the Vessels drawer, ${esc(nv.vessel.material)}`}</span></span></div>`);
+  return rows.length ? `<section class="st-growbox paper"><h3 class="st-mtitle">Growing the buffet</h3>${rows.join('')}</section>` : '';
 }
 
-// ----- the live view -----
-let tvBackdrop = { key: '', svg: '' };
-function tvBackdrop_(state, now) {
-  const tod = E.timeOfDay(now);
-  const key = `${state.homeRegion}|${tod}`;
-  if (tvBackdrop.key !== key) {
-    let svg = '';
-    try { svg = backdropSVG(state.homeRegion, { timeOfDay: tod, porch: false }).replace(/preserveAspectRatio="[^"]*"/, 'preserveAspectRatio="xMidYMid slice"'); } catch {}
-    tvBackdrop = { key, svg };
+// ----- the live cam -----
+function birdBox(stage, vessels, b, i = 0) {
+  const p = camSpotPoint(stage, vessels, b.spot);
+  // birds sharing a nook stand side by side, the later ones a step further back on the rim (higher, a touch smaller)
+  const side = i === 0 ? 0 : (i % 2 ? 1 : -1) * Math.ceil(i / 2);
+  const shrink = 1 - 0.08 * Math.min(2, i);
+  const sz = camBirdW(BIRD_BY_ID[b.speciesId]?.size, p.s) * shrink / 4;   // % of the scene width
+  const flip = side ? side > 0 : hash01(String(b.id ?? b.at) + 'f') > 0.5;
+  return { left: (p.x + side * p.w * 0.7) / 4, top: (p.y + 2 * p.s - 5 * p.s * Math.min(2, i)) / 3, w: sz, layer: p.layer, flip, i };
+}
+/** Who is drawn on the cam: at most a vessel's nooks + 1 birds on a long vessel and 2 on a small one (the rest are
+ *  counted but wait just out of shot), so a crowd reads as a few individuals rather than a heap of stickers. */
+function camCast(si, wide = false) {
+  const st = si.stage, perSlot = new Map(), perSpot = new Map(), out = new Map();
+  const birds = si.birds.slice().sort((a, b) => (a.landedAt ?? a.at) - (b.landedAt ?? b.at) || String(a.id).localeCompare(String(b.id)));
+  for (const b of birds) {
+    const k = st.spotSlot[b.spot];
+    if (k === undefined) continue;
+    const sl = st.slots[k], c = perSlot.get(k) || 0;
+    // the wide shot of a big spread pulls back: fewer birds per vessel so they never pile up into a heap
+    const cap = wide ? (sl.size === 'big' ? Math.max(2, sl.nooks - 1) : 1) : sl.size === 'big' ? sl.nooks + 1 : 2;
+    if (c >= cap) continue;
+    const i = perSpot.get(b.spot) || 0;
+    if (i >= (wide ? 1 : 3)) continue;
+    perSlot.set(k, c + 1); perSpot.set(b.spot, i + 1);
+    out.set(String(b.id ?? `${b.speciesId}@${b.at}`), { b, i });
   }
-  return tvBackdrop.svg;
+  return out;
 }
 function liveHTML(state, now) {
   const si = E.streamInfo(state, now);
   const st = si.stage;
+  const loc = LOCATION_BY_ID[si.location] || LOCATION_BY_ID.backyard;
+  const foods = si.spots.map(s => (s ? { cell: s.cell, fill: bucket(s.pct) } : null));
   return `<section class="st-live paper">
     <i class="tape pink"></i>
-    <div class="st-tv"><div class="st-tvscreen on st-stagecam" data-cols="${st.cols}" data-rows="${st.rows}">
-      <span class="st-tvbg">${tvBackdrop_(state, now)}</span>
-      <div class="st-tvboard st-board" style="--cols:${st.cols}">${si.spots.map((s, i) => `<span class="st-tvspot ${s ? '' : 'empty'} ${st.centre.includes(i) ? 'star' : ''}" data-tvspot="${i}"><span class="st-tvpile" data-b=""></span><span class="st-tvbirds"></span></span>`).join('')}</div>
+    <div class="st-tv"><div class="st-tvscreen on">
+      ${camSceneHTML(state, { stage: st, vessels: si.vessels, roofs: si.roofs, decor: si.decor, sign: si.sign, location: si.location, foods, mode: 'live' }, now)}
       <span class="st-onair live"><i></i>LIVE</span>
       <span class="st-watch">${icon('eye')}<b data-t="viewers">${si.viewers}</b></span>
-      <span class="st-timer" data-t="timer"></span>
+      <span class="st-loctag">${esc(loc.name)}</span>
+      <span class="st-camtag" data-t="camtag">cam 1</span>
       <span class="st-clipflash" data-t="clipflash"></span>
+      <span class="cam-crash" data-t="crash"></span>
       ${onAirUntil > now ? `<span class="stamp st-onairstamp">on air! · ~${hoursText(si.remainingMs)}</span>` : ''}
     </div></div>
+    <div class="st-chatbox"><div class="label">Live chat <span class="st-chatn" data-t="chatn"></span></div><ul class="st-chatlog" aria-live="off"></ul></div>
     <div class="st-livestats">
       <span><small>on air</small><b data-t="elapsed"></b></span>
-      <span><small>on stage now</small><b data-t="onstage"></b></span>
+      <span><small>at the dishes</small><b data-t="onstage"></b></span>
+      <span><small>crashers</small><b data-t="critters"></b></span>
       <span><small>guests</small><b data-t="guests"></b></span>
-      <span><small>kinds</small><b data-t="kinds"></b></span>
       <span><small>new fans</small><b data-t="subsgain"></b></span>
-      <span><small>earned so far</small><b>${icon('coin')}<em data-t="tips"></em></b></span>
+      <span><small>earned</small><b>${icon('coin')}<em data-t="tips"></em></b></span>
     </div>
-    <div class="st-seedbar"><span class="note">seed left</span><span class="st-sbar"><i data-t="seedbar"></i></span><span class="note" data-t="seedleft"></span></div>
+    <div class="st-seedbar"><span class="note" data-t="timer">food left</span><span class="st-sbar"><i data-t="seedbar"></i></span><span class="note" data-t="seedleft"></span></div>
     <p class="note st-wrapnote" data-t="wrap"></p>
-    <div class="st-chatbox"><div class="label">Live chat</div><ul class="st-chatlog" aria-live="off"></ul></div>
     <div class="st-bestclip" data-t="bestclip"></div>
     <button class="btn small secondary st-endbtn" data-act="endstream">Wrap up early (leftovers back to the pantry)</button>
   </section>`;
 }
-// ----- the live chat: reacts to what happens on the stage (engine log), never repeats itself for a while -----
-function chatAdd(log, who, text, speciesId, cls = '', ago = '') {
+// ----- the live chat: reacts to what happens on the cam (engine log), never repeats itself for a while -----
+function chatAdd(log, who, text, speciesId, cls = '', ago = '', art = '') {
   if (!log || !text) return;
-  const li = h(`<li class="st-cl ${cls}">${speciesId ? `<span class="st-nbird">${birdSVG(speciesId, { size: 26 })}</span>` : ''}<span><b>${esc(who)}</b> ${esc(text)}${ago ? ` <i class="st-ago">${esc(ago)}</i>` : ''}</span></li>`);
+  const pic = art || (speciesId ? birdSVG(speciesId, { size: 26 }) : '');
+  const li = h(`<li class="st-cl ${cls}">${pic ? `<span class="st-nbird">${pic}</span>` : ''}<span><b>${esc(who)}</b> ${esc(text)}${ago ? ` <i class="st-ago">${esc(ago)}</i>` : ''}</span></li>`);
   log.appendChild(li);
   while (log.children.length > 30) log.firstElementChild.remove();
   log.scrollTop = log.scrollHeight;
 }
-/** Pick a line from a pool that has not been said recently (deterministic for a given seed). */
+/** Pick a line from a pool that has not been said recently (deterministic for a given seed). Lines are compared by
+ *  their shape (names and numbers blanked), so "welcome back Blue Jay" and "welcome back Mourning Dove" count as a repeat. */
+const shapeOf = line => line.replace(/[A-Z][A-Za-z'-]+(?: [A-Z][A-Za-z'-]+)*/g, 'N').replace(/\d+/g, '#');
 function fresh(pool, seed) {
   if (!pool.length) return '';
   const start = Math.floor(hash01(String(seed)) * pool.length);
   for (let k = 0; k < pool.length; k++) {
-    const line = pool[(start + k) % pool.length];
-    if (!chat.recent.includes(line)) { chat.recent.push(line); if (chat.recent.length > 40) chat.recent.shift(); return line; }
+    const line = pool[(start + k) % pool.length], sh = shapeOf(line);
+    if (!chat.recent.includes(sh)) { chat.recent.push(sh); if (chat.recent.length > 70) chat.recent.shift(); return line; }
   }
   return '';
 }
-function guestPool(bird, food, n) {
-  const nm = bird.name, many = plural(nm);
+const STYLE_LINES = {
+  ground: [nm => `the ${nm} just strolled in like it owns the place`, nm => `${nm} doing the little ground shuffle`, nm => `${nm} kicking seed everywhere, messy eater`],
+  perch: [nm => `${nm} on the rim, surveying the kingdom`, nm => `look at the ${nm} posing for us`, nm => `${nm} doing the head tilt. i'm gone`],
+  cling: [nm => `${nm} hanging upside down for no reason at all`, nm => `tiny acrobat ${nm} on the side of it`, nm => `the ${nm} clinging on like a little climber`],
+};
+function guestPool(bird, food, n, vessel, locName = '') {
+  const nm = bird.name, many = plural(nm), style = E.streamStyle(bird.id);
   const pool = n >= 2
-    ? [`here come ${n} ${many}!!`, `${nm} gang x${n} on the ${food}`, `a whole little flock of ${many}`, `${n} ${many} at once, i can't cope`, `the ${many} brought friends`, `${many} everywhere, love it`]
-    : [`${nm} on the ${food}!! hi friend`, `look at that little ${nm} go`, `"${bird.call}" turn the volume UP`, `${nm} going straight for the ${food}`, `welcome back ${nm}`, `the ${nm} picked the ${food}, respect`, `${nm} spotted, chat behave`];
+    ? [`here come ${n} ${many}!!`, `${nm} gang x${n} on the ${food}`, `a whole little flock of ${many}`, `${n} ${many} at once, i can't cope`, `the ${many} brought friends`, `${many} everywhere, love it`,
+      `${many} arriving in formation`, `incoming: ${n} ${many} and zero manners`]
+    : [`${nm} on the ${food}!! hi friend`, `look at that little ${nm} go`, `"${bird.call}" turn the volume UP`, `${nm} going straight for the ${food}`, `welcome back ${nm}`,
+      `the ${nm} picked the ${food}, respect`, `${nm} spotted, chat behave`, `oh hello ${nm}`, `${nm}!! my favourite`, `is that the same ${nm} as yesterday?`, `the ${nm} has entered the chat`,
+      `${nm} with the ${food}, a classic pairing`, `we love a ${nm} on a weekday`];
+  pool.push(...STYLE_LINES[style].map(fn => fn(nm)));
+  if (bird.funFact && bird.funFact.length < 130) pool.push(`fun fact: ${bird.funFact.charAt(0).toLowerCase()}${bird.funFact.slice(1)}`);
+  if (vessel) pool.push(`the ${nm} on the ${vessel.name.toLowerCase()}, so cute`, `${nm} + ${vessel.name.toLowerCase()} = perfect`, `the ${vessel.name.toLowerCase()} has a customer`);
   if (bird.rarity >= 3) pool.push(`WAIT. a ${nm}?? clipping this`, `chat be quiet the ${nm} is shy`, `I have waited WEEKS for a ${nm}`, `rare guest alert: ${nm}`);
+  if (locName) pool.push(`a ${nm}! the ${locName} locals are out`, `this is why we came to the ${locName}`, `${nm} only ever shows up out here`);
   if (food === 'mealworms') pool.push(`the ${nm} found the worms, chaos incoming`, `worm acquired by ${nm}`);
   if (food === 'nyjer') pool.push(`tiny ${nm} nibbles. so calm`, `${nm} on the nyjer, peak finch hours`);
   if (food === 'nectar') pool.push(`sipping!! the ${nm} is SIPPING`);
   if (food === 'oranges') pool.push(`${nm} with orange on its face lol`);
   if (food === 'suet') pool.push(`${nm} chiselling the suet like a sculptor`);
+  if (food === 'sunflower') pool.push(`crack crack crack, the ${nm} is shelling`);
   return pool;
 }
 function hopPool(bird, food) {
   const nm = bird.name;
   return [`the ${nm} is dish-hopping lol`, `${nm} moved over to the ${food}, good choice`, `${nm} doing a buffet lap`, `the ${nm} said "and now dessert"`, `${nm} checking every dish like a food critic`];
 }
+function critterLines(e) {
+  const c = CRITTER_WORD[e.crit] || 'squirrel', C = c.toUpperCase();
+  return [`${C}!!!!`, `NOT THE ${C}`, `the ${c} said "mine now"`, `everybody scatter lol`, `${c} heist in progress`, `look at those cheeks, absolute menace`,
+    `clip it clip it CLIP IT`, `the audacity of this ${c}`, `${c} cam is the best cam`, `ok but the ${c} is cute though`, `security!! there's a ${c} in the buffet`, `${e.n ? `${e.n} bird${e.n === 1 ? '' : 's'} just vanished` : 'nobody home, free lunch for the ' + c}`];
+}
 function clipLine(clip, seed) {
   const b = birdName(clip.speciesId);
+  if (clip.kind === 'critter') return fresh(critterLines({ crit: clip.critter, n: clip.count }), seed);
   if (clip.kind === 'squabble') return fresh([`FIGHT FIGHT FIGHT (politely). ${b} vs ${birdName(clip.other)}`, `the ${b} said MINE. clipped.`, `${b} and ${birdName(clip.other)} squaring up over a seed`], seed);
   if (clip.kind === 'rare') return fresh([`CLIP IT. ${b} on stream!!`, `screenshotting the ${b} for my mum`, `a ${b}!!! I'm shaking`], seed);
-  if (clip.kind === 'crowd') return fresh([`full house!! every dish taken`, `${clip.count || 'so many'} birds on stage, new record?`], seed);
+  if (clip.kind === 'crowd') return fresh([`full house!! every dish taken`, `${clip.count || 'so many'} birds at once, new record?`], seed);
   if (clip.kind === 'flock') return fresh([`FLOCK INCOMING. ${clip.count} ${plural(b)}`, `the ${b} family reunion is here`], seed);
   return fresh([`first time we've seen a ${b} on here!`, `new guest alert: ${b}`, `${b} debut!! welcome`], seed);
 }
-/** Chat about the stage itself: patches, the centrepiece, dishes running low, how busy it is. */
+/** Chat about the setup itself: the centrepiece, dishes running low, how busy it is, where we are. */
 function layoutLine(si, seed) {
   const pool = [];
   const st = si.stage, live = si.spots.filter(s => s && s.left > 0);
-  const keyOf = s => (s.cell.treatId ? 't:' + s.cell.treatId : s.cell.seedId);
+  const keyOf = s => cellKey(s.cell);
   const kinds = new Set(live.map(keyOf));
-  if (kinds.size >= 4) pool.push(`${kinds.size} different foods out, this is a proper buffet`, 'the variety on this stage is unreal');
+  if (kinds.size >= 4) pool.push(`${kinds.size} different foods out, this is a proper buffet`);
+  if (si.species >= 4) pool.push(`${si.species} kinds of birds already, the variety is unreal`);
+  if (si.guestCount >= 12) pool.push(...REGULAR_LINE);
   const centre = si.spots.find(s => s && s.cell.treatId && st.centre.includes(s.index) && s.left > 0);
-  if (centre) pool.push(`that ${keyName(keyOf(centre))} centrepiece is so pretty`, `the ${keyName(keyOf(centre))} in the middle is the star of the show`);
-  for (const s of live) {
-    const nb = si.spots.filter(o => o && o !== s && keyOf(o) === keyOf(s) && Math.abs(o.index - s.index) === 1);
-    if (nb.length) { pool.push(`love the ${keyName(keyOf(s))} patch`, `the ${keyName(keyOf(s))} corner is busy today`); break; }
-  }
+  if (centre) pool.push(`that ${keyName(keyOf(centre))} centrepiece is so pretty`, `the ${keyName(keyOf(centre))} is the star of the show`);
+  const vs = si.vessels.filter(Boolean).map(v => VESSEL_BY_ID[v]).filter(v => v && !v.starter);
+  if (vs.length) { const v = vs[Math.floor(hash01(seed + 'v') * vs.length)]; pool.push(`where did you get the ${v.name.toLowerCase()}?? i need one`, `the ${v.name.toLowerCase()} is adorable`); }
+  if (si.decor.some(Boolean)) pool.push('the little decorations!! so much care in this', 'love the details on the set');
+  if (si.sign) pool.push(`"${si.sign}" lol the sign`, `reading the sign: "${si.sign}". yes.`);
+  pool.push(...(LOC_LINE[si.location] || []));
   if (si.wrapAt) pool.push('last dish standing, this was a lovely stream', 'wrapping up soon? thanks for the stream!!', 'only crumbs left, see you next stream');
   const low = live.find(s => s.pct < 0.2);
   if (low) pool.push(`the ${keyName(keyOf(low))} is nearly gone`, `someone top up the ${keyName(keyOf(low))} please`);
   const gone = si.spots.find(s => s && s.left <= 0);
   if (gone) pool.push(`rip ${keyName(keyOf(gone))} dish, you fed many`, `the ${keyName(keyOf(gone))} dish is licked clean`);
   const n = si.birds.length;
-  if (n >= 5) pool.push(`${n} birds on screen right now!!`, 'it is RUSH HOUR on the stage', 'every dish has a customer');
-  else if (n === 0) pool.push(...EMPTY_LINE);
+  if (n >= 5) pool.push(`${n} birds on screen right now!!`, 'it is RUSH HOUR at the buffet', 'every dish has a customer');
+  else if (n === 0 && !si.critter) pool.push(...EMPTY_LINE);
   return fresh(pool, seed);
 }
-function logLine(state, e, seed) {
+function logLine(state, si, e, seed) {
+  if (e.k === 'critter') return fresh(critterLines(e), seed);
   const bird = BIRD_BY_ID[e.sp];
   if (!bird) return '';
-  if (e.k === 'clip') return clipLine({ kind: e.clip, speciesId: e.sp, other: e.other, count: e.n }, seed);
+  if (e.k === 'clip') return e.clip === 'critter' ? '' : clipLine({ kind: e.clip, speciesId: e.sp, other: e.other, count: e.n }, seed);
   if (e.k === 'hop') return hash01(seed + 'h') < 0.4 ? fresh(hopPool(bird, keyName(e.food)), seed) : '';
-  return fresh(guestPool(bird, keyName(e.food), e.n || 1), seed);
+  const vessel = Number.isInteger(e.spot) ? VESSEL_BY_ID[si.vessels[si.stage.spotSlot[e.spot]]] : null;
+  const loc = LOCATION_BY_ID[si.location];
+  // the common regulars do not get a line every single time they land
+  if (bird.rarity <= 2 && !(e.n >= 2) && hash01(seed + 'q') < 0.4) return '';
+  return fresh(guestPool(bird, keyName(e.food), e.n || 1, hash01(seed + 'v') < 0.3 ? vessel : null, loc && loc.known && loc.known.includes(bird.id) ? loc.name : ''), seed);
 }
+const critArt = e => critterSVG(e.crit, { size: 26, pose: 'sit' });
 function seedChat(state, si, log, now) {
-  const mood = E.streamForecast(state, { stageId: si.stageId, spots: si.spots.map(s => s && s.cell) }).mood;
+  const mood = E.streamForecast(state, { stageId: si.stageId, spots: si.spots.map(s => s && s.cell), rig: { vessels: si.vessels, roofs: si.roofs }, location: si.location }).mood;
   chat = { id: si.id, seen: 0, recent: [], nextIdle: 0, mood, layoutAt: now + 20000 };
-  chatAdd(log, pick(HANDLES, si.id + 'h'), fresh(MOOD_LINE[mood] || IDLE_LINE, si.id), null, '', si.elapsedMs > 120000 ? ago(si.elapsedMs) + ' ago' : '');
-  // catch up on what happened while I was away: the last few things on the stage, oldest first
+  chatAdd(log, pick(HANDLES, si.id + 'h'), fresh(si.guestCount ? MOOD_LINE[mood] || IDLE_LINE : OPEN_LINE, si.id), null, '', si.elapsedMs > 120000 ? ago(si.elapsedMs) + ' ago' : '');
+  // catch up on what happened while I was away: the last few things at the buffet, oldest first
   const past = si.log.slice(-9);
   for (const e of past) {
     const k = `${e.t}:${e.k}:${e.sp}`;
-    const line = e.k === 'hop' ? '' : logLine(state, e, k);
-    if (line) chatAdd(log, pick(HANDLES, k + 'w'), line, e.sp, e.k === 'clip' ? 'clip' : '', now - e.t > 90000 ? ago(now - e.t) + ' ago' : '');
+    const line = e.k === 'hop' ? '' : logLine(state, si, e, k);
+    if (line) chatAdd(log, pick(HANDLES, k + 'w'), line, e.k === 'critter' ? null : e.sp, e.k === 'clip' || e.k === 'critter' ? 'clip' : '', now - e.t > 90000 ? ago(now - e.t) + ' ago' : '', e.k === 'critter' ? critArt(e) : '');
   }
   chat.seen = si.log.length ? si.log[si.log.length - 1].t : 0;
+}
+let camBirds = new Map();   // bird id -> {el, layer, spot, pose}
+function camBirdsTick(body, si, now) {
+  const scene = body.querySelector('.st-live .cam');
+  if (!scene) return;
+  const want = camCast(si, !!(dir.shots[dir.cur]?.wide && si.stage.n > 9));
+  const tus = dir.tussle && dir.tussle.until > now ? dir.tussle : null;
+  for (const [id, o] of camBirds) {
+    if (!want.has(id) || !o.el.isConnected) {
+      camBirds.delete(id);
+      if (o.el.isConnected) { o.el.classList.add('leave'); setTimeout(() => o.el.remove(), 700); }
+    }
+  }
+  for (const [id, { b, i }] of want) {
+    const box = birdBox(si.stage, si.vessels, b, i);
+    let o = camBirds.get(id);
+    if (o && o.layer !== box.layer) { o.el.remove(); camBirds.delete(id); o = null; }
+    if (!o) {
+      const host = scene.querySelector(`.cam-birds[data-layer="${box.layer}"]`);
+      if (!host) continue;
+      const el = document.createElement('span');
+      el.className = `cam-bird ${(b.landedAt ?? b.at) !== b.at ? 'hop' : 'land'}`;
+      el.dataset.bid = id;
+      host.appendChild(el);
+      o = { el, layer: box.layer, spot: '', pose: '', flip: null };
+      camBirds.set(id, o);
+    }
+    const pk = `${b.spot}:${i}`;
+    if (o.spot !== pk) {
+      o.spot = pk;
+      Object.assign(o.el.style, { left: `${box.left.toFixed(2)}%`, top: `${box.top.toFixed(2)}%`, width: `${box.w.toFixed(2)}%`, zIndex: String(Math.round(box.top * 10) - i * 40) });
+    }
+    if (o.pose !== b.pose || o.flip !== box.flip) { o.pose = b.pose; o.flip = box.flip; o.el.classList.toggle('flip', box.flip); o.el.innerHTML = birdSVG(b.speciesId, { pose: b.pose, size: 96, flip: box.flip, props: false }); }
+    o.el.classList.toggle('tussle', !!(tus && (b.speciesId === tus.sp || b.speciesId === tus.other)));
+  }
+  // the critter crashing the buffet
+  const ce = body.querySelector('.cam-crit');
+  if (ce) {
+    const c = si.critter;
+    const key = c ? `${c.kind}@${c.at}` : '';
+    if (!c) { if (ce.dataset.k) { ce.dataset.k = ''; ce.classList.add('leave'); ce.classList.remove('on'); } }
+    else {
+      const age = now - c.at, pose = age < 1400 ? 'leap' : (Math.floor(age / 3500) % 3 === 2 ? 'sit' : 'nibble');
+      const p = camSpotPoint(si.stage, si.vessels, c.spot);
+      const flip = p.x > 200;
+      if (ce.dataset.k !== key) {
+        ce.dataset.k = key; ce.dataset.pose = ''; ce.classList.remove('leave'); ce.classList.add('on');
+        Object.assign(ce.style, { left: `${(p.x / 4).toFixed(2)}%`, top: `${((p.y + 3) / 3).toFixed(2)}%`, width: `${(camBirdW('l', p.s) * 1.3 / 4).toFixed(2)}%`, '--fx': flip ? '-1' : '1' });
+        ce.classList.toggle('back', p.layer === 'back');
+      }
+      if (ce.dataset.pose !== pose) { ce.dataset.pose = pose; ce.innerHTML = critterSVG(c.kind, { size: 120, pose, flip }); }
+    }
+  }
+}
+// ----- the cam director: a feeder cam that cuts between close shots of 2-3 vessels and a wide shot -----
+// The scene is 400x300; the live frame shows a 400 x CAM_FH window of it. A shot is {x0, y0, z, name}: scale z, window
+// top-left (x0, y0). Big setups get close shots so the birds and the heaps read big; the wide shot shows the whole spread.
+const CAM_FH = 285;
+function closeZoom(n) { return n <= 4 ? 1.22 : n <= 6 ? 1.4 : n <= 9 ? 1.6 : n <= 12 ? 1.72 : 1.85; }
+function camShots(stage, vessels) {
+  const shots = [{ x0: 0, y0: 300 - CAM_FH, z: 1, name: 'wide', wide: true }];
+  const fronts = stage.slots.map((sl, k) => k).filter(k => vessels[k] && stage.slots[k].layer === 'front');
+  const backs = stage.slots.map((sl, k) => k).filter(k => stage.slots[k].layer === 'back');
+  if (!fronts.length) return shots;
+  // a close shot keeps the whole height of the setup in frame: the heads of the birds on the back shelf at the top,
+  // the food line of the front vessels at the bottom; only the sides are cropped, so 2-3 vessels fill the frame
+  const F = camSlotPos(stage, fronts[0]), B = backs.length ? camSlotPos(stage, backs[0]) : null;
+  const top = B ? Math.min(B.y - 92 * B.s, F.y - 110 * F.s) : F.y - 110 * F.s, bottom = Math.min(300, F.y + 22 * F.s);
+  const z = Math.max(1.15, Math.min(closeZoom(stage.n), CAM_FH / (bottom - top))), w = 400 / z, hh = CAM_FH / z;
+  const y0 = Math.max(0, Math.min(300 - hh, bottom - hh));
+  const seen = [];
+  for (const k of fronts) {
+    const x0 = Math.max(0, Math.min(400 - w, camSlotPos(stage, k).x - w / 2));
+    if (seen.some(x => Math.abs(x - x0) < w * 0.25)) continue;
+    seen.push(x0);
+    shots.push({ x0, y0, z, name: (VESSEL_BY_ID[vessels[k]]?.name || 'the buffet').toLowerCase() });
+  }
+  // a long spread also gets a shot of the middle, between the two vessels nearest the centre
+  if (fronts.length >= 3) {
+    const x0 = Math.max(0, Math.min(400 - w, 200 - w / 2));
+    if (!seen.some(x => Math.abs(x - x0) < w * 0.25)) {
+      const near = fronts.slice().sort((a, b) => Math.abs(camSlotPos(stage, a).x - 200) - Math.abs(camSlotPos(stage, b).x - 200)).slice(0, 2)
+        .sort((a, b) => camSlotPos(stage, a).x - camSlotPos(stage, b).x).map(k => (VESSEL_BY_ID[vessels[k]]?.name || '').split(' ').pop().toLowerCase());
+      shots.push({ x0, y0, z, name: near.join(' & ') });
+    }
+  }
+  return shots;
+}
+const inShot = (s, x, y, m = 0.12) => { const w = 400 / s.z, hh = CAM_FH / s.z; return x > s.x0 + w * m && x < s.x0 + w * (1 - m) && y > s.y0 + hh * 0.2 && y < s.y0 + hh * 1.02; };
+let dir = { id: null, key: '', shots: [], cur: -1, prev: -1, until: 0, cuts: 0, tussle: null };
+function setShot(scene, s, k, drift) {
+  const zoom = scene.querySelector('.cam-zoom');
+  if (!zoom) return;
+  const tf = (x0, y0) => `scale(${s.z}) translate(${(-x0 / 4).toFixed(3)}%, ${(-y0 / 3).toFixed(3)}%)`;
+  zoom.style.transition = 'none';
+  zoom.style.transform = tf(s.x0, s.y0);
+  if (s.z > 1 && drift) {
+    // a slow drift within the shot, like a hand on the tripod head
+    const w = 400 / s.z, dx = Math.max(0, Math.min(400 - w, s.x0 + drift * 10 / s.z));
+    void zoom.offsetWidth;
+    zoom.style.transition = 'transform 16s linear';
+    zoom.style.transform = tf(dx, s.y0);
+  }
+  const cut = scene.querySelector('.cam-cut');
+  if (cut) { cut.classList.remove('go'); void cut.offsetWidth; cut.classList.add('go'); }
+  const tag = scene.closest('.st-tvscreen')?.querySelector('[data-t="camtag"]');
+  if (tag) tag.textContent = s.wide ? (dir.shots.length > 1 ? 'cam 1 · wide' : 'cam 1') : `cam ${k + 1} · ${s.name}`;
+}
+function camDirect(body, si, now) {
+  const scene = body.querySelector('.st-live .cam');
+  if (!scene) return;
+  const key = `${si.id}|${si.stageId}|${si.vessels.join(',')}`;
+  if (dir.key !== key || !scene.dataset.dir) {
+    dir = { id: si.id, key, shots: camShots(si.stage, si.vessels), cur: -1, prev: -1, until: 0, cuts: 0, tussle: dir.tussle };
+    scene.dataset.dir = '1';
+  }
+  const pts = si.birds.map(b => camSpotPoint(si.stage, si.vessels, b.spot)).map(p => ({ x: p.x, y: p.y }));
+  const crit = si.critter ? camSpotPoint(si.stage, si.vessels, si.critter.spot) : null;
+  const tus = dir.tussle && dir.tussle.until > now ? si.birds.filter(b => b.speciesId === dir.tussle.sp || b.speciesId === dir.tussle.other).map(b => camSpotPoint(si.stage, si.vessels, b.spot)) : [];
+  const score = (s, j) => pts.filter(p => inShot(s, p.x, p.y)).length + (crit && inShot(s, crit.x, crit.y, 0.05) ? 20 : 0) + tus.filter(p => inShot(s, p.x, p.y, 0.05)).length * 6 + hash01(`${si.id}:${dir.cuts}:${j}`) * 0.9 - (j === dir.prev ? 2.5 : 0);
+  const cur = dir.shots[dir.cur];
+  let want = -1;
+  // a crasher or a scuffle: cut to it right away (and stay on it while it lasts)
+  const urgent = (crit && !(cur && !cur.wide && inShot(cur, crit.x, crit.y, 0.05))) || (tus.length && !(cur && tus.some(p => inShot(cur, p.x, p.y, 0.05))));
+  if (dir.cur < 0 || now >= dir.until || (urgent && dir.shots.length > 1)) {
+    const closes = dir.shots.map((s, j) => ({ s, j })).filter(o => !o.s.wide);
+    if (!closes.length) want = 0;
+    else if (urgent) want = closes.reduce((a, o) => (score(o.s, o.j) > score(a.s, a.j) ? o : a)).j;
+    else if (dir.cur < 0 || (!cur.wide && (dir.cuts % 4 === 3 || si.birds.length === 0))) want = 0;   // every fourth cut (and an empty stage) goes wide
+    else {
+      const pool = closes.filter(o => o.j !== dir.cur);
+      want = (pool.length ? pool : closes).reduce((a, o) => (score(o.s, o.j) > score(a.s, a.j) ? o : a)).j;
+    }
+  }
+  if (want >= 0 && (want !== dir.cur || dir.cur < 0)) {
+    if (dir.cur > 0) dir.prev = dir.cur;
+    dir.cur = want; dir.cuts++;
+    setShot(scene, dir.shots[want], want, hash01(`${si.id}d${dir.cuts}`) < 0.5 ? -1 : 1);
+    dir.until = now + (dir.shots[want].wide ? 7000 : 12000) + Math.floor(hash01(`${si.id}h${dir.cuts}`) * (dir.shots[want].wide ? 3000 : 6000));
+  } else if (want >= 0) dir.until = now + 6000;
 }
 function tickLive(body, state, now) {
   const si = E.streamInfo(state, now);
   if (!si) return;
   const set = (k, v) => { const n = body.querySelector(`[data-t="${k}"]`); if (n && n.textContent !== v) n.textContent = v; };
   set('viewers', fmtNum(si.viewers));
-  set('timer', si.wrapAt ? `wrapping up · ${hoursText(si.remainingMs)}` : `seed lasts ~${hoursText(si.remainingMs)}`);
-  set('wrap', si.wrapAt ? 'Only scraps left on the stage: the viewers are saying goodbye. Leftover seed goes back to the pantry.'
-    : `The snack fund so far: ${fmtNum(si.snack)} coins${si.cost ? ` (the food out cost ${fmtNum(si.cost)})` : ''}.`);
-  set('elapsed', hoursText(si.elapsedMs));
+  set('timer', si.wrapAt ? `wraps in ${hoursShort(si.remainingMs)}` : `food for ~${hoursShort(si.remainingMs)}`);
+  set('wrap', si.wrapAt ? 'Only scraps left: the viewers are saying goodbye. Leftover food goes back to the pantry.'
+    : `The snack fund so far: ${fmtNum(si.snack)} coin${Math.floor(si.snack) === 1 ? '' : 's'}${si.cost ? ` (the food out cost ${fmtNum(si.cost)})` : ''}.`);
+  set('elapsed', hoursShort(si.elapsedMs));
   set('onstage', `${si.birds.length} / ${si.spots.filter(Boolean).length}`);
-  set('guests', fmtNum(si.guestCount));
-  set('kinds', String(si.species));
+  set('guests', `${fmtNum(si.guestCount)} · ${si.species} kind${si.species === 1 ? '' : 's'}`);
   set('subsgain', `+${Math.floor(si.subs)}`);
   set('tips', fmtNum(si.coins));
+  set('critters', String(si.critters));
   const total = si.spots.reduce((a, s) => a + (s ? s.units : 0), 0);
   const bar = body.querySelector('[data-t="seedbar"]'); if (bar) bar.style.width = `${(si.unitsLeft / Math.max(1, total) * 100).toFixed(1)}%`;
   set('seedleft', `${Math.round(si.unitsLeft)} / ${Math.round(total)} scoops`);
   // piles shrink (redrawn only when they drop a step)
   for (const s of si.spots) {
     if (!s) continue;
-    const el = body.querySelector(`[data-tvspot="${s.index}"] .st-tvpile`);
-    if (!el) continue;
+    const g = body.querySelector(`.st-live [data-pile="${s.index}"]`);
+    if (!g) continue;
     const b = String(bucket(s.pct));
-    if (el.dataset.b !== b) { el.dataset.b = b; el.innerHTML = cellArt(s.cell, Number(b), 72); el.parentElement.classList.toggle('gone', s.pct <= 0); }
+    if (g.dataset.b !== b) { g.dataset.b = b; g.innerHTML = s.pct > 0 ? camFoodInner(s.cell, Number(b), Number(g.dataset.w) || 34, String(s.index)) : ''; }
   }
-  // birds on the stage, keyed by bird so a bird is only redrawn when it lands, hops or changes pose
-  const want = new Map(si.birds.map(b => [String(b.spot), b]));
-  for (const spot of body.querySelectorAll('[data-tvspot]')) {
-    const slot = spot.querySelector('.st-tvbirds');
-    const b = want.get(spot.dataset.tvspot);
-    const id = b ? `${b.id ?? b.speciesId + b.at}@${b.landedAt ?? b.at}` : '';
-    const key = b ? `${id}:${b.pose}` : '';
-    if (slot.dataset.k !== key) {
-      const arriving = b && !(slot.dataset.k || '').startsWith(id + ':');
-      const hop = arriving && (b.landedAt ?? b.at) !== b.at;
-      slot.dataset.k = key;
-      slot.innerHTML = b ? `<span class="st-tvbird2 ${arriving ? (hop ? 'hop' : 'land') : ''}" style="--r:${(hash01(b.speciesId + b.at) * 10 - 5).toFixed(1)}deg">${birdSVG(b.speciesId, { pose: b.pose, size: 72, flip: hash01(b.at + 'f' + b.spot) > 0.5 })}</span>` : '';
-    }
-  }
+  camDirect(body, si, now);
+  camBirdsTick(body, si, now);
   // chat reacts to what is on screen
   const log = body.querySelector('.st-chatlog');
   if (log && chat.id !== si.id) { log.innerHTML = ''; seedChat(state, si, log, now); }
@@ -579,13 +968,21 @@ function tickLive(body, state, now) {
     for (const e of fresh_.slice(-6)) {
       if (said >= 3) break;
       const k = `${e.t}:${e.k}:${e.sp}`;
-      const line = logLine(state, e, k);
+      if (e.k === 'critter') {
+        // the chat explodes: a burst of lines at once, and a banner over the cam
+        for (let j = 0; j < 4; j++) chatAdd(log, pick(HANDLES, k + 'c' + j), fresh(critterLines(e), k + j), null, 'clip crash', '', j === 0 ? critArt(e) : '');
+        const cb = body.querySelector('[data-t="crash"]');
+        if (cb) { cb.textContent = `${(CRITTER_WORD[e.crit] || 'squirrel').toUpperCase()}!`; cb.classList.remove('go'); void cb.offsetWidth; cb.classList.add('go'); }
+        said += 3; continue;
+      }
+      const line = logLine(state, si, e, k);
       if (!line) continue;
       chatAdd(log, pick(HANDLES, k + 'w'), line, e.sp, e.k === 'clip' ? 'clip' : '');
       said++;
       if (e.k === 'clip') {
+        if (e.clip === 'squabble' && now - e.t < 60000) dir.tussle = { sp: e.sp, other: e.other, until: now + 3400 };
         const fl = body.querySelector('[data-t="clipflash"]');
-        if (fl) { fl.textContent = e.clip === 'first' ? 'new guest!' : e.clip === 'flock' ? 'flock!' : 'clip!'; fl.classList.remove('go'); void fl.offsetWidth; fl.classList.add('go'); }
+        if (fl) { fl.textContent = e.clip === 'first' ? 'new guest!' : e.clip === 'flock' ? 'flock!' : e.clip === 'squabble' ? 'squabble!' : e.clip === 'crowd' ? 'full house!' : 'clip!'; fl.classList.remove('go'); void fl.offsetWidth; fl.classList.add('go'); }
       }
     }
   }
@@ -596,12 +993,13 @@ function tickLive(body, state, now) {
       const on = si.birds[slot % Math.max(1, si.birds.length)];
       let text = '', sp = null;
       if (now >= chat.layoutAt && r < 0.3) { text = layoutLine(si, slot); chat.layoutAt = now + 25000; }
+      if (!text && si.critter && r < 0.7) text = fresh(critterLines({ crit: si.critter.kind, n: 0 }), slot + 'c');
       if (!text && on && r < 0.65) {
-        const food = si.spots[on.spot] ? keyName(si.spots[on.spot].cell.treatId ? 't:' + si.spots[on.spot].cell.treatId : si.spots[on.spot].cell.seedId) : 'seed';
-        text = fresh(guestPool(BIRD_BY_ID[on.speciesId], food, 1), slot); sp = text ? on.speciesId : null;
+        const c = si.spots[on.spot] ? si.spots[on.spot].cell : null;
+        text = fresh(guestPool(BIRD_BY_ID[on.speciesId], keyName(cellKey(c)), 1, null), slot); sp = text ? on.speciesId : null;
       }
-      if (!text) text = fresh(si.birds.length ? (r < 0.8 ? MOOD_LINE[chat.mood] || IDLE_LINE : IDLE_LINE) : EMPTY_LINE.concat(IDLE_LINE), slot + 'i') || fresh(IDLE_LINE, slot + 'j');
-      chatAdd(log, pick(HANDLES, slot + 'i'), text, sp);
+      if (!text) text = fresh(si.birds.length ? (r < 0.6 ? MOOD_LINE[chat.mood] || IDLE_LINE : IDLE_LINE) : si.guestCount ? EMPTY_LINE.concat(IDLE_LINE) : OPEN_LINE.concat(IDLE_LINE), slot + 'i') || fresh(IDLE_LINE, slot + 'j');
+      if (text) chatAdd(log, pick(HANDLES, slot + 'i'), text, sp);
     }
     chat.nextIdle = now + 5000 + Math.floor(hash01(String(slot) + 'g') * 6000);
   }
@@ -609,7 +1007,7 @@ function tickLive(body, state, now) {
   const key = si.bestClip ? si.bestClip.kind + si.bestClip.at : '';
   if (bc && bc.dataset.k !== key) {
     bc.dataset.k = key;
-    bc.innerHTML = si.bestClip ? `<span class="st-bcbird sticker">${birdSVG(si.bestClip.speciesId, { size: 40 })}</span><span class="grow"><span class="label">Clip of the day so far</span><br><span class="note">${esc(clipCaption(si.bestClip))}</span></span>` : '<span class="note">No clip yet: a rare guest, a squabble, a flock or a first-timer would do it.</span>';
+    bc.innerHTML = si.bestClip ? `<span class="st-bcbird sticker">${clipArt(si.bestClip, 40)}</span><span class="grow"><span class="label">Clip of the day so far</span><br><span class="note">${esc(clipCaption(si.bestClip))}</span></span>` : '<span class="note">No clip yet: a rare guest, a squabble, a flock, a first-timer or a cheeky squirrel would do it.</span>';
   }
 }
 
@@ -621,10 +1019,10 @@ function channelHTML(state, now) {
   if (info.live) parts.push(liveHTML(state, now));
   else {
     if (r && !r.seen) parts.push(recapHTML(state, r));
-    else parts.push(setupHTML(state));
+    else parts.push(setupHTML(state, now));
   }
-  const grow = nextStageHTML(state, info);
-  if (grow) parts.push(`<section class="st-growbox paper">${grow}</section>`);
+  const grow = growHTML(state, info);
+  if (grow) parts.push(grow);
   parts.push(pantryHTML(state));
   parts.push(milestonesHTML(state, info));
   parts.push(gearHTML(state));
@@ -1033,7 +1431,7 @@ export function mount(el, ctx) {
       // the live view updates itself every tick: only a new stream (or its end) rebuilds the page
       base.push(c.live ? 'live:' + c.live.id : 'off', c.recap ? c.recap.id + ':' + c.recap.seen : '', c.stage, Object.keys(c.stages).join(','), c.streams, Math.floor(c.bank) >= 1,
         Math.floor(c.subscribers / 10), Math.floor(s.feathers), s.grants.offers.length + ':' + s.grants.active.length);
-      if (!c.live) base.push(JSON.stringify(c.layout), JSON.stringify(s.pantry), JSON.stringify(s.treats), s.pantryLevel, Math.floor(s.coins / 10), s.homeList.length, Object.keys(s.hidden).join(','));
+      if (!c.live) base.push(JSON.stringify(c.layout), JSON.stringify(c.rigs), JSON.stringify(c.kit), c.location, Object.keys(c.locations).join(','), c.sign, mode, selSlot, selDecor, JSON.stringify(s.pantry), JSON.stringify(s.treats), s.pantryLevel, Math.floor(s.coins / 10), s.homeList.length, Object.keys(s.hidden).join(','));
     }
     if (tab === 'grants') {
       let empty = false; try { empty = E.feederInfo(s).empty; } catch {}
@@ -1057,12 +1455,17 @@ export function mount(el, ctx) {
       const y = el.scrollTop;
       const typing = body.querySelector('#st-name');
       const typed = typing ? typing.value : null;
+      const signIn = body.querySelector('#st-sign');
+      const signTyped = signIn ? signIn.value : null;
+      camBirds = new Map();
       body.innerHTML = tab === 'channel' ? channelHTML(s, now) : grantsHTML(s, now);
       if (typed != null) { const i = body.querySelector('#st-name'); if (i) i.value = typed; }
+      if (signTyped != null) { const i = body.querySelector('#st-sign'); if (i) i.value = signTyped; }
       el.scrollTop = y;
       // the chosen stage chip may sit past the edge of its scrolling row: bring it into view
-      const row = body.querySelector('.st-stages'), on = row && row.querySelector('.st-stage.on');
-      if (on) {
+      for (const row of body.querySelectorAll('.st-stages')) {
+        const on = row.querySelector('.st-stage.on');
+        if (!on) continue;
         const rr = row.getBoundingClientRect(), orr = on.getBoundingClientRect();
         if (orr.right > rr.right || orr.left < rr.left) row.scrollLeft += orr.left - rr.left - (rr.width - orr.width) / 2;
       }
@@ -1073,11 +1476,18 @@ export function mount(el, ctx) {
   /** Redraw just the setup parts after a tap on the stage (keeps the page and its scroll still). */
   const refreshSetup = () => {
     const s = ctx.store.get();
-    const f = E.streamForecast(s);
+    if (!body.querySelector('.st-setup')) { render(true); return; }
+    const f = E.streamForecast(s, { advice: true });
+    lastAdvice = f.advice || [];
+    const info = E.setupInfo(s);
+    fixSel(info);
     const put = (part, html) => { const n = body.querySelector(`[data-part="${part}"]`); if (n) n.innerHTML = html; };
-    const pal = body.querySelector('.st-palette'), px = pal ? pal.scrollLeft : 0;
-    put('board', boardHTML(s, f)); put('palette', paletteHTML(s, f)); put('hint', hintHTML(s)); put('mini', miniHTML(f)); put('forecast', forecastHTML(s, f)); put('golive', goLiveHTML(s, f));
-    const pal2 = body.querySelector('.st-palette'); if (pal2) pal2.scrollLeft = px;
+    const scrolls = [...body.querySelectorAll('.st-palette, .st-vcards')].map(n => n.scrollLeft);
+    const signIn = body.querySelector('#st-sign'), signTyped = signIn ? signIn.value : null;
+    put('scene', setupSceneHTML(s, info, ctx.now())); put('panel', panelHTML(s, info, f)); put('mini', miniHTML(f)); put('forecast', forecastHTML(s, f)); put('golive', goLiveHTML(s, f));
+    [...body.querySelectorAll('.st-palette, .st-vcards')].forEach((n, k) => { if (scrolls[k]) n.scrollLeft = scrolls[k]; });
+    if (signTyped != null) { const i = body.querySelector('#st-sign'); if (i) i.value = signTyped; }
+    for (const m of body.querySelectorAll('.st-mode')) m.setAttribute('aria-selected', String(m.dataset.id === mode));
     flashChanges(body, lastFc, f);
     lastFc = f.reason ? null : fcNums(f);
     sig = signature(s);
@@ -1128,11 +1538,23 @@ export function mount(el, ctx) {
     editing = true;   // the store fires on dispatch: keep the page (and the food strip's scroll) still, refreshSetup redraws the parts
     const res = ctx.store.dispatch('setStreamLayout', { stageId: st.id, spots: layout });
     editing = false;
-    if (!res.ok) { ctx.toast('That will not fit there'); return; }
+    if (!res.ok) { ctx.toast(res.error === 'closed_spot' ? 'Put a vessel there first' : 'That will not fit there'); return; }
     refreshSetup();
     const spot = body.querySelector(`[data-spot="${i}"]`);
     if (spot) { spot.classList.add('pop'); }
   };
+  /** Change the crafted setup (vessels, roofs, decor, sign, place) and redraw only the setup. */
+  const rig = (payload, okText) => {
+    confirmLive = false;
+    const f0 = E.streamForecast(ctx.store.get()); lastFc = f0.reason ? null : fcNums(f0);
+    editing = true; const res = ctx.store.dispatch('setStreamRig', payload); editing = false;
+    if (!res.ok) { ctx.toast({ not_enough: 'All of those are in use: buy another', unknown_bird: 'Only birds from my journal can be carved', location_locked: 'That place is still locked' }[res.error] || 'That will not fit there'); return false; }
+    if (okText) ctx.toast(okText);
+    refreshSetup();
+    return true;
+  };
+  const curRig = () => E.setupInfo(ctx.store.get()).rig;
+  const buyErr = (res, name, need) => ctx.toast(res.error === 'needs_subscribers' ? `The ${name} unlocks at ${fmtNum(need)} fans` : res.error === 'cannot_afford' ? `Not enough for the ${name} yet` : res.error === 'max_owned' ? `Four of those is plenty` : 'Could not get that');
   body.addEventListener('toggle', e => { if (e.target.classList && e.target.classList.contains('st-fmore')) fcMore = e.target.open; }, true);
   tabsEl.addEventListener('click', e => {
     const b = e.target.closest('[data-tab]'); if (!b || b.dataset.tab === tab) return;
@@ -1143,11 +1565,78 @@ export function mount(el, ctx) {
     if (idea) { const i = body.querySelector('#st-name'); if (i) i.value = idea.dataset.idea; return; }
     const spot = e.target.closest('[data-spot]');
     if (spot) { tapSpot(Number(spot.dataset.spot)); return; }
+    const slot = e.target.closest('[data-slot]');
+    if (slot && slot.classList.contains('cam-slot')) {
+      const k = Number(slot.dataset.slot);
+      if (k === selSlot && mode === 'food') mode = 'vessel'; else if (mode === 'decor') mode = 'food';
+      selSlot = k; refreshSetup(); return;
+    }
+    const ds = e.target.closest('[data-dspot]');
+    if (ds) { selDecor = Number(ds.dataset.dspot); refreshSetup(); return; }
     const go = e.target.closest('[data-go]');
     if (go) { const pr = {}; if (go.dataset.cat) pr.category = go.dataset.cat; if (go.dataset.item) pr.item = go.dataset.item; ctx.go(go.dataset.go, pr); return; }
     const b = e.target.closest('[data-act]'); if (!b) return;
     const act = b.dataset.act, id = b.dataset.id;
     if (act === 'tab') { tab = id; el.scrollTop = 0; render(true); return; }
+    if (act === 'mode') { mode = id; refreshSetup(); return; }
+    if (act === 'slotprev' || act === 'slotnext') {
+      const n = stageOf(ctx.store.get()).slots.length;
+      selSlot = (selSlot + (act === 'slotnext' ? 1 : n - 1)) % n; refreshSetup(); return;
+    }
+    if (act === 'vessel') {
+      const s = ctx.store.get(), info = E.setupInfo(s), r = info.rig;
+      const vessels = r.vessels.slice();
+      if (!id) { vessels[selSlot] = null; rig({ vessels }); return; }
+      const k = info.kit.find(x => x.vessel.id === id);
+      if (vessels[selSlot] === id) return;
+      if (!k || k.free < 1) {
+        if (!k || !k.canBuy) { buyErr({ error: k ? k.reason || (k.owned ? 'cannot_afford' : '') : '' }, k ? k.vessel.name : 'vessel', k ? k.vessel.subs : 0); return; }
+        const res = ctx.store.dispatch('buyVessel', { vesselId: id });
+        if (!res.ok) { buyErr(res, k.vessel.name, k.vessel.subs); return; }
+        burst(b, 0, `${k.vessel.name}!`);
+      }
+      vessels[selSlot] = id;
+      rig({ vessels });
+      return;
+    }
+    if (act === 'roof') {
+      const roofs = curRig().roofs.slice(); roofs[selSlot] = id || null;
+      rig({ roofs }, id ? `Carved ${/^[aeiou]/i.test(birdName(id)) ? 'an' : 'a'} ${birdName(id)} on the totem` : ''); return;
+    }
+    if (act === 'dspot') { selDecor = Number(b.dataset.dspot); refreshSetup(); return; }
+    if (act === 'decor') {
+      const s = ctx.store.get();
+      if (id && !s.channel.kit.decor[id]) {
+        const res = ctx.store.dispatch('buyDecor', { decorId: id });
+        if (!res.ok) { ctx.toast(res.error === 'cannot_afford' ? 'Not enough trinkets for that yet' : 'Could not get that'); return; }
+      }
+      const decor = curRig().decor.slice(); decor[selDecor] = id || null;
+      if (rig({ decor }) && id) { const n = decor.length; for (let k = 1; k <= n; k++) if (!decor[(selDecor + k) % n]) { selDecor = (selDecor + k) % n; refreshSetup(); break; } }
+      return;
+    }
+    if (act === 'savesign') { const v = body.querySelector('#st-sign')?.value || ''; rig({ sign: v }, v.trim() ? 'Carved into the sign' : ''); return; }
+    if (act === 'loc') { if (ctx.store.get().channel.location !== id) { rig({ location: id }); render(true); } return; }
+    if (act === 'unlockloc') {
+      const res = ctx.store.dispatch('unlockLocation', { locationId: id });
+      const l = LOCATION_BY_ID[id];
+      if (!res.ok) { ctx.toast(res.error === 'needs_subscribers' ? `The ${l.name} opens at ${fmtNum(l.subs)} fans` : res.error === 'cannot_afford' ? `The trip to the ${l.name} costs more than I have` : 'Could not go there'); return; }
+      ctx.toast(`New place to film: the ${l.name}!`);
+      const s1 = ctx.store.get();
+      if (s1.channel.recap && !s1.channel.recap.seen) ctx.store.dispatch('dismissStreamRecap');
+      lastFc = null; tab = 'channel'; render(true);
+      body.querySelector('.st-camwrap')?.scrollIntoView({ block: 'center', behavior: 'smooth' });
+      return;
+    }
+    if (act === 'advice') {
+      const a = lastAdvice[Number(b.dataset.i)];
+      if (!a) return;
+      const f0 = E.streamForecast(ctx.store.get()); lastFc = f0.reason ? null : fcNums(f0);
+      editing = true;
+      if (a.vessels) ctx.store.dispatch('setStreamRig', { vessels: a.vessels });
+      if (a.spots) ctx.store.dispatch('setStreamLayout', { spots: a.spots });
+      editing = false;
+      refreshSetup(); return;
+    }
     if (act === 'pick') { confirmLive = false; sel = { kind: b.dataset.kind, id }; const f0 = E.streamForecast(ctx.store.get()); lastFc = f0.reason ? null : fcNums(f0); refreshSetup(); return; }
     if (act === 'fillall' || act === 'clearall') {
       const s = ctx.store.get();
@@ -1158,7 +1647,7 @@ export function mount(el, ctx) {
       refreshSetup(); return;
     }
     if (act === 'stage') {
-      lastFc = null;
+      lastFc = null; selSlot = -1; selDecor = 0;
       const res = ctx.store.dispatch('setStreamLayout', { stageId: id });
       if (!res.ok) ctx.toast('That stage is still locked');
       render(true); return;
@@ -1179,7 +1668,7 @@ export function mount(el, ctx) {
       }
       ctx.toast(`New stage: the ${STAGE_BY_ID[id].name}!`);
       tab = 'channel'; render(true);
-      body.querySelector('.st-boardwrap')?.scrollIntoView({ block: 'center', behavior: 'smooth' });
+      body.querySelector('.st-camwrap')?.scrollIntoView({ block: 'center', behavior: 'smooth' });
       return;
     }
     if (act === 'golive') {
@@ -1187,7 +1676,7 @@ export function mount(el, ctx) {
       justUnlocked = null; goLive(); return;
     }
     if (act === 'golive-yes') { justUnlocked = null; goLive(); return; }
-    if (act === 'golive-no') { confirmLive = false; refreshSetup(); body.querySelector('.st-boardwrap')?.scrollIntoView({ block: 'center', behavior: 'smooth' }); return; }
+    if (act === 'golive-no') { confirmLive = false; refreshSetup(); body.querySelector('.st-camwrap')?.scrollIntoView({ block: 'center', behavior: 'smooth' }); return; }
     if (act === 'again') {
       const s = ctx.store.get();
       if (E.channelInfo(s).unclaimed >= 1) { const res = ctx.store.dispatch('claimChannel'); if (res.ok) burst(b, res.coins, `+${res.coins}`); }
@@ -1198,7 +1687,9 @@ export function mount(el, ctx) {
       const s = ctx.store.get();
       if (E.channelInfo(s).unclaimed >= 1) { const res = ctx.store.dispatch('claimChannel'); if (res.ok) burst(b, res.coins, `+${res.coins}`); }
       ctx.store.dispatch('dismissStreamRecap');
-      render(true); return;
+      render(true);
+      body.querySelector('.st-setup')?.scrollIntoView({ block: 'start' });
+      return;
     }
     if (act === 'endstream') {
       if (b.dataset.sure !== '1') { b.dataset.sure = '1'; b.textContent = 'Tap again to wrap up now'; return; }

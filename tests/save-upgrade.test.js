@@ -4,6 +4,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as E from '../js/engine.js';
 import { BIRD_BY_ID } from '../js/data/birds.js';
+import { STAGE_BY_ID, VESSEL_BY_ID } from '../js/data/items.js';
 import { SAVE_KEY, BACKUP_KEY, CORRUPT_KEY, loadSave, readImport, writeImport, exportSave, summarize } from '../js/save.js';
 
 const T0 = 1_790_000_000_000;
@@ -375,4 +376,78 @@ test('save upgrade v6 -> v7: a stream on air keeps running, earns the snack fund
   E.advance(s2, s2.lastTick + E.TUNING.stream.scrapsMs + MIN);
   assert.equal(s2.channel.live, null);
   assert.ok(['scraps', 'eaten', 'quiet'].includes(s2.channel.recap.reason));
+});
+
+// v7: no feeder-cam rig yet (no vessels, decor, locations or critters); a stream on air must keep running at the backyard.
+test('save upgrade v7 -> v8: the channel gets a starter kit and rigs, a stream on air keeps running, junk is repaired', () => {
+  const s0 = E.createInitialState(T0, 23);
+  E.actions.chooseHome(s0, { regionId: 'eastern_backyard' }, T0);
+  let t = T0; while (!s0.stats.visits) { t += 1000; E.advance(s0, t); }
+  E.actions.startChannel(s0, { name: 'Seven Rail' }, t);
+  s0.coins = 3000; s0.channel.subscribers = 80;
+  assert.equal(E.actions.unlockStage(s0, { stageId: 'log_table' }, t).ok, true);
+  E.actions.setStreamLayout(s0, { stageId: 'log_table', spots: [{ seedId: 'mixed_seed', scoops: 2 }, null, { seedId: 'mixed_seed', scoops: 1 }, { seedId: 'mixed_seed', scoops: 3 }, { seedId: 'mixed_seed', scoops: 3 }, { seedId: 'mixed_seed', scoops: 3 }] }, t);
+  assert.equal(E.actions.goLive(s0, { autoBuy: true }, t).ok, true);
+  E.advance(s0, t + 15 * MIN);
+  const old = JSON.parse(JSON.stringify(s0));
+  old.version = 7;
+  const c = old.channel;
+  for (const k of ['rigs', 'kit', 'location', 'locations', 'sign']) delete c[k];
+  for (const k of ['vessels', 'roofs', 'decor', 'loc', 'sign', 'critters', 'critN', 'critAt', 'crit']) delete c.live[k];
+  const layout = JSON.parse(JSON.stringify(c.layout));
+  const live = JSON.parse(JSON.stringify(c.live));
+  const s = E.migrate(old);
+  assert.equal(s.version, E.VERSION);
+  assert.ok(E.VERSION >= 8);
+  const ch = s.channel;
+  assert.deepEqual([ch.name, ch.subscribers, ch.stage], ['Seven Rail', c.subscribers, 'log_table']);
+  assert.equal(ch.location, 'backyard');
+  assert.deepEqual(ch.locations, { backyard: 1 });
+  assert.equal(ch.sign, '');
+  // the kit holds at least the default vessels of every unlocked setup, and every unlocked setup has a full rig
+  for (const id of Object.keys(ch.stages)) {
+    const st = STAGE_BY_ID[id], r = ch.rigs[id];
+    assert.equal(r.vessels.length, st.slots.length);
+    assert.equal(r.decor.length, st.decor.length);
+    const need = {};
+    for (const v of r.vessels) if (v) need[v] = (need[v] || 0) + 1;
+    for (const [v, n] of Object.entries(need)) assert.ok((ch.kit.vessels[v] || 0) >= n, `${v} x${n} in the kit`);
+  }
+  assert.deepEqual(ch.layout, layout, 'the stage layout is kept (every nook has its default vessel)');
+  // the stream on air carries on with the default vessels in the backyard, no critter scheduled mid-stream
+  const L = s.channel.live;
+  assert.equal(L.loc, 'backyard');
+  assert.deepEqual(L.vessels, STAGE_BY_ID.log_table.slots.map(sl => sl.v));
+  assert.equal(L.critAt, null);
+  assert.equal(L.crit, null);
+  assert.equal(L.critters, 0);
+  assert.deepEqual(L.spots.map(x => x && x.left), live.spots.map(x => x && x.left), 'the food out is untouched');
+  E.advance(s, s.lastTick + 2 * DAY);
+  assert.equal(s.channel.live, null);
+  assert.equal(s.channel.recap.loc, 'backyard');
+  assert.equal(s.channel.recap.critters, 0);
+  assert.deepEqual(JSON.parse(JSON.stringify(E.migrate(JSON.parse(JSON.stringify(s))))), JSON.parse(JSON.stringify(s)), 'migrating twice changes nothing');
+  // a v8 save with junk in it is repaired, not lost
+  const junk = JSON.parse(JSON.stringify(s));
+  junk.channel.kit = { vessels: { bark_canoe: -4, plastic_tub: 3, river_dish: 99 }, decor: { moss_tuft: 1, neon_sign: 1 } };
+  junk.channel.rigs = { tray: { vessels: ['plastic_tub', 'clay_pot'], roofs: ['nobody', null], decor: ['neon_sign'] }, nowhere: {} };
+  junk.channel.location = 'the_moon'; junk.channel.locations = { the_moon: 1 };
+  junk.channel.sign = 'x'.repeat(200);
+  const fixed = E.migrate(junk);
+  const fc = fixed.channel;
+  assert.equal(fc.location, 'backyard');
+  assert.deepEqual(fc.locations, { backyard: 1 });
+  assert.ok(fc.sign.length <= 24);
+  assert.equal(fc.kit.decor.neon_sign, undefined);
+  assert.equal(fc.kit.vessels.plastic_tub, undefined);
+  assert.ok(fc.kit.vessels.river_dish <= 4);
+  assert.ok(fc.kit.vessels.bark_canoe >= 1, 'the starter vessels are given back');
+  assert.equal(fc.rigs.nowhere, undefined);
+  for (const id of Object.keys(fc.stages)) {
+    const st = STAGE_BY_ID[id], r = fc.rigs[id];
+    assert.equal(r.vessels.length, st.slots.length);
+    r.vessels.forEach((v, k) => assert.ok(v === null || VESSEL_BY_ID[v].size === st.slots[k].size));
+    r.roofs.forEach(b => assert.ok(b === null || BIRD_BY_ID[b]));
+  }
+  assert.equal(E.streamForecast(fixed).reason ?? null, E.streamForecast(fixed).reason ?? null);
 });

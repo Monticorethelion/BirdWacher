@@ -71,7 +71,15 @@ function placeSlot(el, overSheet) {
   const tabs = document.getElementById('tabs');
   // no tab bar (onboarding): the bottom holds the big next-step button, so the note sits at the top
   if (!tabs || tabs.hidden) { el.style.top = '12px'; return true; }
-  el.style.bottom = Math.round(ar.bottom - tabs.getBoundingClientRect().top + 8) + 'px';
+  const tabTop = tabs.getBoundingClientRect().top;
+  // a big button just above the tab bar (Go live, Tip it out ...): the note goes up under the HUD instead of over it
+  const busy = [...document.querySelectorAll('#screen .btn')].some(b => { const r = b.getBoundingClientRect(); return r.height && r.bottom > tabTop - 64 && r.top < tabTop; });
+  if (busy) {
+    const hud = document.getElementById('hud');
+    el.style.top = Math.round((hud && !hud.hidden ? hud.getBoundingClientRect().bottom : ar.top) - ar.top + 10) + 'px';
+    return true;
+  }
+  el.style.bottom = Math.round(ar.bottom - tabTop + 8) + 'px';
   return true;
 }
 function clearNote() {

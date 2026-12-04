@@ -165,13 +165,16 @@ export const PANTRY_LEVELS = [
   { level: 3, name: 'Seed barn', capacity: 10000, price: { coins: 4000, feathers: 4 }, desc: 'A proper little barn. It smells of sunflower hearts and summer.' },
 ];
 
-// stream treats: one per stage spot, bought with coins, kept on a treat shelf (max STREAM_TREAT_MAX each).
+// stream treats: one per nook, bought with coins, kept on a treat shelf (max STREAM_TREAT_MAX each).
 // eats: the seed ids it counts as for a bird's diet. units: how much there is to eat.
 export const STREAM_TREAT_MAX = 9;
 export const STREAM_TREATS = [
   { id: 'seed_bell', name: 'Seed Bell', price: { coins: 30 }, eats: ['mixed_seed', 'sunflower', 'nyjer'], units: 36,
     show: { hype: 1.05, tips: 1.35, clip: 1.1, bite: 0.8, pay: 1.4, mood: 'calm' },
     desc: 'Millet and sunflower hearts pressed into a bell. It lasts and lasts; the chat gets dreamy.' },
+  { id: 'peanut_wreath', name: 'Peanut Wreath', price: { coins: 38 }, eats: ['sunflower', 'suet_cake'], units: 36,
+    show: { hype: 1.3, tips: 1.2, clip: 1.5, bite: 0.85, pay: 1.9, mood: 'cheery' },
+    desc: 'Whole peanuts in their shells threaded on a willow ring. Jays carry them off one by one, very pleased with themselves.' },
   { id: 'fruit_wreath', name: 'Fruit Wreath', price: { coins: 45 }, eats: ['orange_halves', 'nectar'], units: 35,
     show: { hype: 1.4, tips: 1.1, clip: 2, bite: 1, pay: 2.3, mood: 'gasp' },
     desc: 'Orange rings and a sugar-water dish tied into a wreath. Bright birds, big moments.' },
@@ -181,19 +184,160 @@ export const STREAM_TREATS = [
 ];
 export const TREAT_BY_ID = Object.assign(Object.create(null), Object.fromEntries(STREAM_TREATS.map(t => [t.id, t])));
 
-// stream stages: what sits in front of the camera. cols x rows spots; a scoop on this stage is `scoop` units;
-// centre = spots where a treat counts as a centrepiece; viewers = audience multiplier (a wider, prettier shot).
-// Unlocked with subscribers AND a price (unlockStage).
-export const STREAM_STAGES = [
-  { id: 'tray', name: 'Seed Tray', cols: 2, rows: 2, scoop: 10, centre: [], subs: 0, price: {}, viewers: 1,
-    desc: 'An old baking tray on the porch rail, right under the lens.' },
-  { id: 'log_table', name: 'Log Table', cols: 3, rows: 2, scoop: 12, centre: [1, 4], subs: 40, price: { coins: 180 }, viewers: 1.1,
-    desc: 'A split log on two bricks. Room for a centrepiece in the middle.' },
-  { id: 'stump_spread', name: 'Stump Spread', cols: 3, rows: 3, scoop: 15, centre: [4], subs: 250, price: { coins: 700, trinkets: 20 }, viewers: 1.25,
-    desc: 'A wide old stump with moss on the edges and a dip in the middle for something special.' },
-  { id: 'garden_buffet', name: 'Garden Buffet', cols: 4, rows: 3, scoop: 18, centre: [5, 6], subs: 1200, price: { coins: 2200, feathers: 3 }, viewers: 1.45,
-    desc: 'A trestle table in the flower bed and a second camera on the fence post.' },
-  { id: 'grand_banquet', name: 'Woodland Banquet', cols: 4, rows: 4, scoop: 20, centre: [5, 6, 9, 10], subs: 5000, price: { coins: 6000, feathers: 6 }, viewers: 1.7,
-    desc: 'Three cameras, a long table of dishes and a crowd that tunes in from everywhere.' },
+// ───────────── the feeder cam setup (v8): vessels on two depth layers, a location, aesthetic decor ─────────────
+// How a bird feeds decides which vessels and which layer suit it: 'ground' (doves, quail, juncos, robins: they like a
+// low, flat dish close to the ground), 'cling' (woodpeckers, tits, hummingbirds: they hang off things, high up) or
+// 'perch' (everyone else: finches, jays, cardinals, tanagers sit on a rim). Species not listed are 'perch'.
+export const STREAM_STYLES = ['ground', 'perch', 'cling'];
+export const STREAM_STYLE_OF = Object.assign(Object.create(null), {
+  mourning_dove: 'ground', dark_eyed_junco: 'ground', gambels_quail: 'ground', white_winged_dove: 'ground', european_robin: 'ground',
+  common_chaffinch: 'ground', rufous_collared_sparrow: 'ground', clay_colored_thrush: 'ground', varied_thrush: 'ground', crested_pigeon: 'ground',
+  galah: 'ground', zebra_finch: 'ground', greater_roadrunner: 'ground', australian_magpie: 'ground', carolina_wren: 'ground', cactus_wren: 'ground',
+  black_capped_chickadee: 'cling', chestnut_backed_chickadee: 'cling', blue_tit: 'cling', long_tailed_tit: 'cling',
+  pileated_woodpecker: 'cling', acorn_woodpecker: 'cling', gila_woodpecker: 'cling', great_spotted_woodpecker: 'cling',
+  ruby_throated_hummingbird: 'cling', annas_hummingbird: 'cling', costas_hummingbird: 'cling', white_necked_jacobin: 'cling', green_honeycreeper: 'cling',
+});
+export const STYLE_WORD = { ground: 'ground-feeder', perch: 'percher', cling: 'clinger' };
+// The two editable layers: FRONT is low and close to the lens (the ground-feeders' favourite), BACK is a shelf or
+// branch higher up behind it (perchers and clingers feel safer up there). x = how well each style takes to the layer.
+export const STREAM_LAYERS = {
+  front: { name: 'Front', note: 'low and close to the lens', ground: 1.15, perch: 1, cling: 0.9 },
+  back: { name: 'Back', note: 'up on the shelf behind', ground: 0.85, perch: 1.1, cling: 1.15 },
+};
+// Vessels: what each slot holds. size 'big' (a long, low vessel with 3-4 nooks of food side by side) or 'small'
+// (one nook). suits = how much each feeding style likes it (multiplies its draw and where it lands); charm adds
+// viewer appeal (cute things pull viewers; at most TUNING.stream.charmMax in total). roof: a little hopper whose roof
+// is a carved bird of a species from the journal (that species drops in a bit more often: TUNING.stream.roofDraw).
+// Natural materials only: wood, bark, stone, clay, willow, shells, gourds, pinecones. subs = fans needed to buy one.
+// Up to VESSEL_MAX copies of each; a stage comes with the vessels its slots start with.
+export const VESSEL_MAX = 4;
+export const STREAM_VESSELS = [
+  // big: long and low, food laid in stripes
+  { id: 'bark_canoe', size: 'big', name: 'Bark Canoe', material: 'birch log', starter: true, price: {}, subs: 0,
+    suits: { ground: 1.25, perch: 0.95, cling: 0.8 }, charm: 0.03,
+    desc: 'A little canoe hollowed out of a fallen birch log. Low sides, so the ground-feeders just step in.' },
+  { id: 'river_dish', size: 'big', name: 'River-Stone Dish', material: 'river stone', price: { coins: 60 }, subs: 10,
+    suits: { ground: 1.35, perch: 0.85, cling: 0.75 }, charm: 0.02,
+    desc: 'A flat grey stone with a long dip the river wore into it. Doves sit in it like a bath.' },
+  { id: 'fox_trough', size: 'big', name: 'Sleeping Fox', material: 'carved cedar', price: { coins: 220, trinkets: 10 }, subs: 40,
+    suits: { ground: 1.1, perch: 1.15, cling: 0.9 }, charm: 0.1,
+    desc: 'A cedar fox curled up asleep, its back carved into a trough. The perchers sit on its ears.' },
+  { id: 'walnut_row', size: 'big', name: 'Walnut-Shell Row', material: 'walnut shells, hazel', price: { coins: 380 }, subs: 120,
+    suits: { ground: 0.9, perch: 1.3, cling: 1 }, charm: 0.06,
+    desc: 'Giant walnut halves pegged along a hazel twig. Each one a tiny bowl, each bowl a tiny argument.' },
+  { id: 'hedgehog_log', size: 'big', name: 'Pinecone Hedgehog', material: 'bark, pinecones', price: { coins: 650, trinkets: 20 }, subs: 300,
+    suits: { ground: 0.8, perch: 1.05, cling: 1.35 }, charm: 0.12,
+    desc: 'A bark hedgehog with pinecone spines. Food tucked between the scales; the clingers hang off its back.' },
+  { id: 'turtle_basin', size: 'big', name: 'Stone Turtle', material: 'carved stone', price: { coins: 1200, feathers: 2 }, subs: 700,
+    suits: { ground: 1.2, perch: 1.05, cling: 0.85 }, charm: 0.1,
+    desc: 'A sleepy stone turtle whose shell is a shallow basin. Very patient. Very popular.' },
+  // small: one nook, up on a shelf or at the end of a row
+  { id: 'clay_pot', size: 'small', name: 'Tipped Clay Pot', material: 'terracotta', starter: true, price: {}, subs: 0,
+    suits: { ground: 1.1, perch: 1.05, cling: 0.85 }, charm: 0.02,
+    desc: 'An old terracotta pot lying on its side. Seed spills out of the mouth like a cornucopia.' },
+  { id: 'roof_hopper', size: 'small', name: 'Bird Totem Stump', material: 'birch, carved wood', price: { coins: 45 }, subs: 8, roof: true,
+    suits: { ground: 0.75, perch: 1.3, cling: 1.05 }, charm: 0.07,
+    desc: 'A hollowed birch stump with a seed hatch at its foot and a little carved, painted bird sitting on the lid. I pick the bird from my journal.' },
+  { id: 'coconut_cup', size: 'small', name: 'Coconut Cup', material: 'coconut shell, twine', price: { coins: 70 }, subs: 25,
+    suits: { ground: 0.65, perch: 1, cling: 1.35 }, charm: 0.03,
+    desc: 'Half a coconut on a twine sling. It swings when they land, and they love it for that.' },
+  { id: 'seashell_dish', size: 'small', name: 'Big Scallop Shell', material: 'shell', price: { coins: 120, trinkets: 5 }, subs: 60,
+    suits: { ground: 1.15, perch: 1.1, cling: 0.8 }, charm: 0.05,
+    desc: 'A scallop shell the size of my hand, from a beach a long way from here. Seeds sit in the ridges.' },
+  { id: 'owl_basket', size: 'small', name: 'Willow Owl', material: 'woven willow', price: { coins: 400, trinkets: 15 }, subs: 200,
+    suits: { ground: 0.7, perch: 1.2, cling: 1.2 }, charm: 0.1,
+    desc: 'A woven willow owl with a seed window in its belly. Nobody is scared of it. Everybody sits on its head.' },
+  { id: 'frog_bowl', size: 'small', name: 'Stone Frog', material: 'mossy stone', price: { coins: 700, trinkets: 20 }, subs: 500,
+    suits: { ground: 1.3, perch: 0.95, cling: 0.8 }, charm: 0.1,
+    desc: 'A mossy stone frog with its mouth wide open and full of seed. Looks surprised about it.' },
+  { id: 'gourd_lantern', size: 'small', name: 'Gourd House', material: 'dried gourd', price: { coins: 1600, feathers: 2 }, subs: 1500,
+    suits: { ground: 0.6, perch: 1.15, cling: 1.3 }, charm: 0.09,
+    desc: 'A dried bottle gourd with a round window and a twig porch. A cottage with a snack bar.' },
 ];
+export const VESSEL_BY_ID = Object.assign(Object.create(null), Object.fromEntries(STREAM_VESSELS.map(v => [v.id, v])));
+
+// Decor: purely for looks. It never changes who comes, the forecast or the takings. Bought once (trinkets), placed
+// on either layer as often as I like. The carved sign shows a line I write myself (channel.sign).
+export const STREAM_DECOR = [
+  { id: 'moss_tuft', name: 'Moss Tuft', price: {}, starter: true, desc: 'A soft green cushion of moss.' },
+  { id: 'pinecones', name: 'Pinecones', price: {}, starter: true, desc: 'Three pinecones from the path.' },
+  { id: 'acorns', name: 'Acorns', price: { trinkets: 4 }, desc: 'A little heap of acorns with their caps on.' },
+  { id: 'pebble_stack', name: 'Pebble Stack', price: { trinkets: 6 }, desc: 'Five river pebbles, balanced with great care.' },
+  { id: 'birch_curl', name: 'Birch Curl', price: { trinkets: 6 }, desc: 'A papery curl of birch bark.' },
+  { id: 'wildflowers', name: 'Wildflowers', price: { trinkets: 8 }, desc: 'Daisies and clover in a twist of twine.' },
+  { id: 'mushrooms', name: 'Toadstools', price: { trinkets: 10 }, desc: 'A cluster of little spotted toadstools (carved, not picked).' },
+  { id: 'wood_sign', name: 'Carved Sign', price: { trinkets: 12 }, desc: 'A little wooden sign. I get to write on it.' },
+  { id: 'water_dip', name: 'Stone Water Dip', price: { trinkets: 14 }, desc: 'A hollow stone with rainwater in it. Lovely reflections.' },
+  { id: 'jay_feather', name: 'Blue Feather', price: { trinkets: 16 }, desc: 'A striped blue feather, found, stuck upright in the moss.' },
+];
+export const DECOR_BY_ID = Object.assign(Object.create(null), Object.fromEntries(STREAM_DECOR.map(d => [d.id, d])));
+
+// Locations: where the feeder cam is set up (like a sled pulled to a new clearing). Each has its own backdrop and its
+// own guest mix: style = draw by feeding style, rare = draw of rarity 3+ guests, critters = who might crash the
+// buffet (critterPerHour, more with treats out), viewers = audience multiplier, known = the birds this place is known
+// for (they come TUNING.stream.specialistDraw x more often here). Unlocked with fans and a price.
+export const STREAM_LOCATIONS = [
+  { id: 'backyard', name: 'Back Garden', subs: 0, price: {}, style: { ground: 1.1, perch: 1, cling: 0.95 }, rare: 1, viewers: 1,
+    critterPerHour: 0.15, critters: ['chipmunk', 'grey_squirrel'], desc: 'By the porch steps, the lawn and the fence. The regulars know the way.' },
+  { id: 'woodland_edge', name: 'Woodland Edge', subs: 60, price: { coins: 300 }, style: { ground: 1, perch: 1.15, cling: 1.1 }, rare: 1.3, viewers: 1.1,
+    critterPerHour: 0.22, critters: ['red_squirrel', 'chipmunk'],
+    known: ['northern_cardinal', 'baltimore_oriole', 'ruby_throated_hummingbird', 'stellers_jay', 'annas_hummingbird', 'western_tanager', 'gila_woodpecker', 'costas_hummingbird',
+      'vermilion_flycatcher', 'european_goldfinch', 'eurasian_bullfinch', 'green_honeycreeper', 'lessons_motmot', 'budgerigar', 'splendid_fairywren'], desc: 'Where the garden gives up and the trees begin. Busier, wilder, more surprises.' },
+  { id: 'deep_forest', name: 'Deep Forest', subs: 600, price: { coins: 1400, trinkets: 20 }, style: { ground: 0.95, perch: 1.1, cling: 1.3 }, rare: 1.7, viewers: 1.25,
+    critterPerHour: 0.3, critters: ['red_squirrel', 'grey_squirrel'],
+    known: ['pileated_woodpecker', 'blue_jay', 'carolina_wren', 'acorn_woodpecker', 'varied_thrush', 'stellers_jay', 'cactus_wren', 'greater_roadrunner',
+      'great_spotted_woodpecker', 'long_tailed_tit', 'keel_billed_toucan', 'resplendent_quetzal', 'laughing_kookaburra', 'australian_magpie', 'pink_cockatoo'], desc: 'A mossy clearing a long walk in. Shy birds, big trees, and a squirrel who thinks it owns the place.' },
+];
+export const LOCATION_BY_ID = Object.assign(Object.create(null), Object.fromEntries(STREAM_LOCATIONS.map(l => [l.id, l])));
+// Buffet crashers: not birds. They scare the guests off, help themselves and make the chat explode.
+export const STREAM_CRITTERS = [
+  { id: 'grey_squirrel', name: 'Grey Squirrel' },
+  { id: 'red_squirrel', name: 'Red Squirrel' },
+  { id: 'chipmunk', name: 'Chipmunk' },
+];
+export const CRITTER_BY_ID = Object.assign(Object.create(null), Object.fromEntries(STREAM_CRITTERS.map(c => [c.id, c])));
+
+// Setups (stream stages): what stands in front of the camera. Each has SLOTS on two layers; a slot takes one vessel of
+// its size, and each vessel holds `nooks` piles (a big vessel's nooks are its food stripes). The stage's spots are
+// every nook of every slot, back layer first (left to right), then the front layer. x is the slot's centre in the
+// 400-wide cam scene. A treat in a nook of a `feature` slot is a centrepiece. decor = spots for decor (layer, x).
+// scoop = units in one heap on this stage. viewers = audience multiplier. Unlocked with fans AND a price (unlockStage);
+// unlocking a stage hands over the vessels its slots start with (`v`).
+const slot = (layer, size, nooks, x, v, feature = false) => ({ layer, size, nooks, x, v, feature });
+export const STREAM_STAGES = [
+  { id: 'tray', name: 'Porch Step', scoop: 10, subs: 0, price: {}, viewers: 1,
+    slots: [slot('back', 'small', 1, 300, 'clay_pot'), slot('front', 'big', 3, 175, 'bark_canoe')],
+    decor: [['front', 80], ['front', 300], ['back', 140]],
+    desc: 'One vessel on the porch step and a little shelf behind it. Simple, and everybody comes.' },
+  { id: 'log_table', name: 'Mossy Log', scoop: 12, subs: 40, price: { coins: 180 }, viewers: 1.1,
+    slots: [slot('back', 'small', 1, 85, 'clay_pot'), slot('back', 'small', 1, 200, 'clay_pot', true), slot('back', 'small', 1, 315, 'roof_hopper'), slot('front', 'big', 3, 200, 'bark_canoe')],
+    decor: [['front', 66], ['front', 336], ['back', 145], ['back', 258]],
+    desc: 'A bark canoe set on a fallen mossy log, and a branch behind with three little vessels. The middle one is a pedestal for something special.' },
+  { id: 'stump_spread', name: 'Stump Spread', scoop: 15, subs: 250, price: { coins: 700, trinkets: 20 }, viewers: 1.25,
+    slots: [slot('back', 'small', 1, 80, 'coconut_cup'), slot('back', 'small', 1, 200, 'clay_pot', true), slot('back', 'small', 1, 320, 'roof_hopper'),
+      slot('front', 'big', 3, 112, 'bark_canoe'), slot('front', 'big', 3, 290, 'fox_trough')],
+    decor: [['front', 200], ['front', 380], ['back', 140], ['back', 262], ['back', 20]],
+    desc: 'Two wide stumps side by side, a bark canoe and a sleeping cedar fox on them, and a long branch behind for the small vessels.' },
+  { id: 'garden_buffet', name: 'Woodland Buffet', scoop: 18, subs: 1200, price: { coins: 2200, feathers: 3 }, viewers: 1.45,
+    slots: [slot('back', 'small', 1, 55, 'coconut_cup'), slot('back', 'small', 1, 152, 'roof_hopper', true), slot('back', 'small', 1, 248, 'seashell_dish', true), slot('back', 'small', 1, 345, 'coconut_cup'),
+      slot('front', 'big', 4, 105, 'walnut_row'), slot('front', 'big', 4, 295, 'hedgehog_log')],
+    decor: [['front', 200], ['front', 18], ['front', 384], ['back', 104], ['back', 200], ['back', 296]],
+    desc: 'A thick plank on two stumps with a walnut-shell row and a pinecone hedgehog on it, and a shelf of little vessels behind.' },
+  { id: 'grand_banquet', name: 'Forest Banquet', scoop: 20, subs: 5000, price: { coins: 6000, feathers: 6 }, viewers: 1.7,
+    slots: [slot('back', 'small', 1, 50, 'owl_basket'), slot('back', 'big', 4, 200, 'bark_canoe', true), slot('back', 'small', 1, 350, 'roof_hopper'),
+      slot('front', 'small', 1, 28, 'frog_bowl'), slot('front', 'big', 4, 128, 'turtle_basin'), slot('front', 'big', 4, 272, 'fox_trough'), slot('front', 'small', 1, 372, 'gourd_lantern')],
+    decor: [['front', 200], ['back', 112], ['back', 290], ['back', 392], ['back', 8]],
+    desc: 'The full forest buffet on a giant mossy log: a stone turtle, the sleeping fox, a frog and a gourd house, a lashed-branch shelf above, and a crowd tuning in from everywhere.' },
+];
+// derived geometry: n (spots), spotSlot / spotNook (spot -> slot and its nook), slotSpots (slot -> spots), centre (centrepiece spots)
+for (const st of STREAM_STAGES) {
+  st.spotSlot = []; st.spotNook = []; st.slotSpots = st.slots.map(() => []);
+  for (const layer of ['back', 'front']) st.slots.forEach((sl, k) => {
+    if (sl.layer !== layer) return;
+    for (let j = 0; j < sl.nooks; j++) { st.slotSpots[k].push(st.spotSlot.length); st.spotSlot.push(k); st.spotNook.push(j); }
+  });
+  st.n = st.spotSlot.length;
+  st.centre = st.slots.flatMap((sl, k) => (sl.feature ? st.slotSpots[k] : []));
+  st.decor = st.decor.map(([layer, x]) => ({ layer, x }));
+}
 export const STAGE_BY_ID = Object.assign(Object.create(null), Object.fromEntries(STREAM_STAGES.map(s => [s.id, s])));

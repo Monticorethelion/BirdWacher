@@ -1109,6 +1109,12 @@ export function treatSVG(treatId, { fill = 1, size = 64 } = {}) {
 <path d="M-26 0 Q0 6 26 0" fill="none" stroke="${C.kraftD}" stroke-width="${f(3 / s)}"/>
 ${Array.from({ length: 26 }, () => { const a = r() * 2 - 1, b = r(); return `<circle cx="${f(a * 22 * (0.5 + b * 0.5))}" cy="${f(-4 - b * 40)}" r="1.5" fill="${['#6b4a2e', '#2d2826', '#f4e7c8', '#a23f2c'][Math.floor(r() * 4)]}"/>`; }).join('')}
 <path d="M-18 -10 Q0 -14 18 -10" stroke="${C.red}" stroke-width="${f(2.2 / s)}" fill="none"/></g>`;
+  } else if (treatId === 'peanut_wreath') {
+    const n = Math.max(2, Math.round(9 * fl));
+    body = `<circle cx="50" cy="40" r="23" fill="none" stroke="${C.kraftD}" stroke-width="5"/><circle cx="50" cy="40" r="23" fill="none" stroke="${C.kraft}" stroke-width="2" stroke-dasharray="6 4"/>`
+      + Array.from({ length: n }, (_, i) => { const a = i / 9 * Math.PI * 2 - Math.PI / 2, x = 50 + 23 * Math.cos(a), y = 40 + 23 * Math.sin(a), rot = a * 180 / Math.PI + 90;
+        return `<g transform="translate(${f(x)} ${f(y)}) rotate(${f(rot)})"><path d="M-3.6 -7 Q-6 -3.5 -3.4 0 Q-6 3.5 -3.6 7 Q0 10 3.6 7 Q6 3.5 3.4 0 Q6 -3.5 3.6 -7 Q0 -10 -3.6 -7 Z" fill="#d9b277" stroke="${C.ink}" stroke-width="1"/><path d="M-2 -4 h4 M-2 3 h4" stroke="#a8844c" stroke-width=".8"/></g>`; }).join('')
+      + `<path d="M50 6 L50 17" stroke="${C.kraftD}" stroke-width="1.6"/><path d="M44 15 Q50 21 56 15" fill="${C.moss}" stroke="${C.ink}" stroke-width="1"/>`;
   } else if (treatId === 'fruit_wreath') {
     const n = Math.max(2, Math.round(10 * fl));
     body = `<circle cx="50" cy="40" r="24" fill="none" stroke="${C.mossD}" stroke-width="7"/><circle cx="50" cy="40" r="24" fill="none" stroke="${C.leaf}" stroke-width="3" stroke-dasharray="4 5"/>`
@@ -1126,4 +1132,551 @@ ${[0, 1, 2, 3].map(i => `<path d="M${22 + i * 16} 38 q4 2 0 6" stroke="#2d2826" 
       + `<path d="M30 34 q-6 -10 2 -14" stroke="${C.moss}" stroke-width="2" fill="none"/><ellipse cx="33" cy="20" rx="5" ry="3" fill="${C.leaf}" stroke="${C.ink}" stroke-width=".8"/>`;
   }
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 80" width="${size}" height="${Math.round(size * 0.8)}" role="img" aria-label="${treatId.replace('_', ' ')}">${sh}${body}</svg>`;
+}
+
+// ───────────────────────── feeder cam: vessels, foods, supports, decor, critters ─────────────────────────
+// The live cam is an eye-level shot built from three depth layers (see studio.js): a blurred location backdrop
+// (scenery.js camBackdropSVG), the BACK layer (a shelf or branch, vessels at CAM.back.s scale) and the FRONT layer
+// (vessels on a step, log, stumps or plank). Both editable layers come from camLayerSVG() in one 400x300 viewBox.
+//
+//   CAM                                        -> {W, H, top}: the 400x300 scene; the cam frame crops its top `top` units
+//   camSlotPos(stage, k) / camSlotBox(stage, k) -> where slot k is drawn {x, y, s, layer} / its tap box {x, y, w, h}
+//   camDecorPos(stage, k)                      -> where decor spot k is drawn {x, y, s, layer}
+//   camBirdW(size, s)                          -> how wide a bird ('s' | 'm' | 'l') is drawn on a layer of scale s
+//   Every setup has its own close, eye-level framing (VIEW below): one vessel fills the frame on the Porch Step, and
+//   each tier stands on its own dominant support (porch step, fallen mossy log, two stumps, a plank, a giant log).
+//   camFoodSVG(cell, { fill, size })           -> a standalone icon of a nook of that food (setup chips)
+//   camFoodG(cell, fill, w, seed)              -> <g> of a food pile, base centred on (0,0), w wide (scene use)
+//   vesselSVG(vesselId, { size, nooks, foods, roof }) -> a standalone vessel card icon (foods: [{cell, fill}] per nook)
+//   vesselNooks(vesselId, nooks)               -> [{x, y, w}] nook points in the vessel's own coords (base centre at 0,0)
+//   camLayerSVG({ stage, layer, vessels, foods, roofs, decor, sign, tod, select }) -> the layer's <svg> (piles in <g data-pile="spot">)
+//   camSpotPoint(stage, vessels, spot)         -> {x, y, s, layer}: where a bird stands on that nook, in scene coords
+//   camFoodInner(cell, fill, w, seed)          -> the inside of a <g data-pile> (for redrawing a pile as it is eaten)
+//   decorSVG(decorId, { size, sign })          -> a standalone decor icon
+//   critterSVG(kind, { size, pose, flip })     -> a squirrel or chipmunk sticker ('sit' | 'nibble' | 'leap'), 120x120 box, feet at (60,104)
+//   roofBirdSVG(birdSvgString | null)          -> nothing; pass a bird's birdSVG(..., {pose:'fly'}) as `roofs[k]` and it is carved onto the hopper
+export const CAM = { W: 400, H: 300, top: 50, front: { y: 272, s: 1 }, back: { y: 166, s: 0.62 } };   // front/back: legacy defaults; see camSlotPos
+const INKC = '#3b2f2a';
+const ink = (w = 1.4) => `stroke="${INKC}" stroke-width="${w}" stroke-linejoin="round" stroke-linecap="round"`;
+let CUID = 0;
+
+// ---- food in a nook ----
+const FOOD_TINT = { mixed_seed: '#d9b26b', sunflower: '#45403c', nyjer: '#2a2722', suet_cake: '#f1e3bf', nectar: '#e8574a', orange_halves: C.orange, mealworms: '#d6ab5e' };
+/** A food pile, base centred at (0,0), `w` wide, shrinking with fill 0..1. Each food has its own shape and colour. */
+export function camFoodG(cell, fill = 1, w = 34, seed = 'x') {
+  return `<g>${camFoodInner(cell, fill, w, seed)}</g>`;
+}
+export function camFoodInner(cell, fill = 1, w = 34, seed = 'x') {
+  if (!cell) return '';
+  const fl = Math.max(0, Math.min(1, fill));
+  const r = rngFrom('nook' + seed + (cell.treatId || cell.seedId));
+  const hw = w / 2;
+  if (cell.treatId) {
+    if (fl <= 0.01) return `<ellipse cx="0" cy="-1" rx="${f(hw * 0.6)}" ry="2" fill="#6b4a2e" opacity=".5"/>`;
+    // the shop's treat art, scaled into the nook (it is drawn standing on y=70 of a 100x80 box)
+    const tw = w * 1.6, th = tw * 0.8;
+    return `<svg x="${f(-tw / 2)}" y="${f(-th * 0.86)}" width="${f(tw)}" height="${f(th)}" viewBox="0 0 100 80" overflow="visible">${treatSVG(cell.treatId, { fill: fl, size: 100 }).replace(/^<svg[^>]*>/, '').replace(/<\/svg>$/, '')}</svg>`;
+  }
+  const id = cell.seedId;
+  if (fl <= 0.01) {
+    let o = '';
+    for (let i = 0; i < 5; i++) o += `<circle cx="${f((r() * 2 - 1) * hw * 0.7)}" cy="${f(-1 - r() * 2)}" r="${f(w / 30)}" fill="${FOOD_TINT[id] || '#6b4a2e'}" opacity=".8"/>`;
+    return o;
+  }
+  // A heap is the eye candy of a feeder cam: it stands proud of the rim and spills over it, and every food has its own
+  // silhouette, colour and grain so the piles are told apart at a glance (1 heap: a low pile, 3 heaps: a tall mound).
+  const s = w / 34;
+  const h = w * (0.24 + 0.62 * fl), ww = hw * (0.86 + 0.5 * fl);
+  const mound = (col, hh = h, wq = ww, peak = 0.7) => `<path d="M${f(-wq)} 0 Q${f(-wq * peak)} ${f(-hh)} 0 ${f(-hh)} Q${f(wq * peak)} ${f(-hh)} ${f(wq)} 0 Z" fill="${col}" ${ink(1.1)}/>`;
+  // points spread over the visible face of a mound, biggest near the top so the grain reads
+  const inMound = (n, fn, hh = h, wq = ww) => { let o = ''; for (let i = 0; i < n; i++) { const u = r() * 2 - 1, v = r(); o += fn(u * wq * 0.86 * (1 - v * 0.5), -v * hh * (1 - Math.abs(u) * 0.5) * 0.92 - 1.2 * s, v); } return o; };
+  const spillAt = (n, fn) => { let o = ''; if (fl < 0.55) return o; for (let i = 0; i < n; i++) { const side = i % 2 ? 1 : -1; o += fn(side * ww * (0.92 + r() * 0.42), -r() * 2.2 * s); } return o; };
+  const seedTear = (x, y, len, col, stripe, rot) => `<g transform="translate(${f(x)} ${f(y)}) rotate(${f(rot)})"><path d="M${f(-len / 2)} 0 Q${f(-len * 0.05)} ${f(-len * 0.46)} ${f(len / 2)} 0 Q${f(-len * 0.05)} ${f(len * 0.46)} ${f(-len / 2)} 0 Z" fill="${col}"/>`
+    + (stripe ? `<path d="M${f(-len * 0.3)} ${f(-len * 0.12)} Q${f(len * 0.05)} ${f(-len * 0.12)} ${f(len * 0.36)} ${f(-len * 0.02)} M${f(-len * 0.3)} ${f(len * 0.12)} Q${f(len * 0.05)} ${f(len * 0.12)} ${f(len * 0.36)} ${f(len * 0.02)}" stroke="${stripe}" stroke-width="${f(0.42 * s)}" fill="none" opacity=".8"/>` : '') + '</g>';
+  if (id === 'mixed_seed') {
+    // a golden mound of millet with red milo, black sunflower and yellow cracked corn in it
+    const millet = (x, y) => `<circle cx="${f(x)}" cy="${f(y)}" r="${f(1.25 * s)}" fill="#f3e2b0" stroke="#b8924f" stroke-width="${f(0.35 * s)}"/>`;
+    let o = mound('#e1bd72');
+    o += inMound(Math.round(16 + 22 * fl), millet);
+    o += inMound(Math.round(4 + 6 * fl), (x, y) => `<circle cx="${f(x)}" cy="${f(y)}" r="${f(1.5 * s)}" fill="#a2402a" stroke="#6e2a1b" stroke-width="${f(0.35 * s)}"/>`);
+    o += inMound(Math.round(3 + 5 * fl), (x, y) => `<path d="M${f(x - 1.6 * s)} ${f(y + 1 * s)} l${f(1.4 * s)} ${f(-2.4 * s)} l${f(1.9 * s)} ${f(1.2 * s)} Z" fill="#f2b52c"/>`);
+    o += inMound(Math.round(3 + 4 * fl), (x, y) => seedTear(x, y, 5 * s, '#25201d', '#e9e2d2', r() * 180));
+    return o + spillAt(8, (x, y) => (r() < 0.5 ? millet(x, y) : `<circle cx="${f(x)}" cy="${f(y)}" r="${f(1.4 * s)}" fill="#a2402a"/>`));
+  }
+  if (id === 'sunflower') {
+    // a rounded heap of big striped black-and-white seeds, shell bits at the foot
+    let o = mound('#4a4441');
+    o += inMound(Math.round(14 + 20 * fl), (x, y) => seedTear(x, y, (6.2 + r() * 1.6) * s, r() < 0.82 ? '#1d1917' : '#5d5650', '#bdb5a6', r() * 180));
+    return o + spillAt(8, (x, y) => (r() < 0.6 ? seedTear(x, y, 5.4 * s, '#1d1917', '#f1ece0', r() * 180) : `<path d="M${f(x)} ${f(y)} l${f(2.4 * s)} ${f(-1 * s)} l${f(0.4 * s)} ${f(1.4 * s)} Z" fill="#cfc7b6"/>`));
+  }
+  if (id === 'nyjer') {
+    // fine black seed poured into a steep little cone, like sand, with olive glints and a glossy sheen
+    const hh = h * 1.08, wq = ww * 0.92;
+    let o = `<path d="M${f(-wq)} 0 Q${f(-wq * 0.35)} ${f(-hh * 0.55)} 0 ${f(-hh)} Q${f(wq * 0.35)} ${f(-hh * 0.55)} ${f(wq)} 0 Z" fill="#221e1a" ${ink(1.1)}/>`;
+    o += `<path d="M${f(-wq * 0.14)} ${f(-hh * 0.86)} Q${f(-wq * 0.34)} ${f(-hh * 0.42)} ${f(-wq * 0.62)} ${f(-hh * 0.12)}" stroke="#9a9567" stroke-width="${f(1.4 * s)}" fill="none" opacity=".75" stroke-linecap="round"/>`;
+    for (let i = 0; i < Math.round(30 + 40 * fl); i++) { const v = r(), u = (r() * 2 - 1) * (1 - v) * 0.9; o += `<rect x="${f(u * wq)}" y="${f(-v * hh * 0.95 - 0.6 * s)}" width="${f(1.3 * s)}" height="${f(0.55 * s)}" rx="${f(0.25 * s)}" fill="${r() < 0.35 ? '#b4ab72' : '#0f0d0b'}"/>`; }
+    return o + spillAt(12, (x, y) => `<rect x="${f(x)}" y="${f(y)}" width="${f(1.3 * s)}" height="${f(0.55 * s)}" fill="#14110f"/>`);
+  }
+  if (id === 'suet_cake') {
+    const bh = w * (0.22 + 0.42 * fl), bw = hw * 1.5;
+    let o = `<path d="M${f(-bw / 2)} 0 L${f(-bw / 2)} ${f(-bh)} Q0 ${f(-bh - 3 * s)} ${f(bw / 2)} ${f(-bh)} L${f(bw / 2)} 0 Z" fill="#f1e3bf" ${ink(1.1)}/><path d="M${f(-bw / 2 + 1)} ${f(-bh + 1.4 * s)} Q0 ${f(-bh - 1.6 * s)} ${f(bw / 2 - 1)} ${f(-bh + 1.4 * s)}" stroke="#fff8e4" stroke-width="${f(1.8 * s)}" fill="none"/>`;
+    for (let i = 0; i < Math.round(7 + 10 * fl); i++) { const c = ['#b9873f', '#8a5a2b', '#a23f2c', '#e0a526'][Math.floor(r() * 4)]; o += `<ellipse cx="${f((r() - 0.5) * bw * 0.84)}" cy="${f(-bh * (0.12 + r() * 0.76))}" rx="${f(s * (1.1 + r() * 0.8))}" ry="${f(s * (0.8 + r() * 0.5))}" fill="${c}"/>`; }
+    return o + `<path d="M${f(-bw / 2)} ${f(-bh * 0.5)} l${f(2 * s)} ${f(1.5 * s)} M${f(bw / 2)} ${f(-bh * 0.35)} l${f(-2 * s)} ${f(2 * s)}" stroke="#d9c79c" stroke-width="${f(0.8 * s)}"/>`;
+  }
+  if (id === 'nectar') {
+    // sugar water in a little clay saucer, with a paper flower stuck beside it
+    const lr = hw * 0.95;
+    return `<path d="M${f(-lr)} ${f(-5 * s)} Q${f(-lr * 0.8)} 0 0 0 Q${f(lr * 0.8)} 0 ${f(lr)} ${f(-5 * s)} Z" fill="${C.terra}" ${ink(1.1)}/>`
+      + `<ellipse cx="0" cy="${f(-5 * s)}" rx="${f(lr)}" ry="${f(3.6 * s)}" fill="${C.terraL}" ${ink(1)}/>`
+      + `<ellipse cx="0" cy="${f(-5.3 * s)}" rx="${f(lr * (0.45 + 0.45 * fl))}" ry="${f(2.6 * s * (0.5 + 0.5 * fl))}" fill="#ef4f45"/>`
+      + `<ellipse cx="${f(-lr * 0.25)}" cy="${f(-6 * s)}" rx="${f(lr * 0.25 * fl + 1)}" ry="${f(0.7 * s)}" fill="#fff" opacity=".8"/>`
+      + `<g transform="translate(${f(lr * 0.8)} ${f(-12 * s)}) scale(${f(s * 1.1)})"><path d="M0 8 Q1 3 0 0" stroke="${C.moss}" stroke-width="1.6" fill="none"/>${[0, 72, 144, 216, 288].map(a => `<ellipse cx="0" cy="-3.4" rx="2.3" ry="3.6" fill="#e8574a" stroke="${INKC}" stroke-width=".6" transform="rotate(${a})"/>`).join('')}<circle r="1.7" fill="${C.sun}"/></g>`;
+  }
+  if (id === 'orange_halves') {
+    // big juicy halves tipped toward the lens: rind, pith ring, segments
+    const n = fl > 0.6 ? 2 : 1, rr = hw * (n === 2 ? 0.72 : 0.86);
+    let o = '';
+    for (let i = 0; i < n; i++) {
+      const x = n === 2 ? (i ? rr * 0.78 : -rr * 0.78) : 0, y = n === 2 && i ? -1.5 * s : 0, tilt = n === 2 ? (i ? 8 : -8) : 0;
+      let seg = '';
+      for (let a = 0; a < 8; a++) { const t = a * Math.PI / 4; seg += `<line x1="0" y1="0" x2="${f(Math.cos(t) * rr * 0.78)}" y2="${f(Math.sin(t) * rr * 0.62)}" stroke="#fbe3b0" stroke-width="${f(0.9 * s)}"/>`; }
+      o += `<g transform="translate(${f(x)} ${f(y)}) rotate(${tilt})"><path d="M${f(-rr)} ${f(-rr * 0.75)} Q${f(-rr)} ${f(rr * 0.05)} 0 ${f(rr * 0.05)} Q${f(rr)} ${f(rr * 0.05)} ${f(rr)} ${f(-rr * 0.75)} Z" fill="#e8781f" ${ink(1.1)}/>`
+        + `<g transform="translate(0 ${f(-rr * 0.75)})"><ellipse rx="${f(rr)}" ry="${f(rr * 0.78)}" fill="#fff3d6" ${ink(1)}/><ellipse rx="${f(rr * 0.86)}" ry="${f(rr * 0.66)}" fill="${C.orange}"/>${seg}<ellipse rx="${f(rr * 0.12)}" ry="${f(rr * 0.1)}" fill="#fff3d6"/>`
+        + `<ellipse cx="${f(-rr * 0.35)}" cy="${f(-rr * 0.3)}" rx="${f(rr * 0.22)}" ry="${f(rr * 0.1)}" fill="#fff" opacity=".45"/></g></g>`;
+    }
+    return o;
+  }
+  if (id === 'mealworms') {
+    // a wriggly golden tangle on a bed of bran, a couple escaping over the rim
+    let o = mound('#c99a5c', h * 0.62, ww);
+    const worm = (x, y, a, len) => {
+      const d = `M${f(-len / 2)} 0 q${f(len / 4)} ${f(-len * 0.28)} ${f(len / 2)} 0 t${f(len / 2)} 0`;
+      let seg = '';
+      for (let k = 1; k < 5; k++) seg += `<circle cx="${f(-len / 2 + len * k / 5)}" cy="${f(k % 2 ? -len * 0.14 : len * 0.12)}" r="${f(0.45 * s)}" fill="#8a5a24"/>`;
+      return `<g transform="translate(${f(x)} ${f(y)}) rotate(${f(a)})"><path d="${d}" stroke="#7a4f22" stroke-width="${f(3.6 * s)}" fill="none" stroke-linecap="round"/><path d="${d}" stroke="#e9bf6c" stroke-width="${f(2.3 * s)}" fill="none" stroke-linecap="round"/>${seg}</g>`;
+    };
+    o += inMound(Math.round(6 + 10 * fl), (x, y) => worm(x, y, r() * 90 - 45, (8 + r() * 3) * s), h * 0.8);
+    return o + spillAt(3, (x, y) => worm(x, y - 1.5 * s, r() * 40 - 20, 8 * s));
+  }
+  return mound('#d9b26b');
+}
+/** A standalone icon of a nook of food (for the food chips). */
+export function camFoodSVG(cell, { fill = 1, size = 40 } = {}) {
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="-24 -30 48 36" width="${size}" height="${Math.round(size * 0.75)}" aria-hidden="true" style="overflow:visible"><ellipse cx="0" cy="1" rx="19" ry="3.5" fill="#3b2f2a" opacity=".15"/>${camFoodInner(cell, fill, 34, 'chip')}</svg>`;
+}
+
+// ---- vessels (local coords: base centre at 0,0, up is negative y) ----
+const BIG_STEP = n => (n >= 4 ? 30 : 38);
+const bigW = n => (n >= 4 ? 154 : 136);
+function nookXs(n) { const st = BIG_STEP(n); return Array.from({ length: n }, (_, j) => (j - (n - 1) / 2) * st); }
+// each draw returns { back, front, nooks: [{x, y, w}] }: back is drawn behind the food, front over the food's foot
+const VESSEL_DRAW = {
+  bark_canoe(n) {
+    const W = bigW(n), a = W / 2;
+    const xs = nookXs(n);
+    let marks = '';
+    const r = rngFrom('canoe' + n);
+    for (let i = 0; i < 9; i++) { const x = -a + 20 + r() * (W - 40), y = -7 - r() * 7; marks += `<path d="M${f(x)} ${f(y)} h${f(4 + r() * 6)}" stroke="#2d2826" stroke-width="1.6" stroke-linecap="round"/>`; }
+    return {
+      back: `<path d="M${f(-a - 8)} -32 Q${f(-a + 2)} -6 ${f(-a + 24)} -2 L${f(a - 24)} -2 Q${f(a - 2)} -6 ${f(a + 8)} -32 Q${f(a - 6)} -22 ${f(a - 20)} -22 L${f(-a + 20)} -22 Q${f(-a + 6)} -22 ${f(-a - 8)} -32 Z" fill="#f4efe2" ${ink()}/>`
+        + `<ellipse cx="0" cy="-22" rx="${f(a - 18)}" ry="6" fill="#7a5434" ${ink(1.1)}/>`
+        + `<path d="M${f(-a - 8)} -32 q6 -6 10 2" fill="none" ${ink(1.2)}/><path d="M${f(a + 8)} -32 q-6 -6 -10 2" fill="none" ${ink(1.2)}/>`,
+      front: `<path d="M${f(-a + 16)} -22 Q0 -14 ${f(a - 16)} -22 L${f(a - 20)} -15 Q0 -4 ${f(-a + 20)} -15 Z" fill="#f4efe2" ${ink(1.1)}/>${marks}`
+        + `<path d="M${f(-a + 30)} -4 Q0 2 ${f(a - 30)} -4" stroke="#c9bfa8" stroke-width="2" fill="none"/>`,
+      nooks: xs.map(x => ({ x, y: -19, w: 30 })),
+    };
+  },
+  river_dish(n) {
+    const W = bigW(n) + 6, a = W / 2, xs = nookXs(n);
+    return {
+      back: `<path d="M${f(-a)} -6 Q${f(-a - 4)} -24 ${f(-a + 22)} -26 L${f(a - 22)} -26 Q${f(a + 4)} -24 ${f(a)} -6 Q${f(a - 10)} 2 0 1 Q${f(-a + 10)} 2 ${f(-a)} -6 Z" fill="#b6b1a3" ${ink()}/>`
+        + `<ellipse cx="0" cy="-17" rx="${f(a - 12)}" ry="6.5" fill="#8e887b"/>`
+        + `<path d="M${f(-a + 14)} -22 q8 -3 16 -1" stroke="#d4d0c4" stroke-width="2" fill="none"/>`,
+      front: `<path d="M${f(-a + 8)} -16 Q0 -7 ${f(a - 8)} -16 L${f(a - 4)} -9 Q0 1 ${f(-a + 4)} -9 Z" fill="#b6b1a3" ${ink(1.1)}/>`
+        + `<ellipse cx="${f(-a + 20)}" cy="-6" rx="7" ry="2.6" fill="${C.moss}" opacity=".85"/><ellipse cx="${f(a - 34)}" cy="-5" rx="5" ry="2" fill="${C.leaf}" opacity=".8"/>`,
+      nooks: xs.map(x => ({ x, y: -15, w: 30 })),
+    };
+  },
+  fox_trough(n) {
+    const W = bigW(n), a = W / 2, xs = nookXs(n).map(x => x + 6);
+    const fox = '#d9773f', foxD = '#b85a2a';
+    return {
+      back: `<path d="M${f(-a + 4)} -8 Q${f(-a + 2)} -40 ${f(-a + 30)} -40 L${f(a - 20)} -40 Q${f(a + 2)} -38 ${f(a)} -14 Q${f(a - 4)} 0 ${f(a - 26)} 0 L${f(-a + 18)} 0 Q${f(-a + 4)} 0 ${f(-a + 4)} -8 Z" fill="${fox}" ${ink()}/>`
+        + `<ellipse cx="6" cy="-36" rx="${f(a - 22)}" ry="6" fill="#6b3f22" ${ink(1)}/>`
+        // head resting on the left end
+        + `<g transform="translate(${f(-a + 6)} -26)"><path d="M-6 -12 L-2 -26 L6 -13 Z" fill="${fox}" ${ink(1.1)}/><path d="M8 -12 L14 -25 L18 -10 Z" fill="${fox}" ${ink(1.1)}/><path d="M-2 -15 L-1 -21 L3 -15 Z" fill="#3b2f2a"/>`
+        + `<path d="M-16 4 Q-18 -14 4 -14 Q20 -13 20 2 Q20 14 2 14 Q-12 14 -16 4 Z" fill="${fox}" ${ink(1.2)}/><path d="M-17 4 Q-10 12 2 12 Q-2 6 -6 2 Z" fill="${C.W}"/>`
+        + `<circle cx="-17" cy="3" r="2.4" fill="#2d2826"/><path d="M-6 -3 q3 2 6 0" stroke="#2d2826" stroke-width="1.4" fill="none"/><path d="M8 -4 q3 2 6 0" stroke="#2d2826" stroke-width="1.4" fill="none"/></g>`,
+      front: `<path d="M${f(-a + 22)} -36 Q6 -28 ${f(a - 14)} -36 L${f(a - 14)} -30 Q6 -22 ${f(-a + 22)} -30 Z" fill="${fox}" ${ink(1)}/>`
+        // the tail curled round the front with a white tip
+        + `<path d="M${f(a - 6)} -8 Q${f(a + 14)} -4 ${f(a - 4)} 4 Q${f(a - 40)} 10 ${f(a - 60)} 2 Q${f(a - 40)} 0 ${f(a - 14)} -4 Z" fill="${foxD}" ${ink(1.1)}/><path d="M${f(a - 60)} 2 Q${f(a - 52)} -2 ${f(a - 44)} 0 Q${f(a - 50)} 6 ${f(a - 60)} 2 Z" fill="${C.W}" ${ink(0.9)}/>`
+        + `<path d="M${f(-a + 30)} -14 q10 -3 20 0" stroke="${foxD}" stroke-width="1.6" fill="none"/>`,
+      nooks: xs.map(x => ({ x, y: -33, w: 30 })),
+    };
+  },
+  walnut_row(n) {
+    const W = bigW(n), a = W / 2, xs = nookXs(n);
+    const sw = n >= 4 ? 13.5 : 16;
+    let back = `<path d="M${f(-a - 6)} -6 Q0 -2 ${f(a + 6)} -7" stroke="#6b4a2e" stroke-width="5" fill="none" stroke-linecap="round"/><path d="M${f(a - 4)} -7 l10 -8 m-6 4 l8 2" stroke="#6b4a2e" stroke-width="2.4" fill="none" stroke-linecap="round"/><ellipse cx="${f(a + 12)}" cy="-16" rx="5" ry="2.6" fill="${C.leaf}" ${ink(0.8)}/>`;
+    let front = '';
+    for (const x of xs) {
+      back += `<path d="M${f(x - sw)} -16 Q${f(x - sw)} 0 ${f(x)} 0 Q${f(x + sw)} 0 ${f(x + sw)} -16 Z" fill="#a0703f" ${ink(1.2)}/><ellipse cx="${f(x)}" cy="-16" rx="${f(sw)}" ry="4.2" fill="#5a3a22" ${ink(1)}/>`;
+      front += `<path d="M${f(x - sw)} -16 Q${f(x)} -10 ${f(x + sw)} -16 L${f(x + sw - 1)} -12 Q${f(x)} -5 ${f(x - sw + 1)} -12 Z" fill="#a0703f" ${ink(1)}/>`
+        + `<path d="M${f(x - sw * 0.6)} -7 q3 3 6 0 m3 -1 q3 3 6 0" stroke="#7a522b" stroke-width="1.1" fill="none"/>`;
+    }
+    return { back, front, nooks: xs.map(x => ({ x, y: -14, w: sw * 1.7 })) };
+  },
+  hedgehog_log(n) {
+    const W = bigW(n), a = W / 2, xs = nookXs(n).map(x => x + 6);
+    const top = x => -46 + Math.pow(Math.abs(x - 6) / a, 2) * 20;
+    const r = rngFrom('hog' + n);
+    let scales = '';
+    for (let row = 0; row < 4; row++) for (let i = 0; i < 9; i++) {
+      const x = -a + 22 + i * (W - 34) / 8 + (row % 2) * 6, yb = top(x) + 8 + row * 9;
+      if (yb > -6) continue;
+      scales += `<path d="M${f(x - 6)} ${f(yb)} Q${f(x)} ${f(yb - 9 - r() * 2)} ${f(x + 6)} ${f(yb)}" fill="${row % 2 ? '#a5784c' : '#8e6340'}" ${ink(0.9)}/>`;
+    }
+    return {
+      back: `<path d="M${f(-a + 12)} 0 Q${f(-a + 4)} -44 ${f(6)} -48 Q${f(a + 4)} -44 ${f(a)} 0 Z" fill="#7a5638" ${ink()}/>${scales}`
+        + `<g transform="translate(${f(-a + 10)} -14)"><path d="M6 -14 Q-12 -10 -22 2 Q-10 10 8 8 Z" fill="#c9a072" ${ink(1.1)}/><circle cx="-22" cy="1" r="3" fill="#2d2826"/><circle cx="-4" cy="-4" r="2.1" fill="#2d2826"/><circle cx="-3.4" cy="-4.6" r=".7" fill="#fff"/></g>`
+        + `<ellipse cx="${f(-a + 30)}" cy="0" rx="7" ry="3" fill="#6b4a2e" ${ink(0.9)}/><ellipse cx="${f(a - 16)}" cy="0" rx="7" ry="3" fill="#6b4a2e" ${ink(0.9)}/>`,
+      front: xs.map(x => `<path d="M${f(x - 15)} ${f(top(x) + 6)} Q${f(x - 9)} ${f(top(x) - 1)} ${f(x - 3)} ${f(top(x) + 6)} Q${f(x + 3)} ${f(top(x) - 1)} ${f(x + 9)} ${f(top(x) + 6)} Q${f(x + 13)} ${f(top(x) + 1)} ${f(x + 16)} ${f(top(x) + 6)}" fill="#a5784c" ${ink(0.9)}/>`).join(''),
+      nooks: xs.map(x => ({ x, y: top(x) + 4, w: 28 })),
+    };
+  },
+  turtle_basin(n) {
+    const W = bigW(n), a = W / 2, xs = nookXs(n).map(x => x - 4);
+    let hex = '';
+    for (let i = 0; i < 7; i++) { const x = -a + 26 + i * (W - 56) / 6; hex += `<path d="M${f(x - 7)} -10 l4 -6 h7 l4 6 l-4 6 h-7 Z" fill="#848b74" ${ink(0.8)}/>`; }
+    return {
+      back: `<g transform="translate(${f(a - 4)} -14)"><path d="M-6 -6 Q8 -18 18 -8 Q22 2 8 6 Q-2 6 -6 -6 Z" fill="#a3a98f" ${ink(1.1)}/><path d="M6 -8 q3 2 6 0" stroke="#2d2826" stroke-width="1.3" fill="none"/><path d="M10 0 q3 2 5 -1" stroke="#2d2826" stroke-width="1" fill="none"/></g>`
+        + `<ellipse cx="${f(-a + 22)}" cy="-1" rx="10" ry="4" fill="#a3a98f" ${ink(1)}/><ellipse cx="${f(a - 30)}" cy="-1" rx="10" ry="4" fill="#a3a98f" ${ink(1)}/>`
+        + `<path d="M${f(-a + 8)} -6 Q${f(-a + 6)} -32 0 -34 Q${f(a - 6)} -32 ${f(a - 8)} -6 Q0 2 ${f(-a + 8)} -6 Z" fill="#9aa18a" ${ink()}/>`
+        + `<ellipse cx="0" cy="-27" rx="${f(a - 20)}" ry="6" fill="#6c725f" ${ink(1)}/>`,
+      front: `<path d="M${f(-a + 14)} -27 Q0 -19 ${f(a - 14)} -27 L${f(a - 10)} -18 Q0 -8 ${f(-a + 10)} -18 Z" fill="#9aa18a" ${ink(1)}/>${hex}`
+        + `<ellipse cx="${f(-a + 34)}" cy="-30" rx="6" ry="2.2" fill="${C.moss}" opacity=".9"/>`,
+      nooks: xs.map(x => ({ x, y: -24, w: 30 })),
+    };
+  },
+  // small, one nook
+  clay_pot() {
+    return {
+      back: `<path d="M-26 -8 L-22 -34 L14 -40 L18 -2 Z" fill="${C.terra}" ${ink()}/><path d="M-22 -33 L14 -39" stroke="${C.terraL}" stroke-width="2.4"/>`
+        + `<ellipse cx="17" cy="-21" rx="7" ry="20" fill="#9a5434" ${ink(1.2)}/><ellipse cx="18" cy="-21" rx="4.6" ry="16" fill="#6b3a22"/>`,
+      front: `<path d="M17 -41 Q26 -21 17 -1" stroke="${C.terraL}" stroke-width="4" fill="none"/><path d="M17 -41 Q26 -21 17 -1" fill="none" ${ink(1)}/>`
+        + `<path d="M-14 -16 q6 -3 12 -1" stroke="#a65d3b" stroke-width="1.4" fill="none"/>`,
+      nooks: [{ x: 10, y: -2, w: 34 }],
+    };
+  },
+  roof_hopper() {
+    // a hollowed birch stump: a seed hatch at its foot spills onto a bark lip, and a carved, painted bird sits on its lid
+    let dash = '';
+    for (const [x, y, w] of [[-12, -38, 6], [4, -33, 7], [-8, -27, 5], [6, -42, 5], [-13, -21, 4], [9, -24, 4]]) dash += `<path d="M${x} ${y} h${w}" stroke="#2d2826" stroke-width="1.8" stroke-linecap="round"/>`;
+    return {
+      back: `<path d="M-16 -1 L-15 -46 Q0 -50 15 -46 L16 -1 Z" fill="#f1ece0" ${ink(1.2)}/>${dash}<path d="M10 -44 L11 -4" stroke="#d6cfbd" stroke-width="3"/>`
+        + `<path d="M-10 -2 L-10 -14 Q0 -24 10 -14 L10 -2 Z" fill="#4a3018" ${ink(1)}/>`
+        + `<ellipse cx="0" cy="-47" rx="20" ry="6.5" fill="#8a6542" ${ink(1.1)}/><ellipse cx="0" cy="-48.5" rx="16" ry="4" fill="#a87e52"/><path d="M-14 -50 q6 -3 12 -1" stroke="${C.moss}" stroke-width="3" fill="none" stroke-linecap="round"/>`,
+      front: `<path d="M-24 -6 Q0 -1 24 -6 L22 0 Q0 4 -22 0 Z" fill="#8a6542" ${ink(1.1)}/><path d="M-16 -3 h10 m6 1 h12" stroke="#5c4229" stroke-width="1"/>`,
+      nooks: [{ x: 0, y: -5, w: 34 }],
+      roof: { x: 0, y: -51 },
+    };
+  },
+  coconut_cup() {
+    return {
+      back: `<path d="M-14 0 L-4 -22 M14 0 L4 -22 M0 2 L0 -20" stroke="#6b4a2e" stroke-width="3" stroke-linecap="round"/>`
+        + `<path d="M-22 -30 Q-20 -8 0 -8 Q20 -8 22 -30 Z" fill="#6e4a2e" ${ink()}/><ellipse cx="0" cy="-30" rx="22" ry="6" fill="#f3ecdc" ${ink(1.1)}/><ellipse cx="0" cy="-30" rx="18" ry="4.4" fill="#5c3b22"/>`,
+      front: `<path d="M-22 -30 Q0 -22 22 -30 L20 -26 Q0 -17 -20 -26 Z" fill="#f3ecdc" ${ink(1)}/>`
+        + `<path d="M-14 -18 l3 2 m4 -1 l2 3 m5 -3 l2 2 m4 -3 l3 2" stroke="#4a301c" stroke-width="1" fill="none"/>`,
+      nooks: [{ x: 0, y: -27, w: 30 }],
+    };
+  },
+  seashell_dish() {
+    let ridges = '';
+    for (let i = -4; i <= 4; i++) ridges += `<path d="M${i * 1.4} 2 L${i * 6.2} -16" stroke="#d9a891" stroke-width="1.3"/>`;
+    return {
+      back: `<path d="M-30 -10 Q-28 -24 0 -26 Q28 -24 30 -10 Q20 2 0 3 Q-20 2 -30 -10 Z" fill="#f6dccb" ${ink()}/>${ridges}<path d="M-6 2 L0 8 L6 2 Z" fill="#e8bda6" ${ink(1)}/>`,
+      front: `<path d="M-26 -10 Q0 -2 26 -10 L24 -6 Q0 4 -24 -6 Z" fill="#f6dccb" ${ink(1)}/>`,
+      nooks: [{ x: 0, y: -9, w: 34 }],
+    };
+  },
+  owl_basket() {
+    let weave = '';
+    for (let y = -50; y < -2; y += 6) weave += `<path d="M-20 ${y} Q0 ${y + 3} 20 ${y}" stroke="#a5824e" stroke-width="1.2" fill="none"/>`;
+    return {
+      back: `<path d="M-22 0 Q-28 -30 -16 -50 L-15 -57 L-7 -52 Q0 -54 7 -52 L15 -57 L16 -50 Q28 -30 22 0 Z" fill="#cfa76b" ${ink()}/><path d="M-8 -30 q8 4 16 0" stroke="#a5824e" stroke-width="1.2" fill="none"/>${weave}`
+        + `<circle cx="-8" cy="-42" r="7" fill="#f3e6c8" ${ink(1)}/><circle cx="8" cy="-42" r="7" fill="#f3e6c8" ${ink(1)}/><circle cx="-7" cy="-42" r="3" fill="#2d2826"/><circle cx="7" cy="-42" r="3" fill="#2d2826"/>`
+        + `<path d="M-3 -35 L0 -30 L3 -35 Z" fill="${C.orange}" ${ink(0.8)}/><ellipse cx="0" cy="-17" rx="13" ry="9" fill="#4a3018" ${ink(1.1)}/>`,
+      front: `<path d="M-14 -16 Q0 -8 14 -16 L14 -10 Q0 -3 -14 -10 Z" fill="#cfa76b" ${ink(1)}/>`,
+      nooks: [{ x: 0, y: -13, w: 24 }],
+    };
+  },
+  frog_bowl() {
+    const g = '#7f9a62', gD = '#5f7a48';
+    return {
+      back: `<path d="M-28 0 Q-32 -24 -18 -30 Q-16 -42 -8 -40 Q0 -36 8 -40 Q16 -42 18 -30 Q32 -24 28 0 Z" fill="${g}" ${ink()}/>`
+        + `<circle cx="-12" cy="-36" r="6" fill="#f3efdc" ${ink(1)}/><circle cx="12" cy="-36" r="6" fill="#f3efdc" ${ink(1)}/><circle cx="-11" cy="-36" r="2.8" fill="#2d2826"/><circle cx="13" cy="-36" r="2.8" fill="#2d2826"/>`
+        + `<ellipse cx="0" cy="-17" rx="18" ry="8.5" fill="#8e3b33" ${ink(1.1)}/>`,
+      front: `<path d="M-19 -16 Q0 -6 19 -16 L18 -10 Q0 0 -18 -10 Z" fill="${g}" ${ink(1)}/><ellipse cx="-20" cy="-4" rx="6" ry="2.4" fill="${gD}"/><ellipse cx="18" cy="-3" rx="5" ry="2" fill="${gD}"/><ellipse cx="-6" cy="-26" rx="5" ry="2" fill="#9cb67a" opacity=".8"/>`,
+      nooks: [{ x: 0, y: -14, w: 28 }],
+    };
+  },
+  gourd_lantern() {
+    return {
+      back: `<path d="M0 -70 q2 -6 6 -8" stroke="#6b4a2e" stroke-width="2.4" fill="none" stroke-linecap="round"/><ellipse cx="0" cy="-56" rx="11" ry="13" fill="#d9b877" ${ink(1.1)}/>`
+        + `<circle cx="0" cy="-22" r="22" fill="#d9b877" ${ink()}/><path d="M-14 -38 q-8 16 0 34" stroke="#c19c5a" stroke-width="1.4" fill="none"/>`
+        + `<circle cx="0" cy="-24" r="10" fill="#4a3018" ${ink(1.1)}/>`,
+      front: `<path d="M-16 -14 L16 -14" stroke="#6b4a2e" stroke-width="3" stroke-linecap="round"/><path d="M-10 -17 Q0 -11 10 -17 L9 -14 Q0 -9 -9 -14 Z" fill="#d9b877" ${ink(0.9)}/>`,
+      nooks: [{ x: 0, y: -17, w: 22 }],
+    };
+  },
+};
+/** Nook points of a vessel in its own coords (base centre at 0,0). */
+export function vesselNooks(vesselId, nooks = 1) { return (VESSEL_DRAW[vesselId] || VESSEL_DRAW.clay_pot)(nooks).nooks; }
+/** A plain carved wooden bird sitting on the lid, for a totem stump with no bird chosen yet. */
+function carvedRoof() {
+  return `<g><path d="M-14 -2 Q-16 -14 -2 -16 Q10 -17 12 -8 Q12 -1 2 0 Z" fill="#c79a63" ${ink(1.1)}/><path d="M-13 -6 L-24 -12 L-22 -4 Z" fill="#b48452" ${ink(1)}/>`
+    + `<circle cx="9" cy="-19" r="6.5" fill="#c79a63" ${ink(1.1)}/><path d="M15 -20 l6 1.5 l-6 1.5 Z" fill="#946b40" ${ink(0.8)}/><circle cx="10.5" cy="-20.5" r="1.3" fill="#2d2826"/>`
+    + `<path d="M-8 -9 q6 -4 12 0" stroke="#946b40" stroke-width="1.2" fill="none"/></g>`;
+}
+function roofG(roof, at, uid) {
+  // the totem bird: a painted bird sticker (birdSVG, perched) standing on the stump's lid
+  if (!roof) return `<g transform="translate(${at.x} ${f(at.y + 1)})">${carvedRoof()}</g>`;
+  const sz = 46;
+  return roof.replace(/^<svg[^>]*?viewBox="([^"]*)"[^>]*>/, (m, vb) => `<svg x="${f(at.x - sz / 2)}" y="${f(at.y - sz * 0.83)}" width="${sz}" height="${sz}" viewBox="${vb}" overflow="visible" data-roof="${uid}">`);
+}
+/** A standalone vessel icon for the vessel drawer: { size, nooks, foods: [{cell, fill}], roof (a bird SVG string) }. */
+export function vesselSVG(vesselId, { size = 72, nooks, foods = [], roof = null } = {}) {
+  const big = VESSEL_BY_SIZE[vesselId] === 'big';
+  const n = nooks || (big ? 3 : 1);
+  const d = (VESSEL_DRAW[vesselId] || VESSEL_DRAW.clay_pot)(n);
+  const uid = 'v' + (++CUID);
+  const piles = d.nooks.map((nk, j) => (foods[j] && foods[j].cell ? `<g transform="translate(${f(nk.x)} ${f(nk.y)})">${camFoodInner(foods[j].cell, foods[j].fill ?? 1, nk.w, vesselId + j)}</g>` : '')).join('');
+  const roofPart = d.roof ? roofG(roof, d.roof, uid) : '';
+  const vb = big ? `${-bigW(n) / 2 - 22} -70 ${bigW(n) + 44} 80` : '-44 -100 88 110';
+  const h = big ? Math.round(size * 80 / (bigW(n) + 44)) : Math.round(size * 110 / 88);
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${vb}" width="${size}" height="${h}" aria-hidden="true" style="overflow:visible"><ellipse cx="0" cy="1" rx="${big ? f(bigW(n) / 2) : 26}" ry="4" fill="#3b2f2a" opacity=".16"/>${d.back}${piles}${d.front}${roofPart}</svg>`;
+}
+const VESSEL_BY_SIZE = { bark_canoe: 'big', river_dish: 'big', fox_trough: 'big', walnut_row: 'big', hedgehog_log: 'big', turtle_basin: 'big' };
+
+// ---- framing: each setup is shot close, at eye level, with its own lens framing ----
+// The engine's slot x (STREAM_STAGES) is only the logical left-to-right order; the art places every slot with its own
+// render x, and each layer has its own baseline y and scale per setup, so a one-vessel porch step fills the frame and
+// the forest banquet pulls back just enough to keep every nook in view. Top CAM.top units are cropped by the cam frame.
+const VIEW = {
+  tray: { front: { y: 280, s: 2.05 }, back: { y: 194, s: 1.36 }, x: [318, 198], decor: [[24, 0], [378, 0], [170, 0]], sup: ['step', 'bracket'] },
+  log_table: { front: { y: 244, s: 1.76 }, back: { y: 170, s: 1.12 }, x: [80, 200, 320, 200], decor: [[26, 6], [374, 6], [140, 0], [260, 0]], sup: ['log', 'branch'] },
+  stump_spread: { front: { y: 242, s: 1.2 }, back: { y: 172, s: 1.0 }, x: [72, 200, 328, 104, 296], decor: [[200, 26], [392, 30], [136, 0], [264, 0], [16, 0]], sup: ['stumps', 'branch'] },
+  garden_buffet: { front: { y: 248, s: 1.1 }, back: { y: 178, s: 0.94 }, x: [54, 151, 249, 346, 103, 297], decor: [[200, 4], [12, 6], [388, 6], [102, 0], [200, 0], [298, 0]], sup: ['plank', 'shelf'] },
+  grand_banquet: { front: { y: 268, s: 1.0 }, back: { y: 196, s: 0.92 }, x: [58, 200, 342, 32, 125, 275, 368], decor: [[200, 10], [106, 0], [294, 0], [390, 0], [10, 0]], sup: ['biglog', 'twigs'] },
+};
+function viewOf(stage) { return VIEW[stage.id] || VIEW.tray; }
+/** Where slot k of a setup is drawn: {x, y, s, layer}. */
+export function camSlotPos(stage, k) {
+  const v = viewOf(stage), sl = stage.slots[k], L = v[sl.layer];
+  return { x: v.x[k] ?? sl.x, y: L.y, s: L.s, layer: sl.layer };
+}
+/** The tap box of slot k in scene units, centred: {x, y, w, h}. */
+export function camSlotBox(stage, k) {
+  const p = camSlotPos(stage, k), big = stage.slots[k].size === 'big';
+  const w = (big ? bigW(stage.slots[k].nooks) + 16 : 60) * p.s, h = (big ? 52 : 70) * p.s;
+  return { x: p.x, y: p.y - h / 2, w, h };
+}
+/** Where decor spot k sits: {x, y, s, layer}. */
+export function camDecorPos(stage, k) {
+  const v = viewOf(stage), d = stage.decor[k], L = v[d.layer], o = v.decor[k] || [d.x, 0];
+  return { x: o[0], y: L.y + o[1], s: Math.min(1.5, L.s) * 1.1, layer: d.layer };
+}
+/** How wide a bird of size 's' | 'm' | 'l' is drawn on a layer of scale s (scene units). Birds read big, like a close lens. */
+export function camBirdW(size, s) { return ({ s: 86, m: 100, l: 120 }[size] || 100) * (0.6 + 0.4 * s); }
+
+function fern(x, y, sc, flip, col = C.moss) {
+  let o = `<g transform="translate(${f(x)} ${f(y)}) scale(${flip ? -sc : sc} ${sc})"><path d="M0 0 Q10 -30 34 -46" stroke="${C.mossD}" stroke-width="2" fill="none"/>`;
+  for (let i = 1; i < 8; i++) { const t = i / 8, px = 10 * t * 3.4 * (1 - t * 0.2), py = -46 * t * t * 0.4 - 30 * t * 0.6; o += `<path d="M${f(px)} ${f(py)} q${f(-12 + i)} ${f(-4 - i)} ${f(-14 + i * 1.2)} ${f(-12 + i * 0.6)} M${f(px)} ${f(py)} q${f(10 - i)} ${f(2)} ${f(14 - i)} ${f(-2)}" stroke="${col}" stroke-width="${f(4.2 - i * 0.35)}" fill="none" stroke-linecap="round"/>`; }
+  return o + '</g>';
+}
+function fungus(x, y, sc) {
+  return `<g transform="translate(${f(x)} ${f(y)}) scale(${sc})"><path d="M-22 0 Q-24 -10 0 -12 Q24 -10 22 0 Q0 6 -22 0 Z" fill="#c99a63" ${ink(1.1)}/><path d="M-18 -2 Q0 2 18 -2" stroke="#e8c98f" stroke-width="2" fill="none"/><path d="M-20 -5 Q0 -9 20 -5" stroke="#a37845" stroke-width="1.1" fill="none"/>`
+    + `<path d="M-12 -10 Q-10 -18 4 -18 Q16 -17 14 -10 Q2 -7 -12 -10 Z" fill="#b5844f" ${ink(1)}/></g>`;
+}
+function supportFront(kind, xs, y, s, stage) {
+  const W = CAM.W, B = CAM.H + 10;
+  if (kind === 'step') {
+    // the porch step: a wide painted board seen at eye level, its top face receding to the porch behind
+    return `<path d="M-10 ${y - 18} L${W + 10} ${y - 20} L${W + 10} ${y + 2} L-10 ${y + 4} Z" fill="#d6ab76" ${ink(1.3)}/>`
+      + `<path d="M-10 ${y - 9} L${W + 10} ${y - 11}" stroke="#bf925c" stroke-width="1.2"/><path d="M60 ${y - 14} q30 -1 60 0 M240 ${y - 6} q40 -1 70 0" stroke="#c49a66" stroke-width="1" fill="none"/>`
+      + `<path d="M-10 ${y + 4} L${W + 10} ${y + 2} L${W + 10} ${B} L-10 ${B} Z" fill="#a8784a" ${ink(1.4)}/><path d="M-10 ${y + 4} L${W + 10} ${y + 2} L${W + 10} ${y + 8} L-10 ${y + 10} Z" fill="#8c6038"/>`
+      + `<circle cx="36" cy="${y + 15}" r="1.8" fill="#5b3d22"/><circle cx="${W - 36}" cy="${y + 14}" r="1.8" fill="#5b3d22"/>`;
+  }
+  if (kind === 'log' || kind === 'biglog') {
+    // a fallen mossy log right in front of the lens: the setup sits on its back, its cut end runs out of frame
+    const big = kind === 'biglog', top = y - 4, r = rngFrom('log' + kind);
+    let o = `<path d="M-20 ${top + 8} Q${W * 0.25} ${top - 3} ${W / 2} ${top} Q${W * 0.75} ${top + 3} ${W + 20} ${top + 6} L${W + 20} ${B} L-20 ${B} Z" fill="#6e5136" ${ink(1.5)}/>`;
+    // bark fissures along the log
+    for (let i = 0; i < (big ? 14 : 11); i++) { const x = r() * W, yy = top + 18 + r() * (B - top - 24), l = 30 + r() * 60; o += `<path d="M${f(x)} ${f(yy)} q${f(l / 2)} ${f(-2 + r() * 4)} ${f(l)} 0" stroke="#4f3a26" stroke-width="${f(1.4 + r() * 1.4)}" fill="none" stroke-linecap="round"/>`; }
+    o += `<path d="M-20 ${top + 26} Q${W / 2} ${top + 18} ${W + 20} ${top + 26}" stroke="#86664a" stroke-width="3" fill="none" opacity=".7"/>`;
+    // the cut end with its rings, half out of frame on the right
+    const ex = W - 14, ey = top + (B - top) / 2 + 2, ry = (B - top) / 2 + 2;
+    o += `<ellipse cx="${ex}" cy="${f(ey)}" rx="${f(ry * 0.46)}" ry="${f(ry)}" fill="#d8b685" ${ink(1.4)}/>` + [0.7, 0.45, 0.2].map(k => `<ellipse cx="${ex + 2}" cy="${f(ey)}" rx="${f(ry * 0.46 * k)}" ry="${f(ry * k)}" fill="none" stroke="#b78f5e" stroke-width="1.3"/>`).join('');
+    // moss blanket over the top with drips down the side
+    let moss = `M-20 ${top + 14}`;
+    for (let x = -20; x <= W + 20; x += 20) moss += ` Q${x + 10} ${f(top + 16 + r() * 12)} ${x + 20} ${f(top + 12 + r() * 6)}`;
+    moss += ` L${W + 20} ${top - 2} Q${W / 2} ${top - 10} -20 ${top - 2} Z`;
+    o += `<path d="${moss}" fill="${C.moss}" ${ink(1.1)}/>`;
+    for (let i = 0; i < 26; i++) o += `<circle cx="${f(r() * W)}" cy="${f(top - 2 + r() * 14)}" r="${f(1.5 + r() * 2.6)}" fill="${r() < 0.5 ? C.leaf : '#5e7d4b'}"/>`;
+    o += fungus(big ? 66 : 84, top + 30, big ? 1.2 : 1.3) + fungus(big ? 300 : 286, top + 24, 0.9);
+    o += fern(-6, B - 6, big ? 1.5 : 1.7, false) + fern(W - 40, B - 2, 1.2, true, C.leaf);
+    return o;
+  }
+  if (kind === 'stumps') {
+    let o = `<rect x="-10" y="${y + 10}" width="${W + 20}" height="${B}" fill="#5f6e43"/><path d="M-10 ${y + 14} q40 -8 80 0 t80 0 t80 0 t80 0 t100 0 L${W + 10} ${B} L-10 ${B} Z" fill="${C.mossD}"/>`;
+    for (const x of xs) {
+      const rx = 100 * s * 0.95;
+      o += `<path d="M${f(x - rx)} ${y - 2} Q${f(x - rx - 2)} ${f(y + 30)} ${f(x - rx - 22)} ${B} L${f(x + rx + 22)} ${B} Q${f(x + rx + 2)} ${f(y + 30)} ${f(x + rx)} ${y - 2} Z" fill="#8a6542" ${ink(1.4)}/>`
+        + [-0.6, -0.15, 0.35, 0.75].map(k => `<path d="M${f(x + rx * k)} ${y + 10} Q${f(x + rx * k * 1.1)} ${f(y + 30)} ${f(x + rx * k * 1.25)} ${B}" stroke="#6e4f33" stroke-width="2" fill="none"/>`).join('')
+        + `<ellipse cx="${f(x)}" cy="${y - 2}" rx="${f(rx)}" ry="12" fill="#dcbb8a" ${ink(1.3)}/>` + [0.66, 0.36].map(k => `<ellipse cx="${f(x)}" cy="${y - 2}" rx="${f(rx * k)}" ry="${f(12 * k)}" fill="none" stroke="#b78f5e" stroke-width="1.3"/>`).join('')
+        + `<path d="M${f(x - rx)} ${y + 4} q12 8 26 2 q10 10 22 4" fill="${C.moss}" ${ink(0.9)}/>`;
+    }
+    o += fern(200, B - 2, 1.3, false) + fern(206, B, 1.1, true, C.leaf);
+    return o;
+  }
+  if (kind === 'plank') {
+    // a thick plank laid over two stumps, its end grain showing, crumbs everywhere
+    let o = `<rect x="-10" y="${y + 20}" width="${W + 20}" height="${B}" fill="#5f6e43"/>`;
+    for (const x of [86, 314]) o += `<path d="M${x - 46} ${y + 14} L${x - 54} ${B} L${x + 54} ${B} L${x + 46} ${y + 14} Z" fill="#7d5a3c" ${ink(1.3)}/><path d="M${x - 20} ${y + 30} v40 M${x + 14} ${y + 26} v44" stroke="#5c4229" stroke-width="1.6"/>`;
+    o += `<path d="M-10 ${y - 12} L${W + 10} ${y - 14} L${W + 10} ${y + 2} L-10 ${y + 4} Z" fill="#cfa06a" ${ink(1.3)}/>`
+      + `<path d="M-10 ${y + 4} L${W + 10} ${y + 2} L${W + 10} ${y + 20} L-10 ${y + 22} Z" fill="#a9784a" ${ink(1.3)}/>`
+      + `<path d="M20 ${y + 10} q80 3 160 0 M210 ${y + 14} q90 -2 180 1" stroke="#8a5f37" stroke-width="1.2" fill="none"/><path d="M40 ${y - 6} q60 -2 120 0 M240 ${y - 9} q60 -1 120 0" stroke="#b98a55" stroke-width="1" fill="none"/>`;
+    const r = rngFrom('crumbs');
+    for (let i = 0; i < 18; i++) o += `<circle cx="${f(r() * W)}" cy="${f(y - 10 + r() * 10)}" r="${f(1 + r() * 1.3)}" fill="${['#6b4a2e', '#e0a526', '#2d2826', '#f4e7c8'][i % 4]}"/>`;
+    o += fern(-4, B, 1.3, false) + fern(W + 4, B, 1.3, true, C.leaf);
+    return o;
+  }
+  return '';
+}
+function supportBack(kind, y, s, stage, xs) {
+  const W = CAM.W;
+  if (kind === 'bracket') {
+    const x0 = 112, x1 = W + 10, t = 8 * s;
+    return `<rect x="${x0}" y="${y - 2}" width="${x1 - x0}" height="${f(t)}" rx="2" fill="#c08f5c" ${ink(1.2)}/><path d="M${x0} ${y - 2} h${x1 - x0}" stroke="#d9ad7a" stroke-width="2"/>`
+      + `<path d="M${x0 + 30} ${f(y + t)} l0 ${f(30 * s)} l${f(22 * s)} ${f(-30 * s)} Z M${W - 30} ${f(y + t)} l0 ${f(30 * s)} l${f(-22 * s)} ${f(-30 * s)} Z" fill="#a47647" ${ink(1)}/>`
+      + `<path d="M${x0 + 4} ${y - 3} q30 -4 60 0" stroke="${C.moss}" stroke-width="3" fill="none" stroke-linecap="round"/>`;
+  }
+  if (kind === 'branch') {
+    const t = 12 * s;
+    return `<path d="M-14 ${f(y + t * 0.5)} Q${W / 3} ${f(y - t * 0.2)} ${W / 2} ${f(y + t * 0.4)} T${W + 14} ${f(y + t * 0.3)}" stroke="#5e4029" stroke-width="${f(t * 1.2)}" fill="none" stroke-linecap="round"/>`
+      + `<path d="M-14 ${f(y + t * 0.3)} Q${W / 3} ${f(y - t * 0.4)} ${W / 2} ${f(y + t * 0.2)} T${W + 14} ${f(y + t * 0.1)}" stroke="#8a6644" stroke-width="${f(t * 0.5)}" fill="none" stroke-linecap="round"/>`
+      + `<path d="M${W * 0.36} ${y} q16 -22 36 -26 M${W * 0.68} ${y} q-8 -20 -26 -28" stroke="#5e4029" stroke-width="${f(3 * s)}" fill="none" stroke-linecap="round"/>`
+      + `<ellipse cx="${W * 0.36 + 36}" cy="${y - 27}" rx="9" ry="4" fill="${C.leaf}" ${ink(0.8)}/><ellipse cx="${W * 0.68 - 26}" cy="${y - 29}" rx="9" ry="4" fill="${C.leaf}" ${ink(0.8)}/>`
+      + `<path d="M30 ${f(y - t * 0.1)} q20 -6 40 0 M250 ${f(y - t * 0.1)} q24 -6 46 0" stroke="${C.moss}" stroke-width="${f(5 * s)}" fill="none" stroke-linecap="round"/>`;
+  }
+  if (kind === 'shelf' || kind === 'twigs') {
+    const t = 10 * s;
+    let o = '';
+    for (const px of [30, W - 30]) o += `<path d="M${px - 5} ${f(y + t)} L${px - 7} ${CAM.H} L${px + 7} ${CAM.H} L${px + 5} ${f(y + t)} Z" fill="#6e5136" ${ink(1)}/>`;
+    if (kind === 'twigs') {
+      // lashed branches: three round poles tied with twine
+      for (let i = 0; i < 3; i++) o += `<path d="M-14 ${f(y + i * t * 0.45)} L${W + 14} ${f(y - 2 + i * t * 0.45)}" stroke="${['#7a5a3c', '#8c6a46', '#6b4a2e'][i]}" stroke-width="${f(t * 0.55)}" stroke-linecap="round"/>`;
+      for (const px of [30, 140, 260, W - 30]) o += `<path d="M${px - 4} ${f(y - 3)} l8 ${f(t + 2)} M${px + 4} ${f(y - 3)} l-8 ${f(t + 2)}" stroke="#d9c39a" stroke-width="1.6"/>`;
+    } else o += `<rect x="-10" y="${y - 2}" width="${W + 20}" height="${f(t)}" rx="2" fill="#c08f5c" ${ink(1.1)}/>`;
+    o += `<path d="M-10 ${y - 1} q40 -5 70 0 q50 -6 90 -1 M260 ${y - 1} q40 -5 90 0" stroke="${C.moss}" stroke-width="${f(5 * s)}" fill="none" stroke-linecap="round"/>`;
+    return o;
+  }
+  return '';
+}
+
+// ---- decor (purely for looks) ----
+const DECOR_DRAW = {
+  moss_tuft: () => `<path d="M-16 0 Q-14 -12 -4 -12 Q0 -18 6 -12 Q16 -12 16 0 Z" fill="${C.moss}" ${ink(1.1)}/><path d="M-10 -6 q2 -3 4 0 m4 -3 q2 -3 4 0 m2 4 q2 -3 4 0" stroke="${C.leaf}" stroke-width="1.4" fill="none"/>`,
+  pinecones: () => [[-8, 0, 1], [7, 0, 0.9], [0, -6, 0.8]].map(([x, y, s]) => `<g transform="translate(${x} ${y}) scale(${s})"><ellipse cx="0" cy="-7" rx="6" ry="8" fill="#8a5a34" ${ink(1)}/><path d="M-5 -9 q5 3 10 0 M-5 -4 q5 3 10 0 M-4 -13 q4 3 8 0" stroke="#5d3a1e" stroke-width="1" fill="none"/></g>`).join(''),
+  acorns: () => [[-7, 0], [6, 0], [0, -5]].map(([x, y]) => `<g transform="translate(${x} ${y})"><ellipse cx="0" cy="-5" rx="4.5" ry="5.5" fill="#b07a3f" ${ink(1)}/><path d="M-5 -8 Q0 -14 5 -8 Z" fill="#6b4a2e" ${ink(0.9)}/><path d="M0 -12 v-3" stroke="#6b4a2e" stroke-width="1.4"/></g>`).join(''),
+  pebble_stack: () => `<ellipse cx="0" cy="-4" rx="13" ry="5" fill="#a8a294" ${ink(1)}/><ellipse cx="1" cy="-11" rx="10" ry="4" fill="#c4bfb1" ${ink(1)}/><ellipse cx="-1" cy="-17" rx="7.5" ry="3.4" fill="#9a9486" ${ink(1)}/><ellipse cx="0" cy="-22" rx="5" ry="2.6" fill="#d2cec2" ${ink(1)}/><ellipse cx="1" cy="-26" rx="3" ry="1.8" fill="#b1ab9d" ${ink(0.9)}/>`,
+  birch_curl: () => `<path d="M-16 0 Q-18 -14 -6 -16 Q8 -18 10 -8 Q11 0 2 -2 Q-4 -3 -2 -8" fill="#f4efe2" ${ink(1.1)}/><path d="M-12 -10 h4 M2 -14 h5" stroke="#2d2826" stroke-width="1.3"/>`,
+  wildflowers: () => `<path d="M-6 0 Q-8 -14 -10 -26 M0 0 Q0 -16 2 -30 M6 0 Q8 -12 12 -22" stroke="${C.moss}" stroke-width="1.6" fill="none"/>`
+    + [[-10, -26, '#fbf6ea'], [2, -30, '#f2c14e'], [12, -22, '#eba59c']].map(([x, y, c]) => `<g transform="translate(${x} ${y})">${[0, 72, 144, 216, 288].map(a => `<ellipse cx="0" cy="-3.2" rx="2.2" ry="3.4" fill="${c}" stroke="${INKC}" stroke-width=".6" transform="rotate(${a})"/>`).join('')}<circle r="1.6" fill="#e0a526"/></g>`).join('')
+    + `<path d="M-4 0 l8 0" stroke="#c9a878" stroke-width="3"/>`,
+  mushrooms: () => `<rect x="-9" y="-12" width="5" height="12" rx="2" fill="#f4ecd8" ${ink(0.9)}/><path d="M-16 -11 Q-7 -24 2 -11 Z" fill="${C.red}" ${ink(1)}/><circle cx="-10" cy="-16" r="1.6" fill="#fff"/><circle cx="-5" cy="-14" r="1.2" fill="#fff"/>`
+    + `<rect x="5" y="-8" width="4" height="8" rx="2" fill="#f4ecd8" ${ink(0.9)}/><path d="M0 -7 Q7 -17 14 -7 Z" fill="${C.red}" ${ink(1)}/><circle cx="7" cy="-11" r="1.2" fill="#fff"/>`,
+  wood_sign: (sign) => `<rect x="-2" y="-24" width="4" height="24" fill="#8a6542" ${ink(1)}/><path d="M-26 -38 L26 -38 L28 -22 L-28 -22 Z" fill="#c99a63" ${ink(1.2)}/>`
+    + `<text x="0" y="-27" text-anchor="middle" font-family="${FONT}" font-size="${sign && sign.length > 12 ? 7 : 9}" font-weight="700" fill="#4a301c">${escXml(sign || 'Free seeds!')}</text>`,
+  water_dip: () => `<path d="M-18 -2 Q-20 -12 0 -13 Q20 -12 18 -2 Q0 4 -18 -2 Z" fill="#a8a294" ${ink(1.1)}/><ellipse cx="0" cy="-10" rx="14" ry="3.4" fill="#8fc0d6"/><path d="M-8 -11 h6" stroke="#fff" stroke-width="1.2" opacity=".8"/>`,
+  jay_feather: () => `<path d="M0 0 Q-2 -14 4 -30" stroke="#6b4a2e" stroke-width="1.2" fill="none"/><path d="M0 -6 Q-8 -16 2 -30 Q8 -20 1 -6 Z" fill="#5f8fc9" ${ink(0.9)}/><path d="M-3 -12 l5 -1 M-3 -17 l6 -1 M-1 -22 l5 -1" stroke="#2d2826" stroke-width="1.3"/><ellipse cx="-2" cy="-1" rx="6" ry="2" fill="${C.moss}"/>`,
+};
+const escXml = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+export function decorSVG(decorId, { size = 40, sign = '' } = {}) {
+  const d = DECOR_DRAW[decorId];
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="-30 -42 60 46" width="${size}" height="${Math.round(size * 46 / 60)}" aria-hidden="true" style="overflow:visible">${d ? d(sign) : ''}</svg>`;
+}
+
+// ---- the layer composer ----
+/** Where a bird stands on a nook, in scene coords: {x, y, s (layer scale), layer, w (nook width)}. */
+export function camSpotPoint(stage, vessels, spot) {
+  const k = stage.spotSlot[spot], sl = stage.slots[k], p = camSlotPos(stage, k);
+  const nk = vesselNooks(vessels[k] || (sl.size === 'big' ? 'bark_canoe' : 'clay_pot'), sl.nooks)[stage.spotNook[spot]] || { x: 0, y: 0, w: 30 };
+  return { x: p.x + nk.x * p.s, y: p.y + nk.y * p.s, s: p.s, layer: sl.layer, w: nk.w * p.s };
+}
+/**
+ * One editable layer of the cam scene as an <svg> (400x300, transparent): its support, the vessels in its slots,
+ * a pile of food in every filled nook (<g data-pile="spot">, redraw its inside with camFoodInner), the decor.
+ * { stage, layer: 'front' | 'back', vessels: [per slot], foods: [{cell, fill} | null per spot], roofs: [bird SVG string | null per slot],
+ *   decor: [decorId | null per decor spot], sign, select: slot index to outline (setup), ghosts: true to draw empty slots as dashed outlines }
+ */
+export function camLayerSVG({ stage, layer, vessels = [], foods = [], roofs = [], decor = [], sign = '', select = -1, ghosts = false }) {
+  const V = viewOf(stage), L = V[layer], uid = 'c' + (++CUID);
+  const xs = stage.slots.map((sl, k) => (sl.layer === 'front' && sl.size === 'big' ? camSlotPos(stage, k).x : null)).filter(x => x !== null);
+  let o = layer === 'front' ? supportFront(V.sup[0], xs.length ? xs : [200], L.y, L.s, stage) : supportBack(V.sup[1], L.y, L.s, stage);
+  // decor behind the vessels (back half of the spots) and in front (the rest): it is just for looks
+  const deco = (front) => stage.decor.map((d, k) => {
+    if (d.layer !== layer || !decor[k] || !DECOR_DRAW[decor[k]]) return '';
+    const inFront = layer === 'front' ? (k % 2 === 0) : false;
+    if (inFront !== front) return '';
+    const p = camDecorPos(stage, k);
+    return `<g transform="translate(${f(p.x)} ${f(p.y)}) scale(${f(p.s)})" data-decor="${k}">${DECOR_DRAW[decor[k]](sign)}</g>`;
+  }).join('');
+  o += deco(false);
+  // draw the small vessels first so a long vessel next to them overlaps them, like a crowded table
+  const order = stage.slots.map((sl, k) => k).filter(k => stage.slots[k].layer === layer).sort((a, b) => (stage.slots[a].size === 'big') - (stage.slots[b].size === 'big'));
+  for (const k of order) {
+    const sl = stage.slots[k], p = camSlotPos(stage, k);
+    const v = vessels[k];
+    const sel = k === select;
+    if (!v) {
+      if (ghosts) o += `<g transform="translate(${f(p.x)} ${L.y}) scale(${L.s})" opacity=".8"><rect x="${sl.size === 'big' ? -70 : -28}" y="-40" width="${sl.size === 'big' ? 140 : 56}" height="40" rx="8" fill="#fbf6ea" fill-opacity=".35" stroke="${sel ? '#c8553d' : '#fbf6ea'}" stroke-width="2.4" stroke-dasharray="6 5"/><text x="0" y="-14" text-anchor="middle" font-family="${FONT}" font-size="18" fill="#fbf6ea">+</text></g>`;
+      continue;
+    }
+    const d = (VESSEL_DRAW[v] || VESSEL_DRAW.clay_pot)(sl.nooks);
+    const piles = stage.slotSpots[k].map((spot, j) => {
+      const nk = d.nooks[j] || d.nooks[0], fd = foods[spot];
+      return `<g data-pile="${spot}" data-w="${f(nk.w)}" transform="translate(${f(nk.x)} ${f(nk.y)})">${fd && fd.cell ? camFoodInner(fd.cell, fd.fill ?? 1, nk.w, String(spot)) : ''}</g>`;
+    }).join('');
+    const shadow = `<ellipse cx="0" cy="1" rx="${sl.size === 'big' ? f(bigW(sl.nooks) / 2 + 6) : 28}" ry="${layer === 'front' ? 5 : 4}" fill="#1f1820" opacity=".25"/>`;
+    const glow = sel ? `<ellipse cx="0" cy="-16" rx="${sl.size === 'big' ? f(bigW(sl.nooks) / 2 + 16) : 38}" ry="${sl.size === 'big' ? 40 : 50}" fill="#fff6c8" opacity=".35" stroke="#f2c14e" stroke-width="3" stroke-dasharray="7 5"/>` : '';
+    o += `<g transform="translate(${f(p.x)} ${L.y}) scale(${L.s})" data-slot="${k}">${glow}${shadow}${d.back}${piles}${d.front}${d.roof ? roofG(roofs[k], d.roof, uid + k) : ''}</g>`;
+  }
+  o += deco(true);
+  return `<svg xmlns="http://www.w3.org/2000/svg" class="cam-layer cam-${layer}" viewBox="0 0 ${CAM.W} ${CAM.H}" preserveAspectRatio="xMidYMax meet" aria-hidden="true" style="overflow:visible">${o}</svg>`;
+}
+
+// ---- critters that crash the buffet ----
+const CRIT_COL = {
+  grey_squirrel: { body: '#9a9590', dark: '#6e6964', belly: '#efe8dc', tail: '#b2aca5' },
+  red_squirrel: { body: '#c4682f', dark: '#97461b', belly: '#f6e6cc', tail: '#d07a3c' },
+  chipmunk: { body: '#b5814c', dark: '#5c3b22', belly: '#f3e2c4', tail: '#8f6338' },
+};
+/** A squirrel or chipmunk, 120x120 box, feet at (60, 104). pose: 'sit' (cheeks full, paws up) | 'nibble' | 'leap'. */
+export function critterSVG(kind, { size = 96, pose = 'sit', flip = false } = {}) {
+  const c = CRIT_COL[kind] || CRIT_COL.grey_squirrel, chip = kind === 'chipmunk';
+  const tail = chip ? `<path d="M74 98 Q100 92 98 70 Q96 56 88 60 Q92 74 80 86 Z" fill="${c.tail}" ${ink(1.4)}/>`
+    : `<path d="M70 100 Q108 100 104 62 Q100 30 80 34 Q70 38 78 48 Q92 50 90 70 Q88 88 66 92 Z" fill="${c.tail}" ${ink(1.5)}/><path d="M86 44 q8 10 6 26" stroke="${c.body}" stroke-width="2" fill="none"/>`;
+  const leap = pose === 'leap';
+  const body = `<path d="M40 104 Q30 84 40 66 Q50 52 64 56 Q78 62 76 84 Q74 102 60 104 Z" fill="${c.body}" ${ink(1.5)}/><path d="M48 100 Q44 84 52 72 Q62 70 64 84 Q64 98 56 102 Z" fill="${c.belly}"/>`
+    + (chip ? `<path d="M50 62 Q62 76 72 94" stroke="${c.dark}" stroke-width="3" fill="none"/><path d="M46 66 Q56 80 64 98" stroke="${c.belly}" stroke-width="2" fill="none"/>` : '');
+  const head = `<g transform="translate(${leap ? 6 : 0} ${pose === 'nibble' ? 6 : 0})"><path d="M30 54 Q26 38 42 34 Q56 32 60 44 Q62 56 50 62 Q36 64 30 54 Z" fill="${c.body}" ${ink(1.5)}/>`
+    + `<path d="M40 36 L42 24 L48 34 Z" fill="${c.body}" ${ink(1.2)}/>${chip ? '' : `<path d="M42 25 l-1 -5 m3 6 l2 -5" stroke="${c.dark}" stroke-width="1.4"/>`}<path d="M50 36 L56 26 L58 38 Z" fill="${c.body}" ${ink(1.2)}/>`
+    + `<ellipse cx="38" cy="54" rx="${pose === 'sit' ? 9 : 6}" ry="${pose === 'sit' ? 7 : 5}" fill="${c.belly}"/><circle cx="31" cy="49" r="2.2" fill="#2d2826"/><circle cx="43" cy="44" r="3.2" fill="#2d2826"/><circle cx="44" cy="43" r="1" fill="#fff"/>`
+    + (chip ? `<path d="M38 40 q8 -2 16 4" stroke="${c.dark}" stroke-width="2" fill="none"/><path d="M38 47 q8 0 14 4" stroke="${c.belly}" stroke-width="1.6" fill="none"/>` : '') + `</g>`;
+  const paws = pose === 'leap' ? `<path d="M36 76 l-10 6 M40 82 l-8 10" stroke="${c.dark}" stroke-width="3" stroke-linecap="round"/>`
+    : `<g transform="translate(0 ${pose === 'nibble' ? 6 : 0})"><ellipse cx="38" cy="68" rx="5" ry="3.4" fill="${c.dark}"/><ellipse cx="34" cy="64" rx="5.5" ry="4.5" fill="#a0703f" ${ink(1)}/><path d="M32 62 q2 -2 4 0" stroke="#6b4a2e" stroke-width="1" fill="none"/></g>`;
+  const feet = `<ellipse cx="46" cy="104" rx="8" ry="3" fill="${c.dark}"/><ellipse cx="64" cy="104" rx="7" ry="3" fill="${c.dark}"/>`;
+  const g = `${tail}${body}${feet}${paws}${head}`;
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120" width="${size}" height="${size}" aria-hidden="true" style="overflow:visible"><ellipse cx="58" cy="106" rx="26" ry="4" fill="#1f1820" opacity=".2"/><g ${flip ? 'transform="translate(120 0) scale(-1 1)"' : ''}>${g}</g></svg>`;
 }
