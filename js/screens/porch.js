@@ -5,14 +5,19 @@ import * as E from '../engine.js';
 import { ITEM_BY_ID } from '../data/items.js';
 import { BIRD_BY_ID, REGIONS } from '../data/birds.js';
 import { backdropSVG, porchLayersSVG, porchPlacement, PORCH_ANCHORS } from '../art/scenery.js';
-import { itemSVG, ITEM_PERCH, ITEM_PERCH2 } from '../art/items.js';
+import { itemSVG, ITEM_PERCH, ITEM_PERCH2, camBirdW } from '../art/items.js';
 import { birdSVG, birdAnchor, keepsakeSVG } from '../art/bird.js';
 import { h, esc, openSheet, fmtNum, fmtDuration, hash01 } from '../ui.js';
 import { ICONS } from '../art/icons.js';
 import { note, recentRecap } from './notify.js';
 
 const W = 390, H = 560;
-const BIRD_W = { s: 0.2, m: 0.235, l: 0.275 };  // bird box width as a fraction of the design box
+// Birds are drawn by their real size, the same rule the livestream cam uses (camBirdW: real length in cm, corrected for
+// how much of its box each species' art fills). A cardinal keeps the old medium width; a goldfinch or wren comes out
+// about half a cardinal's length, a dove bigger. Tiny birds are floored so they stay tappable, and the giants are
+// capped so they still fit on a porch piece.
+const BIRD_W_REF = 0.235, BIRD_W_MIN = 0.125, BIRD_W_MAX = 0.32;
+const birdW = id => Math.min(BIRD_W_MAX, Math.max(BIRD_W_MIN, BIRD_W_REF * camBirdW(id, 1) / camBirdW('northern_cardinal', 1)));
 const FEEDER_W = 0.36;
 const BIRD_HEAD = 0.9;                           // the art reaches this far above the feet, in bird-box heights
 const SEAT_GAP = 0.15;                           // two birds sharing a two-seat piece stand at least this far apart
@@ -359,7 +364,7 @@ export function mount(el, ctx) {
   }
   function birdBox(v, pt) {
     const bird = BIRD_BY_ID[v.speciesId];
-    const bw = (BIRD_W[bird ? bird.size : 'm'] || 0.17) * (pt.row === 0 ? 0.85 : 1);
+    const bw = birdW(v.speciesId) * (pt.row === 0 ? 0.85 : 1);
     const an = birdAnchor(v.speciesId, { flip: pt.flip });
     return { bw, an, left: pt.x - an.x * bw };
   }
@@ -579,11 +584,11 @@ export function mount(el, ctx) {
   const yardGone = new Map();    // speciesId -> when it last flew off the railing (no instant comebacks)
   let held = [], yardRefresh = false, yardPause = 0, yardFilled = false, yardLastAdd = 0, yardLastDrop = 0;
   const RAIL = PORCH_ANCHORS.railTop;
-  const YARD_W = { s: 0.15, m: 0.17, l: 0.195 };
+  const YARD_K = 0.17 / BIRD_W_REF;   // railing birds stand further back: the same real sizes, a little smaller
   const holding = () => !!(st().away || document.querySelector('.nt-recap'));
   function yardBox(speciesId, x) {
     const bird = BIRD_BY_ID[speciesId];
-    const bw = YARD_W[bird ? bird.size : 'm'] || 0.155, bh = bw * W / H;
+    const bw = birdW(speciesId) * YARD_K, bh = bw * W / H;
     const flip = x > 0.5 ? hash01(speciesId + 'f') < 0.75 : hash01(speciesId + 'f') < 0.25;
     const an = birdAnchor(speciesId, { flip });
     return { left: x - an.x * bw, top: RAIL + 0.004 - an.y * bh, w: bw, h: bh, flip };
