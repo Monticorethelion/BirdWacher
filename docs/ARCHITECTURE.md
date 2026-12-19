@@ -1,5 +1,7 @@
 # Porchlight Birds — architecture & contract
 
+> New here? Read [START-HERE.md](START-HERE.md) first. How the game plays is in [DESIGN.md](DESIGN.md).
+
 A cozy idle birdwatching game. Phone-first web app (PWA), **no build step**: plain ES modules,
 plain CSS, inline SVG art. Open `index.html` through any static server (`npm start`).
 Everything must work offline with no network requests and no external libraries.
