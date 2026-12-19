@@ -13,7 +13,7 @@ clearly asked for or approved are here; ideas and open questions live in [BACKLO
 - **Add a `main` branch.** Changes land as pull requests into `main`, so "after a change is merged" in the APK rule
   has something to point at.
 - **Drop "debug" from the APK name and update the PC sync script to match.** It's a signed release build, so
-  the name was misleading.
+  the name was misleading. Done the same day: Birds now arrives as `PorchlightBirds.apk`, synced only from `main`.
 - **Project docs set:** START HERE, DESIGN, DECISIONS and BACKLOG in `docs/`, next to the technical references.
 
 ## 2026-12-11

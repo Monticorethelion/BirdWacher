@@ -16,8 +16,8 @@ porch, wait for birds, photograph them, run a bird-feeder livestream, and travel
 
 ## Next 3 steps
 
-1. Drop "debug" from the APK name and update the PC sync script to match (approved 2026-12-19).
-2. Monti: make `main` the default branch in GitHub (Settings → General → Default branch).
+1. Monti: make `main` the default branch in GitHub (Settings → General → Default branch).
+2. Fix the out-of-date stream-treat wording in the shop (see [BACKLOG.md](BACKLOG.md), known bugs).
 3. Monti: pick the next build loop from [BACKLOG.md](BACKLOG.md). The top candidate is a livestream setup that
    fills the frame with one big log or stump.
 
@@ -47,4 +47,5 @@ porch, wait for birds, photograph them, run a bird-feeder livestream, and travel
   "Android APK" → artifact `porchlight-birds-apk`.
 - Release signing key: project files `birds-android-key/` (keep a backup; it can never change).
 - Feeder-cam reference screenshots: project files `uploads/`.
-- On Monti's PC: `OneDrive\Documents\Game Files` (APKs, `old`, `apk-sync`).
+- On Monti's PC: `OneDrive\Documents\Game Files` (APKs, `old`, `apk-sync`). Birds arrives as
+  `PorchlightBirds.apk`, synced only from builds on `main`.

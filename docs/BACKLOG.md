@@ -5,7 +5,6 @@ Ideas, open questions and unbuilt plans. Nothing here is decided. When Monti app
 
 ## Next up (approved, not done yet)
 
-- **Drop "debug" from the APK file name** and update the PC sync script (`Game Files\apk-sync\games.json`) to match.
 - **Make `main` the default branch** on GitHub (Settings → General → Default branch). Claude can't change repo
   settings from here.
 
