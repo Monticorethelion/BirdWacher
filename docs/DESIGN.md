@@ -1,0 +1,136 @@
+# Porchlight Birds: how the game works
+
+This page describes the game as it is now (version 1.5.0). It has no history: for why things are the way they
+are, see [DECISIONS.md](DECISIONS.md). For exact numbers and formulas, see [ENGINE.md](ENGINE.md); for the code
+layout, see [ARCHITECTURE.md](ARCHITECTURE.md).
+
+## In one paragraph
+
+A cozy idle birdwatching game for phones, in a scrapbook style. You pick where home is, put out a feeder and seed
+on your porch, and wait. Birds arrive in real time, even while the app is closed. They leave coins, trinkets, rare
+golden feathers and, very rarely, a keepsake of their own. You photograph them for your journal, run a bird-feeder
+livestream, and take on science grants. Money buys seed, feeders, porch furniture, toys and camera gear, and pays
+for trips to other regions, where you meet new birds and bring one home each trip.
+
+## Look and feel
+
+- Cozy scrapbook: paper textures, washi tape, die-cut stickers, polaroids, handwritten labels, stamps. Things sit
+  slightly crooked and feel pasted in by hand.
+- Original art only. Other games and real feeder cams are inspiration, never something to copy.
+- Phone first, portrait (built for 390 x 844, works down to 360 x 640).
+- Birds are drawn at their real relative size everywhere: a goldfinch or wren is about half a cardinal, a dove is
+  bigger. Hummingbirds stay big enough to tap and the biggest birds are capped so they fit.
+- Birds stand upright on the porch, in close-ups and in photos. A few species (American goldfinch,
+  chestnut-backed chickadee, blue tit, galah) hang upside down only in showcase art, where they have their own branch.
+
+## Screens
+
+Five tabs, plus onboarding and a Settings sheet behind the gear.
+
+| Screen | What you do there |
+| --- | --- |
+| Onboarding | Choose your home region (shown once, until a home is chosen) |
+| Porch | Watch visitors, collect gifts, take photos, place items, refill the feeder |
+| Shop | Buy seed (bag, sack, crate), feeders, furniture, toys, camera gear, stream treats; upgrade decor |
+| Studio | The livestream: craft the setup, fill it with food, go live, read recaps; science grants |
+| Journal | Bird catalog with photos, keepsake shelf, show/hide list for home visitors |
+| Travel | Plan trips, see sightings, bring a new bird home |
+| Settings | Export and import your save |
+
+## Regions and birds
+
+- Six regions: Eastern Backyard, Pacific Coast, Desert Canyon, English Hedgerow, Rainforest Lodge, Outback Station.
+- 49 real species: 8 per region, plus a ninth in the Eastern Backyard (the Carolina wren).
+- Each bird has a rarity from 1 (common) to 5 (very rare), favourite foods, favourite furniture or toys, a shyness,
+  a keepsake, a journal note, a fun fact and a call.
+- Your home region's birds are your starting list. Every other bird has to come home from a trip.
+
+## The porch (the main idle loop)
+
+- **Start:** a tray feeder full of free mixed seed, a phone camera, a few coins and trinkets, three empty porch
+  spots. The first bird lands within a minute, and the first half hour is kept lively on purpose.
+- **Feeder and seed:** one feeder is always out. Each feeder takes certain seeds. Seed runs down slowly on its own
+  and faster with every visitor. Mixed seed is free and never runs out in the pantry, so you are never stuck.
+  Other seed is bought and kept in the pantry.
+- **Who comes:** only birds on your home list that you haven't hidden, and only while the feeder has seed.
+  A bird comes when its food is out, when it eats spilled mixed seed, or when a favourite item of it is placed.
+  Home birds also pass by now and then on their own. Rare birds take a few days to discover a new porch.
+- **Seats:** birds sit on the feeder or on placed furniture and toys. Some items seat two. If there's no seat,
+  a bird waits on the railing for a while.
+- **Gifts:** a bird leaving drops coins, often a trinket, sometimes a golden feather. Hurrying birds away never
+  pays more than letting them stay.
+- **Keepsakes:** each species has one keepsake. It's a rare find that takes days to weeks per bird, helped by its
+  favourite food and favourite seat. The journal shows how warm each bird is and what would help.
+- **Photos:** up to 3 shots per visit, rated 1 to 5 stars by your camera gear, the bird's pose and shyness, and
+  luck. A phone alone can never get 5 stars. A trail cam takes photos for you while you're away.
+- **Away recap:** when you come back after 10 minutes or more, one "while you were away" card sums up what
+  happened.
+
+## Items and upgrades
+
+- **Feeders:** tray (starter), tube, hopper, suet cage, nectar feeder, fruit spike.
+- **Seed:** mixed (free), sunflower, nyjer, suet cake, nectar, mealworms, orange halves.
+- **Furniture:** rocking chair, porch swing, flower box, bird bath, lantern, wind chime, rain barrel, potted fern,
+  trellis, welcome mat.
+- **Toys:** mirror bell, rope perch, pinecone puzzle, mini swing, pinwheel, dust bath, nest box, wool ball.
+- **Camera gear:** phone (starter), point-and-shoot, zoom lens, tripod, trail cam, streaming kit, parabolic mic.
+- **Decor upgrades:** furniture and toys can be upgraded three times with trinkets (Spruced up, Hand-painted,
+  Heirloom). Upgrades bring their birds more often, keep them longer, and raise keepsake odds.
+- **Pantry:** holds bought seed. It grows from Kitchen shelf to Seed bins, Potting shed and Seed barn. Seed comes in
+  bags, sacks (cheaper) and crates (cheapest).
+- **Currencies:** coins (seed, feeders, travel), trinkets (furniture, toys, upgrades, guides, decor), golden
+  feathers (camera gear and special things).
+
+## Travel
+
+- One trip at a time, and home keeps running while you're away.
+- A trip sights 4 birds of that region. At least one is always a bird you don't have yet.
+- When the trip ends, **you pick** one of the new birds to bring home. It's never a repeat, so every bird can be
+  collected (one trip per bird).
+- A new trip bird is *invited*: it still has to find your porch, through its food or a favourite item. While two
+  invitations are open, you can't start another trip.
+- Fares depend on distance and grow a little as you collect a region. A local guide (paid in trinkets) makes a trip
+  shorter and rare birds likelier. A finished region pays back the fare as a souvenir.
+
+## The livestream (feeder cam)
+
+An eye-level camera on a feeding setup you craft, filmed in front of a blurred place.
+
+- **Setups:** Porch Step, Mossy Log, Stump Spread, Woodland Buffet, Forest Banquet. Bigger ones unlock with fans
+  and coins. Each has at most two big vessels at the front and up to three small ones on a shelf behind.
+- **Crafting:** you pick a vessel for every slot, on two layers (front and back), then a food for every nook.
+  Vessels are cute and made of natural materials: Bark Canoe, River-Stone Dish, Sleeping Fox, Walnut-Shell Row,
+  Pinecone Hedgehog, Stone Turtle, Tipped Clay Pot, Carved-Bird Hopper, Coconut Cup, Big Scallop Shell, Willow Owl,
+  Stone Frog, Gourd House. Low dishes at the front suit ground feeders, the shelf suits perching and clinging birds.
+- **Carved-Bird Hopper:** its roof carving shows a bird you pick from your journal, and that bird comes a bit more often.
+- **Decor:** moss, pinecones, acorns, pebbles, birch bark, wildflowers, toadstools, a carved sign with your channel
+  name, a water dip, a blue feather. Decor is purely for looks and never changes the results.
+- **Places:** Back Garden (your home region's own garden), Woodland Edge, Deep Forest. Each looks different and
+  draws its own specialist birds; some birds avoid some places.
+- **Food:** seeds and treats (Seed Bell, Peanut Wreath, Fruit Wreath, Grub Log) each draw different birds and
+  bring something different to the show (fans, tips, drama). A treat on the starred pedestal is a centrepiece.
+- **Forecast:** before going live you see how long it will run, birds per hour, likely profit, who might come
+  (unmet birds are silhouettes), and suggestions that would really improve it.
+- **Going live:** the stream runs until the food is eaten, the stage stays empty too long, only scraps are left,
+  or 20 hours pass, even with the app closed. Guests come in flocks, hop between dishes and nibble the food down.
+  Squirrels and chipmunks sometimes crash the buffet. The cam cuts between a wide shot and close-ups.
+- **Earnings:** tips, ad money and a snack fund for food eaten on camera, plus a bonus for the best clip. A recap
+  shows the clip of the day. Fans grow from streams and photos, and fan milestones pay bonuses.
+- Stream guests are separate from porch visitors: they don't leave gifts or fill the journal.
+
+## Science grants
+
+Up to 3 offers at a time, up to 2 accepted, 4 days to finish each. Types: log visits of a bird, photograph a group
+of species, take a high-quality photo, or stream a number of hours with birds on camera. Grants only ask for birds
+you can actually attract with what you own.
+
+## Long game
+
+Once the roster, keepsakes and shop are done, coins go into habitat reserves: sponsoring a region (10 levels each)
+makes its birds visit home a little more often.
+
+## Saves and the Android app
+
+- The game saves on the device and keeps progress through every update. Old saves are upgraded automatically and
+  backed up first. Settings can export and import a save.
+- The Android app installs over the old version without uninstalling. See [ANDROID.md](ANDROID.md).

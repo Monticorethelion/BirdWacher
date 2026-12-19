@@ -1,0 +1,51 @@
+# Porchlight Birds: start here
+
+**What it is:** a cozy idle birdwatching game for Android phones, in a scrapbook style. Put out a feeder on your
+porch, wait for birds, photograph them, run a bird-feeder livestream, and travel to bring new birds home.
+49 real species across 6 regions. Plain web code (no build step) wrapped as a signed Android app.
+
+## Status (2026-12-19)
+
+- **Version 1.5.0.** Last game change 2026-12-04 (porch birds drawn at real size). The Android build passes,
+  and it runs the full test suite (143 tests).
+- Everything is built: porch, shop, studio livestream (feeder cam), journal, travel, grants, reserves, save
+  export/import, upgrade-safe APK.
+- The critics still score it below the benchmarks (whole game 6.5 vs Neko Atsume 8.5; livestream 6 vs real feeder
+  cams 8). See [BACKLOG.md](BACKLOG.md).
+- Work now lands as pull requests into the `main` branch.
+
+## Next 3 steps
+
+1. Monti: make `main` the default branch in GitHub (Settings → General → Default branch).
+2. Fix the out-of-date stream-treat wording in the shop (see [BACKLOG.md](BACKLOG.md), known bugs).
+3. Monti: pick the next build loop from [BACKLOG.md](BACKLOG.md). The top candidate is a livestream setup that
+   fills the frame with one big log or stump.
+
+## How we work
+
+- Builder agents per small part, a fresh harsh critic per part, up to 3 loops, always report critic scores.
+  Livestream critics compare against real feeder cams, not Neko Atsume.
+- Run at most one or two builder/critic chains at a time and push after each part. Monti says "pause" if usage
+  gets near 90%.
+- After a change is merged and its Android build passes, run `schtasks /run /tn "Game APK sync"` on Monti's PC
+  through Remote Control. Never copy APKs by hand.
+
+## Docs
+
+| Doc | What's in it |
+| --- | --- |
+| [DESIGN.md](DESIGN.md) | How the game works now |
+| [DECISIONS.md](DECISIONS.md) | What Monti decided, with dates and reasons |
+| [BACKLOG.md](BACKLOG.md) | Ideas, open questions, critic leftovers, known bugs |
+| [ARCHITECTURE.md](ARCHITECTURE.md) | Code layout, shared ids and data shapes (for builders) |
+| [ENGINE.md](ENGINE.md) | Exact rules, state, actions and tuning numbers (for builders; includes version history) |
+| [ANDROID.md](ANDROID.md) | APK build, signing key and upgrade safety |
+
+## Elsewhere
+
+- Repo: [Monticorethelion/BirdWacher](https://github.com/Monticorethelion/BirdWacher), APKs under Actions →
+  "Android APK" → artifact `porchlight-birds-apk`.
+- Release signing key: project files `birds-android-key/` (keep a backup; it can never change).
+- Feeder-cam reference screenshots: project files `uploads/`.
+- On Monti's PC: `OneDrive\Documents\Game Files` (APKs, `old`, `apk-sync`). Birds arrives as
+  `PorchlightBirds.apk`, synced only from builds on `main`.

@@ -1,0 +1,97 @@
+# Decisions
+
+What Monti decided, newest first, and why. Quotes are Monti's own words from the project chat. Only things Monti
+clearly asked for or approved are here; ideas and open questions live in [BACKLOG.md](BACKLOG.md).
+
+## 2026-12-19
+
+- **Trip birds: you pick the bird to bring home.** Keeps what is built: after a trip the player chooses one of the
+  new birds, and it still has to be lured to the porch. This replaces the original idea of a random pick (now in
+  the backlog). Why: it's already built, gives more control, and every bird can still be collected.
+- **APKs go to `Game Files`, not the Birds folder.** `Birds\Older APKs` is retired (left in place, no longer used).
+  `Game Files\old` does the same job.
+- **Add a `main` branch.** Changes land as pull requests into `main`, so "after a change is merged" in the APK rule
+  has something to point at.
+- **Drop "debug" from the APK name and update the PC sync script to match.** It's a signed release build, so
+  the name was misleading. Done the same day: Birds now arrives as `PorchlightBirds.apk`, synced only from `main`.
+- **Project docs set:** START HERE, DESIGN, DECISIONS and BACKLOG in `docs/`, next to the technical references.
+
+## 2026-12-11
+
+- **APK delivery:** "After a change is merged and its Android build passes on GitHub, run this on my PC (ZDesktop)
+  through Remote Control: `schtasks /run /tn "Game APK sync"`. It copies the newest APK of every game into
+  OneDrive\Documents\Game Files under that game's own name, and moves the previous build to Game Files\old.
+  Don't copy APKs by hand." The script and game list are in `Game Files\apk-sync` (`Sync-Apks.ps1`, `games.json`).
+  To add a game, add a line to `games.json` (name, repo, branch, artifact name). The task also runs at login.
+- **One sync for all games, no timers:** "I don't want timers, just triggered after changes are made." The sync
+  set up in another project already covers Birds, so the Birds-only one was removed.
+
+## 2026-12-04
+
+- **Porch birds use real sizes too:** "We fixed some bird sizes with the live stream. can we do that for the main
+  game as well?"
+- **Livestream polish:** "Let's consider bird sizes and tweak them to be a bit better. Let's consider simplifying
+  complicated setups to make them prettier. We want to keep some ability to customize though. Let's consider
+  making each location more unique."
+- **Livestream critics compare against real feeder cams:** "Have the critic use these videos and others to compare
+  against rather than compare against neko atsume." References: a traveling feeder sled in the woods, a 24/7
+  backyard cardinal feeder cam, and a forest "bird buffet" (screenshots are in the project's uploads).
+- **Inspiration, not copying:** "Don't copy them, but take inspiration from them. Cute non- standard vessels.
+  Animal shaped feeders and the like."
+- **Craft the setup in layers:** "If there are options to pick from, even better. It might be fun to craft a setup.
+  Maybe even foreground, midground and background, or just two layers for space and screen reasons." Monti left
+  two vs three to Claude; Claude chose two editable layers (front and back) with the place as a fixed third,
+  because three got cramped on a phone.
+- **Purely decorative options:** "Purely esthetic options too. It doesn't need to have a game purpose"
+- **Natural materials:** "I think a focus on natural materials is a good idea too. It's for the birds after all."
+- **Bird-shaped roofs:** Monti shared a feeder with bird-shaped roofs: "This is a fun idea too." Built as the
+  Carved-Bird Hopper.
+
+## 2026-12-03
+
+- **Add the Carolina wren:** "We really like the local Carolina wrens and would love to see them in the game. They
+  are also very cute."
+- **Livestream becomes a seed-layout mini game:** "have the live stream have an initial setup process with the bird
+  seed layout, then the steam goes for however long the seed lasts. Makes it more interactive and purchasing
+  different bird seed might have different results." Also "a bulk bird seed purchase and or storage option" and
+  "the stream setup gets bigger and bigger seed setups as you get deeper into this mini game". Run through the same
+  build and critic loops.
+- **One more loop** on the livestream and the wren: "Run one more loop to fix those issues and rescore."
+- **Visual fixes:** birds clipping the top of the screen and distant birds flying in front of the porch pillar must
+  be fixed, plus "Check for other visual issues too please". The sweep waited for the other build and was redone on
+  top of it: "please redo any work in that new build vs using this work".
+
+## 2026-11-30
+
+- **Build it:** "Build a birdwatching phone idle game so that it beats Neko Atsume." Split into small, checkable
+  parts; builder agents per part; "a separate harsh critic sub-agent with no prior attachment to the draft" compares
+  blind against Neko Atsume and sends back the biggest flaw. "Keep looping on each part until the critic is
+  genuinely wowed and judges our version better than the benchmark—or until 3 loops pass. Then run a final
+  integration check across the whole project. Always include critic scores in outputs." Include the details from
+  the earlier idea notes (home and travel, money sources, upgrades, show/hide list, catalog).
+- **Art style:** "Make the art style for the app look like a cozy scrapbook style."
+- **Usage pause:** "please pause all progress if my usage reaches 90%". Claude can't read the usage meter, so work
+  is pushed at checkpoints and Monti says "pause" when close.
+- **Model:** threads use Opus from now on, including the build that was running.
+- **Android APK:** "Can we make it an apk for android?"
+- **Upgrades keep progress:** "Previously in another app we had issues updating new versions. Please ensure it can
+  be upgraded without a forced uninstall and saves any progress already underway." This is why the app id, signing
+  key and save key never change (see [ANDROID.md](ANDROID.md)). The signing key is stored as GitHub repository secrets.
+- **Resume leaner after the usage limit:** after the 5-hour limit was hit, Monti chose to resume with one or two
+  builder/critic chains at a time, pushing after each.
+- **Porch scenery:** "Porch scenery should at least hit 7 or better. Loop that at most 2 more times." (It reached 7.5.)
+
+## 2026-11-29
+
+- **Home and travel** (idea notes that the 2026-11-30 build was told to include): "You're home location sets what
+  birds you see as a baseline." Ways to make money: "a YouTube channel where you live stream birds like a bird
+  feeder cam setup", "grants from scientific sources looking for footage of birds", and "the birds give you money
+  and other special currency". Upgrades: "better camera equipment, better bird seed and toys". "Money let's you
+  travel to different locations and see other types of birds." "a selectable list of which birds you want to see
+  or hide". "A catalog of birds would be nice too with a picture element like neko atsume." (How trip birds come
+  home was changed on 2026-12-19.)
+
+## 2026-11-28
+
+- **The concept:** "Birdwatching game - in the gameplay style of neko atsume - set up bird feeder on your porch.
+  Wait for birds to arrive - birds leave trinkets which allow you to upgrade your porch furniture"
