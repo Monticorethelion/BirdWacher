@@ -3,11 +3,6 @@
 Ideas, open questions and unbuilt plans. Nothing here is decided. When Monti approves something, it moves to
 [DECISIONS.md](DECISIONS.md).
 
-## Next up (approved, not done yet)
-
-- **Make `main` the default branch** on GitHub (Settings → General → Default branch). Claude can't change repo
-  settings from here.
-
 ## Open questions for Monti
 
 - **Hanging poses:** four birds hang upside down in showcase art only. Turn that pose off everywhere? (Offered
