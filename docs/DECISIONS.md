@@ -11,7 +11,7 @@ clearly asked for or approved are here; ideas and open questions live in [BACKLO
 - **APKs go to `Game Files`, not the Birds folder.** `Birds\Older APKs` is retired (left in place, no longer used).
   `Game Files\old` does the same job.
 - **Add a `main` branch.** Changes land as pull requests into `main`, so "after a change is merged" in the APK rule
-  has something to point at.
+  has something to point at. `main` became the default branch the same day.
 - **Drop "debug" from the APK name and update the PC sync script to match.** It's a signed release build, so
   the name was misleading. Done the same day: Birds now arrives as `PorchlightBirds.apk`, synced only from `main`.
 - **Project docs set:** START HERE, DESIGN, DECISIONS and BACKLOG in `docs/`, next to the technical references.

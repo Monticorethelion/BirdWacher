@@ -12,14 +12,14 @@ porch, wait for birds, photograph them, run a bird-feeder livestream, and travel
   export/import, upgrade-safe APK.
 - The critics still score it below the benchmarks (whole game 6.5 vs Neko Atsume 8.5; livestream 6 vs real feeder
   cams 8). See [BACKLOG.md](BACKLOG.md).
-- Work now lands as pull requests into the `main` branch.
+- Work now lands as pull requests into `main`, the default branch.
 
 ## Next 3 steps
 
-1. Monti: make `main` the default branch in GitHub (Settings → General → Default branch).
-2. Fix the out-of-date stream-treat wording in the shop (see [BACKLOG.md](BACKLOG.md), known bugs).
-3. Monti: pick the next build loop from [BACKLOG.md](BACKLOG.md). The top candidate is a livestream setup that
+1. Fix the out-of-date stream-treat wording in the shop (see [BACKLOG.md](BACKLOG.md), known bugs).
+2. Monti: pick the next build loop from [BACKLOG.md](BACKLOG.md). The top candidate is a livestream setup that
    fills the frame with one big log or stump.
+3. Monti: answer the open questions in [BACKLOG.md](BACKLOG.md) (hanging poses, syncing on unlock).
 
 ## How we work
 
