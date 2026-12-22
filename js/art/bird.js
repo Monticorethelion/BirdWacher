@@ -685,6 +685,42 @@ const SPECIES = {
     fit: [0.74, 22],
   },
 
+  passerinis_tanager: { // velvet black with a scarlet rump that glows below the folded wings, a pale silvery-blue bill and a dark eye
+    bw: 23, bh: 18, hr: 15, tilt: 24, leg: 9, legC: '#4a4048', legW: 1.5, hx: 0.78, hy: 0.6,
+    body: '#1f1b21', marks: [['#e3192b', -0.74, -0.12, 0.44, 0.72, 8], ['#ff5a4a', -0.66, -0.36, 0.2, 0.18], ['#3a3442', 0.55, 0.3, 0.32, 0.42, -24], ['#4e4860', 0.7, 0.05, 0.1, 0.32, -24], ['#46405a', 0.15, -0.9, 0.72, 0.13, 4]],
+    hc: '#1f1b21', hm: [['#4a4458', -0.15, -0.66, 0.52, 0.15, -14], ['#3a3446', 0.7, 0.3, 0.2, 0.3]], dark: 1,
+    eye: { r: 0.21 },
+    bill: { L: 0.6, D: 0.5, c: '#c8d8ec', c2: '#a9bfdc', arch: 0.05 }, // swollen, silvery-blue
+    wing: { c: '#19161b', len: 0.7, marks: [['#3a3442', 0.4, -0.3, 0.4, 0.12, 6], ['#34303a', 0.55, 0.36, 0.03, 0.42, 15]] },
+    tail: { c: '#1a171c', len: 22, w0: 5.2, w1: 5.3, end: 'square', droop: 4, marks: [['#e3192b', 0.04, 0, 0.16, 1.3]] },
+  },
+  great_kiskadee: { // a big-headed flycatcher: brown back, lemon-yellow belly, white throat, black crown and mask with a bold white band between, a heavy flat black bill
+    bw: 25, bh: 19, hr: 16.5, tilt: 22, leg: 9, legC: '#2a2624', legW: 1.6, hx: 0.8, hy: 0.62, fit: [0.92, 4],
+    body: '#86683e', marks: [under('#f8d01c', 1.2), ['#f8d01c', 0.72, 0.32, 0.36, 0.5]],
+    hc: W, hm: [cap(K, -0.7), ['#f6c81a', -0.2, -1.02, 0.3, 0.07, 8], [K, 0.08, 0.04, 1.2, 0.19, 2], [W, 0.62, 0.66, 0.6, 0.42]], dark: 1,
+    bill: { L: 0.9, D: 0.36, c: '#221e1c', arch: 0.03 },
+    wing: { c: '#7a5a32', marks: [['#c4702e', 0.5, 0.22, 0.62, 0.5], ['#d8843a', 0.62, 0.52, 0.5, 0.14, 6], ['#e09048', 0.32, 0.2, 0.04, 0.55, 15], ['#e09048', 0.55, 0.3, 0.04, 0.5, 15], ['#c4702e', 0.05, -0.3, 0.34, 0.32]] },
+    tail: { c: '#7a5832', len: 22, w0: 5.4, w1: 5.6, end: 'square', droop: 6, marks: [['#c4702e', 0.6, 0.8, 0.5, 0.28], ['#c4702e', 0.6, -0.8, 0.5, 0.28]] },
+  },
+  red_legged_honeycreeper: { // a small violet-blue honeycreeper: turquoise cap, black mask, black back, wings and tail, a long curved bill and bright red legs
+    bw: 19, bh: 15.5, hr: 13.5, tilt: 26, leg: 12, legC: '#ec2e26', legW: 2.1, hx: 0.8, hy: 0.6,
+    body: '#3f44cc', marks: [[K, -0.25, -0.8, 0.95, 0.42, 6], ['#5a5fe0', 0.55, 0.35, 0.36, 0.42]],
+    hc: '#3f44cc', hm: [cap('#58eee6', -0.4, 8), [K, 0.3, -0.06, 0.78, 0.17, 6]], dark: 1,
+    bill: { L: 1.0, D: 0.22, c: K, droop: 0.24 },
+    lining: '#f6d02a', // a flash of lemon-yellow under the wings, only in flight
+    wing: { c: '#1d1b22', marks: [['#36343e', 0.55, 0.32, 0.03, 0.45, 15]] },
+    tail: { c: '#1d1b22', len: 14, w0: 4.2, w1: 4.2, end: 'square', droop: 6 },
+  },
+  montezuma_oropendola: { // a crow-sized oropendola: chestnut body, black head, a bare blue cheek and pink wattle, a huge black bill tipped orange, a yellow tail with a dark centre
+    bw: 34, bh: 19.5, hr: 12.5, tilt: 34, leg: 14, legC: '#2a2422', legW: 2.6, hx: 0.9, hy: 0.56, fit: [0.86, 5], // long and heavy: a slim head on a big body
+    body: '#6a2e16', marks: [['#221c1a', 0.86, 0.1, 0.36, 0.72, -10], ['#3a1c12', 0.55, 0.45, 0.42, 0.45, -20], ['#8a4426', -0.3, -0.3, 0.5, 0.3, -6]],
+    hc: '#221c1a', hm: [['#463c3a', -0.2, -0.66, 0.52, 0.15, -14], ['#4aa8ea', 0.38, 0.3, 0.46, 0.36, -14], ['#9cd6f6', 0.3, 0.2, 0.16, 0.1, -12], ['#f27a96', 0.82, 0.86, 0.3, 0.4]], dark: 1,
+    eye: { r: 0.2 },
+    bill: { L: 2.1, D: 0.9, c: '#1e1a18', c2: '#1e1a18', arch: 0.1, droop: 0.1, front: 1, uf: 0.56, mu: [['#f2841c', 2.85, 0.0, 0.5, 0.7]], ml: [['#f2841c', 2.75, 0.3, 0.5, 0.6]] },
+    wing: { c: '#7e3a1c', len: 1.1, marks: [['#9a5030', 0.3, -0.2, 0.4, 0.3], ['#5e2a14', 0.86, 0.1, 0.3, 0.55], ['#5e2a14', 0.55, 0.36, 0.03, 0.42, 15]] },
+    tail: { c: '#f4c41c', len: 40, w0: 6.5, w1: 7.6, end: 'round', droop: 8, marks: [['#3e2010', 0.55, 0, 0.6, 0.2], ['#fbe27a', 0.55, 0.62, 0.5, 0.1]] },
+  },
+
   // ───────── outback_station ─────────
   galah: {
     ...PARROT, legC: '#7a7a80',
@@ -762,6 +798,40 @@ const SPECIES = {
     tail: { c: '#fbf7ef', len: 20, w0: 6, w1: 5.5, end: 'square', droop: 0 },
     fit: [0.84, 0],
   },
+  diamond_dove: { // a tiny long-tailed dove: blue-grey head and breast, grey-brown wings starred with white, a thick coral-red eye ring
+    ...DOVE, bw: 23, bh: 16, hr: 11.5, tilt: 16, leg: 5, legC: '#e07a80', hx: 0.86, hy: 0.7, fit: [0.94, 10],
+    body: '#a7b2be', marks: [under('#c8d0d8'), ['#f4f2ec', -0.4, 0.78, 0.5, 0.28]],
+    hc: '#aab6c4',
+    eye: { ring: '#f0483a', ringW: 2.7, iris: '#f2902a', r: 0.19 },
+    bill: { L: 0.46, D: 0.2, c: '#5a5660', droop: 0.05 },
+    wing: { c: '#958e82', fs: 'pt', marks: [['#857f76', 0.92, 0.1, 0.25, 0.6], ...spots(W, 0.48, 0.1, 0.36, 0.42, 14, 0.052)] },
+    tail: { c: '#8a8f97', len: 32, w0: 4.6, w1: 3, end: 'point', droop: 2, marks: [[W, 0.75, 0.82, 0.42, 0.3], [W, 0.75, -0.82, 0.42, 0.3]] },
+  },
+  willie_wagtail: { // a black-and-white fantail: black head, throat, back and wings, a white belly, a white eyebrow and a long fanned tail swished side to side
+    bw: 20, bh: 16, hr: 14, tilt: 16, leg: 11, legC: '#2a2624', legW: 1.3, hx: 0.76, hy: 0.62,
+    body: '#1f1d20', marks: [[W, -0.05, 0.98, 0.78, 0.46, -10], ['#3a3840', -0.2, -0.6, 0.6, 0.18, -6]],
+    hc: '#1f1d20', hm: [[W, 0.4, -0.52, 0.82, 0.28, -10], ['#e8e4dc', 0.62, 0.34, 0.06, 0.05], ['#3a3840', -0.3, -0.6, 0.45, 0.14, -14]], dark: 1,
+    eye: { r: 0.21 },
+    bill: { L: 0.44, D: 0.24, c: '#1a181a' },
+    wing: { c: '#19171a', marks: [['#38363e', 0.4, -0.25, 0.4, 0.12, 6], ['#34323a', 0.55, 0.36, 0.03, 0.42, 15]] },
+    tail: { c: '#1b191c', len: 36, w0: 3.6, w1: 10.5, end: 'round', droop: -30 },
+  },
+  apostlebird: { // a stocky grey bird streaked paler on the head and breast, warm brown wings, a long black tail and a short stout black bill
+    bw: 27, bh: 20, hr: 15, tilt: 22, leg: 12, legC: '#2a2624', legW: 2, hx: 0.8, hy: 0.6, fit: [0.88, 6],
+    body: '#7d8185', marks: [under('#90949a'), ...spots('#b0b4b8', 0.58, 0.32, 0.38, 0.45, 9, 0.12, 0.03, -20)],
+    hc: '#7d8185', hm: [...spots('#adb1b6', 0.05, -0.15, 0.68, 0.62, 8, 0.22, 0.05, -8), ['#9ca0a5', 0.62, 0.7, 0.5, 0.35]],
+    bill: { L: 0.5, D: 0.44, c: '#24201e', arch: 0.06 },
+    wing: { c: '#8a5228', len: 1.08, marks: [['#a8683a', 0.3, -0.2, 0.45, 0.34], ['#c08050', 0.55, 0.36, 0.03, 0.42, 15], ['#5a3418', 0.88, 0.1, 0.28, 0.55]] },
+    tail: { c: '#141214', len: 42, w0: 5.6, w1: 6.8, end: 'round', droop: 4, marks: [['#2e3632', 0.5, 0.2, 0.5, 0.1]] },
+  },
+  australian_ringneck: { // the Twenty-eight form of the ringneck: a sooty-black hood with blue cheeks and a red brow, a thick yellow collar, green all over below, a long green-blue tail
+    ...PARROT, bw: 24, bh: 18.5, hr: 15, legC: '#6a6a72', fit: [0.86, 8],
+    body: '#38a04a', marks: [['#5cc05a', 0.05, 0.9, 0.9, 0.55, -10], ['#2c8a3e', -0.35, -0.62, 0.8, 0.4], ['#f4d42a', 0.74, -0.46, 0.2, 0.8, 22]], // the Twenty-eight form: green below too, no yellow belly
+    hc: '#2a2a2e', hm: [['#4f78d8', 0.4, 0.44, 0.4, 0.3, -12], ['#f4d42a', -0.48, 0.58, 0.85, 0.32, 48], ['#d8302a', 0.8, -0.44, 0.24, 0.14, -32], ['#3a3a40', -0.2, -0.6, 0.5, 0.2, -10]], dark: 1,
+    bill: { L: 0.46, D: 0.66, c: '#d9d8d0', hook: 0.36, front: 1, uf: 0.62 },
+    wing: { c: '#2f9a46', fs: 'pt', marks: [['#5ac25a', 0.25, -0.3, 0.4, 0.3], ['#3a6ac8', 0.86, 0.1, 0.3, 0.55]] },
+    tail: { c: '#2f8c6a', len: 38, w0: 5, w1: 2.4, end: 'point', droop: -2, marks: [['#4a8ad8', 0.75, 0.7, 0.4, 0.35], ['#4a8ad8', 0.75, -0.7, 0.4, 0.35]] },
+  },
 };
 // ───────────────────────── plumage variants ─────────────────────────
 // birdSVG(id, { variant }) swaps plumage for a second look of the same species: most often the female, sometimes a
@@ -796,6 +866,8 @@ const VARIANTS = {
   pyrrhuloxia: { f: { label: 'female', o: (b) => ({ body: '#9a9ca2', hc: '#9a9ca2', marks: [under('#c6c7cb'), ['#e0b8bc', 0.4, 0.62, 0.22, 0.26, -24]], hm: [['#7e8086', 0.92, 0.12, 0.2, 0.26], ['#c2c3c8', 0.62, 0.82, 0.5, 0.36]], crest: { ...b.crest, c: '#9a9ca2', tip: '#d8283c', len: 1.3 }, eye: { ring: '#9a9ca2' }, face: {}, bill: { ...b.bill, c: '#f6c81e', c2: '#e6b012', D: 0.8 }, wing: { c: '#86888e', marks: [['#c85a64', 0.55, 0.74, 0.62, 0.13, 4], ['#c85a64', 0.96, 0.35, 0.13, 0.4, 10]], fm: [['#c85a64', 0.6, 0.9, 0.5, 0.11, 4], ['#c85a64', 0.95, 0.3, 0.16, 0.5, 8]] }, tail: { ...b.tail, c: '#7c7a7e', marks: [['#bc5058', 0.55, 0.95, 0.55, 0.14], ['#bc5058', 0.55, -0.95, 0.55, 0.14]] } }) } }, // a buff-grey bird: only a blush on the breast, red at the crest tip and the wing and tail edges
   phainopepla: { f: { label: 'female', o: (b) => ({ body: '#77726f', marks: [['#8a8582', 0.45, 0.5, 0.5, 0.32, -20]], hc: '#77726f', hm: [], dark: 0, crest: { ...b.crest, c: '#77726f' }, lining: '#c9c3bd', wing: { c: '#65605e', fm: [['#c9c3bd', 0.62, 0.05, 0.24, 0.55, 6]], marks: [['#aaa49e', 0.36, 0.3, 0.03, 0.42, 15], ['#aaa49e', 0.56, 0.44, 0.03, 0.38, 15]] }, tail: { ...b.tail, c: '#5e5957' } }) } },
   eurasian_blackbird: { f: { label: 'female', o: (b) => ({ body: '#5f4735', marks: [under('#715640'), ...spots('#45321f', 0.55, 0.55, 0.42, 0.3, 9, 0.07, 0.05)], hc: '#5f4735', hm: [['#9c8064', 0.62, 0.8, 0.5, 0.38], ...spots('#4c3826', 0.62, 0.82, 0.34, 0.24, 5, 0.06, 0.05)], dark: 0, eye: { ring: '#7c624c', r: 0.19 }, bill: { ...b.bill, c: '#a8843a', c2: '#967434' }, wing: { ...b.wing, c: '#4f3b2c', marks: [] }, tail: { ...b.tail, c: '#47352a' } }) } },
+  passerinis_tanager: { f: { label: 'female', o: (b) => ({ body: '#7b7a4c', marks: [under('#e8a43a', 1.1), ['#eaa232', -0.74, -0.12, 0.44, 0.72, 8], ['#c9c27a', 0.5, 0.3, 0.3, 0.3]], hc: '#8c8e8c', hm: [['#a2a4a2', 0.62, 0.72, 0.5, 0.36], ['#c99a50', 0.7, 0.98, 0.5, 0.26]], dark: 0, wing: { c: '#5f5e3a', len: 0.7, marks: [['#8a8858', 0.55, 0.36, 0.03, 0.42, 15]] }, tail: { ...b.tail, c: '#55533a', marks: [['#e2962e', 0.04, 0, 0.16, 1.3]] } }) } }, // grey head, olive back, ochre-orange rump and breast
+  red_legged_honeycreeper: { f: { label: 'female', o: (b) => ({ body: '#7d8a44', marks: [under('#d6d082'), ...spots('#a2a45a', 0.5, 0.55, 0.4, 0.25, 7, 0.14, 0.03, -10)], hc: '#7d8a44', hm: [['#c8cc8a', 0.3, -0.42, 0.55, 0.09, -6], ['#d6d082', 0.6, 0.72, 0.5, 0.36]], dark: 0, legC: '#f2647e', legW: 2.5, lining: '#d8d27a', wing: { c: '#56602c', marks: [['#8a925a', 0.55, 0.32, 0.03, 0.45, 15]] }, tail: { ...b.tail, c: '#4e5628' } }) } }, // olive-drab, buff-yellow below, faintly streaked, a pale brow, the long black bill and pink-red legs
   budgerigar: { blue: { label: 'blue morph', o: (b) => ({ body: '#5aa6e8', hc: '#f6f4ea', wing: { ...b.wing, c: '#eef0ee' }, tail: { ...b.tail, c: '#2a3a8a' } }) } },
 };
 /** The extra looks a species can show: [{ id: 'f' | 'juv' | 'blue', label }]. Empty for species with one look. */
@@ -1047,6 +1119,10 @@ const SIG = {
   lessons_motmot: { ff: 'preen', zz: 'loaf', fl: 'glide', best: 'perch', call: 'coo', face: { lid: [0.16, K] }, sig: { perch: { tailDroop: -5, tilt: 30, fx: ['tick'] }, sing: { tailDroop: -22, fx: ['tick'] } } },
   keel_billed_toucan: { face: { squint: [0.3, '#9ccf5a'] }, ff: 'shake', zz: 'fold', fl: 'glide', best: 'peck', call: 'squeak', sig: { peck: { tilt: 48, headRot: -34, hdx: -2, hdy: 0, tailDroop: 0, gape: 1, fx: ['toss'], eye: 'open' } } },
   resplendent_quetzal: { face: { big: 1.18 }, ff: 'preen', fl: 'up', best: 'fly', call: 'whistle' },
+  passerinis_tanager: { face: { pupil: 0.8 }, ff: 'bath', fl: 'down', best: 'perch', call: 'notes', sig: { perch: { tilt: 30, wing: 'droop', tailDroop: -6, headRot: -4 }, peck: { hold: 'berry:#f2d04a' } } }, // perch = wings held a little apart so the scarlet rump blazes
+  great_kiskadee: { ff: 'bath', zz: 'loaf', fl: 'up', best: 'sing', call: 'shout', face: { brow: [10, W, 1.8, -1.7] }, sig: { sing: { tilt: 30, headRot: -28, gape: 1.2, raise: 1 }, peck: { hold: 'fish', tailDroop: -10 } } }, // sing = shouting its own name; peck = a minnow out of the pond
+  red_legged_honeycreeper: { face: { pupil: 0.8 }, ff: 'stretch', fl: 'up', best: 'peck', k: 0.86, call: 'squeak', sig: { peck: { tilt: 8, headRot: 50, legs: 'stretch', tailDroop: -16, prop: 'flower', hdx: 2 }, perch: { headRot: -8, legs: 'stretch' } } }, // peck = up on tiptoe in red stockings, bill in a flower
+  montezuma_oropendola: { ff: 'preen', zz: 'loaf', fl: 'glide', best: 'sing', call: 'gurgle', face: { pupil: 0.8 }, sig: { sing: { tilt: -16, headRot: 34, hdx: 2, hdy: 3, tailDroop: -44, wing: 'droop', gape: 0.7, eye: 'open', blush: 0 }, peck: { hold: 'berry:#f2c41c', fx: ['berries'] } } }, // sing = the bow: tipped right forward, tail up, gurgling
   // outback_station
   galah: { face: { squint: [0.3, '#e3718c'] }, ff: 'shake', zz: 'oneleg', fl: 'down', best: 'sing', call: 'shout', sig: { sing: { mode: 'hang', wire: 'wire', legs: 'one', tilt: 40, headRot: 200, flipHead: 1, spin: -12, eye: 'happy', raise: 1.2, gape: 0.8, blush: 0, dx: -22 }, perch: { raise: 0.5 } } },
   zebra_finch: { face: { big: 1.08 }, ff: 'dust', zz: 'ball', fl: 'bound', best: 'peck', call: 'squeak', sig: { peck: { headRot: 36, tailDroop: -16, hold: 'straw', fx: ['tug'] } } },
@@ -1055,6 +1131,10 @@ const SIG = {
   australian_magpie: { ff: 'sun', zz: 'oneleg', fl: 'up', best: 'sing', call: 'aria', face: { lid: [0.2, K], pupil: 0.7 }, sig: { perch: { legs: 'stride', tilt: 20 }, sing: { headRot: -62, tilt: 38, hdx: -3 } } },
   laughing_kookaburra: { zz: 'loaf', fl: 'down', best: 'sing', call: 'ha', face: { brow: [4, '#4a3626', 2.2, -1.5] }, sig: { sing: { headRot: -58, tilt: 50, hdx: -3, gape: 1.5, tailDroop: -24 }, perch: { headRot: 4 } } },
   splendid_fairywren: { face: { big: 1.12 }, ff: 'shake', zz: 'ball', fl: 'flutter', best: 'peck', sig: { peck: { tailDroop: -34, hold: 'petal:#8a4fd0', raise: 1, headRot: 40 }, perch: { legs: 'hop', lift: 5, fx: ['hop'] } } },
+  diamond_dove: { face: { big: 1.06 }, ff: 'sun', zz: 'loaf', fl: 'down', best: 'perch', call: 'coo', k: 0.86, sig: { perch: { tilt: 10, tailDroop: -14, fx: ['bob'] }, peck: { legs: 'stride' } } },
+  willie_wagtail: { face: { big: 1.08 }, ff: 'stretch', zz: 'ball', fl: 'glide', best: 'perch', call: 'notes', sig: { perch: { tailFan: 2.2, tailDroop: -40, fx: ['wag'], headRot: -6 }, peck: { hold: 'fly', tailFan: 2, tailDroop: -34, fx: ['wag'] }, sing: { tailFan: 2, tailDroop: -34 }, fluff: { tailFan: 2.2, tailDroop: -32 } } }, // the tail never stops: one fanned, cocked tail caught mid-wag, swish lines either side
+  apostlebird: { ff: 'dust', zz: 'loaf', fl: 'glide', best: 'sing', call: 'shout', face: { pupil: 0.8 }, sig: { sing: { fx: ['gang'], headRot: -16, tilt: 26 }, perch: { legs: 'hop', lift: 5, fx: ['hop'], headRot: -6 }, peck: { hold: 'seed' } } }, // sing = never alone: the gang shouts along behind it
+  australian_ringneck: { face: { lid: [0.16, '#2a2a2e'] }, ff: 'bath', zz: 'oneleg', fl: 'glide', best: 'perch', call: 'shout', sig: { perch: { headRot: -12, tilt: 40 }, peck: { hold: 'almond', raise: 0.5 } } }, // perch = head turned so the yellow collar shows
   pink_cockatoo: { face: { lid: [0.2, '#f4ab9c'] }, ff: 'stretch', zz: 'oneleg', fl: 'up', best: 'sing', call: 'ask', sig: { perch: { raise: 0.55 }, peck: { raise: 0.25 }, sleep: { raise: 0.12 }, fly: { raise: 0.4 }, sing: { raise: 1.3 }, fluff: { raise: 1.15 } } },
 };
 
@@ -1161,6 +1241,9 @@ function heldSVG(kind, k) {
     case 'acorn': s = `<path d="M0 -3.500C5 -4.500 9 -2 9.500 0C9 2 5 4.500 0 3.500Z" fill="#d9a04e" stroke="#7d5320" stroke-width=".8"/><path d="M-.5 -4C-3.500 -3 -3.500 3 -.5 4C1.500 2 1.500 -2 -.5 -4Z" fill="#8a5a2c" stroke="#4a2f14" stroke-width=".8"/>`; break;
     case 'straw': s = `<path d="M-9 4C-2 1 6 -2 15 -7" fill="none" stroke="#a87a1c" stroke-width="2.200" stroke-linecap="round"/><path d="M-9 4C-2 1 6 -2 15 -7" fill="none" stroke="#f0c84a" stroke-width="1.200" stroke-linecap="round"/><path d="M15 -7l3 -3M15 -7l4 -.5M13 -6l2 -4" stroke="#c99a2e" stroke-width=".9" stroke-linecap="round"/>`; break;
     case 'fluff': s = `<g stroke="#b9b2a4" stroke-width=".6" stroke-linecap="round"><path d="M0 0L5 -6M0 0L7 -3M0 0L8 1M0 0L6 5M0 0L2 -7"/></g><g fill="#fffdf6" stroke="#b9b2a4" stroke-width=".5"><circle cx="5" cy="-6" r="1.400"/><circle cx="7" cy="-3" r="1.400"/><circle cx="8" cy="1" r="1.400"/><circle cx="6" cy="5" r="1.400"/><circle cx="2" cy="-7" r="1.400"/></g>`; break;
+    case 'fish': s = `<path d="M-1 0C2 -3 8 -3.500 11 -.8L14.500 -3.200L13.800 1.600L11 .6C8 3.200 2 3 -1 0Z" fill="#c4d2dc" stroke="#5a6a78" stroke-width=".7" stroke-linejoin="round"/><path d="M1 -.6C4 -2.400 8 -2.400 10.500 -.8" fill="none" stroke="#6f8494" stroke-width="1"/><circle cx="1.600" cy="-.4" r=".7" fill="#1f1a18"/>`; break;
+    case 'fly': s = `<ellipse cx="3" cy="0" rx="3.200" ry="2.100" fill="#2f5a5a" stroke="#132a2a" stroke-width=".6"/><circle cx="-.4" cy="0" r="1.600" fill="#b8282a"/><path d="M3 -1.500C5 -5.500 9 -5 8.500 -2.500C7.500 -1 5 -1 3 -1.500ZM3 1.500C5 5.500 9 5 8.500 2.500C7.500 1 5 1 3 1.500Z" fill="#eef4f8" fill-opacity=".85" stroke="#7a8a94" stroke-width=".5"/>`; break;
+    case 'almond': s = `<path d="M-1 0C1 -3.500 7 -4.200 10.500 0C7 4.200 1 3.500 -1 0Z" fill="#c99a62" stroke="#7a5428" stroke-width=".7"/><g fill="#9a6e3a"><circle cx="3" cy="-1" r=".5"/><circle cx="5.500" cy=".8" r=".5"/><circle cx="7.500" cy="-.8" r=".5"/></g>`; break;
     case 'suet': s = `<path d="M-2 -4L6 -5L8 2L1 5L-3 1Z" fill="#f3e6c8" stroke="#a89468" stroke-width=".8" stroke-linejoin="round"/><circle cx="2" cy="-1" r=".8" fill="#6b4526"/><circle cx="5" cy="1" r=".7" fill="#c8553d"/>`; break;
     case 'plume': s = `<path d="M0 0C-1 -5 3 -10 9 -12C10 -6 6 -1 0 0Z" fill="${col}" stroke="${shade(col, -0.4)}" stroke-width=".7" stroke-linejoin="round"/><path d="M-1 1L8 -11" stroke="${shade(col, 0.5)}" stroke-width=".7" stroke-linecap="round"/>`; break;
     case 'gift': s = `<g transform="translate(3 2) scale(.3) translate(-32 -32)" filter="none">${col}</g>`; return s;
@@ -1218,6 +1301,7 @@ function wireSVG(type, y, gx) {
 // Call marks for the sing pose, in box coordinates. (x, y) is where the sound leaves the bill, sx = facing (+1/-1).
 const GLYPH = {
   H: 'M0 0V7M0 3.500H4M4 0V7', A: 'M0 7L2.500 0L5 7M1 4.700H4', '?': 'M0 1.800C0 -.8 4.500 -.8 4.500 1.800C4.500 3.600 2.200 3.400 2.200 5.400M2.200 7.600v.2', '!': 'M0 0V5M0 7.400v.2',
+  2: 'M0 1.600C.4 -.6 4.400 -.6 4.400 1.800C4.400 3.800 1 5 0 7H4.600', 8: 'M2.300 3.400C-.3 3 -.3 -.2 2.300 0C4.900 -.2 4.900 3 2.300 3.400C-.6 3.800 -.6 7.400 2.300 7.200C5.200 7.400 5.200 3.800 2.300 3.400Z',
 };
 const glyph = (ch, x, y, s, col, r = 0) => `<path transform="translate(${f(x)} ${f(y)}) scale(${s}) rotate(${r})" d="${GLYPH[ch]}" fill="none" stroke="${col}" stroke-width="1.500" stroke-linecap="round" stroke-linejoin="round"/>`;
 function callSVG(type, x, y, sx) {
@@ -1245,6 +1329,11 @@ function callSVG(type, x, y, sx) {
       return NOTE(X(0), y + 2, 0.8, A) + `<path d="M${f(X(7))} ${f(y - 2)}l${2 * sx} -3l${2 * sx} 3l${2 * sx} -3" fill="none" stroke="${B}" stroke-width="1.300" stroke-linecap="round" stroke-linejoin="round"/>` +
         `<g transform="translate(${f(bx)} ${f(by)}) rotate(${sx * 14})"><path d="M-4 3C-4 -1 -3 -4 0 -4C3 -4 4 -1 4 3L5 4.500H-5Z" fill="#f2c62a" stroke="${A}" stroke-width="1" stroke-linejoin="round"/><circle cy="5.600" r="1.200" fill="${A}"/></g>` +
         `<path d="M${f(bx - 8)} ${f(by - 3)}l-2 -2M${f(bx - 8.5)} ${f(by + 2)}h-2.500M${f(bx + 7)} ${f(by - 3)}l2 -2M${f(bx + 7.5)} ${f(by + 2)}h2.500" ${MO}/>`;
+    }
+    case 'gurgle': { // the oropendola's liquid song: a pour of bubbles tumbling out of the bill
+      let s = `<path d="M${f(X(-1))} ${f(y + 1)}q${3 * sx} 4 ${6 * sx} 0t${6 * sx} 0t${6 * sx} 0" ${MO} stroke-width="1.500"/>`;
+      for (const [dx, dy, r, col] of [[4, -6, 2.6, A], [11, -11, 3.4, B], [18, -4, 2.2, A], [15, -19, 2, B], [23, -12, 1.6, A]]) s += `<circle cx="${f(X(dx))}" cy="${f(y + dy)}" r="${r}" fill="#fffaf0" fill-opacity=".7" stroke="${col}" stroke-width="1.200"/>`;
+      return s;
     }
     case 'squeak': return `<g fill="none" stroke="${A}" stroke-width="1.400" stroke-linecap="round"><path d="M${f(X(0))} ${f(y - 5)}l${4 * sx} -4M${f(X(2))} ${f(y)}h${5.5 * sx}M${f(X(0))} ${f(y + 5)}l${4 * sx} 4"/></g>` + NOTE(X(11), y - 9, 0.7, B);
     case 'kettle': { const x0 = sx > 0 ? 0 : 6; return NOTE(X(x0), y + 3, 0.72, A) + NOTE(X(x0 + 8), y - 4, 0.88, B) + NOTE(X(x0 + 16), y - 12, 1.05, A) + `<path d="M${f(X(x0 - 3))} ${f(y + 10)}l${4 * sx} -3l${4 * sx} 2l${4 * sx} -3l${4 * sx} 2l${4 * sx} -3" ${MO}/>` + glyph('!', X(x0 + 23), y - 6, 1.1, B, sx * 10); }
@@ -1543,6 +1632,16 @@ function build(id, c0, pose, uid, flip, opts = {}) {
     else if (fx === 'scold' && tipG && !LOD) { // the wren's churring scold: short sharp ticks fanned out ahead of the bill
       const [x, y] = tipG;
       fxS += `<path d="M${f(x + 4)} ${f(y - 6)}l4 -4.500M${f(x + 6)} ${f(y)}h6M${f(x + 4)} ${f(y + 6)}l4 4.500" fill="none" stroke="${INK}" stroke-opacity=".7" stroke-width="1.500" stroke-linecap="round"/>`;
+    }
+    else if (fx === 'wag') { // swish lines either side of the fanned tail
+      fxS += arcsAt(tailBase[0], tailBase[1], tailLen * 1.08, tailAng + 30, tailAng + 44, 2, 3.4) + arcsAt(tailBase[0], tailBase[1], tailLen * 1.08, tailAng - 30, tailAng - 44, 2, 3.4);
+    } else if (fx === 'gang') { // an apostlebird is never alone: two of the gang behind it, shouting along
+      const pal = (x, y, k, op) => `<g transform="translate(${f(x)} ${f(y)}) scale(${k})" opacity="${op}"><path d="M-8 -2L-26 3L-25 8L-7 4Z" fill="#2c2a2c" stroke="#161416" stroke-width=".8" stroke-linejoin="round"/>` +
+        `<ellipse cx="0" cy="0" rx="12" ry="8.500" transform="rotate(-14)" fill="${c.body}" stroke="${edge(c.body)}" stroke-width=".9"/><path d="M5 -3C1 -7 -9 -6 -12 1C-6 3 1 2 5 -3Z" fill="#523824" stroke="#2e1e12" stroke-width=".8"/>` +
+        `<path d="M14 -12L22 -11.500L14 -7Z" fill="#24201e"/><path d="M14 -9.500L21 -6L14 -7.500Z" fill="#24201e"/><circle cx="9" cy="-10" r="7" fill="${c.body}" stroke="${edge(c.body)}" stroke-width=".9"/><circle cx="11.500" cy="-11" r="1.500" fill="#231c19"/><circle cx="11" cy="-11.500" r=".55" fill="#fff"/>` +
+        `<path d="M8 8V15M2 7V15M6 15h4M0 15h4" stroke="#2a2624" stroke-width="1.300" stroke-linecap="round"/>` +
+        `<path d="M25 -15l4 -3M26 -10h5M25 -5l4 2" fill="none" stroke="#c8553d" stroke-width="1.400" stroke-linecap="round"/></g>`;
+      back = `<g transform="translate(${2 * (FEET_X + 35)} 0) scale(-1 1)">${pal(FEET_X + 35, GROUND - 8.5, 0.56, 1)}</g>` + back; fxS += pal(FEET_X - 37, GROUND - 7.5, 0.5, 1); // one answering back from behind, one shouting along in front
     }
     else if (fx === 'tug' && tipG) fxS += arcsAt(hx, hy, R * 1.25, headRot + 150, headRot + 190, 2, 3.2);
     else if (fx === 'kick') { // the towhee's double-footed scratch: leaf litter flung out behind it
@@ -1848,6 +1947,69 @@ const KEEPSAKES = {
   shed_lizard_tail: () => { const C = [], N = 16; for (let i = 0; i <= N; i++) { const u = i / N; C.push([9 + 46 * u, 34 + 16 * Math.sin(u * 5.2 - 0.6) * (1 - 0.35 * u), 7 * Math.pow(1 - u, 0.9) + 0.4]); } const L = [], R = []; for (let i = 0; i <= N; i++) { const p = C[i], q = C[Math.min(N, i + 1)], r0 = C[Math.max(0, i - 1)], dx = q[0] - r0[0], dy = q[1] - r0[1], l = Math.hypot(dx, dy) || 1, nx = -dy / l, ny = dx / l; L.push([p[0] + nx * p[2], p[1] + ny * p[2]]); R.unshift([p[0] - nx * p[2], p[1] - ny * p[2]]); } const P = (a) => a.map((q, i) => (i ? 'L' : 'M') + q[0].toFixed(1) + ' ' + q[1].toFixed(1)).join(''); const body = `${P(L)}L${P(R).slice(1)}Z`; let bands = ''; for (let i = 2; i < N; i += 2) { const a = L[i], b = R[N - i]; bands += `M${a[0].toFixed(1)} ${a[1].toFixed(1)}L${b[0].toFixed(1)} ${b[1].toFixed(1)}`; } return `<path d="${body}" ${o('#9a7442', '#3a2a16', 1.3)}/><path d="${P(L.slice(8))}L${P(R.slice(0, N - 7)).slice(1)}Z" fill="#3f8fd0"/><path d="${P(C.slice(0, 9).map((q) => [q[0], q[1]]))}" ${ln('#ecd896', 1.4)} opacity=".85"/><path d="${bands}" ${ln('#3a2a16', 0.8)} opacity=".45"/><path d="${body}" fill="none" stroke="#3a2a16" stroke-width="1.300" stroke-linejoin="round"/><ellipse cx="${C[0][0].toFixed(1)}" cy="${C[0][1].toFixed(1)}" rx="2.600" ry="6.800" ${o('#f2b8a8', '#8a4a3a', 1)} transform="rotate(-20 ${C[0][0].toFixed(1)} ${C[0][1].toFixed(1)})"/><circle cx="${C[0][0].toFixed(1)}" cy="${C[0][1].toFixed(1)}" r="1.100" fill="#e9e2d2"/><path d="M58 30q3 3 1 7M61 40q2 4 -1 7M30 56q4 3 8 1" ${ln('#3b2f2a', 1.1)} opacity=".5"/>`; },
   purple_petal: () => petalK('#8a4fd0', '#5a2a9a', '#4a2380'),
   sunset_crest_feather: (u) => featherK(u, [[0, '#f6c9bd'], [0.25, '#e0412e'], [0.5, '#f6cf3a'], [0.68, '#e0412e'], [0.84, '#fffaf0']], '#a85a4a'),
+  pecked_banana_end: () => `<ellipse cx="32" cy="57" rx="23" ry="3" fill="#2a1f1a" opacity=".15"/>` + // the stalk end of a banana, peel on, cut across and pecked hollow from the cut
+    `<path d="M8 15L13 12L17 19L13 22Z" fill="#6a5a2a" stroke="#3e3216" stroke-width="1.200" stroke-linejoin="round"/><path d="M8 15L13 12" ${ln('#3e3216', 2.4)}/>` +
+    `<path d="M14 18C22 20 30 24 38 30L52 40C48 50 42 54 36 52C28 44 20 34 12 24Z" ${o('#f6d23a', '#a8801a', 1.4)}/>` +
+    `<path d="M14 21C22 27 30 36 37 48M14 18C24 22 36 30 46 38" ${ln('#d8aa22', 1.1)}/>` +
+    `<g fill="#7a5420"><ellipse cx="24" cy="27" rx="1.300" ry=".8"/><ellipse cx="31" cy="36" rx="1" ry=".7"/><ellipse cx="38" cy="35" rx="1.200" ry=".8"/><ellipse cx="20" cy="31" rx=".8" ry=".6"/></g>` +
+    `<ellipse cx="45" cy="46" rx="8.500" ry="10.500" transform="rotate(42 45 46)" ${o('#f8eecb', '#a8801a', 1.3)}/><ellipse cx="45" cy="46" rx="5.200" ry="7" transform="rotate(42 45 46)" fill="#d9b678" stroke="#9a7438" stroke-width=".9"/><ellipse cx="45.500" cy="46.500" rx="3" ry="4.400" transform="rotate(42 45 46)" fill="#8a6430"/>` +
+    `<path d="M40 41l2 1.500M49 49l-1.500 -2M44 51l.5 -2" ${ln('#7a5420', 1)}/>${shine('M19 22C25 26 31 31 36 37', 1.8, 0.55)}`,
+  kiskadee_minnow: () => `<ellipse cx="32" cy="50" rx="24" ry="3" fill="#2a1f1a" opacity=".15"/><g transform="rotate(-10 32 32)">` + // a little silver fish: dark back, silver flank, a forked tail
+    `<path d="M47 32L58 22L56 32L58 42Z" ${o('#8aa0b0', '#4a5c6a', 1.3)}/><path d="M50 30L56 25M50 34L56 39" ${ln('#5f7584', 0.9)}/>` +
+    `<path d="M30 24L36 18L40 25Z" ${o('#8aa0b0', '#4a5c6a', 1.1)}/><path d="M33 40L37 45L39 39Z" ${o('#8aa0b0', '#4a5c6a', 1)}/>` +
+    `<path d="M6 32C10 24 22 21 34 23C42 24 46 28 49 32C46 36 42 40 34 41C22 43 10 40 6 32Z" ${o('#d9e4ea', '#4a5c6a', 1.5)}/>` +
+    `<path d="M7 31C12 25 22 23 34 24C42 25 46 29 48.500 32C40 30 22 29 7 31Z" fill="#6f8a9a"/><path d="M12 33C22 33.500 36 33.500 47 33" ${ln('#c79a5a', 1.4)} opacity=".8"/>` +
+    `<path d="M17 25C16 29 16 35 18 39" ${ln('#4a5c6a', 1.1)}/><circle cx="12" cy="30.500" r="2.600" fill="#fff" stroke="#4a5c6a" stroke-width=".8"/><circle cx="12.300" cy="30.700" r="1.500" fill="#1f1a18"/><path d="M6.500 33.500L9.500 34" ${ln('#4a5c6a', 1)}/>` +
+    `${shine('M20 37C27 38.500 35 38.500 42 36.500', 1.6, 0.8)}</g>`,
+  feeder_flower_port: () => { // the yellow plastic flower off a hummingbird feeder's red port: five petals and a hole in the middle
+    let p = ''; for (let i = 0; i < 5; i++) { const a = -90 + i * 72; p += `<ellipse cx="32" cy="15" rx="7.500" ry="11" transform="rotate(${a + 90} 32 26) translate(0 0)" ${o('#f6d42c', '#a8861a', 1.2)}/>`; }
+    return `<ellipse cx="32" cy="57" rx="16" ry="3" fill="#2a1f1a" opacity=".15"/><path d="M24 34V48C24 53 40 53 40 48V34Z" ${o('#d8352c', '#7a1a14', 1.4)}/><path d="M24 48C24 53 40 53 40 48" ${ln('#7a1a14', 1.2)}/><path d="M27 37V48" ${ln('#f07a6a', 1.6)} opacity=".7"/>` +
+      `<g transform="translate(32 28) scale(1 .78) translate(-32 -26)">${p}<circle cx="32" cy="26" r="7.500" fill="#fbe47a" stroke="#a8861a" stroke-width="1"/><circle cx="32" cy="26" r="3.600" fill="#3a2a1a"/><circle cx="32" cy="26" r="5" fill="none" stroke="#e0b62a" stroke-width="1"/></g>` +
+      `${shine('M20 21C21 17 24 15 27 14', 1.6, 0.7)}<circle cx="44" cy="20" r="1.100" fill="#fff" opacity=".8"/>`;
+  },
+  woven_fibre_loop: (u) => { // a whole oropendola nest: a long woven pendulum of palm fibre hung from the tip of a palm frond, the door at the top
+    const sack = 'M24 12C22 20 22 28 25 35C21 42 20 52 26 58C31 62 41 62 45 56C49 49 46 40 40 34C35 27 32 19 31 12Z';
+    let weave = ''; for (let y = 14; y < 62; y += 3.2) weave += `M14 ${y.toFixed(1)}q18 ${(3 + (y - 14) * 0.05).toFixed(1)} 40 0`;
+    let hatch = ''; for (let x = -30; x < 60; x += 4.5) hatch += `M${x} 10l26 52M${x + 26} 10l-26 52`;
+    return `<clipPath id="${u}n"><path d="${sack}"/></clipPath><ellipse cx="36" cy="61" rx="13" ry="2.200" fill="#2a1f1a" opacity=".15"/>` +
+      `<path d="M3 10C16 5 36 4 58 8" ${ln('#4e6a2a', 2.6)}/>` +
+      `<g fill="#6fa040" stroke="#3e5e22" stroke-width=".9" stroke-linejoin="round">${[[6, 8, -18], [14, 6, -24], [40, 5, -12], [47, 5.5, -8], [54, 7, -4]].map(([x, y, r]) => `<path d="M${x} ${y}C${x - 2} ${y + 6} ${x - 4} ${y + 11} ${x - 7} ${y + 15}C${x - 3} ${y + 11} ${x + 1} ${y + 6} ${x + 2} ${y}Z" transform="rotate(${r} ${x} ${y})"/>`).join('')}</g>` +
+      `<path d="M25 7C24 9 24 11 24.500 13M30 6C31 8 31 10 30.500 13M27.500 6V13" ${ln('#8a6a2c', 1.6)}/>` +
+      `<path d="${sack}" ${o('#c9a35a', '#6a4e1e', 1.5)}/>` +
+      `<g clip-path="url(#${u}n)"><path d="${hatch}" ${ln('#9a7634', 0.9)} opacity=".75"/><path d="${weave}" ${ln('#e2c482', 1.1)} opacity=".8"/><path d="M38 36C44 44 44 54 38 60L50 60V36Z" fill="#6a4e1e" opacity=".25"/></g>` +
+      `<path d="${sack}" fill="none" stroke="#6a4e1e" stroke-width="1.500" stroke-linejoin="round"/>` +
+      `<ellipse cx="28" cy="19" rx="2.600" ry="4" fill="#2e2012" stroke="#6a4e1e" stroke-width=".9"/>` +
+      `<path d="M27 58l-2 4M33 61l-1 3M42 59l2 3" ${ln('#9a7634', 1.1)}/>${shine('M24.500 40C23.500 46 24 52 27 56', 1.6, 0.45)}`;
+  },
+  grass_seed_head: () => `<ellipse cx="32" cy="58" rx="20" ry="3" fill="#2a1f1a" opacity=".15"/>` + // a tiny grass seed head, nibbled half bare: a thin bent stem, a leaf blade, a loose spray of seeds
+    `<path d="M14 58C20 46 26 34 30 22C31 18 32 13 33 8" ${ln('#7a6a32', 2.6)}/><path d="M14 58C20 46 26 34 30 22C31 18 32 13 33 8" ${ln('#c8b45a', 1.2)}/>` +
+    `<path d="M19 50C10 44 6 36 6 28C12 34 18 40 21 47Z" ${o('#b0a050', '#6a5a24', 1.1)}/>` +
+    `<path d="M30 22L40 16M31 18L22 12M32 14L41 9M29 27L38 25M30 22L23 19" ${ln('#8a7a3a', 1)}/>` +
+    `<g fill="#e8d07a" stroke="#7a6424" stroke-width=".9">${[[33, 7, -6], [41, 9, 30], [22, 12, -40], [40, 16, 40], [23, 19, -50], [38, 25, 60], [42, 13, 20], [27, 9, -20]].map(([x, y, r]) => `<ellipse cx="${x}" cy="${y}" rx="1.900" ry="3.300" transform="rotate(${r} ${x} ${y})"/>`).join('')}</g>` +
+    `<g fill="#e8d07a" stroke="#7a6424" stroke-width=".8"><ellipse cx="46" cy="52" rx="1.700" ry="2.800" transform="rotate(70 46 52)"/><ellipse cx="51" cy="55" rx="1.700" ry="2.800" transform="rotate(20 51 55)"/></g>` +
+    `${shine('M28 30C30 24 31 18 32 12', 1, 0.6)}`,
+  web_silk_tuft: () => `<ellipse cx="32" cy="56" rx="17" ry="3" fill="#2a1f1a" opacity=".14"/>` + // a little wad of spider-web silk pulled off for the nest: a soft grey-white tuft trailing fine threads
+    `<path d="M14 38C10 30 16 22 24 22C28 16 38 16 42 22C50 22 54 30 50 38C52 46 44 52 36 50C30 54 20 52 18 46C12 46 11 41 14 38Z" fill="#f4f2f6" stroke="#8c8a9c" stroke-width="1.300" stroke-linejoin="round"/>` +
+    `<path d="M18 34C24 30 30 38 36 32C40 28 46 34 48 32M20 42C26 38 32 46 38 40C42 37 46 42 48 40M24 28C28 26 34 30 40 26" fill="none" stroke="#a8a6b8" stroke-width=".9" stroke-linecap="round"/>` +
+    `<path d="M26 36C30 34 34 40 40 36" fill="none" stroke="#c8c6d6" stroke-width="2.400" stroke-linecap="round" opacity=".8"/>` +
+    `<path d="M50 36C55 34 58 30 61 24M48 44C54 46 57 50 60 56M14 40C9 42 6 46 4 52M22 22C20 16 22 10 18 5M40 18C42 12 46 9 49 6" fill="none" stroke="#9896aa" stroke-width=".8" stroke-linecap="round"/>` +
+    `<circle cx="61" cy="24" r="1" fill="#c6d6f0"/><circle cx="4" cy="52" r="1" fill="#c6d6f0"/><circle cx="18" cy="5" r=".9" fill="#c6d6f0"/>` +
+    `<g fill="#8a6a4e"><path d="M33 44l3 -1l.6 2l-3 .8Z"/><circle cx="27" cy="31" r=".9"/></g>` +
+    `${shine('M20 30C22 26 26 24 30 24', 1.6, 0.9)}`,
+  mud_pellet: () => `<ellipse cx="32" cy="55" rx="20" ry="3.200" fill="#2a1f1a" opacity=".16"/>` + // a beakful of nest mud dropped on the way: a lumpy pellet, bill-pinched at one end, a few grass stems stuck in it
+    `<path d="M12 40C10 30 16 22 26 21C34 18 44 20 50 27C56 33 55 44 48 49C40 54 26 54 18 50C14 48 12 44 12 40Z" ${o('#9a6a42', '#5a3a1e', 1.5)}/>` +
+    `<path d="M14 44C24 50 40 50 50 45C46 51 38 53 30 53C22 53 16 49 14 44Z" fill="#7a5030"/>` +
+    `<path d="M44 24C48 22 52 24 52 28M47 30C50 28 52 30 51 33" ${ln('#5a3a1e', 1.2)}/>` +
+    `<g fill="#6e4628"><circle cx="24" cy="32" r="1.600"/><circle cx="34" cy="38" r="1.300"/><circle cx="40" cy="31" r="1.100"/><circle cx="21" cy="42" r="1.200"/><circle cx="30" cy="27" r=".9"/></g>` +
+    `<g fill="#c49a6a"><circle cx="27" cy="36" r=".9"/><circle cx="37" cy="44" r=".8"/><circle cx="44" cy="38" r=".9"/></g>` +
+    `<path d="M20 26L10 14M26 22L24 10M38 44L50 58M17 36L5 40" ${ln('#d8b860', 1.6)}/>` +
+    `${shine('M17 33C19 28 23 25 28 24', 1.8, 0.4)}`,
+  cracked_almond: () => `<ellipse cx="32" cy="56" rx="22" ry="3" fill="#2a1f1a" opacity=".15"/>` + // an almond in its pitted shell, split down the seam with the brown kernel showing
+    `<g transform="rotate(-24 22 34)"><path d="M22 8C32 16 34 30 32 42C30 52 24 56 20 56C14 52 10 42 11 30C12 20 16 12 22 8Z" ${o('#d9b07a', '#8a6232', 1.4)}/>` +
+    `<g fill="#a87a44">${[[18, 20], [22, 26], [16, 32], [24, 36], [19, 42], [26, 46], [15, 26], [27, 22], [21, 50], [28, 30]].map(([x, y]) => `<ellipse cx="${x}" cy="${y}" rx="1.100" ry=".8"/>`).join('')}</g><path d="M22 8C25 20 26 40 20 56" ${ln('#8a6232', 1.3)}/></g>` +
+    `<g transform="rotate(22 44 34)"><path d="M44 10C53 16 55 30 53 42C51 51 47 55 44 55C38 52 35 42 36 30C37 20 39 14 44 10Z" ${o('#e6c48e', '#8a6232', 1.4)}/>` +
+    `<path d="M44 14C50 20 51 32 49 42C47 49 45 51 44 51C40 48 39 40 40 30C41 22 42 17 44 14Z" ${o('#9a5e30', '#5a3416', 1.1)}/><path d="M44 17C46 26 46 38 44 48M41 24C41 32 42 40 43 46" ${ln('#7a4622', 0.9)}/>` +
+    `${shine('M42 22C41 28 41 34 42 40', 1.4, 0.45)}</g>`,
 };
 
 function keepsakeBody(id, u) { const b = KEEPSAKES[id]; return typeof b === 'function' ? b(u) : b || ''; }
