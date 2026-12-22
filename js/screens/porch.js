@@ -444,7 +444,7 @@ export function mount(el, ctx) {
   function drawPose(b, v, pose) {
     if (b.pose === pose && b.drawnFlip === b.flip) return;
     b.pose = pose; b.drawnFlip = b.flip;
-    b.art.innerHTML = birdSVG(v.speciesId, { pose, size: 64, flip: b.flip, props: false });
+    b.art.innerHTML = birdSVG(v.speciesId, { pose, size: 64, flip: b.flip, props: false, variant: b.look || undefined });
     b.el.dataset.pose = pose;
   }
   function addBird(v, t, animate) {
@@ -456,7 +456,8 @@ export function mount(el, ctx) {
     bob.style.animationDelay = `-${(r * 3).toFixed(2)}s`;
     bob.style.animationDuration = `${(2.6 + r * 1.4).toFixed(2)}s`;
     el.querySelector('.pb-bird-art').style.animationDelay = `${(2 + hash01(v.id + 'h') * 7).toFixed(2)}s`;
-    const b = { el, art: el.querySelector('.pb-bird-art'), pose: null, size: bird && bird.size, speciesId: v.speciesId };
+    const b = { el, art: el.querySelector('.pb-bird-art'), pose: null, size: bird && bird.size, speciesId: v.speciesId, look: E.lookOf(v.speciesId, v.poseSeed) };
+    if (b.look === 'f') el.setAttribute('aria-label', `${birdName(v.speciesId)} (female): tap to look closer`);
     birdEls.set(v.id, b);
     if (firstVisit.has(v.id)) markNew(b, animate);
     positionBird(b, v);
@@ -527,14 +528,14 @@ export function mount(el, ctx) {
           const tx = br.left + (box.left + box.w / 2) * br.width, ty = br.top + (box.top + box.h) * br.height;
           const dx = tx - (from.left + from.width / 2), dy = ty - from.bottom, sc = box.w * br.width / from.width;
           yardReserve.set(b.speciesId, x);
-          b.art.innerHTML = birdSVG(b.speciesId, { pose: 'fly', size: 64, flip: dx < 0 });
+          b.art.innerHTML = birdSVG(b.speciesId, { pose: 'fly', size: 64, flip: dx < 0, variant: b.look || undefined });
           const a = b.el.querySelector('.pb-bird-move').animate([
             { transform: 'none' }, { transform: `translate(${dx * 0.5}px, ${dy * 0.5 - 40}px) scale(${(1 + sc) / 2})`, offset: 0.5 },
             { transform: `translate(${dx}px, ${dy}px) scale(${sc})` }], { duration: 900, easing: 'cubic-bezier(.4,.2,.5,1)', fill: 'forwards' });
           a.onfinish = () => {
             b.el.remove(); yardReserve.delete(b.speciesId);
             if (!mounted || yard.has(b.speciesId) || st().visitors.some(v => v.speciesId === b.speciesId)) return;
-            addYardBird(b.speciesId, x, false, Math.min(st().cooldowns[b.speciesId] || 0, now() + 150000));
+            addYardBird(b.speciesId, x, false, Math.min(st().cooldowns[b.speciesId] || 0, now() + 150000), b.look);
           };
           setTimeout(() => b.el.remove(), 1600);
           return;
@@ -636,7 +637,7 @@ export function mount(el, ctx) {
     const k = Math.floor((t + hash01(id + 'p') * 12000) / 12000);
     return ['perch', 'sing', 'perch', 'fluff', 'peck', 'perch'][Math.floor(hash01(id + k) * 6)];
   }
-  function addYardBird(id, x, animate, until) {
+  function addYardBird(id, x, animate, until, look) {
     const box = yardBox(id, x);
     const el = h(`<button class="pb-ybird" data-species="${id}" aria-label="${esc(birdName(id))} on the railing: tap to say hello"
       style="left:${box.left * 100}%;top:${box.top * 100}%;width:${box.w * 100}%;height:${box.h * 100}%">
@@ -644,7 +645,7 @@ export function mount(el, ctx) {
     if (box.flip) el.classList.add('flip');
     const r = hash01(id + 'yb');
     el.querySelector('.pb-bird-bob').style.animationDelay = `-${(r * 3).toFixed(2)}s`;
-    const y = { el, art: el.querySelector('.pb-bird-art'), x, until, pose: null, flip: box.flip };
+    const y = { el, art: el.querySelector('.pb-bird-art'), x, until, pose: null, flip: box.flip, look: look || '' };
     yard.set(id, y);
     drawYardPose(id, y, now());
     if (animate && !reduceMotion()) el.classList.add(x < 0.5 ? 'arrive-l' : 'arrive-r');
@@ -655,7 +656,7 @@ export function mount(el, ctx) {
     const pose = yardPose(id, y, t);
     if (pose === y.pose) return;
     y.pose = pose;
-    y.art.innerHTML = birdSVG(id, { pose, size: 56, flip: y.flip, props: false });
+    y.art.innerHTML = birdSVG(id, { pose, size: 56, flip: y.flip, props: false, variant: y.look || undefined });
     y.el.dataset.pose = pose;
   }
   function yardLeave(id) {
@@ -1059,9 +1060,11 @@ export function mount(el, ctx) {
           <div class="note"><i>${esc(bird.sci || '')}</i></div>
           <div class="pb-card-tags">
             <span class="pb-tag">${RARITY_WORD[bird.rarity] || ''}</span>
+            ${bird.female ? `<span class="pb-tag">${E.lookOf(v.speciesId, v.poseSeed) ? '♀ female' : '♂ male'}</span>` : ''}
             ${status && status.visits <= 1 ? '<span class="stamp">first visit</span>' : `<span class="pb-tag">visit no. ${status ? status.visits : 1}</span>`}
           </div>
           <div class="pb-card-call note">"${esc(bird.call || '')}"</div>
+          ${bird.female && E.lookOf(v.speciesId, v.poseSeed) && bird.femaleNote ? `<div class="pb-card-look note">${esc(bird.femaleNote)}</div>` : ''}
         </div>
       </div>
       <p class="pb-blurb">${esc(bird.blurb || '')}</p>
@@ -1081,7 +1084,7 @@ export function mount(el, ctx) {
         return;
       }
       const pose = E.visitorPose(v2, t);
-      if (pose !== lastPose) { lastPose = pose; q('.pb-card-bird-art').innerHTML = birdSVG(v2.speciesId, { pose, size: 132, props: false }); }
+      if (pose !== lastPose) { lastPose = pose; q('.pb-card-bird-art').innerHTML = birdSVG(v2.speciesId, { pose, size: 132, props: false, variant: E.lookOf(v2.speciesId, v2.poseSeed) || undefined }); }
       const stay = `${stayWords(v2.leaveAt - t)} · ${whyWords(v2)}${v2.liked ? ` · loves the ${itemName(v2.itemId).toLowerCase()}` : ''}`;
       if (q('.pb-card-stay').textContent !== stay) q('.pb-card-stay').textContent = stay;
       const o = E.photoOdds(s2, v2, t);
@@ -1118,7 +1121,7 @@ export function mount(el, ctx) {
       q('.pb-result').innerHTML = `<div class="pb-photo-row">
         <figure class="polaroid pb-polaroid">
           <div class="pb-photo"><div class="pb-photo-bg">${backdropSVG(home, { timeOfDay: photoTod, porch: false })}</div>
-            <div class="pb-photo-bird">${birdSVG(p.speciesId, { pose: p.pose, size: 120, props: false })}</div></div>
+            <div class="pb-photo-bird">${birdSVG(p.speciesId, { pose: p.pose, size: 120, props: false, variant: p.look || undefined })}</div></div>
           <figcaption>${starsHTML(p.quality)}</figcaption>${stamps.join('')}
         </figure>
         <div class="pb-photo-words">${lines.map(l => `<p>${l}</p>`).join('')}</div></div>`;

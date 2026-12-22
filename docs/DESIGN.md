@@ -1,6 +1,6 @@
 # Porchlight Birds: how the game works
 
-This page describes the game as it is now (version 1.5.0). It has no history: for why things are the way they
+This page describes the game as it is now (version 1.6.0). It has no history: for why things are the way they
 are, see [DECISIONS.md](DECISIONS.md). For exact numbers and formulas, see [ENGINE.md](ENGINE.md); for the code
 layout, see [ARCHITECTURE.md](ARCHITECTURE.md).
 
@@ -43,6 +43,10 @@ Five tabs, plus onboarding and a Settings sheet behind the gear.
 - 49 real species: 8 per region, plus a ninth in the Eastern Backyard (the Carolina wren).
 - Each bird has a rarity from 1 (common) to 5 (very rare), favourite foods, favourite furniture or toys, a shyness,
   a keepsake, a journal note, a fun fact and a call.
+- **Male and female (1.6.0):** 19 species whose female looks clearly different (`female: true` in the bird data) visit
+  as male or female, about half each. She is drawn in her own plumage on the porch, the bird card, photos and the
+  feeder cam. Both share one journal page, which has a "Male & female" section (tap a look to show it big), a diary
+  line about her, and a "pair seen" stamp once both have visited home. The journal grid marks ♂ and ♀ after the name.
 - Your home region's birds are your starting list. Every other bird has to come home from a trip.
 
 ## The porch (the main idle loop)

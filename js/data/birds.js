@@ -1,6 +1,7 @@
 // Porchlight Birds — bird roster.
 // Schema is fixed by docs/ARCHITECTURE.md. Ids here are final: art, rules and saves key off them.
 // 6 regions x 8 real species, plus the Carolina wren as a ninth Eastern Backyard bird (49 in all).
+// `female: true` marks the 19 species whose female looks clearly different (Monti, 2026-12-22).
 // Rarity spread per region: 1,1,1,2,2,3,4,5 (Eastern Backyard: 1,1,1,2,2,2,3,4,5).
 
 export const REGIONS = [
@@ -95,6 +96,8 @@ export const BIRDS = [
     region: 'eastern_backyard',
     rarity: 1,
     size: 's',
+    female: true,             // the female looks clearly different: visits are male or female (engine lookOf)
+    femaleNote: 'Hers is a softer olive-yellow, no black cap, like a goldfinch somebody left in the wash. She bosses the feeder just as hard.',
     diet: ['mixed_seed', 'nyjer', 'sunflower'],
     likes: ['flower_box', 'mini_swing'],
     shy: 0.25,
@@ -114,6 +117,8 @@ export const BIRDS = [
     region: 'eastern_backyard',
     rarity: 2,
     size: 'm',
+    female: true,             // the female looks clearly different: visits are male or female (engine lookOf)
+    femaleNote: 'She is the colour of a paper bag with a blush of red in her crest, wings and tail. Same orange beak, same opinion of sunflower shells.',
     diet: ['sunflower'],
     likes: ['trellis', 'bird_bath'],
     shy: 0.35,
@@ -171,6 +176,8 @@ export const BIRDS = [
     region: 'eastern_backyard',
     rarity: 3,
     size: 'm',
+    female: true,             // the female looks clearly different: visits are male or female (engine lookOf)
+    femaleNote: 'She wears a faded orange, more apricot than flame, and no black hood. I nearly took her for a different bird.',
     diet: ['orange_halves', 'nectar', 'mealworms'],
     likes: ['porch_swing', 'wool_ball'],
     shy: 0.5,
@@ -190,6 +197,8 @@ export const BIRDS = [
     region: 'eastern_backyard',
     rarity: 4,
     size: 's',
+    female: true,             // the female looks clearly different: visits are male or female (engine lookOf)
+    femaleNote: 'Plain white throat, no ruby bib. She hovers longer than he does and looks me right in the eye.',
     diet: ['nectar'],
     likes: ['flower_box', 'pinwheel'],
     shy: 0.65,
@@ -249,6 +258,8 @@ export const BIRDS = [
     region: 'pacific_coast',
     rarity: 1,
     size: 's',
+    female: true,             // the female looks clearly different: visits are male or female (engine lookOf)
+    femaleNote: 'Not a speck of red on her: brown and streaky all over, like a sparrow in disguise. She sings back when he sings.',
     diet: ['mixed_seed', 'sunflower', 'nyjer'],
     likes: ['lantern', 'mini_swing'],
     shy: 0.15,
@@ -306,6 +317,8 @@ export const BIRDS = [
     region: 'pacific_coast',
     rarity: 2,
     size: 's',
+    female: true,             // the female looks clearly different: visits are male or female (engine lookOf)
+    femaleNote: 'Green and grey, with one small rose spot on her throat like a dab of jam. All the cheek of the male in half the colour.',
     diet: ['nectar'],
     likes: ['wind_chime', 'trellis'],
     shy: 0.4,
@@ -344,6 +357,8 @@ export const BIRDS = [
     region: 'pacific_coast',
     rarity: 4,
     size: 'm',
+    female: true,             // the female looks clearly different: visits are male or female (engine lookOf)
+    femaleNote: 'Browner than him, a paler orange, and her necklace is barely a pencil line. She melts into the fern shade.',
     diet: ['mealworms', 'suet_cake'],
     likes: ['potted_fern', 'bird_bath'],
     shy: 0.7,
@@ -363,6 +378,8 @@ export const BIRDS = [
     region: 'pacific_coast',
     rarity: 5,
     size: 'm',
+    female: true,             // the female looks clearly different: visits are male or female (engine lookOf)
+    femaleNote: 'Olive-yellow with greyish wings and no red face. She looks like a lemon that has been out in the fog.',
     diet: ['orange_halves', 'mealworms'],
     likes: ['bird_bath', 'porch_swing'],
     shy: 0.8,
@@ -384,6 +401,8 @@ export const BIRDS = [
     region: 'desert_canyon',
     rarity: 1,
     size: 'm',
+    female: true,             // the female looks clearly different: visits are male or female (engine lookOf)
+    femaleNote: 'A shorter plume, a plain grey face and no black belly patch. She leads the whole line across the gravel anyway.',
     diet: ['mixed_seed'],
     likes: ['dust_bath', 'welcome_mat'],
     shy: 0.3,
@@ -422,6 +441,8 @@ export const BIRDS = [
     region: 'desert_canyon',
     rarity: 1,
     size: 's',
+    female: true,             // the female looks clearly different: visits are male or female (engine lookOf)
+    femaleNote: 'Plain olive on top, no black cap. She has his trick of hanging off the feeder like a tiny trapeze act.',
     diet: ['mixed_seed', 'nyjer', 'sunflower'],
     likes: ['bird_bath', 'mini_swing'],
     shy: 0.2,
@@ -479,6 +500,8 @@ export const BIRDS = [
     region: 'desert_canyon',
     rarity: 3,
     size: 's',
+    female: true,             // the female looks clearly different: visits are male or female (engine lookOf)
+    femaleNote: 'Green and white, without his purple hood and long moustache. Quicker to land, though, and slower to leave.',
     diet: ['nectar'],
     likes: ['pinwheel', 'wind_chime'],
     shy: 0.55,
@@ -498,6 +521,8 @@ export const BIRDS = [
     region: 'desert_canyon',
     rarity: 4,
     size: 's',
+    female: true,             // the female looks clearly different: visits are male or female (engine lookOf)
+    femaleNote: 'Grey-brown above with a streaky chest and a peach wash underneath, like the sky an hour after sunset.',
     diet: ['mealworms'],
     likes: ['lantern', 'trellis'],
     shy: 0.7,
@@ -576,6 +601,8 @@ export const BIRDS = [
     region: 'english_hedgerow',
     rarity: 1,
     size: 's',
+    female: true,             // the female looks clearly different: visits are male or female (engine lookOf)
+    femaleNote: 'Olive-brown and soft, same white wing flashes, none of his pink and blue. She does all the ground work under the feeder.',
     diet: ['mixed_seed', 'sunflower'],
     likes: ['trellis', 'rocking_chair'],
     shy: 0.25,
@@ -652,6 +679,8 @@ export const BIRDS = [
     region: 'english_hedgerow',
     rarity: 4,
     size: 's',
+    female: true,             // the female looks clearly different: visits are male or female (engine lookOf)
+    femaleNote: 'The same neat black cap, but her front is pinkish-grey instead of his rosy red. They always seem to come as a pair.',
     diet: ['sunflower', 'nyjer'],
     likes: ['trellis', 'potted_fern'],
     shy: 0.75,
@@ -749,6 +778,8 @@ export const BIRDS = [
     region: 'rainforest_lodge',
     rarity: 2,
     size: 's',
+    female: true,             // the female looks clearly different: visits are male or female (engine lookOf)
+    femaleNote: 'Grass-green all over with no black head. When she sits in the leaves I lose her completely.',
     diet: ['orange_halves', 'nectar'],
     likes: ['mini_swing', 'flower_box'],
     shy: 0.35,
@@ -768,6 +799,8 @@ export const BIRDS = [
     region: 'rainforest_lodge',
     rarity: 2,
     size: 's',
+    female: true,             // the female looks clearly different: visits are male or female (engine lookOf)
+    femaleNote: 'No blue hood: green above with a scaly green-and-white throat. Some of them dress like the males, I have read.',
     diet: ['nectar'],
     likes: ['pinwheel', 'wind_chime'],
     shy: 0.4,
@@ -825,6 +858,8 @@ export const BIRDS = [
     region: 'rainforest_lodge',
     rarity: 5,
     size: 'l',
+    female: true,             // the female looks clearly different: visits are male or female (engine lookOf)
+    femaleNote: 'Grey breast, duller green head and no long tail streamers. Still the most beautiful thing on the deck.',
     diet: ['orange_halves', 'mealworms'],
     likes: ['potted_fern', 'lantern', 'nest_box'],
     shy: 0.95,
@@ -865,6 +900,8 @@ export const BIRDS = [
     region: 'outback_station',
     rarity: 1,
     size: 's',
+    female: true,             // the female looks clearly different: visits are male or female (engine lookOf)
+    femaleNote: 'No orange cheeks, no stripy chest, just the bright orange beak. She chatters as much as he does.',
     diet: ['mixed_seed', 'nyjer'],
     likes: ['rain_barrel', 'wool_ball'],
     shy: 0.2,
@@ -960,6 +997,8 @@ export const BIRDS = [
     region: 'outback_station',
     rarity: 4,
     size: 's',
+    female: true,             // the female looks clearly different: visits are male or female (engine lookOf)
+    femaleNote: 'Brown, with a rusty patch round her eye and a blue-tinged tail she flicks up like a flag.',
     diet: ['mealworms'],
     likes: ['flower_box', 'dust_bath'],
     shy: 0.75,

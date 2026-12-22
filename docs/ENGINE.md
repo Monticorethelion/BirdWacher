@@ -1052,6 +1052,12 @@ still comes about 0.07 times an hour and the porch earns about a tenth of what i
   Decor keeps its layer. Vessels left without a slot simply stay in the kit (counts are untouched: nothing is lost).
   A stream on air is refitted the same way; food that finds no nook goes back to the pantry (paid seed) or the treat
   shelf (a treat 60%+ left), and birds on a vessel that is gone fly off. Tested in `tests/save-upgrade.test.js`.
+- v9 -> v10 (female looks, 1.6.0): every journal entry gets `looks: {m, f}`. Old entries count as `m: true` when the
+  bird was seen at home (every bird was drawn as the male until then) and `f: false`; `f` can only be true for a species
+  with `female: true`. Photos may carry `look: 'f'`; older photos have none and stay male. Which look a visitor wears is
+  `lookOf(speciesId, poseSeed)` (a hash of its poseSeed vs `TUNING.femaleShare` 0.5), so visitors and stream birds need
+  no new field and the random stream is untouched. Event `newLook` fires the first time a female visits a species
+  already seen. Tested in `tests/looks.test.js`.
 - Loading a save whose `version` is older than `VERSION` first copies the original text to
   `porchlight.save.backup`.
 - A save that does not parse, or is not a Porchlight save, is copied to `porchlight.save.corrupt`
