@@ -715,12 +715,12 @@ const SPECIES = {
   },
   white_necked_jacobin: {
     ...HUMMER, bw: 17.5, bh: 13.5, hr: 12.4,
-    body: '#2f9c5c', marks: [under(W), { c: '#2441b3', p: [[0.2, -1.3, 1], [1.4, -1.3, 1], [1.4, 1.36, 1], [0.7, 1.1], [0.28, 0.86], [0.02, 0.52], [-0.06, 0.1]] }], // white belly; the blue hood runs down over the throat as a full bib on the breast, cut off crisply where the white starts
-    band: { c: W, w: 5.5, a: [165, 292] }, // the white crescent across the hind-neck (nape), behind the blue hood where it meets the green back (see c.band)
+    body: '#2f9c5c', marks: [{ c: W, p: [[1.5, 0.02, 1], [0.7, 0.06], [0.1, 0.16], [-0.6, 0.26], [-1.5, 0.3, 1], [-1.5, 1.6, 1], [1.5, 1.6, 1]] }, { c: '#2441b3', p: [[0.2, -1.3, 1], [1.4, -1.3, 1], [1.4, 1.36, 1], [0.7, 1.1], [0.28, 0.86], [0.02, 0.52], [-0.06, 0.1]] }], // the whole underside white from the breast down to the vent (green only on the back and upper flanks); the blue hood runs down over the throat as a full bib on the breast, cut off crisply where the white starts
+    band: { c: W, w: 7.5, a: [150, 296] }, // the broad white crescent across the hind-neck (nape), behind the blue hood where it meets the green back (see c.band)
     hc: '#2441b3', hm: [], dark: 1, noBlush: 1, // the face and whole hood plain blue; no pink cheek on either sex
     bill: { L: 1.2, D: 0.16 },
     wing: { c: '#3a3a48', len: 1.05, w: 0.7, span: 1.2, chord: 0.7, lod: [0.78, 0.45] }, // lod: a smaller, fainter blur on the tiny sprite so the white nape and belly show
-    tail: { c: W, t: 'fan', n: 5, off: 3, len: 16, w0: 4.2, w1: 4.8, tip: 0.08, ftip: [K, K], end: 'square', droop: 0 }, // short, square white tail cut as feathers fanned from the rump, each with a narrow black tip
+    tail: { c: W, t: 'fan', n: 5, off: 3, len: 16, w0: 4.2, w1: 4.8, tip: 0.16, ftip: [K, K], end: 'square', droop: 0 }, // short, square white tail cut as feathers fanned from the rump, each with a narrow (but clearly visible) black tip band
   },
   lessons_motmot: {
     bw: 25, bh: 18, hr: 16, tilt: 32, leg: 6, hx: 0.84, hy: 0.52, legC: '#6a6a6a',
@@ -865,7 +865,7 @@ const SPECIES = {
     hc: '#3f7cf0', hm: [cap('#1f2fa8', -0.2), ['#4a3fd0', 0.42, 0.9, 0.72, 0.42, -10], ['#62cdf2', -0.22, 0.22, 0.42, 0.3], [K, 0.1, -0.12, 0.95, 0.11, 3],
       rimCrescent('#141a2e', 118, 226, 0.66)], dark: 1, noBlush: 1, // deep cobalt crown, violet-blue throat, turquoise ear patch, and the black eye-line carried round the back of the head into the black nape band
     bill: { L: 0.34, D: 0.2 },
-    wing: { c: '#2a56c8', marks: [['#5a8af0', 0.1, -0.2, 0.25, 0.4]] },
+    wing: { c: '#2a56c8', marks: [['#5a8af0', 0.1, -0.2, 0.25, 0.4]], fm: [['#22398e', 0.74, 0.42, 0.5, 0.5], ['#3a68dc', 0.28, -0.22, 0.5, 0.3], ...[[0.88, 0.14], [0.72, 0.33], [0.53, 0.5], [0.32, 0.64]].map(([x, y]) => ['#5f8cf0', x - 0.06, y - 0.15, 0.02, 0.19, -28])] }, // open wing: blue coverts over darker flight feathers, each feather's pale edge running in from a notch of the trailing edge
     tail: { c: '#2a4fc0', len: 32, w0: 3.2, w1: 3.5, end: 'round', droop: -64 },
   },
   pink_cockatoo: {
@@ -934,7 +934,7 @@ const VARIANTS = {
   zebra_finch: { f: { label: 'female', o: (b) => ({ marks: [under('#ece6da')], hm: b.hm.slice(1, 4), bill: { ...b.bill, c: '#f07a3a' } }) } }, // the tear mark but no orange cheek, barring or chestnut
   resplendent_quetzal: { f: { label: 'female', o: (b) => ({ body: '#2f8e62', marks: [under('#9fa3a2'), ['#c8202c', -0.45, 0.82, 0.48, 0.3, -10], ['#2f8e62', 0.82, -0.1, 0.45, 0.72], ['#6e8a48', 0.86, -0.2, 0.3, 0.55]], hc: '#6a8a44', hm: [['#7a9450', 0.4, -0.5, 0.5, 0.3], ['#9fa3a2', 0.62, 0.95, 0.45, 0.3]], crest: null, tail: { ...b.tail, slen: 22, c: '#4a5a50' }, bill: { ...b.bill, c: '#5a5450' } }) } },
   lesser_goldfinch: { f: { label: 'female', o: (b) => ({ body: '#7f9040', marks: [under('#dccf52')], hc: '#8a9a46', hm: [['#c6c25a', 0.55, 0.7, 0.6, 0.45]], dark: 0, wing: { ...b.wing, c: '#4e4c42', marks: [[W, 0.5, 0.42, 0.12, 0.26], ['#c8c8a0', 0.3, 0.25, 0.03, 0.4, 15]] }, tail: { ...b.tail, c: '#4e4c42' }, face: { big: 1.06 } }) } }, // greener above than an American female, with a white patch at the base of the primaries
-  white_necked_jacobin: { f: { label: 'female', o: () => ({ band: null, marks: [under('#e8ede8'), ...scales('#2a8a52', 0.45, 0.55, 0.8, 0.65, 0.23, 1.0, 0.15, 1.35)], hc: '#2f9c5c', hm: [['#e8ede8', 0.55, 0.8, 0.62, 0.46], ...scales('#2a8a52', 0.55, 0.8, 0.64, 0.48, 0.2, 0.8, 0.35, 2.4)], dark: 0, tail: { c: '#2a7a52', t: 'fan', n: 5, off: 3, len: 16, w0: 4.2, w1: 4.8, tip: 0.13, otip: 0.3, ftip: ['#f4f6f0', '#1c3a2c'], sub: '#1c3a2c', end: 'square', droop: 0 } }) } }, // otip: broad white corners on the outer feathers
+  white_necked_jacobin: { f: { label: 'female', o: () => ({ band: null, marks: [under('#e8ede8'), ...scales('#2a8a52', 0.45, 0.55, 0.8, 0.65, 0.23, 1.0, 0.15, 1.35)], hc: '#2f9c5c', hm: [['#e8ede8', 0.55, 0.8, 0.62, 0.46], ...scales('#2a8a52', 0.55, 0.8, 0.64, 0.48, 0.2, 0.8, 0.35, 2.4)], dark: 0, tail: { c: '#2a7a52', t: 'fan', n: 5, off: 3, len: 16, w0: 4.2, w1: 4.8, tip: 0.13, otip: 0.36, ou: 0.2, ftip: ['#f4f6f0', '#1c3a2c'], sub: '#1c3a2c', end: 'square', droop: 0 } }) } }, // otip: broad white tips on every feather but the central pair (ou), each behind a dark band
   dark_eyed_junco: { f: { label: 'female', o: (b) => ({ hc: '#6e625c', marks: [under('#f4efe4'), ['#d9a584', -0.05, 0.5, 0.65, 0.3, -8], ['#6e625c', 0.9, -0.3, 0.45, 0.65]], tail: { ...b.tail, c: '#5e5852' } }) } },
   australian_magpie: { f: { label: 'female', o: (b) => ({ marks: recol(b.marks.slice(0, 1), { [W]: '#c6cace' }).concat(b.marks.slice(1)), hm: recol(b.hm, { [W]: '#c6cace' }) }) } }, // the nape and back mottled grey, not clean white
   gambels_quail: { f: { label: 'female', o: (b) => ({ marks: [under('#e6d8ba'), ...b.marks.slice(2)], hm: [['#a2abb1', 0.55, 0.55, 0.62, 0.5], ...spots('#7e878e', 0.5, 0.62, 0.4, 0.3, 5, 0.05, 0.04)], crest: { ...b.crest, c: '#6e6258', k: 0.55 } }) } },
@@ -996,7 +996,7 @@ function tailSVG(tc, ax, ay, droop, fan, uid) {
       const u = n === 1 ? 0 : (2 * i) / (n - 1) - 1, Li = L * (0.95 + 0.05 * Math.abs(u));
       const fsp = mkSpace(2.5 - (t.off || 0), u * w0 * 0.4, -Li, hw, (-u * th) / D2R), id = uid + 't' + i;
       const band = (c, k) => ({ c, p: [[1 - k, -1.4, 1], [1 - k * 0.92, 0], [1 - k, 1.4, 1], [1.3, 1.4, 1], [1.3, -1.4, 1]] });
-      const outer = Math.abs(u) > 0.5, ot = outer ? t.otip ?? tip : tip; // otip: a longer tip on the outer feathers (default: the same as the rest)
+      const outer = Math.abs(u) > (t.ou ?? 0.5), ot = outer ? t.otip ?? tip : tip; // otip: a longer tip on the outer feathers (default: the same as the rest); ou: how far out a feather must sit to count as outer (default 0.5: only the outermost pair)
       const bands = outer && t.sub ? [band(t.sub, ot + tip), band(tOut, ot)] : [band(outer ? tOut : tIn, ot)]; // sub: a dark band inside a pale tip
       s += piece(pathD(wob(mapPts(fsp, FEATHER), 0.15)), t.c, { id }) + marksSVG(fsp, bands, id) + outline(id);
     }
@@ -1246,7 +1246,7 @@ const SIG = {
   budgerigar: { face: { squint: [0.28, '#f8e24e'] }, ff: 'preen', zz: 'oneleg', fl: 'glide', best: 'sing', call: 'ramble', sig: { perch: { headRot: -14 } } },
   australian_magpie: { ff: 'sun', zz: 'oneleg', fl: 'up', best: 'sing', call: 'aria', face: { lid: [0.2, K], pupil: 0.7 }, sig: { perch: { legs: 'stride', tilt: 20 }, sing: { headRot: -62, tilt: 38, hdx: -3 } } },
   laughing_kookaburra: { zz: 'loaf', fl: 'down', best: 'sing', call: 'ha', face: { brow: [4, '#4a3626', 2.2, -1.5] }, sig: { sing: { headRot: -58, tilt: 50, hdx: -3, gape: 1.5, tailDroop: -24 }, perch: { headRot: 4 } } },
-  splendid_fairywren: { face: { big: 1.12 }, ff: 'shake', zz: 'ball', fl: 'down', best: 'peck', sig: { peck: { tailDroop: -34, hold: 'petal:#8a4fd0', raise: 1, headRot: 22, hdx: 1, hdy: -9, bandW: 1.35 }, perch: { legs: 'hop', lift: 5, fx: ['hop'] }, fly: { bandW: 1.8, hdx: -4, hdy: 3 }, fluff: { bandW: 1.5 } } }, // bandW: the black breast band kept broad where the head sits low or forward over it
+  splendid_fairywren: { face: { big: 1.12 }, ff: 'shake', zz: 'ball', fl: 'down', best: 'peck', sig: { peck: { tailDroop: -34, hold: 'grub', raise: 1, headRot: 22, hdx: 1, hdy: -9, bandW: 1.35 }, perch: { legs: 'hop', lift: 5, fx: ['hop'] }, fly: { bandW: 1.8, hdx: -4, hdy: 3, tailLen: 1.4 }, fluff: { bandW: 1.5, bandOff: [1] }, sleep: { bandOff: [1] } } }, // peck = a caterpillar for the nestlings (an insect-eater, not a berry bird); bandW: the black breast band kept broad where the head sits low or forward over it; bandOff: with the head sunk, the nape band is left off so the head reads as in the perch pose; fly: the long cocked tail trailing out full length
   diamond_dove: { face: { big: 1.06 }, ff: 'sun', zz: 'loaf', fl: 'down', best: 'perch', call: 'coo', k: 0.86, sig: { perch: { tilt: 10, tailDroop: -14, fx: ['bob'] }, peck: { legs: 'stride' } } },
   willie_wagtail: { face: { big: 1.08 }, ff: 'stretch', zz: 'ball', fl: 'glide', best: 'perch', call: 'notes', sig: { perch: { tailFan: 1.5, tailDroop: -40, fx: ['wag'], headRot: -6 }, peck: { hold: 'fly', tailFan: 1.4, tailDroop: -34, fx: ['wag'] }, sing: { tailFan: 1.4, tailDroop: -34 }, fluff: { tailFan: 1.5, tailDroop: -32 } } }, // the tail never stops: one fanned, cocked tail caught mid-wag, swish lines either side
   apostlebird: { ff: 'dust', zz: 'loaf', fl: 'glide', best: 'sing', call: 'shout', face: { pupil: 0.8 }, sig: { sing: { fx: ['gang'], headRot: -16, tilt: 26 }, perch: { legs: 'hop', lift: 5, fx: ['hop'], headRot: -6 }, peck: { hold: 'seed' } } }, // sing = never alone: the gang shouts along behind it
@@ -1726,6 +1726,7 @@ function build(id, c0, pose, uid, flip, opts = {}) {
   B += Wn;
   out += `<g transform="${bodyT}">${B}</g>`;
   if (c.band && !P.tuck) [].concat(c.band).forEach((bd, bi) => { // a breast band cut round just below the head's rim and kept on the body, so the big round head never hides it (splendid fairywren); a list draws several (a nape collar too)
+    if (P.bandOff && P.bandOff.includes(bi)) return; // P.bandOff: indices of bands a pose leaves out (a sunk head would ring itself in a second dark collar) (default none)
     const { c: bc, gap = 0, gc = c.body, a = [40, 140] } = bd, N = 16, w = (bd.w ?? 3.2) * (P.bandW || 1); // gap: a strip of gc (the throat colour) between the head's rim and the band; P.bandW: a pose that hides the band behind a sunk head widens it
     const arc = (r0, r1) => {
       const o = [], inn = [];
