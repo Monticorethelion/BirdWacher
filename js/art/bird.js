@@ -1052,7 +1052,7 @@ const ZED = (x, y, s) => `<path transform="translate(${f(x)} ${f(y)}) scale(${s}
 //   face  resting expression: { brow: [angle, colour, len, dy], lid: [fraction, colour], pupil }
 //   call  what the sing pose draws: notes | ramble | aria | coo | ha | buzz | shout | bells | ask | squeak | whistle | kettle | yank | ank | mimic
 //   kind  family rig: 'hover' (hummingbirds never just stand there) or 'cling' (woodpeckers on a snag;
-//         nuthatches add sig { perch: { down: 1 } } to come down the trunk head first)
+//         nuthatches add sig { perch: { down: 1 } } to come down the trunk head first: DOWN_RIG)
 //   sig   per-pose overrides of the pose spec (see poseSpec), e.g. { peck: { hold: 'seed' } }
 //   best  the pose that shows the bird at its most itself (exported through signaturePose)
 const SIZE_K = { s: 0.9, m: 1, l: 1 };
@@ -1069,7 +1069,7 @@ const SIG = {
   pileated_woodpecker: { fl: 'swoop', best: 'peck', kind: 'cling', post: 'oak', call: 'shout', lining: W, face: { pupil: 0.72 } },
   tufted_titmouse: { face: { big: 1.18 }, ff: 'shake', zz: 'ball', fl: 'flutter', best: 'sing', call: 'whistle', sig: { sing: { raise: 1.3, headRot: -26 }, perch: { raise: 1.1 } } }, // sing = "peter peter" with the crest bolt upright
   downy_woodpecker: { face: { big: 1.08 }, fl: 'swoop', best: 'peck', kind: 'cling', post: 'maple', call: 'squeak' },
-  white_breasted_nuthatch: { face: { big: 1.06 }, fl: 'bound', best: 'perch', kind: 'cling', post: 'oak', call: 'yank', sig: { perch: { down: 1, headRot: 192, hdx: 0 }, peck: { hold: 'seed', fx: ['chips'] } } }, // perch = head-first down the trunk, head lifted to look about; peck = hacking a wedged seed
+  white_breasted_nuthatch: { face: { big: 1.06 }, fl: 'bound', best: 'perch', kind: 'cling', post: 'oak', call: 'yank', sig: { perch: { down: 1 }, peck: { hold: 'seed', fx: ['chips'] } } }, // perch = head-first down the trunk, head lifted to look about; peck = hacking a wedged seed
   eastern_bluebird: { face: { big: 1.1 }, ff: 'sun', zz: 'ball', fl: 'down', best: 'perch', call: 'whistle', sig: { perch: { headRot: -8, tailDroop: 4 }, peck: { hold: 'grub' } } },
   // pacific_coast
   dark_eyed_junco: { face: { big: 1.12 }, zz: 'ball', fl: 'bound', best: 'perch', sig: { perch: { legs: 'hop', lift: 6, tilt: 30, fx: ['hop'] } } },
@@ -1082,7 +1082,7 @@ const SIG = {
   western_tanager: { face: { squint: [0.3, '#ea4f25'] }, ff: 'stretch', fl: 'down', best: 'peck', sig: { peck: { prop: 'orange' } } },
   spotted_towhee: { face: { pupil: 0.8 }, ff: 'dust', zz: 'loaf', fl: 'down', best: 'peck', call: 'buzz', sig: { peck: { legs: 'hop', lift: 5, fx: ['hop', 'kick'], tailDroop: -6 }, fluff: { fx: ['dustLite'] } } }, // peck = the two-footed backward kick through the leaf litter
   bushtit: { face: { big: 1.14 }, ff: 'shake', zz: 'ball', fl: 'flutter', best: 'peck', k: 0.8, call: 'squeak', sig: { peck: { mode: 'hang', wire: 'fir', tilt: 26, headRot: -30, hdx: 0, hdy: 0, tailDroop: 4, spin: -8, hold: 'grub' } } },
-  red_breasted_nuthatch: { face: { big: 1.06 }, fl: 'bound', best: 'perch', kind: 'cling', post: 'fir', call: 'ank', k: 0.86, sig: { perch: { down: 1, headRot: 192, hdx: 0 }, peck: { hold: 'seed', fx: ['chips'] } } },
+  red_breasted_nuthatch: { face: { big: 1.06 }, fl: 'bound', best: 'perch', kind: 'cling', post: 'fir', call: 'ank', k: 0.86, sig: { perch: { down: 1 }, peck: { hold: 'seed', fx: ['chips'] } } },
   black_headed_grosbeak: { ff: 'preen', fl: 'up', best: 'sing', call: 'aria', face: { lid: [0.2, K] }, sig: { sing: { headRot: -30, tilt: 34 }, peck: { hold: 'seed', fx: ['crack'] } } },
   // desert_canyon
   gambels_quail: { face: { wide: 1 }, ff: 'dust', zz: 'loaf', fl: 'down', best: 'perch', sig: { perch: { legs: 'stride', fx: ['bob'], raise: 0.45 }, peck: { fx: ['bob'] } } },
@@ -1159,6 +1159,9 @@ const SLEEP = {
   fold: () => ({ tailAbs: -142 }),
 };
 
+// head-down on the trunk (pre-mirror numbers: see poseSpec)
+const DOWN_RIG = (c) => ({ tilt: 64, hat: [0.78, 0.86], headRot: 172, hdx: -c.hr * 0.12, hdy: 0, legs: 'clingDown', tailAbs: 14, tailLen: 0.8, raise: 1 });
+
 function poseSpec(pose, c) {
   const t0 = c.tilt, R = c.hr;
   const P = { mode: 'stand', kx: 1, ky: 1, tilt: t0, headRot: 0, hdx: 0, hdy: 0, sink: 0, eye: 'open', gape: 0, raise: 0.8, tailDroop: 0, tailFan: 1, legs: 'stand', lift: 0, wing: 'fold', fx: [], fit: 1, dx: 0, dy: 0 };
@@ -1189,7 +1192,12 @@ function poseSpec(pose, c) {
     else if (pose === 'fluff') Object.assign(P, { rx: c.bw * 1.08, ry: c.bh * 1.16, tilt: Math.max(30, Math.min(t0, 44)), sink: 0.2, ruffle: 0.3, wing: 'fold', tailDroop: 6, fx: [] });
   } else if (c.kind === 'cling' && pose !== 'fly' && !NOPROPS) {
     Object.assign(P, { mode: 'cling', tilt: 72, hat: [1.0, 0.72], legs: 'cling', tailAbs: 50, hdx: 0, hdy: 0, sink: 0, tailDroop: 0 });
-    if (pose === 'perch') Object.assign(P, { headRot: -26, hdx: -R * 0.3 });
+    if (c.sig && c.sig[pose] && c.sig[pose].down) { // nuthatch head-first down the trunk. Drawn as the upright cling and then
+      // mirrored top to bottom (see DN in birdSVG), so here 'up' is really down: the head sits at the low end, tucked back into
+      // the body on the bark side's far edge, and bent back hard (headRot ~180 => upright after the mirror) so the bill juts out
+      // level from the trunk. The nape tucks into the back instead of the crown standing off the end of the breast.
+      Object.assign(P, DOWN_RIG(c));
+    } else if (pose === 'perch') Object.assign(P, { headRot: -26, hdx: -R * 0.3 });
     else if (pose === 'peck') Object.assign(P, { headRot: 3, hdx: R * 0.36, fx: ['chips'], raise: 1.1 });
     else if (pose === 'sing') Object.assign(P, { headRot: 24, hdx: -R * 0.5, flipHead: 1, raise: 1.15, dx: 14 }); // calls back over its shoulder
     else if (pose === 'fluff') Object.assign(P, { rx: c.bw * 1.02, ry: c.bh * 1.3, headRot: -20, hdx: -R * 0.45, sink: 0.12, legs: 'cling', wing: 'droop' });
@@ -1398,6 +1406,10 @@ function build(id, c0, pose, uid, flip, opts = {}) {
     const [hax] = rot(1.0 * c.bw, -0.72 * c.bh, -72);
     cx = postX + 1.5 - hax - (0.92 + bill0.L) * R;
     cy = GROUND - 15 - c.bw * 0.92;
+    if (P.down) { // head-down: belly snug to the bark (the bill points away from the trunk, so it doesn't set the gap)
+      const [, by] = rot(0, ry, -tilt), [bx] = rot(rx, 0, -tilt);
+      cx = postX - 1 - Math.abs(by) * 0.92 - Math.abs(bx) * 0.15;
+    }
   } else if (P.legs === 'toes') cy = GROUND - 2.2 - hh * 0.94;
   else cy = GROUND - leg - (hang ? hh : hh0) * 0.9 - P.lift;
 
@@ -1459,7 +1471,8 @@ function build(id, c0, pose, uid, flip, opts = {}) {
   if (P.sun) { const g = mkSpace(-rx * 0.05, -ry * 0.35, sSpan * 0.8, -sChord * 0.9, -116); A += wingSVG(flyWc, g, flyShape, uid, 'wf', -tilt, lum(wc.c) < 0.27 ? 0.16 : -0.12); }
   const hLen = (rx * 1.35 + 9) * wc.span;
   if (P.wing === 'blur') A += P.dart ? humWing('f', -150, -100, 3, hLen * 0.95, 1) : humWing('f', -70, -112, 3, hLen * 0.9, 1);
-  const tl = P.tailLen ? { ...tail, len: (tail.len ?? TAIL_DEF.len) * P.tailLen } : tail;
+  const tl = P.tailLen || down ? { ...tail, len: (tail.len ?? TAIL_DEF.len) * (P.tailLen || 1) } : tail;
+  if (down && tl.marks) tl.marks = tl.marks.filter((m) => m[0] !== W); // tail seen edge-on: a white corner spot up there reads as an eye
   A += tailSVG(tl.c ? tl : { ...tl, c: wc.c }, -rx * 0.8, ry * 0.05, tailD, P.tailFan, uid);
   out += `<g transform="${bodyT}">${A}</g>`;
   const tailBase = B2G(-rx * 0.8, ry * 0.05);
@@ -1494,6 +1507,11 @@ function build(id, c0, pose, uid, flip, opts = {}) {
     out += `<path d="M${f(FEET_X + 2)} ${f(cy)}L${f(FEET_X + st * 0.3)} ${f(cy + L * 0.55)}L${f(fxF)} ${GROUND}" ${LS} stroke-width="${lw}"/>` + toes(fxF, GROUND);
   } else if (P.legs === 'toes') {
     for (const dx of [-3.4, 3.6]) out += `<path d="M${f(FEET_X + dx)} ${GROUND - 4}V${GROUND}" ${LS} stroke-width="${lw}"/>` + toes(FEET_X + dx, GROUND);
+  } else if (P.legs === 'clingDown') { // head-down (drawn pre-mirror): one foot reaches back up the trunk, one braces below the breast
+    for (const [u, v, dy] of [[-0.42, 0.7, 9], [0.3, 0.74, -6]]) {
+      const [x0, y0] = B2G(u * rx, v * ry), x1 = postX + 0.6, y1 = y0 + dy, k = dy > 0 ? 1 : -1;
+      out += `<path d="M${f(x0)} ${f(y0)}Q${f((x0 + x1) / 2)} ${f(y1 - k * 1.5)} ${f(x1)} ${f(y1)}" ${LS} stroke-width="${lw}"/><path d="M${f(x1)} ${f(y1)}l1.500 ${f(-4.5 * k)}M${f(x1)} ${f(y1)}l2.200 ${f(-2.5 * k)}M${f(x1)} ${f(y1)}l1.500 ${f(4 * k)}" ${LS} stroke-width="${f(lw * 0.85)}"/>`;
+    }
   } else if (P.legs === 'cling') {
     for (const [u, v] of [[0.12, 0.8], [-0.28, 0.78]]) {
       const [x0, y0] = B2G(u * rx, v * ry), y1 = y0 + 3;
