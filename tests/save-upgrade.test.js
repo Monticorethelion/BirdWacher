@@ -524,3 +524,37 @@ test('save upgrade v8 -> v9: big setups with fewer slots keep every vessel, the 
   assert.deepEqual(s2.channel.kit, kitBefore);
   assert.equal(E.streamForecast(s2).reason, null);
 });
+
+// v10: before expeditions. A game with trips behind it, a trip under way and an unread away recap.
+test('save upgrade v10 -> v11: expeditions start empty; the trip, the recap and the purse carry over; expeditions open after five trips', () => {
+  const s0 = E.createInitialState(T0, 31);
+  E.actions.chooseHome(s0, { regionId: 'eastern_backyard' }, T0);
+  E.actions.refillSeed(s0, {}, T0);
+  s0.coins = 2000; s0.feathers = 4; s0.stats.trips = 5;
+  assert.equal(E.actions.startTrip(s0, { regionId: 'pacific_coast' }, T0).ok, true);
+  E.advance(s0, T0 + 2 * HOUR);
+  const old = JSON.parse(JSON.stringify(s0));
+  old.version = 10;
+  for (const k of ['expedition', 'expeditions', 'expeditionLog']) delete old[k];
+  if (old.away) { delete old.away.expeditionSightings; delete old.away.expeditionReady; }
+  const raw = JSON.stringify(old);
+  const st = memoryStorage({ [SAVE_KEY]: raw });
+  const r = loadSave(st, T0 + 2 * HOUR);
+  assert.equal(r.notice, 'upgraded');
+  assert.equal(st.getItem(BACKUP_KEY), raw);
+  const s = r.state;
+  assert.equal(s.version, E.VERSION);
+  assert.ok(E.VERSION >= 11);
+  assert.deepEqual([s.coins, s.feathers, s.stats.trips], [s0.coins, 4, 5]);
+  assert.deepEqual(s.trip, s0.trip);
+  assert.equal(s.expedition, null);
+  assert.deepEqual(s.expeditionLog, []);
+  assert.deepEqual(s.expeditions.hokkaido_marsh, { trips: 0, clues: 0, found: {}, keepsakes: {}, souvenir: null, completedAt: null });
+  if (s.away) assert.deepEqual([s.away.expeditionSightings, s.away.expeditionReady], [[], false]);
+  assert.equal(E.expeditionsUnlocked(s), true);
+  assert.equal(E.actions.startExpedition(s, { expeditionId: 'hokkaido_marsh' }, s.lastTick).error, 'trip_in_progress');
+  E.advance(s, s.trip.endsAt);
+  assert.equal(E.actions.finishTrip(s, {}, s.lastTick).ok, true);
+  assert.equal(E.actions.startExpedition(s, { expeditionId: 'hokkaido_marsh' }, s.lastTick).ok, true);
+  assert.deepEqual(JSON.parse(JSON.stringify(E.migrate(JSON.parse(JSON.stringify(s))))), JSON.parse(JSON.stringify(s)), 'migrating twice changes nothing');
+});

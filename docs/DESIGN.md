@@ -99,6 +99,22 @@ Five tabs, plus onboarding and a Settings sheet behind the gear.
 - Fares depend on distance and grow a little as you collect a region. A local guide (paid in trinkets) makes a trip
   shorter and rare birds likelier. A finished region pays back the fare as a souvenir.
 
+## Expeditions
+
+- Special trips to places that are nobody's home, to look for extremely rare birds. They open after your fifth trip.
+- The first is the **Hokkaido Winter Marsh** (Japan, in winter): Red-crowned Crane, Whooper Swan, Steller's Sea Eagle,
+  Crested Kingfisher, Ural Owl, and the legend, **Blakiston's Fish Owl**. It costs 500 coins and a golden feather and
+  takes 8 hours; a guide (60 trinkets) makes it shorter and every bird likelier.
+- Expeditions use the same travel slot as trips: one trip or one expedition at a time. Birds waiting for an
+  invitation never hold an expedition back.
+- Each bird has its own odds. The right camera gear helps with some (the trail cam for the fish owl, the zoom lens
+  for the sea eagle, the tripod for the kingfisher, the parabolic mic for the Ural owl). You always find at least one bird.
+- Expedition birds stay where they live: they never come to the porch, the feeder cam or the home list. Your first
+  find of each brings home a keepsake for it.
+- Missing the fish owl gives you a clue. Each clue makes it likelier, and after four clues the next expedition finds
+  it for sure. Finding it brings home a carved fish owl for the porch and 3 golden feathers; finding all six birds
+  gives 5 more. A finished expedition can't be visited again.
+
 ## The livestream (feeder cam)
 
 An eye-level camera on a feeding setup you craft, filmed in front of a blurred place.
