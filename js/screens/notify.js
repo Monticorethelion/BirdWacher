@@ -294,6 +294,8 @@ export function install(ctx) {
     else if (recap.streamGuests && !(recap.streams && recap.streams.length)) lines.push(`${fmtNum(recap.streamGuests)} guests dropped in on the livestream.`);
     if (recap.grantsCompleted && recap.grantsCompleted.length) lines.push(`${recap.grantsCompleted.length} grant${recap.grantsCompleted.length > 1 ? 's' : ''} finished: claim ${recap.grantsCompleted.length > 1 ? 'them' : 'it'} in the studio.`);
     const gifts = (store.get().gifts || []).length;
+    // an expedition is back: its field notes are the news, so they get the bright button and "Lovely" steps back
+    const xNotes = recap.expeditionReady && !recap.tripReady && currentScreen() !== 'travel';
     const html = `<div class="nt-recap">
         <i class="tape"></i>
         <div class="nt-recap-scroll">
@@ -312,9 +314,9 @@ export function install(ctx) {
         </div>
         <div class="nt-btns">
           ${recap.tripReady && currentScreen() !== 'travel' ? '<button class="btn secondary" data-go="travel">See the trip</button>' : ''}
-          ${recap.expeditionReady && !recap.tripReady && currentScreen() !== 'travel' ? '<button class="btn secondary" data-go="travel" data-notes="1">Open the field notes</button>' : ''}
           ${currentScreen() !== 'porch' ? '<button class="btn secondary" data-go="porch">To the porch</button>' : ''}
-          <button class="btn ${gifts ? 'secondary' : 'sun'}" data-act="ok">${currentScreen() === 'porch' && visits.length ? 'Go and see' : 'Lovely'}</button>
+          <button class="btn ${gifts || xNotes ? 'secondary' : 'sun'}" data-act="ok">${currentScreen() === 'porch' && visits.length ? 'Go and see' : 'Lovely'}</button>
+          ${xNotes ? '<button class="btn sun" data-go="travel" data-notes="1">Open the field notes</button>' : ''}
         </div></div>`;
     const sh = merging ? openRecap.sh : openSheet(html, { center: true });
     if (merging) sh.el.innerHTML = html;

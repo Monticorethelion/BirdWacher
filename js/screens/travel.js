@@ -791,8 +791,8 @@ function expPermitHTML(state, o, guide) {
       </div>
       <div class="tv-pass-grid">
         <div><span class="tv-pass-k">away for</span><b>${shortTime(dur)}</b></div>
-        <div><span class="tv-pass-k">fare</span><b>${ICONS.coin}${fmtNum(o.cost.coins)}${o.cost.feathers ? ` ${ICONS.feather}${o.cost.feathers}` : ''}</b></div>
-        <div><span class="tv-pass-k">expedition no.</span><b>${o.trips + 1}</b></div>
+        <div><span class="tv-pass-k">fare</span><b class="tv-x-fare"><span>${ICONS.coin}${fmtNum(o.cost.coins)}</span>${o.cost.feathers ? `<span>${ICONS.feather}${o.cost.feathers}</span>` : ''}</b></div>
+        <div class="tv-x-nobox"><span class="tv-pass-k">expedition</span><b class="tv-x-no"><small>No.</small>${o.trips + 1}</b></div>
       </div>
       <p class="tv-pass-promise">${promise}</p>
       ${legendRow ? `<p class="tv-x-permit-legend"><span class="tv-pass-k">the legend${guide ? ', with your guide' : ''}</span><b>${legendRow.chance >= 0.995 ? 'sure this time' : chanceWord(legendRow.chance)}</b></p>` : ''}
@@ -1202,13 +1202,19 @@ export function mount(el, ctx) {
     const reveal = () => {
       if (revealed || !veil) return;
       revealed = true;
+      const stage = veil.querySelector('.tv-xstage'), sc = veil.querySelector('.tv-reveal-scroll');
+      const was = stage ? stage.getBoundingClientRect().top : 0;   // in the dark the owl sits in the middle of the sheet
       veil.classList.remove('veiled'); veil.classList.add('unveiled');
       s2.el.classList.remove('veiled');
-      const stage = veil.querySelector('.tv-xstage');
       if (stage) for (const a of ['role', 'tabindex', 'aria-label', 'data-act']) stage.removeAttribute(a);
-      const sc = veil.querySelector('.tv-reveal-scroll'); if (sc) sc.scrollTop = 0;
+      if (sc) sc.scrollTop = 0;
+      // lit, the notes start at the top: the owl glides up there as the lamp warms, rather than jumping
+      const dy = stage ? was - stage.getBoundingClientRect().top : 0;
+      if (sc && dy > 2 && sc.animate && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
+        sc.animate([{ transform: `translateY(${dy}px)` }, { transform: 'none' }], { duration: 650, easing: 'cubic-bezier(.3,0,.2,1)' });
+      }
       veil.querySelector('[data-act="xjournal"]')?.focus({ preventScroll: true });
-      timer = setTimeout(markSeen, 1400);   // the top bar and the badges catch up as the stamp lands
+      timer = setTimeout(markSeen, 1150);   // the top bar and the badges catch up as the stamp lands
     };
     s2.el.addEventListener('keydown', e => { if ((e.key === 'Enter' || e.key === ' ') && e.target.closest('.tv-xreveal.veiled [data-act="xreveal"]')) { e.preventDefault(); reveal(); } });
     s2.el.addEventListener('click', e => {

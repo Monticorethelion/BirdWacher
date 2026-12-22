@@ -1062,7 +1062,7 @@ export function mount(el, ctx) {
         <div class="jr-stats">
           <div class="jr-stat"><b>${esc(fmtDate(at))}</b><span>first found</span></div>
           <div class="jr-stat"><b>${xSeenCount(state, id)}</b><span>expedition${xSeenCount(state, id) === 1 ? '' : 's'} seen on</span></div>
-          <div class="jr-stat"><b>${fee.coins}</b><span>coins${fee.feathers ? ` + ${fee.feathers === 1 ? 'a feather' : fee.feathers + ' feathers'}` : ''} if filmed again</span></div>
+          <div class="jr-stat"><b>${ICONS.coin}${fee.coins}${fee.feathers ? `<small> + ${ICONS.feather}${fee.feathers}</small>` : ''}</b><span>if filmed again</span></div>
         </div>`;
     } else {
       const help = gear ? `${row.gearOwned ? 'My' : 'A'} ${lc(gear.name)} ${row.gearOwned ? 'helps' : 'would help'} with this one.` : '';
