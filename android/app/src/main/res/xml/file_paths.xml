@@ -1,5 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- Folders the (not exported) FileProvider may ever hand out, one file at a time. Only the app's own
+     private folders: never the shared phone storage. Capacitor uses these for a camera pick in a file
+     input, which the game does not have. -->
 <paths xmlns:android="http://schemas.android.com/apk/res/android">
-    <external-path name="my_images" path="." />
+    <external-files-path name="my_images" path="." />
     <cache-path name="my_cache_images" path="." />
 </paths>
