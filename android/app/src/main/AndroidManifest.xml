@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
-<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
 
     <application
         android:allowBackup="true"
@@ -35,7 +36,9 @@
         </provider>
     </application>
 
-    <!-- Permissions -->
-
-    <uses-permission android:name="android.permission.INTERNET" />
+    <!-- Permissions: none. The game is fully offline. The WebView serves the game from inside the APK
+         (https://localhost is answered by Capacitor without any network), so it does not need INTERNET.
+         tools:node="remove" also strips it if a library ever tries to add it back. The CI build checks
+         the finished APK asks for no permissions (see docs/ANDROID.md, "What the app can touch"). -->
+    <uses-permission android:name="android.permission.INTERNET" tools:node="remove" />
 </manifest>

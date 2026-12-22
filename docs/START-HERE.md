@@ -6,6 +6,7 @@ porch, wait for birds, photograph them, run a bird-feeder livestream, and travel
 
 ## Status (2026-12-19)
 
+- **Version 1.6.2** (2026-12-22): security pass. The APK now asks the phone for no permissions at all (internet removed, the game never used it), and the build checks that. See [ANDROID.md](ANDROID.md), "What the app can touch".
 - **Version 1.6.1** (PR 4, 2026-12-22): bird art polish to Monti's "a birder should recognise them" standard (every bird and pose checked; birder critic 7 to 8.5/10), plus a diary note on every look-alike bird's journal page saying how he and she differ.
 - **Version 1.6.0** (in PR 3, 2026-12-22): female looks for 26 species and 24 new birds, 73 in all. The full test suite
   (147 tests) passes. Before that, 1.5.0 (2026-12-04, porch birds drawn at real size).

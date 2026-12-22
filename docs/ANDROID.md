@@ -26,6 +26,28 @@ Android only installs a new APK over an existing app when all of these hold. Eac
 Players can also export and import their save from the in-game Settings (gear button), as a
 safety net.
 
+## What the app can touch (security, 1.6.2)
+
+The game is fully offline and asks the phone for nothing. Checked on 2026-12-22 against the 1.6.1 APK
+from Monti's PC and the code:
+
+- **Permissions: none.** Since 1.6.2 the APK no longer has `INTERNET` (Capacitor adds it by default; the
+  game never used it). The game is served from inside the APK at `https://localhost`, which Capacitor
+  answers without any network, so the app cannot reach the internet at all. The manifest removes it with
+  `tools:node="remove"`, and the build fails if the finished APK asks for any permission.
+- **Nothing other apps can call.** The only exported parts are the launcher screen (opens the game, takes
+  no data) and AndroidX's profile installer (only the system can use it). The file provider is not
+  exported and since 1.6.2 can only point at the app's own private folders, never shared storage.
+- **No Capacitor plugins, no analytics, no ads, no native code of our own.** `MainActivity` is empty.
+- **The save stays in the app.** It lives in the WebView's own storage. It leaves only when the player
+  copies or downloads it from Settings, or through Android's normal app backup (`allowBackup`, kept on so
+  a new phone can restore progress).
+- **A save file from elsewhere can't do harm.** Imports go through `engine.migrate`, which keeps only
+  known bird, item and region ids, and every name shown on screen is escaped. A save with HTML/script in
+  every text field was loaded into the real game and every screen opened: nothing ran.
+- **Build tools:** `npm audit` flags `tar` and `plist` inside `@capacitor/cli`. They are build-time only,
+  run on GitHub's machine on our own files, and are not in the APK (shipped packages: 0 issues).
+
 ## One-time setup: the release key
 
 The release key is a file (`porchlight-release.jks`) and a password. It must be added to the GitHub

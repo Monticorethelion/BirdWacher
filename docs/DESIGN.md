@@ -1,6 +1,6 @@
 # Porchlight Birds: how the game works
 
-This page describes the game as it is now (version 1.6.1). It has no history: for why things are the way they
+This page describes the game as it is now (version 1.6.2). It has no history: for why things are the way they
 are, see [DECISIONS.md](DECISIONS.md). For exact numbers and formulas, see [ENGINE.md](ENGINE.md); for the code
 layout, see [ARCHITECTURE.md](ARCHITECTURE.md).
 
