@@ -12,7 +12,7 @@ import { BIRDS, BIRD_BY_ID, REGIONS } from './data/birds.js';
 import { ITEMS, ITEM_BY_ID, SEED_SIZES, SIZE_BY_ID, PANTRY_LEVELS, STREAM_TREATS, TREAT_BY_ID, STREAM_TREAT_MAX, STREAM_STAGES, STAGE_BY_ID,
   STREAM_VESSELS, VESSEL_BY_ID, VESSEL_MAX, STREAM_DECOR, DECOR_BY_ID, STREAM_LOCATIONS, LOCATION_BY_ID, CRITTER_BY_ID, STREAM_LAYERS, STREAM_STYLE_OF } from './data/items.js';
 
-export const VERSION = 9;
+export const VERSION = 10;
 const MIN = 60 * 1000, HOUR = 60 * MIN, DAY = 24 * HOUR;
 
 // ───────────────────────────── tuning ─────────────────────────────
@@ -65,6 +65,7 @@ export const TUNING = {
   keepsakePityDays: 10, keepsakePityPerDay: 0.3,  // after 10 days since first seen, x(1 + 0.3 per extra day)
   // photos
   maxShots: 3, photosKept: 4, poseMs: 12000,
+  femaleShare: 0.5,                      // share of visits that are the female, for species whose female looks different (bird.female)
   poseBonus: { sing: 0.6, fluff: 0.5, sleep: 0.4, peck: 0.2, perch: 0.1, fly: -0.3 },
   photoLuck: 1.6, shyPhoto: 1.6, zoomShy: 0.4, spookChance: 0.35,
   discoveryCoins: 12, autoPhotoMax: 3,
@@ -316,6 +317,9 @@ export function migrate(saved) {
     ne.photos = Array.isArray(e.photos) ? e.photos.filter(p => p && typeof p === 'object').slice(0, T.photosKept) : [];
     ne.photoCount = Math.max(ne.photos.length, Math.floor(num(e.photoCount)));
     ne.bestQuality = ne.photos.reduce((m, p) => Math.max(m, num(p.quality)), 0);
+    // saves from before female looks: every bird seen at home so far was drawn as the male
+    const lk = e.looks && typeof e.looks === 'object' ? e.looks : null;
+    ne.looks = { m: lk ? !!lk.m : !!ne.seenHome, f: lk ? !!lk.f && !!BIRD_BY_ID[id].female : false };
     s.journal[id] = ne;
   }
 
@@ -595,7 +599,12 @@ function migrateChannel(saved, s, num) {
   return ch;
 }
 function blankEntry() {
-  return { seenHome: false, seenAway: false, visits: 0, firstSeenAt: null, firstSeenAwayAt: null, lastSeenAt: null, keepsakeAt: null, photos: [], photoCount: 0, bestQuality: 0 };
+  return { seenHome: false, seenAway: false, visits: 0, firstSeenAt: null, firstSeenAwayAt: null, lastSeenAt: null, keepsakeAt: null, photos: [], photoCount: 0, bestQuality: 0, looks: { m: false, f: false } };
+}
+/** Which plumage a visiting bird wears: 'f' for a female of a species whose female looks different (bird.female), else ''.
+ *  Derived from the bird's poseSeed, so it needs no extra save field and never touches the game's random stream. */
+export function lookOf(speciesId, poseSeed) {
+  return BIRD_BY_ID[speciesId]?.female && hashInt(poseSeed >>> 0, 0x5EED) / 4294967296 < T.femaleShare ? 'f' : '';
 }
 function entry(state, speciesId) { return (state.journal[speciesId] ||= blankEntry()); }
 
@@ -1489,8 +1498,13 @@ function land(state, bird, why, place, phase, t, events) {
       const first = !e.seenHome;
       e.visits++; e.lastSeenAt = t;
       if (first) { e.seenHome = true; e.firstSeenAt = t; }
-      events.push({ type: 'birdArrived', at: t, speciesId: bird.id, visitorId: v.id, spot: v.spot, itemId, first, why });
-      if (first) events.push({ type: 'newSpecies', at: t, speciesId: bird.id });
+      const look = lookOf(bird.id, v.poseSeed);
+      e.looks ||= { m: false, f: false };            // entries made before female looks (or by hand) get the field on first use
+      const newLook = !first && look === 'f' && !e.looks.f;
+      e.looks[look || 'm'] = true;
+      events.push({ type: 'birdArrived', at: t, speciesId: bird.id, visitorId: v.id, spot: v.spot, itemId, first, why, look });
+      if (first) events.push({ type: 'newSpecies', at: t, speciesId: bird.id, look });
+      if (newLook) events.push({ type: 'newLook', at: t, speciesId: bird.id, look });
       grantsOnVisit(state, bird.id, t, events);
       // every visitor uses up a little seed (eaten, kicked about, carried off)
       const left = seedAmount(state, t) - T.biteBySize[bird.size];
@@ -1509,6 +1523,8 @@ function photoScore(state, bird, pose, luck, auto) {
 function storePhoto(state, v, quality, pose, t, auto) {
   const e = entry(state, v.speciesId);
   const photo = { id: nextId(state, 'p'), speciesId: v.speciesId, at: t, pose, spot: v.spot, itemId: v.itemId, quality, timeOfDay: timeOfDay(t), auto };
+  const look = lookOf(v.speciesId, v.poseSeed);
+  if (look) photo.look = look;
   const first = e.photoCount === 0;
   const isBest = quality > e.bestQuality;
   e.photoCount++; state.stats.photos++;
@@ -2605,12 +2621,13 @@ export function birdStatus(state, speciesId) {
   const onHomeList = state.homeList.includes(speciesId);
   return { speciesId, bird, onHomeList, enabled: onHomeList && isEnabled(state, speciesId), known: e.seenHome || e.seenAway || onHomeList,
     seenHome: e.seenHome, seenAway: e.seenAway, visits: e.visits, firstSeenAt: e.firstSeenAt, firstSeenAwayAt: e.firstSeenAwayAt, lastSeenAt: e.lastSeenAt,
+    looks: { m: !!e.looks?.m, f: !!e.looks?.f }, female: !!bird.female,
     hasKeepsake: !!e.keepsakeAt, keepsakeAt: e.keepsakeAt, keepsakeVisits: typeof e.keepsakeVisits === 'number' ? e.keepsakeVisits : null, keepsakeMood: keepsakeOdds(state, speciesId).mood, photos: e.photos, bestPhoto: e.photos[0] || null, bestQuality: e.bestQuality, photoCount: e.photoCount,
     present: state.visitors.some(v => v.speciesId === speciesId) };
 }
 /** Journal progress counters, overall and per region. */
 export function journalCompletion(state) {
-  const blank = () => ({ total: 0, listed: 0, seenHome: 0, seenAway: 0, photographed: 0, keepsakes: 0, fiveStar: 0 });
+  const blank = () => ({ total: 0, listed: 0, seenHome: 0, seenAway: 0, photographed: 0, keepsakes: 0, fiveStar: 0, pairs: 0, pairTotal: 0 });
   const all = blank(), byRegion = {};
   for (const b of BIRDS) {
     const r = (byRegion[b.region] ||= blank());
@@ -2623,6 +2640,7 @@ export function journalCompletion(state) {
       if (e?.photoCount) o.photographed++;
       if (e?.keepsakeAt) o.keepsakes++;
       if (e?.bestQuality >= 5) o.fiveStar++;
+      if (b.female) { o.pairTotal++; if (e?.looks?.m && e?.looks?.f) o.pairs++; }
     }
   }
   return { ...all, byRegion, homeComplete: !!state.homeRegion && byRegion[state.homeRegion].seenHome === byRegion[state.homeRegion].total, rosterComplete: all.listed === all.total, complete: all.seenHome === all.total };

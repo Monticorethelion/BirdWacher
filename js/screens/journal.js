@@ -93,9 +93,9 @@ function stars(q, cls = '') {
   return `<span class="jr-stars ${cls}" aria-label="${q} of 5 stars">${out}</span>`;
 }
 /** One photographed moment: the bird in the pose it was shot in, against that hour's light.
- *  The porch draws visitors in their standard plumage, so photos do too (no invented variants). */
+ *  A photo of a female (p.look 'f') shows her plumage, as she looked on the porch. */
 function shotHTML(id, p, size) {
-  return `<span class="jr-shot" style="background:${shotBg(id, p)}"><i class="jr-ground" style="background:${groundCol(id)}"></i>${birdSVG(id, { pose: p.pose || 'perch', size, flip: hash01('f' + p.id) < 0.35, props: false })}${p.timeOfDay === 'night' ? '<i class="jr-night"></i>' : ''}</span>`;
+  return `<span class="jr-shot" style="background:${shotBg(id, p)}">${p.look === 'f' ? '<b class="jr-fem" title="female">♀</b>' : ''}<i class="jr-ground" style="background:${groundCol(id)}"></i>${birdSVG(id, { pose: p.pose || 'perch', size, flip: hash01('f' + p.id) < 0.35, props: false, variant: p.look || undefined })}${p.timeOfDay === 'night' ? '<i class="jr-night"></i>' : ''}</span>`;
 }
 function silhouette(id, size, flip) {
   // The species' own shape, drawn as a dotted outline (filter + dot mask in CSS) with a "?" on top.
@@ -609,6 +609,8 @@ export function mount(el, ctx) {
     const flags = `${here ? '<span class="jr-here" title="on the porch now">here now</span>' : ''}${keepPin}${off ? `<span class="jr-off" title="not today">${ICONS.eyeOff}</span>` : ''}`;
     const data = `data-id="${id}" data-k="${kind}"${e && e.keepsakeAt ? ' data-ks="1"' : ''}`;
     const nick = nicknameOf(state, id);
+    // species with a different-looking female: ♂♀ after the name, the unseen one faded, so missing pairs can be spotted
+    const pm = b.female && e && e.seenHome ? `<span class="jr-pairmark" title="${e.looks?.m && e.looks?.f ? 'pair seen' : 'one of the pair still to see'}"><i class="${e.looks?.m ? 'on' : ''}">♂</i><i class="${e.looks?.f ? 'on' : ''}">♀</i></span>` : '';
     if (kind === 'photo') {
       const p = e.photos[0];
       return `<button class="jr-entry jr-photo" ${data} style="--t:${t}deg" aria-label="${esc(b.name)}, photographed, ${p.quality} stars">
@@ -616,7 +618,7 @@ export function mount(el, ctx) {
         <span class="jr-pol polaroid">
           ${shotHTML(id, p, 132)}
           ${stars(p.quality)}
-          <span class="jr-cap">${esc(b.name)}</span>${nick ? `<span class="jr-nick">"${esc(nick)}"</span>` : ''}
+          <span class="jr-cap">${esc(b.name)}${pm}</span>${nick ? `<span class="jr-nick">"${esc(nick)}"</span>` : ''}
         </span>${flags}${newTag}
       </button>`;
     }
@@ -624,7 +626,7 @@ export function mount(el, ctx) {
       return `<button class="jr-entry jr-sketch" ${data} style="--t:${t}deg" aria-label="${esc(b.name)}, seen, no photo yet">
         <span class="jr-sk-paper">
           <span class="jr-sk-art">${birdSVG(id, { pose: signaturePose(id), size: 112, edge: false })}${dabsHTML(id)}</span>
-          <span class="jr-cap">${esc(b.name)}</span>${nick ? `<span class="jr-nick">"${esc(nick)}"</span>` : ''}
+          <span class="jr-cap">${esc(b.name)}${pm}</span>${nick ? `<span class="jr-nick">"${esc(nick)}"</span>` : ''}
           <span class="jr-sk-note">${ICONS.camera}<span>no photo yet</span></span>
         </span>${flags}${newTag}
       </button>`;
@@ -990,6 +992,12 @@ export function mount(el, ctx) {
       notesBlock = `<h3 class="jr-sec">Porch notes</h3><p class="jr-empty-slot">Only seen it on a trip. Once it visits home, I'll start keeping notes.</p>`;
     }
     const photos = (st.photos || []).slice(0, 4);
+    // species whose female looks different: one page, two looks, a "pair seen" stamp once both have visited home
+    const pairBlock = st.female && st.seenHome ? `<h3 class="jr-sec">Male &amp; female ${st.looks.m && st.looks.f ? '<small class="stamp jr-pair">pair seen</small>' : ''}</h3>
+      <div class="jr-looks">${[['m', '♂ male', undefined], ['f', '♀ female', 'f']].map(([k, label, variant]) => `<div class="jr-look ${st.looks[k] ? 'seen' : ''} ${k === 'm' ? 'picked' : ''}" data-look="${variant || ''}"${st.looks[k] ? ` role="button" tabindex="0" aria-label="Show the ${label.slice(2)}"` : ''}>
+        ${st.looks[k] ? birdSVG(id, { pose: 'perch', size: 104, variant, props: false }) : silhouette(id, 104, false)}
+        <span class="jr-look-cap">${label}${st.looks[k] ? '' : ' · not yet'}</span></div>`).join('')}</div>
+      ${b.femaleNote ? `<p class="jr-look-note note">${esc(b.femaleNote)}</p>` : ''}` : '';
     const photoBlock = seen ? `<h3 class="jr-sec">Best photos ${st.photoCount ? `<small>${st.photoCount} taken</small>` : ''}</h3>
       ${photos.length ? `<div class="jr-photos">${photos.map((p, i) => polaroidHTML(id, p, i)).join('')}</div>`
         : `<div class="jr-empty-slot">No photo yet. Tap a visitor on the porch to snap one.</div>`}` : '';
@@ -1039,6 +1047,7 @@ export function mount(el, ctx) {
       <div class="jr-hero" style="--sky:${r.palette.sky};--ground:${r.palette.ground};--sil:url(#jr-sil-${b.region})">${hero}</div>
       <h2 class="jr-name">${title}</h2>${nick ? `<p class="jr-nick big">known on the porch as "${esc(nick)}"</p>` : ''}${sci}
       ${tagRow}
+      ${pairBlock}
       ${story}
       ${stats}
       ${notesBlock}
@@ -1077,6 +1086,13 @@ export function mount(el, ctx) {
     for (const ph of sel.querySelectorAll('[data-photo]')) ph.onclick = () => openViewer(sheet ? sheet.id : sel.querySelector('.jr-sheet').dataset.id, +ph.dataset.photo);
     const ks = sel.querySelector('.jr-keep[data-kview]');
     if (ks) ks.onclick = () => openKeepsake(ks.dataset.kview);
+    // tapping a seen look shows that plumage in the big picture at the top
+    const heroArt = sel.querySelector('.jr-hero-art'), sid = sel.querySelector('.jr-sheet')?.dataset.id;
+    for (const lk of sel.querySelectorAll('.jr-look.seen[data-look]')) lk.onclick = () => {
+      if (!heroArt || !sid) return;
+      heroArt.innerHTML = birdSVG(sid, { pose: signaturePose(sid), size: 170, variant: lk.dataset.look || undefined });
+      for (const o of sel.querySelectorAll('.jr-look')) o.classList.toggle('picked', o === lk);
+    };
   }
 
   // ---------------- photo viewer ----------------

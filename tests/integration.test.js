@@ -62,7 +62,8 @@ test('fares: the first trip is cheap, every bird home from a region adds one fix
   const s = start(4);
   let t = T0, last = null;
   s.coins = 1e6;
-  for (let i = 0; i < 8; i++) {
+  const desertBirds = BIRDS.filter(b => b.region === 'desert_canyon').length;
+  for (let i = 0; i < desertBirds; i++) {
     const cost = E.tripCost(s, 'desert_canyon');
     if (last !== null) assert.equal(cost - last, T.tripCostStep, 'a gentle, constant step');
     last = cost;
@@ -137,7 +138,7 @@ test('hostile ids are just unknown: no prototype lookups, strict seed quantities
   }
   for (const qty of [1.5, '1', 0, 21, NaN, null]) assert.equal(E.actions.buyItem(s, { itemId: 'sunflower', qty }, T0).error, 'bad_quantity', String(qty));
   assert.equal(E.actions.buyItem(s, { itemId: 'sunflower', qty: 2 }, T0).ok, true);
-  assert.ok(BIRDS.length === 49);
+  assert.ok(BIRDS.length === 73);
 });
 
 // ───────────── standing invitations: the porch brings trip birds home ─────────────

@@ -19,6 +19,28 @@ Ideas, open questions and unbuilt plans. Nothing here is decided. When Monti app
   supports a random pick, so this could come back as an option.
 - **Seasonal and time-of-day birds:** rare birds that only come in certain seasons or at certain times of day.
   Suggested by Claude on 2026-11-28, never approved.
+- **Second wave of new birds** (from the 2026-12-22 research, not approved): the 36 candidates left after the first
+  wave of 24 (see [DECISIONS.md](DECISIONS.md), 2026-12-22, and the
+  [research doc](https://claude.ai/artifact/QhU59okv1FS6Dnic7J1yVy)), maybe as seasonal visitors:
+  - Eastern Backyard: Red-bellied Woodpecker, American Robin, Rose-breasted Grosbeak, Indigo Bunting, Red-winged
+    Blackbird, White-throated Sparrow
+  - Pacific Coast: Northern Flicker, Rufous Hummingbird, Band-tailed Pigeon, Golden-crowned Sparrow, California
+    Scrub-Jay, Townsend's Warbler
+  - Desert Canyon: Inca Dove, Hooded Oriole, Gilded Flicker, Black-throated Sparrow, Abert's Towhee, Elf Owl
+  - English Hedgerow: Coal Tit, Song Thrush, Dunnock, House Sparrow, Eurasian Nuthatch, Eurasian Jay
+  - Rainforest Lodge: Rufous-tailed Hummingbird, Collared Aracari, Bananaquit, Hoffmann's Woodpecker, Golden-hooded
+    Tanager, Buff-throated Saltator
+  - Outback Station: Yellow-throated Miner, Spiny-cheeked Honeyeater, Mulga Parrot, Cockatiel, Spinifex Pigeon,
+    Crimson Chat
+- **New birds, critic leftovers** (2026-12-22, each batch ended at 7.5 vs Neko Atsume 8.5): the Black-headed Grosbeak
+  still reads close to the Baltimore Oriole at porch size; the two nuthatches share one template; dark birds (Willie
+  Wagtail, Passerini's Tanager, Phainopepla, Blackbird) lose shape in the fly and fluff poses; the Pyrrhuloxia is drawn
+  bigger than the thrasher; the Eurasian Wren and Carolina Wren could be told apart better; the Diamond Dove is pale on
+  cream. The cast at the Back Garden and Woodland Edge now has the same two leaders (chickadee and titmouse).
+- **Female looks, critic leftovers** (2026-12-22, last score 7.5 vs Neko Atsume 8.5): a "pair moment" where a male
+  and female visit together with a shared action and its own photo or stamp; switch the diary text and pronouns to
+  match the look shown; a bigger first-female event than a toast; the three hummingbird females still look alike.
+  Dark-eyed Junco and Australian Magpie have female art that is not used (judged too close to the male).
 - **"On air" badge on the porch** linking to the studio while a stream is live (engine supports it, not built).
 
 ## Critic leftovers (latest round of each part)

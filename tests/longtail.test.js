@@ -24,7 +24,7 @@ test('keepsakes are a long tail: few on day 1, they lag the home list for weeks,
     const d = n => r.days[n - 1];
     assert.ok(d(1).keepsakes <= 2, `${home}: ${d(1).keepsakes} keepsakes on day 1`);
     for (const n of [10, 20]) assert.ok(d(n).listed - d(n).keepsakes >= 4, `${home} day ${n}: listed ${d(n).listed}, keepsakes ${d(n).keepsakes}`);
-    assert.ok(d(28).keepsakes <= 46, `${home}: the keepsake set is still open after four weeks (${d(28).keepsakes})`);
+    assert.ok(d(28).keepsakes <= BIRDS.length - 3, `${home}: the keepsake set is still open after four weeks (${d(28).keepsakes})`);
     assert.ok(d(42).keepsakes - d(20).keepsakes >= 10, `${home}: ${d(42).keepsakes - d(20).keepsakes} new keepsakes in weeks 3-6`);
     assert.equal(d(60).keepsakes, BIRDS.length, `${home}: the pity in days completes the set (${d(60).keepsakes}/${BIRDS.length} by day 60)`);
     assert.equal(r.days.at(-1).lost, 0);

@@ -930,6 +930,11 @@ less, so the first trip is affordable inside the first session or two.
 
 ## Pacing (measured with `tools/sim.mjs`)
 
+**1.6.0, 73 birds** (`node tools/sim.mjs all 70 1 eastern_backyard --runs 4`, 2026-12-22): home region complete day 4.2
+casual / 4.0 obsessive / 6.5 neglectful (as before); all 73 on the home list day 26.2 casual (23.0 .. 26.4), 22.2
+obsessive; all keepsakes day 46.2 casual, 42.0 obsessive; every item day 21 casual. No tuning was changed: the roster
+simply takes about a week longer than with 49 birds (day 19-20). The tables below are the older 49-bird measurements.
+
 `node tools/sim.mjs [profile|all] [days] [seed] [homeRegion] [--runs N]` plays the real engine with a
 scripted player and prints a day-by-day timeline and milestone days. "day N" is the calendar day (day 1
 is the day the game starts). Medians of 6 runs (homes rotate), current tuning (v4 save shape; invitations,
@@ -1052,6 +1057,12 @@ still comes about 0.07 times an hour and the porch earns about a tenth of what i
   Decor keeps its layer. Vessels left without a slot simply stay in the kit (counts are untouched: nothing is lost).
   A stream on air is refitted the same way; food that finds no nook goes back to the pantry (paid seed) or the treat
   shelf (a treat 60%+ left), and birds on a vessel that is gone fly off. Tested in `tests/save-upgrade.test.js`.
+- v9 -> v10 (female looks, 1.6.0): every journal entry gets `looks: {m, f}`. Old entries count as `m: true` when the
+  bird was seen at home (every bird was drawn as the male until then) and `f: false`; `f` can only be true for a species
+  with `female: true`. Photos may carry `look: 'f'`; older photos have none and stay male. Which look a visitor wears is
+  `lookOf(speciesId, poseSeed)` (a hash of its poseSeed vs `TUNING.femaleShare` 0.5), so visitors and stream birds need
+  no new field and the random stream is untouched. Event `newLook` fires the first time a female visits a species
+  already seen. Tested in `tests/looks.test.js`.
 - Loading a save whose `version` is older than `VERSION` first copies the original text to
   `porchlight.save.backup`.
 - A save that does not parse, or is not a Porchlight save, is copied to `porchlight.save.corrupt`

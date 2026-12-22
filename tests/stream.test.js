@@ -732,14 +732,16 @@ test('feeder cam: each place brings its own cast (the birds it is known for come
   const deep = LOCATION_BY_ID.deep_forest.known, edge = LOCATION_BY_ID.woodland_edge.known;
   assert.ok(deep.includes('pileated_woodpecker') && deep.includes('blue_jay') && edge.includes('baltimore_oriole'));
   assert.ok(rate('deep_forest', 'pileated_woodpecker') > 4 * rate('backyard', 'pileated_woodpecker'), 'the woodpecker belongs to the deep forest');
-  assert.ok(rate('deep_forest', 'blue_jay') > 1.8 * rate('backyard', 'blue_jay'));
+  // 1.8 before the 2026-12-22 birds; the forest's bigger cast (two nuthatches, the wren, the great tit...) shares its pull, so 1.7
+  assert.ok(rate('deep_forest', 'blue_jay') > 1.7 * rate('backyard', 'blue_jay'));
   assert.ok(rate('woodland_edge', 'baltimore_oriole') > 4 * rate('backyard', 'baltimore_oriole'), 'orioles at the woodland edge');
   const goldfinch = ['backyard', 'deep_forest'].map(l => rate(l, 'american_goldfinch'));
   assert.ok(goldfinch[1] < 0.5 * goldfinch[0], 'open-country birds keep out of the deep forest');
   const dove = ['backyard', 'woodland_edge', 'deep_forest'].map(l => rate(l, 'mourning_dove'));
   assert.ok(dove[0] > dove[1] && dove[1] > 2 * dove[2], 'the doves belong to the garden lawn');
-  // every place has its own headliners: the top three guests differ from place to place
-  const top = loc => { E.actions.setStreamRig(s, { location: loc }, t); return E.streamForecast(s).guests.slice().sort((a, b) => b.perHour - a.perHour).slice(0, 3).map(g => g.speciesId).join(','); };
+  // every place has its own headliners: the top four guests differ from place to place (the chickadee and the
+  // titmouse, the two everyday feeder birds since 2026-12-22, lead everywhere, so look one further than the top three)
+  const top = loc => { E.actions.setStreamRig(s, { location: loc }, t); return E.streamForecast(s).guests.slice().sort((a, b) => b.perHour - a.perHour).slice(0, 4).map(g => g.speciesId).join(','); };
   const tops = STREAM_LOCATIONS.map(l => top(l.id));
   assert.equal(new Set(tops).size, 3, `three different casts: ${tops.join(' | ')}`);
   for (const l of STREAM_LOCATIONS) for (const id of l.shun || []) assert.ok(BIRD_BY_ID[id] && !(l.known || []).includes(id), `${l.id} shuns a real bird it is not known for: ${id}`);

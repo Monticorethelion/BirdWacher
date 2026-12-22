@@ -343,6 +343,12 @@ export function install(ctx) {
         else noteArrival('fresh', ev.speciesId);
         break;
       }
+      case 'newLook': {
+        // the first female of a species whose female looks different: worth a note, it fills the other half of its journal page
+        const st = store.get(), e = st && st.journal[ev.speciesId];
+        say(`A female ${birdName(ev.speciesId)} is on the porch!${e && e.looks && e.looks.m ? ' Now you have seen the pair.' : ''}`, { key: 'look:' + ev.speciesId, prio: 2 });
+        break;
+      }
       case 'birdArrived': {
         const b = BIRD_BY_ID[ev.speciesId];
         if (!ev.first && b && b.rarity >= 3) noteArrival('rare', ev.speciesId);

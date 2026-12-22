@@ -221,20 +221,21 @@ test('save upgrade: owned furniture, its spot and the feeder setup carry over', 
   assert.equal(s.pantry.sunflower, 50);
 });
 
-test('save upgrade: an Eastern Backyard player from before the Carolina wren gets it on the home list, nobody else does', () => {
+test('save upgrade: an Eastern Backyard player from before the Carolina wren gets it (and the 2026-12-22 birds) on the home list, nobody else does', () => {
   // a current-version save written before the 49th bird existed: 8 Eastern Backyard birds + a trip bird, one bird hidden
+  const NEW = ['carolina_wren', 'tufted_titmouse', 'downy_woodpecker', 'white_breasted_nuthatch', 'eastern_bluebird'];
   const cur = E.migrate(fixtureV3());
   const before = JSON.parse(JSON.stringify(cur));
-  before.homeList = before.homeList.filter(id => id !== 'carolina_wren');
+  before.homeList = before.homeList.filter(id => !NEW.includes(id));
   before.hidden = { mourning_dove: true };
   assert.equal(before.homeList.length, 9);
   const s = E.migrate(JSON.parse(JSON.stringify(before)));
   assert.equal(s.version, E.VERSION);
-  assert.deepEqual(s.homeList, [...before.homeList, 'carolina_wren'], 'old order kept, the wren appended');
+  assert.deepEqual(s.homeList, [...before.homeList, ...NEW], 'old order kept, the new home birds appended');
   assert.deepEqual(s.hidden, { mourning_dove: true }, 'the show/hide list is untouched and the wren is allowed to visit');
   assert.equal(E.birdStatus(s, 'carolina_wren').enabled, true);
   assert.equal(s.journal.carolina_wren, undefined, 'not marked as seen: the player still gets to discover it');
-  assert.equal(E.journalCompletion(s).byRegion.eastern_backyard.total, 9);
+  assert.equal(E.journalCompletion(s).byRegion.eastern_backyard.total, 13);
   // it actually turns up on the old porch
   let t = s.lastTick;
   E.actions.placeItem(s, { itemId: 'tray_feeder' }, t);

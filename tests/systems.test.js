@@ -194,11 +194,11 @@ test('trail cam: automatic photos of unphotographed visitors, never better than 
 test('journal: visits, first seen, completion counters and bird status', () => {
   const s = start(2);
   const before = E.journalCompletion(s);
-  assert.deepEqual([before.total, before.listed, before.seenHome, before.homeComplete, before.rosterComplete], [BIRDS.length, 9, 0, false, false]);
-  assert.equal(before.byRegion.eastern_backyard.listed, 9); assert.equal(before.byRegion.outback_station.listed, 0);
+  assert.deepEqual([before.total, before.listed, before.seenHome, before.homeComplete, before.rosterComplete], [BIRDS.length, 13, 0, false, false]);
+  assert.equal(before.byRegion.eastern_backyard.listed, 13); assert.equal(before.byRegion.outback_station.listed, 0);
   const t = until(s, st => st.stats.visits >= 4);
   const c = E.journalCompletion(s);
-  assert.ok(c.seenHome >= 1 && c.seenHome <= 3);
+  assert.ok(c.seenHome >= 1 && c.seenHome <= 4);
   let visits = 0;
   for (const [id, e] of Object.entries(s.journal)) {
     visits += e.visits;
@@ -410,7 +410,8 @@ test('startTrip: costs coins, takes time, refuses bad requests', () => {
   assert.equal(opts.length, 5);
   for (const o of opts) {
     assert.equal(o.cost, E.tripCost(s, o.regionId)); assert.equal(o.durationMs, E.tripDuration(s, o.regionId));
-    assert.deepEqual([o.missing.length, o.owned.length, o.total, o.complete, o.affordable, o.available, o.reason], [8, 0, 8, false, false, false, 'cannot_afford']);
+    const n = BIRDS.filter(b => b.region === o.regionId).length;
+    assert.deepEqual([o.missing.length, o.owned.length, o.total, o.complete, o.affordable, o.available, o.reason], [n, 0, n, false, false, false, 'cannot_afford']);
     assert.ok(o.durationMs >= 2 * HOUR && o.durationMs <= 10 * HOUR && o.durationMs % (15 * MIN) === 0);
   }
   const poor = E.actions.startTrip(s, { regionId: 'pacific_coast' }, T0);
@@ -479,14 +480,14 @@ test('trips: home keeps running, sightings appear during the trip and are marked
   const r = E.actions.finishTrip(s, {}, s.lastTick);
   assert.equal(r.ok, true);
   assert.ok(sightings.some(e => e.speciesId === r.speciesId), 'the bird brought home was sighted on this trip');
-  assert.equal(s.homeList.length, 10); assert.equal(s.homeList[9], r.speciesId);   // 9 Eastern Backyard birds + the new one
+  assert.equal(s.homeList.length, 14); assert.equal(s.homeList[13], r.speciesId);   // 13 Eastern Backyard birds + the new one
   assert.equal(r.souvenir, null); assert.equal(s.trip, null);
   assert.deepEqual(s.tripLog.at(-1), { regionId: 'rainforest_lodge', startedAt: T0, finishedAt: s.lastTick, speciesId: r.speciesId, sightings: sightings.map(e => e.speciesId), guide: false });
   assert.equal(r.events.at(-1).type, 'tripFinished');
   assert.equal(E.birdStatus(s, r.speciesId).enabled, true);
 });
 
-test('trips never repeat: one trip per bird completes a region, then the roster (40 or 41 trips), then souvenirs', () => {
+test('trips never repeat: one trip per bird completes a region, then the roster (60 or 61 trips), then souvenirs', () => {
   for (const seed of [1, 2, 3]) for (const home of [REGIONS[seed % 6].id, REGIONS[(seed + 3) % 6].id]) {
     const s = start(seed, home);
     let t = T0, trips = 0;
@@ -577,20 +578,22 @@ test('helpers: canAfford, attractionPreview, visitChances, refillOptions, shopCa
   assert.equal(E.canAfford(s, { coins: 1, trinkets: 6 }), true); assert.equal(E.canAfford(s, { coins: 1, feathers: 1 }), false);
 
   const seed = E.attractionPreview(s, 'suet_cake');
-  assert.deepEqual(seed.listed.sort(), ['black_capped_chickadee', 'blue_jay', 'carolina_wren', 'pileated_woodpecker']);
+  const suetHome = BIRDS.filter(b => b.region === 'eastern_backyard' && b.diet.includes('suet_cake')).map(b => b.id).sort();
+  assert.deepEqual(seed.listed.sort(), suetHome);
+  assert.ok(suetHome.includes('blue_jay') && suetHome.includes('carolina_wren'));
   assert.equal(seed.total, BIRDS.filter(b => b.diet.includes('suet_cake')).length);
-  assert.equal(seed.elsewhere, seed.total - 4);
+  assert.equal(seed.elsewhere, seed.total - suetHome.length);
   assert.deepEqual(seed.newToJournal.sort(), seed.listed);
   E.actions.setBirdVisible(s, { speciesId: 'blue_jay', enabled: false }, T0);
   const again = E.attractionPreview(s, 'suet_cake');
-  assert.deepEqual(again.hidden, ['blue_jay']); assert.equal(again.listed.length, 3);
+  assert.deepEqual(again.hidden, ['blue_jay']); assert.equal(again.listed.length, suetHome.length - 1);
   assert.deepEqual(E.attractionPreview(s, 'flower_box').listed.sort(), ['american_goldfinch', 'carolina_wren', 'ruby_throated_hummingbird']);
   assert.ok(E.attractionPreview(s, 'nectar_feeder').listed.includes('ruby_throated_hummingbird'));
   assert.equal(E.attractionPreview(s, 'nope'), null);
   for (const it of ITEMS) if (it.category !== 'camera') assert.ok(E.attractionPreview(s, it.id).total > 0, `${it.id} attracts somebody`);
 
   const chances = E.visitChances(s);
-  assert.equal(chances.length, 9);
+  assert.equal(chances.length, BIRDS.filter(b => b.region === 'eastern_backyard').length);
   assert.ok(Math.abs(chances.reduce((a, r) => a + r.share, 0) - 1) < 1e-9);
   // a home bird whose food is not out still looks in now and then (a "local"), at localDraw of its rate
   const cardinal = chances.find(r => r.speciesId === 'northern_cardinal');
@@ -601,11 +604,16 @@ test('helpers: canAfford, attractionPreview, visitChances, refillOptions, shopCa
   s.homeList.pop();
   assert.equal(chances.find(r => r.speciesId === 'blue_jay').reason, 'hidden');
   assert.equal(chances.find(r => r.speciesId === 'mourning_dove').reason, null);
-  // nobody is on the porch yet, so "right now" equals the formula: three rarity-1 regulars and the wren that eat mixed seed,
-  // plus the local regulars looking in, gently crowded, plus the rare locals at their own rate
+  // nobody is on the porch yet, so "right now" equals the formula: the home birds that eat mixed seed at their rate,
+  // plus the local regulars (rarity 1-2) looking in, gently crowded, plus the rare locals (3+) at their own rate
   const V = E.TUNING.visitsPerHour, L = E.TUNING.localDraw;
-  const raw = 3 * V[0] + V[1] + V[1] * L, crowd = 1 / Math.cbrt(1 + (raw / E.TUNING.crowdCap) ** 3);   // blue jay is hidden
-  assert.ok(Math.abs(E.trafficRate(s) - (raw * crowd + (V[2] + V[3] + V[4]) * E.porchFame(s) * L)) < 1e-9, 'the rarest locals still getting to know a new porch');
+  const home = BIRDS.filter(b => b.region === 'eastern_backyard' && b.id !== 'blue_jay');   // blue jay is hidden
+  const eaters = home.filter(b => b.diet.includes('mixed_seed')), locals = home.filter(b => !b.diet.includes('mixed_seed'));
+  assert.deepEqual(eaters.map(b => b.rarity).sort(), [1, 1, 1, 1, 2]);   // chickadee, dove, goldfinch, titmouse; the wren
+  const raw = eaters.reduce((a, b) => a + V[b.rarity - 1], 0) + locals.filter(b => b.rarity <= 2).reduce((a, b) => a + V[b.rarity - 1] * L, 0);
+  const crowd = 1 / Math.cbrt(1 + (raw / E.TUNING.crowdCap) ** 3);
+  const rare = locals.filter(b => b.rarity >= 3).reduce((a, b) => a + V[b.rarity - 1], 0);
+  assert.ok(Math.abs(E.trafficRate(s) - (raw * crowd + rare * E.porchFame(s) * L)) < 1e-9, 'the rarest locals still getting to know a new porch');
   const dove = chances.find(r => r.speciesId === 'mourning_dove');
   assert.deepEqual([dove.why, dove.present, dove.coolingUntil], ['food', false, null]);
   assert.ok(dove.perHour > 0 && dove.perHour < dove.rate && Math.abs(dove.everyMs - HOUR / dove.perHour) < 1);

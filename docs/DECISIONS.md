@@ -3,6 +3,15 @@
 What Monti decided, newest first, and why. Quotes are Monti's own words from the project chat. Only things Monti
 clearly asked for or approved are here; ideas and open questions live in [BACKLOG.md](BACKLOG.md).
 
+## 2026-12-22
+
+- **Female varieties and new birds:** Monti asked for research on "female varieties for the current birds" and up to 10
+  new species per region, judged by Claude and three outside agents. All four said yes to females and "in waves" to
+  new species ([research doc](https://claude.ai/artifact/QhU59okv1FS6Dnic7J1yVy)). Monti approved: "Start steps one
+  and two please", meaning (1) female looks for the 19 species whose females clearly differ, sharing one journal page,
+  visits randomly male or female; (2) 4 new birds per region, 24 in all (49 to 73). The other 36 candidates stay in
+  [BACKLOG.md](BACKLOG.md), maybe as seasonal visitors.
+
 ## 2026-12-19
 
 - **Trip birds: you pick the bird to bring home.** Keeps what is built: after a trip the player chooses one of the
