@@ -30,7 +30,13 @@ function ready(seed = 1) {
   return s;
 }
 /** Start an expedition, run the clock to its end, finish it; returns the finish result. */
+/** startExpedition after reading any field notes still waiting (the player opens them first). */
+function startX(s, payload, now) {
+  if (s.expeditionNotes) E.actions.seenExpeditionNotes(s, {}, now);
+  return E.actions.startExpedition(s, payload, now);
+}
 function runOne(s, guide = false) {
+  if (s.expeditionNotes) E.actions.seenExpeditionNotes(s, {}, s.lastTick);   // the player reads the last field notes first
   const r = E.actions.startExpedition(s, { expeditionId: X, guide }, s.lastTick);
   assert.equal(r.ok, true, r.error);
   E.advance(s, s.expedition.endsAt);
@@ -97,7 +103,7 @@ test('locked until five regular trips are finished', () => {
   for (let n = 0; n < TX.unlockTrips; n++) {
     s.stats.trips = n;
     assert.equal(E.expeditionsUnlocked(s), false);
-    const r = E.actions.startExpedition(s, { expeditionId: X }, T0);
+    const r = startX(s, { expeditionId: X }, T0);
     assert.deepEqual([r.ok, r.error, r.trips, r.need], [false, 'expeditions_locked', n, TX.unlockTrips]);
     assert.equal(E.expeditionOptions(s)[0].reason, 'expeditions_locked');
   }
@@ -105,26 +111,26 @@ test('locked until five regular trips are finished', () => {
   s.stats.trips = TX.unlockTrips;
   assert.equal(E.expeditionsUnlocked(s), true);
   assert.equal(E.expeditionOptions(s)[0].reason, null);
-  assert.equal(E.actions.startExpedition(s, { expeditionId: X }, T0).ok, true);
+  assert.equal(startX(s, { expeditionId: X }, T0).ok, true);
   // no home yet: locked too
   const fresh = E.createInitialState(T0, 1);
   fresh.stats.trips = 9;
-  assert.equal(E.actions.startExpedition(fresh, { expeditionId: X }, T0).error, 'expeditions_locked');
+  assert.equal(startX(fresh, { expeditionId: X }, T0).error, 'expeditions_locked');
 });
 
 test('every refusal, and nothing changes on a refusal', () => {
   const s = ready(1);
   for (const bad of [undefined, null, 'moon', '__proto__', 'constructor', 'eastern_backyard', 42, {}]) {
-    assert.equal(E.actions.startExpedition(s, { expeditionId: bad }, T0).error, 'unknown_expedition', String(bad));
+    assert.equal(startX(s, { expeditionId: bad }, T0).error, 'unknown_expedition', String(bad));
   }
-  assert.equal(E.actions.startExpedition(s, undefined, T0).error, 'unknown_expedition');
+  assert.equal(startX(s, undefined, T0).error, 'unknown_expedition');
   assert.equal(E.actions.finishExpedition(s, {}, T0).error, 'no_expedition');
   // can't afford: coins, then the feather (the first expedition there included), then the guide's trinkets
   for (const [coins, feathers, trinkets, guide] of [[499, 5, 500, false], [5000, 0, 500, false], [5000, 5, 59, true]]) {
     const p = ready(1);
     Object.assign(p, { coins, feathers, trinkets });
     const before = JSON.stringify(p);
-    const r = E.actions.startExpedition(p, { expeditionId: X, guide }, T0);
+    const r = startX(p, { expeditionId: X, guide }, T0);
     assert.equal(r.error, 'cannot_afford');
     assert.deepEqual(r.price, { coins: 500, feathers: 1, ...(guide ? { trinkets: 60 } : {}) });
     assert.equal(JSON.stringify(p), before);
@@ -132,9 +138,9 @@ test('every refusal, and nothing changes on a refusal', () => {
     if (guide) assert.equal(E.expeditionOptions(p)[0].guideAffordable, false);
   }
   // one at a time
-  const r = E.actions.startExpedition(s, { expeditionId: X }, T0);
+  const r = startX(s, { expeditionId: X }, T0);
   assert.equal(r.ok, true);
-  const twice = E.actions.startExpedition(s, { expeditionId: X }, T0);
+  const twice = startX(s, { expeditionId: X }, T0);
   assert.deepEqual([twice.error, twice.expeditionId], ['expedition_in_progress', X]);
   assert.equal(E.expeditionOptions(s)[0].reason, 'expedition_in_progress');
   const early = E.actions.finishExpedition(s, {}, T0 + HOUR);
@@ -144,19 +150,19 @@ test('every refusal, and nothing changes on a refusal', () => {
   c.expeditions[X].completedAt = T0;
   for (const id of EX.birds) c.expeditions[X].found[id] = T0;
   assert.equal(E.expeditionOptions(c)[0].reason, null);
-  assert.equal(E.actions.startExpedition(c, { expeditionId: X }, T0).ok, true);
+  assert.equal(startX(c, { expeditionId: X }, T0).ok, true);
 });
 
 test('the shared trip slot: no trip during an expedition and no expedition during a trip; open invitations only block trips', () => {
   const s = ready(1);
   assert.ok(E.actions.startTrip(s, { regionId: 'pacific_coast' }, T0).ok);
-  assert.equal(E.actions.startExpedition(s, { expeditionId: X }, T0).error, 'trip_in_progress');
+  assert.equal(startX(s, { expeditionId: X }, T0).error, 'trip_in_progress');
   assert.equal(E.expeditionOptions(s)[0].reason, 'trip_in_progress');
   E.advance(s, s.trip.endsAt);
   assert.ok(E.actions.finishTrip(s, {}, s.lastTick).ok);
-  const r = E.actions.startExpedition(s, { expeditionId: X }, s.lastTick);
+  const r = startX(s, { expeditionId: X }, s.lastTick);
   assert.equal(r.ok, true);
-  assert.equal(E.actions.startExpedition(s, { expeditionId: X }, s.lastTick).error, 'expedition_in_progress');
+  assert.equal(startX(s, { expeditionId: X }, s.lastTick).error, 'expedition_in_progress');
   assert.equal(E.expeditionOptions(s)[0].reason, 'expedition_in_progress');
   const t = E.actions.startTrip(s, { regionId: 'desert_canyon' }, s.lastTick);
   assert.deepEqual([t.error, t.expeditionId], ['expedition_in_progress', X]);
@@ -169,12 +175,12 @@ test('the shared trip slot: no trip during an expedition and no expedition durin
   w.homeList.push(...BIRDS.filter(b => b.region === 'pacific_coast').slice(0, 2).map(b => b.id));
   assert.equal(E.openInvites(w).length, 2);
   assert.equal(E.actions.startTrip(w, { regionId: 'desert_canyon' }, T0).error, 'invites_waiting');
-  assert.equal(E.actions.startExpedition(w, { expeditionId: X }, T0).ok, true);
+  assert.equal(startX(w, { expeditionId: X }, T0).ok, true);
 });
 
 test('costs are paid: coins and a feather (the first expedition too), plus the guide in trinkets; a guide also makes it shorter', () => {
   const s = ready(1);
-  const r = E.actions.startExpedition(s, { expeditionId: X }, T0);
+  const r = startX(s, { expeditionId: X }, T0);
   assert.deepEqual(r.price, { coins: 500, feathers: 1 }, 'the first expedition there costs the full fare');
   assert.deepEqual([s.coins, s.feathers, s.trinkets], [100000 - 500, 999, 10000]);
   assert.equal(r.endsAt - T0, 8 * HOUR);
@@ -182,7 +188,7 @@ test('costs are paid: coins and a feather (the first expedition too), plus the g
   assert.deepEqual(s.expedition.cost, { coins: 500, feathers: 1, trinkets: 0 });
   assert.equal(r.events.at(-1).type, 'expeditionStarted');
   const g = ready(1);
-  const rg = E.actions.startExpedition(g, { expeditionId: X, guide: true }, T0);
+  const rg = startX(g, { expeditionId: X, guide: true }, T0);
   assert.deepEqual(rg.price, { coins: 500, feathers: 1, trinkets: 60 });
   assert.deepEqual([g.coins, g.feathers, g.trinkets], [100000 - 500, 999, 10000 - 60]);
   assert.deepEqual(g.expedition.cost, { coins: 500, feathers: 1, trinkets: 60 }, 'everything paid is remembered (for a refund)');
@@ -192,7 +198,7 @@ test('costs are paid: coins and a feather (the first expedition too), plus the g
   // any truthy guide flag hires the guide, like startTrip
   for (const flag of [1, 'yes']) {
     const t = ready(1);
-    const rt = E.actions.startExpedition(t, { expeditionId: X, guide: flag }, T0);
+    const rt = startX(t, { expeditionId: X, guide: flag }, T0);
     assert.deepEqual([rt.guide, rt.price.trinkets, t.expedition.guide, rt.durationMs], [true, 60, true, E.expeditionDuration(X, true)]);
   }
   assert.equal(E.expeditionChances(g, X, 1)[1].guideMult, TX.guide.findMult);
@@ -235,7 +241,7 @@ test('gear and a guide raise the odds; clues raise the legend; at pityClues the 
   // measured: over many expeditions the guide finds more birds
   const finds = guide => {
     let n = 0;
-    for (let seed = 1; seed <= 150; seed++) { const p = ready(seed); n += E.actions.startExpedition(p, { expeditionId: X, guide }, T0).ok ? p.expedition.plan.length : 0; }
+    for (let seed = 1; seed <= 150; seed++) { const p = ready(seed); n += startX(p, { expeditionId: X, guide }, T0).ok ? p.expedition.plan.length : 0; }
     return n;
   };
   assert.ok(finds(true) > finds(false) * 1.15);
@@ -247,7 +253,7 @@ test('at least one bird every time, a clue on a miss, and the pity rule finds th
     let misses = 0;
     for (let n = 0; n < 12 && !s.expeditions[X].found[EX.legend]; n++) {
       const cluesBefore = s.expeditions[X].clues;
-      assert.ok(E.actions.startExpedition(s, { expeditionId: X }, s.lastTick).ok);
+      assert.ok(startX(s, { expeditionId: X }, s.lastTick).ok);
       const x = s.expedition;
       assert.ok(x.plan.length >= 1, 'never empty-handed');
       assert.equal(new Set(x.plan.map(p => p.speciesId)).size, x.plan.length);
@@ -270,11 +276,11 @@ test('at least one bird every time, a clue on a miss, and the pity rule finds th
   const orig = EXPEDITION_BIRDS.map(b => b.find);
   try {
     for (const b of EXPEDITION_BIRDS) b.find = 1e-9;
-    assert.ok(E.actions.startExpedition(s, { expeditionId: X }, s.lastTick).ok);
+    assert.ok(startX(s, { expeditionId: X }, s.lastTick).ok);
     assert.deepEqual(s.expedition.plan.map(p => p.speciesId), ['ural_owl']);
     E.advance(s, s.expedition.endsAt);
     assert.deepEqual(E.actions.finishExpedition(s, {}, s.lastTick).newFinds, ['ural_owl']);
-    assert.ok(E.actions.startExpedition(s, { expeditionId: X }, s.lastTick).ok);
+    assert.ok(startX(s, { expeditionId: X }, s.lastTick).ok);
     assert.equal(s.expedition.plan.length, 1);
     assert.notEqual(s.expedition.plan[0].speciesId, EX.legend);
     E.advance(s, s.expedition.endsAt);
@@ -286,7 +292,7 @@ test('at least one bird every time, a clue on a miss, and the pity rule finds th
 test('finds: sightings appear during the expedition, first finds give keepsakes; the legend gives its souvenir and feathers once; completion feathers once', () => {
   const s = ready(3);
   s.owned.trail_cam = 1;
-  const r = E.actions.startExpedition(s, { expeditionId: X, guide: true }, T0);
+  const r = startX(s, { expeditionId: X, guide: true }, T0);
   const plan = s.expedition.plan.slice();
   const seen = [];
   let readyN = 0;
@@ -332,6 +338,7 @@ test('finds: sightings appear during the expedition, first finds give keepsakes;
   assert.ok(s.expeditions[X].completedAt, 'completes within 40 expeditions');
   assert.deepEqual([souvenirs, completions], [1, 1]);
   assert.equal(Object.keys(s.expeditions[X].keepsakes).length, EX.birds.length);
+  E.actions.seenExpeditionNotes(s, {}, s.lastTick);
   const o = E.expeditionOptions(s)[0];
   assert.deepEqual([o.complete, o.legendFound, o.missing, o.found.length, o.reason, o.revisit], [true, true, [], 6, null, true]);
   assert.equal(featherGain, TX.legendFeathers + TX.completeFeathers + footageFeathers);
@@ -341,7 +348,7 @@ test('offline: one jump reveals the finds at exactly the same moments as minute-
   for (const seed of [4, 5]) {
     const a = ready(seed), b = ready(seed);
     let t = T0;
-    for (const s of [a, b]) { E.actions.refillSeed(s, {}, t); assert.ok(E.actions.startExpedition(s, { expeditionId: X, guide: seed === 5 }, t).ok); }
+    for (const s of [a, b]) { E.actions.refillSeed(s, {}, t); assert.ok(startX(s, { expeditionId: X, guide: seed === 5 }, t).ok); }
     const end = a.expedition.endsAt + 30 * MIN;
     const evs = E.advance(a, end);
     for (let u = t + MIN; u <= end; u += MIN) E.advance(b, u);
@@ -358,7 +365,7 @@ test('offline: one jump reveals the finds at exactly the same moments as minute-
     assert.deepEqual(fa, fb);
     // and a save mid-expedition survives a JSON round trip and plays on identically
     const c = ready(seed + 10), d = ready(seed + 10);
-    for (const s of [c, d]) E.actions.startExpedition(s, { expeditionId: X }, T0);
+    for (const s of [c, d]) startX(s, { expeditionId: X }, T0);
     E.advance(c, T0 + 3 * HOUR); E.advance(d, T0 + 3 * HOUR);
     const c2 = E.migrate(JSON.parse(JSON.stringify(c)));
     assert.deepEqual(c2, JSON.parse(JSON.stringify(c)));
@@ -377,7 +384,7 @@ test('expedition birds never reach the porch, journal, home list, grants, stream
   while (!s.stats.visits) { t += 1000; E.advance(s, t); }
   assert.equal(E.actions.startChannel(s, {}, t).ok, true);
   assert.equal(E.actions.goLive(s, {}, t).ok, true);
-  assert.equal(E.actions.startExpedition(s, { expeditionId: X, guide: true }, t).ok, true);
+  assert.equal(startX(s, { expeditionId: X, guide: true }, t).ok, true);
   const guests = [], expSightings = [];
   for (let u = t + MIN; u <= s.expedition.endsAt; u += MIN) {
     for (const ev of E.advance(s, u)) {
@@ -512,7 +519,7 @@ test('a new bird every expedition while any commoner bird is missing; the five c
     const tally = {};
     for (let seed = 1; seed <= 400; seed++) {
       const s = ready(seed);
-      E.actions.startExpedition(s, { expeditionId: X }, T0);
+      startX(s, { expeditionId: X }, T0);
       assert.equal(s.expedition.plan.length, 1);
       const id = s.expedition.plan[0].speciesId;
       tally[id] = (tally[id] || 0) + 1;
@@ -548,7 +555,7 @@ test('footage fees: a repeat sighting pays round5(footageK / find) coins, the ra
   for (let n = 0; n < 10; n++) {
     const foundBefore = { ...s.expeditions[X].found };
     const earned = s.stats.coinsEarned;
-    const r = E.actions.startExpedition(s, { expeditionId: X }, s.lastTick);
+    const r = startX(s, { expeditionId: X }, s.lastTick);
     E.advance(s, s.expedition.endsAt);
     const mid = s.coins;
     const f = E.actions.finishExpedition(s, {}, s.lastTick);
@@ -576,7 +583,7 @@ test('footage fees: on average a revisit never pays back its fare, for every gea
       for (const id of gear) c.owned[id] = 1;
       for (const id of EX.birds) c.expeditions[X].found[id] = T0;
       c.expeditions[X].completedAt = T0; c.expeditions[X].souvenir = T0;
-      const r = E.actions.startExpedition(c, { expeditionId: X, guide }, T0);
+      const r = startX(c, { expeditionId: X, guide }, T0);
       fare = r.price;
       c.lastTick = c.expedition.endsAt;   // the outcome was rolled at the start: skip the porch to keep the test quick
       const f = E.actions.finishExpedition(c, {}, c.lastTick);
@@ -598,10 +605,11 @@ test('revisits: a completed expedition can be visited again for half the coins a
   const rec = s.expeditions[X];
   assert.ok(rec.completedAt);
   const snapshot = JSON.stringify({ found: rec.found, keepsakes: rec.keepsakes, souvenir: rec.souvenir, completedAt: rec.completedAt });
+  E.actions.seenExpeditionNotes(s, {}, s.lastTick);
   const o = E.expeditionOptions(s)[0];
   assert.deepEqual([o.revisit, o.cost, o.available, o.reason, o.newBirdSure], [true, { coins: 250, feathers: 0 }, true, null, false]);
   const tripsBefore = rec.trips, feathers = s.feathers, coins = s.coins;
-  const r = E.actions.startExpedition(s, { expeditionId: X }, s.lastTick);
+  const r = startX(s, { expeditionId: X }, s.lastTick);
   assert.equal(r.ok, true);
   assert.deepEqual(r.price, { coins: 250, feathers: 0 });
   assert.equal(s.coins, coins - 250);
@@ -624,7 +632,7 @@ test('revisits: a completed expedition can be visited again for half the coins a
     const c = ready(seed);
     for (const id of EX.birds) c.expeditions[X].found[id] = T0;
     c.expeditions[X].completedAt = T0; c.expeditions[X].souvenir = T0;
-    E.actions.startExpedition(c, { expeditionId: X, guide: true }, T0);
+    startX(c, { expeditionId: X, guide: true }, T0);
     if (!c.expedition.plan.some(p => p.speciesId === EX.legend)) continue;
     E.advance(c, c.expedition.endsAt);
     const before = [c.coins, c.feathers];
@@ -637,13 +645,13 @@ test('revisits: a completed expedition can be visited again for half the coins a
   assert.equal(legendAgain.souvenir, null, 'the souvenir comes once');
   assert.deepEqual(legendAgain.events.at(-1).footage, legendAgain.footage);
   // a guide on a revisit: half the coins, no feather, the guide's trinkets
-  assert.deepEqual(E.actions.startExpedition(s, { expeditionId: X, guide: true }, s.lastTick).price, { coins: 250, feathers: 0, trinkets: 60 });
+  assert.deepEqual(startX(s, { expeditionId: X, guide: true }, s.lastTick).price, { coins: 250, feathers: 0, trinkets: 60 });
   // and a revisit still needs the coins
   const p = ready(9);
   for (const id of EX.birds) p.expeditions[X].found[id] = T0;
   p.expeditions[X].completedAt = T0;
   p.coins = 249;
-  assert.equal(E.actions.startExpedition(p, { expeditionId: X }, T0).error, 'cannot_afford');
+  assert.equal(startX(p, { expeditionId: X }, T0).error, 'cannot_afford');
   assert.equal(E.expeditionOptions(p)[0].reason, 'cannot_afford');
 });
 
@@ -721,7 +729,7 @@ test('the legend is extremely rare: about the 7th expedition (8th at worst) with
 /** A mid-expedition save (JSON) to corrupt. */
 function midSave(seed = 21, guide = true) {
   const s = ready(seed);
-  E.actions.startExpedition(s, { expeditionId: X, guide }, T0);
+  startX(s, { expeditionId: X, guide }, T0);
   E.advance(s, T0 + HOUR);
   return JSON.parse(JSON.stringify(s));
 }
@@ -876,8 +884,13 @@ test('field notes: finishExpedition keeps them in the save until seenExpeditionN
   before.expeditionNotes = null;
   assert.deepEqual(JSON.parse(JSON.stringify(s)), before);
   assert.equal(E.actions.seenExpeditionNotes(s, {}, s.lastTick).error, 'no_notes');
-  // the next expedition home replaces notes nobody opened
+  // unopened notes block the next expedition, so a legend reveal can never be overwritten
   runOne(s); const first = s.expeditionNotes.finishedAt;
+  s.coins += 10000; s.feathers += 10;
+  const blocked = E.actions.startExpedition(s, { expeditionId: X }, s.lastTick);
+  assert.deepEqual([blocked.ok, blocked.error, blocked.expeditionId], [false, 'notes_unopened', X]);
+  assert.equal(E.expeditionOptions(s).find(o => o.expeditionId === X).reason, 'notes_unopened');
+  assert.equal(s.expeditionNotes.finishedAt, first, 'the waiting notes are untouched');
   runOne(s);
   assert.ok(s.expeditionNotes.finishedAt > first);
   assert.equal(s.expeditionNotes.trips, 3);

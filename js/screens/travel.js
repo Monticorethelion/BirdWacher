@@ -674,6 +674,7 @@ function expCardHTML(state, o) {
   if (x && x.expeditionId === o.expeditionId) action = `<span class="stamp tv-here">You're there</span>`;
   else if (o.reason === 'trip_in_progress') action = `<button class="btn secondary small" disabled>Back from your trip first</button>`;
   else if (o.reason === 'expedition_in_progress') action = `<button class="btn secondary small" disabled>One expedition at a time</button>`;
+  else if (o.reason === 'notes_unopened') action = `<button class="btn berry" data-act="xnotes">Open the field notes</button>`;
   else if (o.reason === 'expeditions_locked') action = `<button class="btn secondary small" disabled>Locked</button>`;
   else if (o.reason === 'cannot_afford') action = `<span class="tv-short">need ${shortfall(state, o.cost)} more</span>`;
   else action = `<button class="btn berry" data-xbook="${o.expeditionId}">${o.complete ? 'Go back' : 'Plan it'}</button>`;
@@ -1139,6 +1140,7 @@ export function mount(el, ctx) {
           if (res.error === 'cannot_afford') ctx.toast('Not quite enough saved up for this expedition yet.');
           else if (res.error === 'trip_in_progress') ctx.toast('Come back from your trip first: one journey at a time.');
           else if (res.error === 'expedition_in_progress') ctx.toast('You are already out on an expedition.');
+          else if (res.error === 'notes_unopened') ctx.toast('Open the field notes from the last expedition first.');
           else if (res.error === 'expeditions_locked') ctx.toast(`Expeditions open after ${res.need || XT.unlockTrips} trips.`);
           else ctx.toast('The permit office is closed. Try again?');
           return;

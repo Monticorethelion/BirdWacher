@@ -2535,6 +2535,8 @@ export const actions = {
     if (!expeditionsUnlocked(state)) return fail('expeditions_locked', { trips: state.stats.trips, need: T.expedition.unlockTrips });
     if (state.expedition) return fail('expedition_in_progress', { expeditionId: state.expedition.expeditionId });
     if (state.trip) return fail('trip_in_progress');
+    // unopened field notes would be overwritten by the next expedition's (and a legend reveal lost): open them first
+    if (state.expeditionNotes) return fail('notes_unopened', { expeditionId: state.expeditionNotes.expeditionId });
     const rec = expeditionRecord(state, ex.id);
     guide = !!guide;
     const price = expeditionPrice(state, ex, guide);
@@ -3055,11 +3057,11 @@ export function expeditionChances(state, expeditionId, guide = false) {
  * pityAt (clues that make the legend certain, one fewer with its gear), gearPity, clueNotes ([text]: the diary notes of
  * the clues held; every note once the legend is found), footage ([{speciesId, coins, feathers}]: what a repeat sighting
  * of each bird pays, in display order), legend, legendFound, complete, trips, unlockTrips, available, reason, affordable,
- * guideAffordable}`. `reason`: null, 'expeditions_locked', 'trip_in_progress', 'expedition_in_progress' or 'cannot_afford'.
+ * guideAffordable}`. `reason`: null, 'expeditions_locked', 'trip_in_progress', 'expedition_in_progress', 'notes_unopened' or 'cannot_afford'.
  */
 export function expeditionOptions(state) {
   const unlocked = expeditionsUnlocked(state);
-  const busy = state.trip ? 'trip_in_progress' : state.expedition ? 'expedition_in_progress' : null;
+  const busy = state.trip ? 'trip_in_progress' : state.expedition ? 'expedition_in_progress' : state.expeditionNotes ? 'notes_unopened' : null;
   return EXPEDITIONS.map(ex => {
     const rec = readRecord(state, ex.id), legend = EXPEDITION_BIRD_BY_ID[ex.legend];
     const cost = expeditionPrice(state, ex, false), withGuide = expeditionPrice(state, ex, true);
