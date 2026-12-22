@@ -17,6 +17,21 @@ Ideas, open questions and unbuilt plans. Nothing here is decided. When Monti app
 - **Random trip pick** (Monti's original idea, 2026-11-29): "Sessions on vacation could randomly select a bird you
   saw and add it to your home list." The game uses a player pick instead (decided 2026-12-19). The engine still
   supports a random pick, so this could come back as an option.
+- **Expeditions** (Monti's idea, 2026-12-22: "Maybe destinations that aren't tied to regional start locations but you
+  can try to find extremely rare birds"). Claude's plan, not approved yet:
+  [new travel and more birds](https://claude.ai/artifact/7HdyXxB7UnY4AWNzEyRqfo). Travel-only places, never a home
+  choice, each with 5 or 6 birds and one hard-to-find legend bird. A miss brings back a clue that raises the odds;
+  enough clues guarantee the find. Birds stay in an Expeditions journal section (photo, keepsake, a decorative porch
+  souvenir per legend bird) rather than visiting the porch. Candidates, recommended first three:
+  - Hokkaido Winter Marsh: Blakiston's Fish Owl, Red-crowned Crane, Steller's Sea Eagle, Ural Owl, Whooper Swan,
+    Crested Kingfisher
+  - Andean Antpitta Farm: Marvelous Spatuletail, Giant Antpitta, Jocotoco Antpitta, Andean Cock-of-the-rock,
+    Sword-billed Hummingbird, Plate-billed Mountain-Toucan
+  - New Zealand Sanctuary Island: Kākāpō, Takahē, Hihi, Kākā, Kea, North Island Brown Kiwi
+  - Later: Shoebill Swamp (Uganda), Birds-of-Paradise Hides (West Papua), Lapland Winter Feeder (Finland)
+- **Full new home regions** (Claude, 2026-12-22, not approved): Kenyan Safari Lodge, Japanese Garden, Indian
+  Courtyard, Lapland Cabin. About three times the work of an expedition each (12 birds with porch poses, a porch
+  scene, a home choice). See the plan linked above.
 - **Seasonal and time-of-day birds:** rare birds that only come in certain seasons or at certain times of day.
   Suggested by Claude on 2026-11-28, never approved.
 - **Second wave of new birds** (from the 2026-12-22 research, not approved): the 36 candidates left after the first
