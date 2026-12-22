@@ -498,3 +498,142 @@ button.tv-slot:active { background: rgba(59,47,42,.08); }
 .tv-inv .btn { margin-top: 4px; }
 .tv-inv-row .tv-rar { display: inline-flex; vertical-align: middle; }
 .tv-inv-row .sticker svg { width: 48px; height: 48px; }
+
+/* ===================================================================
+   Expeditions: travel-only places with very rare birds (v11)
+   =================================================================== */
+.tv-exp-wrap:empty, .tv-xtrip-wrap:empty { display: none; }
+.tv-xtrip-wrap { padding: 10px 16px 0; }
+.tv-xcards { display: flex; flex-direction: column; gap: 22px; padding: 14px 16px 0; }
+.tv-xcard { position: relative; margin: 0; background: var(--cream) var(--grain); padding: 8px 10px 12px; border-radius: 2px; box-shadow: var(--shadow-lift); transform: rotate(.5deg);
+  outline: 2px dashed color-mix(in srgb, var(--accent) 45%, transparent); outline-offset: -5px; }
+.tv-exp-wrap > .tv-xcard { margin: 12px 16px 0; }
+.tv-x-photo { position: relative; height: 104px; overflow: hidden; background: #dce6ef; border-bottom: 3px solid var(--accent); }
+.tv-x-photo img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.tv-x-photo::after { content: ''; position: absolute; left: 0; right: 0; bottom: 0; height: 55%; pointer-events: none; background: linear-gradient(rgba(30,40,60,0), rgba(30,40,60,.38)); }
+.tv-x-photo .tv-dest-name { z-index: 1; }
+.tv-x-flag { position: absolute; z-index: 1; top: 6px; left: 6px; padding: 1px 8px 2px; background: var(--accent); color: #fffaf0; font: 700 1rem/1.2 var(--font-hand); letter-spacing: .08em; text-transform: uppercase; transform: rotate(-3deg); box-shadow: 0 1px 2px rgba(0,0,0,.3); }
+.tv-front .tv-x-flag { left: auto; right: 8px; top: auto; bottom: 8px; }
+.tv-x-note { margin: 0 2px 6px; font-family: var(--font-hand); font-size: 1.08rem; line-height: 1.12; color: var(--ink-soft); }
+.tv-x-small { display: block; margin: 2px 0 0; font-size: .86rem; line-height: 1.22; color: var(--ink-soft); }
+.tv-x-small b { font-weight: 400; color: var(--ink); }
+.tv-x-small svg, .tv-x-guide svg, .tv-x-revisit svg { display: inline-block; width: 14px; height: 14px; vertical-align: -2px; }
+
+/* the six birds: found in colour, the rest as ink silhouettes with a size hint */
+.tv-x-birds { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 2px; margin: 4px 0 2px; }
+.tv-x-slot { position: relative; display: flex; flex-direction: column; align-items: center; min-height: 72px; padding: 2px 0 0; border: 0; border-radius: 6px; background: none; font: inherit; color: inherit; cursor: pointer; }
+.tv-x-slot:active { background: rgba(59,47,42,.08); }
+.tv-x-slot-art { position: relative; display: block; line-height: 0; }
+.tv-x-slot-art svg { width: 100%; max-width: 52px; height: auto; }
+.tv-x-slot.found .tv-x-slot-art svg { filter: drop-shadow(0 0 0 #fffaf0) drop-shadow(1.5px 0 0 #fffaf0) drop-shadow(-1.5px 0 0 #fffaf0) drop-shadow(0 1.5px 0 #fffaf0) drop-shadow(0 2px 2px rgba(59,47,42,.3)); }
+.tv-x-slot.missing .tv-x-slot-art svg { opacity: .22; }
+.tv-x-slot-art i { position: absolute; left: 50%; top: 48%; translate: -50% -50%; font: 700 1.5rem/1 var(--font-hand); font-style: normal; color: var(--accent); }
+.tv-x-slot-cap { display: block; margin-top: 1px; font-family: var(--font-hand); font-size: .92rem; line-height: 1; text-align: center; overflow-wrap: anywhere; }
+.tv-x-slot.missing .tv-x-slot-cap { color: var(--pencil); }
+.tv-x-slot.legend::before { content: ''; position: absolute; left: 50%; top: 26px; width: 48px; height: 48px; margin: -24px 0 0 -24px; border-radius: 50%; background: radial-gradient(circle, rgba(242,193,78,.6), transparent 70%); }
+.tv-x-slot.legend.found::before { background: radial-gradient(circle, rgba(242,193,78,.85), transparent 72%); }
+.tv-x-gear { position: absolute; top: 0; right: 2px; width: 18px; height: 18px; padding: 2px; border-radius: 50%; background: var(--trinket); color: #fffaf0; box-shadow: 0 0 0 1.5px #fffaf0; }
+.tv-x-gear svg { width: 100%; height: 100%; }
+
+/* the legend: clue meter, latest diary scrap */
+.tv-x-legend { display: flex; align-items: flex-start; gap: 8px; margin: 6px 0 4px; padding: 8px 8px 8px 4px; border-radius: 4px;
+  background: color-mix(in srgb, var(--sun) 16%, var(--paper-light)); border-left: 4px solid var(--sun); }
+.tv-x-legend-art { position: relative; flex: 0 0 58px; line-height: 0; }
+.tv-x-legend-art svg { width: 58px; height: 58px; }
+.tv-x-legend-art.sil svg { opacity: .28; }
+.tv-x-legend-art i { position: absolute; left: 50%; top: 46%; translate: -50% -50%; font: 700 1.8rem/1 var(--font-hand); font-style: normal; color: var(--berry); }
+.tv-x-legend-text { display: flex; flex-direction: column; min-width: 0; line-height: 1.15; }
+.tv-x-meter { display: flex; align-items: center; gap: 6px; margin: 4px 0 2px; }
+.tv-x-meter > b { font: 700 1.25rem/1 var(--font-hand); color: var(--berry); }
+.tv-x-meter > span { font-size: .85rem; color: var(--pencil); }
+.tv-x-pips { display: inline-flex; gap: 3px; }
+.tv-x-pips i { width: 14px; height: 14px; border-radius: 50%; border: 2px solid var(--kraft-dark); background: var(--cream); }
+.tv-x-pips i.on { background: var(--berry); border-color: var(--berry); }
+.tv-x-pips i.sure { border-style: dashed; border-color: var(--sun); box-shadow: 0 0 0 1.5px rgba(242,193,78,.45); }
+.tv-x-pips i.sure.on { background: var(--sun); border-color: var(--sun); }
+.tv-x-pips i.spare { opacity: .3; }
+.tv-x-pips.trips i.on { background: var(--moss); border-color: var(--moss); }
+.tv-x-scrap { position: relative; margin: 6px 6px 4px 14px; padding: 8px 10px 8px 12px; background: #fffdf5 var(--grain); box-shadow: var(--shadow-paper); transform: rotate(-.8deg);
+  font-family: var(--font-hand); font-size: 1.08rem; line-height: 1.15; color: var(--ink);
+  clip-path: polygon(0 4%, 8% 0, 22% 3%, 38% 0, 55% 3%, 72% 0, 88% 2%, 100% 0, 100% 96%, 90% 100%, 74% 97%, 58% 100%, 40% 97%, 22% 100%, 6% 97%, 0 100%);
+  display: -webkit-box; -webkit-line-clamp: 4; -webkit-box-orient: vertical; overflow: hidden; }
+.tv-x-scrap.big { display: block; margin: 4px 2px 8px; font-size: 1.22rem; line-height: 1.2; text-align: left; transform: rotate(-.6deg); }
+.tv-x-scrap-k { display: block; font-family: var(--font-body); font-size: .74rem; letter-spacing: .08em; text-transform: uppercase; color: var(--pencil); }
+
+/* camera gear that helps */
+.tv-x-gearbox { margin: 6px 0 2px; padding: 6px 8px 4px; border: 1.5px dashed rgba(59,47,42,.22); border-radius: 6px; }
+.tv-x-gearrow { display: flex; align-items: center; gap: 8px; padding: 3px 0; font-size: .9rem; line-height: 1.15; }
+.tv-x-gearrow > span:nth-child(2) { flex: 1; min-width: 0; }
+.tv-x-gearrow b { font-weight: 400; color: var(--ink); }
+.tv-x-gearrow small { display: block; font-size: .8rem; color: var(--pencil); }
+.tv-x-gear-art svg { width: 30px; height: 30px; }
+.tv-x-gearrow:not(.owned) .tv-x-gear-art { opacity: .55; filter: grayscale(.6); }
+.tv-x-own { flex: none; font-family: var(--font-hand); font-size: 1.05rem; color: var(--pencil); }
+.tv-x-gearrow.owned .tv-x-own { color: var(--moss); font-weight: 700; }
+.tv-x-guide { display: flex; align-items: flex-start; gap: 6px; margin: 6px 0 8px; font-size: .88rem; line-height: 1.2; color: var(--ink-soft); }
+.tv-x-guide > svg { flex: none; width: 18px; height: 18px; margin-top: 1px; }
+.tv-x-guide b { font-weight: 400; color: var(--ink); }
+.tv-x-revisit { margin-top: 6px; }
+
+/* locked: a sealed, frosted postcard */
+.tv-xcard.locked { transform: rotate(-.6deg); }
+.tv-xcard.locked .tv-x-photo img { filter: blur(2.5px) saturate(.7); transform: scale(1.08); }
+.tv-x-seal { position: absolute; z-index: 1; left: 50%; top: 50%; translate: -50% -50%; display: flex; align-items: center; gap: 6px; padding: 4px 14px 5px; background: rgba(255,250,240,.9); border: 2px solid var(--accent); border-radius: 4px; color: var(--accent); font: 700 1.3rem/1 var(--font-hand); letter-spacing: .1em; text-transform: uppercase; rotate: -5deg; }
+.tv-x-seal svg { width: 20px; height: 20px; }
+.tv-x-kicker { margin: 8px 2px 2px; font: 700 1.5rem/1 var(--font-hand); }
+.tv-x-tease { margin: 0 2px 8px; font-size: .95rem; line-height: 1.25; color: var(--ink-soft); }
+.tv-x-lockrow { display: flex; align-items: center; gap: 10px; font-size: .95rem; line-height: 1.2; }
+.tv-x-lockrow b { font-weight: 400; color: var(--berry); }
+
+/* under way */
+.tv-xtrip .tv-front { background: #dce6ef; }
+.tv-seen.legend .sticker { border-radius: 50%; box-shadow: 0 0 0 3px var(--sun), 0 0 16px rgba(242,193,78,.8); }
+
+/* permit */
+.tv-x-odds { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 2px; margin: 2px 0 0; }
+.tv-x-odds .tv-po.sil svg { filter: none; opacity: .28; }
+.tv-x-odds .tv-po.legend { background: rgba(242,193,78,.22); }
+
+/* coming home */
+.tv-xstage .tv-stage-bg { width: min(270px, 92%); }
+.tv-xstage.legend .tv-stage-bg { background: #1d2a44; box-shadow: 0 0 0 3px var(--sun), var(--shadow-lift); }
+.tv-xstage.legend .tv-rays { --accent: var(--sun); }
+.tv-xstage.legend { --bird: 210px; }
+.tv-xlift { bottom: 4px; }
+.tv-xstage { --body: 30px; }
+.tv-x-legendstamp { display: inline-block; margin: 2px 0 4px; border-color: var(--sun); color: #b07d12; background: rgba(255,250,240,.85); font-size: 1.5rem; transform: rotate(-6deg); animation: tv-stamp-thud .45s 1.1s cubic-bezier(.2,1.6,.4,1) backwards; }
+.tv-x-legendline { margin: 0 6px 4px; font-family: var(--font-hand); font-size: 1.2rem; line-height: 1.15; color: var(--ink-soft); }
+.tv-xreveal.legend .tv-reveal-name h2 { color: #5b4330; text-shadow: 0 2px 0 rgba(242,193,78,.6); }
+.tv-x-cluehero { display: grid; place-items: center; height: 150px; margin: 6px auto 0; width: min(260px, 90%); background: #1d2a44; border: 6px solid #fffaf0; box-shadow: var(--shadow-paper); transform: rotate(-1.5deg); }
+.tv-x-cluehero .tv-x-legend-art { flex: none; }
+.tv-x-cluehero .tv-x-legend-art svg { width: 120px; height: 120px; opacity: .5; filter: invert(1) brightness(.9); }
+.tv-x-cluehero .tv-x-legend-art i { color: var(--sun); font-size: 3rem; }
+.tv-x-sec { margin: 12px 0 0; text-align: left; }
+.tv-x-sec > .label { margin: 0 0 4px; font-size: 1.2rem; }
+.tv-x-sec .tv-x-meter { justify-content: center; }
+.tv-x-sec > .tv-x-small { text-align: center; }
+.tv-x-keep { display: flex; align-items: center; gap: 10px; padding: 6px 8px; background: var(--paper); border-radius: 4px; box-shadow: var(--shadow-paper); transform: rotate(-.4deg); }
+.tv-x-keep + .tv-x-find { margin-top: 10px; }
+.tv-x-keep-art { flex: none; display: grid; place-items: center; width: 64px; height: 64px; border-radius: 4px; background: #efe2c6 var(--grain); box-shadow: inset 0 0 0 3px #7c5d3a, inset 0 3px 8px rgba(59,47,42,.35); }
+.tv-x-keep b { display: block; font: 700 1.2rem/1.05 var(--font-hand); }
+.tv-x-keep small { display: block; font-size: .85rem; line-height: 1.2; color: var(--ink-soft); }
+.tv-x-find { display: flex; align-items: center; gap: 8px; margin: 2px 0 4px; }
+.tv-x-find .sticker svg { width: 54px; height: 54px; }
+.tv-x-find-text { display: flex; align-items: center; gap: 8px; }
+.tv-x-find-text b { font: 700 1.3rem/1 var(--font-hand); }
+.tv-x-find .tv-new { position: static; transform: rotate(4deg); }
+.tv-x-souv { display: flex; align-items: center; gap: 10px; margin: 12px 0 0; padding: 10px; text-align: left; background: color-mix(in srgb, var(--sun) 20%, var(--cream)); border: 2px solid var(--sun); border-radius: 6px; box-shadow: var(--shadow-paper); transform: rotate(.6deg); }
+.tv-x-souv-art { flex: none; line-height: 0; filter: drop-shadow(0 3px 3px rgba(59,47,42,.35)); }
+.tv-x-souv b { display: block; font: 700 1.35rem/1.05 var(--font-hand); }
+.tv-x-souv small { display: block; font-size: .86rem; line-height: 1.2; color: var(--ink-soft); }
+.tv-x-fee { display: flex; align-items: center; gap: 8px; padding: 3px 0; border-top: 1px dashed rgba(59,47,42,.18); font-family: var(--font-hand); font-size: 1.15rem; }
+.tv-x-fee .sticker svg { width: 36px; height: 36px; }
+.tv-x-fee-chips { margin-left: auto; display: inline-flex; gap: 4px; }
+.tv-x-total { display: flex; align-items: center; justify-content: center; flex-wrap: wrap; gap: 6px; margin: 14px 0 2px; }
+.tv-x-total small { flex-basis: 100%; font-size: .82rem; color: var(--ink-soft); }
+.tv-xreveal .tv-filled { margin-top: 12px; }
+.tv-xreveal .tv-joined { margin-bottom: 4px; }
+.tv-filled svg { display: inline-block; width: 16px; height: 16px; vertical-align: -2px; }
+.tv-x-slot-cap.heard { font-style: italic; color: var(--plum) !important; font-size: .86rem; }
+.tv-x-cluehero.day { overflow: hidden; }
+.tv-x-cluehero.day img { width: 100%; height: 100%; object-fit: cover; display: block; }

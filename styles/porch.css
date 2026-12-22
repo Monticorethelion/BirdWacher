@@ -471,3 +471,14 @@
 /* a porch note pinned over the top of the scene: the "expecting" tag steps aside while it shows */
 .pb-guests { transition: opacity .25s; }
 .app:has(> .nt-note:not([hidden]):not(.over-sheet)) .pb-guests { opacity: 0; pointer-events: none; }
+
+/* an expedition souvenir on the railing (the legend's carved owl): decorative, tap for a line about it */
+.pb-souvenir { position: absolute; z-index: 1; padding: 0; border: 0; background: none; pointer-events: auto; line-height: 0; filter: drop-shadow(0 1.5px 1px rgba(59,47,42,.4)); }
+.pb-souvenir::after { content: ''; position: absolute; inset: -10px -8px -4px; }
+.pb-souvenir svg { width: 100%; height: 100%; display: block; }
+.pb-souvenir.hop { animation: pb-hop .42s cubic-bezier(.3,1.6,.5,1); }
+
+/* away recap: expedition finds (their birds never visit the porch) */
+.nt-xfinds { margin-top: 8px; }
+.nt-xfinds > .note { font-size: 1.05rem; }
+.nt-xfinds .nt-bird { background: color-mix(in srgb, #dce6ef 55%, var(--cream)); }

@@ -34,7 +34,7 @@ export const EXPEDITION_BIRDS = [
   {
     id: 'blakistons_fish_owl',
     name: "Blakiston's Fish Owl",
-    sci: 'Bubo blakistoni',
+    sci: 'Ketupa blakistoni',
     expedition: 'hokkaido_marsh',
     size: 'xl',
     legend: true,
@@ -50,7 +50,7 @@ export const EXPEDITION_BIRDS = [
     },
     // clue notes, one per clue in order (the nth clue gets clues[n - 1]); at least TUNING.expedition.pityClues of them
     clues: [
-      'Fish scales on the snowy bank, big as my thumbnail and glinting in the torchlight. Trout, the guesthouse owner said. Something ate well here last night.',
+      'A scatter of tiny fish scales on the snowy bank, glinting in the torchlight. Trout, the guesthouse owner said. Something ate well here last night.',
       'Huge prints in the snow at the stream edge, two toes pointing forward and two back. I put my glove beside one for scale and laughed out loud.',
       'A pellet under the big elm, longer than my finger and packed with fish bones. In spring, the guesthouse owner said, there is a frog\'s leg or two in them as well.',
       'A char as long as my forearm, dropped on the ice by the open water, with four deep talon holes across its back. Whatever dropped it is strong enough to fly off with a fish that size.',

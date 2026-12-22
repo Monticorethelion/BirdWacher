@@ -3,8 +3,10 @@
 // reveal, and the habitat reserves. Owned by the travel part.
 import * as E from '../engine.js';
 import { REGIONS, BIRDS, BIRDS_BY_REGION, BIRD_BY_ID } from '../data/birds.js';
+import { EXPEDITIONS, EXPEDITION_BY_ID, EXPEDITION_BIRD_BY_ID } from '../data/expeditions.js';
 import { ITEM_BY_ID } from '../data/items.js';
 import { birdSVG, signaturePose } from '../art/bird.js';
+import { expeditionBirdSVG, expeditionSceneSVG, expeditionKeepsakeSVG, souvenirSVG } from '../art/expedition.js';
 import { itemSVG } from '../art/items.js';
 import { backdropSVG } from '../art/scenery.js';
 import { ICONS } from '../art/icons.js';
@@ -122,7 +124,9 @@ function featured(state, o) {
 
 // ───────────────────────── badge ─────────────────────────
 export function badge(state) {
-  return state && state.trip && (state.trip.ready || state.lastTick >= state.trip.endsAt) ? '!' : '';
+  if (!state) return '';
+  const back = x => x && (x.ready || state.lastTick >= x.endsAt);
+  return back(state.trip) || back(state.expedition) ? '!' : '';
 }
 
 // ───────────────────────── sections ─────────────────────────
@@ -283,6 +287,7 @@ function destCardHTML(state, o, i) {
   let action;
   if (here) action = `<span class="stamp tv-here">You're here</span>`;
   else if (trip) action = `<button class="btn secondary small" disabled>One trip at a time</button>`;
+  else if (o.reason === 'expedition_in_progress') action = `<button class="btn secondary small" disabled>Away on an expedition</button>`;
   else if (o.reason === 'invites_waiting') action = `<span class="tv-short">guests first</span>`;
   else if (!o.affordable) action = `<span class="tv-short">need ${shortfall(state, { coins: o.cost })} more</span>`;
   else action = `<button class="btn" data-book="${o.regionId}">Book trip</button>`;
@@ -316,7 +321,7 @@ function doneCardHTML(state, o) {
   const birds = BIRDS_BY_REGION[o.regionId] || [];
   let action;
   if (trip && trip.regionId === o.regionId) action = `<span class="stamp tv-here">You're here</span>`;
-  else if (trip || !o.affordable) action = '';
+  else if (trip || state.expedition || !o.affordable) action = '';
   else action = `<button class="btn secondary small" data-book="${o.regionId}">Holiday</button>`;
   return `
   <div class="tv-done-row" style="--accent:${r.palette.accent}">
@@ -552,27 +557,346 @@ function sponsorHTML(state, o) {
   </div>`;
 }
 
+// ───────────────────────── expeditions ─────────────────────────
+// Travel-only places with very rare birds of their own (js/data/expeditions.js). They never visit the porch: what
+// you bring home is a page in the journal, a keepsake per bird, footage fees for repeats and, once, the legend.
+const XT = T.expedition || { unlockTrips: 5, pityClues: 7, legendFeathers: 3, completeFeathers: 5 };
+const XIMG = new Map();
+/** An expedition's scene as a cached image URL (day or night). */
+export function expeditionImage(expeditionId, time = 'day') {
+  const key = expeditionId + '|' + time;
+  if (XIMG.has(key)) return XIMG.get(key);
+  const svg = expeditionSceneSVG(expeditionId, { w: 400, h: 150, time });
+  let url;
+  try { url = URL.createObjectURL(new Blob([svg], { type: 'image/svg+xml' })); }
+  catch { url = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg); }
+  XIMG.set(key, url);
+  return url;
+}
+const xb = id => EXPEDITION_BIRD_BY_ID[id];
+const xName = id => (xb(id) ? xb(id).name : id);
+const xBird = (id, size, found = true) => expeditionBirdSVG(id, { size, found });
+const SIZE_WORD = { s: 'small', m: 'mid-sized', l: 'big', xl: 'huge' };
+const xFound = (state, exId) => (state.expeditions && state.expeditions[exId] && state.expeditions[exId].found) || {};
+function shortDate(ms) {
+  try { return new Date(ms).toLocaleDateString(undefined, { month: 'short', day: 'numeric' }); } catch { return ''; }
+}
+/** The first bit of a call, as heard from the hide: "kerr-OOO!" */
+const callBit = call => String(call).split(/[ ,.]+/).filter(Boolean)[0].split('-').slice(0, 2).join('-');
+/** What an unfound bird gives away: its size and a word on when to look. */
+function xHint(id) {
+  const b = xb(id);
+  return `${SIZE_WORD[b.size] || ''}${b.legend ? ', out after dark' : ''}`;
+}
+/** Clue pips: filled for each clue held, the last pip is the sure one. */
+function cluePips(held, need, max) {
+  return `<span class="tv-x-pips" aria-label="${held} of ${need} clues">${Array.from({ length: max }, (_, i) => `<i class="${i < held ? 'on' : ''} ${i === need - 1 ? 'sure' : ''} ${i >= need ? 'spare' : ''}"></i>`).join('')}</span>`;
+}
+
+function expLockedHTML(state) {
+  const need = XT.unlockTrips, have = Math.min(need, state.stats.trips || 0), left = need - have;
+  const ex = EXPEDITIONS[0];
+  return `
+  <h2 class="tv-h2">Expeditions</h2>
+  <article class="tv-xcard locked" style="--accent:${ex.palette.accent}">
+    <i class="tape blue"></i>
+    <div class="tv-x-photo"><img alt="" src="${expeditionImage(ex.id, 'night')}"><span class="tv-x-seal">${ICONS.lock}<b>sealed</b></span></div>
+    <p class="tv-x-kicker">Far places nobody calls home</p>
+    <p class="tv-x-tease">A postcard came with a stamp I can't read. Snow on the reeds, steam on the river, and something
+      very big that only comes down to the water after dark. Not a trip for beginners.</p>
+    <div class="tv-x-lockrow"><span class="tv-x-pips trips" aria-label="${have} of ${need} trips">${Array.from({ length: need }, (_, i) => `<i class="${i < have ? 'on' : ''}"></i>`).join('')}</span>
+      <span><b>${left} more trip${left === 1 ? '' : 's'}</b> and I'm ready to go looking.</span></div>
+  </article>`;
+}
+
+function expBirdSlotHTML(state, o, id, chances) {
+  const b = xb(id), found = o.found.includes(id);
+  const row = chances.find(c => c.speciesId === id) || {};
+  const gear = row.gearOwned ? `<span class="tv-x-gear" title="${esc(ITEM_BY_ID[row.gear]?.name || '')} helps">${ICONS.camera}</span>` : '';
+  const label = found ? `${b.name}, found` : b.legend ? `The legend, not found yet: ${xHint(id)}` : `A ${xHint(id)} bird not found yet, heard calling ${b.call}`;
+  return `<button class="tv-x-slot ${found ? 'found' : 'missing'} ${b.legend ? 'legend' : ''}" data-xbird="${id}" aria-label="${esc(label)}">
+    <span class="tv-x-slot-art">${xBird(id, 52, found)}${found ? '' : '<i>?</i>'}</span>${gear}
+    <span class="tv-x-slot-cap ${found || b.legend ? '' : 'heard'}">${found ? esc(b.name.replace(/^(Blakiston's|Steller's|Red-crowned|Whooper|Crested) /, '')) : b.legend ? 'legend' : `&ldquo;${esc(callBit(b.call))}&rdquo;`}</span>
+  </button>`;
+}
+
+function expLegendHTML(state, o) {
+  const L = xb(o.legend), lr = (E.expeditionChances(state, o.expeditionId, false) || []).find(r => r.legend) || {};
+  const lg = (E.expeditionChances(state, o.expeditionId, true) || []).find(r => r.legend) || {};
+  const gearName = L.gear ? (ITEM_BY_ID[L.gear]?.name || L.gear).toLowerCase() : '';
+  if (o.legendFound) {
+    const at = xFound(state, o.expeditionId)[o.legend];
+    return `<div class="tv-x-legend found">
+      <span class="tv-x-legend-art sticker">${xBird(o.legend, 58)}</span>
+      <div class="tv-x-legend-text">
+        <span class="tv-hook-k">The legend &middot; found ${esc(shortDate(at))}</span>
+        <b class="tv-hook-who">${esc(L.name)}</b>
+        <span class="tv-x-small">The carved owl keeps watch on your porch rail. Seeing it again pays ${ICONS.coin}${fmtNum(lr.footage?.coins || 0)} ${ICONS.feather}${lr.footage?.feathers || 0}.</span>
+      </div></div>`;
+  }
+  const last = o.clueNotes.length ? o.clueNotes[o.clueNotes.length - 1] : '';
+  const sure = o.clues >= o.pityAt;
+  return `<div class="tv-x-legend">
+    <span class="tv-x-legend-art sil">${xBird(o.legend, 58, false)}<i>?</i></span>
+    <div class="tv-x-legend-text">
+      <span class="tv-hook-k">The legend &middot; extremely rare</span>
+      <b class="tv-hook-who">Something huge, out after dark</b>
+      <div class="tv-x-meter">${cluePips(o.clues, o.pityAt, o.pityClues)}<b>${o.clues}/${o.pityAt}</b><span>clues</span></div>
+      <span class="tv-x-small">${sure ? 'Enough clues: <b>the next expedition finds it for sure.</b>'
+        : `Every miss leaves a clue. At ${o.pityAt} clues the next expedition finds it for sure.`}
+        ${o.gearPity ? `Your ${esc(gearName)} brings it one clue sooner.` : gearName ? `A ${esc(gearName)} would bring it one clue sooner.` : ''}</span>
+      ${sure ? '' : `<span class="tv-x-small">Next time: <b>${pct(lr.chance)}</b>${lg.chance > lr.chance ? ` &middot; with a guide <b>${pct(lg.chance)}</b>` : ''}</span>`}
+    </div></div>
+    ${last ? `<blockquote class="tv-x-scrap"><span class="tv-x-scrap-k">diary scrap ${o.clueNotes.length}</span>${esc(last)}</blockquote>` : ''}`;
+}
+
+function expGearHTML(state, o, chances) {
+  const rows = chances.filter(c => c.gear);
+  if (!rows.length) return '';
+  return `<div class="tv-x-gearbox"><p class="tv-pass-k">camera gear that helps here</p>
+    ${rows.map(c => {
+      const found = c.found, item = ITEM_BY_ID[c.gear];
+      const who = found ? `the ${esc(c.bird.name)}` : c.legend ? 'the legend' : `a ${esc(SIZE_WORD[c.bird.size] || '')} bird you haven't found`;
+      const what = c.legend ? 'certain a clue sooner, and likelier' : `${Math.round((XT.gearMult || 1.4) * 100 - 100)}% likelier`;
+      return `<div class="tv-x-gearrow ${c.gearOwned ? 'owned' : ''}"><span class="tv-x-gear-art">${itemSVG(c.gear, { size: 30 })}</span>
+        <span><b>${esc(item ? item.name : c.gear)}</b> &rarr; ${who}<small>${what}</small></span>
+        <span class="tv-x-own">${c.gearOwned ? '&#10003; owned' : 'not yet'}</span></div>`;
+    }).join('')}</div>`;
+}
+
+function expCardHTML(state, o) {
+  const ex = o.expedition;
+  const chances = E.expeditionChances(state, o.expeditionId, false) || [];
+  const x = state.expedition;
+  let action;
+  if (x && x.expeditionId === o.expeditionId) action = `<span class="stamp tv-here">You're there</span>`;
+  else if (o.reason === 'trip_in_progress') action = `<button class="btn secondary small" disabled>Back from your trip first</button>`;
+  else if (o.reason === 'expedition_in_progress') action = `<button class="btn secondary small" disabled>One expedition at a time</button>`;
+  else if (o.reason === 'expeditions_locked') action = `<button class="btn secondary small" disabled>Locked</button>`;
+  else if (o.reason === 'cannot_afford') action = `<span class="tv-short">need ${shortfall(state, o.cost)} more</span>`;
+  else action = `<button class="btn berry" data-xbook="${o.expeditionId}">${o.complete ? 'Go back' : 'Plan it'}</button>`;
+  const gp = o.guidePrice || { trinkets: 0 };
+  return `
+  <article class="tv-xcard" style="--accent:${ex.palette.accent}">
+    <i class="tape mint"></i>
+    <div class="tv-x-photo">
+      <img alt="" src="${expeditionImage(o.expeditionId)}" loading="lazy">
+      <span class="tv-x-flag">expedition</span>
+      <span class="tv-dest-name">${esc(ex.name)}</span>
+      <span class="tv-post">${o.found.length}/${ex.birds.length} found</span>
+    </div>
+    <p class="tv-dest-tag">${esc(ex.tagline)}</p>
+    <p class="tv-x-note">${esc(ex.travelNote)}</p>
+    <div class="tv-x-birds">${ex.birds.map(id => expBirdSlotHTML(state, o, id, chances)).join('')}</div>
+    <p class="tv-slots-note">${o.complete ? `Every bird found${o.trips ? ` &middot; ${plural(o.trips, 'expedition', 'expeditions')}` : ''}. Seeing them again pays for the footage.`
+      : o.newBirdSure && o.missing.some(id => id !== o.legend) ? 'Every expedition finds a bird you haven\u2019t found yet.' : 'Only the legend is left. Each miss leaves a clue.'}</p>
+    ${expLegendHTML(state, o)}
+    ${expGearHTML(state, o, chances)}
+    <p class="tv-x-guide">${ICONS.trinket}<span><b>Guide</b> ${fmtNum(gp.trinkets)} trinkets: back in ${shortTime(o.guideDurationMs)} and every bird ${Math.round(((T.expedition && T.expedition.guide && T.expedition.guide.findMult) || 1.6) * 100 - 100)}% likelier.</span></p>
+    <div class="tv-dest-foot">
+      ${priceChips(o.cost)}
+      <span class="chip tv-chip tv-time">${timeIcon}<b>${shortTime(o.durationMs)}</b></span>
+      <span class="grow"></span>
+      ${action}
+    </div>
+    ${o.revisit ? `<p class="tv-x-small tv-x-revisit">A revisit: half the coins (full fare was ${ICONS.coin}${fmtNum(o.fullFare.coins)} ${ICONS.feather}${o.fullFare.feathers}) and no feather.</p>` : ''}
+  </article>`;
+}
+
+function expSectionHTML(state) {
+  if (!state.homeRegion) return '';
+  if (!E.expeditionsUnlocked(state)) return expLockedHTML(state);
+  const opts = E.expeditionOptions(state);
+  return `
+  <h2 class="tv-h2">Expeditions</h2>
+  <p class="tv-dest-help">Far places nobody calls home. Their birds never come to the porch: you bring back <b>a journal page and a keepsake</b>.</p>
+  <div class="tv-xcards">${opts.map(o => expCardHTML(state, o)).join('')}</div>`;
+}
+
+/** The expedition under way: a postcard like a trip's, with what has been found so far. */
+function expTripHTML(state, now, freshFrom) {
+  const t = E.expeditionStatus(state, now);
+  if (!t) return '';
+  const ex = t.expedition;
+  const fresh = new Set(t.newSightings);
+  const stickers = t.sightings.map((id, i) => `<figure class="tv-seen ${i >= freshFrom ? 'fresh' : ''} ${fresh.has(id) ? 'is-new' : 'is-home'} ${xb(id).legend ? 'legend' : ''}" style="--tilt:${tilt(id, 7)}deg">
+      <span class="sticker">${xBird(id, 58)}</span>
+      <figcaption>${esc(xName(id))}</figcaption>
+      ${xb(id).legend && fresh.has(id) ? '<span class="tv-new want">the legend!</span>' : fresh.has(id) ? '<span class="tv-new">new!</span>' : '<span class="tv-old">filmed again</span>'}
+    </figure>`);
+  if (!t.ready) stickers.push(`<figure class="tv-seen empty"><span class="tv-q">?</span><figcaption>keep looking</figcaption></figure>`);
+  const night = t.progress > 0.5 && !t.ready;
+  return `
+  <article class="tv-card tv-xtrip ${t.ready ? 'ready' : ''}" style="--accent:${ex.palette.accent}">
+    <div class="tv-front">
+      <img alt="" src="${expeditionImage(t.expeditionId, night ? 'night' : 'day')}">
+      <span class="tv-greet">Greetings from<br><b>${esc(ex.name)}</b></span>
+      ${t.guide ? '<span class="tv-guide-tag">with a guide</span>' : ''}
+      ${t.ready ? '<span class="stamp tv-done">Expedition over</span>' : '<span class="tv-x-flag">expedition</span>'}
+    </div>
+    <div class="tv-back paper">
+      <i class="tape corner-l"></i>
+      <p class="tv-wish">${t.ready ? 'Home again, with a full field notebook.' : 'Wish you were here! (Bring socks.)'}</p>
+      ${t.ready ? `<button class="btn berry tv-unpack" data-act="xfinish">${ICONS.journal}<span>Open the field notes</span></button>` : `
+      <p class="tv-pencil">${esc(ex.travelNote)}</p>
+      <div class="tv-route" aria-label="expedition progress"><i style="width:${(t.progress * 100).toFixed(1)}%"></i><span class="tv-plane" style="left:${(t.progress * 100).toFixed(1)}%">&#9992;</span></div>
+      <p class="tv-left">${timeIcon}<span>back in <b data-xleft>${fmtDuration(t.remainingMs)}</b></span></p>`}
+      <p class="note tv-spotted">${t.sightings.length ? (t.ready ? 'Found on this expedition:' : 'Found so far:') : 'Nothing yet. Binoculars at the ready.'}</p>
+      <div class="tv-sightings">${stickers.join('')}</div>
+      ${t.ready ? '' : '<p class="tv-home-note">Your porch carries on without you.</p>'}
+    </div>
+  </article>`;
+}
+
+function expPermitHTML(state, o, guide) {
+  const home = REGION[state.homeRegion];
+  const ex = o.expedition;
+  const dur = guide ? o.guideDurationMs : o.durationMs;
+  const gp = o.guidePrice || { trinkets: 0 };
+  const chances = E.expeditionChances(state, o.expeditionId, guide) || [];
+  const left = Math.floor(state.coins) - o.cost.coins;
+  const promise = o.complete ? 'A revisit: no new birds, but footage fees for every bird you film, and the cranes still dance.'
+    : o.missing.some(id => id !== o.legend) ? 'At least one bird you haven\u2019t found yet. If the legend stays hidden, a clue for the diary.'
+    : o.clues >= o.pityAt ? 'Enough clues: this time the legend shows itself.' : 'The legend, or a clue for the diary. Never home empty-handed.';
+  return `
+  <div class="tv-pass tv-xpass" style="--accent:${ex.palette.accent}">
+    <div class="tv-pass-main">
+      <p class="tv-pass-kicker">expedition permit</p>
+      <div class="tv-pass-route">
+        <div><span class="tv-pass-k">from</span><b>${esc(home ? home.name : 'Home')}</b></div>
+        <span class="tv-pass-arrow">&#9992;</span>
+        <div><span class="tv-pass-k">to</span><b>${esc(ex.name)}</b></div>
+      </div>
+      <div class="tv-pass-grid">
+        <div><span class="tv-pass-k">away for</span><b>${shortTime(dur)}</b></div>
+        <div><span class="tv-pass-k">fare</span><b>${ICONS.coin}${fmtNum(o.cost.coins)}${o.cost.feathers ? ` ${ICONS.feather}${o.cost.feathers}` : ''}</b></div>
+        <div><span class="tv-pass-k">trip no.</span><b>${o.trips + 1}</b></div>
+      </div>
+      <p class="tv-pass-promise">${promise}</p>
+      <p class="tv-pass-k tv-pass-ok">chance you find each one ${guide ? '(with your guide)' : ''}</p>
+      <div class="tv-x-odds">${chances.map(c => `<span class="tv-po ${c.found ? 'seen' : 'sil'} ${c.legend ? 'legend' : ''}" title="${esc(c.found ? c.bird.name : c.legend ? 'the legend' : 'a bird not found yet')}">${xBird(c.speciesId, 34, c.found)}<b>${pct(c.chance)}</b></span>`).join('')}</div>
+      ${o.missing.some(id => id !== o.legend) ? '<p class="tv-x-small">Plus a sure new bird on top, if none of these turns up.</p>' : ''}
+      ${left < 60 ? `<p class="tv-pass-warn">Leaves you ${ICONS.coin}${fmtNum(Math.max(0, left))}. Mixed seed is free.</p>` : ''}
+    </div>
+    <div class="tv-pass-stub">
+      <button class="tv-guide ${guide ? 'on' : ''}" data-act="guide" aria-pressed="${guide}" ${o.guideAffordable ? '' : 'disabled'}>
+        <span class="tv-check">${guide ? '&#10003;' : ''}</span>
+        <span><b>Hire a local guide</b> ${ICONS.trinket}${fmtNum(gp.trinkets)}<br>
+        <small>${o.guideAffordable ? `Back in ${shortTime(o.guideDurationMs)}, and every bird is likelier, the legend too.` : `Needs ${fmtNum(gp.trinkets)} trinkets (you have ${fmtNum(state.trinkets)}).`}</small></span>
+      </button>
+    </div>
+  </div>
+  <div class="tv-pass-foot">
+    <button class="btn secondary" data-act="cancel">Not yet</button>
+    <button class="btn berry" data-act="xboard">Set off!</button>
+  </div>`;
+}
+
+/** Coming home from an expedition: new finds with their keepsakes, the clue and its diary note, footage, the legend. */
+function expResultHTML(state, res, prev = {}) {
+  const ex = EXPEDITION_BY_ID[res.expeditionId];
+  const legendNew = res.newFinds.includes(ex.legend);
+  const others = res.newFinds.filter(id => id !== ex.legend);
+  const heroId = legendNew ? ex.legend : others[0] || null;
+  const hero = heroId ? xb(heroId) : null;
+  const rec = state.expeditions[res.expeditionId] || {};
+  const opt = E.expeditionOptions(state).find(o => o.expeditionId === res.expeditionId) || {};
+  const legendFeathers = legendNew ? (XT.legendFeathers || 0) : 0, completeFeathers = res.completed ? (XT.completeFeathers || 0) : 0;
+  const keepRow = id => {
+    const b = xb(id);
+    return `<div class="tv-x-keep"><span class="tv-x-keep-art">${expeditionKeepsakeSVG(b.keepsake.id, { size: 56 })}</span>
+      <span><b>${esc(b.keepsake.name)}</b><small>${esc(b.keepsake.note)}</small></span></div>`;
+  };
+  let stage, name;
+  if (hero) {
+    stage = `
+      <div class="tv-stage tv-xstage ${legendNew ? 'legend' : ''}">
+        <span class="tv-stage-bg" aria-hidden="true"><img alt="" src="${expeditionImage(res.expeditionId, legendNew ? 'night' : 'day')}"></span>
+        ${burstHTML()}${legendNew ? burstHTML() : ''}
+        <div class="tv-lift tv-xlift"><div class="tv-pop">${xBird(heroId, 200)}</div>
+          <span class="tv-call">&ldquo;${esc(hero.call)}&rdquo;</span></div>
+      </div>`;
+    name = `
+      <div class="tv-reveal-name">
+        ${legendNew ? '<span class="stamp tv-x-legendstamp">The legend!</span>' : ''}
+        <h2>${esc(hero.name)}</h2>
+        <p class="tv-sci">${esc(hero.sci)}</p>
+        ${legendNew ? `<p class="tv-x-legendline">${rec.trips > 1 ? `${plural(rec.trips, 'expedition', 'expeditions')}${prev.clues ? ` and ${plural(prev.clues, 'clue', 'clues')} in the diary` : ''}, and` : 'On my very first expedition,'} there it was: wading into the stream for its supper.</p>` : ''}
+        <div class="tv-joined"><span class="stamp granted">${legendNew ? 'Found at last' : 'First find'}</span><span>A new page in the journal.</span></div>
+      </div>`;
+  } else {
+    stage = res.clueGained
+      ? `<div class="tv-x-cluehero"><span class="tv-x-legend-art sil">${xBird(ex.legend, 120, false)}<i>?</i></span></div>`
+      : `<div class="tv-x-cluehero day"><img alt="" src="${expeditionImage(res.expeditionId)}"></div>`;
+    name = `<div class="tv-reveal-name"><h2>${res.clueGained ? 'Not tonight...' : 'Old friends'}</h2>
+      <p class="tv-sci">${res.clueGained ? 'but it was here. I found a clue.' : 'Every bird here is already in the journal.'}</p></div>`;
+  }
+  const parts = [];
+  if (hero) parts.push(`<div class="tv-x-sec"><p class="label">Keepsake</p>${keepRow(heroId)}</div>`);
+  if (res.souvenir) parts.push(`<div class="tv-x-souv"><span class="tv-x-souv-art">${souvenirSVG(res.souvenir.id, { size: 84 })}</span>
+      <span><span class="tv-pass-k">a souvenir for the porch</span><b>${esc(res.souvenir.name)}</b><small>${esc(res.souvenir.note)}</small></span></div>`);
+  const more = legendNew ? others : others.slice(1);
+  if (more.length) parts.push(`<div class="tv-x-sec"><p class="label">Also found, for the first time</p>
+    ${more.map(id => `<div class="tv-x-find"><span class="sticker">${xBird(id, 54)}</span><span class="tv-x-find-text"><b>${esc(xName(id))}</b><span class="tv-new">new!</span></span></div>${keepRow(id)}`).join('')}</div>`);
+  if (res.clueGained && res.clueText) parts.push(`<div class="tv-x-sec"><p class="label">A clue to the legend</p>
+    <blockquote class="tv-x-scrap big"><span class="tv-x-scrap-k">diary scrap ${(res.clueIndex ?? 0) + 1}</span>${esc(res.clueText)}</blockquote>
+    <div class="tv-x-meter">${cluePips(res.clues, opt.pityAt || XT.pityClues, opt.pityClues || XT.pityClues)}<b>${res.clues}/${opt.pityAt || XT.pityClues}</b><span>clues</span></div>
+    <p class="tv-x-small">${res.clues >= (opt.pityAt || XT.pityClues) ? 'That is enough: next time, it will be there.' : `${(opt.pityAt || XT.pityClues) - res.clues} more and the next expedition finds it for sure.`}</p></div>`);
+  if (res.footage.length) parts.push(`<div class="tv-x-sec"><p class="label">Footage fees</p>
+    <p class="tv-x-small">Filmed again, and the nature channel pays by rarity.</p>
+    ${res.footage.map(f => `<div class="tv-x-fee"><span class="sticker">${xBird(f.speciesId, 36)}</span><span>${esc(xName(f.speciesId))}</span><span class="tv-x-fee-chips">${priceChips({ coins: f.coins, feathers: f.feathers })}</span></div>`).join('')}</div>`);
+  if (res.completed) parts.push(`<div class="tv-filled"><span class="stamp">Page complete!</span><span>Every bird of the ${esc(ex.name)} found: ${completeFeathers} golden feathers ${ICONS.feather}</span></div>`);
+  const total = { coins: res.coins, feathers: res.feathers };
+  const totalLine = res.coins || res.feathers ? `<div class="tv-x-total"><span class="tv-pass-k">brought home</span>${priceChips(total)}${legendFeathers ? `<small>(${legendFeathers} feathers for the legend${completeFeathers ? `, ${completeFeathers} for the full page` : ''})</small>` : completeFeathers ? `<small>(${completeFeathers} for the full page)</small>` : ''}</div>` : '';
+  return `
+  <div class="tv-reveal tv-xreveal ${legendNew ? 'legend' : ''}" style="--accent:${ex.palette.accent}">
+    <div class="tv-reveal-scroll">
+      <p class="tv-kicker">Back from the ${esc(ex.name)}${legendNew ? ', and my hands are still shaking...' : hero ? ', with a new page...' : '...'}</p>
+      ${stage}${name}
+      <div class="tv-reveal-text">${parts.join('')}${totalLine}</div>
+    </div>
+    <div class="tv-pass-foot tv-reveal-foot">
+      <button class="btn secondary" data-act="close">Back to the desk</button>
+      <button class="btn" data-act="xjournal">Open the journal</button>
+    </div>
+  </div>`;
+}
+
 // ───────────────────────── mount ─────────────────────────
 export function mount(el, ctx) {
   const { store } = ctx;
   const root = h(`<div class="tv">
     <header class="tv-head screen-title"></header>
     <section class="tv-trip"></section>
+    <section class="tv-xtrip-wrap"></section>
     <section class="tv-inv-wrap"></section>
     <section class="tv-dest-wrap"></section>
+    <section class="tv-exp-wrap"></section>
     <section class="tv-res-wrap"></section>
   </div>`);
   el.appendChild(root);
   const $ = sel => root.querySelector(sel);
-  const keys = { head: '', trip: '', dest: '', res: '', inv: '' };
-  let sheet = null, sightCount = -1;
+  const keys = { head: '', trip: '', xtrip: '', dest: '', exp: '', res: '', inv: '' };
+  let sheet = null, sightCount = -1, xCount = -1;
 
   function keyTrip(s) {
     const t = s.trip;
     return t ? `${t.regionId}|${t.guide}|${t.ready || s.lastTick >= t.endsAt}|${t.sightings.length}|${wishes[t.regionId] || ''}` : '';
   }
   function keyDest(s) {
-    return E.tripOptions(s).map(o => `${o.regionId}:${o.cost}:${o.affordable ? 1 : 0}:${o.reason}:${o.owned.length}:${o.seenAway.join('.')}:${wishes[o.regionId] || ''}`).join(',') + '|' + (s.trip ? s.trip.regionId : '');
+    return E.tripOptions(s).map(o => `${o.regionId}:${o.cost}:${o.affordable ? 1 : 0}:${o.reason}:${o.owned.length}:${o.seenAway.join('.')}:${wishes[o.regionId] || ''}`).join(',') + '|' + (s.trip ? s.trip.regionId : '') + '|' + (s.expedition ? s.expedition.expeditionId : '');
+  }
+  function keyXTrip(s, now) {
+    const x = s.expedition;
+    if (!x) return '';
+    const t = E.expeditionStatus(s, now);
+    return `${x.expeditionId}|${x.guide}|${t.ready}|${x.sightings.length}|${t.progress > 0.5}`;
+  }
+  function keyExp(s) {
+    if (!s.homeRegion) return '';
+    if (!E.expeditionsUnlocked(s)) return `locked|${s.stats.trips}`;
+    const gear = ['trail_cam', 'zoom_lens', 'tripod', 'parabolic_mic'].map(id => (s.owned[id] ? 1 : 0)).join('');
+    return E.expeditionOptions(s).map(o => `${o.expeditionId}:${o.reason}:${o.affordable ? 1 : 0}:${o.guideAffordable ? 1 : 0}:${o.found.length}:${o.clues}:${o.pityAt}:${o.complete ? 1 : 0}:${o.trips}:${o.cost.coins}`).join(',') + '|' + gear + '|' + (s.expedition ? s.expedition.expeditionId : '');
   }
   function keyRes(s) {
     return E.reserveOptions(s).map(o => `${o.level}:${o.reason}`).join(',');
@@ -600,17 +924,32 @@ export function mount(el, ctx) {
       const t = E.tripStatus(s, now);
       const left = $('[data-left]');
       if (left) left.textContent = fmtDuration(t.remainingMs);
-      const bar = $('.tv-route i'), plane = $('.tv-plane');
+      const bar = $('.tv-trip .tv-route i'), plane = $('.tv-trip .tv-plane');
       if (bar) bar.style.width = (t.progress * 100).toFixed(1) + '%';
       if (plane) plane.style.left = (t.progress * 100).toFixed(1) + '%';
       const nx = $('[data-next]'), nn = nextNoteMs(s, now);
       if (nx && nn != null) nx.textContent = shortTime(Math.max(60000, nn));
+    }
+    const kx = keyXTrip(s, now);
+    if (kx !== keys.xtrip) {
+      keys.xtrip = kx;
+      $('.tv-xtrip-wrap').innerHTML = expTripHTML(s, now, xCount < 0 ? Infinity : xCount);
+      xCount = s.expedition ? s.expedition.sightings.length : 0;
+    } else if (s.expedition) {
+      const t = E.expeditionStatus(s, now);
+      const left = $('[data-xleft]');
+      if (left) left.textContent = fmtDuration(t.remainingMs);
+      const bar = $('.tv-xtrip-wrap .tv-route i'), plane = $('.tv-xtrip-wrap .tv-plane');
+      if (bar) bar.style.width = (t.progress * 100).toFixed(1) + '%';
+      if (plane) plane.style.left = (t.progress * 100).toFixed(1) + '%';
     }
     const inv = E.inviteInfo(s, now);
     const ki = inv.map(x => `${x.speciesId}:${x.lured}:${Math.round((x.everyMs || 0) / 600000)}`).join(',');
     if (ki !== keys.inv) { keys.inv = ki; $('.tv-inv-wrap').innerHTML = invitesHTML(s, now); }
     const kd = keyDest(s);
     if (kd !== keys.dest) { keys.dest = kd; $('.tv-dest-wrap').innerHTML = destHTML(s); }
+    const ke = keyExp(s);
+    if (ke !== keys.exp) { keys.exp = ke; $('.tv-exp-wrap').innerHTML = expSectionHTML(s); }
     const kr = keyRes(s);
     if (kr !== keys.res) { keys.res = kr; $('.tv-res-wrap').innerHTML = reservesHTML(s); }
   }
@@ -634,6 +973,7 @@ export function mount(el, ctx) {
         if (!res.ok) {
           if (res.error === 'cannot_afford') ctx.toast(`Not quite enough for that ticket yet.`);
           else if (res.error === 'trip_in_progress') ctx.toast('You are already on a trip.');
+          else if (res.error === 'expedition_in_progress') ctx.toast('You are away on an expedition. One journey at a time!');
           else if (res.error === 'invites_waiting') ctx.toast('Your invited birds have not visited yet. Lure them to the porch first.');
           else ctx.toast('The ticket desk is closed. Try again?');
           return;
@@ -743,10 +1083,76 @@ export function mount(el, ctx) {
     });
   }
 
+  function openExpBooking(expeditionId) {
+    let guide = false;
+    sheet = openSheet('', { center: true, onClose: () => { sheet = null; } });
+    sheet.el.classList.add('tv-sheet');
+    const s2 = sheet;
+    const draw = () => {
+      const o = E.expeditionOptions(store.get()).find(x => x.expeditionId === expeditionId);
+      if (!o) { s2.close(); return; }
+      s2.el.innerHTML = expPermitHTML(store.get(), o, guide);
+    };
+    draw();
+    s2.el.addEventListener('click', e => {
+      const act = e.target.closest('[data-act]')?.dataset.act;
+      if (act === 'guide') { guide = !guide; draw(); }
+      else if (act === 'cancel') s2.close();
+      else if (act === 'xboard') {
+        const res = store.dispatch('startExpedition', { expeditionId, guide });
+        if (!res.ok) {
+          if (res.error === 'cannot_afford') ctx.toast('Not quite enough saved up for this expedition yet.');
+          else if (res.error === 'trip_in_progress') ctx.toast('Come back from your trip first: one journey at a time.');
+          else if (res.error === 'expedition_in_progress') ctx.toast('You are already out on an expedition.');
+          else if (res.error === 'expeditions_locked') ctx.toast(`Expeditions open after ${res.need || XT.unlockTrips} trips.`);
+          else ctx.toast('The permit office is closed. Try again?');
+          return;
+        }
+        s2.el.querySelector('.tv-pass').appendChild(h(`<span class="stamp tv-stamp">Bon voyage</span>`));
+        s2.el.querySelectorAll('button').forEach(b => { b.disabled = true; });
+        xCount = 0;
+        setTimeout(() => { if (s2.el.isConnected) s2.close(); }, 1000);
+        render();
+        try { el.scrollTo({ top: 0, behavior: 'smooth' }); } catch { el.scrollTop = 0; }
+      }
+    });
+  }
+
+  function finishExp() {
+    const st = store.get();
+    const t = E.expeditionStatus(st, ctx.now());
+    if (!t) return;
+    if (!t.ready) { ctx.toast('Not back yet. Almost!'); return; }
+    const before = E.expeditionOptions(st).find(o => o.expeditionId === t.expeditionId);
+    const prev = { clues: before ? before.clues : 0 };
+    const res = store.dispatch('finishExpedition', {});
+    if (!res.ok) {
+      if (res.error === 'expedition_not_finished') ctx.toast('Not back yet. Almost!');
+      return;
+    }
+    xCount = -1;
+    render();
+    const ex = EXPEDITION_BY_ID[res.expeditionId];
+    const focus = res.newFinds.includes(ex.legend) ? ex.legend : res.newFinds[0] || (res.clueGained ? ex.legend : null);
+    sheet = openSheet(expResultHTML(store.get(), res, prev), { center: true, modal: true, onClose: () => { sheet = null; } });
+    sheet.el.classList.add('tv-sheet', 'tv-reveal-sheet', 'tv-xreveal-sheet');
+    const s2 = sheet;
+    s2.el.addEventListener('click', e => {
+      const act = e.target.closest('[data-act]')?.dataset.act;
+      if (act === 'close') s2.close();
+      else if (act === 'xjournal') { s2.close(); ctx.go('journal', { view: 'exp', expBird: focus || undefined }); }
+    });
+  }
+
   root.addEventListener('click', e => {
     const book = e.target.closest('[data-book]');
     if (book) { openBooking(book.dataset.book); return; }
     if (e.target.closest('[data-act="finish"]')) { finish(); return; }
+    const xbook = e.target.closest('[data-xbook]');
+    if (xbook) { openExpBooking(xbook.dataset.xbook); return; }
+    if (e.target.closest('[data-act="xfinish"]')) { finishExp(); return; }
+    const xbird = e.target.closest('[data-xbird]');
+    if (xbird) { ctx.go('journal', { view: 'exp', expBird: xbird.dataset.xbird }); return; }
     const go = e.target.closest('[data-go]');
     if (go) { ctx.go(go.dataset.go); return; }
     const want = e.target.closest('[data-want]');

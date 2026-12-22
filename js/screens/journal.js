@@ -2,8 +2,10 @@
 // visiting list and the keepsake shadow boxes. Owned by the journal part.
 import * as E from '../engine.js';
 import { REGIONS, BIRDS, BIRD_BY_ID, BIRDS_BY_REGION } from '../data/birds.js';
+import { EXPEDITIONS, EXPEDITION_BY_ID, EXPEDITION_BIRD_BY_ID } from '../data/expeditions.js';
 import { ITEM_BY_ID } from '../data/items.js';
 import { birdSVG, keepsakeSVG, signaturePose } from '../art/bird.js';
+import { expeditionBirdSVG, expeditionSceneSVG, expeditionKeepsakeSVG, souvenirSVG } from '../art/expedition.js';
 import { itemSVG } from '../art/items.js';
 import { ICONS } from '../art/icons.js';
 import { h, esc, openSheet, closeSheet, hash01 } from '../ui.js';
@@ -40,13 +42,25 @@ function markViewed(state, ids) {
   return changed;
 }
 
-/** Tab badge: species with a new sighting, photo or keepsake the player has not looked at yet. */
+// Expedition birds (js/data/expeditions.js) are not porch birds: they have no state.journal entry. A found one counts
+// as "new" in the journal until its page (or the Expeditions tab) has been looked at; the viewed map shares SEEN_KEY
+// (expedition bird ids never collide with porch bird ids: tested).
+const xFoundAt = (state, id) => { const b = EXPEDITION_BIRD_BY_ID[id]; const r = b && state.expeditions && state.expeditions[b.expedition]; return (r && r.found && r.found[id]) || null; };
+function xIsNew(state, id) { return !!xFoundAt(state, id) && !((loadViewed()[id] || 0) & BIT_SEEN); }
+function xNewCount(state) { let n = 0; for (const ex of EXPEDITIONS) for (const id of ex.birds) if (xIsNew(state, id)) n++; return n; }
+function xMarkViewed(state, ids) {
+  loadViewed();
+  let changed = false;
+  for (const id of ids) if (xFoundAt(state, id) && !((viewed[id] || 0) & BIT_SEEN)) { viewed[id] = (viewed[id] || 0) | BIT_SEEN; changed = true; }
+  if (changed) saveViewed();
+}
+function porchNewCount(state) { let n = 0; for (const b of BIRDS) if (newBits(state, b.id)) n++; return n; }
+
+/** Tab badge: species with a new sighting, photo or keepsake the player has not looked at yet (expedition finds too). */
 let journalOpen = false;
 export function badge(state) {
   if (!state || !state.journal || journalOpen) return '';
-  let n = 0;
-  for (const b of BIRDS) if (newBits(state, b.id)) n++;
-  return n || '';
+  return (porchNewCount(state) + xNewCount(state)) || '';
 }
 
 // ---------------------------------------------------------------------------
@@ -499,9 +513,12 @@ const scrollMemo = {};
 export function mount(el, ctx) {
   const { store } = ctx;
   const params = ctx.params || {};
-  if (params.view && ['birds', 'list', 'shelf'].includes(params.view)) view = params.view;
+  if (params.view && ['birds', 'list', 'shelf', 'exp'].includes(params.view)) view = params.view;
   const openFor = params.speciesId || params.species || null;
   if (openFor) view = 'birds';
+  const openX = params.expBird && EXPEDITION_BIRD_BY_ID[params.expBird] ? params.expBird : null;
+  if (openX) view = 'exp';
+  let xRendered = false;   // the Expeditions tab was shown on this visit (its finds count as looked at when I leave)
 
   el.innerHTML = '';
   const root = h(`<div class="jr" data-view="${view}">
@@ -556,6 +573,7 @@ export function mount(el, ctx) {
       <button class="jr-tab" role="tab" data-view="birds"><span>Birds</span><i class="jr-tab-dot"></i></button>
       <button class="jr-tab" role="tab" data-view="list"><span>Visiting list</span></button>
       <button class="jr-tab" role="tab" data-view="shelf"><span>Keepsakes</span></button>
+      <button class="jr-tab" role="tab" data-view="exp"><span>Expeditions</span><i class="jr-tab-dot jr-xdot"></i></button>
     </nav>
     <div class="jr-body"></div>
   </div>`);
@@ -576,7 +594,7 @@ export function mount(el, ctx) {
   function renderHead(state) {
     const c = E.journalCompletion(state);
     const found = BIRDS.filter(b => { const e = entryOf(state, b.id); return e && (e.seenHome || e.seenAway); }).length;
-    const key = [found, c.photographed, c.keepsakes, c.fiveStar, c.listed, badge(state)].join('|');
+    const key = [found, c.photographed, c.keepsakes, c.fiveStar, c.listed, porchNewCount(state), xNewCount(state)].join('|');
     if (key === lastHead) return;
     lastHead = key;
     const pct = Math.round((found / c.total) * 100);
@@ -584,9 +602,10 @@ export function mount(el, ctx) {
       <span class="jr-ribbon-bar" aria-hidden="true"><i style="height:${pct}%"></i></span>`;
     ribbon.setAttribute('aria-label', `${found} of ${c.total} species found`);
     headSub.innerHTML = `<span>${c.photographed} photographed</span> · <span>${c.keepsakes} keepsake${c.keepsakes === 1 ? '' : 's'}</span>${c.fiveStar ? ` · <span>${c.fiveStar} five-star</span>` : ''}`;
-    const nb = badge(state);
+    const nb = porchNewCount(state), nx = xNewCount(state);
     const dot = root.querySelector('.jr-tab-dot');
     dot.textContent = nb ? String(nb) : '';
+    root.querySelector('.jr-xdot').textContent = nx ? String(nx) : '';
   }
   function setTabs() {
     root.dataset.view = view;
@@ -849,7 +868,7 @@ export function mount(el, ctx) {
       <div class="jr-rows">${homeIds.map(id => rowHTML(state, id)).join('')}</div>
       ${tripIds.length ? `<h3 class="jr-list-h">Brought home from trips</h3><div class="jr-rows">${tripIds.map(id => rowHTML(state, id)).join('')}</div>` : ''}
       <p class="jr-list-status" role="status" hidden></p>
-      ${notListed ? `<p class="note jr-list-foot">${notListed} more bird${notListed === 1 ? '' : 's'} can join this list: every trip brings one home.</p>` : '<p class="note jr-list-foot">Every bird in the world is on your list. What a porch.</p>'}
+      ${notListed ? `<p class="note jr-list-foot">${notListed} more bird${notListed === 1 ? '' : 's'} can join this list: every trip brings one home.</p>` : '<p class="note jr-list-foot">Every bird that can visit a porch is on your list. What a porch.</p>'}
     </section>`;
     for (const id of list) sigs[id] = entrySig(state, id);
     lastPorch = porchSig(state);
@@ -927,6 +946,171 @@ export function mount(el, ctx) {
       const c = E.journalCompletion(state);
       for (const sec of body.querySelectorAll('.jr-sbox')) sec.querySelector('small').textContent = `${c.byRegion[sec.dataset.region].keepsakes}/${c.byRegion[sec.dataset.region].total}`;
     }
+  }
+
+  // ---------------- view: expeditions ----------------
+  // One page per expedition (travel-only places, js/data/expeditions.js). Their birds are not porch birds: they stay
+  // out of the catalog, the counts above, the visiting list and the keepsake shelf, and live only here.
+  const X_SIZE = { s: 'small', m: 'mid-sized', l: 'big', xl: 'huge' };
+  const xRec = (state, exId) => (state.expeditions && state.expeditions[exId]) || { trips: 0, clues: 0, found: {}, keepsakes: {}, souvenir: null, completedAt: null };
+  const xSeenCount = (state, id) => Math.max(xFoundAt(state, id) ? 1 : 0, (state.expeditionLog || []).filter(x => (x.sightings || []).includes(id)).length);
+  let lastX = '';
+  function xSig(state) {
+    return JSON.stringify([E.expeditionsUnlocked(state), state.stats.trips, state.expeditions, (state.expeditionLog || []).length, xNewCount(state)]);
+  }
+  function xEntryHTML(state, id) {
+    const b = EXPEDITION_BIRD_BY_ID[id];
+    const at = xFoundAt(state, id);
+    const t = tilt('x' + id);
+    if (at) {
+      return `<button class="jr-entry jr-xentry found ${b.legend ? 'legend' : ''}" data-xid="${id}" style="--t:${t}deg" aria-label="${esc(b.name)}, found">
+        <i class="tape ${tapeFor(id)}"></i>
+        <span class="jr-xcard">
+          <span class="jr-xart">${expeditionBirdSVG(id, { size: 112 })}</span>
+          <span class="jr-cap">${esc(b.name)}</span>
+          <span class="jr-xwhen">${b.legend ? 'the legend · ' : ''}found ${esc(fmtDate(at))}</span>
+        </span>${xIsNew(state, id) ? '<span class="jr-new">new!</span>' : ''}
+      </button>`;
+    }
+    const rec = xRec(state, b.expedition);
+    return `<button class="jr-entry jr-unknown jr-xentry ${b.legend ? 'legend' : ''}" data-xid="${id}" style="--t:${t}deg" aria-label="${b.legend ? 'The legend, not found yet' : `A ${X_SIZE[b.size] || ''} bird, not found yet`}">
+      <span class="jr-un-paper">
+        <span class="jr-xart sil">${expeditionBirdSVG(id, { size: 96, found: false })}<b>?</b></span>
+        <span class="jr-cap">${b.legend ? 'the legend' : '? ? ?'}</span>
+        ${b.legend ? `<span class="jr-heard"><span>clues:</span> ${rec.clues}</span>` : `<span class="jr-heard"><span>heard:</span> <q>${esc(b.call)}</q></span>`}
+        <span class="jr-hint">${esc(X_SIZE[b.size] || '')}${b.legend ? ', out after dark' : ''}</span>
+      </span>
+    </button>`;
+  }
+  function xPageHTML(state, ex) {
+    const rec = xRec(state, ex.id);
+    const found = ex.birds.filter(id => rec.found[id] !== undefined).length;
+    const ks = Object.keys(rec.keepsakes || {}).length;
+    const legend = EXPEDITION_BIRD_BY_ID[ex.legend];
+    const style = `--sky:${ex.palette.sky};--accent:${ex.palette.accent};--accent-ink:${inkier(ex.palette.accent)}`;
+    const shelf = ex.birds.map(id => {
+      const b = EXPEDITION_BIRD_BY_ID[id], has = rec.keepsakes && rec.keepsakes[b.keepsake.id] !== undefined;
+      return `<span class="jr-xks ${has ? 'has' : ''}" title="${has ? esc(b.keepsake.name) : 'not yet'}">${has ? expeditionKeepsakeSVG(b.keepsake.id, { size: 40 }) : '<b>?</b>'}</span>`;
+    }).join('');
+    const scraps = E.expeditionOptions(state).find(o => o.expeditionId === ex.id);
+    const nScraps = scraps ? scraps.clueNotes.length : 0;
+    return `<section class="jr-page jr-xpage paper" data-exp="${ex.id}" style="${style}">
+      <header class="jr-rhead">
+        <i class="tape blue jr-rtape"></i>
+        <div class="jr-xscene">${expeditionSceneSVG(ex.id, { w: 400, h: 120 })}<span class="jr-xflag">expedition</span></div>
+        <h2 class="jr-rtitle">${esc(ex.name)}</h2>
+        <p class="jr-rtag note">${esc(ex.tagline)}</p>
+        <div class="jr-rcount"><b>${found}/${ex.birds.length}</b> found <span class="jr-rmini">· ${rec.trips} expedition${rec.trips === 1 ? '' : 's'} · ${ks} keepsake${ks === 1 ? '' : 's'}</span></div>
+        <span class="jr-rbar" aria-hidden="true"><i style="width:${(found / ex.birds.length) * 100}%;background:${ex.palette.accent}"></i></span>
+      </header>
+      <div class="jr-grid">${ex.birds.map(id => xEntryHTML(state, id)).join('')}</div>
+      <div class="jr-xfoot">
+        <span class="jr-xfoot-k">keepsakes from here</span><span class="jr-xshelf">${shelf}</span>
+        ${nScraps ? `<button class="jr-xscraps" data-xid="${ex.legend}">${ICONS.journal}<span><b>${nScraps} diary scrap${nScraps === 1 ? '' : 's'}</b> about the ${rec.found[ex.legend] !== undefined ? esc(legend.name) : 'legend'}</span></button>` : ''}
+        ${rec.souvenir ? `<p class="jr-xsouv-line">${souvenirSVG(legend.souvenir.id, { size: 30 })}<span>The ${esc(legend.souvenir.name.toLowerCase())} sits on the porch rail.</span></p>` : ''}
+      </div>
+    </section>`;
+  }
+  function renderExp(state) {
+    xRendered = true;
+    lastX = xSig(state);
+    const unlocked = E.expeditionsUnlocked(state);
+    const anyFound = EXPEDITIONS.some(ex => Object.keys(xRec(state, ex.id).found).length);
+    if (!unlocked && !anyFound) {
+      const need = (E.TUNING.expedition && E.TUNING.expedition.unlockTrips) || 5, have = Math.min(need, state.stats.trips || 0);
+      body.innerHTML = `<section class="jr-listpage jr-xlocked paper lined"><i class="tape blue"></i>
+        <h2>Expeditions</h2>
+        <p class="note">Far places nobody calls home, where the rarest birds still hide. Their birds never come to a porch: what I bring back is a page here and a keepsake.</p>
+        <p class="jr-xlock-n"><b>${need - have} more trip${need - have === 1 ? '' : 's'}</b> until the first one opens (${have} of ${need}).</p>
+        <button class="btn small" data-go="travel">To the travel desk</button>
+      </section>`;
+      return;
+    }
+    body.innerHTML = `<div class="jr-xintro note">Expedition birds live where they live: they never visit the porch, so they have their own pages and keep out of the counts above.</div>
+      ${EXPEDITIONS.map(ex => xPageHTML(state, ex)).join('')}`;
+  }
+  function updateExp(state) {
+    if (xSig(state) === lastX) return;
+    const top = el.scrollTop;
+    renderExp(state);
+    el.scrollTop = top;
+  }
+  function xSheetHTML(state, id) {
+    const b = EXPEDITION_BIRD_BY_ID[id];
+    const ex = EXPEDITION_BY_ID[b.expedition];
+    const rec = xRec(state, ex.id);
+    const at = xFoundAt(state, id);
+    const opt = E.expeditionOptions(state).find(o => o.expeditionId === ex.id) || { clueNotes: [], clues: 0, pityAt: 7, pityClues: 7 };
+    const row = (E.expeditionChances(state, ex.id, false) || []).find(r => r.speciesId === id) || {};
+    const gear = b.gear ? ITEM_BY_ID[b.gear] : null;
+    const hero = at ? `<span class="jr-hero-art sticker">${expeditionBirdSVG(id, { size: 170 })}</span>`
+      : `<span class="jr-xart sil big">${expeditionBirdSVG(id, { size: 150, found: false })}<b>?</b></span>`;
+    const tags = `<div class="jr-tags">
+      <span class="jr-chip" style="--c:${ex.palette.accent}">${esc(ex.name)}</span>
+      ${b.legend ? '<span class="jr-chip jr-xlegend">the legend</span>' : ''}
+      <span class="jr-chip">never visits the porch</span>
+    </div>`;
+    let story;
+    if (at) {
+      const fee = row.footage || { coins: 0, feathers: 0 };
+      story = `<div class="jr-blurb paper lined tilt-l"><i class="tape ${tapeFor(id)}"></i><p>${esc(b.blurb)}</p></div>
+        <div class="jr-call"><span class="jr-call-bubble">${esc(b.call)}</span><span class="jr-call-who">its call</span></div>
+        <div class="jr-fact tilt-r"><b>Did you know?</b> ${esc(b.funFact)}</div>
+        <div class="jr-stats">
+          <div class="jr-stat"><b>${esc(fmtDate(at))}</b><span>first found</span></div>
+          <div class="jr-stat"><b>${xSeenCount(state, id)}</b><span>expedition${xSeenCount(state, id) === 1 ? '' : 's'} seen on</span></div>
+          <div class="jr-stat"><b>${fee.coins}</b><span>coins${fee.feathers ? ` + ${fee.feathers === 1 ? 'a feather' : fee.feathers + ' feathers'}` : ''} if filmed again</span></div>
+        </div>`;
+    } else {
+      const help = gear ? `${row.gearOwned ? 'My' : 'A'} ${lc(gear.name)} ${row.gearOwned ? 'helps' : 'would help'} with this one.` : '';
+      story = `<div class="jr-blurb paper lined tilt-l"><i class="tape"></i><p class="jr-pencil">${b.legend
+        ? `Everyone at the guesthouse talks about it, and nobody has a photo. Something ${X_SIZE[b.size]} that only comes down to the water after dark. ${opt.clues ? `I have ${opt.clues} clue${opt.clues === 1 ? '' : 's'}; at ${opt.pityAt} I'll find it for sure.` : 'Every night it stays hidden, I find a clue.'}`
+        : `Not found yet. Something ${X_SIZE[b.size] || ''} lives out on the ${esc(ex.name)}. ${help}`}</p></div>
+        ${b.legend ? '' : `<div class="jr-call"><span class="jr-call-bubble">${esc(b.call)}</span><span class="jr-call-who">heard, not seen</span></div>`}
+        <p class="jr-xodds note">Next expedition: ${Math.round((row.chance || 0) * 100)}% to find it${b.legend ? '' : ', and a new bird is sure every time until all five are found'}.</p>`;
+    }
+    const keep = at && rec.keepsakes[b.keepsake.id] !== undefined
+      ? `<div class="jr-keep"><span class="jr-keep-box">${expeditionKeepsakeSVG(b.keepsake.id, { size: 76 })}</span>
+          <div><b class="jr-keep-name">${esc(b.keepsake.name)}</b><p class="note">${esc(b.keepsake.note)}</p><p class="jr-keep-date">brought home ${esc(fmtDate(rec.keepsakes[b.keepsake.id]))}</p></div></div>`
+      : `<div class="jr-keep"><span class="jr-keep-box empty"><b>?</b></span><div><b class="jr-keep-name">Keepsake: not yet</b><p class="note">The first time I find it, I bring something home.</p></div></div>`;
+    let legendBlock = '';
+    if (b.legend) {
+      const notes = opt.clueNotes || [];
+      const total = (b.clues || []).length;
+      const scraps = notes.map((n, i) => `<li class="jr-xscrap" style="--t:${tilt('sc' + i, 1.2)}deg"><span class="jr-xscrap-k">scrap ${i + 1}</span>${esc(n)}</li>`).join('')
+        + (at ? '' : Array.from({ length: Math.max(0, opt.pityAt - notes.length) }, (_, i) => `<li class="jr-xscrap empty"><span class="jr-xscrap-k">scrap ${notes.length + i + 1}</span>not found yet</li>`).join(''));
+      legendBlock = `<h3 class="jr-sec">Diary scraps <small>${at ? `all ${total}` : `${notes.length} of ${opt.pityAt}`}</small></h3>
+        ${scraps ? `<ol class="jr-xscraplist">${scraps}</ol>` : ''}
+        ${at && notes.length ? '<p class="jr-look-note note">Every clue I found, and the ones luck skipped, pieced together after the night by the stream.</p>' : ''}
+        <h3 class="jr-sec">Souvenir</h3>
+        ${rec.souvenir ? `<div class="jr-keep jr-xsouv"><span class="jr-keep-box">${souvenirSVG(b.souvenir.id, { size: 76 })}</span>
+          <div><b class="jr-keep-name">${esc(b.souvenir.name)}</b><p class="note">${esc(b.souvenir.note)}</p><p class="jr-keep-date">on the porch rail since ${esc(fmtDate(rec.souvenir))}</p></div></div>`
+          : `<div class="jr-keep"><span class="jr-keep-box empty"><b>?</b></span><div><b class="jr-keep-name">Souvenir: not yet</b><p class="note">Something for the porch, the night I find it.</p></div></div>`}`;
+    }
+    return `<div class="jr-sheet jr-xsheet" data-xid="${id}">
+      <button class="jr-close" aria-label="Close">${ICONS.close}</button>
+      <div class="jr-hero ${b.legend && !at ? 'night' : ''}" style="--sky:${b.legend ? '#2b3a55' : ex.palette.sky};--ground:${ex.palette.ground}">${hero}</div>
+      <h2 class="jr-name">${at ? esc(b.name) : b.legend ? 'The legend' : 'A bird I haven\u2019t found'}</h2>
+      ${at ? `<p class="jr-sci">${esc(b.sci)}</p>` : ''}
+      ${tags}
+      ${story}
+      ${legendBlock}
+      <h3 class="jr-sec">Keepsake</h3>${keep}
+      ${at ? '' : '<button class="btn small secondary jr-xgo" data-go="travel">Plan an expedition</button>'}
+    </div>`;
+  }
+  let xSheet = null;
+  function openXDetail(id) {
+    const state = store.get();
+    if (!EXPEDITION_BIRD_BY_ID[id]) return;
+    xMarkViewed(state, [id]);
+    const s = openSheet(xSheetHTML(state, id), { onClose: () => { if (xSheet && xSheet.el === s.el) xSheet = null; } });
+    s.el.classList.add('jr-sheet-wrap', 'jr-xsheet-wrap');
+    xSheet = { id, el: s.el };
+    s.el.querySelector('.jr-close').onclick = () => closeSheet();
+    const go = s.el.querySelector('[data-go]');
+    if (go) go.onclick = () => { closeSheet(); ctx.go(go.dataset.go); };
+    refreshNow(true);
   }
 
   // ---------------- detail sheet ----------------
@@ -1267,7 +1451,7 @@ export function mount(el, ctx) {
     sigs = {};
     setTabs();
     if (view === 'birds') renderCatalog(state);
-    else { if (io) { io.disconnect(); io = null; } if (view === 'list') renderList(state); else renderShelf(state); }
+    else { if (io) { io.disconnect(); io = null; } if (view === 'list') renderList(state); else if (view === 'exp') renderExp(state); else renderShelf(state); }
     renderHead(state);
   }
   function switchView(v) {
@@ -1288,6 +1472,7 @@ export function mount(el, ctx) {
     if (force) lastHead = '';
     if (view === 'birds') updateCatalog(state);
     else if (view === 'list') updateList(state);
+    else if (view === 'exp') updateExp(state);
     else updateShelf(state);
     renderHead(state);
     rerenderSheet(state);
@@ -1296,6 +1481,8 @@ export function mount(el, ctx) {
   root.addEventListener('click', e => {
     const tab = e.target.closest('.jr-tab');
     if (tab) { switchView(tab.dataset.view); return; }
+    const xe = e.target.closest('[data-xid]');
+    if (xe) { openXDetail(xe.dataset.xid); return; }
     const ex = e.target.closest('[data-expand]');
     if (ex) {
       expanded.add(ex.dataset.expand);
@@ -1340,25 +1527,31 @@ export function mount(el, ctx) {
     if (target) el.scrollTop = Math.max(0, target.offsetTop - 120);
     openDetail(openFor);
   }
+  if (openX) {
+    const target = body.querySelector(`[data-xid="${openX}"]`);
+    if (target) el.scrollTop = Math.max(0, target.offsetTop - 120);
+    openXDetail(openX);
+  }
 
   // Opening the journal counts as looking: the tab count clears now. The "new" stickers already drawn on
   // this visit stay until I leave, so I can still find what changed.
   journalOpen = true;
   const fresh = BIRDS.map(b => b.id).filter(id => newBits(store.get(), id));
   const unsub = store.subscribe(() => refreshNow(false));
-  const onKey = e => { if (e.key === 'Escape' && !viewer && sheet && sheet.el.isConnected) closeSheet(); };
+  const onKey = e => { if (e.key === 'Escape' && !viewer && ((sheet && sheet.el.isConnected) || (xSheet && xSheet.el.isConnected))) closeSheet(); };
   document.addEventListener('keydown', onKey);
   return () => {
     unsub();
     journalOpen = false;
     document.removeEventListener('keydown', onKey);
     markViewed(store.get(), fresh);
+    if (xRendered) xMarkViewed(store.get(), EXPEDITIONS.flatMap(x => x.birds));
     clearTimeout(statusTimer);
     closeViewer();
     scrollMemo[view] = el.scrollTop;
     commitViewed();
     if (io) io.disconnect();
-    if (sheet && sheet.el.isConnected) closeSheet();
-    sheet = null;
+    if ((sheet && sheet.el.isConnected) || (xSheet && xSheet.el.isConnected)) closeSheet();
+    sheet = null; xSheet = null;
   };
 }

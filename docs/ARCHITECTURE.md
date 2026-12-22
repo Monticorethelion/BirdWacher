@@ -37,6 +37,7 @@ Target viewport: 390x844 portrait; must also work at 360x640. Tap targets at lea
 | --- | --- | --- |
 | `index.html`, `styles/base.css`, `js/main.js`, `js/store.js`, `js/clock.js`, `js/ui.js`, `js/save.js`, `js/settings.js`, `js/art/icons.js`, `sw.js`, `manifest.webmanifest` | foundation | shell. **Do not edit** from another part. |
 | `js/data/birds.js`, `js/art/bird.js`, `demo/birds.html` | birds | roster + bird illustrations |
+| `js/data/expeditions.js`, `js/art/expedition.js` | birds | expedition places and birds (v11) + their art (placeholders until the art step) |
 | `js/data/items.js`, `js/engine.js`, `tests/*.test.js`, `docs/ENGINE.md`, `tools/sim.mjs` | engine | rules, economy, simulation |
 | `js/art/items.js`, `js/art/scenery.js`, `demo/items.html` | item-art | item + backdrop illustrations |
 | `js/screens/porch.js`, `js/screens/notify.js`, `styles/porch.css` | porch | main porch scene; global event toasts / away recap / big moments (notify.js exports `install(ctx)`, called once at startup) |
@@ -114,6 +115,26 @@ export const BIRD_BY_ID; export const BIRDS_BY_REGION; // lookups
 Poses: `perch`, `peck`, `sing`, `fluff`, `fly`, `sleep`. Each species must be recognisable and
 distinct (colour blocks, markings, silhouette) in a cut-paper / sticker style consistent with the
 scrapbook look. Also `keepsakeSVG(keepsakeId, {size})` for the 49 keepsakes (one per species).
+
+## Expedition art (`js/art/expedition.js`)
+
+Expedition birds are not in `BIRDS` and have no `birdSVG` art. Every screen draws expedition things only through this
+module, so the art step can replace the drawings without touching a screen. Today they are placeholders (each SVG has
+`data-placeholder="1"`); unknown ids draw a dashed "?" tag (`data-unknown="1"`), never throw.
+
+- `expeditionBirdSVG(speciesId, { size = 96, found = true, flip = false })`: the bird standing in a 100x100 box,
+  transparent background, feet near the bottom (like `birdSVG`'s perch). `found: false` must be a flat ink silhouette
+  that gives nothing away (no colours); screens dim it and add their own "?".
+- `expeditionSceneSVG(expeditionId, { w = 390, h = 150, time = 'day' | 'night' })`: a landscape band for the place,
+  `preserveAspectRatio="xMidYMid slice"` (shown as a ~92-150 px tall postcard photo; night for the legend's moment).
+- `expeditionKeepsakeSVG(keepsakeId, { size = 64 })`: a 64x64 keepsake for an expedition bird (bird.js's
+  `keepsakeSVG` does not know these ids).
+- `souvenirSVG(souvenirId, { size = 64 })`: a porch souvenir (the carved fish owl), 64x64, standing on its base near
+  the bottom edge: the porch stands it on the railing.
+
+Screen hooks for expeditions: `ctx.go('journal', { view: 'exp', expBird })` opens the journal's Expeditions tab (and
+that bird's page); `travel.js` exports `expeditionImage(expeditionId, time)` (the scene as a cached image URL). The
+porch shows owned souvenirs on the railing (`porch.js`, `porchSouvenirs`).
 
 ## Item art (`js/art/items.js`, `js/art/scenery.js`)
 
