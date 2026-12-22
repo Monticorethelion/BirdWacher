@@ -44,13 +44,14 @@ test('items: every fixed id exists once with the right category and a sane defin
   assert.ok(ITEM_BY_ID.tray_feeder.accepts.includes('mixed_seed'));
 });
 
-test('roster: 8 birds per region (Eastern Backyard has a ninth, the Carolina wren), 49 in all, with the rarity spread', () => {
-  assert.equal(BIRDS.length, 49);
+test('roster: 12 birds per region (Eastern Backyard has a 13th, the Carolina wren), 73 in all, with the rarity spread', () => {
+  assert.equal(BIRDS.length, 73);
   assert.equal(new Set(BIRDS.map(b => b.id)).size, BIRDS.length);
   for (const r of REGIONS) {
     const rar = BIRDS.filter(b => b.region === r.id).map(b => b.rarity).sort();
-    // every region: three 1s, two 2s, one 3, one 4, one 5; Eastern Backyard has one extra friendly regular (rarity 2)
-    assert.deepEqual(rar, r.id === 'eastern_backyard' ? [1, 1, 1, 2, 2, 2, 3, 4, 5] : [1, 1, 1, 2, 2, 3, 4, 5], r.id);
+    // every region: four 1s, three 2s, two 3s, two 4s, one 5 (the 2026-12-22 wave added a 1, 2, 3 and 4 to each);
+    // Eastern Backyard has one extra friendly regular (rarity 2)
+    assert.deepEqual(rar, r.id === 'eastern_backyard' ? [1, 1, 1, 1, 2, 2, 2, 2, 3, 3, 4, 4, 5] : [1, 1, 1, 1, 2, 2, 2, 3, 3, 4, 4, 5], r.id);
   }
   assert.equal(BIRD_BY_ID.carolina_wren.region, 'eastern_backyard');
   assert.equal(BIRD_BY_ID.carolina_wren.rarity, 2);
@@ -76,7 +77,7 @@ test('createInitialState: no home yet, starter kit, nothing happens until a home
   assert.deepEqual(E.tripOptions(s), []);
 });
 
-test('chooseHome: sets the region, its home birds (8, or 9 in Eastern Backyard), the starter feeder with seed; rejects bad input', () => {
+test('chooseHome: sets the region, its home birds (12, or 13 in Eastern Backyard), the starter feeder with seed; rejects bad input', () => {
   for (const r of REGIONS) {
     const s = E.createInitialState(T0, 3);
     assert.equal(E.actions.chooseHome(s, { regionId: 'atlantis' }, T0).error, 'unknown_region');
@@ -85,7 +86,7 @@ test('chooseHome: sets the region, its home birds (8, or 9 in Eastern Backyard),
     assert.equal(res.ok, true);
     assert.equal(res.events[0].type, 'homeChosen');
     assert.equal(s.homeRegion, r.id);
-    assert.equal(s.homeList.length, r.id === 'eastern_backyard' ? 9 : 8);
+    assert.equal(s.homeList.length, r.id === 'eastern_backyard' ? 13 : 12);
     assert.ok(s.homeList.every(id => BIRD_BY_ID[id].region === r.id));
     assert.equal(s.porch.feeder.itemId, 'tray_feeder');
     assert.equal(s.porch.feeder.seedId, 'mixed_seed');
@@ -259,7 +260,7 @@ test('migrate: tolerates junk, partial and hostile saves', () => {
     journal: { galah: { visits: 3, photos: 'nope' }, dodo: {} }, grants: { offers: [{ id: 'x' }], active: 'no' }, trip: { regionId: 'desert_canyon' }, channel: { started: 1, subscribers: -4 } };
   const s = E.migrate(old);
   assert.equal(s.coins, 123);
-  assert.equal(s.homeList.length, 9, '8 home birds restored + galah');
+  assert.equal(s.homeList.length, 13, '12 home birds restored + galah');
   assert.ok(!s.homeList.includes('not_a_bird'));
   assert.deepEqual(s.hidden, { galah: true });
   assert.deepEqual(Object.keys(s.owned).sort(), ['phone_cam', 'tray_feeder', 'tube_feeder']);

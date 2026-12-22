@@ -7,11 +7,12 @@ import { birdVariants, birdSVG } from '../js/art/bird.js';
 
 const T0 = 1_800_000_000_000;
 const MIN = 60000, HOUR = 60 * MIN;
-const FEMALES = ['northern_cardinal', 'american_goldfinch', 'baltimore_oriole', 'ruby_throated_hummingbird', 'house_finch', 'annas_hummingbird',
+const FEMALES = ['eastern_bluebird', 'black_headed_grosbeak', 'pyrrhuloxia', 'phainopepla', 'eurasian_blackbird', 'passerinis_tanager', 'red_legged_honeycreeper',
+  'northern_cardinal', 'american_goldfinch', 'baltimore_oriole', 'ruby_throated_hummingbird', 'house_finch', 'annas_hummingbird',
   'western_tanager', 'varied_thrush', 'gambels_quail', 'lesser_goldfinch', 'costas_hummingbird', 'vermilion_flycatcher', 'common_chaffinch',
   'eurasian_bullfinch', 'green_honeycreeper', 'white_necked_jacobin', 'resplendent_quetzal', 'zebra_finch', 'splendid_fairywren'];
 
-test('looks: the 19 approved species are marked female, and each has female art that differs from the male', () => {
+test('looks: the 19 approved species (and 7 of the new birds) are marked female, and each has female art that differs from the male', () => {
   assert.deepEqual(BIRDS.filter(b => b.female).map(b => b.id).sort(), [...FEMALES].sort());
   for (const id of FEMALES) {
     assert.ok(birdVariants(id).some(v => v.id === 'f'), `${id} has female art`);

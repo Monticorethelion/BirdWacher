@@ -32,6 +32,11 @@ Ideas, open questions and unbuilt plans. Nothing here is decided. When Monti app
     Tanager, Buff-throated Saltator
   - Outback Station: Yellow-throated Miner, Spiny-cheeked Honeyeater, Mulga Parrot, Cockatiel, Spinifex Pigeon,
     Crimson Chat
+- **New birds, critic leftovers** (2026-12-22, each batch ended at 7.5 vs Neko Atsume 8.5): the Black-headed Grosbeak
+  still reads close to the Baltimore Oriole at porch size; the two nuthatches share one template; dark birds (Willie
+  Wagtail, Passerini's Tanager, Phainopepla, Blackbird) lose shape in the fly and fluff poses; the Pyrrhuloxia is drawn
+  bigger than the thrasher; the Eurasian Wren and Carolina Wren could be told apart better; the Diamond Dove is pale on
+  cream. The cast at the Back Garden and Woodland Edge now has the same two leaders (chickadee and titmouse).
 - **Female looks, critic leftovers** (2026-12-22, last score 7.5 vs Neko Atsume 8.5): a "pair moment" where a male
   and female visit together with a shared action and its own photo or stamp; switch the diary text and pronouns to
   match the look shown; a bigger first-female event than a toast; the three hummingbird females still look alike.

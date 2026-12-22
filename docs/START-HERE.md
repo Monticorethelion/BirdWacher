@@ -2,12 +2,12 @@
 
 **What it is:** a cozy idle birdwatching game for Android phones, in a scrapbook style. Put out a feeder on your
 porch, wait for birds, photograph them, run a bird-feeder livestream, and travel to bring new birds home.
-49 real species across 6 regions. Plain web code (no build step) wrapped as a signed Android app.
+73 real species across 6 regions. Plain web code (no build step) wrapped as a signed Android app.
 
 ## Status (2026-12-19)
 
-- **Version 1.5.0.** Last game change 2026-12-04 (porch birds drawn at real size). The Android build passes,
-  and it runs the full test suite (143 tests).
+- **Version 1.6.0** (in PR 3, 2026-12-22): female looks for 26 species and 24 new birds, 73 in all. The full test suite
+  (147 tests) passes. Before that, 1.5.0 (2026-12-04, porch birds drawn at real size).
 - Everything is built: porch, shop, studio livestream (feeder cam), journal, travel, grants, reserves, save
   export/import, upgrade-safe APK.
 - The critics still score it below the benchmarks (whole game 6.5 vs Neko Atsume 8.5; livestream 6 vs real feeder
