@@ -238,6 +238,7 @@ export function createInitialState(now = 0, seed) {
     expedition: null,                // the expedition under way (v11; shares the one trip slot with `trip`)
     expeditions: blankExpeditions(), // per expedition: trips, clues, finds, keepsakes, souvenir, completedAt
     expeditionLog: [],
+    expeditionNotes: null,           // the last expedition's field notes until they have been opened (v11; see "Expeditions")
     reserves: {},
     upgrades: {},
     away: null,
@@ -458,6 +459,7 @@ function migrateExpeditions(saved, s, num) {
     s.expedition = null;
     if (ex) for (const c of ['coins', 'feathers', 'trinkets']) s[c] += cost[c];   // dropped: the fare comes back
   }
+  s.expeditionNotes = migrateExpeditionNotes(saved.expeditionNotes, s, num, time);
   s.expeditionLog = (Array.isArray(saved.expeditionLog) ? saved.expeditionLog : [])
     .filter(x => x && typeof x === 'object' && typeof x.expeditionId === 'string' && EXPEDITION_BY_ID[x.expeditionId]).slice(-T.expedition.logMax)
     .map(x => {
@@ -467,6 +469,37 @@ function migrateExpeditions(saved, s, num) {
         newFinds: (Array.isArray(x.newFinds) ? x.newFinds : []).filter(mine).filter(uniq),
         guide: !!x.guide, clueGained: x.clueGained === true };
     });
+}
+/**
+ * Unopened field notes from a save. They only tell (nothing is given when they are opened), so everything but the
+ * finds and `prevClues` is worked out again from the record and the rules: a first find the record does not hold is
+ * dropped, footage fees and feathers follow the rules, and the clue, clue note, souvenir and completion must match the
+ * record. Anything unusable gives null.
+ */
+function migrateExpeditionNotes(n, s, num, time) {
+  if (!n || typeof n !== 'object' || Array.isArray(n)) return null;
+  const def = typeof n.expeditionId === 'string' ? EXPEDITION_BY_ID[n.expeditionId] : null;
+  const rec = def && s.expeditions[def.id];
+  if (!rec) return null;
+  const ids = v => (Array.isArray(v) ? v : []).filter((id, i, a) => typeof id === 'string' && def.birds.includes(id) && a.indexOf(id) === i);
+  const newFinds = ids(n.newFinds).filter(id => rec.found[id] !== undefined);
+  const sightings = ids(n.sightings).filter(id => rec.found[id] !== undefined);   // every sighting is found once home
+  for (const id of newFinds) if (!sightings.includes(id)) sightings.push(id);
+  if (!sightings.length) return null;
+  const repeats = sightings.filter(id => !newFinds.includes(id));
+  const footage = repeats.map(id => ({ speciesId: id, ...footageFee(EXPEDITION_BIRD_BY_ID[id]) }));
+  const legendNew = newFinds.includes(def.legend);
+  const completed = n.completed === true && rec.completedAt !== null;
+  const notes = EXPEDITION_BIRD_BY_ID[def.legend].clues || [];
+  const clueGained = n.clueGained === true && !legendNew && rec.found[def.legend] === undefined && rec.clues > 0;
+  const clueIndex = clueGained && notes.length ? Math.min(rec.clues, notes.length) - 1 : null;
+  return { expeditionId: def.id, sightings, newFinds, repeats, footage, coins: footage.reduce((a, f) => a + f.coins, 0),
+    keepsakes: newFinds.map(id => EXPEDITION_BIRD_BY_ID[id].keepsake.id).filter(k => rec.keepsakes[k] !== undefined),
+    clueGained, clueIndex, clueText: clueIndex === null ? null : notes[clueIndex], clues: rec.clues,
+    souvenir: legendNew && rec.souvenir !== null ? { ...EXPEDITION_BIRD_BY_ID[def.legend].souvenir } : null,
+    feathers: footage.reduce((a, f) => a + f.feathers, 0) + (legendNew ? T.expedition.legendFeathers : 0) + (completed ? T.expedition.completeFeathers : 0),
+    completed, finishedAt: time(n.finishedAt) ?? s.lastTick, trips: Math.max(1, rec.trips),
+    prevClues: Math.min(T.expedition.pityClues, Math.max(0, Math.floor(num(n.prevClues)))) };
 }
 /** The most an expedition can have cost: its fare plus its guide; for an unknown one, the dearest of each there is. */
 function expeditionCostCap(def) {
@@ -2537,6 +2570,7 @@ export const actions = {
     if (now < x.endsAt) return fail('expedition_not_finished', { endsAt: x.endsAt });
     const ex = EXPEDITION_BY_ID[x.expeditionId];
     const rec = expeditionRecord(state, ex.id);
+    const prevClues = rec.clues;
     // normally advance() has already revealed everything; be tolerant if it has not
     for (const p of x.plan) if (!x.sightings.includes(p.speciesId)) x.sightings.push(p.speciesId);
     x.plan = [];
@@ -2576,8 +2610,21 @@ export const actions = {
     if (state.expeditionLog.length > T.expedition.logMax) state.expeditionLog.splice(0, state.expeditionLog.length - T.expedition.logMax);
     state.expedition = null;
     const out = { expeditionId: ex.id, sightings, newFinds, repeats, footage, coins, keepsakes, clueGained, clueIndex, clueText, clues: rec.clues, souvenir, feathers, completed };
+    // the field notes wait in the save until they have been opened (seenExpeditionNotes), so the moment survives a kill
+    state.expeditionNotes = { ...JSON.parse(JSON.stringify(out)), finishedAt: now, trips: rec.trips, prevClues };
     events.push({ type: 'expeditionFinished', at: now, ...out });
     return out;
+  }),
+
+  /**
+   * The field notes of the last expedition have been opened (for a first-found legend: the reveal was tapped). No
+   * payload. Clears `expeditionNotes`; nothing else changes (everything was given by finishExpedition).
+   */
+  seenExpeditionNotes: action((state) => {
+    const n = state.expeditionNotes;
+    if (!n) return fail('no_notes');
+    state.expeditionNotes = null;
+    return { expeditionId: n.expeditionId };
   }),
 
   /** Sponsor a region's habitat reserve one level up: its birds visit home more often. Payload {regionId}. */

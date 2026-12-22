@@ -12,6 +12,7 @@ import { birdSVG, birdAnchor, keepsakeSVG } from '../art/bird.js';
 import { h, esc, openSheet, fmtNum, fmtDuration, hash01 } from '../ui.js';
 import { ICONS } from '../art/icons.js';
 import { note, recentRecap } from './notify.js';
+import { beforeNotes } from './xwords.js';
 
 const W = 390, H = 560;
 // Birds are drawn by their real size, the same rule the livestream cam uses (camBirdW: real length in cm, corrected for
@@ -203,6 +204,7 @@ function floorShifts(s) {
 const SOUV_X = 40 / 390, SOUV_W = 0.13;   // on the railing at the far left, clear of the corner post, the back-row seats and the feeder (fractions of the design box)
 const SOUV_SEEN_KEY = 'pb-souvenirs-seen';   // souvenirs already welcomed with a glow and a note
 function porchSouvenirs(s) {
+  s = beforeNotes(s);   // the carved owl waits for the field notes' reveal
   return EXPEDITIONS.filter(ex => s.expeditions && s.expeditions[ex.id] && s.expeditions[ex.id].souvenir)
     .map(ex => ({ expedition: ex, souvenir: EXPEDITION_BIRD_BY_ID[ex.legend] && EXPEDITION_BIRD_BY_ID[ex.legend].souvenir }))
     .filter(x => x.souvenir);

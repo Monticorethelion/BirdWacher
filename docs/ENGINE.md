@@ -190,6 +190,12 @@ Treat the state as read-only outside the engine. It is plain JSON (safe to `JSON
     completedAt: null | ms,       // every bird of the expedition found
   } },
   expeditionLog: [{ expeditionId, startedAt, finishedAt, sightings, newFinds, guide, clueGained }],  // the latest 60
+  expeditionNotes: null | {       // the last expedition's field notes, kept until they are opened (v11, screens loop 3; see "Expeditions")
+    expeditionId, sightings, newFinds, repeats, footage, coins, keepsakes, clueGained, clueIndex, clueText, clues,
+    souvenir, feathers, completed,  // the finishExpedition result, as it was
+    finishedAt, trips,            // when it came home; expeditions finished there, this one included
+    prevClues,                    // clues held before it (the legend's "N expeditions and N clues" line)
+  },
 
   reserves: { [regionId]: level },  // habitat sponsorship levels 1..10 (absent = 0)
   upgrades: { [itemId]: tier },     // furniture/toy upgrade tiers 1..3 (absent = 0); see "Decor upgrades"
@@ -653,7 +659,8 @@ Failure: `{ ok: false, error: 'code', ... }` and the state is unchanged (apart f
 | `startTrip` | `{regionId, guide?}` (`guide: true` hires a guide for trinkets) | `cost` (coins), `price` (`{coins, trinkets?}` paid), `guide`, `endsAt` | `no_home`, `unknown_region`, `home_region`, `trip_in_progress`, `expedition_in_progress` (+`expeditionId`; v11), `invites_waiting` (+`waiting`), `cannot_afford` (+`price`: the coins, plus the guide's trinkets when asked) |
 | `finishTrip` | `{speciesId?}` (the player's pick among the new birds sighted; omit for a random pick) | `regionId`, `speciesId` (the new bird, or null), `chosen` (true when the pick was the player's), `sightings`, `souvenir` (`{coins, trinkets, feathers}` or null) | `no_trip`, `trip_not_finished` (+`endsAt`), `not_sighted` (+`choices`: the ids that may be picked) |
 | `startExpedition` | `{expeditionId, guide?}` (a truthy `guide` hires a guide for trinkets, like `startTrip`) | `expeditionId`, `price` (`{coins, feathers, trinkets?}` paid: the full fare until the place is complete, the first expedition included; half the coins and no feather on a revisit), `guide`, `endsAt`, `durationMs` | `unknown_expedition`, `expeditions_locked` (+`trips`, `need`), `expedition_in_progress` (+`expeditionId`), `trip_in_progress` (a regular trip is out), `cannot_afford` (+`price`) |
-| `finishExpedition` | — | `expeditionId`, `sightings`, `newFinds` (first finds), `repeats` (sightings found on an earlier expedition), `footage` (`[{speciesId, coins, feathers}]`, one per repeat: its footage fee), `coins` (the footage fees together), `keepsakes` (keepsake ids given), `clueGained`, `clueIndex` / `clueText` (the diary note of the clue just gained: the legend's `clues[n - 1]` for the nth clue; null without a clue), `clues` (now), `souvenir` (`{id, name, note}` on the legend's first find, else null), `feathers` (all given: the legend's re-sighting fee, its first-find feathers and the completion feathers), `completed` | `no_expedition`, `expedition_not_finished` (+`endsAt`) |
+| `finishExpedition` | — (also keeps the result in `expeditionNotes`, with `finishedAt`, `trips`, `prevClues`, until `seenExpeditionNotes`) | `expeditionId`, `sightings`, `newFinds` (first finds), `repeats` (sightings found on an earlier expedition), `footage` (`[{speciesId, coins, feathers}]`, one per repeat: its footage fee), `coins` (the footage fees together), `keepsakes` (keepsake ids given), `clueGained`, `clueIndex` / `clueText` (the diary note of the clue just gained: the legend's `clues[n - 1]` for the nth clue; null without a clue), `clues` (now), `souvenir` (`{id, name, note}` on the legend's first find, else null), `feathers` (all given: the legend's re-sighting fee, its first-find feathers and the completion feathers), `completed` | `no_expedition`, `expedition_not_finished` (+`endsAt`) |
+| `seenExpeditionNotes` | — | `expeditionId` (clears `expeditionNotes`; nothing else changes: everything was given by `finishExpedition`) | `no_notes` |
 | `sponsorReserve` | `{regionId}` | `regionId`, `level` (new), `price` | `no_home`, `unknown_region`, `max_level`, `no_birds` (no bird of that region on the home list), `cannot_afford` (+`price`) |
 | `dismissAway` | — | — | `no_recap` |
 
@@ -863,6 +870,14 @@ and the Ural owl stay the hard commoners. The fish owl went from 0.06 to 0.04: s
   **souvenir** (a purely decorative porch keepsake, `souvenir: {id, name, note}` on the bird) and `legendFeathers` (3);
   finding the last bird of the expedition sets `completedAt` and gives `completeFeathers` (5). Both feather rewards come
   once. `trips` goes up and the expedition is logged in `expeditionLog` (the latest `logMax` 60 are kept).
+- **Field notes (screens loop 3).** `finishExpedition` also keeps its result in `state.expeditionNotes` (plus `finishedAt`,
+  `trips` and `prevClues`, the clues held before it), and `seenExpeditionNotes` clears it. Everything is still given
+  by `finishExpedition` at once (the purse, the records, the log); the notes only **tell**, so the screens can keep the
+  homecoming a surprise until the player opens them, and an app kill with the notes up (or the legend still in the
+  dark) brings them back on the next visit. The next `finishExpedition` replaces notes nobody opened. The screens
+  show the game as it was before the notes until they are opened (`beforeNotes` in `js/screens/xwords.js`: the
+  notes' coins and feathers taken off the top bar, their first finds, keepsakes, souvenir, completion and the log line
+  taken back, clues back to `prevClues`); that is display only.
 - **Odds (measured, 10,000 games each, `finishExpedition` until complete; loop 3).** No expedition comes home with
   nothing: every one brings a new bird or a clue (none of the measured expeditions brought neither). The ones without a new bird are
   the legend hunt after the other five are found; each gives a clue and now pays footage fees.
@@ -1226,6 +1241,16 @@ still comes about 0.07 times an hour and the porch earns about a tenth of what i
   `EXPEDITIONS`), so a refund never pays back more than an expedition can cost (a save with
   `cost {coins: 1e15, feathers: 9999, trinkets: 9999}` refunds 500 / 1 / 60). `guide` is read as `!!guide` (like
   trips). Clues are clamped to the new `pityClues` (7).
+  Screens loop 3 (same v11, the field was simply added; VERSION stays 11): every save gets `expeditionNotes` (null when absent).
+  Saved notes are repaired from the record and the rules, never trusted (they only tell, so nothing can be minted
+  through them): an unknown expedition, a non-object or notes with no sighting the record holds give `null`; ids are
+  de-duplicated and kept to that expedition's birds; a first find the record does not hold is dropped; every sighting
+  that is not a first find is a repeat; `footage`, `coins` and `feathers` follow the footage rule, `legendFeathers`
+  (legend among the first finds) and `completeFeathers` (`completed` only if the record is complete); `keepsakes` are
+  the first finds' keepsakes the record holds; `clueGained` needs the legend unfound and clues > 0, and `clueIndex` /
+  `clueText` come from the legend's notes as `finishExpedition` would give them; `souvenir` follows the legend's first
+  find; `clues` and `trips` are the record's; `finishedAt` is clamped to `lastTick`; `prevClues` is 0..`pityClues`.
+  Notes straight from `finishExpedition` come through unchanged (tested in `tests/expeditions.test.js`).
 - Loading a save whose `version` is older than `VERSION` first copies the original text to
   `porchlight.save.backup`.
 - A save that does not parse, or is not a Porchlight save, is copied to `porchlight.save.corrupt`

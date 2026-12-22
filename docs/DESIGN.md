@@ -126,24 +126,36 @@ Five tabs, plus onboarding and a Settings sheet behind the gear.
   frosted postcard that says how many trips are left and teases the place without naming its birds. After that, each
   expedition is a card: its name and tagline, its six birds (found ones in colour; the rest as silhouettes with a
   one-word hint that tells them apart without naming them: tall, heavy, fierce, quick, pale, and "legend"; never their
-  call), the legend's clue meter (pips only, the sure pip marked, with "sure at 6 clues (trail cam)" in words, so it
-  never reads like the "2/6 found" count), the chance next time in words, a "Field kit and notes" fold with the latest
-  diary scrap and which camera gear helps which bird (birds not found yet stay unnamed), the guide, the fare and the
-  time, and a Plan button (or why not: a trip is out, an expedition is out, not enough saved). Planning opens an
+  call), the legend's clue meter (pips only, the sure pip marked) with one line under it: the chance next time in words
+  and when it is sure ("Next time a very long shot, a long shot with a guide. Each miss adds a clue, sure at 6 (trail
+  cam)."; while an expedition is out there: "I'm out there now. This one might be it..."), a "Field kit and notes" fold
+  with the latest diary scrap in full and which camera gear helps which bird (birds not found yet stay unnamed), the
+  fare and the time, and a Plan button (or why not: a trip is out, an expedition is out, not enough saved). Planning opens an
   expedition permit (expedition no., time, fare, what is promised, and the legend's chance in words, with or without
-  the guide). Chances are always words, never numbers: "a very long shot", "a long shot", "maybe", "likely", "sure this
-  time". While out, the expedition is a postcard like a trip's, with the finds revealed so far ("new!" or "filmed
-  again" under the name, up to six on a row).
-- **The legend stays a secret until the field notes.** While an expedition is out (and until the field notes are
-  opened) a fish owl found for the first time is never named or drawn: the postcard shows a glowing "?" ("something at
-  the stream"), the note says "something huge came down to the stream last night...", and the away recap says
-  "Something happened at the stream". Coming home opens the field notes: the first find big, with its keepsake, then
-  the other finds, the clue and its diary scrap, the footage fees, the completion bonus and what it all came to. The
-  fish owl gets a two-step moment: the lights go down on the night scene and a dark shape wades into the stream (its
-  call in a bubble); a tap ("Look closer") turns the lights on, the owl gets its colour, gold rays burst and one stamp
-  lands ("The legend!"), then its keepsake and the carved owl. The travel tab shows "!" when an expedition is back, a
-  note says so on any screen but the travel desk (the postcard says it there), and the away recap lists expedition
-  finds and the expedition ending, with "See what I found" (a recap with only expedition news is never an empty card;
+  the guide; the permit is where the guide is offered). Chances are always words, never numbers: "a very long shot", "a
+  long shot", "maybe", "likely", "sure this time". While out, the expedition is a postcard like a trip's, with the
+  finds revealed so far right under "Wish you were here!" (up to six on a row), then the route, the time left and the
+  letter.
+- **Every first find is a surprise until the field notes.** While an expedition is out (and until the field notes are
+  opened) a bird found for the first time is never named: a commoner is its silhouette and a hint ("a pale bird",
+  "something tall, out on the snowfield") on the postcard, in the notes and in the away recap; birds found before are
+  named and "filmed again". A fish owl found for the first time is not even drawn: the postcard shows a glowing "?"
+  ("something at the stream"), the note says "something huge came down to the stream last night...", and the away
+  recap says "Something happened at the stream". The field notes are kept in the save until they are opened, so
+  closing the app (even with the owl still in the dark) brings them back the next time the travel desk is opened (the
+  travel tab keeps its "!", and a note on any other screen says they are waiting). Until then nothing else gives the
+  finds away: the top bar, the journal (its badge and pages), the porch's carved owl and the desk's card all show the
+  game as it was before the notes; the coins and feathers land as the legend's stamp does (or when the notes are
+  closed). Coming home opens the field notes: the first find big, with its keepsake, then the other finds, the clue
+  and its diary scrap, the footage fees, the completion bonus and what it all came to. A new commoner's silhouette
+  develops into colour like a print, then its name and the "First find" stamp. The fish owl gets a two-step moment:
+  the lights go down on the night scene and a dark shape wades into the stream (its call in a bubble); a tap ("Look
+  closer") brings the lights up over about a second, the owl's colour with them, gold rays burst, the name comes in
+  and one stamp lands ("The legend!"), then its keepsake and the carved owl. Both steps share one frame, so the card
+  never jumps. The travel tab shows "!" when an expedition is back, a note says so on any screen but the travel desk
+  (the postcard says it there), and the away recap shows the expedition's finds as cards ("4 birds on the
+  expedition") and one closing line when it is over, with "Open the field notes" (a recap with only expedition news
+  is never an empty card;
   its buttons stay in view however long it is).
 - **In the journal:** an Expeditions tab with one page per expedition (its birds, keepsakes and diary scraps). A
   found bird's page has its picture, blurb, call, fun fact, first-found date, how many expeditions it was seen on, what

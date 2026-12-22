@@ -10,7 +10,7 @@ import { expeditionBirdSVG, expeditionSceneSVG, expeditionKeepsakeSVG, souvenirS
 import { itemSVG } from '../art/items.js';
 import { backdropSVG } from '../art/scenery.js';
 import { ICONS } from '../art/icons.js';
-import { chanceWord, hintWord, hintLine } from './xwords.js';
+import { chanceWord, hintWord, hintLine, beforeNotes } from './xwords.js';
 import { h, esc, openSheet, fmtNum, fmtDuration, hash01 } from '../ui.js';
 
 // ───────────────────────── shared bits ─────────────────────────
@@ -128,7 +128,7 @@ function featured(state, o) {
 export function badge(state) {
   if (!state) return '';
   const back = x => x && (x.ready || state.lastTick >= x.endsAt);
-  return back(state.trip) || back(state.expedition) ? '!' : '';
+  return back(state.trip) || back(state.expedition) || state.expeditionNotes ? '!' : '';   // unopened field notes too
 }
 
 // ───────────────────────── sections ─────────────────────────
@@ -588,11 +588,6 @@ const xHint = id => hintLine(xb(id));
 function cluePips(held, need) {
   return `<span class="tv-x-pips" role="img" aria-label="${plural(held, 'clue', 'clues')}, sure at ${need}">${Array.from({ length: need }, (_, i) => `<i class="${i < held ? 'on' : ''} ${i === need - 1 ? 'sure' : ''}"></i>`).join('')}</span>`;
 }
-/** When the legend is sure, in words: "sure at 6 clues (trail cam)" or "sure at 7 clues (6 with a trail cam)". */
-function sureWords(o, gearName) {
-  if (o.gearPity) return `sure at ${o.pityAt} clues (${esc(gearName)})`;
-  return gearName && o.pityClues > 1 ? `sure at ${o.pityAt} clues (${o.pityClues - 1} with a ${esc(gearName)})` : `sure at ${o.pityAt} clues`;
-}
 
 function expLockedHTML(state) {
   const need = XT.unlockTrips, have = Math.min(need, state.stats.trips || 0), left = need - have;
@@ -621,7 +616,8 @@ function expBirdSlotHTML(state, o, id, chances) {
   </button>`;
 }
 
-function expLegendHTML(state, o) {
+/** The legend's card: one line under the clue pips. `out`: an expedition is out there now (its outcome is already rolled). */
+function expLegendHTML(state, o, out) {
   const L = xb(o.legend), lr = (E.expeditionChances(state, o.expeditionId, false) || []).find(r => r.legend) || {};
   const lg = (E.expeditionChances(state, o.expeditionId, true) || []).find(r => r.legend) || {};
   const gearName = L.gear ? (ITEM_BY_ID[L.gear]?.name || L.gear).toLowerCase() : '';
@@ -635,15 +631,19 @@ function expLegendHTML(state, o) {
         <span class="tv-x-small">The carved owl keeps watch on your porch rail. Seeing it again pays ${ICONS.coin}${fmtNum(lr.footage?.coins || 0)} ${ICONS.feather}${lr.footage?.feathers || 0}.</span>
       </div></div>`;
   }
-  const sure = o.clues >= o.pityAt;
+  // when it is sure, in words, so the pips never read like the "2/6 found" count: "sure at 6 (trail cam)", "sure at 7, 6 with a trail cam"
+  const sureAt = `sure at ${o.pityAt}${o.gearPity ? ` (${esc(gearName)})` : gearName && o.pityClues > 1 ? `, ${o.pityClues - 1} with a ${esc(gearName)}` : ''}`;
+  let line;
+  if (out) line = 'I\u2019m out there now. <b>This one might be it...</b>';
+  else if (o.clues >= o.pityAt) line = 'Enough clues: <b>the next expedition finds it for sure.</b>';
+  else line = `Next time <b>${chanceWord(lr.chance)}</b>${chanceWord(lg.chance) !== chanceWord(lr.chance) ? `, <b>${chanceWord(lg.chance)}</b> with a guide` : ''}. Each miss adds a clue, ${sureAt}.`;
   return `<div class="tv-x-legend">
     <span class="tv-x-legend-art sil">${xBird(o.legend, 58, false)}<i>?</i></span>
     <div class="tv-x-legend-text">
       <span class="tv-hook-k">The legend &middot; extremely rare</span>
       <b class="tv-hook-who">Something huge, out after dark</b>
-      <div class="tv-x-meter">${cluePips(o.clues, o.pityAt)}<span>${sureWords(o, gearName)}</span></div>
-      <span class="tv-x-small">${sure ? 'Enough clues: <b>the next expedition finds it for sure.</b>' : 'Every miss leaves a clue in the diary.'}</span>
-      ${sure ? '' : `<span class="tv-x-small">Next time: <b>${chanceWord(lr.chance)}</b>${chanceWord(lg.chance) !== chanceWord(lr.chance) ? ` &middot; with a guide, <b>${chanceWord(lg.chance)}</b>` : ''}</span>`}
+      <div class="tv-x-meter">${cluePips(o.clues, o.pityAt)}</div>
+      <span class="tv-x-small">${line}</span>
     </div></div>`;
 }
 /** The latest diary scrap, for the field kit. */
@@ -658,8 +658,8 @@ function expGearHTML(state, o, chances) {
   return `<div class="tv-x-gearbox"><p class="tv-pass-k">camera gear that helps here</p>
     ${rows.map(c => {
       const found = c.found, item = ITEM_BY_ID[c.gear];
-      const who = found ? `the ${esc(c.bird.name)}` : c.legend ? 'the legend' : `a ${esc(hintWord(c.bird))} bird you haven't found`;
-      const what = c.legend ? 'sure a clue sooner, and likelier every time' : 'likelier every time';
+      const who = found ? `${/'s /.test(c.bird.name) ? '' : 'the '}${esc(c.bird.name)}` : c.legend ? 'the legend' : `a ${esc(hintWord(c.bird))} bird you haven't found`;
+      const what = c.legend && !found ? 'sure one clue sooner, and likelier every time' : 'likelier every time';
       return `<div class="tv-x-gearrow ${c.gearOwned ? 'owned' : ''}"><span class="tv-x-gear-art">${itemSVG(c.gear, { size: 30 })}</span>
         <span><b>${esc(item ? item.name : c.gear)}</b> &rarr; ${who}<small>${what}</small></span>
         <span class="tv-x-own">${c.gearOwned ? '&#10003; owned' : 'not yet'}</span></div>`;
@@ -677,7 +677,6 @@ function expCardHTML(state, o) {
   else if (o.reason === 'expeditions_locked') action = `<button class="btn secondary small" disabled>Locked</button>`;
   else if (o.reason === 'cannot_afford') action = `<span class="tv-short">need ${shortfall(state, o.cost)} more</span>`;
   else action = `<button class="btn berry" data-xbook="${o.expeditionId}">${o.complete ? 'Go back' : 'Plan it'}</button>`;
-  const gp = o.guidePrice || { trinkets: 0 };
   const kit = expScrapHTML(o) + expGearHTML(state, o, chances);
   return `
   <article class="tv-xcard" style="--accent:${ex.palette.accent}">
@@ -690,11 +689,9 @@ function expCardHTML(state, o) {
     </div>
     <p class="tv-dest-tag">${esc(ex.tagline)}</p>
     <div class="tv-x-birds">${ex.birds.map(id => expBirdSlotHTML(state, o, id, chances)).join('')}</div>
-    <p class="tv-slots-note">${o.complete ? `Every bird found${o.trips ? ` &middot; ${plural(o.trips, 'expedition', 'expeditions')}` : ''}. Seeing them again pays for the footage.`
-      : o.newBirdSure && o.missing.some(id => id !== o.legend) ? 'Every expedition finds a bird you haven\u2019t found yet.' : 'Only the legend is left. Each miss leaves a clue.'}</p>
-    ${expLegendHTML(state, o)}
+    ${o.complete ? `<p class="tv-slots-note">Every bird found${o.trips ? ` &middot; ${plural(o.trips, 'expedition', 'expeditions')}` : ''}. Seeing them again pays for the footage.</p>` : ''}
+    ${expLegendHTML(state, o, !!(x && x.expeditionId === o.expeditionId))}
     ${kit ? `<details class="tv-x-kit" ${kitOpen ? 'open' : ''}><summary>Field kit and notes</summary>${kit}</details>` : ''}
-    <p class="tv-x-guide">${ICONS.trinket}<span><b>Guide</b> ${fmtNum(gp.trinkets)} trinkets: back in ${shortTime(o.guideDurationMs)}, and every bird likelier.</span></p>
     <div class="tv-dest-foot">
       ${priceChips(o.cost)}
       <span class="chip tv-chip tv-time">${timeIcon}<b>${shortTime(o.durationMs)}</b></span>
@@ -715,21 +712,35 @@ function expSectionHTML(state) {
   <div class="tv-xcards">${opts.map(o => expCardHTML(state, o)).join('')}</div>`;
 }
 
-/** The expedition under way: a postcard like a trip's, with what has been found so far. */
-function expTripHTML(state, now, freshFrom) {
-  const t = E.expeditionStatus(state, now);
+/**
+ * The expedition under way: a postcard like a trip's, with what has been found so far. Once home, until the field
+ * notes are opened, the same postcard comes from the notes (`notes`: state.expeditionNotes plus `guide`).
+ */
+function expTripHTML(state, now, freshFrom, notes) {
+  let t = E.expeditionStatus(state, now);
+  if (!t && notes && EXPEDITION_BY_ID[notes.expeditionId]) {
+    t = { expeditionId: notes.expeditionId, expedition: EXPEDITION_BY_ID[notes.expeditionId], ready: true, progress: 1, remainingMs: 0,
+      guide: !!notes.guide, sightings: notes.sightings, newSightings: notes.newFinds, notes: true };
+  }
   if (!t) return '';
   const ex = t.expedition;
   const fresh = new Set(t.newSightings);
-  // a legend found for the first time stays a secret until the field notes: a glowing "?" here, never its name or picture
-  const stickers = t.sightings.map((id, i) => (xb(id).legend && fresh.has(id)
+  // first finds stay a secret until the field notes: the legend is a glowing "?", never its name or picture, and a new
+  // commoner bird is its silhouette and a hint ("a pale bird"); birds found before can be named
+  const stickers = t.sightings.map((id, i) => (!fresh.has(id)
+    ? `<figure class="tv-seen ${i >= freshFrom ? 'fresh' : ''} is-home" style="--tilt:${tilt(id, 7)}deg">
+      <span class="sticker">${xBird(id, 58)}</span>
+      <figcaption>${esc(xName(id))}</figcaption>
+      <span class="tv-old">filmed again</span>
+    </figure>`
+    : xb(id).legend
     ? `<figure class="tv-seen secret ${i >= freshFrom ? 'fresh' : ''}" style="--tilt:${tilt(id, 7)}deg">
       <span class="tv-q glow">?</span><figcaption>something at the stream</figcaption>
     </figure>`
-    : `<figure class="tv-seen ${i >= freshFrom ? 'fresh' : ''} ${fresh.has(id) ? 'is-new' : 'is-home'}" style="--tilt:${tilt(id, 7)}deg">
-      <span class="sticker">${xBird(id, 58)}</span>
-      <figcaption>${esc(xName(id))}</figcaption>
-      ${fresh.has(id) ? '<span class="tv-new">new!</span>' : '<span class="tv-old">filmed again</span>'}
+    : `<figure class="tv-seen hidden ${i >= freshFrom ? 'fresh' : ''} is-new" style="--tilt:${tilt(id, 7)}deg" aria-label="A new bird: ${esc(hintLine(xb(id)))}">
+      <span class="tv-x-hid">${xBird(id, 58, false)}<i>?</i></span>
+      <figcaption>a ${esc(hintWord(xb(id)))} bird</figcaption>
+      <span class="tv-new">new!</span>
     </figure>`));
   if (!t.ready) stickers.push(`<figure class="tv-seen empty"><span class="tv-q">?</span><figcaption>keep looking</figcaption></figure>`);
   const cols = Math.min(6, Math.max(4, stickers.length));
@@ -745,13 +756,14 @@ function expTripHTML(state, now, freshFrom) {
     <div class="tv-back paper">
       <i class="tape corner-l"></i>
       <p class="tv-wish">${t.ready ? 'Home again, with a full field notebook.' : 'Wish you were here!'}</p>
-      ${t.ready ? `<button class="btn berry tv-unpack" data-act="xfinish">${ICONS.journal}<span>Open the field notes</span></button>` : `
-      <p class="tv-pencil">${esc(ex.travelNote)}</p>
-      <div class="tv-route" aria-label="expedition progress"><i style="width:${(t.progress * 100).toFixed(1)}%"></i><span class="tv-plane" style="left:${(t.progress * 100).toFixed(1)}%">&#9992;</span></div>
-      <p class="tv-left">${timeIcon}<span>back in <b data-xleft>${fmtDuration(t.remainingMs)}</b></span></p>`}
+      ${t.ready ? `<button class="btn berry tv-unpack" data-act="${t.notes ? 'xnotes' : 'xfinish'}">${ICONS.journal}<span>Open the field notes</span></button>` : ''}
       <p class="note tv-spotted">${t.sightings.length ? (t.ready ? 'Found on this expedition:' : 'Found so far:') : 'Nothing yet. Binoculars at the ready.'}</p>
       <div class="tv-sightings" style="--cols:${cols}">${stickers.join('')}</div>
-      ${t.ready ? '' : '<p class="tv-home-note">Your porch carries on without you.</p>'}
+      ${t.ready ? '' : `
+      <div class="tv-route" aria-label="expedition progress"><i style="width:${(t.progress * 100).toFixed(1)}%"></i><span class="tv-plane" style="left:${(t.progress * 100).toFixed(1)}%">&#9992;</span></div>
+      <p class="tv-left">${timeIcon}<span>back in <b data-xleft>${fmtDuration(t.remainingMs)}</b></span></p>
+      <p class="tv-pencil tv-x-letter">${esc(ex.travelNote)}</p>
+      <p class="tv-home-note">Your porch carries on without you.</p>`}
     </div>
   </article>`;
 }
@@ -824,7 +836,7 @@ function expResultHTML(state, res, prev = {}) {
         <div class="tv-lift tv-xlift"><div class="tv-pop">${xBird(heroId, 200)}</div>
           <span class="tv-call">&ldquo;${esc(hero.call)}&rdquo;</span></div>
       </div>
-      ${legendNew ? '<p class="tv-x-veilnote">Something huge is wading into the water...<small>tap to look closer</small></p>' : ''}`;
+      ${legendNew ? '<p class="tv-x-veilnote">Something huge is wading into the water...</p>' : ''}`;
     name = legendNew ? `
       <div class="tv-reveal-name">
         <span class="stamp tv-x-legendstamp">The legend!</span>
@@ -901,9 +913,9 @@ export function mount(el, ctx) {
   function keyDest(s) {
     return E.tripOptions(s).map(o => `${o.regionId}:${o.cost}:${o.affordable ? 1 : 0}:${o.reason}:${o.owned.length}:${o.seenAway.join('.')}:${wishes[o.regionId] || ''}`).join(',') + '|' + (s.trip ? s.trip.regionId : '') + '|' + (s.expedition ? s.expedition.expeditionId : '');
   }
-  function keyXTrip(s, now) {
+  function keyXTrip(s, now, notes) {
     const x = s.expedition;
-    if (!x) return '';
+    if (!x) return notes ? `notes|${notes.expeditionId}|${notes.finishedAt}` : '';
     const t = E.expeditionStatus(s, now);
     return `${x.expeditionId}|${x.guide}|${t.ready}|${x.sightings.length}|${t.progress > 0.5}`;
   }
@@ -917,8 +929,16 @@ export function mount(el, ctx) {
     return E.reserveOptions(s).map(o => `${o.level}:${o.reason}`).join(',');
   }
 
+  /** The unopened field notes (state.expeditionNotes), with whether that expedition had a guide (from its log line). */
+  function pendingNotes() {
+    const real = store.get(), n = real.expeditionNotes;
+    if (!n) return null;
+    const last = (real.expeditionLog || []).at(-1);
+    return { ...n, guide: !!(last && last.finishedAt === n.finishedAt && last.guide) };
+  }
   function render() {
-    const s = store.get(), now = ctx.now();
+    // until the field notes are opened, the desk shows the game as it was before them (no spoilers behind the sheet)
+    const s = beforeNotes(store.get()), now = ctx.now(), notes = pendingNotes();
     if (!s.homeRegion) return;
     const jarOn = !s.trip && !(s.tripLog && s.tripLog.length) && E.tripOptions(s).some(o => !o.affordable) && !E.tripOptions(s).some(o => o.affordable);
     const kh = `${s.homeList.length}|${jarOn}|${jarOn ? Math.min(...E.tripOptions(s).map(o => o.cost)) : ''}`;
@@ -945,10 +965,10 @@ export function mount(el, ctx) {
       const nx = $('[data-next]'), nn = nextNoteMs(s, now);
       if (nx && nn != null) nx.textContent = shortTime(Math.max(60000, nn));
     }
-    const kx = keyXTrip(s, now);
+    const kx = keyXTrip(s, now, notes);
     if (kx !== keys.xtrip) {
       keys.xtrip = kx;
-      $('.tv-xtrip-wrap').innerHTML = expTripHTML(s, now, xCount < 0 ? Infinity : xCount);
+      $('.tv-xtrip-wrap').innerHTML = expTripHTML(s, now, xCount < 0 ? Infinity : xCount, notes);
       xCount = s.expedition ? s.expedition.sightings.length : 0;
     } else if (s.expedition) {
       const t = E.expeditionStatus(s, now);
@@ -1136,10 +1156,8 @@ export function mount(el, ctx) {
   function finishExp() {
     const st = store.get();
     const t = E.expeditionStatus(st, ctx.now());
-    if (!t) return;
+    if (!t) { if (st.expeditionNotes) openNotes(); return; }
     if (!t.ready) { ctx.toast('Not back yet. Almost!'); return; }
-    const before = E.expeditionOptions(st).find(o => o.expeditionId === t.expeditionId);
-    const prev = { clues: before ? before.clues : 0 };
     const res = store.dispatch('finishExpedition', {});
     if (!res.ok) {
       if (res.error === 'expedition_not_finished') ctx.toast('Not back yet. Almost!');
@@ -1147,20 +1165,48 @@ export function mount(el, ctx) {
     }
     xCount = -1;
     render();
-    const ex = EXPEDITION_BY_ID[res.expeditionId];
-    const focus = res.newFinds.includes(ex.legend) ? ex.legend : res.newFinds[0] || (res.clueGained ? ex.legend : null);
-    sheet = openSheet(expResultHTML(store.get(), res, prev), { center: true, modal: true, onClose: () => { sheet = null; } });
-    sheet.el.classList.add('tv-sheet', 'tv-reveal-sheet', 'tv-xreveal-sheet');
-    const s2 = sheet;
+    openNotes();
+  }
+
+  /**
+   * The field notes: built from state.expeditionNotes, which finishExpedition keeps in the save until they are opened,
+   * so an app kill with the notes up (or the legend still in the dark) brings them back on the next visit. They count
+   * as opened (seenExpeditionNotes) when the sheet is closed, or as the stamp lands after "Look closer"; until then the
+   * top bar, the badges and the rest of the game show the game as it was before them (see beforeNotes).
+   */
+  let notesSheet = null;
+  function openNotes() {
+    const real = store.get(), n = real.expeditionNotes;
+    if (!n || (notesSheet && notesSheet.el.isConnected)) return;
+    const ex = EXPEDITION_BY_ID[n.expeditionId];
+    if (!ex) { store.dispatch('seenExpeditionNotes', {}); return; }
+    const legendNew = n.newFinds.includes(ex.legend);
+    const focus = legendNew ? ex.legend : n.newFinds[0] || (n.clueGained ? ex.legend : null);
+    let revealed = !legendNew, seen = false, timer = 0;
+    const markSeen = () => {
+      clearTimeout(timer);
+      if (seen) return;
+      seen = true;
+      const cur = store.get().expeditionNotes;
+      if (cur && cur.finishedAt === n.finishedAt && cur.expeditionId === n.expeditionId) store.dispatch('seenExpeditionNotes', {});
+    };
+    if (sheet && sheet.el.isConnected) sheet.close();
+    // closed while the legend is still in the dark (the back button): nothing is spent, the notes wait for the next visit
+    const s2 = sheet = notesSheet = openSheet(expResultHTML(real, n, { clues: n.prevClues }), { center: true, modal: true,
+      onClose: () => { if (sheet === s2) sheet = null; if (notesSheet === s2) notesSheet = null; if (revealed) markSeen(); else clearTimeout(timer); } });
+    s2.el.classList.add('tv-sheet', 'tv-reveal-sheet', 'tv-xreveal-sheet');
     const veil = s2.el.querySelector('.tv-xreveal.veiled');
-    if (veil) s2.el.classList.add('veiled');
+    if (veil) s2.el.classList.add('veiled', 'tv-xlegend-sheet');
     const reveal = () => {
-      if (!veil || !veil.classList.contains('veiled')) return;
+      if (revealed || !veil) return;
+      revealed = true;
       veil.classList.remove('veiled'); veil.classList.add('unveiled');
       s2.el.classList.remove('veiled');
-      veil.querySelector('.tv-xstage')?.removeAttribute('role');
+      const stage = veil.querySelector('.tv-xstage');
+      if (stage) for (const a of ['role', 'tabindex', 'aria-label', 'data-act']) stage.removeAttribute(a);
       const sc = veil.querySelector('.tv-reveal-scroll'); if (sc) sc.scrollTop = 0;
       veil.querySelector('[data-act="xjournal"]')?.focus({ preventScroll: true });
+      timer = setTimeout(markSeen, 1400);   // the top bar and the badges catch up as the stamp lands
     };
     s2.el.addEventListener('keydown', e => { if ((e.key === 'Enter' || e.key === ' ') && e.target.closest('.tv-xreveal.veiled [data-act="xreveal"]')) { e.preventDefault(); reveal(); } });
     s2.el.addEventListener('click', e => {
@@ -1170,6 +1216,16 @@ export function mount(el, ctx) {
       else if (act === 'xjournal') { s2.close(); ctx.go('journal', { view: 'exp', expBird: focus || undefined }); }
     });
   }
+  /** Open the field notes once nothing else is on screen (the away recap first). */
+  let alive = true;
+  function openNotesWhenCalm(tries = 0) {
+    setTimeout(() => {
+      if (!alive || !store.get().expeditionNotes || (notesSheet && notesSheet.el.isConnected)) return;
+      const ov = document.getElementById('overlay');
+      if ((ov && ov.children.length) || store.get().away) { if (tries < 120) openNotesWhenCalm(tries + 1); return; }
+      openNotes();
+    }, tries ? 500 : 450);
+  }
 
   root.addEventListener('click', e => {
     const book = e.target.closest('[data-book]');
@@ -1178,6 +1234,7 @@ export function mount(el, ctx) {
     const xbook = e.target.closest('[data-xbook]');
     if (xbook) { openExpBooking(xbook.dataset.xbook); return; }
     if (e.target.closest('[data-act="xfinish"]')) { finishExp(); return; }
+    if (e.target.closest('[data-act="xnotes"]')) { openNotes(); return; }
     const xbird = e.target.closest('[data-xbird]');
     if (xbird) { ctx.go('journal', { view: 'exp', expBird: xbird.dataset.xbird }); return; }
     const go = e.target.closest('[data-go]');
@@ -1203,7 +1260,12 @@ export function mount(el, ctx) {
 
   render();
   const unsub = store.subscribe(render);
+  // field notes waiting (the app was closed with them up, or the legend still in the dark): they open again here. Asked
+  // for from a note or the away recap ("Open the field notes"), an expedition that is over opens its notes too.
+  if (store.get().expeditionNotes) openNotesWhenCalm();
+  else if (ctx.params && ctx.params.notes && store.get().expedition) setTimeout(() => { if (alive && E.expeditionStatus(store.get(), ctx.now())?.ready) finishExp(); }, 350);
   return () => {
+    alive = false;
     unsub();
     if (sheet && sheet.el.isConnected) sheet.close();
   };

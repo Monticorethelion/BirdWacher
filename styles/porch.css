@@ -500,3 +500,9 @@
 .nt-bird.nt-secret { background: #1d2a44; }
 .nt-secret .nt-q { display: grid; place-items: center; width: 44px; height: 44px; margin: 0 auto; border-radius: 50%; font: 700 1.7rem/1 var(--font-hand); color: #fff7dc; box-shadow: 0 0 0 2.5px var(--sun), 0 0 14px rgba(242,193,78,.85); text-shadow: 0 0 8px var(--sun); }
 .nt-secret .nt-name { color: #dfe5f4; font-style: italic; }
+/* a first find stays a silhouette with a hint until the field notes name it; a repeat says it was filmed again */
+.nt-sil { position: relative; display: block; line-height: 0; }
+.nt-sil svg { opacity: .3; }
+.nt-sil i { position: absolute; left: 50%; top: 50%; translate: -50% -50%; font: 700 1.4rem/1 var(--font-hand); font-style: normal; color: var(--berry); }
+.nt-hidden .nt-name { font-style: italic; color: var(--plum, var(--ink-soft)); }
+.nt-xbirds .nt-again { display: block; margin-top: 1px; font-size: .68rem; line-height: 1; color: var(--pencil); white-space: nowrap; }

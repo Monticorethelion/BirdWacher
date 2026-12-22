@@ -853,3 +853,75 @@ test('migrate: record times are never later than the save\'s clock; log sighting
   assert.deepEqual(m.expeditionLog[0].newFinds, ['ural_owl']);
   assert.deepEqual(E.migrate(JSON.parse(JSON.stringify(m))), JSON.parse(JSON.stringify(m)));
 });
+
+test('field notes: finishExpedition keeps them in the save until seenExpeditionNotes; they survive a reload unchanged', () => {
+  const s = ready(5);
+  assert.equal(s.expeditionNotes, null, 'a new game has no field notes waiting');
+  assert.equal(E.actions.seenExpeditionNotes(s, {}, s.lastTick).error, 'no_notes');
+  s.expeditions[X].clues = 2;
+  const f = runOne(s);
+  const n = s.expeditionNotes;
+  const fields = ['expeditionId', 'sightings', 'newFinds', 'repeats', 'footage', 'coins', 'keepsakes', 'clueGained', 'clueIndex', 'clueText', 'clues', 'souvenir', 'feathers', 'completed'];
+  for (const k of fields) assert.deepEqual(n[k], f[k], k);
+  assert.deepEqual([n.finishedAt, n.trips, n.prevClues], [s.lastTick, 1, 2]);
+  // an app kill while the notes are up: the reloaded save has them, exactly
+  const back = E.migrate(JSON.parse(JSON.stringify(s)));
+  assert.deepEqual(back.expeditionNotes, JSON.parse(JSON.stringify(n)));
+  assert.deepEqual(JSON.parse(JSON.stringify(E.migrate(JSON.parse(JSON.stringify(back))))), JSON.parse(JSON.stringify(back)), 'migrate is stable');
+  // opening them clears them and changes nothing else (everything was given on the way home)
+  const before = JSON.parse(JSON.stringify(s));
+  const r = E.actions.seenExpeditionNotes(s, {}, s.lastTick);
+  assert.deepEqual([r.ok, r.expeditionId], [true, X]);
+  assert.equal(s.expeditionNotes, null);
+  before.expeditionNotes = null;
+  assert.deepEqual(JSON.parse(JSON.stringify(s)), before);
+  assert.equal(E.actions.seenExpeditionNotes(s, {}, s.lastTick).error, 'no_notes');
+  // the next expedition home replaces notes nobody opened
+  runOne(s); const first = s.expeditionNotes.finishedAt;
+  runOne(s);
+  assert.ok(s.expeditionNotes.finishedAt > first);
+  assert.equal(s.expeditionNotes.trips, 3);
+});
+
+test('field notes: the legend\'s first find, its souvenir and completion all come back after a reload', () => {
+  const s = ready(6);
+  s.owned.trail_cam = 1;
+  const rec = s.expeditions[X];
+  for (const id of EX.birds) if (id !== EX.legend) { rec.found[id] = T0; rec.keepsakes[EXPEDITION_BIRD_BY_ID[id].keepsake.id] = T0; }
+  rec.clues = 6; rec.trips = 7;
+  const f = runOne(s);
+  assert.ok(f.newFinds.includes(EX.legend) && f.completed && f.souvenir);
+  const back = E.migrate(JSON.parse(JSON.stringify(s)));
+  assert.deepEqual(back.expeditionNotes, JSON.parse(JSON.stringify(s.expeditionNotes)));
+  assert.equal(back.expeditionNotes.prevClues, 6);
+  assert.equal(back.expeditionNotes.feathers, f.feathers);
+});
+
+test('field notes: a save\'s notes are repaired from the record and the rules; garbage never throws', () => {
+  const s = ready(7);
+  s.expeditions[X].found.red_crowned_crane = T0; s.expeditions[X].keepsakes[EXPEDITION_BIRD_BY_ID.red_crowned_crane.keepsake.id] = T0;
+  runOne(s);
+  const good = JSON.parse(JSON.stringify(s.expeditionNotes));
+  const migrateWith = notes => { const o = JSON.parse(JSON.stringify(s)); o.expeditionNotes = notes; return E.migrate(o); };
+  // forged rewards are worked out again (the notes only tell; nothing is given when they are opened)
+  const forged = migrateWith({ ...good, coins: 99999, feathers: 500, footage: [{ speciesId: 'red_crowned_crane', coins: 9999, feathers: 9 }], souvenir: { id: 'x' }, completed: true, clueText: '<b>hi</b>', trips: 900 });
+  assert.deepEqual(forged.expeditionNotes, good);
+  // a first find the record does not hold is dropped; one not seen at all is not invented
+  const lost = migrateWith({ ...good, newFinds: [...good.newFinds, EX.legend], sightings: [...good.sightings, EX.legend, 'ghost'] });
+  assert.ok(!lost.expeditionNotes.newFinds.includes(EX.legend) && !lost.expeditionNotes.sightings.includes(EX.legend));
+  assert.equal(lost.expeditionNotes.souvenir, null);
+  // unusable notes are dropped
+  for (const junk of [7, 'x', [], [good], { expeditionId: 'moon' }, { expeditionId: X }, { expeditionId: X, sightings: 'a', newFinds: null }, { ...good, sightings: [], newFinds: [] }])
+    assert.equal(migrateWith(junk).expeditionNotes, null, JSON.stringify(junk).slice(0, 60));
+  for (const junk of [undefined, null, NaN, { expeditionId: X, sightings: [EX.birds[1]], prevClues: 'lots', finishedAt: 'soon', clueGained: 'yes' }, { __proto__: null, expeditionId: X }]) {
+    const m = migrateWith(junk);
+    const n = m.expeditionNotes;
+    if (n) {
+      assert.ok(Number.isFinite(n.prevClues) && n.prevClues >= 0 && Number.isFinite(n.finishedAt) && n.finishedAt <= m.lastTick);
+      assert.equal(typeof n.clueGained, 'boolean');
+    }
+  }
+  // a v10 save has none
+  const old = JSON.parse(JSON.stringify(s)); old.version = 10; delete old.expeditionNotes;
+  assert.equal(E.migrate(old).expeditionNotes, null);
+});

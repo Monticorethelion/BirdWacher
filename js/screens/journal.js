@@ -10,7 +10,7 @@ import { itemSVG } from '../art/items.js';
 import { ICONS } from '../art/icons.js';
 import { h, esc, openSheet, closeSheet, hash01 } from '../ui.js';
 import { store as STORE } from '../store.js';
-import { chanceWord, hintLine } from './xwords.js';
+import { chanceWord, hintLine, beforeNotes } from './xwords.js';
 
 // ---------------------------------------------------------------------------
 // "Seen in journal" bookkeeping (per viewer, so localStorage is fine).
@@ -61,7 +61,7 @@ function porchNewCount(state) { let n = 0; for (const b of BIRDS) if (newBits(st
 let journalOpen = false;
 export function badge(state) {
   if (!state || !state.journal || journalOpen) return '';
-  return (porchNewCount(state) + xNewCount(state)) || '';
+  return (porchNewCount(state) + xNewCount(beforeNotes(state))) || '';
 }
 
 // ---------------------------------------------------------------------------
@@ -512,7 +512,9 @@ const expanded = new Set(); // folded region pages the player opened
 const scrollMemo = {};
 
 export function mount(el, ctx) {
-  const { store } = ctx;
+  const { store: real } = ctx;
+  // until the expedition's field notes are opened, the journal shows the game as it was before them (no spoilers)
+  const store = { get: () => beforeNotes(real.get()), dispatch: (...a) => real.dispatch(...a), subscribe: f => real.subscribe(f) };
   const params = ctx.params || {};
   if (params.view && ['birds', 'list', 'shelf', 'exp'].includes(params.view)) view = params.view;
   const openFor = params.speciesId || params.species || null;
@@ -1048,7 +1050,7 @@ export function mount(el, ctx) {
       : `<span class="jr-xart sil big">${expeditionBirdSVG(id, { size: 150, found: false })}<b>?</b></span>`;
     const tags = `<div class="jr-tags">
       <span class="jr-chip" style="--c:${ex.palette.accent}">${esc(ex.name)}</span>
-      ${b.legend ? '<span class="jr-chip jr-xlegend">the legend</span>' : ''}
+      ${b.legend && at ? '<span class="jr-chip jr-xlegend">the legend</span>' : ''}
       <span class="jr-chip">never visits the porch</span>
     </div>`;
     let story;
