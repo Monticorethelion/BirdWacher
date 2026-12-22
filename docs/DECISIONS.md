@@ -5,6 +5,11 @@ clearly asked for or approved are here; ideas and open questions live in [BACKLO
 
 ## 2026-12-22
 
+- **Art direction for birds:** "The goal for me is to keep things slightly stylized but a real bird person should be
+  able to recognize them, or be close, by sight." and "Let's get the visuals looking pristine!" Asked after spotting
+  that the nuthatches' head-down journal pose looked broken; Monti wanted it redrawn (kept head-down, as nuthatches
+  really do) and every other bird checked for the same kind of problem. Critics for bird art judge by this standard.
+
 - **Female varieties and new birds:** Monti asked for research on "female varieties for the current birds" and up to 10
   new species per region, judged by Claude and three outside agents. All four said yes to females and "in waves" to
   new species ([research doc](https://claude.ai/artifact/QhU59okv1FS6Dnic7J1yVy)). Monti approved: "Start steps one
