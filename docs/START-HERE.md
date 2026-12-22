@@ -2,10 +2,16 @@
 
 **What it is:** a cozy idle birdwatching game for Android phones, in a scrapbook style. Put out a feeder on your
 porch, wait for birds, photograph them, run a bird-feeder livestream, and travel to bring new birds home.
-73 real species across 6 regions. Plain web code (no build step) wrapped as a signed Android app.
+73 real species across 6 regions, plus 6 rare birds on expeditions. Plain web code (no build step) wrapped as a signed Android app.
 
-## Status (2026-12-19)
+## Status (2026-12-22)
 
+- **Version 1.7.0** (2026-12-22): **expeditions**, Monti's idea of travel-only places where you try to find extremely
+  rare birds. The first one is the Hokkaido Winter Marsh (six birds; the legend is Blakiston's Fish Owl, found after
+  about 6 to 8 expeditions, with a clue on every miss and a sure find at 7 clues). It unlocks after 5 trips; its birds
+  live in a new Expeditions tab in the journal, and the fish owl leaves a carved Ainu-style owl on the porch rail.
+  Save version 11. See [DESIGN.md](DESIGN.md), "Expeditions". Andean Antpitta Farm and New Zealand Sanctuary Island
+  come next, then the 36 backlog birds.
 - **Version 1.6.3** (2026-12-22): the last two art flaws from the 1.6.1 review. White-necked Jacobin gets a fanned tail and a white collar on the back of the neck, and its female a scaly throat. The male Splendid Fairywren gets a clear black breast band and nape band.
 - **Version 1.6.2** (2026-12-22): security pass. The APK now asks the phone for no permissions at all (internet removed, the game never used it), and the build checks that. See [ANDROID.md](ANDROID.md), "What the app can touch".
 - **Version 1.6.1** (PR 4, 2026-12-22): bird art polish to Monti's "a birder should recognise them" standard (every bird and pose checked; birder critic 7 to 8.5/10), plus a diary note on every look-alike bird's journal page saying how he and she differ.
