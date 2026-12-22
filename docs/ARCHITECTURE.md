@@ -127,7 +127,12 @@ parametric songbird rig: an owl the size of a fire hydrant, a crane, a swan and 
 `bird.js` is untouched. Each bird has one signature pose on its own little prop, chosen to show its field marks (the
 fish owl face-on on a stream rock, the crane standing and calling, the whooper swan swimming, the sea eagle hunched on
 drift ice, the kingfisher and the Ural owl on snowy branches). The paper wobble is seeded by the id, so a picture is the
-same on every call; ids inside an SVG are unique per call.
+same on every call; ids inside an SVG are unique per call. Two drawing rules: a head is never a separately outlined
+ball on a neck (the crane's and swan's neck and head are one piece; the kingfisher's crest and head are one piece and
+its white throat runs on into the collar with no cut edge), and props never end in square cuts (water is a torn-paper
+pool with soft ends inside x ~4-96, see `pool()`). The scene's far figures (`farCrane`, `farSwan`) are drawn in a local
+box scaled per figure. The carved owl souvenir is Ainu work: unpainted wood, knife-cut light and dark planes, incised
+aiushi (thorn) and moreu (spiral) patterns, an inaw (shaved willow wand) beside it.
 
 - `expeditionBirdSVG(speciesId, { size = 96, found = true, flip = false })`: the bird in a 100x100 box facing right,
   transparent background, feet (or the swan's waterline) near the bottom at y ~88-94 (like `birdSVG`'s perch).

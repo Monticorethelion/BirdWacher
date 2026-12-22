@@ -78,7 +78,7 @@ export const EXPEDITION_BIRDS = [
     call: 'kerr-OOO! kerr-OOO!',
     keepsake: {
       id: 'crane_plume',
-      name: "Crane's white feather",
+      name: "Crane's black-tipped feather",
       note: 'Drifted across the snow in the middle of the dance and landed on my boot. I am choosing to believe it was on purpose.',
     },
   },
