@@ -5,6 +5,14 @@ clearly asked for or approved are here; ideas and open questions live in [BACKLO
 
 ## 2026-12-22
 
+- **Expeditions for extremely rare birds:** "Maybe destinations that aren't tied to regional start locations but you
+  can try to find extremely rare birds." On Claude's [plan](https://claude.ai/artifact/7HdyXxB7UnY4AWNzEyRqfo) Monti
+  chose "Three expeditions, then 36 birds": build Hokkaido Winter Marsh, Andean Antpitta Farm and New Zealand
+  Sanctuary Island first (travel-only, never a home choice), then the 36 backlog birds for the current six regions
+  (see [BACKLOG.md](BACKLOG.md)). The plan's details (clues on a miss, a guaranteed find, birds kept in their own
+  journal section with a porch souvenir instead of visiting the porch) are Claude's proposal, shown on the card;
+  Monti did not object.
+
 - **Art direction for birds:** "The goal for me is to keep things slightly stylized but a real bird person should be
   able to recognize them, or be close, by sight." and "Let's get the visuals looking pristine!" Asked after spotting
   that the nuthatches' head-down journal pose looked broken; Monti wanted it redrawn (kept head-down, as nuthatches

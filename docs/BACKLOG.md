@@ -18,7 +18,7 @@ Ideas, open questions and unbuilt plans. Nothing here is decided. When Monti app
   saw and add it to your home list." The game uses a player pick instead (decided 2026-12-19). The engine still
   supports a random pick, so this could come back as an option.
 - **Expeditions** (Monti's idea, 2026-12-22: "Maybe destinations that aren't tied to regional start locations but you
-  can try to find extremely rare birds"). Claude's plan, not approved yet:
+  can try to find extremely rare birds"). **Approved 2026-12-22, being built** (see [DECISIONS.md](DECISIONS.md)):
   [new travel and more birds](https://claude.ai/artifact/7HdyXxB7UnY4AWNzEyRqfo). Travel-only places, never a home
   choice, each with 5 or 6 birds and one hard-to-find legend bird. A miss brings back a clue that raises the odds;
   enough clues guarantee the find. Birds stay in an Expeditions journal section (photo, keepsake, a decorative porch
