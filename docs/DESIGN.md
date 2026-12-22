@@ -124,24 +124,36 @@ Five tabs, plus onboarding and a Settings sheet behind the gear.
   Kotan kor kamuy, the god who protects the village) and 3 golden feathers; finding all six birds gives 5 more.
 - **On screen.** The travel desk has an Expeditions section after the regions. Before the 5th trip it is one sealed,
   frosted postcard that says how many trips are left and teases the place without naming its birds. After that, each
-  expedition is a card: its name, tagline and travel note, its six birds (found ones in colour; the rest as silhouettes
-  with only a hint, the first bit of their call, and "legend" for the legend), the legend's clue meter (clues held out of
-  the number that makes it sure, the sure pip marked, and a line on what the trail cam does), the latest diary scrap,
-  which camera gear helps which bird (birds not found yet stay unnamed), the guide, the fare and the time, and a Plan
-  button (or why not: a trip is out, an expedition is out, not enough saved). Planning opens an expedition permit with
-  the odds of finding each bird, with or without the guide. While out, the expedition is a postcard like a trip's,
-  with the finds revealed so far ("new!" or "filmed again"). Coming home opens the field notes: the first find big, with
-  its keepsake, then the other finds, the clue and its diary scrap, the footage fees, the completion bonus and what it
-  all came to. The fish owl gets its own night-time moment with gold rays, a "The legend!" stamp and the carved owl.
-  The travel tab shows "!" when an expedition is back, notes say so on any screen, and the away recap lists expedition
-  finds and the expedition ending (a recap with only expedition news is never an empty card).
+  expedition is a card: its name and tagline, its six birds (found ones in colour; the rest as silhouettes with a
+  one-word hint that tells them apart without naming them: tall, heavy, fierce, quick, pale, and "legend"; never their
+  call), the legend's clue meter (pips only, the sure pip marked, with "sure at 6 clues (trail cam)" in words, so it
+  never reads like the "2/6 found" count), the chance next time in words, a "Field kit and notes" fold with the latest
+  diary scrap and which camera gear helps which bird (birds not found yet stay unnamed), the guide, the fare and the
+  time, and a Plan button (or why not: a trip is out, an expedition is out, not enough saved). Planning opens an
+  expedition permit (expedition no., time, fare, what is promised, and the legend's chance in words, with or without
+  the guide). Chances are always words, never numbers: "a very long shot", "a long shot", "maybe", "likely", "sure this
+  time". While out, the expedition is a postcard like a trip's, with the finds revealed so far ("new!" or "filmed
+  again" under the name, up to six on a row).
+- **The legend stays a secret until the field notes.** While an expedition is out (and until the field notes are
+  opened) a fish owl found for the first time is never named or drawn: the postcard shows a glowing "?" ("something at
+  the stream"), the note says "something huge came down to the stream last night...", and the away recap says
+  "Something happened at the stream". Coming home opens the field notes: the first find big, with its keepsake, then
+  the other finds, the clue and its diary scrap, the footage fees, the completion bonus and what it all came to. The
+  fish owl gets a two-step moment: the lights go down on the night scene and a dark shape wades into the stream (its
+  call in a bubble); a tap ("Look closer") turns the lights on, the owl gets its colour, gold rays burst and one stamp
+  lands ("The legend!"), then its keepsake and the carved owl. The travel tab shows "!" when an expedition is back, a
+  note says so on any screen but the travel desk (the postcard says it there), and the away recap lists expedition
+  finds and the expedition ending, with "See what I found" (a recap with only expedition news is never an empty card;
+  its buttons stay in view however long it is).
 - **In the journal:** an Expeditions tab with one page per expedition (its birds, keepsakes and diary scraps). A
   found bird's page has its picture, blurb, call, fun fact, first-found date, how many expeditions it was seen on, what
-  its footage pays, and its keepsake. Birds not found yet are silhouettes with their call. The legend's page lists the
-  diary scraps found so far (empty slots for the rest) and its souvenir. Expedition birds stay out of the porch
+  its footage pays, and its keepsake. Birds not found yet are silhouettes with a hint ("tall, out on the snowfield")
+  and their chance next time in words; their call is kept for when they are found. The legend's page lists the diary
+  scraps found so far (empty slots for the rest) and its souvenir. Expedition birds stay out of the porch
   catalog, its counts, the visiting list and the keepsake shelf.
-- **On the porch:** once found, the carved fish owl stands at the far left of the railing (tap it for a line about it).
-  Railing birds keep clear of it.
+- **On the porch:** once found, the carved fish owl stands at the far left of the railing, clear of the corner post
+  (tap it for a line about it). The first time the porch shows it, it glows and hops and a note says where it came
+  from. Railing birds keep clear of it.
 - The expedition birds, keepsakes, scenes and the carved owl are placeholder drawings until the art step
   (`js/art/expedition.js`).
 - A finished expedition can be **revisited** for half the coins and no feather: no new birds, but footage fees, the

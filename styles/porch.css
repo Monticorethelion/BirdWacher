@@ -377,6 +377,11 @@
 .nt-lines li { font-family: var(--font-hand); font-size: 1.2rem; line-height: 1.15; padding-left: 16px; position: relative; margin-bottom: 3px; }
 .nt-lines li::before { content: ''; position: absolute; left: 2px; top: .5em; width: 7px; height: 7px; border-radius: 50%; border: 1.5px solid var(--pencil); }
 .nt-btns { display: flex; gap: 10px; justify-content: flex-end; margin-top: 12px; flex-wrap: wrap; }
+/* the recap scrolls inside; its buttons stay in view however much there is to tell */
+.sheet.nt-recap-sheet { display: flex; flex-direction: column; overflow: hidden; }
+.nt-recap { display: flex; flex-direction: column; flex: 1 1 auto; min-height: 0; }
+.nt-recap-scroll { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; margin: 0 -6px; padding: 0 6px 4px; }
+.nt-recap .nt-btns { flex: none; padding-top: 10px; margin-top: 6px; border-top: 1px dashed rgba(59,47,42,.18); }
 
 @media (max-height: 700px) {
   /* short phones: a slim title strip above the scene (nothing is pasted over the porch), slim panel */
@@ -477,8 +482,21 @@
 .pb-souvenir::after { content: ''; position: absolute; inset: -10px -8px -4px; }
 .pb-souvenir svg { width: 100%; height: 100%; display: block; }
 .pb-souvenir.hop { animation: pb-hop .42s cubic-bezier(.3,1.6,.5,1); }
+.pb-souvenir.welcome { animation: pb-hop .5s .2s cubic-bezier(.3,1.6,.5,1), pb-souv-glow 3.2s ease-out; }
+@keyframes pb-souv-glow {
+  0% { filter: drop-shadow(0 1.5px 1px rgba(59,47,42,.4)); }
+  20%, 60% { filter: drop-shadow(0 0 6px #ffd98a) drop-shadow(0 0 14px rgba(242,193,78,.9)); }
+  100% { filter: drop-shadow(0 1.5px 1px rgba(59,47,42,.4)); }
+}
 
 /* away recap: expedition finds (their birds never visit the porch) */
 .nt-xfinds { margin-top: 8px; }
 .nt-xfinds > .note { font-size: 1.05rem; }
 .nt-xfinds .nt-bird { background: color-mix(in srgb, #dce6ef 55%, var(--cream)); }
+.nt-xbirds { grid-template-columns: repeat(auto-fill, minmax(62px, 1fr)); gap: 8px 4px; }
+.nt-xbirds .nt-bird svg { width: 44px; height: 44px; }
+.nt-xbirds .nt-bird .nt-name { font-size: .78rem; overflow-wrap: normal; hyphens: none; }
+.nt-xbirds .nt-bird .stamp { font-size: .72rem; top: -7px; right: -4px; }
+.nt-bird.nt-secret { background: #1d2a44; }
+.nt-secret .nt-q { display: grid; place-items: center; width: 44px; height: 44px; margin: 0 auto; border-radius: 50%; font: 700 1.7rem/1 var(--font-hand); color: #fff7dc; box-shadow: 0 0 0 2.5px var(--sun), 0 0 14px rgba(242,193,78,.85); text-shadow: 0 0 8px var(--sun); }
+.nt-secret .nt-name { color: #dfe5f4; font-style: italic; }

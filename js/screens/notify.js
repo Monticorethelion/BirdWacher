@@ -125,7 +125,7 @@ function calm() {
 function pump() {
   clearTimeout(pumpTimer); pumpTimer = null;
   const t = performance.now();
-  for (let i = queue.length - 1; i >= 0; i--) if (t - queue[i].at > (queue[i].prio >= 3 ? STALE_MS * 3 : STALE_MS)) queue.splice(i, 1);
+  for (let i = queue.length - 1; i >= 0; i--) if (t - queue[i].at > (queue[i].prio >= 3 ? STALE_MS * 3 : STALE_MS) || (queue[i].notOn && queue[i].notOn === currentScreen())) queue.splice(i, 1);
   if (!queue.length) return;
   const wait = showingUntil + GAP_MS - t;
   if (wait > 0) { pumpTimer = setTimeout(pump, wait + 20); return; }
@@ -135,11 +135,11 @@ function pump() {
   if (queue.length) pumpTimer = setTimeout(pump, SHOW_MS + GAP_MS + 20);
 }
 /** Queue a note about something that happened (engine events). De-duplicated, never more than 3 waiting. */
-function say(text, { key = text, prio = 1, cooldown = 20000 } = {}) {
+function say(text, { key = text, prio = 1, cooldown = 20000, notOn = null } = {}) {
   const t = performance.now();
   if (lastByKey.has(key) && t - lastByKey.get(key) < cooldown) return;
   lastByKey.set(key, t);
-  queue.push({ text, prio, at: t });
+  queue.push({ text, prio, at: t, notOn });
   queue.sort((a, b) => b.prio - a.prio || a.at - b.at);
   while (queue.length > 3) queue.pop();
   pump();
@@ -278,12 +278,13 @@ export function install(ctx) {
     const xNew = xNewFinds(store.get(), xIds);
     const xLegend = xNew.find(id => EXPEDITION_BIRD_BY_ID[id].legend);
     const xWhere = expeditionName((store.get().expedition || {}).expeditionId || (xIds[0] && EXPEDITION_BIRD_BY_ID[xIds[0]].expedition));
-    if (xLegend) lines.push(`<b>On the expedition: ${esc(xBirdName(xLegend))}!</b> The legend came down to the stream.`);
+    // a legend found for the first time is the field notes' secret: no name, no picture, just "something happened"
+    if (xLegend) lines.push(`<b>Something happened at the stream.</b> Open the field notes.`);
     const xRest = xNew.filter(id => id !== xLegend);
     if (xRest.length) lines.push(`On the expedition: found the ${listNames(xRest.map(xBirdName))} for the first time.`);
     const xOld = xIds.filter(id => !xNew.includes(id));
     if (xOld.length) lines.push(`Filmed again on the expedition: ${listNames(xOld.map(xBirdName))}.`);
-    if (recap.expeditionReady) lines.push(`Your expedition to the ${esc(xWhere)} is over. Come home and open the field notes.`);
+    if (recap.expeditionReady) lines.push(`Your expedition to the ${esc(xWhere)} is over. ${xLegend ? 'The field notes are waiting.' : 'Open the field notes to see what I found.'}`);
     if (recap.milestones && recap.milestones.length) lines.push(`The channel passed ${listNames(recap.milestones.map(fmtNum))} fans!`);
     else if (recap.subscribersGained >= 1) lines.push(`${fmtNum(recap.subscribersGained)} new fan${recap.subscribersGained >= 2 ? 's' : ''} on the feeder channel.`);
     if (recap.streams && recap.streams.length) {
@@ -297,17 +298,21 @@ export function install(ctx) {
     const gifts = (store.get().gifts || []).length;
     const html = `<div class="nt-recap">
         <i class="tape"></i>
+        <div class="nt-recap-scroll">
         <h2>While you were away</h2>
         <div class="note nt-when">${span} on the porch · ${recap.visitCount || 0} visit${recap.visitCount === 1 ? '' : 's'}${recap.streamGuests ? ` · ${fmtNum(recap.streamGuests)} on the stream` : ''}${xIds.length ? ` · ${xIds.length} on the expedition` : ''}</div>
         ${birds ? `<div class="nt-birds">${birds}</div>` : xIds.length ? '' : `<p class="note">${lines.length ? 'Nobody came by the porch.' : 'Nobody came by. It was a quiet one.'}</p>`}
-        ${xIds.length ? `<div class="nt-xfinds"><div class="note">${birds ? 'and far away, on the expedition' : 'Far away, on the expedition'}</div><div class="nt-birds">${xIds.map(id => `<div class="nt-bird ${xNew.includes(id) ? 'is-new' : ''}">${xNew.includes(id) ? '<span class="stamp">new</span>' : ''}${expeditionBirdSVG(id, { size: 60 })}<span class="nt-name">${esc(xBirdName(id))}</span></div>`).join('')}</div></div>` : ''}
+        ${xIds.length ? `<div class="nt-xfinds"><div class="note">${birds ? 'and far away, on the expedition' : 'Far away, on the expedition'}</div><div class="nt-birds nt-xbirds">${xIds.map(id => id === xLegend
+          ? '<div class="nt-bird nt-secret"><span class="nt-q">?</span><span class="nt-name">something at the stream</span></div>'
+          : `<div class="nt-bird ${xNew.includes(id) ? 'is-new' : ''}">${xNew.includes(id) ? '<span class="stamp">new</span>' : ''}${expeditionBirdSVG(id, { size: 60 })}<span class="nt-name">${esc(xBirdName(id))}</span></div>`).join('')}</div></div>` : ''}
         ${loot.length || gifts ? `<div class="nt-gifts paper kraft tilt-r"><div class="note">left on the porch for you${gifts ? ` · ${gifts} gift${gifts === 1 ? '' : 's'}` : ''}</div>
           <div class="nt-loot">${loot.join('')}</div>
           ${gifts ? `<button class="btn sun nt-gather" data-act="gather">${ICONS.coin}<span>Gather ${gifts === 1 ? 'it' : 'them all'}</span></button>` : ''}</div>` : ''}
         ${lines.length ? `<ul class="nt-lines">${lines.map(l => `<li>${l}</li>`).join('')}</ul>` : ''}
+        </div>
         <div class="nt-btns">
           ${recap.tripReady && currentScreen() !== 'travel' ? '<button class="btn secondary" data-go="travel">See the trip</button>' : ''}
-          ${recap.expeditionReady && !recap.tripReady && currentScreen() !== 'travel' ? '<button class="btn secondary" data-go="travel">Come home</button>' : ''}
+          ${recap.expeditionReady && !recap.tripReady && currentScreen() !== 'travel' ? '<button class="btn secondary" data-go="travel">See what I found</button>' : ''}
           ${currentScreen() !== 'porch' ? '<button class="btn secondary" data-go="porch">To the porch</button>' : ''}
           <button class="btn ${gifts ? 'secondary' : 'sun'}" data-act="ok">${currentScreen() === 'porch' && visits.length ? 'Go and see' : 'Lovely'}</button>
         </div></div>`;
@@ -379,11 +384,11 @@ export function install(ctx) {
       case 'seedEmpty': if (scr !== 'porch') say('The feeder on the porch has run empty.', { key: 'empty', prio: 2, cooldown: 600000 }); break;   // the porch shows it on the feeder
       case 'tripReady': say(`Your trip to ${regionName(ev.regionId)} is over. Who is coming home?`, { key: 'trip', prio: 3, cooldown: 60000 }); break;
       case 'tripSighting': if (ev.isNew && scr !== 'travel') say(`Trip note: spotted ${aBird(ev.speciesId)}!`, { key: 'sight:' + ev.speciesId, prio: 1 }); break;
-      case 'expeditionReady': say(`Your expedition to the ${expeditionName(ev.expeditionId)} is over. Come home and open the field notes!`, { key: 'xready', prio: 3, cooldown: 60000 }); break;
+      case 'expeditionReady': if (scr !== 'travel') say(`Your expedition to the ${expeditionName(ev.expeditionId)} is over. Open the field notes!`, { key: 'xready', prio: 3, cooldown: 60000, notOn: 'travel' }); break;   // the travel desk shows it on the postcard
       case 'expeditionSighting': {
         const b = EXPEDITION_BIRD_BY_ID[ev.speciesId];
         if (!b || !ev.isNew) break;   // a bird filmed again is told on the way home
-        if (b.legend) say(`Expedition note: ${b.name}! The legend came down to the stream!`, { key: 'xsight:' + ev.speciesId, prio: 3 });
+        if (b.legend) say('Expedition note: something huge came down to the stream last night...', { key: 'xsight:' + ev.speciesId, prio: 3 });   // the field notes tell the rest
         else if (scr !== 'travel') say(`Expedition note: found the ${b.name}!`, { key: 'xsight:' + ev.speciesId, prio: 2 });
         break;
       }

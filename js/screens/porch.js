@@ -200,7 +200,8 @@ function floorShifts(s) {
 
 // ───────────────────────── the screen ─────────────────────────
 // Expedition souvenirs (v11): purely decorative porch keepsakes, one per legend found (js/data/expeditions.js).
-const SOUV_X = 32 / 390, SOUV_W = 0.085;   // on the railing at the far left, clear of the back-row seats and the feeder (fractions of the design box)
+const SOUV_X = 40 / 390, SOUV_W = 0.13;   // on the railing at the far left, clear of the corner post, the back-row seats and the feeder (fractions of the design box)
+const SOUV_SEEN_KEY = 'pb-souvenirs-seen';   // souvenirs already welcomed with a glow and a note
 function porchSouvenirs(s) {
   return EXPEDITIONS.filter(ex => s.expeditions && s.expeditions[ex.id] && s.expeditions[ex.id].souvenir)
     .map(ex => ({ expedition: ex, souvenir: EXPEDITION_BIRD_BY_ID[ex.legend] && EXPEDITION_BIRD_BY_ID[ex.legend].souvenir }))
@@ -612,6 +613,26 @@ export function mount(el, ctx) {
     const flip = x > 0.5 ? hash01(speciesId + 'f') < 0.75 : hash01(speciesId + 'f') < 0.25;
     const an = birdAnchor(speciesId, { flip });
     return { left: x - an.x * bw, top: RAIL + 0.004 - an.y * bh, w: bw, h: bh, flip };
+  }
+  /** The first time the porch shows a new souvenir: it glows, hops, and a note says where it came from. Waits for the
+   *  away recap (or any sheet) to close first, so the moment isn't lost behind it. */
+  function welcomeSouvenir() {
+    let seen = [];
+    try { seen = JSON.parse(localStorage.getItem(SOUV_SEEN_KEY) || '[]'); } catch {}
+    const x = porchSouvenirs(st()).find(v => !seen.includes(v.souvenir.id));
+    if (!x) return;
+    let tries = 0;
+    const go = () => {
+      if (!mounted) return;
+      const ov = document.getElementById('overlay');
+      if (ov && ov.children.length && tries++ < 400) { setTimeout(go, 600); return; }
+      const sv = root.querySelector(`.pb-souvenir[data-souvenir="${x.souvenir.id}"]`);
+      if (!sv) return;
+      try { localStorage.setItem(SOUV_SEEN_KEY, JSON.stringify([...seen, x.souvenir.id])); } catch {}
+      sv.classList.remove('welcome'); void sv.offsetWidth; sv.classList.add('welcome');
+      note(`The ${x.souvenir.name.toLowerCase()} from the ${x.expedition.name} has found its place on the porch rail.`);
+    };
+    setTimeout(go, 900);
   }
   /** Can a railing bird stand at x? Not behind a hanging swing, a tall piece, a porch bird or the post. */
   function railFree(x, ignore) {
@@ -1421,6 +1442,7 @@ export function mount(el, ctx) {
   }
 
   renderPorch(true);
+  welcomeSouvenir();
   syncBirds(st(), now(), false);
   syncYard(st(), now());
   syncGifts(st(), false);
