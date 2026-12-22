@@ -11,7 +11,7 @@
 // Bird: { id, name, sci, expedition, size ('s'|'m'|'l'|'xl'), legend, find (base chance to be found on one
 //         expedition), gear (camera item id whose ownership raises the chance, or null), blurb, funFact (true),
 //         call, keepsake {id, name, note} (given on the first find), souvenir {id, name, note} (legend only:
-//         a purely decorative porch keepsake) }
+//         a purely decorative porch keepsake), clues [text] (legend only: diary notes, one per clue in order) }
 
 const HOUR = 60 * 60 * 1000;
 
@@ -40,7 +40,7 @@ export const EXPEDITION_BIRDS = [
     legend: true,
     find: 0.06,
     gear: 'trail_cam',
-    blurb: 'Night three in the hide beside the stream, tea long gone cold. Then something as big as a fire hydrant, with ear tufts, dropped onto the bank, stared at me with yellow eyes, and waded in for its supper like it owned the river. It does.',
+    blurb: 'Late at night in the hide beside the stream, tea long gone cold. Then something as big as a fire hydrant, with ear tufts, dropped onto the bank, stared at me with yellow eyes, and waded in for its supper like it owned the river. It does.',
     funFact: 'A pair sings a duet: the male hoots twice and the female answers once, so close together that it can sound like a single owl.',
     call: 'boo-boo... boo',
     keepsake: {
@@ -48,6 +48,13 @@ export const EXPEDITION_BIRDS = [
       name: 'Fish owl down',
       note: 'A soft brown tuft caught on a snowy branch above the stream. I wrapped it in my scarf for the whole trip home.',
     },
+    // clue notes, one per clue in order (the nth clue gets clues[n - 1]); at least TUNING.expedition.pityClues of them
+    clues: [
+      'Fish scales on the snowy bank, glinting in the torchlight. Something ate well here last night.',
+      'Huge prints at the stream edge, four toes splayed in the snow. I put my glove beside one for scale and laughed out loud.',
+      'The recorder caught a deep double hoot at 2 a.m., then a single answer. Two of them. Close.',
+      'A pellet under the big elm, longer than my finger and full of tiny fish bones. The guesthouse owner just nodded.',
+    ],
     souvenir: {
       id: 'carved_fish_owl',
       name: 'Carved fish owl',
@@ -61,7 +68,7 @@ export const EXPEDITION_BIRDS = [
     expedition: 'hokkaido_marsh',
     size: 'xl',
     legend: false,
-    find: 0.75,
+    find: 0.9,
     gear: null,
     blurb: 'Two of them bowed, leapt and flung snow at each other while a whole row of photographers forgot to breathe. Then they went back to eating corn as if nothing had happened. I clapped. One of them looked at me.',
     funFact: 'The red cap on its head is bare skin, not feathers.',
@@ -79,7 +86,7 @@ export const EXPEDITION_BIRDS = [
     expedition: 'hokkaido_marsh',
     size: 'xl',
     legend: false,
-    find: 0.7,
+    find: 0.8,
     gear: null,
     blurb: 'A whole flotilla of them dozing on the one stretch of lake that steams instead of freezing. Every so often one wakes up, says something loud and brassy, and they all have to discuss it.',
     funFact: 'Its bugling call is helped by a windpipe that loops inside its breastbone before it reaches the lungs.',
@@ -99,7 +106,7 @@ export const EXPEDITION_BIRDS = [
     legend: false,
     find: 0.45,
     gear: 'zoom_lens',
-    blurb: 'Out on the drift ice before dawn, an eagle with a bright orange beak the size of a banana sat on a floe and glared at the sunrise. It did not care about me in the slightest. I have never felt so small or so happy.',
+    blurb: 'Out on the drift ice before dawn, an eagle with a huge yellow-orange beak sat on a floe and glared at the sunrise. It did not care about me in the slightest. I have never felt so small or so happy.',
     funFact: 'It breeds in the Russian Far East, and many spend the winter on the drift ice off the Shiretoko Peninsula in Hokkaido.',
     call: 'kyow-kyow-kyow',
     keepsake: {

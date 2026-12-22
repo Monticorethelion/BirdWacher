@@ -104,16 +104,25 @@ Five tabs, plus onboarding and a Settings sheet behind the gear.
 - Special trips to places that are nobody's home, to look for extremely rare birds. They open after your fifth trip.
 - The first is the **Hokkaido Winter Marsh** (Japan, in winter): Red-crowned Crane, Whooper Swan, Steller's Sea Eagle,
   Crested Kingfisher, Ural Owl, and the legend, **Blakiston's Fish Owl**. It costs 500 coins and a golden feather and
-  takes 8 hours; a guide (60 trinkets) makes it shorter and every bird likelier.
+  takes 8 hours; the first time there costs no feather (coins only), so it never fights your first camera gear. A
+  guide (60 trinkets) makes it shorter and every bird likelier.
 - Expeditions use the same travel slot as trips: one trip or one expedition at a time. Birds waiting for an
   invitation never hold an expedition back.
 - Each bird has its own odds. The right camera gear helps with some (the trail cam for the fish owl, the zoom lens
-  for the sea eagle, the tripod for the kingfisher, the parabolic mic for the Ural owl). You always find at least one bird.
+  for the sea eagle, the tripod for the kingfisher, the parabolic mic for the Ural owl).
+- **Every expedition brings home a new bird** while any of the five commoner birds is still missing, and you always
+  find at least one bird. So the five come in five expeditions at most.
 - Expedition birds stay where they live: they never come to the porch, the feeder cam or the home list. Your first
-  find of each brings home a keepsake for it.
-- Missing the fish owl gives you a clue. Each clue makes it likelier, and after four clues the next expedition finds
-  it for sure. Finding it brings home a carved fish owl for the porch and 3 golden feathers; finding all six birds
-  gives 5 more. A finished expedition can't be visited again.
+  find of each brings home a keepsake for it. Seeing a bird you already found pays a small **footage fee** (40 coins
+  each): something for every sighting, never enough to pay for the trip.
+- Missing the fish owl gives you a **clue**, and each clue is a new page in the diary (fish scales on the snowy bank,
+  huge prints at the stream edge, a deep double hoot on the recorder, a pellet under the big elm). Each clue makes the
+  owl likelier, and after four clues the next expedition finds it for sure; with the trail cam, after three. Finding
+  it brings home a carved fish owl for the porch and 3 golden feathers; finding all six birds gives 5 more.
+- A finished expedition can be **revisited** for half the coins and no feather: no new birds, but footage fees and
+  the joy of watching cranes dance again.
+- Odds: with no gear and no guide the fish owl comes on the 4th expedition (median) and all six on the 4th (5th at
+  worst). With every camera and a guide, 3rd (4th at worst). No expedition ever comes home with nothing.
 
 ## The livestream (feeder cam)
 
