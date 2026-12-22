@@ -76,3 +76,11 @@ test('looks: an old save (no looks) migrates with every seen bird counted as the
   assert.deepEqual(h.journal.blue_tit.looks, { m: true, f: false });
   E.advance(m, T0 + 4 * HOUR);
 });
+
+test('looks: every species without a female look has an alikeNote, and female-look species have none', () => {
+  for (const b of BIRDS) {
+    if (b.female) assert.equal(b.alikeNote, undefined, `${b.id} has a female look, so no alikeNote`);
+    else assert.ok(typeof b.alikeNote === 'string' && b.alikeNote.trim().length > 40, `${b.id} needs an alikeNote`);
+  }
+  assert.equal(BIRDS.filter(b => b.alikeNote).length, BIRDS.length - FEMALES.length);
+});
