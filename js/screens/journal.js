@@ -998,6 +998,9 @@ export function mount(el, ctx) {
         ${st.looks[k] ? birdSVG(id, { pose: 'perch', size: 104, variant, props: false }) : silhouette(id, 104, false)}
         <span class="jr-look-cap">${label}${st.looks[k] ? '' : ' · not yet'}</span></div>`).join('')}</div>
       ${b.femaleNote ? `<p class="jr-look-note note">${esc(b.femaleNote)}</p>` : ''}` : '';
+    // species whose male and female look alike (or nearly): a short note on how the pair can still be told apart
+    const alikeBlock = !st.female && st.seenHome && b.alikeNote ? `<h3 class="jr-sec">Male &amp; female <small class="stamp jr-pair">look alike</small></h3>
+      <p class="jr-look-note note">${esc(b.alikeNote)}</p>` : '';
     const photoBlock = seen ? `<h3 class="jr-sec">Best photos ${st.photoCount ? `<small>${st.photoCount} taken</small>` : ''}</h3>
       ${photos.length ? `<div class="jr-photos">${photos.map((p, i) => polaroidHTML(id, p, i)).join('')}</div>`
         : `<div class="jr-empty-slot">No photo yet. Tap a visitor on the porch to snap one.</div>`}` : '';
@@ -1047,7 +1050,7 @@ export function mount(el, ctx) {
       <div class="jr-hero" style="--sky:${r.palette.sky};--ground:${r.palette.ground};--sil:url(#jr-sil-${b.region})">${hero}</div>
       <h2 class="jr-name">${title}</h2>${nick ? `<p class="jr-nick big">known on the porch as "${esc(nick)}"</p>` : ''}${sci}
       ${tagRow}
-      ${pairBlock}
+      ${pairBlock}${alikeBlock}
       ${story}
       ${stats}
       ${notesBlock}

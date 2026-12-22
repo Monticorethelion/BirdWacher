@@ -1,6 +1,6 @@
 # Porchlight Birds: how the game works
 
-This page describes the game as it is now (version 1.6.0). It has no history: for why things are the way they
+This page describes the game as it is now (version 1.6.1). It has no history: for why things are the way they
 are, see [DECISIONS.md](DECISIONS.md). For exact numbers and formulas, see [ENGINE.md](ENGINE.md); for the code
 layout, see [ARCHITECTURE.md](ARCHITECTURE.md).
 
@@ -45,6 +45,7 @@ Five tabs, plus onboarding and a Settings sheet behind the gear.
   two 4s and one 5.
 - Each bird has a rarity from 1 (common) to 5 (very rare), favourite foods, favourite furniture or toys, a shyness,
   a keepsake, a journal note, a fun fact and a call.
+- **Look-alike pairs (1.6.1):** the other 47 species carry an `alikeNote`: once the bird has visited home, its journal page shows a "Male & female · look alike" section with a diary line on how the pair really differ (size, song, a small mark) or that they don't.
 - **Male and female (1.6.0):** 26 species (19 of the first 49, 7 of the new birds) whose female looks clearly different (`female: true` in the bird data) visit
   as male or female, about half each. She is drawn in her own plumage on the porch, the bird card, photos and the
   feeder cam. Both share one journal page, which has a "Male & female" section (tap a look to show it big), a diary
