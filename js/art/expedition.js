@@ -131,7 +131,7 @@ function pool(x0, x1, top, bot, fill, { rimC = shade(fill, 0.5), seed = 1 } = {}
   if (SIL) return '';
   const n = 18, w = x1 - x0, h = bot - top, pts = [];
   for (let i = 0; i <= n; i++) { // the top edge, left to right: a flat lens with soft rounded ends and little torn steps
-    const t = i / n, e = Math.pow(Math.max(0, 1 - Math.pow(Math.abs(2 * t - 1), 4)), 0.45);
+    const t = i / n, e = Math.pow(Math.max(0, 1 - Math.pow(Math.abs(2 * t - 1), 2)), 0.7);
     pts.push([x0 + w * t + (i && i < n ? J(0.5) : 0), bot - (h - 0.6) * e - 0.3 + (i && i < n ? Math.sin(t * 9 + seed) * 0.45 + J(0.3) : 0), i % 2]);
   }
   for (let i = n - 1; i >= 1; i--) pts.push([x0 + w * (i / n) + J(0.4), bot - 0.2 + J(0.15)]);
@@ -198,11 +198,12 @@ function uralOwl() {
   const tail = [[40, 70], [41.4, 84], [43, 93.4], [45.6, 97.8], [50, 99.2], [54.4, 97.8], [57, 93.4], [58.6, 84], [60, 70]]; // the long tail: one tapered, round-tipped wedge
   s += cut(tail, TAIL, { id: 't' }) + inside('t', (LOD ? [84, 91] : [82.6, 86.8, 91, 95.2]).map(y => line(`M40 ${y}q5 1.5 10 0t10 0`, '#9a9082', LOD ? 1.4 : 1)).join('') + line('M50 74V98', '#b9b1a3', 0.6)) + rim('t', TAIL);
   if (!SIL) s += snowyBranch(4, 84.5, 98, 80.5, 4.6, '#5e4b40');
-  const wing = [[38, 36.4], [31.6, 43.6], [29, 54], [28.4, 68], [32.4, 80], [38.6, 83.4], [43, 72], [42, 52]];
-  const wm = sx => (LOD ? [[31.6, 60], [31.6, 70]] : [[32, 52], [30.8, 58], [30.6, 64], [31, 70], [32.4, 76]]).map(([x, y]) => line(`M${f(sx(x - 1.4))} ${y}q${f(sx(1.4) - sx(0))} 1 ${f(sx(2.8) - sx(0))} 0`, '#f4f0e8', LOD ? 1.4 : 1.1)).join('') + line(`M${sx(31)} 74.6q3 1.5 7 0M${sx(30.6)} 62q3 1 6 0`, '#968c7e', 0.8, 0.7);
+  // broad shoulders, as wide as the head, so the big round head sits down into the body
+  const wing = [[35.4, 34.6], [28.8, 41.6], [26.6, 52], [26.8, 66], [31, 79], [38.6, 83.4], [43, 72], [42, 50]];
+  const wm = sx => (LOD ? [[30, 58], [30.4, 69]] : [[30, 50], [29, 56.4], [28.8, 62.6], [29.4, 69], [31, 75.4]]).map(([x, y]) => line(`M${f(sx(x - 1.4))} ${y}q${f(sx(1.4) - sx(0))} 1 ${f(sx(2.8) - sx(0))} 0`, '#f4f0e8', LOD ? 1.4 : 1.1)).join('') + line(`M${sx(31)} 74.6q3 1.5 7 0M${sx(30.6)} 62q3 1 6 0`, '#968c7e', 0.8, 0.7);
   s += cut(wing, WING, { id: 'wl' }) + inside('wl', wm(x => x)) + rim('wl', WING);
   s += cut(mir(wing), WING, { id: 'wr' }) + inside('wr', wm(x => 100 - x)) + rim('wr', WING);
-  const body = [[40, 35], [34.6, 42.4], [32.6, 52], [32.6, 64], [35.4, 75], [42, 81.6], [50, 83.2], [58, 81.6], [64.6, 75], [67.4, 64], [67.4, 52], [65.4, 42.4], [60, 35]];
+  const body = [[39, 34], [33.6, 41.4], [31.8, 52], [32.2, 64], [35.2, 75], [42, 81.6], [50, 83.2], [58, 81.6], [64.8, 75], [67.8, 64], [68.2, 52], [66.4, 41.4], [61, 34]];
   let m = '';
   const xs = LOD ? [42, 50, 58] : [38.6, 43.2, 47.8, 52.4, 57, 61.6];
   xs.forEach((x, i) => { for (let y = 45 + (i % 2) * 5; y < 80; y += LOD ? 13 : 10) m += streak(x + J(0.5), y + J(0.8), LOD ? 9 : 8.5, LOD ? 1.15 : 0.75, STK); });
@@ -267,7 +268,7 @@ function swan() {
   // crown sloping straight down into the bill with no step at the forehead
   const nh = [[59.6, 68], [63, 52], [65.8, 38], [67.4, 26.4], [68.2, 20], [70.2, 16.4], [73.4, 15], [76.6, 15.8], [80, 18.2], [79.4, 23.4], [76.2, 25.6], [74.8, 28.4], [74.2, 37], [74.4, 52], [77.4, 66]];
   s += cut(nh, WH, { id: 'n' });
-  s += inside('n', (LOD ? '' : line('M65.6 60q1.2 -14 2.8 -30', '#e7e2d6', 1.2, 0.9)) + flat([[72.4, 16.6], [80.6, 18.4], [80.4, 24.6], [75.6, 24.2], [73.6, 21.6]], YEL, 0, 0.1));
+  s += inside('n', flat([[72.4, 16.6], [80.6, 18.4], [80.4, 24.6], [75.6, 24.2], [73.6, 21.6]], YEL, 0, 0.1));
   s += rim('n', WH);
   // the bill: long, flat-topped, black, the lemon-yellow wedge from the lores reaching forward to a point past the nostril
   s += cut([[76.4, 16.6], [81.6, 19], [86.8, 21.8], [91.2, 24.2], [92.4, 25.8], [91.2, 27, 1], [86, 26.8], [81, 25.6], [76.6, 25]], BK, { id: 'bl', sh: 0 });
@@ -292,18 +293,19 @@ function eagle(prop = true) {
   const DK = '#34291f', WG = '#2a211a', WH = '#f6f3ec', BILL = '#f39a1d', FOOT = '#f4c63c';
   let s = SIL || !prop ? '' : driftIce();
   // the long white wedge of the tail, hanging steeply behind the floe
-  const tail = [[40.6, 70], [34.8, 82], [30.4, 92.6], [30, 99.2, 1], [35.4, 97.4], [41.4, 92.4], [47, 84], [50, 76]];
-  s += cut(tail, WH, { id: 't' }) + inside('t', line('M40 84L33 96M44 84L37.4 95M47 82L41 91', '#d6d0c4', 0.8)) + rim('t', WH);
-  const body = [[64, 37.4], [54, 36], [43.4, 42], [36.8, 55], [35.8, 70], [40, 81], [49.4, 87], [59.6, 84], [66.4, 73], [70, 57], [69.6, 45]];
+  const tail = [[40.6, 70], [33.6, 82], [27.8, 92.6], [26.6, 99.4, 1], [33.4, 98], [41.4, 92.4], [47, 84], [50, 76]];
+  s += cut(tail, WH, { id: 't' }) + inside('t', line('M37 84L29.6 97M44 84L37.4 95M47 82L41 91', '#d6d0c4', 0.8)) + rim('t', WH);
+  const body = [[65, 37.4], [54, 36], [43.4, 42], [36.8, 55], [35.8, 70], [40, 81], [49.4, 87], [59.6, 84], [67.4, 73], [72, 57], [71.8, 45]];
   s += cut(body, DK, { id: 'b' }) + inside('b', LOD ? '' : line('M60.6 60q3 6 2 12M56.6 66q2 5 1 10', '#4a3b2e', 0.9)) + rim('b', DK);
   for (const x of [50.6, 57]) s += limb(`M${x} 88.6l-3.6 3.4M${x} 88.6l.6 4.2M${x} 88.6l3.8 3.2`, FOOT, LOD ? 2.7 : 2.3);
   s += line('M46.8 92.2l-.8 1.2M51.2 93l.1 1.4M54.4 92l.9 1.2M53.2 92.2l-.8 1.2M57.6 93l.1 1.4M60.8 92l.9 1.2', '#1d1612', 1);
   const thigh = [[47, 73.6], [45, 82.6], [46, 89, 1], [48.4, 87.4], [49.8, 90.6, 1], [52.2, 88.2], [54.2, 90.8, 1], [56.2, 88.2], [58.6, 90.2, 1], [60, 86], [61.8, 80], [60.2, 72.6]];
   s += cut(thigh, WH, { id: 'th' }) + inside('th', line('M48.2 79q3 2 6 0M49.2 84q3 2 6 0M53 75.6q3 2 5 0', '#cfc8ba', 0.8)) + rim('th', WH);
   // folded wing, its leading edge white: the shoulder patch
-  const wing = [[66, 41], [56, 38.6], [45.6, 45], [39.6, 57], [37.4, 71], [36.6, 84.4, 1], [42.6, 79.4], [48.4, 72.6], [57, 62.4], [65, 52]];
+  // (the long primaries run down past the thighs nearly to the tail tip: a sea eagle, not a parrot)
+  const wing = [[67, 41], [56, 38.6], [45.6, 45], [39.4, 57], [36.6, 71], [34, 94, 1], [39.6, 86], [45.4, 75.6], [53, 64], [64, 53]];
   let wm = flat([[66.6, 40.4], [56, 38.2], [46.6, 44.8], [42.4, 54.4, 1], [47.4, 53.2], [48.6, 57.8, 1], [53.4, 54.2], [55.6, 57.6, 1], [59.2, 52.4], [62.4, 54, 1], [66.4, 46.4]], WH);
-  if (!LOD) wm += line('M46.4 64L40 79M49 66L43.6 77M52 63L45.6 74', '#463a30', 0.9, 0.9) + line('M50 52.5q2 .4 3 2M56.6 50.5q2 .4 2.5 2', '#d0c8bc', 0.7);
+  if (!LOD) wm += line('M44.4 64L37 89M47.6 66L40.4 85M51 64.6L44 79', '#463a30', 0.9, 0.9) + line('M50 52.5q2 .4 3 2M56.6 50.5q2 .4 2.5 2', '#d0c8bc', 0.7);
   s += cut(wing, WG, { id: 'w' }) + inside('w', wm) + rim('w', WG);
   // the bill first, so the head's face overlaps its base: huge, deep, arched, hooked, the lower mandible paler
   s += cut([[68.4, 35.8], [80.4, 36], [84.4, 36.6], [81.6, 40.6], [72, 42], [68.4, 40.4]], '#f6b84c', { sh: 0 });
@@ -313,7 +315,8 @@ function eagle(prop = true) {
   // a big square head with shaggy hackles at the nape; the face's edge sits over the bill's base
   const head = [[62.4, 21], [55.4, 21.6], [50.6, 23.6], [45.4, 25.8, 1], [49.6, 28.2], [45, 31.8, 1], [49.6, 33.8], [46.8, 38, 1], [52.4, 39.8], [57.6, 43], [64.4, 43.4], [69.6, 40.4], [72.4, 34.6], [73, 28], [72.2, 23.6], [68.6, 21.4]];
   s += cut(head, DK, { id: 'h' });
-  s += inside('h', LOD ? '' : line('M52.6 25l5 1.4M51.6 29.6l5 1M52.6 34.2l4.6.4M57.4 22.8l4 1.2M55.4 38.6l4.4 -.6', '#7d6754', 0.8, 0.9));
+  s += inside('h', (LOD ? '' : line('M52.6 25l5 1.4M51.6 29.6l5 1M52.6 34.2l4.6.4M57.4 22.8l4 1.2M55.4 38.6l4.4 -.6', '#7d6754', 0.8, 0.9)) +
+    flat([[69, 21.4], [72.6, 22.2], [73.6, 25.4], [72.8, 28], [70.6, 26.8], [69.4, 24.2]], WH, 0, 0.1)); // the adult's small white forehead
   s += rim('h', DK);
   // the pale eye under a heavy frowning brow
   s += eye(63.5, 27.5, LOD ? 2.3 : 2, '#f5e27a', 0.46);
@@ -330,23 +333,23 @@ function kingfisher() {
   const tail = [[38.5, 71], [30, 93.6], [34.8, 97.4], [39.8, 96], [45.2, 74]];
   s += cut(tail, SL, { id: 't' }) + inside('t', [78, 83, 88, 93].map(y => line(`M28 ${y + 4}L46 ${y - 2}`, SP, LOD ? 1.5 : 1.1)).join('')) + rim('t', SL);
   if (!SIL) s += snowyBranch(2, 86.5, 98, 79.5, 4.4, '#6e5547');
-  // the male's breast band: rich rufous mixed with little slate scallops, right across the upper breast
+  // the male's breast band: slate, scalloped with white, only washed and flecked with rufous, right across the breast
   const band = (x0, x1) => {
-    let q = '';
-    const rows = LOD ? [[48.6, 2.8], [53.4, 2.8]] : [[47.4, 2.3], [50.6, 2.3], [53.8, 2.3], [56.8, 2.3]];
+    let q = '', r2 = '';
+    const rows = LOD ? [[49, 2.8], [53.8, 2.8]] : [[47.6, 2.3], [50.8, 2.3], [54, 2.3]];
     rows.forEach(([y, st], r) => { for (let x = x0 + (r % 2) * st * 0.9; x < x1; x += st * 1.8) q += `M${f(x)} ${f(y + (x - 50) * 0.06)}q${f(st * 0.5)} ${f(st * 0.75)} ${f(st)} 0q${f(-st * 0.5)} ${f(st * 0.3)} ${f(-st)} 0Z`; });
-    return `<path d="${q}" fill="${SL}" opacity=".8"/>`;
+    if (!LOD) for (const [x, y] of [[47.6, 49.6], [53.4, 48.6], [58.6, 50.2], [50.4, 53.4], [56, 53.2], [61.4, 54]]) r2 += ell(x, y, 1.3, 0.8, RU, -15);
+    return `<path d="${q}" fill="${SP}" opacity=".92"/>` + (r2 ? `<g opacity=".75">${r2}</g>` : '');
   };
   const body = [[60, 43], [51, 41], [42, 47], [36, 58], [36, 70], [41, 79], [50, 81.5], [57, 77.5], [61.4, 66], [63, 54]];
-  let bm = flat([[44, 45.6], [52, 45.4], [58, 45.2], [64, 46.4], [64.4, 57.2], [61.4, 58.6, 1], [59.4, 57.6], [56.6, 59, 1], [54, 57.8], [51, 59, 1], [48.4, 57.8], [44, 58.4]], RU) + band(44, 64);
+  const BAND = [[44, 45.6], [52, 45.4], [58, 45.2], [64, 46.4], [64.4, 57.2], [61.4, 58.6, 1], [59.4, 57.6], [56.6, 59, 1], [54, 57.8], [51, 59, 1], [48.4, 57.8], [44, 58.4]];
+  let bm = flat(BAND, SL) + flat(BAND, RU, 0.3) + band(44, 64);
   for (const y of LOD ? [66, 72] : [64, 68, 72, 76]) bm += line(`M38 ${y}q4 1.6 9 0`, '#9b9aa0', LOD ? 1.4 : 0.9); // barred grey flanks
   s += cut(body, WH, { id: 'b' }) + inside('b', bm) + rim('b', WH);
   const wing = [[57, 44], [48, 43.4], [41, 49], [37, 60], [37.4, 73], [41.4, 80.6], [45.4, 76.6], [49, 66], [53, 55]];
   let wm = '';
   const SPOTS = LOD ? [[44.4, 53], [41.6, 60], [46.6, 61], [40.5, 67], [45, 67], [42.5, 74]] : [[45, 53.4], [41.8, 57.2], [45.4, 58.6], [48.6, 59.6], [40, 63.4], [43.6, 64], [47, 64.6], [40, 69.4], [43.6, 70], [41.6, 75.4], [44.6, 75]];
   for (const [x, y] of SPOTS) wm += ell(x, y, LOD ? 1.5 : 1.15, LOD ? 1 : 0.75, SP, -20);
-  // the band carried over the bend of the folded wing
-  wm += flat([[60, 43], [52, 43.2], [47, 46], [46.4, 50.6], [50.6, 51.4], [53.4, 56.4, 1], [55.4, 52], [58, 47]], RU) + band(45.5, 57);
   s += cut(wing, SL, { id: 'w' }) + inside('w', wm) + rim('w', SL);
   for (const x of [48, 53.5]) s += limb(`M${x} 79.6l-.6 2.6M${x - 0.6} 82.2l3 .2M${x - 0.6} 82.2l-2 .6`, '#55504c', LOD ? 1.8 : 1.4);
   // white half-collar round the neck
@@ -363,7 +366,7 @@ function kingfisher() {
     // the dark spotted moustache, broad, from the gape right down to the breast band
     s += flat([[71, 31.2], [66.2, 32.8], [61.4, 36.2], [57.6, 41], [55, 46.9], [58.8, 47.3], [60.4, 43.2], [63.6, 39.4], [67.6, 35.8], [71, 33.4]], SL, 0, 0.05);
     if (!LOD) s += dot(65.6, 34.6, 0.55, SP) + dot(61.6, 38.4, 0.55, SP) + dot(58.6, 42.6, 0.55, SP) + dot(63.4, 36.8, 0.45, SP);
-    s += ell(68.7, 27.1, LOD ? 1.7 : 1.4, LOD ? 1.3 : 1.05, WH, -10); // the white loral spot in front of the eye
+    s += ell(70, 27, LOD ? 1.2 : 0.9, LOD ? 1 : 0.75, WH, -10); // the small white loral spot, in front of the eye and clear of it
   }
   s += eye(65.4, 28.6, LOD ? 1.9 : 1.65, null);
   return s;
@@ -442,7 +445,7 @@ function farCrane(k, x, y, s, d, pose, P) {
   const neck = (d0, w = 1.5) => `<path d="${d0}" stroke="${P.dark}" stroke-width="${w}" fill="none" stroke-linecap="round"/>`;
   const head = (hx, hy, bx, by) => `<circle cx="${hx}" cy="${hy}" r="1.15" fill="${P.dark}"/>` + (P.red ? `<circle cx="${f(hx - 0.1)}" cy="${f(hy - 0.62)}" r=".62" fill="${P.red}"/>` : '') + L(`${hx + 0.6} ${hy}`, `${bx} ${by}`, 0.62, P.bill);
   const bodyE = (r = 0) => `<ellipse cx="0" cy="-12" rx="6.4" ry="3.2" transform="rotate(${r} 0 -12)" fill="${P.body}" stroke="${P.edge || '#b9c4d0'}" stroke-width=".45"/>`;
-  if (pose !== 'leap' && pose !== 'roost') g += `<ellipse cx="1" cy=".2" rx="6.4" ry="1" fill="${P.shadow || '#9fb0c4'}" opacity=".45"/>`;
+  if (pose !== 'leap' && pose !== 'roost' && !P.wade) g += `<ellipse cx="1" cy=".2" rx="6.4" ry="1" fill="${P.shadow || '#9fb0c4'}" opacity=".45"/>`;
   const bustle = `<path d="M-1.6 -13.4Q-7.6 -13.8 -9.2 -8L-6.8 -9.8L-6.2 -7.8L-3.4 -10.6Z" fill="${P.dark}"/>`;
   if (pose === 'leap') { // up in the air, legs trailing, both wings flung up
     g += L('-1 -10.6', '-3.6 -5.6', 0.62, P.leg) + L('-3.6 -5.6', '-6.6 -3.4', 0.62, P.leg) + L('1 -10.6', '1.4 -5.6', 0.62, P.leg) + L('1.4 -5.6', '-0.6 -2.4', 0.62, P.leg);
@@ -463,6 +466,12 @@ function farCrane(k, x, y, s, d, pose, P) {
     g += L('-1 -9.6', '-1.4 0', 0.62, P.leg) + (pose === 'walk' ? L('1.2 -9.6', '3.6 -4.6', 0.62, P.leg) + L('3.6 -4.6', '3.4 -1.2', 0.62, P.leg) : L('1.2 -9.6', '2 0', 0.62, P.leg));
     g += bodyE(-4) + bustle + neck('M4.4 -13.4Q6.4 -17 6 -22.2') + head(6.1, -22.6, 9, -22.2);
   }
+  if (P.wade) { // standing in the river: the legs go under at y -3, a ripple there and the bird reflected below it
+    const cid = CU + 'wd' + (++PN).toString(36);
+    k.defs.push(`<clipPath id="${cid}"><rect x="-20" y="-40" width="40" height="37"/></clipPath><clipPath id="${cid}r"><rect x="-20" y="-3" width="40" height="30"/></clipPath>`);
+    g = `<g clip-path="url(#${cid}r)" opacity=".28"><g transform="translate(0 -6) scale(1 -1)">${g}</g></g><g clip-path="url(#${cid})">${g}</g>` +
+      `<path d="M-4.6 -3h9.4M-3 -1.6h6" stroke="${P.wade}" stroke-width=".55" stroke-linecap="round" fill="none" opacity=".8"/>`;
+  }
   k.raw(`<g transform="translate(${f(x)} ${f(y)}) scale(${f(s * d)} ${f(s)})"${P.op ? ` opacity="${P.op}"` : ''}>${g}</g>`);
 }
 function farSwan(k, x, y, s, P) { // swimming: a long straight neck and the Whooper's wedge head, a yellow-and-black bill
@@ -472,7 +481,7 @@ function farSwan(k, x, y, s, P) { // swimming: a long straight neck and the Whoo
     `<path d="M2.6 -2.8Q4.2 -3.6 4.2 -6L4.3 -10.8L5.5 -10.6L5.4 -6Q5.4 -3.2 6 -2Z" fill="${P.body}"/>` +
     `<path d="M4.1 -10.4Q4.2 -12.8 5.6 -12.8L9.6 -10.9L9.4 -10.3L5.5 -9.8Z" fill="${P.body}"/>` +
     `<path d="M6 -12.5L9.6 -10.9L9.4 -10.3L6.4 -9.9Z" fill="${P.bill}"/><path d="M5.4 -12.7L7.7 -11.7L6 -10.1Z" fill="${P.yel}"/>` +
-    `<path d="M-6 .5h11.6" stroke="#fff" stroke-width=".5" opacity=".6"/></g>`);
+    `<path d="M-6.6 .3h12.6" stroke="#4d7390" stroke-width=".7" stroke-linecap="round" opacity=".55"/><path d="M-5 1.2h9" stroke="#fff" stroke-width=".5" opacity=".6"/></g>`);
 }
 
 function hokkaidoMarsh(k, night) {
@@ -535,12 +544,12 @@ function hokkaidoMarsh(k, night) {
   for (let i = 0; i < 26; i++) { const x = rnd() * SW, y = rT(x) + 3 + rnd() * (rB(x) - rT(x) - 6), l = 4 + rnd() * 12; k.line(`M${f(x)} ${f(y)}h${f(l)}`, P.glint, 0.8, f(0.35 + rnd() * 0.4)); }
   if (night) { k.line('M302 112h18M306 116h12M309 120h8M304 124h10', P.glint, 1.2, 0.75); } // the moon on the water
   // swans on the open water (day), cranes roosting in the shallows (night)
-  if (night) { const C = { body: '#c4cde0', dark: '#1d2540', leg: '#2a3450', bill: '#6d7590', edge: '#8a96b2', op: 0.95 }; farCrane(k, 222, 117, 0.8, 1, 'stand', C); farCrane(k, 238, 118.8, 0.8, -1, 'roost', C); farCrane(k, 258, 118, 0.8, -1, 'stand', C); }
-  else { const S = { body: '#fbfaf6', wing: '#e9e5dc', bill: '#2a2624', yel: '#f3c623' }; farSwan(k, 228, 115.4, 1.45, S); farSwan(k, 249, 118.2, 1.3, S); farSwan(k, 268, 116.4, 1.45, S); }
+  // (the day's swans swim in front of the frost smoke, below, so their bodies are not lost in it)
+  if (night) { const C = { body: '#c4cde0', dark: '#1d2540', leg: '#a3aecb', bill: '#6d7590', edge: '#8a96b2', op: 0.95, wade: P.glint }; farCrane(k, 222, 117.4, 0.84, 1, 'stand', C); farCrane(k, 239, 119, 0.84, -1, 'roost', C); farCrane(k, 258, 118.2, 0.84, -1, 'stand', C); }
   // the near bank
   k.torn(x => rB(x) + 0.5, P.snow, { rimC: P.snowRim, so: 0.14, rim: 1.6, jag: 0.8 });
   // frost smoke: long low hazy bands lying on the water, a few short curls lifting off (warm in the sunrise)
-  const fog = night ? '#cfd8ea' : '#fde6cf';
+  const fog = night ? '#cfd8ea' : '#fbf8f3';
   k.defs.push(`<filter id="${CU}st" x="-10%" y="-60%" width="120%" height="220%"><feGaussianBlur stdDeviation="1.5"/></filter>`);
   let st = '';
   for (const [x0, x1, dy, th] of [[-12, 170, 3.4, 3.4], [120, 300, 5.8, 3], [250, 412, 3, 3.6], [30, 120, 10, 2.2]]) {
@@ -552,7 +561,8 @@ function hokkaidoMarsh(k, night) {
     const y = rT(x) + 2.4;
     st += `<path d="M${f(x)} ${f(y)}q-2 -${f(l * 0.3)} .6 -${f(l * 0.55)}t1.4 -${f(l * 0.45)}" fill="none" stroke="${fog}" stroke-width="2" stroke-linecap="round"/>`;
   }
-  k.raw(`<g filter="url(#${CU}st)" opacity="${night ? 0.32 : 0.9}">${st}</g>`);
+  k.raw(`<g filter="url(#${CU}st)" opacity="${night ? 0.32 : 0.85}">${st}</g>`);
+  if (!night) { const S = { body: '#fbfaf6', wing: '#e9e5dc', bill: '#2a2624', yel: '#f3c623' }; farSwan(k, 228, 115.4, 1.45, S); farSwan(k, 249, 118.2, 1.3, S); farSwan(k, 268, 116.4, 1.45, S); }
   // the big riverside elm on the left (its low branch over the water), white birches and the hide on the right
   k.line('M44 133L47 104L49 84L50 70', '#1f1820', 7.4, 0.12, ' transform="translate(1.4 1.6)"');
   k.line('M44 133L47 104L49 84L50 70', P.elm, 7);
@@ -570,16 +580,17 @@ function hokkaidoMarsh(k, night) {
     }
     for (let i = 0; i < 2; i++) { const t = 0.45 + i * 0.25, px = (1 - t) ** 2 * x0 + 2 * t * (1 - t) * cx + t * t * x1, py = (1 - t) ** 2 * y0 + 2 * t * (1 - t) * cy + t * t * y1, a = -Math.PI / 2 + Jr(0.7), l = 4 + rnd() * 5; k.line(`M${f(px)} ${f(py)}l${f(Math.cos(a) * l)} ${f(Math.sin(a) * l)}`, P.elm, 0.7, 0.85); }
   }
-  if (night) { // something very big on the low branch, with yellow eyes: a broad flat head, floppy ear tufts, a tall shaggy bulk
-    const OW = '#0d1220', tuft = 'M-4 -20.4C-6.8 -21.2 -9.4 -20.2 -10.4 -18L-8.4 -18.2L-9.2 -16L-6.8 -17.2L-5.6 -16.8Z';
+  if (night) { // something very big on the low branch, with yellow eyes: a broad flat head, floppy ear tufts held out
+    // sideways (not up, like a cat's ears), a small hooked bill, a tall shaggy bulk
+    const OW = '#0d1220', tuft = 'M-4.4 -20.2C-7.4 -20.8 -10.4 -20 -12.2 -18L-10.6 -17.9L-11.8 -16L-9.4 -16.9L-9 -15.5L-6.8 -16.8Z';
     k.raw(`<g transform="translate(86 100.8) scale(1.12)"><path d="${tuft}" fill="${OW}"/><path d="${tuft}" transform="scale(-1 1)" fill="${OW}"/>` +
       `<path d="M-2.2 0L-1.4 4.6L1.4 4.6L2.2 0Z" fill="${OW}"/>` + // the tail hanging below the branch
-      `<path d="M0 -21.6C4.6 -21.6 6.8 -19.6 6.8 -16.2C6.6 -14 6.2 -13 6.4 -12C8 -9 8.2 -4.6 7 -1.4L5.4 .6L3.8 -.4L1.8 .8L0 -.2L-1.8 .8L-3.8 -.4L-5.4 .6L-7 -1.4C-8.2 -4.6 -8 -9 -6.4 -12C-6.2 -13 -6.6 -14 -6.8 -16.2C-6.8 -19.6 -4.6 -21.6 0 -21.6Z" fill="${OW}"/>` +
-      `<path d="M5.6 -20C6.8 -18.6 6.8 -16.4 6.6 -14.6M6.6 -11.6C8 -9 8.2 -5 7.2 -2" fill="none" stroke="#8c99b6" stroke-width=".55" stroke-linecap="round" opacity=".55"/>` +
-      `<path d="M-5.6 -18.4Q-2.8 -17 0 -15.4Q2.8 -17 5.6 -18.4" fill="none" stroke="#2a3248" stroke-width=".7" stroke-linecap="round"/>` +
-      `<path d="M-2.4 -11.4Q0 -10 2.4 -11.4Q0 -8.8 -2.4 -11.4Z" fill="#3a4258"/>` +
+      `<path d="M0 -20.8C4.8 -20.8 7.2 -19.4 7.2 -16.4C7 -14.2 6.4 -13 6.6 -12C8.2 -9 8.4 -4.6 7.2 -1.4L5.4 .6L3.8 -.4L1.8 .8L0 -.2L-1.8 .8L-3.8 -.4L-5.4 .6L-7.2 -1.4C-8.4 -4.6 -8.2 -9 -6.6 -12C-6.4 -13 -7 -14.2 -7.2 -16.4C-7.2 -19.4 -4.8 -20.8 0 -20.8Z" fill="${OW}"/>` +
+      `<path d="M6 -19.4C7.2 -18 7.2 -16.2 7 -14.6M6.8 -11.6C8.2 -9 8.4 -5 7.4 -2" fill="none" stroke="#8c99b6" stroke-width=".55" stroke-linecap="round" opacity=".55"/>` +
+      `<path d="M-4.8 -17.3L0 -18.3L4.8 -17.3" fill="none" stroke="#2a3248" stroke-width=".6" stroke-linecap="round" stroke-linejoin="round"/>` + // a shallow brow over the eyes
+      `<path d="M-1.2 -13.4L1.2 -13.4L0 -10.6Z" fill="#4a5268"/>` + // the bill, pointing down
       `<path d="M-4.4 -7L-3.6 -4.6M-1.4 -7.4L-.8 -4.8M1.4 -7.4L.8 -4.8M4.4 -7L3.6 -4.6M-3 -3.4L-2.4 -1.2M0 -3.6V-1.2M3 -3.4L2.4 -1.2" stroke="#1f2638" stroke-width=".6" stroke-linecap="round"/>` +
-      dot(-2.6, -15.4, 1.15, '#f6c431') + dot(2.6, -15.4, 1.15, '#f6c431') + dot(-2.6, -15.4, 0.5, OW) + dot(2.6, -15.4, 0.5, OW) + '</g>');
+      dot(-2.7, -15.4, 1.15, '#f6c431') + dot(2.7, -15.4, 1.15, '#f6c431') + dot(-2.7, -15.4, 0.5, OW) + dot(2.7, -15.4, 0.5, OW) + '</g>');
   }
   for (const [x, wd, top2] of [[352, 4.6, 10], [367, 3.6, 22], [383, 5.4, 4]]) {
     k.cut([[x - wd / 2, 136, 1], [x - wd * 0.4, top2, 1], [x + wd * 0.4, top2, 1], [x + wd / 2, 136, 1]], P.birch, { smooth: false, j: 0.2, sh: 0.18 });
@@ -636,42 +647,56 @@ const ln = (st, w = 1.2) => `fill="none" stroke="${st}" stroke-width="${w}" stro
 const shine = (d, w = 1.6, op = 0.7) => `<path d="${d}" fill="none" stroke="#fff" stroke-opacity="${op}" stroke-width="${w}" stroke-linecap="round"/>`;
 const ground = (rx = 20, cy = 58) => `<ellipse cx="32" cy="${cy}" rx="${rx}" ry="3" fill="#2a1f1a" opacity=".15"/>`;
 const KEEP = {
-  // a buff-brown tuft of down snagged on a snowy twig above the stream
+  // two buff down feathers (and a small third) snagged on a snowy twig above the stream: each a short pale quill and a
+  // loose fan of long, soft, curving barbs from one base, darker towards their tips
   fish_owl_down: () => {
-    const R = rngFrom('fish_owl_down'), cx = 31, cy = 28;
-    const strands = (n, r0a, r0b, r1a, r1b) => { // a loose cloud of fine wavy barbs (bird.js's fur-tuft technique)
-      let d = '';
+    const R = rngFrom('fish_owl_down');
+    const P = (p, q, c, t) => [(1 - t) ** 2 * p[0] + 2 * t * (1 - t) * c[0] + t * t * q[0], (1 - t) ** 2 * p[1] + 2 * t * (1 - t) * c[1] + t * t * q[1]];
+    // one down feather hanging from (bx, by): a short quill pointing up at angle `qa`, a few long soft barbs fanning round
+    // `dir` over `spread`, each curling a little at its end and fuzzed with fine barbules, buff with darker tips
+    const down = (bx, by, dir, spread, len, n, qa, curl) => {
+      const qx = bx + Math.cos(qa) * 3.2, qy = by + Math.sin(qa) * 3.2;
+      let light = '', dark = '', fuzzL = '', fuzzD = '', pale = '';
       for (let i = 0; i < n; i++) {
-        const a = (i / n) * 6.283 + R() * 0.4, r0 = r0a + R() * (r0b - r0a), r1 = r1a + R() * (r1b - r1a);
-        const x0 = cx + Math.cos(a) * r0, y0 = cy + Math.sin(a) * r0 * 0.8, x1 = cx + Math.cos(a) * r1, y1 = cy + Math.sin(a) * r1 * 0.8 + 1.5;
-        const bend = (R() - 0.5) * 9, mx = (x0 + x1) / 2 - Math.sin(a) * bend, my = (y0 + y1) / 2 + Math.cos(a) * bend;
-        d += `M${f(x0)} ${f(y0)}Q${f(mx)} ${f(my)} ${f(x1)} ${f(y1)}`;
+        const t = n === 1 ? 0.5 : i / (n - 1), a = dir + (t - 0.5) * spread + (R() - 0.5) * 0.14, l = len * (0.8 + R() * 0.28) * (1 - Math.abs(t - 0.5) * 0.3);
+        const p0 = [bx, by], p2 = [bx + Math.cos(a) * l, by + Math.sin(a) * l];
+        const bend = (t - 0.5) * curl + (R() - 0.5) * 2.4, c = [(p0[0] + p2[0]) / 2 - Math.sin(a) * bend, (p0[1] + p2[1]) / 2 + Math.cos(a) * bend];
+        const at = u => P(p0, p2, c, u);
+        const qd = (u0, u1) => { const s0 = at(u0), e = at(u1), m = at((u0 + u1) / 2), cc = [2 * m[0] - (s0[0] + e[0]) / 2, 2 * m[1] - (s0[1] + e[1]) / 2]; return `M${f(s0[0])} ${f(s0[1])}Q${f(cc[0])} ${f(cc[1])} ${f(e[0])} ${f(e[1])}`; };
+        light += qd(0, 0.66); dark += qd(0.62, 1);
+        // the tip curls over
+        const e = at(1), pe = at(0.92), da = Math.atan2(e[1] - pe[1], e[0] - pe[0]) + (bend >= 0 ? 1.4 : -1.4);
+        dark += `q${f(Math.cos(da) * 1.6)} ${f(Math.sin(da) * 1.6)} ${f(Math.cos(da) * 1.4 + Math.cos(da - (bend >= 0 ? 1.4 : -1.4)) * -0.4)} ${f(Math.sin(da) * 2.2)}`;
+        for (let u = 0.16; u < 0.94; u += 0.085) for (const side of [1, -1]) { // barbules: soft hairs leaning out both sides
+          const p = at(u), q = at(u + 0.03), ta = Math.atan2(q[1] - p[1], q[0] - p[0]), ba = ta + side * (0.32 + R() * 0.22), bl = 2.2 + R() * 1.8;
+          const tick = `M${f(p[0])} ${f(p[1])}q${f(Math.cos(ba) * bl * 0.55)} ${f(Math.sin(ba) * bl * 0.55)} ${f(Math.cos(ba - side * 0.15) * bl)} ${f(Math.sin(ba - side * 0.15) * bl)}`;
+          if (u < 0.62) fuzzL += tick; else fuzzD += tick;
+        }
+        if (i % 2 === 0) pale += qd(0.08, 0.42);
       }
-      return d;
+      return `<path d="${light}${dark}" ${ln('#eddcbc', 5.4)} opacity=".35"/><path d="${fuzzL}" ${ln('#d4b88e', 0.45)} opacity=".85"/><path d="${fuzzD}" ${ln('#a9845a', 0.45)} opacity=".8"/>` +
+        `<path d="${light}" ${ln('#c09c6e', 1.1)}/><path d="${dark}" ${ln('#94704a', 1)}/><path d="${pale}" ${ln('#f6ead2', 0.5)}/>` +
+        `<path d="M${f(bx)} ${f(by)}L${f(qx)} ${f(qy)}" ${ln('#a88d68', 1.9)}/><path d="M${f(bx)} ${f(by)}L${f(qx)} ${f(qy)}" ${ln('#f4ead6', 0.9)}/>`;
     };
-    const under = strands(44, 2, 8, 12, 17), top = strands(24, 0, 6, 8, 13), wisps = strands(12, 14, 17, 19, 23);
     const twig = 'M3 22C16 16 34 22 61 12', snow = 'M4 19.6C9 15.4 15 15.6 19 17.6C23 15.4 28 17.2 31 18.8C36 16.4 41 18.6 44 17.4C49 13.6 56 11.6 61 10C57 14.4 50 16 45 19.2C39 20.6 34 20.6 30 21C25 19.6 20 20.6 16 20.8C11 19.8 7 21.4 4 21.6Z';
-    // the back of the tuft, then the twig it is caught on, then the front of the tuft wrapped over it
-    return `<ellipse cx="31" cy="58.4" rx="12" ry="2" fill="#2a1f1a" opacity=".08"/>` +
-      `<ellipse cx="${cx}" cy="${cy}" rx="14" ry="10.5" fill="#b08d66"/><path d="${under}" ${ln('#82633f', 1.5)}/><path d="${wisps}" ${ln('#82633f', 0.9)} opacity=".75"/>` +
+    return `<ellipse cx="31" cy="58.4" rx="14" ry="2" fill="#2a1f1a" opacity=".1"/>` +
       `<path d="${twig}" ${ln('#4a3020', 4.6)}/><path d="${twig}" ${ln('#7d5a3e', 2.6)}/><path d="M44 17l7 -9M51 14.6l5 3.4" ${ln('#4a3020', 2)}/>` +
       `<path d="${snow}" ${o('#fbfcfd', '#a9bccb', 1.1)}/>` +
-      `<ellipse cx="${cx}" cy="${cy + 2.4}" rx="9.5" ry="6.2" fill="#d2b48c"/><path d="${top}" ${ln('#c09a6c', 1.8)}/><path d="${top}" ${ln('#f2e4c8', 0.7)} opacity=".9"/>` +
-      `<path d="M21.6 23.6Q24 17.4 28 19.6M26 24Q29.4 16.6 33.6 20.4M31.6 23Q35 17.6 39 21.6M36.4 24.6Q39.6 21 41.6 25" ${ln('#b08d66', 1.6)}/><path d="M23 23Q25 18.6 28 20.2M32.6 22.4Q35.4 18.6 38.6 22" ${ln('#f2e4c8', 0.6)}/>` +
-      `<path d="M24 ${cy + 1}c2 -2.6 5 -2.6 6 0s4 2.6 6 0M27 ${cy + 6.4}c2 -2 4 -2 5 0" ${ln('#7a5a38', 1)}/>` +
-      `<g fill="#fff" stroke="#a9bccb" stroke-width=".6"><circle cx="9" cy="33" r="1.2"/><circle cx="54" cy="30" r="1"/><circle cx="52" cy="48" r=".9"/></g>`;
+      down(42.4, 20.6, 1.05, 1.3, 15, 6, -1.9, 5) + // the small one, behind
+      down(20.6, 22.6, 1.85, 1.6, 22, 7, -1.3, -7) +
+      down(32.4, 24, 1.4, 1.6, 27, 8, -1.65, 6) +
+      `<g fill="#fff" stroke="#a9bccb" stroke-width=".6"><circle cx="9" cy="33" r="1.2"/><circle cx="56" cy="31" r="1"/><circle cx="54" cy="49" r=".9"/></g>`;
   },
-  // a long, curving crane feather from the bustle: white at the base, the outer half black
+  // a long, curving crane feather: white, with a black tip
   crane_plume: (u) => {
     const vane = 'M13.6 55.4C10.6 40 22.6 15.6 54.4 6.6C55.2 25.6 41.6 47.4 18.8 55.6L19.6 50.6Z';
     return `${ground(22, 59)}<clipPath id="${u}v"><path d="${vane}"/></clipPath><path d="${vane}" ${o('#fbfaf6', '#9a948a', 1.3)}/>` +
       `<g clip-path="url(#${u}v)"><path d="M13 55.6C24 47 38 31 52.4 9" fill="none" stroke="#e7e2d8" stroke-width="5" stroke-linecap="round" opacity=".55"/>` +
       `<path d="M25 39l-6 -1.6M36 37l6.6 .6M29 45l6 1.4" ${ln('#b9b2a6', 0.9)} opacity=".8"/>` +
-      `<path d="M14 21L20.6 25.4L23.4 24.6L27.4 29.6L30.4 29L33.6 34.4L36.8 34.2L40 39.6L43.4 40L48 46L70 40L64 -4L14 0Z" fill="#2a2624"/>` +
-      `<path d="M38 23.6l-6 -2.2M43 29l6.4 0M45.6 21.4l5.4 -.4M40.6 16.4l-4.8 -1.6" ${ln('#57504a', 0.9)}/>` +
-      `<path d="M41 39.4l4.4 -1.4" ${ln('#2a2624', 1.1)}/></g>` +
-      `<path d="${vane}" fill="none" stroke="#9a948a" stroke-width="1.3" stroke-linejoin="round"/><path d="M38.4 24.4L54.4 6.6" fill="none" stroke="#1a1614" stroke-width="1.3"/>` +
-      `<path d="M8 61L52.6 9" ${ln('#c4bcae', 1.5)}/><path d="M33 30.4L52.6 9" ${ln('#77706a', 1.2)}/>${shine('M20 44C22 38 25 33 28.6 29', 1.4, 0.8)}${shine('M33 25C37 20 42 15.6 47 12', 1, 0.25)}`;
+      `<path d="M33 13.6L36.4 17.6L38.8 17L41.4 21.4L44 21L46.4 25.4L49.2 25.2L51.8 29.6L70 30L64 -4L30 0Z" fill="#2a2624"/>` +
+      `<path d="M46.4 15.4l-4.6 -1.4M49 19.8l4.4 .2M50.4 11.6l3.4 -.6" ${ln('#57504a', 0.9)}/></g>` +
+      `<path d="${vane}" fill="none" stroke="#9a948a" stroke-width="1.3" stroke-linejoin="round"/><path d="M44.6 17.4L54.4 6.6" fill="none" stroke="#1a1614" stroke-width="1.3"/>` +
+      `<path d="M8 61L52.6 9" ${ln('#c4bcae', 1.5)}/><path d="M43.4 19.6L52.6 9" ${ln('#77706a', 1.2)}/>${shine('M20 44C22 38 25 33 28.6 29', 1.4, 0.8)}${shine('M30 25.6C33 22 35.6 19.6 38 18', 1.1, 0.55)}`;
   },
   // a white swan quill cut into a pen, a blot of ink by its nib
   swan_quill: () => `${ground(20, 59)}<path d="M8 58.4c-3 1.4 -3.6 4 -.4 4.6c3.6 .6 8.4 -1 8 -3.4c-.4 -2.2 -4.4 -2.6 -7.6 -1.2Z" fill="#2c3550" opacity=".85"/>` +
@@ -701,30 +726,30 @@ const KEEP = {
       `<path d="M10 61L47 13.6" ${ln('#9d9ca3', 1.3)}/><g fill="#f7f5f0">${sp}</g>` +
       `<path d="M47.4 14.6l3.6 -1.4M49.6 19.4l2.4 .4M24.4 49.6l-1.6 3" ${ln('#1b1b1f', 1)}/>${shine('M20.4 46C21.6 36 28 27 37 19.6', 1.2, 0.35)}`;
   },
-  // an owl pellet on a folded tissue: a felted sausage of grey-brown fur, a vole's skull (orange front teeth) at one
-  // end, a thigh bone and a jaw poking out of it
-  owl_pellet: () => {
+  // an owl pellet on a folded tissue: a blunt, lumpy, felted grey plug of fur, a few small bones poking out of it
+  owl_pellet: (u) => {
     const R = rngFrom('owl_pellet');
-    let fuzz = '', fur = '';
-    for (let i = 0; i < 34; i++) { // stray hairs all round the outline
-      const a = (i / 34) * 6.283, x = 32 + Math.cos(a) * 17.4, y = 38.4 + Math.sin(a) * 7.7, l = 0.8 + R() * 1;
-      fuzz += `M${f(x)} ${f(y)}l${f(Math.cos(a + (R() - 0.5)) * l)} ${f(Math.sin(a + (R() - 0.5)) * l)}`;
+    const pts = []; // the lumpy outline: a short fat cylinder with blunt rounded ends
+    for (let i = 0; i < 24; i++) {
+      const a = (i / 24) * 6.283, c = Math.cos(a), sn = Math.sin(a);
+      const r = 1 + (R() - 0.5) * 0.14 + (i % 5 === 2 ? 0.07 : 0), ry = 7.8 * (1 - c * 0.12); // fatter at the left end
+      pts.push([32 + Math.sign(c) * Math.pow(Math.abs(c), 0.8) * 17.6 * r, 38.6 + Math.sign(sn) * Math.pow(Math.abs(sn), 0.85) * ry * r]);
     }
-    for (let i = 0; i < 26; i++) { const x = 17 + R() * 30, y = 33 + R() * 10.6, a = R() * 3; fur += `M${f(x)} ${f(y)}q${f(Math.cos(a) * 1.6)} ${f(-1 - R())} ${f(Math.cos(a) * 3.2)} 0`; }
+    const body = pathD(pts);
+    let fuzz = '', fur = '';
+    pts.forEach(([x, y], i) => { const a = Math.atan2(y - 38.6, (x - 32) / 2) + (R() - 0.5), l = 0.8 + R() * 1.1; fuzz += `M${f(x)} ${f(y)}l${f(Math.cos(a) * l)} ${f(Math.sin(a) * l)}`; });
+    for (let i = 0; i < 30; i++) { const x = 17 + R() * 30, y = 32.6 + R() * 12, a = R() * 3; fur += `M${f(x)} ${f(y)}q${f(Math.cos(a) * 1.6)} ${f(-1 - R())} ${f(Math.cos(a) * 3.2)} 0`; }
+    // small bones: a couple of shaft ends, a rib and a bit of jaw, sticking out at odd angles
+    const bone = (d, w) => `<path d="${d}" ${ln('#7d7366', w + 1.1)}/><path d="${d}" ${ln('#f2ece0', w)}/>`;
     return `${ground(24, 58)}<path d="M5 44L13 28L41 24L58 30L54 49L24 53Z" ${o('#fbfaf6', '#c9bfae', 1.2)}/><path d="M13 28L20 41L54 49M41 24L36 38" ${ln('#e2dbcd', 1)}/><path d="M58 30L50 33L54 49" fill="#efe9dd" stroke="#c9bfae" stroke-width="1" stroke-linejoin="round"/>` +
-      `<path d="${fuzz}" ${ln('#8a8072', 0.6)}/>` +
-      `<path d="M14.6 39C14.2 33.4 21 30.6 31 30.6C41 30.6 49.4 33 49.6 38.4C49.8 43.8 42.4 46.4 32 46.2C21.4 46 15 44.6 14.6 39Z" ${o('#948a7c', '#5e564c', 1.2)}/>` +
-      `<path d="${fur}" ${ln('#6e655a', 0.9)}/><path d="M22 35q3 -1.6 5 0M33 33.6q3 -1.6 5 0M28 42q3 -1.6 5 0M40 41q3 -1.6 5 0" ${ln('#c4baa8', 0.9)}/>` +
-      // the thigh bone sticking out of the top, a jaw and a rib on the far end
-      `<path d="M40 34.6L51.6 28.6" ${ln('#7d7366', 3.4)}/><path d="M40 34.6L51.6 28.6" ${ln('#f4efe4', 2.2)}/><circle cx="52.4" cy="27.6" r="1.6" ${o('#f4efe4', '#7d7366', 0.8)}/><circle cx="52.6" cy="29.8" r="1.4" ${o('#f4efe4', '#7d7366', 0.8)}/>` +
-      `<path d="M44.6 43.4q3 1.4 6.6 -.6" ${ln('#7d7366', 2.6)}/><path d="M44.6 43.4q3 1.4 6.6 -.6" ${ln('#f4efe4', 1.4)}/>` +
-      `<path d="M30 37.6q2 -2.6 4.6 -2" ${ln('#f4efe4', 1.1)}/>` +
-      // the vole's skull at the near end: long snout, big eye socket, orange incisors
-      `<path d="M26 37.4C25.6 33.6 22 32.2 18.6 33C15.6 33.6 12.4 35.2 9.6 37.6C9 38.2 9.2 39 10 39.2L14 39.6C15.4 41.4 17.4 42 19.6 41.6C22.6 41.4 26.2 40.4 26 37.4Z" ${o('#f6f1e6', '#6e655a', 1.1)}/>` +
-      `<path d="M15.2 37.6C16 36 18.4 35.6 19.6 36.8C19.4 38.4 17.4 39.6 15.2 37.6Z" fill="#8a8074"/><path d="M14.4 39.8Q17.4 41.2 20.4 39.6" ${ln('#6e655a', 0.7)}/><path d="M11.6 36.4Q16 34 21.6 33.6M22.4 34.4Q24.6 35.6 24.6 38" ${ln('#c9bfae', 0.7)}/>` +
-      `<path d="M10 38.8q-1.2 1.6 .2 3.2M11.2 39q-.6 1.8.8 2.8" ${ln('#e2802a', 1.1)}/>` +
-      `<path d="M12.6 42.4L19.8 42L21.6 43.2L20 44.6L14 44.4Z" ${o('#f6f1e6', '#6e655a', 0.8)}/><path d="M15 42.6v.8M16.6 42.5v.8M18.2 42.4v.8" ${ln('#a89e8e', 0.5)}/>` +
-      `${shine('M30 33C33 32 37 32 40 32.6', 1, 0.35)}`;
+      bone('M40.6 33.4L46.4 27.4', 1.8) + bone('M17.6 41.6Q14.4 43.6 12.6 47.2', 1.1) +
+      `<path d="${fuzz}" ${ln('#8a8072', 0.6)}/><path d="${body}" ${o('#8f877c', '#5a5249', 1.2)}/>` +
+      `<clipPath id="${u}p"><path d="${body}"/></clipPath><g clip-path="url(#${u}p)"><path d="M10 41.6Q32 47 56 40.4V52H10Z" fill="#6f675d" opacity=".55"/><path d="M14 34.6Q30 29.4 50 33.4" ${ln('#aaa195', 2.4)} opacity=".6"/></g>` +
+      `<path d="M20 35.6q4 -2 7 .4M34 33.4q4 -1.6 6.6 .6M24 44q4 1.6 8 -.2M38.4 43.2q3 1.2 6 -.6" ${ln('#a39a8d', 1.6)} opacity=".8"/>` +
+      `<path d="${fur}" ${ln('#6a6157', 0.9)}/><path d="M22 35q3 -1.6 5 0M33 33.6q3 -1.6 5 0M28 42q3 -1.6 5 0M40 41q3 -1.6 5 0" ${ln('#c4baa8', 0.8)} opacity=".8"/>` +
+      bone('M28.4 38.4L32.8 36.6', 1.4) + bone('M45.6 42.2L50.4 44.4', 1.5) +
+      `<path d="M45.8 42.6l.4 1.3M47.4 43.3l.3 1.3M49 44l.2 1.2" ${ln('#a89e8e', 0.6)}/>` + // teeth on the bit of jaw
+      `${shine('M26 33C30 31.6 35 31.4 39 32', 1, 0.3)}`;
   },
 };
 const SOUV = {
@@ -763,11 +788,13 @@ const SOUV = {
       `<path d="${thorns(32, 36.4, 48.4, 1)}" ${ln(CUT, 0.8)}/>` +
       `<path d="M26.4 38.6Q25.6 43.6 28 48.6M37.6 38.6Q38.4 43.6 36 48.6M26.2 41.4l1.6 -.4M26.4 44.4l1.7 -.2M27 47.2l1.6 0M37.8 41.4l-1.6 -.4M37.6 44.4l-1.7 -.2M37 47.2l-1.6 0" ${ln(CUT, 0.75)}/>` +
       `</g>`;
-    // the face: the brow cut as a ridge, the eyes as deep rings with a dark pit, a faceted beak
+    // the face: the brow cut as a ridge, the eyes as almond-shaped chisel cuts (a shadowed upper facet, a lit lower one, a
+    // dark pit), a faceted beak
     s += `<path d="M22.4 19.4Q27 17.4 31.2 20.4M41.6 19.4Q37 17.4 32.8 20.4" ${ln(LT, 1.5)}/><path d="M22.8 20.4Q27 18.6 31 21.2M41.2 20.4Q37 18.6 33 21.2" ${ln(CUT, 0.8)}/>` +
-      `<circle cx="27.2" cy="25" r="4.4" fill="${DK}" stroke="${CUT}" stroke-width="1"/><circle cx="36.8" cy="25" r="4.4" fill="${DD}" stroke="${CUT}" stroke-width="1"/>` +
-      `<circle cx="27.2" cy="25" r="2.6" fill="${LT}" stroke="${CUT}" stroke-width=".7"/><circle cx="36.8" cy="25" r="2.6" fill="${W}" stroke="${CUT}" stroke-width=".7"/>` +
-      `<circle cx="27.4" cy="25.2" r="1.3" fill="#3a2210"/><circle cx="37" cy="25.2" r="1.3" fill="#3a2210"/>` +
+      [[1, LT, DD], [-1, W, '#7a5230']].map(([k, lit, sh]) => { const x = (v) => f(32 - k * (32 - v)); // left eye, then its mirror
+        return `<path d="M${x(22.6)} 24.4Q${x(26.6)} 20.4 ${x(31)} 24.2Q${x(27.2)} 28.6 ${x(22.6)} 24.4Z" fill="${lit}" stroke="${CUT}" stroke-width="1" stroke-linejoin="round"/>` +
+          `<path d="M${x(22.6)} 24.4Q${x(26.6)} 20.4 ${x(31)} 24.2Q${x(27)} 23.4 ${x(22.6)} 24.4Z" fill="${sh}"/>` +
+          `<path d="M${x(24.4)} 24.4Q${x(27)} 22.8 ${x(29.4)} 24.4Q${x(27)} 26 ${x(24.4)} 24.4Z" fill="#3a2210"/>`; }).join('') +
       `<path d="M30.2 25.4L32 25.4L32 31.4Z" fill="${LT}" stroke="${CUT}" stroke-width=".6" stroke-linejoin="round"/><path d="M32 25.4L33.8 25.4L32 31.4Z" fill="${DD}" stroke="${CUT}" stroke-width=".6" stroke-linejoin="round"/>` +
       `<path d="M24.4 50.6l-1 1.6M27.2 50.8v1.8M36.8 50.8v1.8M39.6 50.6l1 1.6" ${ln(CUT, 1.2)}/>${shine('M21.8 21C22.6 17.8 24.6 15 27 13.8', 1.2, 0.5)}`;
     return s;
