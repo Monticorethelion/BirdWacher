@@ -1531,6 +1531,7 @@ const BIRD_CM = {
   laughing_kookaburra: 44, splendid_fairywren: 14, pink_cockatoo: 37,
   tufted_titmouse: 15, downy_woodpecker: 16, white_breasted_nuthatch: 14, eastern_bluebird: 18, spotted_towhee: 20, bushtit: 11,
   red_breasted_nuthatch: 11, black_headed_grosbeak: 19,
+  curve_billed_thrasher: 27, verdin: 11, pyrrhuloxia: 21, phainopepla: 20, eurasian_blackbird: 25, great_tit: 14, common_starling: 21, eurasian_wren: 10,
 };
 const ART_FILL = {
   black_capped_chickadee: 0.72, mourning_dove: 0.91, american_goldfinch: 0.62, northern_cardinal: 0.86, blue_jay: 0.98, carolina_wren: 0.68, baltimore_oriole: 0.84,
@@ -1543,6 +1544,7 @@ const ART_FILL = {
   laughing_kookaburra: 0.75, splendid_fairywren: 0.56, pink_cockatoo: 0.69,
   tufted_titmouse: 0.77, downy_woodpecker: 0.65, white_breasted_nuthatch: 0.72, eastern_bluebird: 0.8, spotted_towhee: 0.86, bushtit: 0.68,
   red_breasted_nuthatch: 0.6, black_headed_grosbeak: 0.82,
+  curve_billed_thrasher: 0.97, verdin: 0.58, pyrrhuloxia: 0.83, phainopepla: 0.67, eurasian_blackbird: 0.86, great_tit: 0.68, common_starling: 0.85, eurasian_wren: 0.57,
 };
 const SIZE_CM = { s: 13, m: 24, l: 40 };
 /** Scene units per real cm on a layer of scale 1 (the 4-heap canoe, 154 units, is about 38 cm: a cosy, bird-sized vessel). */
