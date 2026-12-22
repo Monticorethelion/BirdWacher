@@ -246,6 +246,42 @@ const SPECIES = {
     tail: { c: K, len: 24, w0: 6, w1: 2.5, end: 'point', droop: -10 },
     fit: [0.86, 0],
   },
+  tufted_titmouse: { // soft grey with a pointed crest, a black smudge over the bill, huge dark eye in a pale face, peach flanks
+    bw: 21, bh: 19, hr: 16.5, tilt: 22, leg: 8, legC: '#6b7078', hx: 0.7, hy: 0.6,
+    body: '#9aa2ac', marks: [under('#f3efe6'), ['#e8b08a', -0.18, 0.46, 0.5, 0.24, -8]],
+    hc: '#9aa2ac', hm: [['#f3efe6', 0.45, 0.62, 0.9, 0.62], [K, 0.96, -0.26, 0.26, 0.26, 0]],
+    crest: { t: 'point', c: '#9aa2ac', len: 0.95, ang: 34, w: 0.52 },
+    bill: { L: 0.4, D: 0.32 },
+    wing: { c: '#858e99', marks: [['#737c87', 0.85, 0.1, 0.3, 0.55]] },
+    tail: { c: '#858e99', len: 24, w0: 4.6, w1: 4.4, end: 'round', droop: 4 },
+  },
+  downy_woodpecker: { // a sparrow-sized black-and-white woodpecker: clean white belly, white stripe down the back, spotted wings, striped face, tiny bill, red nape dot
+    ...WOODPECKER, bw: 23, bh: 16, hr: 13.5,
+    body: K, marks: [under(W, 1.3), [W, 0.2, 0.55, 0.95, 0.5, -10], [W, -0.05, -0.86, 0.95, 0.26, -2]],
+    hc: W, hm: [cap(K, -0.44, -6), ['#d6281e', -0.78, -0.5, 0.15, 0.11, 30], [K, -0.25, 0.02, 0.85, 0.15, 4], [K, 0.0, 0.5, 0.75, 0.13, -10], [K, -0.85, 0.3, 0.3, 0.6]],
+    dark: 1,
+    bill: { L: 0.24, D: 0.22, c: '#3a3838' },
+    wing: { c: K, w: 0.72, len: 0.92, fm: [...bars(W, 0.3, 0.95, 5, -0.12, 0.08, 0.05), ...bars(W, 0.25, 0.9, 5, 0.28, 0.08, 0.05)], marks: [[W, 0.38, 0.12, 0.7, 0.22, 0], ...spots(W, 0.66, 0.32, 0.28, 0.28, 6, 0.075, 0.065)] },
+    tail: { c: K, len: 19, w0: 5.5, w1: 2.5, end: 'point', droop: -10, marks: [[W, 0.55, 0.85, 0.35, 0.28], ...bars(K, 0.4, 0.75, 3, 0.85, 0.25, 0.03)] },
+    fit: [1.02, 0],
+  },
+  white_breasted_nuthatch: { // blue-grey back, black cap and nape, a clean white face round the eye, long upturned bill, rusty undertail
+    bw: 24, bh: 16.5, hr: 14, tilt: 12, leg: 6, hx: 0.92, hy: 0.42, legC: '#5a5450',
+    body: '#7d91a6', marks: [under(W), ['#b0603a', -0.86, 0.62, 0.42, 0.42]],
+    hc: W, hm: [cap(K, -0.46, -4), [K, -0.88, -0.1, 0.3, 0.55]],
+    bill: { L: 0.9, D: 0.28, c: '#3a3d42', c2: '#a7adb5', droop: -0.06 },
+    wing: { c: '#6f8398', marks: [['#3a3f48', 0.8, 0.3, 0.2, 0.3, 8], ['#3a3f48', 0.62, 0.42, 0.14, 0.22, 8], ['#a9b8c8', 0.45, 0.62, 0.3, 0.06, 4]] },
+    tail: { c: '#6f8398', len: 13, w0: 5, w1: 5.2, end: 'square', droop: -2, marks: [[K, 0.75, 0.62, 0.3, 0.4], [W, 0.9, 0.8, 0.12, 0.22]] },
+    fit: [1.02, 0],
+  },
+  eastern_bluebird: { // royal blue above, rusty orange throat and breast, white belly
+    bw: 24, bh: 19.5, hr: 14.5, tilt: 24, leg: 8, legC: '#3a3432', hx: 0.78, hy: 0.58,
+    body: '#3b6fc9', marks: [under('#cf7438'), [W, -0.25, 0.95, 0.62, 0.3, -6]],
+    hc: '#3b6fc9', hm: [['#cf7438', 0.55, 0.95, 0.66, 0.46]],
+    bill: { L: 0.5, D: 0.28 },
+    wing: { c: '#3567c2', marks: [['#24498e', 0.85, 0.1, 0.32, 0.6], ['#5f8fe0', 0.2, -0.4, 0.3, 0.3]] },
+    tail: { c: '#3567c2', len: 20, w0: 5, w1: 4.8, end: 'notch', marks: [['#24498e', 0.85, 0, 0.2, 1.2]] },
+  },
 
   // ───────── pacific_coast ─────────
   dark_eyed_junco: {
@@ -316,6 +352,40 @@ const SPECIES = {
     wing: { c: K, marks: [['#f5d02c', 0.2, 0.0, 0.05, 0.5, 15], [W, 0.4, 0.35, 0.035, 0.45, 15]] },
     tail: { c: K, len: 21 },
   },
+  spotted_towhee: { // a big long-tailed sparrow: black hood and back with white spots, rufous flanks, white belly, red eye
+    bw: 27, bh: 19, hr: 14.5, tilt: 18, leg: 10, legC: '#b89482', hx: 0.82, hy: 0.58, fit: [0.92, 6],
+    body: '#2b2727', marks: [under(W), ['#c55a26', -0.2, 0.5, 0.72, 0.34, -6], [K, 0.85, 0.0, 0.38, 0.85], ...spots(W, -0.35, -0.62, 0.35, 0.18, 4, 0.06, 0.05)],
+    hc: '#2b2727', dark: 1, eye: { iris: '#c8202a' },
+    bill: { L: 0.5, D: 0.4, c: '#2b2727' },
+    wing: { c: '#2b2727', marks: [...spots(W, 0.42, 0.05, 0.35, 0.45, 9, 0.05, 0.045), [W, 0.3, 0.32, 0.03, 0.42, 15]] },
+    tail: { c: '#2b2727', len: 33, w0: 5, w1: 5.6, end: 'round', droop: 6, marks: [[W, 0.92, 0.8, 0.14, 0.32], [W, 0.92, -0.8, 0.14, 0.32]] },
+  },
+  bushtit: { // a tiny plain grey puffball: stubby bill, warm brown cap, pale throat, long thin tail
+    bw: 20.5, bh: 18.5, hr: 16, tilt: 20, leg: 8, hx: 0.66, hy: 0.6, legC: '#4a4642',
+    body: '#959690', marks: [under('#e4e0d4')],
+    hc: '#a3a39c', hm: [cap('#9a6a3e', -0.28, 4), ['#b08e6a', -0.2, 0.18, 0.42, 0.3], ['#f4f1e8', 0.55, 0.85, 0.62, 0.44]],
+    bill: { L: 0.26, D: 0.3 },
+    wing: { c: '#7c7d76', marks: [['#696a63', 0.85, 0.1, 0.3, 0.55]] },
+    tail: { c: '#74756e', len: 38, w0: 3.8, w1: 3.6, end: 'round', droop: 6 },
+    fit: [1, 5],
+  },
+  red_breasted_nuthatch: { // smaller and rustier: black cap, white eyebrow, black line through the eye, rusty orange underparts
+    bw: 21, bh: 15.5, hr: 13, tilt: 12, leg: 6, hx: 0.92, hy: 0.42, legC: '#5a5450',
+    body: '#6f86a0', marks: [under('#d4692a', 1.2), ['#c45a24', -0.7, 0.6, 0.4, 0.34]],
+    hc: W, hm: [cap(K, -0.58, -4), { c: K, p: [[-1.0, -0.1, 1], [-0.4, -0.26], [0.2, -0.32], [0.95, -0.1, 1], [0.2, 0.12], [-0.4, 0.18]] }, ['#de7a3a', 0.35, 1.0, 0.8, 0.4]],
+    bill: { L: 0.78, D: 0.27, c: '#3a3d42', c2: '#8a9098', droop: -0.04 },
+    wing: { c: '#64798f', marks: [['#4b5c6e', 0.82, 0.15, 0.25, 0.5]] },
+    tail: { c: '#64798f', len: 12, w0: 4.6, w1: 4.8, end: 'square', droop: -2, marks: [[K, 0.75, 0.62, 0.3, 0.4], [W, 0.9, 0.8, 0.12, 0.22]] },
+  },
+  black_headed_grosbeak: { // black head, dull cinnamon breast and collar, lemon belly centre, black wings with bold white patches, a huge pale conical bill
+    bw: 25, bh: 19.5, hr: 15.5, tilt: 26, leg: 8, legC: '#7a8a9a', fit: [0.94, 6],
+    body: '#b8703f', marks: [['#f0dc5c', -0.1, 0.86, 0.5, 0.3, -4], [K, -0.1, -0.92, 0.95, 0.3], ...spots('#b8703f', -0.25, -0.8, 0.45, 0.1, 4, 0.1, 0.03)],
+    hc: K, dark: 1, hm: [['#b8703f', -0.98, 0.55, 0.3, 0.45]], eye: { ring: W },
+    bill: { L: 1.14, D: 1.16, c: '#ddd6c2', c2: '#faf5e6', arch: 0.1 },
+    wing: { c: K, marks: [[W, 0.14, -0.1, 0.26, 0.5], [W, 0.4, 0.3, 0.1, 0.62, 15], [W, 0.6, 0.44, 0.09, 0.55, 15], ...spots(W, 0.85, 0.2, 0.12, 0.3, 3, 0.06, 0.08)] },
+    tail: { c: K, len: 23, w0: 5.4, w1: 5, end: 'notch', marks: [[W, 0.9, 0.75, 0.14, 0.3], [W, 0.9, -0.75, 0.14, 0.3]] },
+  },
+
 
   // ───────── desert_canyon ─────────
   gambels_quail: {
@@ -648,6 +718,8 @@ const VARIANTS = {
   varied_thrush: { f: { label: 'female', o: (b) => { const m = { '#e8872f': '#efbd84', [K]: '#b0a08a' }; return { body: '#7c6d5c', hc: '#7c6d5c', marks: recol(b.marks, m), hm: recol(b.hm, m), wing: { ...b.wing, c: '#6b5d4e', fm: recol(b.wing.fm, m), marks: recol(b.wing.marks, m) }, tail: { ...b.tail, c: '#6b5d4e' } }; } } },
   european_robin: { juv: { label: 'juvenile', o: (b) => ({ body: '#8f7550', marks: [under('#e8d6b4'), ...spots('#8a6a44', 0.5, 0.35, 0.5, 0.55, 14, 0.07, 0.06)], hc: '#8f7550', hm: [...spots('#e8cf9e', 0.0, -0.2, 0.7, 0.6, 9, 0.08, 0.08), ...spots('#e8d6b4', 0.55, 0.7, 0.4, 0.3, 4, 0.08, 0.08)], wing: { ...b.wing, marks: [...spots('#e2c48e', 0.4, 0.1, 0.4, 0.5, 6, 0.05, 0.05)] } }) } },
   great_spotted_woodpecker: { juv: { label: 'juvenile', o: (b) => ({ hm: [['#d6281e', 0, -1.25, 1.45, 0.88], ...b.hm.slice(2)] }) } },
+  eastern_bluebird: { f: { label: 'female', o: (b) => ({ body: '#8f8c8c', hc: '#8f8c8c', marks: [under('#e2aa7e'), [W, -0.25, 0.95, 0.62, 0.3, -6]], hm: [['#e2aa7e', 0.55, 1.0, 0.62, 0.4], ['#ece4d8', 0.62, 0.72, 0.42, 0.26]], eye: { ring: W }, lining: '#7590c8', wing: { c: '#6f90cc', marks: [['#4d6da8', 0.85, 0.1, 0.32, 0.6], ['#8f8c8c', 0.15, -0.45, 0.5, 0.4]], fm: [['#3f6cc4', 0.7, 0.2, 0.42, 0.7], ['#2f5aa8', 0.92, 0.1, 0.22, 0.6]] }, tail: { ...b.tail, c: '#4f7fd2' } }) } },
+  black_headed_grosbeak: { f: { label: 'female', o: (b) => ({ body: '#86664a', marks: [under('#e8a35e'), ['#f2e2b8', -0.05, 0.94, 0.55, 0.28], ...spots('#9a7454', -0.25, 0.55, 0.45, 0.18, 6, 0.12, 0.028, -8), ...spots('#5e4430', -0.2, -0.6, 0.5, 0.2, 5, 0.14, 0.035, -4)], hc: '#5e4430', dark: 0, hm: [{ c: '#f3ead8', p: [[-0.95, -0.34, 1], [-0.4, -0.54], [0.2, -0.56], [0.72, -0.4, 1], [0.2, -0.38], [-0.4, -0.36]] }, ['#f3ead8', 0.4, 0.42, 0.55, 0.15, -12], ['#e8a35e', 0.62, 0.95, 0.55, 0.4], ['#8a6a4e', -0.15, -1.05, 0.55, 0.16]], eye: { shut: '#86664a' }, wing: { ...b.wing, c: '#5e4634' }, tail: { ...b.tail, c: '#5e4634', marks: [] } }) } },
   budgerigar: { blue: { label: 'blue morph', o: (b) => ({ body: '#5aa6e8', hc: '#f6f4ea', wing: { ...b.wing, c: '#eef0ee' }, tail: { ...b.tail, c: '#2a3a8a' } }) } },
 };
 /** The extra looks a species can show: [{ id: 'f' | 'juv' | 'blue', label }]. Empty for species with one look. */
@@ -828,8 +900,9 @@ const ZED = (x, y, s) => `<path transform="translate(${f(x)} ${f(y)}) scale(${s}
 // Every species keeps the shared six-pose rig, then layers its own behaviour on top:
 //   k     relative size (thumb-sized birds are drawn smaller than crow-sized ones)
 //   face  resting expression: { brow: [angle, colour, len, dy], lid: [fraction, colour], pupil }
-//   call  what the sing pose draws: notes | ramble | aria | coo | ha | buzz | shout | bells | ask | squeak | whistle | kettle
-//   kind  family rig: 'hover' (hummingbirds never just stand there) or 'cling' (woodpeckers on a snag)
+//   call  what the sing pose draws: notes | ramble | aria | coo | ha | buzz | shout | bells | ask | squeak | whistle | kettle | yank | ank
+//   kind  family rig: 'hover' (hummingbirds never just stand there) or 'cling' (woodpeckers on a snag;
+//         nuthatches add sig { perch: { down: 1 } } to come down the trunk head first)
 //   sig   per-pose overrides of the pose spec (see poseSpec), e.g. { peck: { hold: 'seed' } }
 //   best  the pose that shows the bird at its most itself (exported through signaturePose)
 const SIZE_K = { s: 0.9, m: 1, l: 1 };
@@ -844,6 +917,10 @@ const SIG = {
   baltimore_oriole: { face: { big: 1.06 }, ff: 'preen', fl: 'glide', best: 'peck', call: 'whistle', sig: { peck: { prop: 'orange' } } },
   ruby_throated_hummingbird: { face: { big: 1.18 }, best: 'perch', kind: 'hover', call: 'buzz', k: 0.88, sig: { perch: { headRot: 6 } } },
   pileated_woodpecker: { fl: 'swoop', best: 'peck', kind: 'cling', post: 'oak', call: 'shout', lining: W, face: { pupil: 0.72 } },
+  tufted_titmouse: { face: { big: 1.18 }, ff: 'shake', zz: 'ball', fl: 'flutter', best: 'sing', call: 'whistle', sig: { sing: { raise: 1.3, headRot: -26 }, perch: { raise: 1.1 } } }, // sing = "peter peter" with the crest bolt upright
+  downy_woodpecker: { face: { big: 1.08 }, fl: 'swoop', best: 'peck', kind: 'cling', post: 'maple', call: 'squeak' },
+  white_breasted_nuthatch: { face: { big: 1.06 }, fl: 'bound', best: 'perch', kind: 'cling', post: 'oak', call: 'yank', sig: { perch: { down: 1, headRot: 192, hdx: 0 }, peck: { hold: 'seed', fx: ['chips'] } } }, // perch = head-first down the trunk, head lifted to look about; peck = hacking a wedged seed
+  eastern_bluebird: { face: { big: 1.1 }, ff: 'sun', zz: 'ball', fl: 'down', best: 'perch', call: 'whistle', sig: { perch: { headRot: -8, tailDroop: 4 }, peck: { hold: 'grub' } } },
   // pacific_coast
   dark_eyed_junco: { face: { big: 1.12 }, zz: 'ball', fl: 'bound', best: 'perch', sig: { perch: { legs: 'hop', lift: 6, tilt: 30, fx: ['hop'] } } },
   house_finch: { face: { lid: [0.24, '#9a826c'] }, ff: 'preen', fl: 'bound', best: 'sing', call: 'ramble' },
@@ -853,6 +930,10 @@ const SIG = {
   acorn_woodpecker: { fl: 'swoop', best: 'peck', kind: 'cling', post: 'granary', call: 'ha', face: { pupil: 0.6 }, sig: { peck: { hold: 'acorn', fx: [] } } },
   varied_thrush: { ff: 'bath', zz: 'loaf', fl: 'up', best: 'perch', call: 'whistle', face: { lid: [0.2, K] }, sig: { perch: { tilt: 12, headRot: -8, legs: 'stride' } } },
   western_tanager: { face: { squint: [0.3, '#ea4f25'] }, ff: 'stretch', fl: 'down', best: 'peck', sig: { peck: { prop: 'orange' } } },
+  spotted_towhee: { face: { pupil: 0.8 }, ff: 'dust', zz: 'loaf', fl: 'down', best: 'peck', call: 'buzz', sig: { peck: { legs: 'hop', lift: 5, fx: ['hop', 'kick'], tailDroop: -6 }, fluff: { fx: ['dustLite'] } } }, // peck = the two-footed backward kick through the leaf litter
+  bushtit: { face: { big: 1.14 }, ff: 'shake', zz: 'ball', fl: 'flutter', best: 'peck', k: 0.8, call: 'squeak', sig: { peck: { mode: 'hang', wire: 'fir', tilt: 26, headRot: -30, hdx: 0, hdy: 0, tailDroop: 4, spin: -8, hold: 'grub' } } },
+  red_breasted_nuthatch: { face: { big: 1.06 }, fl: 'bound', best: 'perch', kind: 'cling', post: 'fir', call: 'ank', k: 0.86, sig: { perch: { down: 1, headRot: 192, hdx: 0 }, peck: { hold: 'seed', fx: ['chips'] } } },
+  black_headed_grosbeak: { ff: 'preen', fl: 'up', best: 'sing', call: 'aria', face: { lid: [0.2, K] }, sig: { sing: { headRot: -30, tilt: 34 }, peck: { hold: 'seed', fx: ['crack'] } } },
   // desert_canyon
   gambels_quail: { face: { wide: 1 }, ff: 'dust', zz: 'loaf', fl: 'down', best: 'perch', sig: { perch: { legs: 'stride', fx: ['bob'], raise: 0.45 }, peck: { fx: ['bob'] } } },
   white_winged_dove: { ff: 'preen', zz: 'loaf', fl: 'up', best: 'sing', call: 'ask', face: { lid: [0.2, '#3f9ee0'] } },
@@ -952,6 +1033,7 @@ function poseSpec(pose, c) {
     if (pose === 'sleep' && c.zz && SLEEP[c.zz]) Object.assign(P, SLEEP[c.zz](c));
   }
   let o = c.sig && c.sig[pose];
+  if (o && o.down && P.mode !== 'cling') o = null; // head-down only makes sense on the trunk
   if (o && NOPROPS) { if (o.mode === 'hang') o = null; else if (o.prop) o = { ...o, prop: null }; }
   if (NOPROPS) P.prop = null;
   if (o) Object.assign(P, o);
@@ -1003,7 +1085,7 @@ function heldSVG(kind, k) {
 
 function postSVG(type, x, w, y0, y1, uid) {
   const d = pathD(wob([[x, y0 + 2, 1], [x + w * 0.5, y0], [x + w, y0 + 2, 1], [x + w + 0.6, (y0 + y1) / 2], [x + w, y1, 1], [x, y1, 1], [x - 0.6, (y0 + y1) / 2]], 0.5));
-  const P = { oak: ['#8a6a4c', '#5e4630'], granary: ['#b08a5e', '#7a5a38'], gate: ['#c9bca4', '#8f8168'], saguaro: ['#7fa46a', '#4f7444'] }[type] || ['#a08060', '#6a5038'];
+  const P = { oak: ['#8a6a4c', '#5e4630'], granary: ['#b08a5e', '#7a5a38'], gate: ['#c9bca4', '#8f8168'], saguaro: ['#7fa46a', '#4f7444'], maple: ['#9a9286', '#5e584e'], fir: ['#8a4e34', '#4e2a1a'] }[type] || ['#a08060', '#6a5038'];
   let s = piece(d, P[0], { shadow: 1, id: uid + 'p' }) + `<clipPath id="${uid}p"><use href="#${uid}ps"/></clipPath><g clip-path="url(#${uid}p)">`;
   const H = y1 - y0;
   if (type === 'saguaro') {
@@ -1013,6 +1095,8 @@ function postSVG(type, x, w, y0, y1, uid) {
   } else {
     for (let i = 0; i < 6; i++) { const yy = y0 + 4 + (H - 6) * (i / 6) + J(2), xx = x + w * (0.2 + 0.6 * RND()); s += `<path d="M${f(xx)} ${f(yy)}q${f(J(1.5))} 4 0 ${f(7 + J(2))}" fill="none" stroke="${P[1]}" stroke-width="1" stroke-linecap="round" opacity=".75"/>`; }
     if (type === 'granary') for (let i = 0; i < 8; i++) { const yy = y0 + 7 + (H - 12) * (i / 8), xx = x + w * (i % 2 ? 0.7 : 0.34); s += `<circle cx="${f(xx)}" cy="${f(yy)}" r="2.100" fill="#4a3220"/>` + (i % 3 ? `<circle cx="${f(xx)}" cy="${f(yy)}" r="1.400" fill="#d9a04e"/>` : ''); }
+    if (type === 'fir') for (const u of [0.3, 0.68]) s += `<path d="M${f(x + w * u)} ${f(y0)}V${f(y1)}" stroke="${P[1]}" stroke-width="1.600" opacity=".55"/>`;
+    if (type === 'maple') for (let i = 0; i < 5; i++) { const yy = y0 + 8 + (H - 12) * (i / 5); s += `<path d="M${f(x + 2)} ${f(yy)}h${f(w * 0.4)}M${f(x + w * 0.55)} ${f(yy + 5)}h${f(w * 0.38)}" stroke="#c9c2b4" stroke-width="1" stroke-linecap="round" opacity=".7"/>`; }
     if (type === 'oak') s += `<path d="M${f(x + w * 0.3)} ${f(y0 + H * 0.2)}h${f(w * 0.42)}v${f(H * 0.2)}h${f(-w * 0.42)}Z" fill="#3a2a1c" stroke="#e3c692" stroke-width=".8" stroke-linejoin="round"/>`;
     if (type === 'gate') s += `<path d="M${f(x)} ${f(y0 + H * 0.55)}h${f(w)}M${f(x)} ${f(y0 + H * 0.6)}h${f(w)}" stroke="#6f7378" stroke-width="1.300"/><circle cx="${f(x + w * 0.5)}" cy="${f(y0 + H * 0.575)}" r="1.300" fill="#4a4a4c"/>`;
   }
@@ -1056,6 +1140,15 @@ function callSVG(type, x, y, sx) {
     case 'shout': return `<g fill="none" stroke="${B}" stroke-width="1.700" stroke-linecap="round"><path d="M${f(X(0))} ${f(y - 4)}l${7 * sx} -6M${f(X(2))} ${f(y + 1)}l${9 * sx} -1M${f(X(0))} ${f(y + 6)}l${7 * sx} 5"/></g>` + glyph('!', X(sx > 0 ? 15 : 18), y - 13, 1.15, A, sx * 12);
     case 'bells': return NOTE(X(0), y, 0.9, A) + star4(X(9), y - 10, 3.4, '#f6cf3a') + star4(X(15), y + 1, 2.4, '#f6cf3a') + star4(X(3), y - 14, 2, '#fffaf0') + NOTE(X(18), y - 12, 0.65, B);
     case 'ask': return NOTE(X(0), y + 1, 0.9, A) + glyph('?', X(sx > 0 ? 8 : 13), y - 15, 1.3, B, sx * 8);
+    case 'yank': { // two flat nasal honks in a row, "yank-yank"
+      const honk = (dx, dy, col) => `<path d="M${f(X(dx))} ${f(y + dy)}h${6 * sx}" stroke="${col}" stroke-width="3.200" stroke-linecap="round"/><path d="M${f(X(dx + 8.5))} ${f(y + dy - 3.5)}l${2 * sx} -1.5M${f(X(dx + 9))} ${f(y + dy)}h${2.5 * sx}M${f(X(dx + 8.5))} ${f(y + dy + 3.5)}l${2 * sx} 1.5" stroke="${col}" stroke-width="1.200" stroke-linecap="round"/>`;
+      return `<g fill="none">${honk(2, -7, B)}${honk(7, -16, A)}</g>`;
+    }
+    case 'ank': { // a toy tin horn blown from the bill: a thin cone, a flared bell, a few short toots
+      const x0 = X(1), x1 = X(13), sg = (v) => sx * v;
+      return `<path d="M${f(x0)} ${f(y - 1)}L${f(x1)} ${f(y - 5)}L${f(x1)} ${f(y + 5)}L${f(x0)} ${f(y + 1)}Z" fill="#e3c46a" stroke="${A}" stroke-width="1.100" stroke-linejoin="round"/><path d="M${f(x1)} ${f(y - 5)}q${sg(2)} 5 0 10" fill="none" stroke="${A}" stroke-width="1.100"/>` +
+        `<path d="M${f(x1 + sg(4))} ${f(y - 6)}l${sg(3)} -2.500M${f(x1 + sg(4.5))} ${f(y)}h${sg(3.5)}M${f(x1 + sg(4))} ${f(y + 6)}l${sg(3)} 2.500" fill="none" stroke="${B}" stroke-width="1.400" stroke-linecap="round"/>`;
+    }
     case 'squeak': return `<g fill="none" stroke="${A}" stroke-width="1.400" stroke-linecap="round"><path d="M${f(X(0))} ${f(y - 5)}l${4 * sx} -4M${f(X(2))} ${f(y)}h${5.5 * sx}M${f(X(0))} ${f(y + 5)}l${4 * sx} 4"/></g>` + NOTE(X(11), y - 9, 0.7, B);
     case 'kettle': { const x0 = sx > 0 ? 0 : 6; return NOTE(X(x0), y + 3, 0.72, A) + NOTE(X(x0 + 8), y - 4, 0.88, B) + NOTE(X(x0 + 16), y - 12, 1.05, A) + `<path d="M${f(X(x0 - 3))} ${f(y + 10)}l${4 * sx} -3l${4 * sx} 2l${4 * sx} -3l${4 * sx} 2l${4 * sx} -3" ${MO}/>` + glyph('!', X(x0 + 23), y - 6, 1.1, B, sx * 10); }
     case 'whistle': return `<path d="M${f(X(-1))} ${f(y + 2)}q${4 * sx} -5 ${8 * sx} 0t${8 * sx} 0t${8 * sx} 0" fill="none" stroke="${A}" stroke-width="1.500" stroke-linecap="round"/>` + NOTE(X(8), y - 9, 0.85, B);
@@ -1105,7 +1198,8 @@ function build(id, c0, pose, uid, flip, opts = {}) {
   const mode = P.mode;
   const hh0 = hhOf(c.bw, c.bh, t0), hh = hhOf(rx, ry, tilt);
   const hang = mode === 'hang';
-  SH = hang ? -1 : 1;
+  const down = mode === 'cling' && !!P.down; // nuthatches: the cling rig turned head-down on the trunk
+  SH = hang || down ? -1 : 1;
   const leg = hang ? Math.min(c.leg, 6) + 2 : c.leg;
   const sizeK = c.k ?? ((meta && SIZE_K[meta.size]) || 1);
   const fs = ((c.fit && c.fit[0]) || 1) * BASE_SCALE * sizeK, fdx = (c.fit && c.fit[1]) || 0;
@@ -1136,7 +1230,9 @@ function build(id, c0, pose, uid, flip, opts = {}) {
   const B2G = (x, y) => { const [X, Y] = rot(x, y, -tilt); return [cx + X, cy + Y]; };
 
   // -- props behind the bird
-  if (mode === 'cling') back += postSVG(c.post, postX, 15, Math.max(GROUND - (GROUND - 5) / (fs * P.fit), hy - R * 1.9), GROUND + 1, uid);
+  let postS = '';
+  if (mode === 'cling') postS = postSVG(c.post, postX, 15, down ? GROUND - (GROUND - 5) / (fs * P.fit) : Math.max(GROUND - (GROUND - 5) / (fs * P.fit), hy - R * 1.9), GROUND + 1, uid);
+  if (!down) back += postS;
   if (P.prop === 'orange' && tipG) {
     const ox_ = Math.min(108, tipG[0] + 3), oy_ = GROUND + 0.5;
     back += `<g transform="translate(${f(ox_)} ${f(oy_)})"><path d="M-10 0C-10 -13 10 -13 10 0Z" fill="#f08a1e" stroke="#a8560e" stroke-width=".9" stroke-linejoin="round"/><path d="M-8.300 -.6C-8 -10.500 8 -10.500 8.300 -.6Z" fill="#fbd9a0"/><path d="M-7 -.8C-6.500 -9 6.500 -9 7 -.8Z" fill="#f6a23a"/><path d="M0 -.8V-7M0 -.8L-4.500 -5.500M0 -.8L4.500 -5.500" stroke="#fbd9a0" stroke-width=".9" stroke-linecap="round"/></g>`;
@@ -1339,9 +1435,9 @@ function build(id, c0, pose, uid, flip, opts = {}) {
     } else if (fx === 'splash') {
       back += `<ellipse cx="${FEET_X + 1}" cy="${GROUND + 0.5}" rx="${f(rx * 1.25)}" ry="3.200" fill="#a9d8ec" stroke="#5a9cc0" stroke-width=".8"/><path d="M${f(FEET_X - rx * 0.7)} ${GROUND + 0.5}h${f(rx * 0.5)}" stroke="#fff" stroke-width="1" stroke-linecap="round" opacity=".8"/>`;
       for (const [dx, dy, r] of [[-rx - 7, -ry * 0.2, -40], [-rx - 2, -ry - 9, -20], [rx * 0.2, -ry - 15, 8], [rx + 9, ry * 0.5, 50], [-rx - 12, ry * 0.5, -70]]) fxS += `<path d="M0 -3.500C2 -1 2.400 .6 2.400 1.600A2.400 2.400 0 0 1 -2.400 1.600C-2.400 .6 -2 -1 0 -3.500Z" transform="translate(${f(cx + dx)} ${f(cy + dy)}) rotate(${r})" fill="#a9d8ec" stroke="#5a9cc0" stroke-width=".6"/>`;
-    } else if (fx === 'dust') {
+    } else if (fx === 'dust' || fx === 'dustLite') { // dustLite: just the flung puffs and specks, no mound underfoot
       const puff = (x, y, k) => `<path d="M${f(x - 6 * k)} ${f(y)}c${f(-4 * k)} 0 ${f(-4 * k)} ${f(-5 * k)} 0 ${f(-5 * k)}c0 ${f(-5 * k)} ${f(7 * k)} ${f(-5 * k)} ${f(7 * k)} ${f(-1 * k)}c${f(5 * k)} ${f(-2 * k)} ${f(7 * k)} ${f(6 * k)} ${f(1 * k)} ${f(6 * k)}Z" fill="#e3cfa8" stroke="#a88f62" stroke-width=".7" stroke-linejoin="round"/>`;
-      back += `<ellipse cx="${FEET_X + 1}" cy="${GROUND + 0.5}" rx="${f(rx * 1.3)}" ry="3" fill="#d9c298" stroke="#a88f62" stroke-width=".7"/>` + puff(cx - rx - 6, GROUND - 2, 1.2);
+      if (fx === 'dust') back += `<ellipse cx="${FEET_X + 1}" cy="${GROUND + 0.5}" rx="${f(rx * 1.3)}" ry="3" fill="#d9c298" stroke="#a88f62" stroke-width=".7"/>` + puff(cx - rx - 6, GROUND - 2, 1.2);
       fxS += puff(cx + rx * 0.9, GROUND, 0.9) + puff(cx - rx - 12, GROUND - 13, 0.7) + `<g fill="#a88f62"><circle cx="${f(cx - rx - 3)}" cy="${f(cy - ry * 0.6)}" r=".9"/><circle cx="${f(cx - rx * 0.5)}" cy="${f(cy - ry - 6)}" r=".9"/><circle cx="${f(cx + rx + 5)}" cy="${f(cy + 2)}" r=".9"/><circle cx="${f(cx - rx - 9)}" cy="${f(cy - ry * 1.1)}" r=".7"/></g>`;
     } else if (fx === 'rays') {
       const x = cx - rx * 0.2, y = cy - ry - sChord * 0.9 - 4;
@@ -1352,6 +1448,10 @@ function build(id, c0, pose, uid, flip, opts = {}) {
       fxS += `<path d="M${f(x + 4)} ${f(y - 6)}l4 -4.500M${f(x + 6)} ${f(y)}h6M${f(x + 4)} ${f(y + 6)}l4 4.500" fill="none" stroke="${INK}" stroke-opacity=".7" stroke-width="1.500" stroke-linecap="round"/>`;
     }
     else if (fx === 'tug' && tipG) fxS += arcsAt(hx, hy, R * 1.25, headRot + 150, headRot + 190, 2, 3.2);
+    else if (fx === 'kick') { // the towhee's double-footed scratch: leaf litter flung out behind it
+      for (const [dx, dy, r, col] of [[-16, -6, -30, '#b07a3a'], [-23, -14, 40, '#8a5a2c'], [-12, -15, 110, '#c99a4e'], [-27, -3, -70, '#9a6a34']]) fxS += `<path d="M0 -3.200C2.600 -2 2.600 2 0 3.200C-2.600 2 -2.600 -2 0 -3.200Z" transform="translate(${f(FEET_X + dx)} ${f(GROUND + dy)}) rotate(${r})" fill="${col}" stroke="${shade(col, -0.45)}" stroke-width=".6"/>`;
+      fxS += `<path d="M${FEET_X - 6} ${GROUND - 2}q-5 -2 -8 -7M${FEET_X - 8} ${GROUND}q-7 0 -12 -4" ${MO}/>`;
+    }
     else if (fx === 'hop') fxS += `<path d="M${FEET_X - 9} ${GROUND - 1}q-2 -4 -6 -3M${FEET_X + 12} ${GROUND - 1}q2 -4 6 -3M${FEET_X - 3} ${GROUND + 3}h8" ${MO}/>`;
     else if (fx === 'speed') { const x0 = cx - rx - (mode === 'hover' ? 18 : 30), y0 = cy - ry * 0.2; fxS += `<path d="M${f(x0)} ${f(y0)}h10M${f(x0 - 4)} ${f(y0 + 7)}h13M${f(x0 + 2)} ${f(y0 + 14)}h8" ${MO}/>`; }
     else if (fx === 'bob' && c.crest) { const [x, y] = rot(0.95 * R, -1.45 * R, headRot); fxS += arcsAt(hx + x * 0.2, hy + y * 0.2, R * 1.55, headRot - 40, headRot - 18, 2, 3); }
@@ -1380,6 +1480,9 @@ function build(id, c0, pose, uid, flip, opts = {}) {
     back += `<g transform="translate(${f(x + 1)} ${f(y + 1)}) rotate(${f(headRot - 2)})"><path d="M22 -2C16 3 12 12 12 22" fill="none" stroke="#5a7a3a" stroke-width="1.800" stroke-linecap="round" transform="rotate(${f(-headRot)} 12 0)"/><path d="M-1 -2.500L9 -4.500C13 -5 15 -2 15 0C15 2 13 5 9 4.500L-1 2.500Z" fill="#e2507c" stroke="#8a1c40" stroke-width=".9" stroke-linejoin="round"/><path d="M-1 -2.500C-5 -6 -6 -2 -3.500 0C-6 2 -5 6 -1 2.500Z" fill="#f08aa6" stroke="#8a1c40" stroke-width=".8" stroke-linejoin="round"/></g>`;
   }
   out = back + out + fxS;
+  // head-down: mirror the clinging bird top to bottom about a line that puts the crown just above the foot of the trunk
+  const DN = down ? mS(1, -1, 0, (GROUND + 1 + hy - R * 1.15) / 2) : null;
+  if (down) out = postS + `<g transform="${mStr(DN)}">${out}</g>`;
 
   // -- fit into the box (scale about the feet, or the centre when flying), then hang / mirror
   const fly = mode === 'fly';
@@ -1403,7 +1506,7 @@ function build(id, c0, pose, uid, flip, opts = {}) {
   if (hang) M = mMul(mT(60 - FEET_X - shift * 0.6, wireY - GROUND), mMul(mR(P.spin || 0, FEET_X + shift, GROUND), mMul(mS(1, -1, 0, GROUND), M)));
   if (flip) M = mMul(mS(-1, 1, VB / 2, 0), M);
   let svg = `<g transform="${mStr(M)}">${out}</g>`;
-  const toBox = (x, y) => mAp(M, x, y);
+  const toBox = (x, y) => (DN ? mAp(M, ...mAp(DN, x, y)) : mAp(M, x, y));
   if (hang) { const g = toBox(FEET_X, GROUND); svg = wireSVG(P.wire, wireY, g[0]) + svg; }
   SH = 1;
 
@@ -1523,6 +1626,37 @@ const KEEPSAKES = {
       `<path d="M42 51C40 45 44 41 49 43C51 39 57 40 58 44C62 44 63 49 60 51C61 55 55 56 52 54C48 57 42 55 42 51Z" ${o('#8aa24e', '#4f6a2c', 1.2)}/><path d="M47 50l1-3M51 51l0-4M55 50l1-3" ${ln('#c2d47a', 1.1)}/>` +
       `<g transform="translate(2 -9) scale(1.3) rotate(-165 15 22)"><path d="M3 22C7 18.500 17 18.500 23 22C17 25.500 7 25.500 3 22Z" ${o('#a8582c', '#5b2e19', 1)}/><path d="M7 20.500v3M11 19.700v4.600M15 19.700v4.600M19 20.500v3" ${ln('#4a2716', 1.4)}/><path d="M1 22H22" ${ln('#f2d6a8', 0.8)}/></g></g>`;
   },
+  dog_fur_curl: () => { // (id kept) a soft fluffy tuft of pale dog fur, the kind titmice line their nests with: a loose cloud of fine wavy hairs, wisps drifting off every side
+    const R2 = rngFrom('fur');
+    const strands = (n, r0a, r0b, r1a, r1b) => {
+      let d = '';
+      for (let i = 0; i < n; i++) {
+        const a = (i / n) * 6.283 + R2() * 0.4, r0 = r0a + R2() * (r0b - r0a), r1 = r1a + R2() * (r1b - r1a), cx = 32, cy = 35;
+        const x0 = cx + Math.cos(a) * r0, y0 = cy + Math.sin(a) * r0 * 0.72, x1 = cx + Math.cos(a) * r1, y1 = cy + Math.sin(a) * r1 * 0.72;
+        const bend = (R2() - 0.5) * 10, mx = (x0 + x1) / 2 - Math.sin(a) * bend, my = (y0 + y1) / 2 + Math.cos(a) * bend;
+        d += `M${x0.toFixed(1)} ${y0.toFixed(1)}Q${mx.toFixed(1)} ${my.toFixed(1)} ${x1.toFixed(1)} ${y1.toFixed(1)}`;
+      }
+      return d;
+    };
+    const under = strands(46, 2, 8, 14, 20), top = strands(24, 0, 6, 10, 16), wisps = strands(12, 16, 19, 23, 27);
+    return `<ellipse cx="32" cy="56" rx="22" ry="3" fill="#2a1f1a" opacity=".13"/><g transform="translate(32 34) scale(1.28) translate(-32 -35)"><ellipse cx="32" cy="35" rx="16" ry="11.500" fill="#dcb679"/><path d="${under}" ${ln('#b8864a', 1.5)}/><path d="${wisps}" ${ln('#b8864a', 0.9)} opacity=".8"/><ellipse cx="32" cy="34" rx="11" ry="7.500" fill="#f3dfb6"/><path d="${top}" ${ln('#e2bd82', 1.8)}/><path d="${top}" ${ln('#fff4dc', 0.7)} opacity=".9"/><path d="M25 33c2-3 5-3 6 0s4 3 6 0M28 39c2-2 4-2 5 0" ${ln('#b88a50', 1)}/></g>`;
+  },
+  goldenrod_gall: () => { // (id kept) a nibbled corner of a suet cake in its wire cage: pale fat, seeds, and a row of tiny peck dimples
+    let seeds = ''; for (const [x, y, r] of [[18, 26, 10], [27, 40, -30], [42, 24, 40], [46, 44, 0], [22, 48, 60], [36, 31, -60], [50, 34, 20]]) seeds += `<ellipse cx="${x}" cy="${y}" rx="2.200" ry="1.300" transform="rotate(${r} ${x} ${y})"/>`;
+    return `<ellipse cx="32" cy="58" rx="23" ry="3" fill="#2a1f1a" opacity=".15"/><path d="M10 16H54V54H10Z" ${o('#f2e4c0', '#a8905e', 1.4)}/><path d="M54 16L54 30C49 28 47 32 43 30C40 28 38 22 40 16Z" fill="#d9c69a" stroke="#a8905e" stroke-width="1.100" stroke-linejoin="round"/><g fill="#8a5a2c" stroke="#5a3a1a" stroke-width=".5">${seeds}</g><g fill="#c49a5a"><circle cx="31" cy="20" r="1.300"/><circle cx="14" cy="38" r="1.100"/><circle cx="40" cy="50" r="1.200"/></g><g fill="#b39a68"><ellipse cx="44" cy="20" rx="1.300" ry="1.800"/><ellipse cx="47" cy="24" rx="1.300" ry="1.800"/><ellipse cx="50" cy="20.500" rx="1.200" ry="1.700"/></g><g ${ln('#5f646a', 1.5)}><path d="M7 13H57V57H7Z"/><path d="M7 27H57M7 42H57M20 13V57M33 13V57M46 13V57"/></g>${shine('M13 20V36', 1.8, 0.55)}`;
+  },
+  railing_seed: () => `<path d="M4 30L60 26L60 46L4 50Z" ${o('#c9a274', '#7a5a38')}/><path d="M8 35C22 33 40 32 56 31M8 44C20 42 30 43 40 41M44 42C50 41 54 40 57 40" ${ln('#a07c50', 1)} opacity=".7"/><path d="M14 40L28 37L46 38" ${ln('#4a3220', 3)}/><g transform="rotate(-28 32 34)"><path d="M18 34C22 26 38 24 44 32C38 40 24 41 18 34Z" ${o('#3a3432', '#1f1a18', 1.2)}/><path d="M22 33L40 31M24 36L38 35" ${ln('#e9e2d2', 1)}/><path d="M40 27C46 25 50 27 50 30C47 32 43 32 40 31Z" ${o('#f1e4c2', '#a89468', 1)}/></g><g ${o('#e9e2d2', '#7a7468', 0.7)}><path d="M49 20l3 -2l1 3z"/><path d="M12 24l3 -1l0 3z"/></g>`,
+  blue_eggshell: () => `<ellipse cx="32" cy="58" rx="17" ry="3" fill="#2a1f1a" opacity=".15"/><path d="M32 9C43 9 50 27 50 39C50 50 42 57 32 57C22 57 14 50 14 39C14 27 21 9 32 9Z" ${o('#8fcbe8', '#4a84a8', 1.4)}/><path d="M21 22C18 29 17 38 19 45C21 50 25 53 29 54" fill="none" stroke="#c4e6f6" stroke-width="5" stroke-linecap="round" opacity=".55"/>${shine('M22 25C20 31 20 37 21 42', 2.2, 0.75)}<path d="M36 12L39 14L37 16Z" fill="#2f5a78"/><path d="M38 15L35 20L39 23L35 28L38 31" ${ln('#3d6f92', 1.2)}/><path d="M39 23L44 25" ${ln('#3d6f92', 1)}/><circle cx="26" cy="20" r="1.300" fill="#fff" opacity=".8"/>`,
+  kicked_leaf: () => { // (id kept) three loose leaves raked about by the towhee's two-footed scratch, claw lines through two, and the seed it was after
+    const lf = (x, y, r, L, Wd, c, st, rib) => `<g transform="translate(${x} ${y}) rotate(${r})"><path d="M${-L} 0C${-L * 0.4} ${-Wd} ${L * 0.4} ${-Wd} ${L} 0C${L * 0.4} ${Wd} ${-L * 0.4} ${Wd} ${-L} 0Z" ${o(c, st, 1.1)}/><path d="M${-L - 4} 1L${L - 2} 0M${-L * 0.3} 0l${L * 0.25} ${-Wd * 0.6}M${-L * 0.3} 0l${L * 0.25} ${Wd * 0.6}M${L * 0.25} 0l${L * 0.25} ${-Wd * 0.5}M${L * 0.25} 0l${L * 0.25} ${Wd * 0.5}" ${ln(rib, 1)}/></g>`;
+    return `<ellipse cx="32" cy="55" rx="25" ry="3.500" fill="#2a1f1a" opacity=".14"/>` +
+      lf(22, 40, -24, 15, 8, '#b5813e', '#6a4220', '#e2bc84') + lf(42, 42, 18, 14, 7.5, '#8f6a3a', '#5a3e1e', '#cfae7c') + lf(30, 24, -6, 15, 8.5, '#c9a052', '#7a5428', '#ecd29a') +
+      `<g ${ln('#4a2a12', 2)}><path d="M22 18L33 31M27 16L37 28"/><path d="M38 36L46 48M42 35L50 46"/></g><g ${ln('#f3d9a8', 0.8)}><path d="M23 17.400L33.800 30.200M28 15.400L37.800 27.200M39 35.400L46.800 47.200M43 34.400L50.800 45.200"/></g>` +
+      `<g transform="rotate(-20 33 44)"><path d="M28 44C29 40 36 40 38 44C36 48 29 48 28 44Z" ${o('#3a3432', '#1f1a18', 1)}/><path d="M30 43.500L36 43" ${ln('#e9e2d2', 0.9)}/></g><g fill="#5a3a22"><circle cx="9" cy="52" r="1.300"/><circle cx="56" cy="52" r="1.200"/><circle cx="14" cy="55" r=".9"/></g>`;
+  },
+  nest_felt: () => `<path d="M4 8C20 5 42 6 60 10" ${ln('#6a4a2e', 3)}/><path d="M14 7l-3 -4M50 9l3 -5" ${ln('#6a4a2e', 1.4)}/><path d="M24 7C22 14 21 20 22 28C18 36 16 46 20 54C24 61 40 61 44 54C48 46 46 36 42 28C43 20 42 14 40 8C36 10 28 10 24 7Z" ${o('#b9b8a2', '#76745e')}/><path d="M26 12C25 18 25 24 26 28M38 12C39 18 39 24 38 28M24 36C26 44 28 52 32 58M40 36C38 44 36 52 34 58" ${ln('#94927a', 1)} opacity=".8"/><ellipse cx="33" cy="22" rx="3.600" ry="4" fill="#3a3226" stroke="#76745e" stroke-width="1"/><g fill="#9fb48a" stroke="#6a7e5a" stroke-width=".6"><path d="M23 40c2-3 6-2 5 1c-1 2-4 2-5-1z"/><path d="M36 46c3-2 6 0 5 3c-2 2-5 1-5-3z"/><path d="M28 16c2-2 4-1 4 1c-1 2-3 2-4-1z"/></g><g fill="#7a9a4a"><circle cx="30" cy="51" r="1.300"/><circle cx="40" cy="38" r="1.200"/><circle cx="25" cy="30" r="1.100"/></g><path d="M20 40C26 44 38 44 44 40M22 30C28 33 36 33 42 30" ${ln('#fff', 0.7)} opacity=".8"/>${shine('M22 42C22 48 24 52 27 55', 1.6, 0.4)}`,
+  fir_pitch_bead: () => `<path d="M4 16C18 18 30 21 40 28" ${ln('#4e2e1a', 5)}/><path d="M4 16C18 18 30 21 40 28" ${ln('#8a5a34', 3)}/><path d="M11 17l-3 -7M17 18l-1 -8M23 19l1 -8M29 21l3 -7M13 18l-2 7M21 20l1 7" ${ln('#3f7a4a', 1.8)}/><path d="M37 26C39 29 40 31 41 34L46 34C45 30 41 28 37 26Z" ${o('#d98a1a', '#8a4e0c', 1)}/><ellipse cx="44" cy="44" rx="12" ry="11.500" ${o('#c86e10', '#7a3e08', 1.4)}/><ellipse cx="45" cy="46" rx="8.500" ry="7.500" fill="#f0a02c"/><ellipse cx="46.500" cy="48.500" rx="5" ry="4" fill="#ffc85a" opacity=".9"/><path d="M36 41C37 36 41 34 45 34" fill="none" stroke="#fff" stroke-width="2.600" stroke-linecap="round" opacity=".9"/><circle cx="38.500" cy="44" r="1.500" fill="#fff" opacity=".85"/><path d="M49 53C52 52 54 49 54 46" fill="none" stroke="#fff3c8" stroke-width="1.200" stroke-linecap="round" opacity=".7"/>`,
+  cracked_cherry_stone: () => `<path d="M33 6C35 14 34 20 31 26" ${ln('#6f8a4a', 1.8)}/><path d="M33 8C38 4 45 5 48 8C44 11 38 11 33 8Z" ${o('#7fa050', '#46662a', 1)}/><g transform="rotate(-20 20 38)"><ellipse cx="20" cy="38" rx="11" ry="14" ${o('#e3cfa6', '#8a6a3a')}/><ellipse cx="20" cy="38" rx="7" ry="10" fill="#c49a64" stroke="#8a6a3a" stroke-width=".9"/><ellipse cx="20" cy="38" rx="4" ry="7" fill="#efe2c4"/></g><g transform="rotate(20 44 38)"><ellipse cx="44" cy="38" rx="11" ry="14" ${o('#dcc49a', '#8a6a3a')}/><path d="M44 24C42 32 42 44 44 52" ${ln('#a8865a', 1.6)}/><path d="M37 30C36 36 37 44 40 48" ${ln('#fff', 1.4)} opacity=".45"/></g>`,
   oak_chip: () => `<path d="M8 40L15 21L33 13L55 20L57 36L42 51L20 52Z" ${o('#d9b98a', '#8a6238')}/><path d="M8 40L20 52L42 51L57 36L55 41L41 56L19 57L8 45Z" ${o('#b08a58', '#8a6238', 1.1)}/><path d="M15 34C24 28 38 26 51 28M18 42C28 36 40 35 50 36M21 25C28 21 37 20 45 21M26 47C31 44 37 43 42 44" ${ln('#a87a48', 1.1)}/>`,
   fir_cone_scale: () => `<path d="M32 60C29 52 15 42 12 28C10 15 21 7 32 7C43 7 54 15 52 28C49 42 35 52 32 60Z" ${o('#b07a48', '#5e3b1c')}/><path d="M32 58C30 50 20 41 18 29C17 20 24 13 32 13C40 13 47 20 46 29C44 41 34 50 32 58Z" fill="#c48e58"/><g ${ln('#8a5a2c', 0.9)} opacity=".7"><path d="M32 56V16M32 56L20 24M32 56L44 24M32 56L15 32M32 56L49 32"/></g><path d="M32 48L29.500 24L22 9L29 16L32 2L35 16L42 9L34.500 24Z" ${o('#efdcae', '#8a6a3a', 1.1)}/><path d="M32 46V8" ${ln('#c9a86a', 0.8)}/>${shine('M16 22C18 16 23 12 28 11', 1.6, 0.4)}`,
   twist_tie: () => `<path d="M10 50C18 40 22 32 30 30C40 27 44 16 36 13C28 10 22 20 30 30C36 38 46 40 54 50" ${ln('#7d1c1a', 5.4)}/><path d="M10 50C18 40 22 32 30 30C40 27 44 16 36 13C28 10 22 20 30 30C36 38 46 40 54 50" ${ln('#d93a30', 3.4)}/><path d="M10 50C18 40 22 32 30 30M30 30C36 38 46 40 54 50" ${ln('#f6b0a6', 0.8)}/><path d="M7 53l5-5M57 53l-5-5" ${ln('#b9bcc0', 1.6)}/>`,

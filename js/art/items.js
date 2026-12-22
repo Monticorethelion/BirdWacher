@@ -1529,6 +1529,8 @@ const BIRD_CM = {
   rufous_collared_sparrow: 15, blue_gray_tanager: 17, clay_colored_thrush: 24, green_honeycreeper: 13, white_necked_jacobin: 12, lessons_motmot: 40,
   keel_billed_toucan: 48, resplendent_quetzal: 38, galah: 36, zebra_finch: 10, crested_pigeon: 33, budgerigar: 18, australian_magpie: 40,
   laughing_kookaburra: 44, splendid_fairywren: 14, pink_cockatoo: 37,
+  tufted_titmouse: 15, downy_woodpecker: 16, white_breasted_nuthatch: 14, eastern_bluebird: 18, spotted_towhee: 20, bushtit: 11,
+  red_breasted_nuthatch: 11, black_headed_grosbeak: 19,
 };
 const ART_FILL = {
   black_capped_chickadee: 0.72, mourning_dove: 0.91, american_goldfinch: 0.62, northern_cardinal: 0.86, blue_jay: 0.98, carolina_wren: 0.68, baltimore_oriole: 0.84,
@@ -1539,6 +1541,8 @@ const ART_FILL = {
   rufous_collared_sparrow: 0.66, blue_gray_tanager: 0.79, clay_colored_thrush: 0.86, green_honeycreeper: 0.74, white_necked_jacobin: 0.81, lessons_motmot: 0.9,
   keel_billed_toucan: 0.71, resplendent_quetzal: 0.86, galah: 0.88, zebra_finch: 0.7, crested_pigeon: 0.88, budgerigar: 0.61, australian_magpie: 0.85,
   laughing_kookaburra: 0.75, splendid_fairywren: 0.56, pink_cockatoo: 0.69,
+  tufted_titmouse: 0.77, downy_woodpecker: 0.65, white_breasted_nuthatch: 0.72, eastern_bluebird: 0.8, spotted_towhee: 0.86, bushtit: 0.68,
+  red_breasted_nuthatch: 0.6, black_headed_grosbeak: 0.82,
 };
 const SIZE_CM = { s: 13, m: 24, l: 40 };
 /** Scene units per real cm on a layer of scale 1 (the 4-heap canoe, 154 units, is about 38 cm: a cosy, bird-sized vessel). */

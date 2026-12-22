@@ -1,8 +1,9 @@
 // Porchlight Birds — bird roster.
 // Schema is fixed by docs/ARCHITECTURE.md. Ids here are final: art, rules and saves key off them.
-// 6 regions x 8 real species, plus the Carolina wren as a ninth Eastern Backyard bird (49 in all).
-// `female: true` marks the 19 species whose female looks clearly different (Monti, 2026-12-22).
-// Rarity spread per region: 1,1,1,2,2,3,4,5 (Eastern Backyard: 1,1,1,2,2,2,3,4,5).
+// 6 regions x 12 real species, plus the Carolina wren as a 13th Eastern Backyard bird (73 in all once every region
+// has its four newcomers; each region's newcomers are appended after its original birds).
+// `female: true` marks the species whose female looks clearly different (Monti, 2026-12-22).
+// Rarity spread per region: 1,1,1,1,2,2,2,3,3,4,4,5 (Eastern Backyard has the extra 2 from the wren).
 
 export const REGIONS = [
   {
@@ -230,6 +231,84 @@ export const BIRDS = [
     funFact: 'Pileated woodpeckers dig distinctive rectangular holes, and the cavities they leave become homes for owls, ducks and bats.',
     call: 'kuk-kuk-kuk-kuk-kuk!',
   },
+  {
+    id: 'tufted_titmouse',
+    name: 'Tufted Titmouse',
+    sci: 'Baeolophus bicolor',
+    region: 'eastern_backyard',
+    rarity: 1,
+    size: 's',
+    diet: ['sunflower', 'suet_cake', 'mixed_seed'],
+    likes: ['wool_ball', 'nest_box'],
+    shy: 0.15,
+    keepsake: {
+      id: 'dog_fur_curl',
+      name: 'Tuft of dog fur',
+      note: 'Our dog\'s, by the colour. Plucked straight off him while he napped on the step, for lining a nest, and he slept right through it.',
+    },
+    blurb: 'A little grey bird in a pointed hood with enormous black eyes, like a mouse that took up mountaineering. Grabs one sunflower seed, flies off to bash it open on a branch, and is back before I have turned the page.',
+    funFact: 'Tufted titmice line their nests with hair, and have been seen plucking it straight off live dogs, squirrels and even people.',
+    call: 'peter, peter, peter!',
+  },
+  {
+    id: 'downy_woodpecker',
+    name: 'Downy Woodpecker',
+    sci: 'Dryobates pubescens',
+    region: 'eastern_backyard',
+    rarity: 2,
+    size: 's',
+    diet: ['suet_cake', 'sunflower', 'mealworms'],
+    likes: ['rope_perch', 'pinecone_puzzle'],
+    shy: 0.25,
+    keepsake: {
+      id: 'goldenrod_gall',
+      name: 'Pecked suet corner',
+      note: 'The last corner of the suet cake, still in its wire cage, dimpled all over with tiny bill-sized peck marks. Something small and polite ate the rest.',
+    },
+    blurb: 'Our smallest woodpecker, about the size of a sparrow, in a black-and-white checked coat with a red dot on the back of his head. He hangs off the suet cage sideways and taps it like he is checking whether anyone is home.',
+    funFact: 'In winter downy woodpeckers drill into goldenrod galls to get at the fly larva sleeping inside.',
+    call: 'pik! ... ki-ki-ki-kikikikik',
+  },
+  {
+    id: 'white_breasted_nuthatch',
+    name: 'White-breasted Nuthatch',
+    sci: 'Sitta carolinensis',
+    region: 'eastern_backyard',
+    rarity: 3,
+    size: 's',
+    diet: ['sunflower', 'suet_cake'],
+    likes: ['pinecone_puzzle', 'rope_perch'],
+    shy: 0.35,
+    keepsake: {
+      id: 'railing_seed',
+      name: 'Seed in the railing',
+      note: 'A sunflower seed jammed into a crack in the porch rail and hammered half open. I have been told not to touch it. It is being saved.',
+    },
+    blurb: 'Walks down the maple head first, as if up and down are just a matter of opinion. Grey back, black cap, a face as white as a clean saucer, and a little nasal "yank, yank" like a toy horn.',
+    funFact: 'Nuthatches are named for "nut hack": they wedge a seed into a bark crack and hammer it open with their bill.',
+    call: 'yank, yank, yank',
+  },
+  {
+    id: 'eastern_bluebird',
+    name: 'Eastern Bluebird',
+    sci: 'Sialia sialis',
+    region: 'eastern_backyard',
+    rarity: 4,
+    size: 'm',
+    female: true,             // the female looks clearly different: visits are male or female (engine lookOf)
+    femaleNote: 'She is soft grey on top, with the blue saved for her wings and tail, a faded orange blush on her chest and a thin white ring round each eye. Like him seen through a frosted window.',
+    diet: ['mealworms', 'suet_cake'],
+    likes: ['nest_box', 'bird_bath'],
+    shy: 0.6,
+    keepsake: {
+      id: 'blue_eggshell',
+      name: 'Sky-blue eggshell',
+      note: 'Nearly whole, pale as a March sky, with one small cracked hole where somebody pecked their way out. Set down on the step, very tidy, the morning the box went quiet and then very loud.',
+    },
+    blurb: 'Sat on the clothesline post with his back to me, the bluest thing I have ever seen, then turned round with a chest the colour of a rusty kettle. I stood there with a mealworm in each hand like an idiot.',
+    funFact: 'Eastern bluebirds became scarce in the 1900s and came back largely thanks to people putting up nest boxes along "bluebird trails".',
+    call: 'tu-a-wee, chur-lee',
+  },
 
   // ───────────────────────── pacific_coast ─────────────────────────
   {
@@ -391,6 +470,84 @@ export const BIRDS = [
     blurb: 'A bird the colour of a campfire landed on my orange half and I forgot how to breathe. Yellow body, black wings, a head dipped in flame.',
     funFact: 'The red on its head comes from a rare pigment, rhodoxanthin, which it most likely gets from the insects it eats.',
     call: 'pit-er-ick, prreet',
+  },
+  {
+    id: 'spotted_towhee',
+    name: 'Spotted Towhee',
+    sci: 'Pipilo maculatus',
+    region: 'pacific_coast',
+    rarity: 1,
+    size: 'm',
+    diet: ['mixed_seed', 'sunflower', 'mealworms'],
+    likes: ['potted_fern', 'dust_bath'],
+    shy: 0.3,
+    keepsake: {
+      id: 'kicked_leaf',
+      name: 'Scratched-up leaves',
+      note: 'Three dry leaves raked through with neat claw scratches, and the seed it was after still sitting on top. It kicked the whole flower bed backwards to find it.',
+    },
+    blurb: 'A big sparrow in a black hood with red eyes, rusty sides and white polka dots down its back. It scratches under the ferns with both feet at once, like somebody looking for their keys in a hurry.',
+    funFact: 'Towhees scratch for food with a two-footed backward hop, kicking both feet at once to throw the leaf litter behind them.',
+    call: 'mreee? ... chweeeeeee',
+  },
+  {
+    id: 'bushtit',
+    name: 'Bushtit',
+    sci: 'Psaltriparus minimus',
+    region: 'pacific_coast',
+    rarity: 2,
+    size: 's',
+    diet: ['suet_cake', 'mealworms'],
+    likes: ['wool_ball', 'potted_fern'],
+    shy: 0.2,
+    keepsake: {
+      id: 'nest_felt',
+      name: 'Hanging sock nest',
+      note: 'A whole old nest, a long soft sock of moss, lichen and spider silk with a little door near the top. The flock that built it has moved on; it swung in the laurel all winter.',
+    },
+    blurb: 'Twenty of them arrived at once, tiny grey puffballs with stubby bills and long tails, all chattering. They hung off the suet in a heap, and then left together like a bus pulling away.',
+    funFact: 'Bushtits weave a hanging, sock-shaped nest of spider silk, moss and lichen, up to a foot long, and it stretches as the chicks grow.',
+    call: 'tsit-tsit, sre-e-e-e',
+  },
+  {
+    id: 'red_breasted_nuthatch',
+    name: 'Red-breasted Nuthatch',
+    sci: 'Sitta canadensis',
+    region: 'pacific_coast',
+    rarity: 3,
+    size: 's',
+    diet: ['sunflower', 'suet_cake'],
+    likes: ['pinecone_puzzle', 'nest_box'],
+    shy: 0.4,
+    keepsake: {
+      id: 'fir_pitch_bead',
+      name: 'Bead of fir pitch',
+      note: 'A sticky amber drop on the end of a twig. It paints these round its own front door to keep visitors out, and gave me one anyway.',
+    },
+    blurb: 'A tiny tin-horn toot from the top of the fir, and down the trunk it came, head first: black eye stripe, rusty orange belly, no bigger than my thumb. It took a seed and hid it in the moss on my railing.',
+    funFact: 'Red-breasted nuthatches smear sticky conifer resin around their nest hole to keep out intruders, and dive straight in so as not to get stuck themselves.',
+    call: 'ank, ank, ank',
+  },
+  {
+    id: 'black_headed_grosbeak',
+    name: 'Black-headed Grosbeak',
+    sci: 'Pheucticus melanocephalus',
+    region: 'pacific_coast',
+    rarity: 4,
+    size: 'm',
+    female: true,             // the female looks clearly different: visits are male or female (engine lookOf)
+    femaleNote: 'She is brown with a stripy head and a bold white eyebrow, and only a buff-orange wash across her chest. Same huge pale beak, same appetite.',
+    diet: ['sunflower', 'mealworms', 'orange_halves'],
+    likes: ['trellis', 'bird_bath'],
+    shy: 0.6,
+    keepsake: {
+      id: 'cracked_cherry_stone',
+      name: 'Cracked cherry stone',
+      note: 'Split clean in two by that great pale beak. The cherry was off my tree. I think the stone is meant as a receipt.',
+    },
+    blurb: 'Cinnamon and black with white flashes on the wings and a beak like a nutcracker. He sings like a robin that has had lessons, from the top of the alder, all morning, and cracks sunflower seeds between verses.',
+    funFact: 'Black-headed grosbeaks are among the few birds that can eat toxic monarch butterflies, which they do on the monarchs\' wintering grounds in Mexico.',
+    call: 'eek! ... cheery-cheerily-cheeroo',
   },
 
   // ───────────────────────── desert_canyon ─────────────────────────
