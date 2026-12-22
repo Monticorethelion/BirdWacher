@@ -104,8 +104,7 @@ Five tabs, plus onboarding and a Settings sheet behind the gear.
 - Special trips to places that are nobody's home, to look for extremely rare birds. They open after your fifth trip.
 - The first is the **Hokkaido Winter Marsh** (Japan, in winter): Red-crowned Crane, Whooper Swan, Steller's Sea Eagle,
   Crested Kingfisher, Ural Owl, and the legend, **Blakiston's Fish Owl**. It costs 500 coins and a golden feather and
-  takes 8 hours; the first time there costs no feather (coins only), so it never fights your first camera gear. A
-  guide (60 trinkets) makes it shorter and every bird likelier.
+  takes 8 hours. A guide (60 trinkets) makes it shorter and every bird likelier.
 - Expeditions use the same travel slot as trips: one trip or one expedition at a time. Birds waiting for an
   invitation never hold an expedition back.
 - Each bird has its own odds. The right camera gear helps with some (the trail cam for the fish owl, the zoom lens
@@ -113,16 +112,23 @@ Five tabs, plus onboarding and a Settings sheet behind the gear.
 - **Every expedition brings home a new bird** while any of the five commoner birds is still missing, and you always
   find at least one bird. So the five come in five expeditions at most.
 - Expedition birds stay where they live: they never come to the porch, the feeder cam or the home list. Your first
-  find of each brings home a keepsake for it. Seeing a bird you already found pays a small **footage fee** (40 coins
-  each): something for every sighting, never enough to pay for the trip.
-- Missing the fish owl gives you a **clue**, and each clue is a new page in the diary (fish scales on the snowy bank,
-  huge prints at the stream edge, a deep double hoot on the recorder, a pellet under the big elm). Each clue makes the
-  owl likelier, and after four clues the next expedition finds it for sure; with the trail cam, after three. Finding
-  it brings home a carved fish owl for the porch and 3 golden feathers; finding all six birds gives 5 more.
-- A finished expedition can be **revisited** for half the coins and no feather: no new birds, but footage fees and
-  the joy of watching cranes dance again.
-- Odds: with no gear and no guide the fish owl comes on the 4th expedition (median) and all six on the 4th (5th at
-  worst). With every camera and a guide, 3rd (4th at worst). No expedition ever comes home with nothing.
+  find of each brings home a keepsake for it. Seeing a bird you already found pays a **footage fee**, and the rarer
+  the bird the more its footage is worth: 15 coins for a crane, 20 for a swan, 25 for the sea eagle, 45 for the
+  kingfisher, 55 for the Ural owl, and 150 coins and a golden feather for the fish owl again.
+- The fish owl is **extremely rare**. Missing it gives you a **clue**, and each clue is a new page in the diary: big
+  trout scales on the snowy bank, prints with two toes forward and two back, a pellet full of fish bones, a char
+  dropped on the ice with talon holes in it, a huge stiff feather, a deep duet on the recorder, the old hollow tree
+  where a pair nested last spring. Each clue makes the owl a little likelier, and after seven clues the next
+  expedition finds it for sure; with the trail cam, after six. Once you find it, every page of the diary is there to
+  read, even the ones your luck skipped. It brings home a carved fish owl for the porch (the Ainu call the fish owl
+  Kotan kor kamuy, the god who protects the village) and 3 golden feathers; finding all six birds gives 5 more.
+- A finished expedition can be **revisited** for half the coins and no feather: no new birds, but footage fees, the
+  chance of the fish owl again, and the joy of watching cranes dance. On average a revisit costs more than it brings
+  home; a lucky one can come out ahead.
+- Odds: with no gear and no guide the fish owl comes on the 7th expedition (median; 8th at worst), and so does the
+  whole set, since the other five come in five expeditions at most. With the trail cam, the 6th (7th at worst); with
+  every camera and a guide, the 4th (7th at worst). About 1 in 25 players find it on their very first expedition. No
+  expedition ever comes home with nothing: a new bird or a clue every time.
 
 ## The livestream (feeder cam)
 

@@ -173,8 +173,9 @@ Treat the state as read-only outside the engine. It is plain JSON (safe to `JSON
 
   expedition: null | {            // the expedition under way (v11; shares the one trip slot with `trip`, see "Expeditions")
     expeditionId, startedAt, endsAt,
-    cost: { coins, feathers, trinkets },   // everything paid, the guide's trinkets included (refunded if a save upgrade drops it)
-    guide,                        // true when a guide was hired (shorter, every bird likelier)
+    cost: { coins, feathers, trinkets },   // everything paid, the guide's trinkets included (refunded if a save upgrade drops it;
+                                  // never more than the fare plus the guide)
+    guide,                        // true when a guide was hired (shorter, every bird likelier; any truthy `guide` payload hires one)
     ready,                        // true once advance() has passed endsAt
     plan: [{ at, speciesId }],    // finds still to be revealed, rolled at the start - do not show (spoilers)
     sightings: [speciesId, ...],  // revealed so far (expedition bird ids, never porch birds)
@@ -651,8 +652,8 @@ Failure: `{ ok: false, error: 'code', ... }` and the state is unchanged (apart f
 | `claimGrant` | `{grantId}` (active and done) | `reward` | `unknown_grant`, `not_complete` |
 | `startTrip` | `{regionId, guide?}` (`guide: true` hires a guide for trinkets) | `cost` (coins), `price` (`{coins, trinkets?}` paid), `guide`, `endsAt` | `no_home`, `unknown_region`, `home_region`, `trip_in_progress`, `expedition_in_progress` (+`expeditionId`; v11), `invites_waiting` (+`waiting`), `cannot_afford` (+`price`: the coins, plus the guide's trinkets when asked) |
 | `finishTrip` | `{speciesId?}` (the player's pick among the new birds sighted; omit for a random pick) | `regionId`, `speciesId` (the new bird, or null), `chosen` (true when the pick was the player's), `sightings`, `souvenir` (`{coins, trinkets, feathers}` or null) | `no_trip`, `trip_not_finished` (+`endsAt`), `not_sighted` (+`choices`: the ids that may be picked) |
-| `startExpedition` | `{expeditionId, guide?}` (`guide: true` hires a guide for trinkets) | `expeditionId`, `price` (`{coins, feathers, trinkets?}` paid: no feather on the first one there; half the coins and no feather on a revisit), `guide`, `endsAt`, `durationMs` | `unknown_expedition`, `expeditions_locked` (+`trips`, `need`), `trip_in_progress` (a trip or an expedition is out), `cannot_afford` (+`price`) |
-| `finishExpedition` | — | `expeditionId`, `sightings`, `newFinds` (first finds), `repeats` (sightings found on an earlier expedition), `coins` (footage fees: `footageCoins` x repeats), `keepsakes` (keepsake ids given), `clueGained`, `clueIndex` / `clueText` (the diary note of the clue just gained: the legend's `clues[n - 1]` for the nth clue; null without a clue), `clues` (now), `souvenir` (`{id, name, note}` on the legend's first find, else null), `feathers` (given), `completed` | `no_expedition`, `expedition_not_finished` (+`endsAt`) |
+| `startExpedition` | `{expeditionId, guide?}` (a truthy `guide` hires a guide for trinkets, like `startTrip`) | `expeditionId`, `price` (`{coins, feathers, trinkets?}` paid: the full fare until the place is complete, the first expedition included; half the coins and no feather on a revisit), `guide`, `endsAt`, `durationMs` | `unknown_expedition`, `expeditions_locked` (+`trips`, `need`), `expedition_in_progress` (+`expeditionId`), `trip_in_progress` (a regular trip is out), `cannot_afford` (+`price`) |
+| `finishExpedition` | — | `expeditionId`, `sightings`, `newFinds` (first finds), `repeats` (sightings found on an earlier expedition), `footage` (`[{speciesId, coins, feathers}]`, one per repeat: its footage fee), `coins` (the footage fees together), `keepsakes` (keepsake ids given), `clueGained`, `clueIndex` / `clueText` (the diary note of the clue just gained: the legend's `clues[n - 1]` for the nth clue; null without a clue), `clues` (now), `souvenir` (`{id, name, note}` on the legend's first find, else null), `feathers` (all given: the legend's re-sighting fee, its first-find feathers and the completion feathers), `completed` | `no_expedition`, `expedition_not_finished` (+`endsAt`) |
 | `sponsorReserve` | `{regionId}` | `regionId`, `level` (new), `price` | `no_home`, `unknown_region`, `max_level`, `no_birds` (no bird of that region on the home list), `cannot_afford` (+`price`) |
 | `dismissAway` | — | — | `no_recap` |
 
@@ -774,8 +775,8 @@ Returned by `advance` and inside action results; delivered to `store.onEvent(fn)
 | `tripCost(state, regionId)`, `tripDuration(state, regionId, guide?)`, `tripDistance(state, regionId)`, `guidePrice(state, regionId)` | coins, ms (shorter with a guide), distance rank 1 (nearest) .. 5, `{trinkets}` for a guide |
 | `tripStatus(state, now?)` | `null` or `{regionId, region, startedAt, endsAt, remainingMs, progress (0..1), ready, guide, sightings, newSightings, sightingsToCome}` |
 | `expeditionsUnlocked(state)` | true once a home is chosen and `stats.trips >= TUNING.expedition.unlockTrips` (5) |
-| `expeditionOptions(state)` | one row per expedition: `{expeditionId, expedition, cost ({coins, feathers}: what the next one costs), fullFare ({coins, feathers}: the data fare), firstVisit (no feather this time), revisit (complete: the lower fare), durationMs, guidePrice ({trinkets}), guideDurationMs, found: [speciesId], missing: [speciesId], newBirdSure (the next one is sure to bring a new bird), clues, pityClues, pityAt (clues that make the legend certain: one fewer with its gear), gearPity (its gear is owned), clueNotes ([text]: the diary notes of the clues held), footageCoins, legend, legendFound, complete, trips, unlockTrips, available, reason, affordable, guideAffordable}`; `reason` is `null`, `'expeditions_locked'`, `'trip_in_progress'` (a trip or an expedition is out) or `'cannot_afford'` |
-| `expeditionChances(state, expeditionId, guide?)` | `null` for an unknown id, else one row per bird in display order: `{speciesId, bird, legend, found, base, gear (camera item id or null), gearOwned, gearMult, guide, guideMult, clues, clueBonus, pityAt (legend row: clues that make it certain; null elsewhere), gearPity (legend row: its gear is owned, so pity comes a clue sooner), pity, chance}`. Use it for "the trail cam helps here" and to show the odds a guide would give. These are the rolled odds; the new-bird guarantee comes on top. |
+| `expeditionOptions(state)` | one row per expedition: `{expeditionId, expedition, cost ({coins, feathers}: what the next one costs), fullFare ({coins, feathers}: the data fare), revisit (complete: the lower fare), durationMs, guidePrice ({trinkets}), guideDurationMs, found: [speciesId], missing: [speciesId], newBirdSure (the next one is sure to bring a new bird), clues, pityClues, pityAt (clues that make the legend certain: one fewer with its gear), gearPity (its gear is owned), clueNotes ([text]: the diary notes of the clues held; **every** note once the legend is found, so a player whose luck or trail cam skipped some pages can still read them), footage ([{speciesId, coins, feathers}] in display order: what a repeat sighting of each bird pays), legend, legendFound, complete, trips, unlockTrips, available, reason, affordable, guideAffordable}`; `reason` is `null`, `'expeditions_locked'`, `'trip_in_progress'` (a regular trip is out), `'expedition_in_progress'` (an expedition is out) or `'cannot_afford'` |
+| `expeditionChances(state, expeditionId, guide?)` | `null` for an unknown id, else one row per bird in display order: `{speciesId, bird, legend, found, base, gear (camera item id or null), gearOwned, gearMult, guide, guideMult, clues, clueBonus, pityAt (legend row: clues that make it certain; null elsewhere), gearPity (legend row: its gear is owned, so pity comes a clue sooner), pity, chance, footage ({coins, feathers}: what a repeat sighting pays)}`. Use it for "the trail cam helps here" and to show the odds a guide would give. These are the rolled odds; the new-bird guarantee comes on top. |
 | `expeditionDuration(expeditionId, guide?)` | ms (rounded to 15 min; 0 for an unknown id) |
 | `expeditionStatus(state, now?)` | `null` or `{expeditionId, expedition, startedAt, endsAt, remainingMs, progress (0..1), ready, guide, sightings, newSightings}` (no count of finds still to come: that would be a spoiler) |
 | `channelIncomeRate(state)` | ad money per hour; 0 unless a stream is live |
@@ -807,35 +808,38 @@ visit the porch or the livestream, never go on the home list, into `state.journa
 `journalCompletion` does not count them. They live in their own state (`expedition`, `expeditions`, `expeditionLog`).
 
 The first expedition is `hokkaido_marsh`, "Hokkaido Winter Marsh" (eastern Hokkaido in winter: the Kushiro marshes and
-the crane sanctuary, and a fish-owl hide by a stream on the Shiretoko Peninsula). Fare 500 coins + 1 feather (no
-feather the first time; 250 coins and no feather once complete), 8 h (4 h 45 min with a guide), guide 60 trinkets. Its
-birds, base find chance and the camera gear that helps:
+the crane sanctuary, and a fish-owl hide by a stream on the Shiretoko Peninsula). Fare 500 coins + 1 feather (every
+time until complete; 250 coins and no feather once complete), 8 h (4 h 45 min with a guide), guide 60 trinkets. Its
+birds, base find chance, the camera gear that helps and what a repeat sighting pays:
 
-| Bird | find | gear |
-| --- | --- | --- |
-| Blakiston's Fish Owl (the legend) | 0.06 | trail cam |
-| Red-crowned Crane | 0.9 | — |
-| Whooper Swan | 0.8 | — |
-| Steller's Sea Eagle | 0.45 | zoom lens |
-| Crested Kingfisher | 0.3 | tripod |
-| Ural Owl | 0.25 | parabolic mic |
+| Bird | find | gear | footage fee |
+| --- | --- | --- | --- |
+| Blakiston's Fish Owl (the legend) | 0.04 | trail cam | 150 coins + 1 feather |
+| Red-crowned Crane | 0.9 | — | 15 |
+| Whooper Swan | 0.8 | — | 20 |
+| Steller's Sea Eagle | 0.6 | zoom lens | 25 |
+| Crested Kingfisher | 0.3 | tripod | 45 |
+| Ural Owl | 0.25 | parabolic mic | 55 |
+
+(Loop 3: the sea eagle went from 0.45 to 0.6, since it is near-certain on the winter boats off Rausu; the kingfisher
+and the Ural owl stay the hard commoners. The fish owl went from 0.06 to 0.04: see the odds below.)
 
 **Rules.**
 
 - **Unlock:** after `unlockTrips` (5) finished regular trips (`stats.trips`). Expeditions do not count as trips.
-- **One slot:** expeditions share the single trip slot. `startExpedition` fails with `trip_in_progress` while
-  `state.trip` or `state.expedition` is set, and `startTrip` fails with `expedition_in_progress` while an expedition is
-  out (`tripOptions` rows say `reason: 'expedition_in_progress'`). Open invitations (`invite.max`) do **not** block
-  expeditions.
-- **Price** (`expeditionOptions` `cost`): the fare (`{coins, feathers}`), plus the guide's trinkets with `guide: true`.
-  The **first** expedition to a place (`trips === 0`) costs no feather, so the feather fare never fights the first
-  camera gear. A **completed** place can be **revisited** for `revisitCoinShare` (half) of the coins and no feather
-  (the guide still costs its trinkets). There is no `expedition_complete` refusal any more. Everything paid is kept in
-  `expedition.cost`.
+- **One slot:** expeditions share the single trip slot. `startExpedition` fails with `expedition_in_progress`
+  (+`expeditionId`) while an expedition is out and `trip_in_progress` while a regular trip is out; `startTrip` fails
+  with `expedition_in_progress` while an expedition is out. `tripOptions` and `expeditionOptions` rows give the same
+  two reasons. Open invitations (`invite.max`) do **not** block expeditions.
+- **Price** (`expeditionOptions` `cost`): the full fare (`{coins, feathers}`) every time until the place is complete,
+  the first expedition included (loop 3 dropped loop 2's "first one costs no feather": it saved one feather and added a
+  code path), plus the guide's trinkets with a truthy `guide`. A **completed** place can be **revisited** for
+  `revisitCoinShare` (half) of the coins and no feather (the guide still costs its trinkets). There is no
+  `expedition_complete` refusal. Everything paid is kept in `expedition.cost`.
 - **The whole outcome is rolled at the start** (deterministic, from `state.rng`): one draw per bird in display order.
   A bird's chance is `min(maxChance 0.95, find x gearMult 1.4 if its gear is owned x guide findMult 1.6 if guided)`; the
-  legend's is `min(0.95, (find + clues x clueBonus 0.08) x the same multipliers)`, and **certain** once
-  `clues >= pityAt`: `pityClues` (4), or `pityClues - gearPity` (3) when the legend's own gear (the trail cam) is owned.
+  legend's is `min(0.95, (find + clues x clueBonus 0.02) x the same multipliers)`, and **certain** once
+  `clues >= pityAt`: `pityClues` (7), or `pityClues - gearPity` (6) when the legend's own gear (the trail cam) is owned.
 - **A new bird every time** while any non-legend bird is missing: if no missing non-legend bird rolled, one is added
   (weighted by `find`). Once the non-legend birds are all found and nothing rolled, one non-legend bird is added anyway
   (weighted by `find`), so an expedition is never empty-handed. The legend never comes from these: it keeps its own
@@ -844,39 +848,59 @@ birds, base find chance and the camera gear that helps:
   been found before.
 - **`finishExpedition`** (once `now >= endsAt`): reveals anything left, records first finds (`found[id] = now`) and
   gives each newly found bird's keepsake; each **repeat sighting** (a bird found on an earlier expedition) pays a
-  footage fee of `footageCoins` (40). Not a coin farm: a bird can be sighted once per expedition, so the most a revisit
-  can earn is 6 x 40 = 240 < its 250-coin fare (and before completion at most 5 x 40 = 200 < 500); both are tested
-  for every expedition. A clue is added if `clue` (max `pityClues`; clues go back to 0 once the legend is found), with
-  its **diary note**: the nth clue gets the legend's `clues[n - 1]` (`clueIndex`, `clueText` in the result and the
-  `expeditionFinished` event; `expeditionOptions` lists the notes held as `clueNotes`). The legend's first find gives its
+  **footage fee by rarity**: `round5(footageK / find)` coins (`footageK` 14: crane 15, swan 20, sea eagle 25,
+  kingfisher 45, Ural owl 55), and the legend's re-sighting pays `legendFootage` (150 coins + 1 feather). The fee
+  uses the base `find`, so gear and guides change how often a bird is filmed, not what its footage is worth. Not a
+  coin farm: **on average a revisit never pays back its fare** for any gear or guide setup, valuing a feather
+  generously at 500 coins and leaving the guide's trinkets out (tested on a fixed 400-seed sample per setup; numbers
+  below). A single lucky revisit can beat it (every bird including the fish owl: 310 coins + 1 feather), which is the
+  point. Before completion at least one bird is still unfound, so the best case is 150 + 55 + 45 + 25 + 20 = 295 <
+  500 coins and at most the 1 feather the fare cost (tested for every expedition). A clue is added if `clue` (max
+  `pityClues`; clues go back to 0 once the legend is found), with its **diary note**: the nth clue gets the legend's
+  `clues[n - 1]` (`clueIndex`, `clueText` in the result and the `expeditionFinished` event; `expeditionOptions` lists
+  the notes held as `clueNotes`, and every note once the legend is found). The legend has `pityClues` (7) notes, one
+  for every clue a player can hold. The legend's first find gives its
   **souvenir** (a purely decorative porch keepsake, `souvenir: {id, name, note}` on the bird) and `legendFeathers` (3);
   finding the last bird of the expedition sets `completedAt` and gives `completeFeathers` (5). Both feather rewards come
   once. `trips` goes up and the expedition is logged in `expeditionLog` (the latest `logMax` 60 are kept).
-- **Odds (measured, 10,000 games each, `finishExpedition` until complete; loop 2).** No expedition comes home with
-  nothing: 0% bring neither a new bird nor a clue (loop 1: 21.5%). The ones without a new bird are the legend hunt
-  after the other five are found, and each of those gives a clue.
+- **Odds (measured, 10,000 games each, `finishExpedition` until complete; loop 3).** No expedition comes home with
+  nothing: every one brings a new bird or a clue (none of the measured expeditions brought neither). The ones without a new bird are
+  the legend hunt after the other five are found; each gives a clue and now pays footage fees.
 
-  | | new bird | legend: median / 90th / worst (on the 1st) | all six: median / 90th / 99th / worst (mean) |
-  | --- | --- | --- | --- |
-  | no gear, no guide | 87.6% | 4 / 5 / 5 (6.3%) | 4 / 5 / 5 / 5 (4.10) |
-  | trail cam only | 95.7% | 4 / 4 / 4 (8.6%) | 4 / 4 / 5 / 5 (3.57) |
-  | every camera + guide | 83.9% | 3 / 4 / 4 (13.5%) | 3 / 4 / 4 / 4 (2.90) |
+  | | new bird | legend: median / 90th / worst (on the 1st) | all six: median / 90th / 99th / worst (mean) | a revisit: average return vs fare |
+  | --- | --- | --- | --- | --- |
+  | no gear, no guide | 59.0% | 7 / 8 / 8 (3.9%) | 7 / 8 / 8 / 8 (6.28) | 78 coins + 0.04 feathers vs 250 coins |
+  | trail cam only | 67.3% | 6 / 7 / 7 (5.5%) | 6 / 7 / 7 / 7 (5.42) | 81 coins + 0.06 feathers vs 250 coins |
+  | every camera, no guide | 61.0% | 6 / 7 / 7 (5.5%) | 6 / 7 / 7 / 7 (5.32) | 97 coins + 0.06 feathers vs 250 coins |
+  | no gear + guide | 55.1% | 5 / 8 / 8 (6.3%) | 5 / 8 / 8 / 8 (5.37) | 110 coins + 0.07 feathers vs 250 coins + 60 trinkets |
+  | every camera + guide | 57.5% | 4 / 7 / 7 (8.9%) | 4 / 7 / 7 / 7 (4.54) | 132 coins + 0.09 feathers vs 250 coins + 60 trinkets |
 
-  ("new bird" is the share of expeditions, until completion, that brought at least one first find.) Loop 1 needed 16
-  expeditions at the 99th percentile and 31 at worst; now the worst is 5, the legend's pity bound (the five other birds
-  take at most five expeditions). A revisit with every camera and a guide films about 4.2 birds (about 170 coins of
-  fees) for 250 coins and 60 trinkets.
+  ("new bird" is the share of expeditions, until completion, that brought at least one first find.) Loop 2's legend
+  came on a schedule (pity on the 5th expedition, median 4, the same expedition that completed the set). Loop 3 made it
+  rarer: `pityClues` 4 -> 7, `clueBonus` 0.08 -> 0.02 and the fish owl's `find` 0.06 -> 0.04. The asked-for 0.06 /
+  0.03 measured 6 / 8 / 8 with no gear but only 5 with the trail cam and 4 with every camera and a guide; 0.04 / 0.02
+  keeps the no-gear median at 7 and moves each geared setup up one. With every camera and a guide the median is
+  still 4 (mean 4.45): the guide's 1.6x applies to the legend too, which is what makes it worth hiring for the hunt.
+  The five commoners still come in five expeditions at most, so the set now waits on the legend: the 1-3 expeditions
+  after the commoners bring a clue each and footage fees rather than a new bird (hence the lower "new bird" share).
+  Measured with a throwaway script that skips the porch between start and finish (the outcome is rolled at the
+  start); the tests check the same bounds on played games.
 - Expedition bird ids, keepsake ids and souvenir ids are unique across the game (tested).
 
-**Economy (measured with `tools/sim.mjs` bots, 2026-12-22).** The 5th trip comes on day 2.6-3.6 for the casual bot
-(day 2.2-2.5 obsessive, day 7-9 neglectful). By then the casual bot has earned 1,700-2,700 coins and 3-9 feathers in
-all (1-7 in hand, a point-and-shoot bought) and earns about 1,000-1,600 coins and 2-5 feathers a day, so an expedition
-is about half a day's coins and one of the day's feathers: affordable from the moment it unlocks for a player who saves
-for it (a bot that saves from the unlock went on its first expedition on day 3.4-5). Neglectful players earn about 450
-coins a day by then, so for them an expedition is about a day's coins. The camera gear that helps (tripod 8, trail cam
-12, zoom lens 20, parabolic mic 26 feathers) comes later, so the odds improve as the porch grows. No tuning was changed.
-(Loop 2: the first expedition to a place now costs no feather, so the first trip there never competes with the first
-camera gear; these bot numbers were measured before that change and before the footage fees.)
+**Economy (measured with `tools/sim.mjs` bots, loop 3, 2026-12-22, seeds 1-8).** `tools/sim.mjs` does not play
+expeditions (its bots never start one), so these numbers come from its bots' porch economy, read through its `check`
+hook at the moment of the 5th trip; nothing in them depends on expedition tuning. The 5th trip comes on day 2.6-3.5
+for the casual bot (day 2.2-2.4 obsessive, day 7.5-11.5 neglectful). By then the casual bot has earned 1,660-2,490
+coins and 3-7 feathers in all (90-320 coins and 1-5 feathers in hand) and earns about 880-1,660 coins and 0-4 feathers
+in the next 24 hours, so an expedition is about half a day's coins and one of the day's feathers. A player who banks
+everything from the unlock on (hand + earnings since) can pay the full first fare (500 coins + 1 feather) on day
+3.0-4.0 casual, 2.4-2.5 obsessive, 9.5-12.5 neglectful; neglectful bots earn very unevenly by then (20-1,040 coins in
+a day), so for them an expedition is about a day's coins or more. The camera gear that helps (tripod 8, trail cam 12,
+zoom lens 20, parabolic mic 26 feathers) comes later, so the odds improve as the porch grows. With loop 3 the first
+expedition costs its feather again (as in loop 1), and footage fees do not touch the first expedition, so no bot
+number depends on the loop 2 or loop 3 changes. A bot that plays expeditions has not been written: the time to
+complete Hokkaido in days (7 expeditions at the median, each 8 h of the shared travel slot plus saving for the fare)
+is not measured.
 
 ## Grants
 
@@ -1025,7 +1049,7 @@ Porch spots: 3 to start; the 4th costs 120 coins + 15 trinkets, the 5th 450 coin
 | `guide` | trinketsBase 15, trinketsPerDist 10, durationMult 0.6, rareBoost 2 | trip guide (see "Trip guides") |
 | `upgrade` | maxTier 3, costMult [0.75, 1.5, 2.5], minCost 10, attract 0.25, comfort 0.08, play 0.04, names | decor upgrades (see "Decor upgrades") |
 | `reserve` | maxLevel 10, coinBase 780, coinGrowth 1.55, trinketsPerLevel 15, feathersPerLevel 2, bonus 0.05 | habitat sponsorship (see "Reserves") |
-| `expedition` | unlockTrips 5, gearMult 1.4, guide {durationMult 0.6, findMult 1.6}, maxChance 0.95, clueBonus 0.08, pityClues 4, gearPity 1, footageCoins 40, revisitCoinShare 0.5, legendFeathers 3, completeFeathers 5, logMax 60 | expeditions (fares, durations and guide prices are in `js/data/expeditions.js`; see "Expeditions") |
+| `expedition` | unlockTrips 5, gearMult 1.4, guide {durationMult 0.6, findMult 1.6}, maxChance 0.95, clueBonus 0.02, pityClues 7, gearPity 1, footageK 14 (a repeat sighting pays round5(14 / find) coins), legendFootage {coins 150, feathers 1}, revisitCoinShare 0.5, legendFeathers 3, completeFeathers 5, logMax 60 | expeditions (fares, durations and guide prices are in `js/data/expeditions.js`; see "Expeditions") |
 | `awayMs` | 10 min | gap that counts as "away" |
 
 First-trip fare / duration by home, nearest first (with a guide: 25 / 35 / 45 / 55 / 65 trinkets and
@@ -1197,6 +1221,11 @@ still comes about 0.07 times an hour and the porch earns about a tenth of what i
   to `sightings` (it has all been revealed). One with an empty plan and no sightings gets **one find** (not a refund):
   the first missing non-legend bird in display order, else the first non-legend bird, halfway through. Migration
   stays stable (`migrate(migrate(x))` equals `migrate(x)`, so a refund happens once).
+  Loop 3 (same v11): `cost` is capped per currency at that expedition's fare plus its guide (coins at `fare.coins`,
+  feathers at `fare.feathers`, trinkets at `guide.trinkets`; an unknown expedition: the largest of each in
+  `EXPEDITIONS`), so a refund never pays back more than an expedition can cost (a save with
+  `cost {coins: 1e15, feathers: 9999, trinkets: 9999}` refunds 500 / 1 / 60). `guide` is read as `!!guide` (like
+  trips). Clues are clamped to the new `pityClues` (7).
 - Loading a save whose `version` is older than `VERSION` first copies the original text to
   `porchlight.save.backup`.
 - A save that does not parse, or is not a Porchlight save, is copied to `porchlight.save.corrupt`

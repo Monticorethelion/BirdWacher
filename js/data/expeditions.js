@@ -11,7 +11,7 @@
 // Bird: { id, name, sci, expedition, size ('s'|'m'|'l'|'xl'), legend, find (base chance to be found on one
 //         expedition), gear (camera item id whose ownership raises the chance, or null), blurb, funFact (true),
 //         call, keepsake {id, name, note} (given on the first find), souvenir {id, name, note} (legend only:
-//         a purely decorative porch keepsake), clues [text] (legend only: diary notes, one per clue in order) }
+//         a purely decorative porch keepsake), clues [text] (legend only: diary notes, one per clue in order, at least TUNING.expedition.pityClues) }
 
 const HOUR = 60 * 60 * 1000;
 
@@ -38,7 +38,7 @@ export const EXPEDITION_BIRDS = [
     expedition: 'hokkaido_marsh',
     size: 'xl',
     legend: true,
-    find: 0.06,
+    find: 0.04,
     gear: 'trail_cam',
     blurb: 'Late at night in the hide beside the stream, tea long gone cold. Then something as big as a fire hydrant, with ear tufts, dropped onto the bank, stared at me with yellow eyes, and waded in for its supper like it owned the river. It does.',
     funFact: 'A pair sings a duet: the male hoots twice and the female answers once, so close together that it can sound like a single owl.',
@@ -50,15 +50,18 @@ export const EXPEDITION_BIRDS = [
     },
     // clue notes, one per clue in order (the nth clue gets clues[n - 1]); at least TUNING.expedition.pityClues of them
     clues: [
-      'Fish scales on the snowy bank, glinting in the torchlight. Something ate well here last night.',
-      'Huge prints at the stream edge, four toes splayed in the snow. I put my glove beside one for scale and laughed out loud.',
-      'The recorder caught a deep double hoot at 2 a.m., then a single answer. Two of them. Close.',
-      'A pellet under the big elm, longer than my finger and full of tiny fish bones. The guesthouse owner just nodded.',
+      'Fish scales on the snowy bank, big as my thumbnail and glinting in the torchlight. Trout, the guesthouse owner said. Something ate well here last night.',
+      'Huge prints in the snow at the stream edge, two toes pointing forward and two back. I put my glove beside one for scale and laughed out loud.',
+      'A pellet under the big elm, longer than my finger and packed with fish bones. In spring, the guesthouse owner said, there is a frog\'s leg or two in them as well.',
+      'A char as long as my forearm, dropped on the ice by the open water, with four deep talon holes across its back. Whatever dropped it is strong enough to fly off with a fish that size.',
+      'A huge brown feather with dark bars, caught on the hide window. It is stiffer than an owl feather should be: the fish can\'t hear it coming, the guesthouse owner said, so it never needed to fly quietly. Far too big for the Ural owl.',
+      'The recorder caught a deep double hoot at 2 a.m., then a single answer, so close together they sounded like one bird. Two of them. Close.',
+      'The guesthouse owner showed me the hollow in an old riverside tree where a pair raised a chick last spring. There are fewer than a hundred pairs in all of Japan. One more night, she said.',
     ],
     souvenir: {
       id: 'carved_fish_owl',
       name: 'Carved fish owl',
-      note: 'A little wooden owl from the guesthouse by the stream, ear tufts and all. It sits on the porch rail and keeps an eye on the feeder for me.',
+      note: 'A little wooden owl carved in Hokkaido, ear tufts and all. The Ainu call the fish owl Kotan kor kamuy, the god who protects the village, and now it sits on the porch rail and keeps an eye on the feeder for me.',
     },
   },
   {
@@ -104,7 +107,7 @@ export const EXPEDITION_BIRDS = [
     expedition: 'hokkaido_marsh',
     size: 'xl',
     legend: false,
-    find: 0.45,
+    find: 0.6,
     gear: 'zoom_lens',
     blurb: 'Out on the drift ice before dawn, an eagle with a huge yellow-orange beak sat on a floe and glared at the sunrise. It did not care about me in the slightest. I have never felt so small or so happy.',
     funFact: 'It breeds in the Russian Far East, and many spend the winter on the drift ice off the Shiretoko Peninsula in Hokkaido.',
