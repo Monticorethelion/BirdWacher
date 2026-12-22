@@ -19,6 +19,12 @@ Ideas, open questions and unbuilt plans. Nothing here is decided. When Monti app
   supports a random pick, so this could come back as an option.
 - **Seasonal and time-of-day birds:** rare birds that only come in certain seasons or at certain times of day.
   Suggested by Claude on 2026-11-28, never approved.
+- **Female varieties and new species** (Monti asked 2026-12-22; research only, not approved yet): add a female look
+  for about 20 birds whose females clearly differ, and up to 10 new species per region. Claude and three outside
+  agents all said yes to females and "yes, in waves" to new species (4 per region first, the rest later, maybe as
+  seasonal visitors). Female art already exists for 18 species in `js/art/bird.js` (VARIANTS) but the game never
+  uses it; Gambel's Quail, Green Honeycreeper and Varied Thrush have none. Full lists and the agents' answers:
+  [research doc](https://claude.ai/artifact/QhU59okv1FS6Dnic7J1yVy).
 - **"On air" badge on the porch** linking to the studio while a stream is live (engine supports it, not built).
 
 ## Critic leftovers (latest round of each part)
