@@ -19,6 +19,12 @@ const HINTS = {
   stellers_sea_eagle: ['fierce', 'fierce, over the drift ice'],
   crested_kingfisher: ['quick', 'quick, by the rapids'],
   ural_owl: ['pale', 'pale, in the woods at dusk'],
+  marvelous_spatuletail: ['legend', 'tiny, in one valley only'],
+  andean_cock_of_the_rock: ['showy', 'showy, in the gully at first light'],
+  giant_antpitta: ['round', 'round, hopping out for worms'],
+  sword_billed_hummingbird: ['nimble', 'nimble, at the long pink flowers'],
+  jocotoco_antpitta: ['shy', 'shy, in the bamboo down south'],
+  plate_billed_mountain_toucan: ['bold', 'bold, high in the fruiting trees'],
 };
 const SIZE = { s: 'small', m: 'mid-sized', l: 'big', xl: 'big' };
 
@@ -31,6 +37,64 @@ export function hintWord(bird) {
 export function hintLine(bird) {
   if (!bird) return '';
   return (HINTS[bird.id] || [])[1] || (bird.legend ? 'huge, out after dark' : SIZE[bird.size] || '');
+}
+
+// a found bird's name under its slot on the travel desk card, short enough for a sixth of the card
+const SHORT = {
+  blakistons_fish_owl: 'Fish Owl', red_crowned_crane: 'Crane', whooper_swan: 'Swan', stellers_sea_eagle: 'Sea Eagle',
+  crested_kingfisher: 'Kingfisher', ural_owl: 'Ural Owl',
+  marvelous_spatuletail: 'Spatuletail', andean_cock_of_the_rock: 'Cock-of-the-rock', giant_antpitta: 'Giant Antpitta',
+  sword_billed_hummingbird: 'Swordbill', jocotoco_antpitta: 'Jocotoco', plate_billed_mountain_toucan: 'Mountain-Toucan',
+};
+/** A found expedition bird's short name: "Sea Eagle", "Swordbill". */
+export function shortName(bird) {
+  if (!bird) return '';
+  return SHORT[bird.id] || bird.name;
+}
+
+// What the screens say about an expedition's legend before it is named (its first find stays a surprise until the field
+// notes): where it shows up, the night (or dawn) of the reveal, and the revisit's promise. One entry per expedition.
+const LEGEND_WORDS = {
+  hokkaido_marsh: {
+    spot: 'something at the stream',                                   // the postcard sticker and the away recap card
+    news: 'Something happened at the stream.',                         // the away recap line
+    sighting: 'something huge came down to the stream last night...',  // the note when it is found while away
+    kicker: 'The last night at the {name}, down by the stream...',     // field notes, before "Look closer"
+    veil: 'Something huge is wading into the water...',
+    there: 'wading into the stream for its supper',                    // "... and there it was: wading into the stream for its supper."
+    missed: 'Not tonight...',                                          // field notes with a clue
+    pieced: 'after the night by the stream',                           // the journal's full diary once it is found
+    revisit: 'and the cranes still dance',                             // the permit's promise on a revisit
+    rumour: 'Everyone at the guesthouse talks about it, and nobody has a photo. Something huge that only comes down to the water after dark.',   // the journal, not found yet
+    hidden: 'Every night it stays hidden, I find a clue.',
+    souvenir: 'the night I find it',                                   // "Something for the porch, the night I find it."
+  },
+  andes_antpitta_farm: {
+    spot: 'something at the feeders',
+    news: 'Something happened at the feeders.',
+    sighting: 'something tiny came to the feeders at first light...',
+    kicker: 'The last morning at the {name}, by the feeders at first light...',
+    veil: 'Something tiny is hovering at the feeder...',
+    there: 'hovering at the feeder, waving its tail at me',
+    missed: 'Not this time...',
+    pieced: 'after the morning at the feeders',
+    revisit: 'and the antpittas still come out for their worms',
+    rumour: 'Everyone at the lodges talks about it, and everyone hopes for a photo. Something tiny that lives in one valley and nowhere else.',
+    hidden: 'Every morning it stays hidden, I find a clue.',
+    souvenir: 'the day I find it',
+  },
+};
+const LEGEND_DEFAULT = {
+  spot: 'something out there', news: 'Something happened out there.', sighting: 'something very rare showed itself...',
+  kicker: 'The last day at the {name}...', veil: 'Something is out there...', there: 'right in front of me',
+  missed: 'Not this time...', pieced: 'after the expedition', revisit: 'and every bird is still there',
+  rumour: 'Everyone talks about it, and hardly anyone has seen it.', hidden: 'Every time it stays hidden, I find a clue.', souvenir: 'the day I find it',
+};
+/** The legend's words for an expedition (`name` fills {name}). */
+export function legendWords(expeditionId, name = '') {
+  const w = { ...LEGEND_DEFAULT, ...(Object.prototype.hasOwnProperty.call(LEGEND_WORDS, expeditionId) ? LEGEND_WORDS[expeditionId] : {}) };
+  w.kicker = w.kicker.replace('{name}', name);
+  return w;
 }
 
 /**

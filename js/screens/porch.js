@@ -202,12 +202,14 @@ function floorShifts(s) {
 // ───────────────────────── the screen ─────────────────────────
 // Expedition souvenirs (v11): purely decorative porch keepsakes, one per legend found (js/data/expeditions.js).
 const SOUV_X = 40 / 390, SOUV_W = 0.13;   // on the railing at the far left, clear of the corner post, the back-row seats and the feeder (fractions of the design box)
+const SOUV_STEP = SOUV_W + 0.01;            // each expedition has its own place on the rail, left to right in EXPEDITIONS order, so none overlap and none move
 const SOUV_SEEN_KEY = 'pb-souvenirs-seen';   // souvenirs already welcomed with a glow and a note
 function porchSouvenirs(s) {
-  s = beforeNotes(s);   // the carved owl waits for the field notes' reveal
-  return EXPEDITIONS.filter(ex => s.expeditions && s.expeditions[ex.id] && s.expeditions[ex.id].souvenir)
-    .map(ex => ({ expedition: ex, souvenir: EXPEDITION_BIRD_BY_ID[ex.legend] && EXPEDITION_BIRD_BY_ID[ex.legend].souvenir }))
-    .filter(x => x.souvenir);
+  s = beforeNotes(s);   // a souvenir waits for the field notes' reveal
+  return EXPEDITIONS.map((ex, slot) => ({ expedition: ex, slot, x: SOUV_X + slot * SOUV_STEP }))
+    .filter(v => s.expeditions && s.expeditions[v.expedition.id] && s.expeditions[v.expedition.id].souvenir)
+    .map(v => ({ ...v, souvenir: EXPEDITION_BIRD_BY_ID[v.expedition.legend] && EXPEDITION_BIRD_BY_ID[v.expedition.legend].souvenir }))
+    .filter(v => v.souvenir);
 }
 
 export function mount(el, ctx) {
@@ -277,11 +279,11 @@ export function mount(el, ctx) {
     if (backdropEl.dataset.key !== home + tod) { backdropEl.innerHTML = backdropSVG(home, { timeOfDay: tod, porch: false, foreground: false }); backdropEl.dataset.key = home + tod; }
     const layers = porchLayersSVG({ regionId: home, timeOfDay: tod, items: list });
     porchEl.innerHTML = layers.floor; frameEl.innerHTML = layers.frame;
-    // an expedition souvenir (the legend's carved owl) stands on the far left of the railing
-    for (const x of souv.slice(0, 1)) {
+    // expedition souvenirs (each legend's keepsake: the carved owl, the carved gourd) stand at the left of the railing, each in its own place
+    for (const x of souv) {
       const w = SOUV_W, hh = w * W / H;
       const sv = h(`<button class="pb-souvenir" data-souvenir="${x.souvenir.id}" aria-label="${esc(x.souvenir.name)}"
-        style="left:${(SOUV_X - w / 2) * 100}%;top:${(PORCH_ANCHORS.railTop - hh * 0.94 + 0.002) * 100}%;width:${w * 100}%;height:${hh * 100}%">${souvenirSVG(x.souvenir.id, { size: 64 })}</button>`);
+        style="left:${(x.x - w / 2) * 100}%;top:${(PORCH_ANCHORS.railTop - hh * 0.94 + 0.002) * 100}%;width:${w * 100}%;height:${hh * 100}%">${souvenirSVG(x.souvenir.id, { size: 64 })}</button>`);
       sv.onclick = e => { e.stopPropagation(); if (arranging) return; sv.classList.remove('hop'); void sv.offsetWidth; sv.classList.add('hop'); note(`The ${x.souvenir.name.toLowerCase()} from the ${x.expedition.name} keeps an eye on the feeder for me.`); };
       porchEl.appendChild(sv);
     }
@@ -640,7 +642,8 @@ export function mount(el, ctx) {
   function railFree(x, ignore) {
     const half = 0.065;
     const blocks = [[0, 0.045], [0.875, 1]];
-    if (porchSouvenirs(st()).length) blocks.push([0, SOUV_X + SOUV_W / 2 + 0.01]);   // the carved owl on the rail
+    const souv = porchSouvenirs(st());
+    if (souv.length) blocks.push([0, Math.max(...souv.map(v => v.x)) + SOUV_W / 2 + 0.01]);   // the souvenirs on the rail
     for (const pl of Object.values(placements)) {
       if (pl.top < RAIL + 0.005 && pl.top + pl.height * 0.8 > RAIL - 0.105) blocks.push([pl.left + pl.width * 0.14, pl.left + pl.width * 0.86]);
     }
