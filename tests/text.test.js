@@ -5,7 +5,7 @@ import { BIRDS } from '../js/data/birds.js';
 import { EXPEDITIONS, EXPEDITION_BIRDS } from '../js/data/expeditions.js';
 import { STAGE_BY_ID } from '../js/data/items.js';
 import { count, withA, withThe } from '../js/ui.js';
-import { aBird } from '../js/screens/porch.js';
+import { aBird, starsHTML } from '../js/screens/porch.js';
 import { legendWords } from '../js/screens/xwords.js';
 import { guestPool, clipLine, clipCaption, layoutLine, grantTask } from '../js/screens/studio.js';
 
@@ -39,6 +39,8 @@ test('text: one of a thing is not "1 things"', () => {
   assert.equal(count(1.4, 'coin'), '1 coin');
   assert.equal(count(0, 'coin'), '0 coins');
   assert.equal(count(12500, 'coin'), '12.5k coins');
+  assert.match(starsHTML(1), /aria-label="1 star"/);
+  assert.match(starsHTML(3), /aria-label="3 stars"/);
 });
 
 test('text: a flock of titmice, and regions with "the"', () => {

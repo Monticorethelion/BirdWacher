@@ -49,7 +49,7 @@ export function priceHTML(price = {}) {
 export function starsHTML(n, max = 5) {
   let s = '';
   for (let i = 1; i <= max; i++) s += `<i class="pb-star ${i <= n ? 'on' : ''}">${ICONS.star}</i>`;
-  return `<span class="pb-stars" aria-label="${n} stars">${s}</span>`;
+  return `<span class="pb-stars" aria-label="${count(n, 'star')}">${s}</span>`;
 }
 const cap = t => t.charAt(0).toUpperCase() + t.slice(1);
 const birdName = id => (BIRD_BY_ID[id] && BIRD_BY_ID[id].name) || 'a bird';

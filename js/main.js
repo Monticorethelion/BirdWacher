@@ -1,7 +1,7 @@
 // App shell: HUD, tab navigation, screen mounting. Owned by the foundation.
 import { store } from './store.js';
 import { now, skip } from './clock.js';
-import { h, toast, fmtNum, keepFocus } from './ui.js';
+import { h, toast, fmtNum, keepFocus, count } from './ui.js';
 import { ICONS } from './art/icons.js';
 import { openSettings, noticeText, GEAR_SVG } from './settings.js';
 import { beforeNotes } from './screens/xwords.js';
@@ -72,7 +72,7 @@ function renderHud() {
   lastHud = key;
   const vals = [['coins', s.coins, 'coin'], ['trinkets', s.trinkets, 'trinket'], ['feathers', s.feathers, 'feather']];
   hudEl.innerHTML = vals.map(([k, v, icon], i) =>
-    `<button type="button" class="chip ${prev.length === 3 && prev[i] !== String(Math.floor(v)) ? 'bump' : ''}" data-currency="${k}" title="${k}" aria-label="${fmtNum(v)} ${k}: what are these?">${ICONS[icon] || ''}<b>${fmtNum(v)}</b></button>`).join('')
+    `<button type="button" class="chip ${prev.length === 3 && prev[i] !== String(Math.floor(v)) ? 'bump' : ''}" data-currency="${k}" title="${k}" aria-label="${count(v, icon)}: what are these?">${ICONS[icon] || ''}<b>${fmtNum(v)}</b></button>`).join('')
     + `<button class="hud-gear" type="button" data-act="settings" aria-label="Settings" title="Settings">${GEAR_SVG}</button>`;
 }
 
