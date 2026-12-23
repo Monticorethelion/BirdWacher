@@ -2145,6 +2145,8 @@ export function advance(state, now) {
       const nx = nextEvent(state);
       if (!nx || nx.t > now) break;
       const t = Math.max(nx.t, state.lastTick);
+      // read before the clock moves on: both can fall on this very moment, together (8 PM in New York is 0:00 UTC) or with another event
+      const bandAt = nextBandAt(state, state.lastTick), monthAt = nextMonthAt(state.lastTick);
       accrue(state, t - state.lastTick);
       state.lastTick = t;
       switch (nx.kind) {
@@ -2157,7 +2159,6 @@ export function advance(state, now) {
         }
         case 'arrive': arrive(state, t, events); break;
         case 'nightArrive': arriveNight(state, t, events); break;
-        case 'band': scheduleArrival(state, t); break;   // a new time of day: redraw both arrivals from the new rates
         case 'sighting': {
           const s = state.trip.plan.shift();
           state.trip.sightings.push(s.speciesId);
@@ -2176,7 +2177,6 @@ export function advance(state, now) {
         case 'expEnd': state.expedition.ready = true; events.push({ type: 'expeditionReady', at: t, expeditionId: state.expedition.expeditionId }); break;
         case 'footage': for (const g of state.grants.active) if (g.type === 'footage') grantDone(g, t, events); break;
         case 'grant': grantTick(state, t, events); break;
-        case 'month': monthTurns(state, t, events); break;
         case 'streamArrive': streamArrive(state, t, events); break;
         case 'streamLeave': streamLeave(state, t, events); break;
         case 'streamHop': streamHop(state, t, events); break;
@@ -2185,6 +2185,8 @@ export function advance(state, now) {
         case 'streamCritterGo': streamCritterGo(state, t, events); break;
         case 'streamQuiet': case 'streamCap': case 'streamScraps': endStream(state, t, events, nx.kind === 'streamCap' ? 'tired' : nx.kind === 'streamScraps' ? 'scraps' : 'quiet'); break;
       }
+      if (t === bandAt) scheduleArrival(state, t);   // a new time of day: redraw both arrivals from the new rates
+      if (t === monthAt) monthTurns(state, t, events);
     }
     accrue(state, now - state.lastTick);
   }

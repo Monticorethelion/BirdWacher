@@ -73,6 +73,26 @@ test('seasons: one long jump across month and season boundaries gives exactly th
   assert.equal(strip(a), strip(b));
 });
 
+test('seasons: the season turns in every time zone, also where dusk, night or morning starts at that very moment', () => {
+  // the calendar turns at 0:00 UTC: 8 PM in New York, 5 PM in Los Angeles (summer time) and 8 AM in Perth, when the porch's time of day changes too
+  for (const [region, month, tz, season] of [['eastern_backyard', 5, 240, 'summer'], ['eastern_backyard', 11, 300, 'winter'], ['pacific_coast', 8, 420, 'fall'], ['outback_station', 11, -480, 'summer'], ['english_hedgerow', 5, -60, 'summer']]) {
+    const turn = Date.UTC(2027, month, 1), start = () => { const s = home(turn - 30 * HOUR + 123457, region); E.setTimeZone(s, tz); return s; };
+    const live = start(), seen = [];
+    for (let t = live.lastTick + 5 * MIN; t < turn + HOUR; t += 5 * MIN) for (const ev of E.advance(live, t)) if (ev.type === 'seasonTurned') seen.push([ev.season, ev.at]);
+    assert.deepEqual(seen, [[season, turn]], `${region}, live`);
+    const away = start();
+    E.advance(away, turn + 33 * HOUR);
+    assert.equal(away.away.season, season, `${region}, after being away`);
+  }
+  // and the time of day still changes at that moment: at 8 PM in New York the owls' draw starts anew at the night rate
+  const s = home(Date.UTC(2027, 5, 1) - 1000);
+  E.setTimeZone(s, 240);
+  s.homeList.push('eastern_screech_owl');
+  const before = s.nextNightAt = Date.UTC(2027, 5, 3);
+  E.advance(s, Date.UTC(2027, 5, 1));
+  assert.notEqual(s.nextNightAt, before);
+});
+
 test('seasons: the season turning and a migrant coming back are events, and the away recap keeps them', () => {
   const t0 = Date.UTC(2027, 1, 27, 9);
   const s = home(t0);
