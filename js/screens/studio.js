@@ -1201,10 +1201,11 @@ function comingNow(state) {
   return out;
 }
 /** Best and usual stars my camera bag manages (optionally with extra gear). */
-export function cameraStars(state, extra = []) {
+/** `body`: work it out as if photos were taken with this camera, not the best one in the bag. */
+export function cameraStars(state, extra = [], body = null) {
   const has = id => !!state.owned[id] || extra.includes(id);
-  const body = Math.max(...['phone_cam', 'point_shoot'].filter(has).map(id => ITEM_BY_ID[id].photo.body), 1.6);
-  const base = body + (has('zoom_lens') ? ITEM_BY_ID.zoom_lens.photo.lens : 0) + (has('tripod') ? ITEM_BY_ID.tripod.photo.steady : 0);
+  const cam = Math.max(...(body ? [body] : ['phone_cam', 'point_shoot'].filter(has)).map(id => ITEM_BY_ID[id].photo.body), 1.6);
+  const base = cam + (has('zoom_lens') ? ITEM_BY_ID.zoom_lens.photo.lens : 0) + (has('tripod') ? ITEM_BY_ID.tripod.photo.steady : 0);
   const T = E.TUNING;
   // a typical shy bird (shy 0.7): the zoom lens cuts its penalty
   const shy = 0.7 * (T.shyPhoto || 1.6) * (has('zoom_lens') ? (T.zoomShy ?? 0.4) : 1);

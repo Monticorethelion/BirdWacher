@@ -45,7 +45,7 @@ function watchOverlay(root) {
     if (root.children.length) return;
     setBackground(root, false); top = null;
     const back = opener && (opener.el.isConnected ? opener.el : twinOf(opener)); opener = null;
-    if (back && lostFocus()) back.focus({ preventScroll: true });
+    if (lostFocus()) (back || root.parentElement.querySelector('.screen'))?.focus({ preventScroll: true });   // the button may be gone: then the page itself
   }).observe(root, { childList: true });
   document.addEventListener('keydown', e => {
     // something laid over the card (a photo viewer) handles its own Escape first

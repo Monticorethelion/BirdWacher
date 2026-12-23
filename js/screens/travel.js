@@ -33,6 +33,7 @@ const iName = id => (ITEM_BY_ID[id] ? ITEM_BY_ID[id].name : id);
 const TAPES = ['', 'pink', 'mint', 'blue'];
 const CUR = [['coins', 'coin'], ['trinkets', 'trinket'], ['feathers', 'feather']];
 const tilt = (key, amp = 1.6) => ((hash01(key) - 0.5) * 2 * amp).toFixed(2);
+const hereWord = trip => (trip.ready ? 'Trip over' : "You're here");
 const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
 
 function priceChips(price) {
@@ -289,7 +290,7 @@ function destCardHTML(state, o, i) {
       : `<button class="${cls}" data-want="${o.regionId}|${b.id}" aria-label="Want this one: ${esc(label)}, ${esc(o.region.name)}, no. ${i + 1}" aria-pressed="${!!(f && f.wanted && f.b.id === b.id)}">${bird(b.id, 40, 'perch')}${rarityDots(b.rarity)}</button>`;
   }).join('');
   let action;
-  if (here) action = `<span class="stamp tv-here">You're here</span>`;
+  if (here) action = `<span class="stamp tv-here">${hereWord(trip)}</span>`;
   else if (trip) action = `<button class="btn secondary small" disabled>One trip at a time</button>`;
   else if (o.reason === 'expedition_in_progress') action = `<button class="btn secondary small" disabled>Away on an expedition</button>`;
   else if (o.reason === 'invites_waiting') action = `<span class="tv-short">guests first</span>`;
@@ -324,7 +325,7 @@ function doneCardHTML(state, o) {
   const fi = fareInfo(state, o);
   const birds = BIRDS_BY_REGION[o.regionId] || [];
   let action;
-  if (trip && trip.regionId === o.regionId) action = `<span class="stamp tv-here">You're here</span>`;
+  if (trip && trip.regionId === o.regionId) action = `<span class="stamp tv-here">${hereWord(trip)}</span>`;
   else if (trip || state.expedition || !o.affordable) action = '';
   else action = `<button class="btn secondary small" data-book="${o.regionId}" aria-label="Holiday: ${esc(r.name)}">Holiday</button>`;
   return `
@@ -1135,7 +1136,7 @@ export function mount(el, ctx) {
 
   function openExpBooking(expeditionId) {
     let guide = false;
-    sheet = openSheet('', { center: true, onClose: () => { sheet = null; } });
+    sheet = openSheet('', { center: true, label: 'Expedition permit', onClose: () => { sheet = null; } });
     sheet.el.classList.add('tv-sheet');
     const s2 = sheet;
     const draw = () => {

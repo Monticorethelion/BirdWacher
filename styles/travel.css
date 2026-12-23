@@ -190,7 +190,7 @@
 .tv-card { position: relative; }
 .tv-front { position: relative; min-height: 150px; overflow: hidden; border: 7px solid var(--cream); border-bottom-width: 0; box-shadow: var(--shadow-paper); transform: rotate(-1deg); background: var(--paper-dark); }
 .tv-front img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: 50% 24%; display: block; }
-.tv-greet { position: relative; display: block; padding: 8px 10px 2em; background: linear-gradient(rgba(59,47,42,.62), rgba(59,47,42,.5) 60%, transparent); font-family: var(--font-hand); font-size: 1.15rem; color: var(--cream); line-height: .95; text-shadow: 0 1px 1px rgba(0,0,0,.55), 0 0 6px rgba(59,47,42,.8), 0 0 14px rgba(59,47,42,.5); }
+.tv-greet { position: relative; display: block; padding: 8px 10px max(36px, 5.5ch); background: linear-gradient(rgba(59,47,42,.62), rgba(59,47,42,.5) 60%, transparent); font-family: var(--font-hand); font-size: 1.15rem; color: var(--cream); line-height: .95; text-shadow: 0 1px 1px rgba(0,0,0,.55), 0 0 6px rgba(59,47,42,.8), 0 0 14px rgba(59,47,42,.5); }
 .tv-greet b { font-size: 2.1rem; }
 .tv-guide-tag { position: absolute; right: 8px; bottom: 8px; background: var(--tape-mint); padding: 2px 8px; font-family: var(--font-hand); font-size: 1.05rem; transform: rotate(-2deg); }
 .tv-done { position: absolute; right: 10px; bottom: 10px; font-size: 1.5rem; background: rgba(255,250,240,.88); }
@@ -511,7 +511,7 @@ button.tv-slot:active { background: rgba(59,47,42,.08); }
 .tv-exp-wrap > .tv-xcard { margin: 12px 16px 0; }
 .tv-x-photo { position: relative; height: 104px; overflow: hidden; background: #dce6ef; border-bottom: 3px solid var(--accent); }
 .tv-x-photo img { width: 100%; height: 100%; object-fit: cover; display: block; }
-.tv-x-photo::after { content: ''; position: absolute; left: 0; right: 0; bottom: 0; height: 55%; pointer-events: none; background: linear-gradient(rgba(30,40,60,0), rgba(30,40,60,.38)); }
+.tv-x-photo::after { content: ''; position: absolute; left: 0; right: 0; bottom: 0; height: 65%; pointer-events: none; background: linear-gradient(rgba(30,40,60,0), rgba(30,40,60,.68)); }
 .tv-x-photo .tv-dest-name { z-index: 1; }
 .tv-x-flag { position: absolute; z-index: 1; top: 6px; left: 6px; padding: 1px 8px 2px; background: var(--accent); color: #fffaf0; font: 700 1rem/1.2 var(--font-hand); letter-spacing: .08em; text-transform: uppercase; transform: rotate(-3deg); box-shadow: 0 1px 2px rgba(0,0,0,.3); }
 .tv-front .tv-x-flag { left: auto; right: 8px; top: auto; bottom: 8px; }

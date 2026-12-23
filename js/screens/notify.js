@@ -88,7 +88,10 @@ function placeSlot(el, overSheet) {
   const busy = [...document.querySelectorAll('#screen .btn')].some(b => { const r = b.getBoundingClientRect(); return r.height && r.bottom > tabTop - 64 && r.top < tabTop; });
   if (busy) {
     const hud = document.getElementById('hud');
-    el.style.top = Math.round((hud && !hud.hidden ? hud.getBoundingClientRect().bottom : ar.top) - ar.top + 10) + 'px';
+    const above = hud && !hud.hidden ? hud.getBoundingClientRect().bottom : ar.top;
+    const strip = document.querySelector('#screen .st-tabs, #screen .sh-tabs, #screen .jr-tabs');   // the screen's own tabs stay free
+    const sr = strip && strip.getBoundingClientRect();
+    el.style.top = Math.round((sr && sr.height && sr.top < above + 60 ? sr.bottom : above) - ar.top + 10) + 'px';
     return true;
   }
   el.style.bottom = Math.round(ar.bottom - tabTop + 8) + 'px';

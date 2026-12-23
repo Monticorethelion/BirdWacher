@@ -207,7 +207,8 @@ function gearShort(state, it) {
   if (it.photo?.body || it.photo?.lens || it.photo?.steady) {
     const now = cameraStars(state), w = cameraStars(state, [it.id]);
     const bits = [];
-    if (state.owned[it.id]) return it.photo.body ? `usually ${now.usual}★ · best ${now.best}★` : it.photo.lens ? `shy birds ${now.shyUsual}★` : 'steadier shots';
+    const own = it.photo.body ? cameraStars(state, [], it.id) : now;
+    if (state.owned[it.id]) return it.photo.body ? `usually ${own.usual}★ · best ${own.best}★` : it.photo.lens ? `shy birds ${now.shyUsual}★` : 'steadier shots';
     if (it.photo.lens) bits.push(`shy birds stay put: ${now.shyUsual}→${w.shyUsual}★`);
     if (it.photo.steady) bits.push('no blurry tails');
     if (it.photo.body) bits.push('sharper camera');
@@ -446,8 +447,8 @@ function cameraPreviewHTML(state, it, row) {
   const stars = n => `<span class="sh-stars">${[1, 2, 3, 4, 5].map(i => `<i class="${i <= n ? 'on' : ''}">${ICONS.star}</i>`).join('')}</span>`;
   let out = '';
   if (it.photo) {
-    const a = cameraStars(state), b = cameraStars(state, [it.id]);
     const owned = row.owned;
+    const a = cameraStars(state, [], owned && it.photo.body ? it.id : null), b = cameraStars(state, [it.id]);
     out += `<div class="sh-campv"><div class="label">${owned ? 'My photos with it' : 'My photos, now → with it'}</div>
       <div class="sh-camrow"><span>usually</span>${owned ? stars(a.usual) : `${stars(a.usual)}<span class="sh-arrow">→</span>${stars(b.usual)}`}</div>
       <div class="sh-camrow"><span>best shot</span>${owned ? stars(a.best) : `${stars(a.best)}<span class="sh-arrow">→</span>${stars(b.best)}`}</div></div>`;

@@ -1067,7 +1067,7 @@ export function mount(el, ctx) {
       else {
         const food = n.foods.find(f => f.feederOwned) || n.foods[0];
         const like = n.likes.find(l => l.owned) || n.likes[0];
-        how = `Not tempted yet. Try ${food ? `${itemName(food.seedId).toLowerCase()}${food.seedId === 'mixed_seed' || food.feeders.includes(s.porch.feeder.itemId) ? '' : food.feederOwned ? ` (hang up my ${itemName(food.feeders.find(id => s.owned[id])).toLowerCase()})` : ` (needs a ${itemName(food.feeders[0]).toLowerCase()})`}` : ''}${like ? ` or ${like.owned ? 'putting out your' : 'a'} ${itemName(like.itemId).toLowerCase()}` : ''}.`;
+        how = `Not tempted yet. Try ${food ? `${itemName(food.seedId).toLowerCase()}${food.seedId === 'mixed_seed' || food.feeders.includes(s.porch.feeder.itemId) ? '' : food.feederOwned ? ` (hang up your ${itemName(food.feeders.find(id => s.owned[id])).toLowerCase()})` : ` (needs a ${itemName(food.feeders[0]).toLowerCase()})`}` : ''}${like ? ` or ${like.owned ? 'putting out your' : 'a'} ${itemName(like.itemId).toLowerCase()}` : ''}.`;
       }
       return `<div class="pb-guest-row"><span class="pb-guest-art">${birdSVG(x.speciesId, { size: 52 })}</span><div><b>${esc(b.name)}</b><p class="note">${esc(how)}</p></div></div>`;
     }).join('');

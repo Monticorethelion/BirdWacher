@@ -75,7 +75,7 @@
 .arranging .pb-item:not(.is-feeder) { outline: 2.5px dashed rgba(255,250,240,.9); outline-offset: -2px; border-radius: 8px; animation: pb-wobble 1.6s ease-in-out infinite; }
 .arranging .pb-item.is-feeder { outline: 2.5px dashed rgba(255,250,240,.9); outline-offset: -2px; border-radius: 8px; }
 .arranging .pb-item:focus-visible { outline: 3px solid var(--ink); box-shadow: 0 0 0 6px var(--sun); }
-.arranging .pb-birds { opacity: .55; }
+.arranging .pb-birds { opacity: .35; }   /* faint enough to read a spot's number through */
 @keyframes pb-wobble { 0%, 100% { transform: rotate(-.8deg); } 50% { transform: rotate(.8deg); } }
 
 /* empty / locked spots */
@@ -165,7 +165,7 @@
   position: absolute; z-index: 260; display: flex; flex-direction: column; align-items: center;
   transform: translate(-50%, 0) rotate(4deg); transform-origin: 50% -14px; pointer-events: none;
   background: var(--cream) var(--grain); padding: 3px 9px 3px; border-radius: 3px 3px 3px 12px; box-shadow: var(--shadow-lift);
-  font-family: var(--font-hand); line-height: 1; white-space: nowrap;
+  font-family: var(--font-hand); line-height: 1; text-align: center; width: max-content; max-width: 160px;
   animation: pb-tag-in .6s cubic-bezier(.3,1.6,.5,1), pb-tag-swing 4s 1s ease-in-out infinite;
 }
 .pb-empty-note::before { content: ''; position: absolute; left: 50%; top: -14px; height: 14px; border-left: 1.5px dashed #6b5a50; }
@@ -366,7 +366,7 @@
 .nt-recap { position: relative; text-align: left; }
 .nt-recap h2 { margin-top: 14px; font-size: 2rem; }   /* clear of the tape */
 .nt-recap .nt-when { margin-bottom: 8px; }
-.nt-birds { display: grid; grid-template-columns: repeat(auto-fill, minmax(80px, 1fr)); gap: 10px 6px; margin: 10px 0 6px; }
+.nt-birds { display: grid; grid-template-columns: repeat(auto-fill, minmax(max(80px, 9.5ch), 1fr)); gap: 10px 6px; margin: 10px 0 6px; }
 .nt-bird { position: relative; text-align: center; background: var(--cream); padding: 4px 4px 2px; box-shadow: var(--shadow-paper); }
 .nt-bird:nth-child(odd) { transform: rotate(-2deg); } .nt-bird:nth-child(even) { transform: rotate(1.6deg); }
 .nt-bird svg { width: 60px; height: 60px; margin: 0 auto; }
@@ -421,6 +421,7 @@
 .porch.tall { height: auto; min-height: 100%; }
 .porch.tall .porch-scene { flex: none; height: 300px; }
 .porch.tall .pb-refill { white-space: normal; }
+.porch.tall .pb-status { white-space: normal; -webkit-line-clamp: none; }
 @media (max-height: 460px) {
   .screen[data-screen="porch"] { overflow-y: auto; }
   .porch { height: auto; min-height: 100%; }
