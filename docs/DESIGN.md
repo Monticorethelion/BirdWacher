@@ -282,7 +282,9 @@ migrants: Ruby-throated Hummingbird, Baltimore Oriole, Indigo Bunting (Eastern B
 Black-headed Grosbeak, Rufous Hummingbird (Pacific Coast); Costa's Hummingbird and Phainopepla (desert, winter and
 spring), Varied Thrush (down to lowland yards in winter), Bohemian Waxwing (an English winter visitor), and the
 White-winged Dove (pours into the desert from spring to early autumn, a few stay the winter), and since 1.13.0 the
-Hooded Oriole (desert, March to September). Months are in
+Hooded Oriole (desert, March to September); since 1.14.0 the Rose-breasted Grosbeak (Eastern summer), and three
+winter visitors: the White-throated Sparrow (Eastern Backyard), the Golden-crowned Sparrow and Townsend's Warbler
+(Pacific Coast). Months are in
 `js/data/seasons.js`. A migrant's journal page says when it is around; the Travel desk says what is in season at
 each place and what is away; trip odds follow the season at the place you visit. When a migrant comes back after
 two months away, a note says so, and the turn of a season gets its own note.
