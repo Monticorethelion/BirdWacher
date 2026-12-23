@@ -216,7 +216,9 @@ export function recapHTML(state, r) {
   const f = E.streamForecast(state);
   const again = f.reason ? '' : f.ready ? 'Go live again (same setup)' : `Go live again · buy food ${fmtNum(f.buyPrice.coins)}`;
   const short = f.reason || f.ready ? [] : Object.entries(f.missing).map(([id, n]) => `${count(n, 'scoop')} of ${FOOD_WORD[id]}`).concat(Object.entries(f.missingTreats).map(([id, n]) => `${n > 1 ? n + ' ' : 'a '}${TREAT_BY_ID[id].name.toLowerCase()}${n > 1 ? 's' : ''}`));
-  const can = !f.reason && (f.ready || E.canAfford(state, f.buyPrice));
+  // going again tips out the jar first, so what is in it counts
+  const purse = { ...state, coins: state.coins + E.channelInfo(state).unclaimed };
+  const can = !f.reason && (f.ready || E.canAfford(purse, f.buyPrice));
   const clip = r.bestClip;
   const back = [...Object.entries(r.returned || {}).map(([id, n]) => `${count(n, 'scoop')} of ${esc(FOOD_WORD[id] || id)}`),
     ...Object.entries(r.treatsBack || {}).map(([id, n]) => `${n > 1 ? n + ' ' : 'the '}${esc(TREAT_BY_ID[id]?.name.toLowerCase() || id)}${n > 1 ? 's' : ''} (barely touched)`)];
