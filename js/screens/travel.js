@@ -487,6 +487,18 @@ function feederFor(state, f) {
 /** The food to suggest first: one the hanging feeder takes, then one for a feeder in the shed. */
 const easiestFood = (state, foods) => foods.find(f => f.feeders.includes(state.porch.feeder.itemId)) || foods.find(f => f.feederOwned) || foods[0];
 
+/** One bird on the "Who comes home with you?" card. Exported for the tests. */
+export function choiceHTML(state, id, { picked = false, wanted = false } = {}) {
+  const b = BIRD_BY_ID[id];
+  const n = E.birdNeeds(state, id);
+  const f = n && easiestFood(state, n.foods);   // none for an owl
+  const eats = !n ? '' : n.night ? 'hunts moths and mice after dark' : n.eatsFreeSeed ? 'eats the free mixed seed' : `eats ${esc(iName(f.seedId).toLowerCase())}: ${feederFor(state, f)}`;
+  return `<button class="tv-choice ${picked ? 'on' : ''}" data-pick="${id}" aria-pressed="${picked}" style="--tilt:${tilt(id, 3)}deg">
+              <span class="sticker">${bird(id, 64)}</span>
+              <span class="tv-choice-text"><b>${esc(b.name)}</b>${rarityDots(b.rarity)}<small>${eats}</small>${wanted ? '<span class="tv-new want">wanted!</span>' : ''}</span>
+            </button>`;
+}
+
 function needsHTML(state, id) {
   const n = E.birdNeeds(state, id);
   if (!n) return '';
@@ -1105,16 +1117,7 @@ export function mount(el, ctx) {
         <h2>Who comes home with you?</h2>
         <p class="note">Room for one invitation. Rarer birds are slower to accept.</p>
         <div class="tv-choices">
-          ${choices.map(id => {
-            const b = BIRD_BY_ID[id];
-            const n = E.birdNeeds(s, id);
-            const f = n && easiestFood(s, n.foods);
-            const eats = !n ? '' : n.eatsFreeSeed ? 'eats the free mixed seed' : `eats ${esc(iName(f.seedId).toLowerCase())}: ${feederFor(s, f)}`;
-            return `<button class="tv-choice ${pick === id ? 'on' : ''}" data-pick="${id}" aria-pressed="${pick === id}" style="--tilt:${tilt(id, 3)}deg">
-              <span class="sticker">${bird(id, 64)}</span>
-              <span class="tv-choice-text"><b>${esc(b.name)}</b>${rarityDots(b.rarity)}<small>${eats}</small>${id === want ? '<span class="tv-new want">wanted!</span>' : ''}</span>
-            </button>`;
-          }).join('')}
+          ${choices.map(id => choiceHTML(s, id, { picked: pick === id, wanted: id === want })).join('')}
         </div>
         <div class="tv-pass-foot">
           <button class="btn secondary" data-act="cancel">Later</button>
