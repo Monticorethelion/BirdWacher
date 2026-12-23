@@ -2265,7 +2265,7 @@ export const BIRDS = [
       note: 'A thin, flat seed pod off the mulga tree, papery and pale brown, split down one side and empty. The parrots had been picking about under the tree for the seeds that fell.',
     },
     blurb: 'A slim, long-tailed parrot in the brightest emerald green, with a yellow band across the forehead, a red patch on the back of the head, a yellow shoulder, yellow and orange-red low on the belly and a long blue-green tail. The pair walked about quietly under the mulga picking up seeds, and I would have missed them if he had not shone so.',
-    funFact: 'Mulga parrots feed mostly on the ground, on the seeds of grasses, saltbush and acacia, and they always stay within a flight of water. Only she sits on the eggs, deep in a tree hollow, while he brings her food.',
+    funFact: 'Mulga parrots feed mostly on the ground, on the seeds of grasses, saltbush and acacia. They come in to drink only early in the morning and late in the afternoon, and on a cool day they may not drink at all. Only she sits on the eggs, deep in a tree hollow, while he brings her food.',
     call: 'huweet! huweet! ... a soft, chattering whistle',
   },
   // ───────────── night birds (1.15.0): one owl per region, out after dark ─────────────

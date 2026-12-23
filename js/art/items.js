@@ -1620,7 +1620,7 @@ const ART_FILL = {
   // owls stand upright, so their length is their height (crown to tail tip, ear tufts left out), measured from js/art/owl.js
   eastern_screech_owl: 0.63, western_screech_owl: 0.64, elf_owl: 0.56, tawny_owl: 0.79, black_and_white_owl: 0.82, australian_boobook: 0.83,
   black_throated_sparrow: 0.7, aberts_towhee: 0.88, dunnock: 0.72, coal_tit: 0.6, eurasian_nuthatch: 0.72,
-  buff_throated_saltator: 0.86, golden_hooded_tanager: 0.55, hoffmanns_woodpecker: 0.63, yellow_throated_miner: 0.87, spiny_cheeked_honeyeater: 0.89, mulga_parrot: 0.94,
+  buff_throated_saltator: 0.89, golden_hooded_tanager: 0.53, hoffmanns_woodpecker: 0.65, yellow_throated_miner: 0.87, spiny_cheeked_honeyeater: 0.9, mulga_parrot: 0.91,
 };
 const SIZE_CM = { s: 13, m: 24, l: 40 };
 /** Scene units per real cm on a layer of scale 1 (the 4-heap canoe, 154 units, is about 38 cm: a cosy, bird-sized vessel). */
