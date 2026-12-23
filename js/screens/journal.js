@@ -377,6 +377,7 @@ function installLedger() {
       setTimeout(watchPresent, 2500);
     }
     window.addEventListener('pagehide', flushLedger);
+    window.addEventListener('storage', e => { if (e.key === LEDGER_KEY) ledger = null; });   // another tab wrote notes: read them again before adding to them
     window.addEventListener('porchlight:flush', flushLedger);   // Settings asks before an export, so the notes travel with it
     document.addEventListener('visibilitychange', () => { if (document.hidden) flushLedger(); });
   } catch {}
