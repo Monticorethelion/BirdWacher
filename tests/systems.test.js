@@ -571,7 +571,9 @@ test('trip birds visiting home still need the right food', () => {
 });
 
 // ───────────── helpers ─────────────
-test('helpers: canAfford, attractionPreview, visitChances, refillOptions, shopCatalog, feederInfo', () => {
+test('helpers: canAfford, attractionPreview, visitChances, refillOptions, shopCatalog, feederInfo', (tt) => {
+  // seasons off: T0 is in January and this checks the plain formula (migrants have their own tests in seasons.test.js)
+  const straggler = E.TUNING.season.straggler; E.TUNING.season.straggler = 1; tt.after(() => { E.TUNING.season.straggler = straggler; });
   const s = start(1);
   assert.equal(E.canAfford(s, {}), true); assert.equal(E.canAfford(s, undefined), true);
   assert.equal(E.canAfford(s, { coins: 40 }), true); assert.equal(E.canAfford(s, { coins: 41 }), false);

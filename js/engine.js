@@ -1785,6 +1785,7 @@ function storePhoto(state, v, quality, pose, t, auto) {
   const photo = { id: nextId(state, 'p'), speciesId: v.speciesId, at: t, pose, spot: v.spot, itemId: v.itemId, quality, timeOfDay: timeOfDay(t), auto };
   const look = visitorLook(v);
   if (look) photo.look = look;
+  if (state.homeRegion) photo.season = seasonOf(state.homeRegion, t);   // v12: the photo's backdrop keeps its season
   let rareFirst = false;
   if (v.morph) {                                   // a rare look's best photo is kept on its own (it never crowds the album)
     photo.morph = v.morph;
