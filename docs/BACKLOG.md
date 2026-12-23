@@ -73,8 +73,7 @@ What the critics still want:
 
 - **Livestream:** the biggest setups look like a row of vessels on a strip with empty sky above, not a heaped buffet
   that fills the frame. Claude's proposed next loop: rebuild each setup around one big textured log or stump that
-  fills the frame. Back Garden and Woodland Edge still look too alike. The chat sometimes names a bird that isn't
-  on camera.
+  fills the frame. Back Garden and Woodland Edge still look too alike.
 - **Carolina wren:** you rarely get a proper "first visit" moment with it, and it looks small at the feeder.
 - **Whole game:** common birds crowd the porch, the feeder runs dry if you neglect the game, and the porch is
   always dark for evening players. The whole game hasn't been rescored since the 2026-11-30 fixes.
@@ -99,4 +98,3 @@ What the critics still want:
 
 - The shop's stream-treat note still says "One per stage spot. On a ★ spot a treat is a centrepiece". It should
   say one per nook, and a centrepiece on the ★ pedestal (`js/screens/shop.js:261`).
-- A swing chain was once seen drawn over a dove. Couldn't reproduce; a screenshot would help.

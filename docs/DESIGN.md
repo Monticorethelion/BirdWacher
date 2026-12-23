@@ -194,6 +194,7 @@ An eye-level camera on a feeding setup you craft, filmed in front of a blurred p
   draws its own specialist birds; some birds avoid some places.
 - **Food:** seeds and treats (Seed Bell, Peanut Wreath, Fruit Wreath, Grub Log) each draw different birds and
   bring something different to the show (fans, tips, drama). A treat on the starred pedestal is a centrepiece.
+  Undo puts back food you just cleared or replaced.
 - **Forecast:** before going live you see how long it will run, birds per hour, likely profit, who might come
   (unmet birds are silhouettes), and suggestions that would really improve it.
 - **Going live:** the stream runs until the food is eaten, the stage stays empty too long, only scraps are left,
