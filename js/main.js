@@ -1,7 +1,7 @@
 // App shell: HUD, tab navigation, screen mounting. Owned by the foundation.
 import { store } from './store.js';
 import { now, skip } from './clock.js';
-import { h, toast, fmtNum } from './ui.js';
+import { h, toast, fmtNum, keepFocus } from './ui.js';
 import { ICONS } from './art/icons.js';
 import { openSettings, noticeText, GEAR_SVG } from './settings.js';
 
@@ -48,13 +48,14 @@ export async function go(id, params) {
   renderTabs();
 }
 
+const tabName = (label, badge) => label + (!badge ? '' : /\d/.test(badge) ? `, ${badge} new` : ', something new');
 function renderTabs() {
   const s = store.get();
   tabsEl.innerHTML = '';
   for (const t of TABS) {
     let badge = '';
     try { badge = modules[t.id]?.badge?.(s) || ''; } catch {}
-    const b = h(`<button class="tab" role="tab" data-tab="${t.id}" aria-selected="${current === t.id}">${ICONS[t.icon] || ''}<span>${t.label}</span><span class="badge">${badge}</span></button>`);
+    const b = h(`<button class="tab" data-tab="${t.id}" ${current === t.id ? 'aria-current="page"' : ''} aria-label="${tabName(t.label, badge)}">${ICONS[t.icon] || ''}<span>${t.label}</span><span class="badge">${badge}</span></button>`);
     b.onclick = () => { if (current !== t.id) go(t.id); };
     tabsEl.appendChild(b);
   }
@@ -69,7 +70,7 @@ function renderHud() {
   lastHud = key;
   const vals = [['coins', s.coins, 'coin'], ['trinkets', s.trinkets, 'trinket'], ['feathers', s.feathers, 'feather']];
   hudEl.innerHTML = vals.map(([k, v, icon], i) =>
-    `<span class="chip ${prev.length === 3 && prev[i] !== String(Math.floor(v)) ? 'bump' : ''}" data-currency="${k}" title="${k}">${ICONS[icon] || ''}<b>${fmtNum(v)}</b></span>`).join('')
+    `<span class="chip ${prev.length === 3 && prev[i] !== String(Math.floor(v)) ? 'bump' : ''}" data-currency="${k}" title="${k}" role="img" aria-label="${fmtNum(v)} ${k}">${ICONS[icon] || ''}<b>${fmtNum(v)}</b></span>`).join('')
     + `<button class="hud-gear" type="button" data-act="settings" aria-label="Settings" title="Settings">${GEAR_SVG}</button>`;
 }
 
@@ -78,20 +79,31 @@ function refreshBadges() {
   for (const b of tabsEl.children) {
     let badge = '';
     try { badge = modules[b.dataset.tab]?.badge?.(s) || ''; } catch {}
-    const el = b.querySelector('.badge'); if (el.textContent !== String(badge)) el.textContent = badge;
+    const el = b.querySelector('.badge'); if (el.textContent !== String(badge)) { el.textContent = badge; b.setAttribute('aria-label', tabName(TABS.find(t => t.id === b.dataset.tab).label, badge)); }
   }
 }
 
+/** Android's Back button (MainActivity.java). True when the game used it: a card closed, Arrange mode ended, or back to the porch. */
+window.porchlightBack = () => {
+  const click = sel => { const b = document.querySelector(sel); if (b) b.click(); return !!b; };
+  if (document.getElementById('overlay').children.length) { document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', cancelable: true })); return true; }
+  if (current === 'onboarding') { const ob = document.querySelector('.ob:not([data-step="cover"])'); if (ob) ob.dispatchEvent(new Event('back')); return !!ob; }
+  if (click('.porch.arranging .pb-arrange')) return true;
+  if (current && current !== 'porch') { go('porch'); return true; }
+  return false;
+};
+
 async function start() {
   const s = store.init();
+  keepFocus(document.getElementById('app'), screenEl);
   store.subscribe(() => { renderHud(); refreshBadges(); });
   hudEl.addEventListener('click', e => { if (e.target.closest('[data-act="settings"]')) openSettings(ctx); });
   renderHud();
-  // Preload tab modules so badges work everywhere.
-  await Promise.all(TABS.map(t => loadModule(t.id)));
   // Optional global notifier (toasts for engine events on any screen, away recap, etc.).
   try { const n = await import('./screens/notify.js'); n.install?.({ ...ctx }); } catch (e) { console.warn('notify not available', e); }
   await go(s.homeRegion ? 'porch' : 'onboarding');
+  // the first page is up; the other tabs load behind it, and each brings its badge
+  Promise.all(TABS.map(t => loadModule(t.id))).then(refreshBadges);
   const msg = noticeText(store.takeNotice());
   if (msg) setTimeout(() => toast(msg), 600);
   // Debug hooks for testing: window.game.skip(ms), window.game.store, window.game.go('shop')

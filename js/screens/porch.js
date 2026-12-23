@@ -37,9 +37,9 @@ export function badge(state) {
 // ───────────────────────── little helpers (also used by notify.js) ─────────────────────────
 export function priceHTML(price = {}) {
   const parts = [];
-  if (price.coins) parts.push(`<span class="pb-price">${ICONS.coin}${fmtNum(price.coins)}</span>`);
-  if (price.trinkets) parts.push(`<span class="pb-price">${ICONS.trinket}${fmtNum(price.trinkets)}</span>`);
-  if (price.feathers) parts.push(`<span class="pb-price">${ICONS.feather}${fmtNum(price.feathers)}</span>`);
+  if (price.coins) parts.push(`<span class="pb-price">${ICONS.coin}${fmtNum(price.coins)}<span class="sr-only"> ${price.coins === 1 ? 'coin' : 'coins'}</span></span>`);
+  if (price.trinkets) parts.push(`<span class="pb-price">${ICONS.trinket}${fmtNum(price.trinkets)}<span class="sr-only"> ${price.trinkets === 1 ? 'trinket' : 'trinkets'}</span></span>`);
+  if (price.feathers) parts.push(`<span class="pb-price">${ICONS.feather}${fmtNum(price.feathers)}<span class="sr-only"> ${price.feathers === 1 ? 'feather' : 'feathers'}</span></span>`);
   return parts.join(' ') || 'free';
 }
 export function starsHTML(n, max = 5) {
@@ -208,7 +208,7 @@ export function mount(el, ctx) {
   const root = h(`<div class="porch">
     <div class="porch-head">
       <div class="porch-head-text">
-        <div class="porch-title"><span class="label pb-where">${esc(region ? region.name : 'My porch')}</span><span class="note pb-when"></span></div>
+        <div class="porch-title"><span class="label pb-where" role="heading" aria-level="1">${esc(region ? region.name : 'My porch')}</span><span class="note pb-when"></span></div>
         <div class="note pb-status" aria-live="polite"></div>
       </div>
       <button class="btn secondary small pb-arrange">Arrange</button>
@@ -284,7 +284,7 @@ export function mount(el, ctx) {
       const b = h(`<button class="pb-item ${p.spot === 'feeder' ? 'is-feeder' : ''}" data-spot="${p.spot}" data-item="${p.id}" aria-label="${esc(itemName(p.id))}"
         style="left:${pl.left * 100}%;top:${pl.top * 100}%;width:${pl.width * 100}%;height:${pl.height * 100}%;z-index:${pl.z * 10}">
         ${art}
-        ${tier ? `<span class="pb-tier" aria-label="upgrade tier ${tier}"${tierLift(pl)}>${'✦'.repeat(tier)}</span>` : ''}</button>`);
+        ${tier ? `<span class="pb-tier" aria-label="upgrade tier ${tier}"${tierLift(pl)}>${'✦'.repeat(tier)}</span>` : ''}${arranging && p.spot !== 'feeder' ? `<span class="pb-no" aria-hidden="true">${p.spot + 1}</span>` : ''}</button>`);
       b.onclick = e => { e.stopPropagation(); p.spot === 'feeder' ? openFeederSheet() : openItemCard(p.spot); };
       itemsEl.appendChild(b);
     }
@@ -301,7 +301,7 @@ export function mount(el, ctx) {
       const m = h(`<button class="pb-spot ${locked ? 'locked' : ''} ${fl.row ? 'front' : 'back'}" data-spot="${i}"
         style="left:${(fl.x + (shifts[i] || 0)) * 100}%;top:${(fl.y - (fl.row ? 0.035 : 0.012)) * 100}%"
         aria-label="${locked ? 'Unlock another porch spot' : 'Empty spot ' + (i + 1) + ': place something'}">
-        ${locked ? `${ICONS.lock}<span class="pb-spot-price">${price ? priceHTML(price) : ''}</span>` : '<span class="pb-plus">+</span>'}</button>`);
+        ${locked ? `${ICONS.lock}<span class="pb-spot-price">${price ? priceHTML(price) : ''}</span>` : `<span class="pb-plus">+</span>${arranging ? `<span class="pb-no" aria-hidden="true">${i + 1}</span>` : ''}`}</button>`);
       m.onclick = e => { e.stopPropagation(); locked ? openUnlockSheet() : openPlaceSheet(i); };
       spotsEl.appendChild(m);
     }
@@ -722,7 +722,8 @@ export function mount(el, ctx) {
     const ltr = hash01('skyd' + skyN) < 0.5;
     const el = h(`<span class="pb-flyby" aria-hidden="true" style="top:${(10 + hash01('skyy' + skyN) * 18).toFixed(1)}%">${birdSVG(id, { pose: 'fly', size: 40, flip: !ltr })}</span>`);
     skyEl.appendChild(el);
-    const a = el.animate([{ left: ltr ? '-12%' : '104%', transform: 'translateY(0)' }, { transform: 'translateY(-14px)', offset: 0.3 }, { transform: 'translateY(8px)', offset: 0.65 }, { left: ltr ? '104%' : '-12%', transform: 'translateY(-6px)' }],
+    const w = skyEl.clientWidth, x = f => `translateX(${((ltr ? -0.12 + 1.16 * f : 1.04 - 1.16 * f) * w).toFixed(1)}px)`;   // moved by transform, so nothing is laid out again
+    const a = el.animate([{ transform: `${x(0)} translateY(0)` }, { transform: `${x(0.3)} translateY(-14px)`, offset: 0.3 }, { transform: `${x(0.65)} translateY(8px)`, offset: 0.65 }, { transform: `${x(1)} translateY(-6px)` }],
       { duration: 6500 + hash01('skyt' + skyN) * 3000, easing: 'linear' });
     a.onfinish = () => el.remove();
   }
@@ -843,9 +844,9 @@ export function mount(el, ctx) {
     const s = st();
     if (!s.gifts.length) return null;
     const els = [...giftEls.values()];
+    const from = $('.pb-collect').getBoundingClientRect();   // measured now: the button is gone once the pile is
     const res = store.dispatch('collectGifts', {});
     if (!res.ok) return res;
-    const btn = $('.pb-collect');
     if (quiet) {                                  // the recap flies the coins itself; the boards just clear
       els.forEach(gel => gel.classList.add('picked'));
       setTimeout(() => { for (const gel of els) gel.remove(); }, 420);
@@ -859,9 +860,8 @@ export function mount(el, ctx) {
         flyToHud(r, 'coins', Math.min(5, 1 + Math.floor(res.count / 6)));
         gel.classList.add('picked');
       });
-      const r = btn.getBoundingClientRect();
-      if (res.trinkets) setTimeout(() => flyToHud(r, 'trinkets', res.trinkets), 200);
-      if (res.feathers) setTimeout(() => flyToHud(r, 'feathers', res.feathers), 320);
+      if (res.trinkets) setTimeout(() => flyToHud(from, 'trinkets', res.trinkets), 200);
+      if (res.feathers) setTimeout(() => flyToHud(from, 'feathers', res.feathers), 320);
     }
     setTimeout(() => { for (const gel of els) gel.remove(); }, 420);
     giftEls.clear(); pileEl = null; pileKey = '';
@@ -942,6 +942,7 @@ export function mount(el, ctx) {
       rb.innerHTML = refillLabel(q.opt, q.fallback);
       rb.disabled = !q.payload || (q.opt && q.opt.need < 1);
       rb.classList.toggle('berry', fi.empty);
+      rb.classList.toggle('secondary', fi.pct > 0.8);   // nearly full: nothing to hurry about
       rb.classList.toggle('nudge', fi.empty || fi.pct < 0.15);
       const cb = $('.pb-collect');
       cb.hidden = !gifts;
@@ -1073,7 +1074,7 @@ export function mount(el, ctx) {
         <button class="btn sun pb-snap">${ICONS.camera}<span>Snap photo</span></button>
         <div class="pb-odds"></div>
       </div>
-      <div class="pb-result"></div>
+      <div class="pb-result" role="status"></div>
     </div>`, {}, tick);
     const q = sel => sh.el.querySelector(sel);
     let lastPose = null, gone = false;
@@ -1092,6 +1093,7 @@ export function mount(el, ctx) {
         ? `<span>${o.min === o.max ? starsHTML(o.min) : `${starsHTML(o.min)}<span class="pb-to">to</span>${starsHTML(o.max)}`}</span><span class="note">${o.pose === 'fly' ? 'it is fluttering: a blurry shot' : `${o.pose}ing`.replace('perching', 'perched').replace('flufing', 'fluffed up').replace('fluffing', 'fluffed up').replace('sleeping', 'dozing')} · ${o.shotsLeft} shot${o.shotsLeft > 1 ? 's' : ''} left</span>`
         : '<span class="note">That is all the film for this visit.</span>';
       if (q('.pb-odds').innerHTML !== oddsHTML) q('.pb-odds').innerHTML = oddsHTML;
+      if (o.shotsLeft <= 0 && document.activeElement === q('.pb-snap')) q('.pb-close').focus({ preventScroll: true });   // out of film: a greyed button cannot hold the focus
       q('.pb-snap').disabled = o.shotsLeft <= 0;
     }
     tick();
@@ -1143,12 +1145,14 @@ export function mount(el, ctx) {
       lastKey = key;
       const loadedOpt = opts.find(o => o.loaded);
       const seedRows = opts.map(o => {
+        // what a tap really does: it buys the bags it needs, as far as the coins go, and otherwise loads what there is
+        const bags = o.seed.free ? 0 : Math.min(o.bagsNeeded, Math.floor(s.coins / (o.seed.price.coins || 1))), cost = bags * (o.seed.price.coins || 0);
         let label, cls = 'secondary', act = '';
-        if (o.loaded) { label = o.need < 1 ? 'Full' : (o.seed.free || o.bagsNeeded === 0) ? 'Top up' : `Top up · ${priceHTML({ coins: o.buyCost })}`; cls = 'sun'; }
-        else if (o.seed.free || o.bagsNeeded === 0) label = 'Load';
-        else label = `Load · ${priceHTML({ coins: o.buyCost })}`;
+        if (o.loaded) { label = o.need < 1 ? 'Full' : !bags && o.canRefill ? 'Top up' : `Top up · ${priceHTML({ coins: cost || o.buyCost })}`; cls = 'sun'; }
+        else if (!bags && o.canRefill) label = 'Load';
+        else label = `Load · ${priceHTML({ coins: cost || o.buyCost })}`;
         act = o.canRefill ? '' : 'disabled';
-        const stock = o.seed.free ? 'free, never runs out' : o.stock ? `${o.stock} scoops in the pantry` : `${o.seed.price.coins} coins a bag`;
+        const stock = o.seed.free ? 'free, never runs out' : (o.stock ? `${o.stock} scoops in the pantry` : `${o.seed.price.coins} coins a bag`) + (bags && o.need >= 1 ? ` · buys ${bags} bag${bags === 1 ? '' : 's'}` : '');
         return `<div class="pb-row ${o.loaded ? 'is-loaded' : ''}">
           <span class="pb-row-icon sticker">${itemSVG(o.seedId, { size: 44 })}</span>
           <div class="pb-row-text"><b>${esc(o.seed.name)}</b>${o.loaded ? ' <span class="pb-tag">loaded</span>' : ''}<div class="note">${stock}</div>
@@ -1160,9 +1164,9 @@ export function mount(el, ctx) {
         return `<div class="pb-row"><span class="pb-row-icon sticker">${itemSVG(id, { size: 44 })}</span>
           <div class="pb-row-text"><b>${esc(it.name)}</b><div class="note">holds ${it.capacity} · seats ${it.perches} · ${it.accepts.map(a => itemName(a).toLowerCase()).join(', ')}</div>
           <div class="pb-minis">${miniBirds(prev.listed, 6)}</div></div>
-          <button class="btn small secondary" data-feeder="${id}">Hang it</button></div>`;
+          <button class="btn small secondary" data-feeder="${id}" aria-label="Hang it: ${esc(itemName(id))}">Hang it</button></div>`;
       }).join('');
-      const life = fi.empty ? 'Empty. A handful of seed brings them back within minutes.' : fi.emptyAt ? `Lasts about ${fmtDuration(fi.emptyAt - t).replace(/ \d+s$/, '')} if nobody eats (they will).` : '';
+      const life = fi.empty ? 'Empty. A handful of seed brings them back within minutes.' : fi.emptyAt ? `Lasts about ${fi.emptyAt - t > 48 * 36e5 ? `${Math.round((fi.emptyAt - t) / 864e5)} days` : fmtDuration(fi.emptyAt - t).replace(/ \d+s$/, '')} if nobody eats (they will).` : '';
       sh.el.querySelector('.pb-feeder-sheet').innerHTML = `
         <div class="pb-feeder-top">
           <div class="pb-feeder-jar">${jarSVG(fi.pct, fi.seedId, 76)}</div>
@@ -1181,7 +1185,7 @@ export function mount(el, ctx) {
         note(`The ${itemName(b.dataset.feeder)} is up.`);
         update(); lastKey = ''; render();
       });
-      const g = sh.el.querySelector('[data-go]'); if (g) g.onclick = () => { closeMySheet(); ctx.go('shop'); };
+      const g = sh.el.querySelector('[data-go]'); if (g) g.onclick = () => { closeMySheet(); ctx.go('shop', { category: 'feeder' }); };
       void loadedOpt;
     }
     render();
@@ -1194,12 +1198,13 @@ export function mount(el, ctx) {
     return owned.map(id => {
       const it = ITEM_BY_ID[id], prev = E.attractionPreview(s, id), at = E.placedAt(s, id), tier = s.upgrades[id] || 0;
       const where = at != null ? `<span class="pb-tag">now in spot ${at + 1}</span>` : '';
+      const word = at == null ? 'Place' : current ? 'Swap' : 'Move here';
       const fresh = prev.newToJournal.length ? `<span class="pb-tag new">${prev.newToJournal.length} not seen yet</span>` : '';
       return `<div class="pb-row"><span class="pb-row-icon sticker">${itemSVG(id, { size: 44 })}</span>
         <div class="pb-row-text"><b>${esc(it.name)}</b>${tier ? ` <span class="pb-tier-inline">${'✦'.repeat(tier)}</span>` : ''} ${where}
           <div class="pb-minis">${prev.listed.length ? miniBirds(prev.listed, 5) : '<span class="note">none of your birds care for it yet</span>'}${fresh}</div>
           ${prev.elsewhere ? `<div class="note pb-small">+${prev.elsewhere} far-off bird${prev.elsewhere > 1 ? 's' : ''} like it too</div>` : ''}</div>
-        <button class="btn small" data-place="${id}">${at != null ? 'Move here' : 'Place'}</button></div>`;
+        <button class="btn small" data-place="${id}" aria-label="${word}: ${esc(it.name)}">${word}</button></div>`;
     }).join('');
   }
   function openPlaceSheet(spot) {
@@ -1211,15 +1216,18 @@ export function mount(el, ctx) {
       <button class="btn secondary small" data-go="shop">Browse furniture &amp; toys</button>
     </div>`);
     sh.el.querySelectorAll('[data-place]').forEach(b => b.onclick = () => {
+      const from = E.placedAt(st(), b.dataset.place);
       const r = store.dispatch('placeItem', { itemId: b.dataset.place, spot });
       if (!r.ok) { note('That does not fit there.'); return; }
+      const swapped = r.replaced && from != null && store.dispatch('placeItem', { itemId: r.replaced, spot: from }).ok;   // same as "swap with" on the item card
       closeMySheet();
-      note(`${itemName(b.dataset.place)} placed.`);
+      note(swapped ? `${itemName(b.dataset.place)} and ${itemName(r.replaced)} swapped places.`
+        : r.replaced ? `${itemName(b.dataset.place)} placed. ${itemName(r.replaced)} put away.` : `${itemName(b.dataset.place)} placed.`);
       update();
       const it = root.querySelector(`.pb-item[data-spot="${spot}"]`);
       if (it && !reduceMotion()) it.classList.add('plop');
     });
-    sh.el.querySelector('[data-go]').onclick = () => { closeMySheet(); ctx.go('shop'); };
+    sh.el.querySelector('[data-go]').onclick = () => { closeMySheet(); ctx.go('shop', { category: 'furniture' }); };
   }
 
   // Item card: upgrade / move / swap / put away
@@ -1251,7 +1259,7 @@ export function mount(el, ctx) {
         <p class="note pb-small">Each upgrade draws its fans more often${it.category === 'furniture' ? ', makes them stay longer' : ', and makes trinkets likelier'}.</p>
         <div class="pb-upgrade">${upBtn}</div>
         <h3 class="pb-h">Move it</h3>
-        <div class="pb-move">${others.map(i => `<button class="btn small secondary" data-move="${i}">Spot ${i + 1}${s.porch.spots[i] ? ' (swap)' : ''}</button>`).join('')}</div>
+        <div class="pb-move">${others.map(i => `<button class="btn small secondary" data-move="${i}">Spot ${i + 1}: ${s.porch.spots[i] ? `swap with ${esc(itemName(s.porch.spots[i]))}` : 'empty'}</button>`).join('')}</div>
         <div class="pb-item-btns"><button class="btn small secondary" data-act="swap">Put something else here</button><button class="btn small berry" data-act="remove">Put away</button></div>`;
       const q = sel => sh.el.querySelector(sel);
       const ub = q('[data-act="upgrade"]');
@@ -1286,7 +1294,7 @@ export function mount(el, ctx) {
       <h2>Clear another spot</h2>
       <p class="note">Sweep a corner, shift the boots. Room for one more chair or toy.</p>
       <button class="btn ${can ? 'sun' : 'secondary'}" data-act="unlock" ${can ? '' : 'disabled'}>Unlock · ${priceHTML(price)}</button>
-      ${can ? '' : '<p class="note pb-small">Birds leave trinkets as gifts. A few more visits and it is yours.</p>'}
+      ${can ? '' : `<p class="note pb-small">You still need ${[['coins', 'coin'], ['trinkets', 'trinket'], ['feathers', 'golden feather']].map(([k, w]) => [(price[k] || 0) - Math.floor(s[k] || 0), w]).filter(([n]) => n > 0).map(([n, w]) => `${fmtNum(n)} ${w}${n === 1 ? '' : 's'}`).join(' and ')}. Birds leave them as gifts.</p>`}
     </div>`);
     sh.el.querySelector('[data-act="unlock"]').onclick = () => {
       const r = store.dispatch('unlockSpot');

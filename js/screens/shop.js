@@ -14,7 +14,7 @@ const CATS = [
   { id: 'furniture', label: 'Furniture', tape: 'pink' },
   { id: 'toy', label: 'Toys', tape: 'blue' },
   { id: 'camera', label: 'Camera gear', tape: '' },
-  { id: 'porch', label: 'Porch', tape: 'mint' },
+  { id: 'porch', label: 'Upgrades', tape: 'mint' },
 ];
 const CUR = [['coins', 'coin'], ['trinkets', 'trinket'], ['feathers', 'feather']];
 const CUR_WORD = { coins: ['coin', 'coins'], trinkets: ['trinket', 'trinkets'], feathers: ['golden feather', 'golden feathers'] };
@@ -52,6 +52,7 @@ let badgeCache = { key: '', val: '' };
 export function badge(state) {
   if (!state || !state.homeRegion) return '';
   if (mounted) return '';
+  if (!state.visitors.length && !Object.keys(state.journal).length) return '';   // the first bird comes before any shopping
   const key = `${state.coins}|${state.trinkets}|${state.feathers}|${Object.keys(state.owned).length}`;
   if (key === badgeCache.key) return badgeCache.val;
   const s = loadSeen();
@@ -66,7 +67,7 @@ function priceParts(price) { return CUR.filter(([k]) => price && price[k] > 0).m
 function priceHTML(price, cls = '') {
   const parts = priceParts(price);
   if (!parts.length) return `<span class="sh-price free ${cls}">free</span>`;
-  return `<span class="sh-price ${cls}">${parts.map(p => `<span class="sh-amt">${icon(p.ic)}<b>${fmtNum(p.n)}</b></span>`).join('')}</span>`;
+  return `<span class="sh-price ${cls}">${parts.map(p => `<span class="sh-amt">${icon(p.ic)}<b>${fmtNum(p.n)}</b><span class="sr-only"> ${CUR_WORD[p.k][p.n === 1 ? 0 : 1]}</span></span>`).join('')}</span>`;
 }
 function scalePrice(price, q) { const o = {}; for (const [k] of CUR) if (price[k]) o[k] = price[k] * q; return o; }
 function shortfall(state, price) {
@@ -146,7 +147,7 @@ function attractRow(state, bi, max = 4, tags = true) {
   return `<div class="sh-birds">${shown.map(r => birdSticker(state, r.id, 30, false, tags ? r.tag : '')).join('')}${over ? `<span class="sh-more" title="${over} more of your birds">+${over} more</span>` : ''}</div>${bi.elsewhere ? `<div class="sh-abroad">+${bi.elsewhere} abroad</div>` : ''}`;
 }
 function tierStars(tier) {
-  return `<span class="sh-tier" title="${tier ? TIER_NAMES[tier - 1] : 'not upgraded'}">${[1, 2, 3].map(i => `<i class="${i <= tier ? 'on' : ''}">${ICONS.star}</i>`).join('')}</span>`;
+  return `<span class="sh-tier" role="img" aria-label="${tier ? TIER_NAMES[tier - 1] : 'not upgraded'}">${'✦'.repeat(tier)}<i>${'✦'.repeat(3 - tier)}</i></span>`;
 }
 function feederShort(id) { return (ITEM_BY_ID[id]?.name || id).replace(/ Feeder$/, '').replace(/^Suet Cage$/, 'Suet cage'); }
 
@@ -251,19 +252,19 @@ function pantryCardHTML(state) {
     <div class="sh-pbar"><i style="width:${pct.toFixed(1)}%"></i><span>${fmtNum(p.used)} / ${fmtNum(p.capacity)} scoops stored</span></div>
     <div class="sh-jars">${jars}</div>
     <p class="note">Seed waits here for the porch feeder and the livestream stage. Mixed seed is free and never takes room. Sacks and crates are cheaper per scoop.</p>
-    ${p.next ? `<div class="sh-buyrow"><span class="grow note"><b>${esc(p.next.name)}</b>: room for ${fmtNum(p.next.capacity)}${p.next.level === 2 ? ', and bulk crates' : ''}</span><button class="btn small ${p.next.affordable ? 'sun' : 'secondary'}" data-act="pantryup" ${p.next.affordable ? '' : 'disabled'}>${priceHTML(p.next.price, 'inbtn')}</button></div>` : ''}
+    ${p.next ? `<div class="sh-buyrow"><span class="grow note"><b>${esc(p.next.name)}</b>: room for ${fmtNum(p.next.capacity)}${p.next.level === 2 ? ', and bulk crates' : ''}</span><button class="btn small ${p.next.affordable ? 'sun' : 'secondary'}" data-act="pantryup" ${p.next.affordable ? '' : 'disabled'}>Build · ${priceHTML(p.next.price, 'inbtn')}</button></div>` : ''}
   </section>`;
 }
 function treatsHTML(state) {
   return `<section class="sh-treats paper lined tilt-r">
     <i class="tape pink"></i>
     <h3>Stream treats</h3>
-    <p class="note">One per stage spot. On a ★ spot a treat is a centrepiece: rarer guests and bigger clips.</p>
+    <p class="note">One per nook in the cam setup. In the ★ centrepiece vessel a treat brings rarer guests and bigger clips.</p>
     ${STREAM_TREATS.map(t => {
       const have = state.treats[t.id] || 0, full = have >= STREAM_TREAT_MAX, can = !full && E.canAfford(state, t.price);
       return `<div class="sh-treat"><span class="sh-treatart">${treatSVG(t.id, { size: 64 })}</span>
         <span class="grow"><b>${esc(t.name)}</b> <span class="note">${have} on the shelf</span><br><span class="sh-small">${esc(t.desc)}</span><br><span class="sh-small sh-treatpay">Eaten up on stream: about ${Math.round(t.units * t.show.pay)} coins from the snack fund, plus fans and clips.</span></span>
-        <button class="btn small ${can ? '' : 'secondary'}" data-act="buytreat" data-id="${t.id}" ${can ? '' : 'disabled'}>${full ? 'shelf full' : priceHTML(t.price, 'inbtn')}</button></div>`;
+        <button class="btn small ${can ? '' : 'secondary'}" data-act="buytreat" data-id="${t.id}" ${can ? '' : 'disabled'}>${full ? 'shelf full' : `Buy · ${priceHTML(t.price, 'inbtn')}`}</button></div>`;
     }).join('')}
   </section>`;
 }
@@ -289,7 +290,7 @@ function porchHTML(state) {
     return `<div class="sh-uprow" data-item="${r.id}">
       <span class="sticker sh-upart">${itemSVG(r.id, { size: 52 })}</span>
       <span class="grow"><b class="sh-upname">${esc(r.item.name)}</b>${tierStars(u.tier)}<span class="note">${u.tierName ? esc(u.tierName) : 'plain'}${u.nextTierName ? ` → ${esc(u.nextTierName)}` : ''}</span></span>
-      ${u.nextPrice ? `<button class="btn small ${can ? 'sun' : 'secondary'}" data-act="upgrade" data-id="${r.id}" ${can ? '' : 'disabled'}>${priceHTML(u.nextPrice, 'inbtn')}</button>` : `<span class="stamp">heirloom</span>`}
+      ${u.nextPrice ? `<button class="btn small ${can ? 'sun' : 'secondary'}" data-act="upgrade" data-id="${r.id}" ${can ? '' : 'disabled'}>Fix up · ${priceHTML(u.nextPrice, 'inbtn')}</button>` : `<span class="stamp">heirloom</span>`}
     </div>`;
   }).join('');
   const upCard = `<section class="sh-porchcard paper tilt-r">
@@ -338,6 +339,7 @@ function openDetail(ctx, itemId) {
   const sheet = openSheet(`<div class="sh-sheet" data-sheet="${it.id}"></div>`, { onClose: () => { current = null; } });
   const root = sheet.el.querySelector('.sh-sheet');
   const render = () => {
+    const hadFocus = root.contains(document.activeElement) ? document.activeElement.dataset.act : '';   // + and - keep the keyboard's place
     const state = ctx.store.get();
     const row = E.shopCatalog(state, it.category).find(r => r.id === it.id);
     const bi = it.category === 'camera' ? null : bringsInfo(state, it);
@@ -361,10 +363,11 @@ function openDetail(ctx, itemId) {
     const want = grantWants(state).get(it.id);
     const wantHTML = want ? `<p class="sh-wantnote">${ICONS.journal ? `<span class="sh-ic">${ICONS.journal}</span>` : ''}<span>Wanted for the <b>${esc(want)}</b> grant (see Studio &gt; Grants).</span></p>` : '';
     const camHTML = it.category === 'camera' ? cameraPreviewHTML(state, it, row) : '';
-    let action = '';
-    if (receipt) action = receiptHTML(it, receipt) + followUpHTML(state, it, row);
+    // action: the choices, in the flow of the card. pin: the price and the one button that matters, always in view.
+    let action = '', pin = '';
+    if (receipt) { const f = followUpHTML(state, it, row); action = f.info + receiptHTML(it, receipt); pin = f.main; }
     else if (isSeed && it.free) action = `<p class="label center">On the house. It's always in the feeder sack.</p>`;
-    else if (!isSeed && row.owned) action = followUpHTML(state, it, row, true);
+    else if (!isSeed && row.owned) { const f = followUpHTML(state, it, row, true); action = f.info; pin = f.main; }
     else {
       const sizes = isSeed ? E.seedSizes(state, it.id) : [];
       const sz = sizes.find(x => x.sizeId === size) || sizes[0];
@@ -372,17 +375,21 @@ function openDetail(ctx, itemId) {
       const room = isSeed ? E.pantryInfo(state).free : Infinity;
       const fits = !isSeed || sz.units * qty <= room;
       const ok = E.canAfford(state, total) && fits && !(sz && sz.locked);
+      // only advice that can be followed: there is nothing smaller than one bag
+      const pantry = isSeed ? E.pantryInfo(state) : null;
+      const tooBig = fits ? '' : `The pantry has room for ${fmtNum(Math.max(0, room))} more scoops. ${qty > 1 && sz.units <= room ? 'Take fewer' : sizes.some(x => x.units < sz.units) ? 'Pick a smaller size' : 'Use some up first'}${pantry.next ? `, or build the ${esc(pantry.next.name.toLowerCase())} on the Seed &amp; treats shelf` : ''}.`;
       const word = sz ? sz.size.name.toLowerCase().replace('paper ', '').replace('burlap ', '').replace('bulk ', '') : '';
       action = `${isSeed ? `<div class="sh-sizes" role="radiogroup">${sizes.map(x => `<button class="sh-size ${x.sizeId === sz.sizeId ? 'on' : ''}" data-act="size" data-id="${x.sizeId}" role="radio" aria-checked="${x.sizeId === sz.sizeId}" ${x.locked ? 'disabled' : ''}>
           <b>${esc(x.size.name)}</b><small>${x.units} scoops</small><small>${x.locked ? 'needs the shed' : x.discount ? `${Math.round(x.discount * 100)}% off` : (x.price.coins / x.units * 100).toFixed(0) + 'c / 100'}</small></button>`).join('')}</div>
-        <div class="sh-qty"><button class="btn secondary" data-act="minus" aria-label="one fewer" ${qty <= 1 ? 'disabled' : ''}>−</button><span class="sh-qtyv"><b>${qty}</b> ${esc(word)}${qty === 1 ? '' : 's'}<small>${qty * sz.units} scoops · pantry room ${fmtNum(room)}${row.stock ? ` · ${row.stock} in` : ''}</small></span><button class="btn secondary" data-act="plus" aria-label="one more" ${qty >= 20 ? 'disabled' : ''}>+</button></div>
-        ${fits ? '' : `<p class="sh-verdict warn">Not enough room in the pantry: pick a smaller size, use some up, or put up bigger shelves (seed tab).</p>`}` : ''}
-        ${decor && !state.porch.spots.includes(null) ? `<p class="sh-verdict warn">Porch full: it waits in storage until you clear a spot (Porch tab) or swap something out.</p>` : ''}
-        <div class="sh-buyrow big">${priceHTML(total)}<button class="btn ${ok ? '' : 'secondary'}" data-act="buy" ${ok ? '' : 'disabled'}>Buy${isSeed ? '' : ' it'}</button></div>
-        ${ok ? '' : `<div class="sh-need center">${esc(shortfall(state, total))}</div>`}`;
+        <div class="sh-qty"><button class="btn secondary" data-act="minus" aria-label="one fewer" ${qty <= 1 ? 'disabled' : ''}>−</button><span class="sh-qtyv"><b>${qty}</b> ${esc(word)}${qty === 1 ? '' : 's'}<small>${qty * sz.units} scoops · pantry room ${fmtNum(room)}${row.stock ? ` · ${row.stock} in` : ''}</small></span><button class="btn secondary" data-act="plus" aria-label="one more" ${qty >= 20 ? 'disabled' : ''}>+</button></div>${fits ? '' : `<p class="sh-verdict warn">${tooBig}</p>`}` : ''}
+        ${decor && !state.porch.spots.includes(null) ? `<p class="sh-verdict warn">Porch full: it waits in storage until you clear a spot (Upgrades shelf) or swap something out.</p>` : ''}`;
+      // one compact row; whatever greys the button out is said right beside it
+      const why = !E.canAfford(state, total) ? esc(shortfall(state, total)) : fits ? '' : 'no room in the pantry';
+      pin = `<div class="sh-buyrow big">${priceHTML(total)}${why ? `<span class="sh-need center">${why}</span>` : ''}<button class="btn ${ok ? '' : 'secondary'}" data-act="buy" ${ok ? '' : 'disabled'}>Buy ${isSeed ? `${fmtNum(sz.units * qty)} scoops` : 'it'}</button></div>`;
     }
+    const choose = !receipt && !mine && !(isSeed && it.free);   // size, amount and "porch full" come before the long list of birds
     root.innerHTML = `
-      <button class="sh-x" data-act="close" aria-label="Close">${ICONS.close}</button>
+      <button class="sheet-x" data-act="close" aria-label="Close">${ICONS.close}</button>
       <div class="sh-head">
         <span class="sh-bigart sticker ${receipt ? 'hop' : ''}">${itemSVG(it.id, { size: 112 })}</span>
         <div class="grow"><h2>${esc(it.name)}</h2><p class="sh-hand">${esc(it.desc)}</p>
@@ -390,10 +397,13 @@ function openDetail(ctx, itemId) {
       </div>
       ${wantHTML}
       ${effectsHTML(it)}
+      ${choose && action.trim() ? `<div class="sh-action">${action}</div>` : ''}
       ${camHTML}
       ${previewLine(state, it)}
       ${birds}
-      <div class="sh-action">${action}</div>`;
+      ${action && !choose ? `<div class="sh-action">${action}</div>` : ''}
+      ${pin ? `<div class="sh-action sh-pin">${pin}</div>` : ''}`;
+    if (hadFocus) root.querySelector(`[data-act="${hadFocus}"]:not([disabled])`)?.focus({ preventScroll: true });
   };
   root.addEventListener('click', e => {
     const b = e.target.closest('[data-act]'); if (!b) return;
@@ -409,6 +419,7 @@ function openDetail(ctx, itemId) {
       receipt = { qty: it.category === 'seed' ? qty : 1, size: it.category === 'seed' ? SIZE_BY_ID[size].name.toLowerCase() : '', price: res.price || it.price, n: ++receiptNo };
       markSeen(ctx.store.get());
       render(); refreshList(ctx);
+      sheet.el.scrollTop = sheet.el.scrollHeight;   // the receipt prints just above the pinned button
       return;
     }
     if (act === 'place') {
@@ -473,40 +484,44 @@ function receiptHTML(it, r) {
   return `<div class="sh-receipt" role="status">
     <div class="sh-rhead">Seed &amp; Sundry · receipt no. ${r.n}</div>
     <div class="sh-rline"><span>${r.qty > 1 ? `${r.qty} × ` : ''}${r.size ? esc(r.size) + ' of ' : ''}${esc(it.name)}</span><span class="sh-dots"></span><span>${parts.map(p => `<span class="sh-rp">${fmtNum(p.n)} ${p.k}</span>`).join('') || 'free'}</span></div>
-    <div class="sh-rthanks">thank you, come again!</div>
-    <span class="sh-paid">PAID</span>
+    <div class="sh-rfoot"><span class="sh-rthanks">thank you, come again!</span><span class="sh-paid">PAID</span></div>
   </div>`;
 }
+/** What to do with it now: {main: the one button that stays pinned, info: notes and side actions in the card}. */
 function followUpHTML(state, it, row, ownedView = false) {
   const decor = it.category === 'furniture' || it.category === 'toy';
-  let out = '';
+  let out = '', main = '';
   if (decor) {
     const at = E.placedAt(state, it.id);
-    if (at != null) out += `<p class="note center">It's on porch spot ${at + 1}.</p><button class="btn secondary wide" data-act="porch">Go and see it</button>`;
+    if (at != null) { out += `<p class="note center">It's on porch spot ${at + 1}.</p>`; main = `<button class="btn secondary wide" data-act="porch">Go and see it</button>`; }
     else {
       const free = state.porch.spots.some(s => !s);
-      out += free ? `<button class="btn sun wide" data-act="place">Place it on the porch now</button>`
-        : `<p class="note center">Every porch spot is taken: clear another spot (Porch tab) or swap something out on the porch.</p><button class="btn secondary wide" data-act="porch">Go to the porch</button>`;
+      if (!free) out += `<p class="note center">Every porch spot is taken: clear another spot (Upgrades shelf) or swap something out on the porch.</p>`;
+      main = free ? `<button class="btn sun wide" data-act="place">Place it on the porch now</button>`
+        : `<button class="btn secondary wide" data-act="porch">Go to the porch</button>`;
     }
     const u = E.upgradeInfo(state, it.id);
     if (u && u.nextPrice) {
       const can = E.canAfford(state, u.nextPrice);
-      out += `<div class="sh-buyrow"><span class="note">Fix it up: ${esc(u.nextTierName)}</span><button class="btn small ${can ? '' : 'secondary'}" data-act="upgrade" ${can ? '' : 'disabled'}>${priceHTML(u.nextPrice, 'inbtn')}</button></div>`;
+      out += `<div class="sh-buyrow"><span class="note">Next: ${esc(u.nextTierName)}</span><button class="btn small ${can ? '' : 'secondary'}" data-act="upgrade" ${can ? '' : 'disabled'}>Fix up · ${priceHTML(u.nextPrice, 'inbtn')}</button></div>`;
     }
   } else if (it.category === 'feeder') {
-    out += row.placed === 'feeder' ? `<p class="note center">Hanging on the porch right now.</p>`
-      : `<button class="btn sun wide" data-act="place">Hang it up now</button><p class="note center">Birds at the old feeder will flutter off; spare seed goes back in the pantry.</p>`;
+    const up = row.placed === 'feeder';
+    out += `<p class="note center">${up ? 'Hanging on the porch right now.' : 'Birds at the old feeder will flutter off; spare seed goes back in the pantry.'}</p>`;
+    if (!up) main = `<button class="btn sun wide" data-act="place">Hang it up now</button>`;
   } else if (it.category === 'seed') {
     const fi = ITEM_BY_ID[state.porch.feeder.itemId];
-    if (fi.accepts.includes(it.id)) out += `<button class="btn sun wide" data-act="load">${state.porch.feeder.seedId === it.id ? 'Top up the feeder now' : 'Load it into the feeder now'}</button>`;
+    const fitsNow = fi.accepts.includes(it.id), more = `<button class="btn secondary wide" data-act="more">Buy more</button>`;
+    if (fitsNow) main = `<button class="btn sun wide" data-act="load">${state.porch.feeder.seedId === it.id ? 'Top up the feeder now' : 'Load it into the feeder now'}</button>`;
     else out += `<p class="note center">It's in the pantry until you hang a feeder that takes it.</p>`;
-    out += `<button class="btn secondary wide" data-act="more">Buy more</button>`;
+    if (fitsNow) out += more; else main = more;
   } else if (it.category === 'camera') {
-    out += it.stream ? `<p class="note center">Already hooked up to the feeder cam.</p><button class="btn secondary wide" data-act="studio">See the channel</button>`
+    if (it.stream) main = `<button class="btn secondary wide" data-act="studio">See the channel</button>`;
+    out += it.stream ? `<p class="note center">Already hooked up to the feeder cam.</p>`
       : `<p class="note center">In my bag. Every photo uses the best gear I own.</p>`;
   }
-  if (ownedView && !out) out = `<p class="note center">Already yours.</p>`;
-  return out;
+  if (ownedView && !out && !main) out = `<p class="note center">Already yours.</p>`;
+  return { main, info: out };
 }
 function errorText(code, state, price) {
   switch (code) {
@@ -528,8 +543,8 @@ function errorText(code, state, price) {
 
 // When nothing (or almost nothing) is affordable, say plainly where money comes from.
 function moneyTipHTML(state) {
-  const can = ITEMS.some(it => !it.starter && !it.free && it.category !== 'seed' && !state.owned[it.id] && E.canAfford(state, it.price));
-  if (can) return '';
+  const wanted = ITEMS.filter(it => !it.starter && !it.free && it.category !== 'seed' && !state.owned[it.id]);
+  if (!wanted.length || wanted.some(it => E.canAfford(state, it.price))) return '';   // nothing left to save for, or something in reach
   const gifts = state.gifts?.length || 0;
   return `<div class="sh-tip" role="note">${icon('coin')}<span class="grow">Saving up? Birds leave <b>coins and trinkets</b> on the porch: ${gifts ? `<b>${gifts} gift${gifts === 1 ? ' is' : 's are'} waiting</b> there now, tap the pile to collect` : 'collect the gift pile whenever it grows'}. Science grants in the Studio pay well too, and the feeder cam pays bonuses at fan milestones.</span></div>`;
 }
@@ -545,9 +560,9 @@ export function mount(el, ctx) {
   markSeen(state0);
   el.innerHTML = `<div class="sh-screen">
     <header class="sh-sign">
-      <span class="sh-signboard">Seed &amp; Sundry</span><span class="sh-signsmall">general store · est. on my porch</span>
+      <span class="sh-signboard" role="heading" aria-level="1">Seed &amp; Sundry</span><span class="sh-signsmall">general store · est. on my porch</span>
     </header>
-    <nav class="sh-tabs" role="tablist">${CATS.map((c, i) => `<button class="sh-tab" role="tab" data-cat="${c.id}" style="--i:${i}" aria-selected="${c.id === category}">${esc(c.label)}</button>`).join('')}</nav>
+    <nav class="sh-tabs" role="tablist" aria-label="Shop shelves">${CATS.map((c, i) => `<button class="sh-tab" role="tab" data-cat="${c.id}" style="--i:${i}" aria-selected="${c.id === category}">${esc(c.label)}</button>`).join('')}</nav>
     <div class="sh-list"></div>
   </div>`;
   const list = el.querySelector('.sh-list');
@@ -555,6 +570,8 @@ export function mount(el, ctx) {
   const tabEnds = () => tabs.classList.toggle('at-end', tabs.scrollLeft + tabs.clientWidth >= tabs.scrollWidth - 4);
   tabs.addEventListener('scroll', tabEnds, { passive: true });
   requestAnimationFrame(tabEnds);
+  // the open tab sits clear of the fade and arrow at the end of the row; the last one scrolls to the very end
+  const showTab = () => { const t = tabs.querySelector('[aria-selected="true"]'); if (t) tabs.scrollLeft = t.offsetLeft - (tabs.clientWidth - t.offsetWidth) / 2; };
   let sig = '';
   const signature = s => [category, Math.floor(s.coins), Math.floor(s.trinkets), Math.floor(s.feathers), JSON.stringify(s.owned), JSON.stringify(s.pantry), JSON.stringify(s.treats), s.pantryLevel,
     s.porch.feeder.itemId, s.porch.feeder.seedId, s.porch.spots.join(','), JSON.stringify(s.upgrades), s.homeList.length, Object.keys(s.hidden).length,
@@ -575,7 +592,7 @@ export function mount(el, ctx) {
     const b = e.target.closest('[data-cat]'); if (!b) return;
     category = b.dataset.cat;
     for (const t of tabs.children) t.setAttribute('aria-selected', String(t.dataset.cat === category));
-    try { b.scrollIntoView({ inline: 'nearest', block: 'nearest' }); } catch {}
+    showTab();
     render(true);
     list.classList.remove('flip'); void list.offsetWidth; list.classList.add('flip');
     el.scrollTop = 0;
@@ -611,7 +628,7 @@ export function mount(el, ctx) {
     if (card) openDetail(ctx, card.dataset.item);
   });
   render(true);
-  try { tabs.querySelector('[aria-selected="true"]')?.scrollIntoView({ inline: 'nearest', block: 'nearest' }); } catch {}
+  showTab();
   if (ctx.params?.item && ITEM_BY_ID[ctx.params.item]) openDetail(ctx, ctx.params.item);
   const unsub = ctx.store.subscribe(() => { render(false); markSeen(ctx.store.get()); });
   return () => { unsub(); mounted = false; markSeen(ctx.store.get()); if (current) { closeSheet(); current = null; } refreshList = () => {}; };

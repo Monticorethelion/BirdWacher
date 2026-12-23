@@ -2,7 +2,7 @@
 // install(ctx) is called once at startup by main.js. It shows friendly toasts for the important
 // moments (throttled, de-duplicated, never a flood) and the "While you were away" scrapbook page.
 import * as E from '../engine.js';
-import { BIRD_BY_ID, REGIONS } from '../data/birds.js';
+import { BIRDS, BIRD_BY_ID, REGIONS } from '../data/birds.js';
 import { birdSVG } from '../art/bird.js';
 import { openSheet, esc, fmtNum, fmtDuration, setToastHandler } from '../ui.js';
 import { ICONS } from '../art/icons.js';
@@ -245,51 +245,65 @@ export function install(ctx) {
     const visits = Object.entries(recap.visits || {}).sort((a, b) => b[1] - a[1]);
     const isNew = new Set(recap.newSpecies || []);
     const kept = new Set(recap.keepsakes || []);
-    const birds = visits.map(([id, n]) => `<div class="nt-bird">${isNew.has(id) ? '<span class="stamp">new</span>' : ''}
-        ${birdSVG(id, { size: 60 })}<div class="nt-n">x${n}</div><span class="nt-name">${esc(birdName(id))}</span></div>`).join('');
+    const trip = store.get().trip;
+    const holiday = !!trip && !BIRDS.some(b => b.region === trip.regionId && !store.get().homeList.includes(b.id));   // every bird from there is home already
+    const tile = ([id, n]) => `<div class="nt-bird">${isNew.has(id) ? '<span class="stamp">new</span>' : kept.has(id) ? '<span class="stamp">gift</span>' : ''}
+        ${birdSVG(id, { size: 60 })}<div class="nt-n">x${n}</div><span class="nt-name">${esc(birdName(id))}</span></div>`;
+    // the news first: birds never seen before, then birds that left a keepsake. The regulars fold into one line.
+    const stars = [...visits.filter(([id]) => isNew.has(id)), ...visits.filter(([id]) => kept.has(id) && !isNew.has(id))];
+    const regulars = visits.filter(v => !stars.includes(v));
+    const short = !stars.length && regulars.length <= 4;
+    const birds = short ? regulars.map(tile).join('') : stars.map(tile).join('');
+    const regularVisits = regulars.reduce((a, [, n]) => a + n, 0);
+    const folded = !short && regulars.length ? `<details class="nt-regulars"><summary><span>${stars.length ? 'And the' : 'The'} regulars: ${regulars.length} kind${regulars.length === 1 ? '' : 's'}, ${regularVisits} visit${regularVisits === 1 ? '' : 's'}</span></summary><div class="nt-birds">${regulars.map(tile).join('')}</div></details>` : '';
+    // the amounts belong to the count beside them: with gifts on the boards that is the whole pile, older gifts included
+    const pile = E.giftPileTotal(store.get()), sum = pile.count ? pile : recap;
     const loot = [];
-    if (recap.coins) loot.push(`<span class="chip" data-cur="coins">${ICONS.coin}<b>${fmtNum(recap.coins)}</b></span>`);
-    if (recap.trinkets) loot.push(`<span class="chip" data-cur="trinkets">${ICONS.trinket}<b>${fmtNum(recap.trinkets)}</b></span>`);
-    if (recap.feathers) loot.push(`<span class="chip" data-cur="feathers">${ICONS.feather}<b>${fmtNum(recap.feathers)}</b></span>`);
-    const lines = [];
+    if (sum.coins) loot.push(`<span class="chip" data-cur="coins">${ICONS.coin}<b>${fmtNum(sum.coins)}</b></span>`);
+    if (sum.trinkets) loot.push(`<span class="chip" data-cur="trinkets">${ICONS.trinket}<b>${fmtNum(sum.trinkets)}</b></span>`);
+    if (sum.feathers) loot.push(`<span class="chip" data-cur="feathers">${ICONS.feather}<b>${fmtNum(sum.feathers)}</b></span>`);
+    const lines = [], small = [];   // the headlines, and the rest of the news
     const home = store.get().homeRegion;
     const guests = [...isNew].filter(id => BIRD_BY_ID[id] && BIRD_BY_ID[id].region !== home), locals = [...isNew].filter(id => !guests.includes(id));
     if (guests.length) lines.push(`Invitation accepted: the ${guests.map(birdName).join(' and the ')} found your porch!`);
     if (locals.length) lines.push(`First visit${locals.length > 1 ? 's' : ''} ever: ${locals.map(birdName).join(', ')}!`);
     if (kept.size) lines.push(`Something special is waiting on the boards: a keepsake from the ${[...kept].map(birdName).join(' and the ')}.`);
+    if (recap.tripReady) lines.push(`Your trip is over. ${holiday ? 'The suitcase is full of souvenirs.' : 'Come and see who is coming home with you.'}${currentScreen() !== 'travel' ? ' <button class="btn small secondary" data-go="travel">See the trip</button>' : ''}`);
+    if (recap.grantsCompleted && recap.grantsCompleted.length) lines.push(`${recap.grantsCompleted.length} grant${recap.grantsCompleted.length > 1 ? 's' : ''} finished: claim ${recap.grantsCompleted.length > 1 ? 'them' : 'it'} in the studio.`);
+    if (recap.seedEmpty && visits.length) lines.push('The feeder ran dry while you were out.');
     if (recap.autoPhotos && recap.autoPhotos.length) {
       const best = recap.autoPhotos.reduce((a, b) => (b.quality > a.quality ? b : a));
-      lines.push(`The trail cam caught ${recap.autoPhotos.length} photo${recap.autoPhotos.length > 1 ? 's' : ''} (best: ${birdName(best.speciesId)}, ${starsHTML(best.quality)}).`);
+      small.push(`The trail cam caught ${recap.autoPhotos.length} photo${recap.autoPhotos.length > 1 ? 's' : ''} (best: ${birdName(best.speciesId)}, ${starsHTML(best.quality)}).`);
     }
-    if (recap.seedEmpty) lines.push('The feeder ran dry while you were out.');
-    if (recap.giftsLost) lines.push(`${recap.giftsLost} bird${recap.giftsLost > 1 ? 's' : ''} found no room for a gift: the pile was full.`);
-    if (recap.sightings && recap.sightings.length) lines.push(`On the trip: spotted ${recap.sightings.map(birdName).join(', ')}.`);
-    if (recap.tripReady) lines.push('Your trip is over. Come and see who is coming home with you.');
-    if (recap.milestones && recap.milestones.length) lines.push(`The channel passed ${listNames(recap.milestones.map(fmtNum))} fans!`);
-    else if (recap.subscribersGained >= 1) lines.push(`${fmtNum(recap.subscribersGained)} new fan${recap.subscribersGained >= 2 ? 's' : ''} on the feeder channel.`);
+    if (recap.giftsLost) small.push(`${recap.giftsLost} bird${recap.giftsLost > 1 ? 's' : ''} found no room for a gift: the pile was full.`);
+    if (recap.sightings && recap.sightings.length) small.push(`On the trip: spotted ${recap.sightings.map(birdName).join(', ')}.`);
+    if (recap.milestones && recap.milestones.length) small.push(`The channel passed ${listNames(recap.milestones.map(fmtNum))} fans!`);
+    else if (recap.subscribersGained >= 1) small.push(`${fmtNum(recap.subscribersGained)} new fan${recap.subscribersGained >= 2 ? 's' : ''} on the feeder channel.`);
     if (recap.streams && recap.streams.length) {
       const g = recap.streams.reduce((a, x) => a + (x.guestCount || 0), 0), c = recap.streams.reduce((a, x) => a + (x.total || 0), 0);
-      lines.push(`The livestream ran out of seed: ${fmtNum(g)} guest${g === 1 ? '' : 's'} on camera, ${fmtNum(c)} coins in the tip jar. The recap is in the studio.`);
+      small.push(`The livestream ran out of seed: ${fmtNum(g)} guest${g === 1 ? '' : 's'} on camera${recap.streamGuests && recap.streamGuests < g ? ` in all (${fmtNum(recap.streamGuests)} while you were out)` : ''}, ${fmtNum(c)} coins in the tip jar. The recap is in the studio.`);
     }
     const ll = liveLine(recap);
-    if (ll) lines.push(`<span data-nt="live">${esc(ll)}</span>`);
-    else if (recap.streamGuests && !(recap.streams && recap.streams.length)) lines.push(`${fmtNum(recap.streamGuests)} guests dropped in on the livestream.`);
-    if (recap.grantsCompleted && recap.grantsCompleted.length) lines.push(`${recap.grantsCompleted.length} grant${recap.grantsCompleted.length > 1 ? 's' : ''} finished: claim ${recap.grantsCompleted.length > 1 ? 'them' : 'it'} in the studio.`);
+    if (ll) small.push(`<span data-nt="live">${esc(ll)}</span>`);
+    else if (recap.streamGuests && !(recap.streams && recap.streams.length)) small.push(`${fmtNum(recap.streamGuests)} guests dropped in on the livestream.`);
+    const list = (a, cls = '') => (a.length ? `<ul class="nt-lines ${cls}">${a.map(l => `<li>${l}</li>`).join('')}</ul>` : '');
     const gifts = (store.get().gifts || []).length;
     const html = `<div class="nt-recap">
         <i class="tape"></i>
         <h2>While you were away</h2>
         <div class="note nt-when">${span} on the porch · ${recap.visitCount || 0} visit${recap.visitCount === 1 ? '' : 's'}${recap.streamGuests ? ` · ${fmtNum(recap.streamGuests)} on the stream` : ''}</div>
-        ${birds ? `<div class="nt-birds">${birds}</div>` : '<p class="note">Nobody came by. It was a quiet one.</p>'}
-        ${loot.length || gifts ? `<div class="nt-gifts paper kraft tilt-r"><div class="note">left on the porch for you${gifts ? ` · ${gifts} gift${gifts === 1 ? '' : 's'}` : ''}</div>
-          <div class="nt-loot">${loot.join('')}</div>
-          ${gifts ? `<button class="btn sun nt-gather" data-act="gather">${ICONS.coin}<span>Gather ${gifts === 1 ? 'it' : 'them all'}</span></button>` : ''}</div>` : ''}
-        ${lines.length ? `<ul class="nt-lines">${lines.map(l => `<li>${l}</li>`).join('')}</ul>` : ''}
+        ${birds ? `<div class="nt-birds">${birds}</div>` : ''}${visits.length ? '' : `<p class="note">${E.feederInfo(store.get(), recap.to).empty ? 'The feeder was empty, so nobody stopped by. Fill it and they will be back within minutes.' : 'Nobody came by. It was a quiet one.'}</p>`}
+        ${list(lines, 'nt-top')}
+        ${folded}
+        ${list(small)}
+        <div class="nt-foot">
+        ${loot.length || gifts ? `<div class="nt-gifts"><span class="note">${gifts ? `${gifts} gift${gifts === 1 ? '' : 's'} on the porch` : 'left on the porch'}</span>
+          <span class="nt-loot">${loot.join('')}</span></div>` : ''}
         <div class="nt-btns">
-          ${recap.tripReady && currentScreen() !== 'travel' ? '<button class="btn secondary" data-go="travel">See the trip</button>' : ''}
+          ${gifts ? `<button class="btn sun nt-gather" data-act="gather">${ICONS.coin}<span>Gather ${gifts === 1 ? 'it' : 'them all'}</span></button>` : ''}
           ${currentScreen() !== 'porch' ? '<button class="btn secondary" data-go="porch">To the porch</button>' : ''}
           <button class="btn ${gifts ? 'secondary' : 'sun'}" data-act="ok">${currentScreen() === 'porch' && visits.length ? 'Go and see' : 'Lovely'}</button>
-        </div></div>`;
+        </div></div></div>`;
     const sh = merging ? openRecap.sh : openSheet(html, { center: true });
     if (merging) sh.el.innerHTML = html;
     sh.el.classList.add('pb-sheet', 'nt-recap-sheet');
