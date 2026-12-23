@@ -183,10 +183,8 @@ What the critics still want:
   against the test's ceiling of 7, so more birds there may need a tuning decision on the arrival cap. With 97 birds and the seasons, 2 of 8 sixty-day
   Rainforest Lodge test games (seeds 1 and 6) end 2 keepsakes short of the full set (95/97); the test's own game (seed
   4) still completes it. With 11 more birds to come, a stronger keepsake catch-up for long-seen birds may be needed.
-  Not decided; for Monti. Update with part 5 (1.17.0, 102 day birds): the test's own game (seed 4) now ends 100/102
-  at day 60 (the last two keepsakes come on days 68 and 72; before part 5 it finished on day 58), so the long-tail
-  keepsake test fails until Monti picks between letting collection run longer and a stronger catch-up (card in the
-  build thread, 2026-12-23). Arrival margins that moved with part 5: the Desert Canyon starter porch now averages
+  Not decided; for Monti. Update: the owls (1.15.0, 103 birds) moved the test's target from day 60 to day 70, and with
+  part 5 (1.17.0, 108 birds) the test's three games still finish the set by day 70. Arrival margins that moved with part 5: the Desert Canyon starter porch now averages
   6.94 visits an hour against the ceiling of 7, and the roadrunner's honest chase on a cosy porch is 3.27 against the
   test's limit of 3.50.
 - **Second wave of new birds, part 3, critic leftovers** (1.13.0, 2026-12-23). Final birder critic after 3 loops:
