@@ -153,6 +153,18 @@ What the critics still want:
   - The takahē wing blend uses an SVG blur mask, checked in Chromium only, not yet on an Android WebView.
   - Kākāpō Recovery volunteers apply; the game's framing ("on the roster") is a simplification.
 
+- **Second wave of new birds, part 6, critic leftovers** (1.18.0, 2026-12-23). Final birder critic after 3 loops:
+  7/10 polish, 7/10 accuracy (Spiny-cheeked Honeyeater 7.5/7.5, Hoffmann's Woodpecker 7/7.5, Yellow-throated Miner
+  7/7, Buff-throated Saltator 7/6.5, Mulga Parrot 6.5/7, Golden-hooded Tanager 6.5/6.5). A polish pass then rebuilt the
+  saltator's throat stripe (it read as a crack, and as a mouth in flight), the tanager's mask (a gold helmet with a
+  black visor), the miner's mask, the Mulga's tail and head ring, the woodpecker's barring, and the turk's-cap keepsake
+  (its bite read as an eye); not re-scored.
+  - Hoffmann's Woodpecker: its white rump in flight is faint against the pale body; on the feeder cam it pecks the
+    seed dish in the level porch peck pose.
+  - Buff-throated Saltator: the turk's-cap it holds in its journal pose is the older drawing, not the new keepsake's.
+  - Golden-hooded Tanager: a tiny step where the violet edge crosses the head's rim (seen at 3x).
+  - Mulga Parrot: the female's red nape patch is as big as the male's, only duller.
+  - The Rainforest Lodge and Outback Station feeder cams still show a "Back Garden" label and a garden backdrop.
 - **Second wave of new birds, part 5, critic leftovers** (1.17.0, 2026-12-23). Final birder critic after 3 loops:
   6.8/10 polish, 7/10 accuracy (Dunnock 7.5/8, Eurasian Nuthatch 7.5/8, Black-throated Sparrow 7/7, Abert's Towhee
   6.5/6, Coal Tit 6/6.5). A polish pass then reshaped the coal tit's cheek (it kept reading as a grinning mouth), nape
@@ -186,10 +198,7 @@ What the critics still want:
   Keepsake part decided 2026-12-23: Monti chose "Let it run longer" (see DECISIONS.md); the test now checks each
   keepsake within 60 days of its bird's first home visit. The arrival-cap part is still open. Arrival margins that moved with part 5: the Desert Canyon starter porch now averages
   6.94 visits an hour against the ceiling of 7, and the roadrunner's honest chase on a cosy porch is 3.27 against the
-  test's limit of 3.50. Update with part 6 (114 birds with the owls): two of the test's three games now end one
-  keepsake short at day 70 (Rainforest Lodge seed 4 and English Hedgerow seed 5: 113/114, each set completes on day
-  73; Eastern Backyard seed 3 still completes on day 63), so the long-tail keepsake test fails until Monti picks
-  between letting collection run a few days longer and a stronger catch-up for long-seen birds. Not changed here.
+  test's limit of 3.50.
 - **Second wave of new birds, part 3, critic leftovers** (1.13.0, 2026-12-23). Final birder critic after 3 loops:
   6.9/10 polish, 7.4/10 accuracy (Bananaquit 7.5/8, Hummingbird 7/8, Cockatiel 7/7.5, Crimson Chat 7/7.5, Aracari
   6.5/7.5, Spinifex Pigeon 6/6.5). A polish pass then fixed the pigeon's wing bars, breast bands, face stripe and crest,
