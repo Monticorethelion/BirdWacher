@@ -273,7 +273,7 @@ test('show/hide and diet are respected: hidden birds never arrive, and every arr
   const straggler = E.TUNING.season.straggler; E.TUNING.season.straggler = 1;
   try {
     const s = rich(6);
-    for (const id of ['black_capped_chickadee', 'american_goldfinch', 'carolina_wren', 'tufted_titmouse']) E.actions.setBirdVisible(s, { speciesId: id, enabled: false }, T0);
+    for (const id of ['black_capped_chickadee', 'american_goldfinch', 'carolina_wren', 'tufted_titmouse', 'white_throated_sparrow', 'red_winged_blackbird']) E.actions.setBirdVisible(s, { speciesId: id, enabled: false }, T0);
     let t = T0;
     const visited = () => Object.keys(s.journal).filter(id => s.journal[id].visits > 0).sort();
     for (let i = 0; i < 80; i++) { t += 30 * MIN; E.advance(s, t); E.actions.refillSeed(s, {}, t); if (s.away) E.actions.dismissAway(s, {}, t); }
@@ -284,9 +284,9 @@ test('show/hide and diet are respected: hidden birds never arrive, and every arr
     const doves = s.journal.mourning_dove.visits;
     const whys = {};
     for (let i = 0; i < 160; i++) { t += 30 * MIN; for (const ev of E.advance(s, t)) if (ev.type === 'awayRecap') E.actions.dismissAway(s, {}, t); E.actions.refillSeed(s, { autoBuy: true }, t); for (const v of s.visitors) whys[v.speciesId] = v.why; }
-    assert.deepEqual(visited(), ['blue_jay', 'downy_woodpecker', 'mourning_dove', 'northern_cardinal', 'red_bellied_woodpecker', 'white_breasted_nuthatch']);
+    assert.deepEqual(visited(), ['blue_jay', 'downy_woodpecker', 'mourning_dove', 'northern_cardinal', 'red_bellied_woodpecker', 'rose_breasted_grosbeak', 'white_breasted_nuthatch']);
     assert.ok(s.journal.mourning_dove.visits > doves, 'mixed-seed eaters still come for the scatter');
-    assert.deepEqual(whys, { blue_jay: 'food', downy_woodpecker: 'food', mourning_dove: 'scatter', northern_cardinal: 'food', red_bellied_woodpecker: 'food', white_breasted_nuthatch: 'food' });
+    assert.deepEqual(whys, { blue_jay: 'food', downy_woodpecker: 'food', mourning_dove: 'scatter', northern_cardinal: 'food', red_bellied_woodpecker: 'food', rose_breasted_grosbeak: 'food', white_breasted_nuthatch: 'food' });
     assert.ok(s.journal.mourning_dove.visits - doves < s.journal.northern_cardinal.visits + s.journal.blue_jay.visits + doves, 'scatter is a trickle, not the main draw');
     // decor draws in a bird whose food is not out; nothing draws in a hidden one
     for (const id of ['flower_box', 'pinwheel']) { E.actions.buyItem(s, { itemId: id }, t); E.actions.placeItem(s, { itemId: id }, t); }
@@ -299,7 +299,7 @@ test('show/hide and diet are respected: hidden birds never arrive, and every arr
     assert.equal(s.journal.american_goldfinch, undefined); assert.equal(s.journal.black_capped_chickadee, undefined);
     // a porch with nothing any enabled bird wants attracts nobody, and re-enabling fixes it
     E.actions.removeItem(s, { itemId: 'flower_box' }, t); E.actions.removeItem(s, { itemId: 'pinwheel' }, t);
-    for (const id of ['blue_jay', 'northern_cardinal', 'mourning_dove', 'downy_woodpecker', 'white_breasted_nuthatch', 'red_bellied_woodpecker']) E.actions.setBirdVisible(s, { speciesId: id, enabled: false }, t);
+    for (const id of ['blue_jay', 'northern_cardinal', 'mourning_dove', 'downy_woodpecker', 'white_breasted_nuthatch', 'red_bellied_woodpecker', 'rose_breasted_grosbeak']) E.actions.setBirdVisible(s, { speciesId: id, enabled: false }, t);
     t += HOUR; E.advance(s, t);    // let whoever is on the porch leave
     const visits = s.stats.visits;
     assert.equal(s.nextArrivalAt, null, 'nothing is scheduled: there is no fake "retry" arrival');

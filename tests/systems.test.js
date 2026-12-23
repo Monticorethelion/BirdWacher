@@ -195,8 +195,9 @@ test('trail cam: automatic photos of unphotographed visitors, never better than 
 test('journal: visits, first seen, completion counters and bird status', () => {
   const s = start(2);
   const before = E.journalCompletion(s);
-  assert.deepEqual([before.total, before.listed, before.seenHome, before.homeComplete, before.rosterComplete], [BIRDS.length, 17, 0, false, false]);
-  assert.equal(before.byRegion.eastern_backyard.listed, 17);   // 16 day birds + the screech-owl assert.equal(before.byRegion.outback_station.listed, 0);
+  assert.deepEqual([before.total, before.listed, before.seenHome, before.homeComplete, before.rosterComplete], [BIRDS.length, 20, 0, false, false]);
+  assert.equal(before.byRegion.eastern_backyard.listed, 20);   // 19 day birds + the screech-owl
+  assert.equal(before.byRegion.outback_station.listed, 0);
   const t = until(s, st => st.stats.visits >= 4);
   const c = E.journalCompletion(s);
   assert.ok(c.seenHome >= 1 && c.seenHome <= 4);
@@ -482,14 +483,14 @@ test('trips: home keeps running, sightings appear during the trip and are marked
   const r = E.actions.finishTrip(s, {}, s.lastTick);
   assert.equal(r.ok, true);
   assert.ok(sightings.some(e => e.speciesId === r.speciesId), 'the bird brought home was sighted on this trip');
-  assert.equal(s.homeList.length, 18); assert.equal(s.homeList[17], r.speciesId);   // 16 Eastern Backyard birds + the owl + the new one
+  assert.equal(s.homeList.length, 21); assert.equal(s.homeList[20], r.speciesId);   // 19 Eastern Backyard birds + the owl + the new one
   assert.equal(r.souvenir, null); assert.equal(s.trip, null);
   assert.deepEqual(s.tripLog.at(-1), { regionId: 'rainforest_lodge', startedAt: T0, finishedAt: s.lastTick, speciesId: r.speciesId, sightings: sightings.map(e => e.speciesId), guide: false });
   assert.equal(r.events.at(-1).type, 'tripFinished');
   assert.equal(E.birdStatus(s, r.speciesId).enabled, true);
 });
 
-test('trips never repeat: one trip per bird completes a region, then the roster (69 to 73 trips), then souvenirs', () => {
+test('trips never repeat: one trip per bird completes a region, then the roster (78 to 82 trips), then souvenirs', () => {
   for (const seed of [1, 2, 3]) for (const home of [REGIONS[seed % 6].id, REGIONS[(seed + 3) % 6].id]) {
     const s = start(seed, home);
     let t = T0, trips = 0;
@@ -518,7 +519,7 @@ test('trips never repeat: one trip per bird completes a region, then the roster 
       trips++;
       assert.ok(trips < 400);
     }
-    const away = BIRDS.filter(b => b.region !== home).length;   // 85 less the home region's 12, 15 or 16 birds
+    const away = BIRDS.filter(b => b.region !== home).length;   // 97 less the home region's 15, 18 or 19 birds
     assert.equal(s.stats.trips, away, `exactly one bird per trip: ${away} trips for ${away} birds`);
     assert.equal(new Set(s.homeList).size, BIRDS.length);
     const done = E.journalCompletion(s);
@@ -614,7 +615,7 @@ test('helpers: canAfford, attractionPreview, visitChances, refillOptions, shopCa
   const V = E.TUNING.visitsPerHour, L = E.TUNING.localDraw;
   const home = BIRDS.filter(b => b.region === 'eastern_backyard' && b.id !== 'blue_jay' && !b.night);   // blue jay is hidden; the owl keeps its own draw
   const eaters = home.filter(b => b.diet.includes('mixed_seed')), locals = home.filter(b => !b.diet.includes('mixed_seed'));
-  assert.deepEqual(eaters.map(b => b.rarity).sort(), [1, 1, 1, 1, 2]);   // chickadee, dove, goldfinch, titmouse; the wren
+  assert.deepEqual(eaters.map(b => b.rarity).sort(), [1, 1, 1, 1, 1, 2, 2]);   // chickadee, dove, goldfinch, titmouse, white-throated sparrow; the wren, red-winged blackbird
   const raw = eaters.reduce((a, b) => a + V[b.rarity - 1], 0) + locals.filter(b => b.rarity <= 2).reduce((a, b) => a + V[b.rarity - 1] * L, 0);
   const crowd = 1 / Math.cbrt(1 + (raw / E.TUNING.crowdCap) ** 3);
   const rare = locals.filter(b => b.rarity >= 3).reduce((a, b) => a + V[b.rarity - 1], 0);

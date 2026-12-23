@@ -85,7 +85,7 @@ Items (`js/data/items.js` owns names, prices, effects; ids and categories are fi
 
 - `feeder`: `tray_feeder` (starter), `tube_feeder`, `hopper_feeder`, `suet_cage`, `nectar_feeder`, `fruit_spike`
 - `seed` (consumable): `mixed_seed` (starter), `sunflower`, `nyjer`, `suet_cake`, `nectar`, `mealworms`, `orange_halves`
-- `furniture`: `rocking_chair`, `porch_swing`, `flower_box`, `bird_bath`, `lantern`, `wind_chime`, `rain_barrel`, `potted_fern`, `trellis`, `welcome_mat`, `owl_box` (1.13.0)
+- `furniture`: `rocking_chair`, `porch_swing`, `flower_box`, `bird_bath`, `lantern`, `wind_chime`, `rain_barrel`, `potted_fern`, `trellis`, `welcome_mat`, `owl_box` (1.15.0)
 - `toy`: `mirror_bell`, `rope_perch`, `pinecone_puzzle`, `mini_swing`, `pinwheel`, `dust_bath`, `nest_box`, `wool_ball`
 - `camera` (gear, owned not placed): `phone_cam` (starter), `point_shoot`, `zoom_lens`, `tripod`, `trail_cam`, `streaming_kit`, `parabolic_mic`
 
@@ -96,11 +96,11 @@ export const REGIONS = [{ id, name, tagline, palette: {sky, ground, accent}, tra
 export const BIRDS = [{
   id,            // snake_case, unique, e.g. 'northern_cardinal'
   name, sci,     // common + scientific name (real species)
-  region,        // region id; 12 birds per region (15 Pacific Coast, Desert Canyon and English Hedgerow, 16 Eastern
-                 // Backyard since the second wave): 85 total
+  region,        // region id; 15 birds per region (18 on the Pacific Coast, 19 in the Eastern Backyard) since the
+                 // second wave (12 before): 97 total
   rarity,        // 1 common .. 5 very rare; each region: four 1s, three 2s, two 3s, two 4s, one 5
-                 // (eastern_backyard has an extra 2, the Carolina wren; the second wave adds a 1, 2 and 3 to the
-                 // Eastern Backyard, the Pacific Coast, the Desert Canyon and the English Hedgerow). Code and copy never hard-code
+                 // (eastern_backyard has an extra 2, the Carolina wren; the second wave adds a 1, 2 and 3 to
+                 // every region, and a second 1, 2 and 3 to eastern_backyard and pacific_coast). Code and copy never hard-code
                  // a per-region or total count: use BIRDS.length / BIRDS_BY_REGION[id].length
   size,          // 's' | 'm' | 'l'
   diet,          // array of seed item ids it comes for (1-3)
@@ -119,9 +119,9 @@ export const BIRD_BY_ID; export const BIRDS_BY_REGION; // lookups
 `birdSVG(speciesId, { pose = 'perch', size = 96, flip = false } = {})` -> SVG string.
 Poses: `perch`, `peck`, `sing`, `fluff`, `fly`, `sleep`. Each species must be recognisable and
 distinct (colour blocks, markings, silhouette) in a cut-paper / sticker style consistent with the
-scrapbook look. Also `keepsakeSVG(keepsakeId, {size})` for the 85 keepsakes (one per species).
+scrapbook look. Also `keepsakeSVG(keepsakeId, {size})` for the 97 keepsakes (one per species).
 
-## Owls (1.14.0, `js/art/owl.js`)
+## Owls (1.15.0, `js/art/owl.js`)
 
 The six owls' art lives in `js/art/owl.js` (`owlSVG`, `owlAnchor`, `owlSignaturePose`, `OWL_KEEPSAKES`,
 `OWL_VARIANTS`, `owlDoorwaySVG`); `bird.js` hands every owl id to it, so screens keep calling `birdSVG` /

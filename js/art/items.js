@@ -738,22 +738,26 @@ DRAW.pinwheel = (k) => {
 };
 
 DRAW.dust_bath = (k) => {
-  // a shallow clay dish heaped with fine sand, a hand-lettered stake, a feather where a bird rolled,
-  // and a spray of sand grains kicked up over the rim
-  for (const [x, y, r] of [[30, 58, 1.8], [24, 50, 1.4], [36, 48, 1.2], [20, 42, 1], [86, 56, 1.8], [94, 48, 1.4], [82, 46, 1.2], [100, 40, 1], [62, 50, 1.3], [56, 44, 1]]) k.dot(x, y, r, '#c9ad6d');
+  // a shallow clay dish heaped with fine sand, a hand-lettered tag tied on its front, a feather where a bird rolled,
+  // and two soft puffs of dust rising off the ends of the heap. Nothing stands up out of the sand: a bather sits anywhere along
+  // the dish (two seats), so a stake there would run up into its belly or peek out behind its back. Nothing floats free
+  // over the dish either: on the porch the die-cut rim turns a loose grain into a white square, and a bird flutters there.
   k.S([[8, 78, 1], [112, 78, 1], [100, 100], [60, 107], [20, 100]], C.terra);
   k.stitch([[24, 93], [44, 99], [60, 100.5], [76, 99], [96, 93]], C.terraL, 1);
+  // the dust puffs: two low, flat, soft clouds of fine sand rising off the ends of the heap, half behind the rim
+  const puff = (x, y, s) => `<path d="M${x - 9 * s} ${y + 3 * s}c${-3 * s} 0 ${-4 * s} ${-4 * s} ${-0.5 * s} ${-5 * s}c${0.5 * s} ${-4 * s} ${6 * s} ${-5 * s} ${8 * s} ${-2 * s}c${2 * s} ${-4 * s} ${9 * s} ${-3 * s} ${8.5 * s} ${1 * s}c${4 * s} ${-0.5 * s} ${5 * s} ${5 * s} ${1 * s} ${6 * s}Z" fill="#eedfbd" stroke="#cdb47e" stroke-width=".7" stroke-linejoin="round" opacity=".9"/>`;
+  k.raw(puff(25, 68, 1.05) + puff(96, 67, 0.95));
   k.E(60, 77, 54, 10, C.terraL);
   k.E(60, 76.5, 46, 7, C.sand, { sh: false, st: '#c9ad6d' });
   k.S([[26, 76, 1], [42, 64], [60, 60], [80, 65], [94, 76, 1], [60, 80]], C.sand, { st: '#c9ad6d', sh: false });
   k.dots(34, 64, 52, 12, 22, ['#c9ad6d', C.W, '#b39558'], 0.9);
-  // the stake sign
-  k.R(41, 40, 3.4, 30, C.woodD, { sh: true });
-  k.R(26, 24, 34, 19, C.kraft, { r: 2, tf: 'rotate(-6 43 33)' });
-  k.T(43, 38, 'dust', 14, C.ink, { rot: -6 });
-  // a dropped feather
-  k.S([[66, 70, 1], [76, 64], [90, 63], [80, 69]], C.W, { st: C.stoneD, sw: 0.6, sh: false, tf: 'rotate(-8 78 66)' });
-  k.L([[64, 71], [88, 64]], C.stoneD, 0.8, { smooth: false });
+  // the hand-lettered tag, tied on the front of the dish below the sand
+  k.L([[45, 84], [40, 80.5]], C.kraftD, 1.1); k.L([[75, 83], [80, 80]], C.kraftD, 1.1);
+  k.R(43, 83, 34, 13, C.kraft, { r: 2, tf: 'rotate(-4 60 89.5)' });
+  k.T(60, 93.6, 'dust', 11, C.ink, { rot: -4 });
+  // a dropped feather, lying on the flat sand at the left end, clear of where a bather's bill comes down
+  k.S([[17, 77, 1], [26, 72], [39, 70], [30, 75.5]], C.W, { st: C.stoneD, sw: 0.6, sh: false, tf: 'rotate(-6 28 74)' });
+  k.L([[15, 78], [37, 71]], C.stoneD, 0.8, { smooth: false });
 };
 
 DRAW.nest_box = (k) => {
@@ -1590,6 +1594,8 @@ const BIRD_CM = {
   passerinis_tanager: 16, great_kiskadee: 23, red_legged_honeycreeper: 12, montezuma_oropendola: 48, diamond_dove: 20, willie_wagtail: 20, apostlebird: 31, australian_ringneck: 36,
   american_robin: 25, red_bellied_woodpecker: 24, indigo_bunting: 13, northern_flicker: 30, rufous_hummingbird: 8, california_scrub_jay: 29,
   inca_dove: 20, hooded_oriole: 19, gilded_flicker: 28, house_sparrow: 15, song_thrush: 23, eurasian_jay: 34,
+  rufous_tailed_hummingbird: 10, bananaquit: 11, collared_aracari: 40, cockatiel: 32, spinifex_pigeon: 21, crimson_chat: 12,
+  white_throated_sparrow: 17, red_winged_blackbird: 22, rose_breasted_grosbeak: 20, golden_crowned_sparrow: 18, band_tailed_pigeon: 37, townsends_warbler: 12,
   eastern_screech_owl: 21, western_screech_owl: 22, elf_owl: 14, tawny_owl: 38, black_and_white_owl: 38, australian_boobook: 30,
 };
 const ART_FILL = {
@@ -1607,6 +1613,8 @@ const ART_FILL = {
   passerinis_tanager: 0.72, great_kiskadee: 0.85, red_legged_honeycreeper: 0.62, montezuma_oropendola: 0.9, diamond_dove: 0.77, willie_wagtail: 0.8, apostlebird: 0.87, australian_ringneck: 0.86,
   american_robin: 0.89, red_bellied_woodpecker: 0.66, indigo_bunting: 0.6, northern_flicker: 0.97, rufous_hummingbird: 0.74, california_scrub_jay: 0.82,
   inca_dove: 0.91, hooded_oriole: 0.78, gilded_flicker: 0.8, house_sparrow: 0.7, song_thrush: 0.78, eurasian_jay: 0.88,
+  rufous_tailed_hummingbird: 0.82, bananaquit: 0.56, collared_aracari: 0.83, cockatiel: 0.85, spinifex_pigeon: 0.8, crimson_chat: 0.62,
+  white_throated_sparrow: 0.74, red_winged_blackbird: 0.79, rose_breasted_grosbeak: 0.74, golden_crowned_sparrow: 0.76, band_tailed_pigeon: 0.96, townsends_warbler: 0.6,
   // owls stand upright, so their length is their height (crown to tail tip, ear tufts left out), measured from js/art/owl.js
   eastern_screech_owl: 0.63, western_screech_owl: 0.64, elf_owl: 0.56, tawny_owl: 0.79, black_and_white_owl: 0.82, australian_boobook: 0.83,
 };

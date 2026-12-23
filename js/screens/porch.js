@@ -582,6 +582,8 @@ export function mount(el, ctx) {
     if (isRoost(v)) { b.art.innerHTML = ''; b.el.dataset.pose = pose; b.el.classList.add('roost'); return; }   // the owl box draws the face in its door
     b.art.innerHTML = birdSVG(v.speciesId, { pose, size: 64, flip: b.flip, props: false, bath: bathAt(v.itemId), variant: b.look || undefined, morph: b.morph });
     b.el.dataset.pose = pose;
+    // over the dust bath a fluttering bird hangs a little higher, so its wingtips stay clear of the dish
+    if (bathAt(v.itemId) === 'dust') b.el.dataset.bath = 'dust'; else delete b.el.dataset.bath;
   }
   function addBird(v, t, animate) {
     const bird = BIRD_BY_ID[v.speciesId];

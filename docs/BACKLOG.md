@@ -35,7 +35,7 @@ Ideas, open questions and unbuilt plans. Nothing here is decided. When Monti app
 - **Seasonal and time-of-day birds:** rare birds that only come in certain seasons or at certain times of day.
   Suggested by Claude on 2026-11-28, never approved.
 - **Night birds and the porch light** (Monti's idea, 2026-12-23: "We should consider some night birds too. Owls
-  showing up at night might be a nice addition to the more boring night scenes."). **Approved 2026-12-23 ("Two parts, owls first"), see [DECISIONS.md](DECISIONS.md). Part 1 (night rules, porch light and moths, Owl Box, six owls) built in 1.14.0; part 2 still to build.** Claude's plan:
+  showing up at night might be a nice addition to the more boring night scenes."). **Approved 2026-12-23 ("Two parts, owls first"), see [DECISIONS.md](DECISIONS.md). Part 1 (night rules, porch light and moths, Owl Box, six owls) built in 1.15.0; part 2 still to build.** Claude's plan:
   [Night birds and the porch light](https://claude.ai/artifact/Ry3Xc6FU2MkKVMStZax6pU). Day birds mostly roost from
   8 PM to 5 AM (the seed lasts the night); the porch light comes on at dusk with moths round it; the Porch Lantern draws
   moth hunters; a new Owl Box draws box-nesting owls (now and then one dozes in its doorway by day); night birds are
@@ -48,18 +48,18 @@ Ideas, open questions and unbuilt plans. Nothing here is decided. When Monti app
 - **Second wave of new birds** (from the 2026-12-22 research, not approved): the 36 candidates left after the first
   wave of 24 (see [DECISIONS.md](DECISIONS.md), 2026-12-22, and the
   [research doc](https://claude.ai/artifact/QhU59okv1FS6Dnic7J1yVy)), maybe as seasonal visitors:
-  - Eastern Backyard: Rose-breasted Grosbeak, Red-winged Blackbird, White-throated Sparrow (Red-bellied Woodpecker,
-    American Robin and Indigo Bunting were added 2026-12-23)
-  - Pacific Coast: Band-tailed Pigeon, Golden-crowned Sparrow, Townsend's Warbler (Northern Flicker, Rufous
-    Hummingbird and California Scrub-Jay were added 2026-12-23)
+  - Eastern Backyard: none left (Red-bellied Woodpecker, American Robin, Indigo Bunting, Rose-breasted Grosbeak,
+    Red-winged Blackbird and White-throated Sparrow were added 2026-12-23)
+  - Pacific Coast: none left (Northern Flicker, Rufous Hummingbird, California Scrub-Jay, Band-tailed Pigeon,
+    Golden-crowned Sparrow and Townsend's Warbler were added 2026-12-23)
   - Desert Canyon: Black-throated Sparrow, Abert's Towhee, Elf Owl (Inca Dove, Hooded Oriole and Gilded Flicker were
     added 2026-12-23)
   - English Hedgerow: Coal Tit, Dunnock, Eurasian Nuthatch (House Sparrow, Song Thrush and Eurasian Jay were added
     2026-12-23)
-  - Rainforest Lodge: Rufous-tailed Hummingbird, Collared Aracari, Bananaquit, Hoffmann's Woodpecker, Golden-hooded
-    Tanager, Buff-throated Saltator
-  - Outback Station: Yellow-throated Miner, Spiny-cheeked Honeyeater, Mulga Parrot, Cockatiel, Spinifex Pigeon,
-    Crimson Chat
+  - Rainforest Lodge: Hoffmann's Woodpecker, Golden-hooded Tanager, Buff-throated Saltator (Rufous-tailed
+    Hummingbird, Collared Aracari and Bananaquit were added 2026-12-23)
+  - Outback Station: Yellow-throated Miner, Spiny-cheeked Honeyeater, Mulga Parrot (Cockatiel, Spinifex Pigeon and
+    Crimson Chat were added 2026-12-23)
 - **New birds, critic leftovers** (2026-12-22, each batch ended at 7.5 vs Neko Atsume 8.5): the Black-headed Grosbeak
   still reads close to the Baltimore Oriole at porch size; the two nuthatches share one template; dark birds (Willie
   Wagtail, Passerini's Tanager, Phainopepla, Blackbird) lose shape in the fly and fluff poses; the Pyrrhuloxia is drawn
@@ -108,7 +108,7 @@ What the critics still want:
 - **Whole game:** common birds crowd the porch, the feeder runs dry if you neglect the game, and the porch is
   always dark for evening players. The whole game hasn't been rescored since the 2026-11-30 fixes.
 
-- **Owls, critic leftovers** (1.14.0, 2026-12-23). Final birder critic after 3 loops: 8/10 polish, 8.5/10 accuracy
+- **Owls, critic leftovers** (1.15.0, 2026-12-23). Final birder critic after 3 loops: 8/10 polish, 8.5/10 accuracy
   ("nearly, not fully" wowed). Boobook 9/9, Black-and-white 9/8.5, Eastern Screech 9/8.5, Western Screech 8.5/8.5,
   Tawny 8/8, Elf 7.5/8. Still wanted:
   - Peck pose: the three-quarter head lets an ear tuft stick out like a horn and squashes the face.
@@ -151,6 +151,33 @@ What the critics still want:
   - The takahē wing blend uses an SVG blur mask, checked in Chromium only, not yet on an Android WebView.
   - Kākāpō Recovery volunteers apply; the game's framing ("on the roster") is a simplification.
 
+- **Second wave of new birds, part 4, critic leftovers** (1.14.0, 2026-12-23). Final birder critic after 3 loops:
+  7/10 polish, 7.5/10 accuracy (Grosbeak 7.5/7.5, Townsend's Warbler 7/7.5, White-throated Sparrow 7/6.5,
+  Golden-crowned Sparrow 6.5/7, Band-tailed Pigeon 6.5/7, Red-winged Blackbird 6.5/7.5). A polish pass then gave the
+  White-throated a brown back, moved the pigeon's white crescent and green patch onto the neck, rebuilt the
+  Golden-crowned's crown without a hard cap, gave the blackbird a tall cattail, the warbler separate flank streaks
+  and white tail panels, and the grosbeak a rose wedge; not re-scored.
+  - Wing bars across the game still read a little like parallel slashes (house style).
+  - Heads are drawn as circles; the throat and nape fixes soften the join but the shape stays.
+  - The Townsend's Warbler keeps a thin yellow line under the bill (the real bird is black to the bill) so the open
+    bill in song doesn't read as a black mouth.
+- **Busier porches and keepsake luck, open question** (2026-12-23, found while adding the part 4 birds): with seven
+  mixed-seed regulars, the Eastern Backyard and Pacific Coast starter porches now average about 6.8-6.9 visits an hour
+  against the test's ceiling of 7, so more birds there may need a tuning decision on the arrival cap. With 97 birds and the seasons, 2 of 8 sixty-day
+  Rainforest Lodge test games (seeds 1 and 6) end 2 keepsakes short of the full set (95/97); the test's own game (seed
+  4) still completes it. With 11 more birds to come, a stronger keepsake catch-up for long-seen birds may be needed.
+  Not decided; for Monti.
+- **Second wave of new birds, part 3, critic leftovers** (1.13.0, 2026-12-23). Final birder critic after 3 loops:
+  6.9/10 polish, 7.4/10 accuracy (Bananaquit 7.5/8, Hummingbird 7/8, Cockatiel 7/7.5, Crimson Chat 7/7.5, Aracari
+  6.5/7.5, Spinifex Pigeon 6/6.5). A polish pass then fixed the pigeon's wing bars, breast bands, face stripe and crest,
+  the cockatiel's white shoulder and face edge, the aracari's sleeping face, breast spot, band and rump, the chat's mask,
+  throat and red "skirt", the hummingbird's belly and tail join and the bananaquit's eyebrow and throat; not re-scored.
+  - Collared Aracari: the bill could be longer, the nape collar softer, and the tail one graduated shape; the red rump
+    is small in flight; the bird is still dark at phone size.
+  - Cockatiel: the tail could be one long graduated point; the female's yellow forehead wash hardly shows at 64 px.
+  - Rufous-tailed Hummingbird: a longer, square-ended tail with a dark tip band when perched.
+  - Spinifex Pigeon: the fine wing bars read as texture at porch size.
+  - Galah (not new): it can stand in front of the outback flower box and hide it.
 - **Second wave of new birds, part 2, critic leftovers** (1.12.0, 2026-12-23). Final birder critic after 3 loops:
   7.5/10 polish, 8/10 accuracy (Song Thrush 8.5/9, Inca Dove 8/8.5, Jay, Oriole and Sparrow 7.5/8, Gilded Flicker
   6.5/7.5). A polish pass then redrew the Gilded Flicker's moustache as a straight bar, gave it round spots, and fixed

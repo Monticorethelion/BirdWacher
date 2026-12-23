@@ -838,7 +838,7 @@ Data in `js/data/seasons.js`: `REGION_CLIMATE` (north / south / tropic), `SEASON
 - **Pacing** (casual sim, 30 days): about 7 to 14 rare visits a month (2 to 3 a week, many while away), the first
   in days 1 to 10.
 
-## Night and owls (v13, 1.14.0)
+## Night and owls (v13, 1.15.0)
 
 Monti, 2026-12-23: "Owls showing up at night might be a nice addition to the more boring night scenes."
 
@@ -1402,7 +1402,7 @@ still comes about 0.07 times an hour and the porch earns about a tenth of what i
   `cost {coins: 1e15, feathers: 9999, trinkets: 9999}` refunds 500 / 1 / 60). `guide` is read as `!!guide` (like
   trips). Clues are clamped to the new `pityClues` (7).
   Screens loop 3 (same v11, the field was simply added; VERSION stays 11): every save gets `expeditionNotes` (null when absent).
-- v12 -> v13 (night and owls, 1.14.0): `tzOffset` (a finite offset within ±16 h, else null) and `nextNightAt` (finite
+- v12 -> v13 (night and owls, 1.15.0): `tzOffset` (a finite offset within ±16 h, else null) and `nextNightAt` (finite
   or null) are added; the store sets the clock on the first tick. Each home region's owl joins the home list of a save
   whose region has one (old home lists are just region birds plus trip birds). Visitors: an owl is kept only on spot
   `'night'` (perch 0 or 1, `why: 'night'`) or roosting in a placed Owl Box (`why: 'roost'`), else dropped; no owl is

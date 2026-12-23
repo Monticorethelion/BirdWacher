@@ -198,7 +198,9 @@ test('trafficRate and ratePreview agree with what the simulation actually does',
 test('the starter porch is alive: with free seed out a bird is there at least 70% of the time on every home', () => {
   for (const r of REGIONS) {
     let occupied = 0, minutes = 0, arrivals = [];
-    for (let seed = 1; seed <= 10; seed++) {
+    // 20 games a home (10 before the 2026-12-23 part 4 birds): the Pacific Coast and the Eastern Backyard now have seven
+    // mixed-seed regulars each and sit near 6.9 visits an hour, where 10 games could land either side of 7 by luck
+    for (let seed = 1; seed <= 20; seed++) {
       const s = start(seed, r.id);
       let n = 0;
       for (let m = 1; m <= 24 * 60; m++) {
@@ -254,7 +256,9 @@ test('an honest chase of a rarity-5 bird: first visit within a day; its keepsake
   for (const [home, id, setup] of SPECIALISTS.filter(x => BIRD_BY_ID[x[1]].rarity === 5)) {
     const plain = [], cosy = [];
     const likes = BIRD_BY_ID[id].likes.slice(0, 2);
-    for (const [out, decor] of [[plain, []], [cosy, likes]]) for (let seed = 1; seed <= 12; seed++) {
+    // 24 games each (12 before the 2026-12-23 part 4 birds): with two more mixed-seed regulars taking seats the
+    // woodpecker's true median first visit is about 17 h, and 12 games put the median either side of 24 h by luck
+    for (const [out, decor] of [[plain, []], [cosy, likes]]) for (let seed = 1; seed <= 24; seed++) {
       const s = porchFor(seed, home, { ...setup, decor });
       if (out === cosy) for (const it of likes) for (let k = 0; k < 3; k++) assert.ok(E.actions.upgradeItem(s, { itemId: it }, T0).ok);
       let first = null, keep = null;
@@ -356,7 +360,7 @@ test('sponsorReserve: an escalating long-term sink that nudges that region\'s bi
   const opts = E.reserveOptions(s);
   assert.equal(opts.length, 6);
   assert.deepEqual(opts.map(o => o.reason), ['cannot_afford', 'no_birds', 'no_birds', 'no_birds', 'no_birds', 'no_birds']);
-  assert.deepEqual([opts[0].level, opts[0].maxLevel, opts[0].bonus, opts[0].nextBonus, opts[0].listed], [0, T.reserve.maxLevel, 0, T.reserve.bonus, 17]);
+  assert.deepEqual([opts[0].level, opts[0].maxLevel, opts[0].bonus, opts[0].nextBonus, opts[0].listed], [0, T.reserve.maxLevel, 0, T.reserve.bonus, 20]   // 19 day birds + the screech-owl);
   s.coins = 1e7; s.trinkets = 1e5; s.feathers = 1e4;
   const rateBefore = E.visitChances(s).find(r => r.speciesId === 'mourning_dove').rate;
   let spent = 0, last = 0;
