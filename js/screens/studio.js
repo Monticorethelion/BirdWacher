@@ -1877,8 +1877,10 @@ export function mount(el, ctx) {
     if (act === 'fillall' || act === 'clearall') {
       const s = ctx.store.get();
       const fillCell = sel.kind === 'treat' ? { seedId: 'mixed_seed', scoops: 2 } : sel.kind === 'seed' ? { seedId: sel.id, scoops: 2 } : null;
-      const f0 = E.streamForecast(s); lastFc = f0.reason ? null : fcNums(f0);
-      const layout = act === 'clearall' ? s.channel.layout.map(() => null) : s.channel.layout.map(c => c || (fillCell ? { ...fillCell } : null));
+      const f0 = E.streamForecast(s), empty = f0.rig.open.map((o, i) => o && !s.channel.layout[i]);   // no vessel, no nook to fill
+      if (act === 'fillall' && !(fillCell && empty.some(Boolean))) { ctx.toast(fillCell ? 'Every nook is full already' : 'Pick a food first'); return; }
+      lastFc = f0.reason ? null : fcNums(f0);
+      const layout = s.channel.layout.map((c, i) => (act === 'clearall' ? null : empty[i] ? { ...fillCell } : c));
       undo = act === 'clearall' && s.channel.layout.some(Boolean) ? s.channel.layout.slice() : null;
       editing = true; ctx.store.dispatch('setStreamLayout', { spots: layout }); editing = false;
       refreshSetup(); return;
