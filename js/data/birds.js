@@ -1491,7 +1491,7 @@ export const BIRDS = [
     },
     blurb: 'A quiet little bird I took for a sparrow until I looked properly: a slate-grey head and breast, a brown back and flanks streaked darker, a reddish-brown eye and a thin, fine bill made for insects, not seeds. It shuffled about under the feeder like a mouse, flicking one wing now and then.',
     funFact: 'Its old name is hedge sparrow, but it is no sparrow at all: it is an accentor, and the only one that lives in British gardens. It is also one of the cuckoo\'s favourite hosts.',
-    call: 'tseep! ... (a thin, hurried warble, like a squeaky wheelbarrow)',
+    call: 'tseep! ... (a quick, jingly little warble, all in a hurry)',
   },
   {
     id: 'coal_tit',
