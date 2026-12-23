@@ -207,22 +207,23 @@ const HUMMER = { bw: 16.5, bh: 13, hr: 12.2, tilt: 48, leg: 3.5, legC: '#3a3432'
 // the spinifex pigeon's breast band edge (body space): level across the front of the breast, curving down under the wing, d below the grey
 // one of the spinifex pigeon's fine wing bars (folded-wing space): a short thin black crescent at (x, y), h tall, bowed back
 const SPX_BAR = (x, y, h) => ({ c: '#2a1f1a', p: [[x, y - h, 1], [x + 0.035, y - h * 0.5], [x + 0.045, y], [x + 0.035, y + h * 0.5], [x, y + h, 1], [x + 0.008, y + h * 0.5], [x + 0.014, y], [x + 0.008, y - h * 0.5]] });
-// a wing bar (folded-wing space): the pale tips of a row of coverts, a thin crescent from (x0, y0) at the top of the wing to (x1, y1) lower down, w thick at its middle and
-// tapering to points at both ends, bowed back toward the wingtip by bow, so it reads as a row of feather edges and not a painted tally mark
-const WBAR = (c, x0, y0, x1, y1, w = 0.06, bow = 0.05) => {
+// a wing bar as a strap (folded-wing space): an even band w wide across the folded wing from (x0, y0) to (x1, y1), bowed back toward the tip by bow, its ends blunt; start it past the wing's top edge so the
+// wing's own outline cuts it off square, so it crosses the coverts like a thin strap and not a tapering comma
+const STRAP = (c, x0, y0, x1, y1, w = 0.055, bow = 0.03) => {
   const fr = [], bk = [];
-  for (let i = 0; i <= 6; i++) {
-    const u = i / 6, s = Math.sin(Math.PI * u), x = x0 + (x1 - x0) * u + bow * s, y = y0 + (y1 - y0) * u, end = i === 0 || i === 6 ? 1 : 0;
-    fr.push([x - w * 0.5 * Math.pow(s, 0.6), y, end]);
-    if (!end) bk.unshift([x + w * 0.5 * Math.pow(s, 0.6), y]);
+  for (let i = 0; i <= 8; i++) {
+    const u = i / 8, x = x0 + (x1 - x0) * u + bow * Math.sin(Math.PI * u), y = y0 + (y1 - y0) * u, h = w * 0.5 * (u > 0.85 ? 0.55 + 0.45 * Math.cos((u - 0.85) / 0.15 * 1.2) : 1);
+    fr.push([x - h, y, i === 0 ? 1 : 0]);
+    bk.unshift([x + h, y, i === 0 ? 1 : 0]);
   }
   return { c, p: [...fr, ...bk] };
 };
 // a Zonotrichia sparrow's folded wing (folded-wing space): rusty lesser coverts, two thin white bars, dark-centred tertials edged rusty, dusky primaries with a buff edge
-const SPARROW_WING = (cov, dk, rust) => [[cov, 0.06, -0.32, 0.28, 0.36], ['#5a3e2a', 0.33, 0.04, 0.06, 0.56, -4],
-  WBAR(W, 0.22, -0.6, 0.18, 0.26, 0.065, 0.04), WBAR('#f4efe4', 0.44, -0.5, 0.39, 0.64, 0.065, 0.05),
-  ...[[0.66, -0.46], [0.72, -0.26], [0.8, -0.06]].flatMap(([x, y]) => [[rust, x, y + 0.03, 0.24, 0.13, 3], [dk, x - 0.01, y - 0.01, 0.21, 0.08, 3]]),
-  ['#4a3626', 0.8, 0.36, 0.28, 0.12, 8], ['#c9a27a', 0.7, 0.52, 0.26, 0.035, 8]];
+const SPARROW_WING = (cov, dk, rust) => [[cov, 0.12, -0.3, 0.3, 0.5], // rusty lesser coverts at the front
+  { c: '#4e3626', p: [[0.33, -1.0, 1], [0.44, -1.0, 1], [0.47, 0.4], [0.36, 0.34]] }, // the dark-centred greater coverts between the bars
+  STRAP(W, 0.3, -1.0, 0.31, 0.24, 0.06, 0.03), STRAP('#f4efe4', 0.47, -1.0, 0.47, 0.44, 0.06, 0.035), // two thin white bars straight across the coverts
+  ...[[0.6, -0.5], [0.66, -0.3], [0.74, -0.1]].flatMap(([x, y]) => [[rust, x, y + 0.03, 0.22, 0.12, 3], [dk, x + 0.01, y - 0.01, 0.18, 0.07, 3]]), // the tertials, dark-centred and edged rusty, lying along the wing
+  ['#4a3626', 0.82, 0.32, 0.26, 0.12, 8], ['#c9a27a', 0.7, 0.5, 0.24, 0.035, 8]];
 // lengthwise streaks (body space): each [x, y, angle] a thin lens len long, w wide, pointed at both ends and a little fuller toward its lower end; angle (deg) 90 runs straight down the body,
 // so a breast streak can follow the curve of the breast (about 105 down the front, flattening toward 150 along the belly)
 const lstreaks = (c, list, len, w) => list.map(([x, y, a]) => {
@@ -231,7 +232,8 @@ const lstreaks = (c, list, len, w) => list.map(([x, y, a]) => {
 });
 // Townsend's warbler head shapes (head space), black on him and olive on her: the crown from the bill back over the head, and the cheek patch round the eye
 const TOWN_CROWN = [[0.94, 0.02, 1], [0.74, -0.32], [0.42, -0.48], [0.0, -0.55], [-0.4, -0.53], [-0.78, -0.42], [-1.0, -0.26, 1], [-1.3, -1.4, 1], [1.3, -1.4, 1]];
-const TOWN_CHEEK = [[0.95, -0.02, 1], [0.66, -0.24], [0.3, -0.33], [-0.1, -0.3], [-0.46, -0.16], [-0.6, 0.08], [-0.46, 0.3], [-0.12, 0.38], [0.2, 0.3], [0.48, 0.16], [0.8, 0.08, 1]];
+const TOWN_CHEEK = [[0.95, -0.03, 1], [0.7, -0.2], [0.46, -0.3], [0.2, -0.33], [-0.1, -0.31], [-0.42, -0.23], [-0.64, -0.06, 1], [-0.52, 0.2], [-0.3, 0.42], [-0.06, 0.56, 1], [0.16, 0.42], [0.4, 0.24], [0.66, 0.1], [0.92, 0.02, 1]]; // a rounded triangle behind and below the eye, its point at the bill through the lores
+const TOWN_CRESC = [[0.12, 0.06, 1], [0.38, 0.18], [0.64, 0.04, 1], [0.56, 0.2], [0.38, 0.28], [0.2, 0.2]]; // the yellow crescent under the eye, inside the cheek patch
 const SPX_LVL = [0.8, 0.3, 0.8]; // ...turned back toward level about the front of the breast when it bows (see a mark's lvl)
 const SPX_BAND = (d) => [[1.4, d + 0.16], [0.92, d], [0.55, d - 0.13], [0.2, d - 0.24], [-0.1, d - 0.22], [-0.36, d - 0.08]];
 // the collared aracari's belly band edge (body space): level across the lower yellow, bowed with the belly's curve, d below its top
@@ -413,14 +415,15 @@ const SPECIES = {
     body: '#93694a', marks: [under('#9a9ea2', 1.12), oval('#c4c4c0', -0.1, 0.9, 0.78, 0.4, 0.55), oval('#ecebe4', -0.1, 0.96, 0.6, 0.28, 0.9), oval('#a8896c', -0.5, 0.46, 0.56, 0.3, 0.45), oval('#a8896c', -0.6, 0.4, 0.4, 0.2, 0.5), // the grey breast fading softly to a white belly, the flanks washed brown
       ['#b0784a', -0.25, -0.86, 0.25, 0.06, -4], ...lstreaks('#3a2a1e', [[0.3, -0.86, 196], [0.0, -0.9, 186], [-0.3, -0.84, 178]], 0.36, 0.09)], // black streaks down the rusty back
     hc: '#8f9397', hm: [
-      { c: '#26221f', p: [[0.94, -0.3, 1], [0.7, -0.44], [0.3, -0.52], [-0.2, -0.5], [-0.6, -0.44], [-0.88, -0.36, 1], [-0.72, -0.62], [-0.52, -0.86, 1], [-0.4, -1.4, 1], [1.3, -1.4, 1]] }, // the black side of the crown, from the bill base back, tapering off before the nape
-      { c: W, p: [[0.62, -0.76, 1], [0.3, -0.88], [-0.1, -0.93], [-0.36, -0.9], [-0.56, -0.84, 1], [-0.34, -0.83], [-0.1, -0.84], [0.3, -0.82]] }, // the narrow white stripe down the middle of the crown
-      { c: W, p: [[0.92, -0.27, 1], [0.64, -0.4], [0.24, -0.46], [-0.2, -0.45], [-0.56, -0.4], [-0.86, -0.34, 1], [-0.56, -0.31], [-0.2, -0.33], [0.2, -0.34], [0.54, -0.29], [0.86, -0.16, 1]] }, // the white eyebrow, from the bill base back over the eye, tapering at the nape
-      { c: '#f2c832', p: [[0.93, -0.25, 1], [0.76, -0.36], [0.6, -0.41], [0.52, -0.32], [0.58, -0.22], [0.76, -0.12], [0.92, -0.06, 1]] }, // yellow at the front of the brow, before the eye
-      { c: '#2a2420', p: [[0.14, -0.15, 1], [-0.2, -0.2], [-0.56, -0.19], [-0.88, -0.14, 1], [-0.56, -0.1], [-0.2, -0.08], [0.14, -0.07, 1]] }, // the black line behind the eye, tapering off toward the nape
-      { c: '#f6f4ee', p: [[1.3, 0.26, 1], [0.86, 0.28], [0.6, 0.32], [0.38, 0.4], [0.2, 0.5], [0.08, 0.6, 1], [0.06, 0.78, 1], [1.3, 0.78, 1]] }, // the square white throat, cut off straight above the grey breast
-      { c: '#3a3430', p: [[0.44, 0.33, 1], [0.24, 0.48], [0.04, 0.63, 1], [0.24, 0.53]] }], // the thin dark whisker down its back edge (well behind the bill, so it can't read as a mouth)
-    merge: { c: '#9a9ea2', y: 0.4, x: -0.6 },
+      { c: '#26221f', p: [[0.94, -0.34, 1], [0.84, -0.6], [0.6, -0.84], [0.2, -1.0], [-0.3, -0.98], [-0.66, -0.78], [-0.92, -0.42, 1], [-0.7, -0.5], [-0.4, -0.57], [0.0, -0.6], [0.4, -0.58], [0.7, -0.5]] }, // the black side of the crown, tapering to a point at the bill and at the nape
+      { c: W, p: [[0.74, -0.72, 1], [0.5, -0.77], [0.2, -0.79], [-0.2, -0.79], [-0.5, -0.74], [-0.76, -0.66, 1], [-0.5, -1.3, 1], [0.5, -1.3, 1]] }, // the white stripe down the middle of the crown, along the top of the dome, pointed at the forehead and the nape
+      { c: W, p: [[0.93, -0.35, 1], [0.7, -0.5], [0.4, -0.58], [0.0, -0.6], [-0.4, -0.58], [-0.7, -0.51], [-0.93, -0.42, 1], [-0.6, -0.31], [-0.3, -0.29], [0.1, -0.33], [0.38, -0.37], [0.62, -0.35], [0.93, -0.22, 1]] }, // the white eyebrow from the bill back over the eye, widest behind it, tapering at the nape
+      { c: '#f2c832', p: [[0.95, -0.35, 1], [0.8, -0.46], [0.62, -0.5], [0.46, -0.47, 1], [0.6, -0.39], [0.78, -0.31], [0.94, -0.21, 1]] }, // the yellow teardrop at the front of the brow, before the eye
+      { c: '#2a2420', p: [[0.2, -0.3, 1], [-0.2, -0.3], [-0.6, -0.31], [-0.93, -0.4, 1], [-0.6, -0.17], [-0.2, -0.14], [0.17, -0.12, 1]] }, // the black line behind the eye, right under the brow, tapering off toward the nape
+      { c: '#f6f4ee', p: [[0.97, 0.3, 1], [0.7, 0.37], [0.42, 0.42], [0.24, 0.44, 1], [0.2, 0.7], [0.18, 1.06, 1], [1.4, 1.06, 1], [1.4, 0.3, 1]] }, // the square white throat from under the bill, cut off straight above the grey breast...
+      { c: '#3a3430', p: [[0.36, 0.42, 1], [0.27, 0.5], [0.23, 0.76], [0.19, 1.06, 1], [0.13, 0.76], [0.16, 0.5]] }], // ...and the thin dark whisker down its back edge (starting behind the bill, so it can't read as a mouth)
+    hlow: [{ c: '#f6f4ee', p: [[0.24, 0.44, 1], [0.2, 0.7], [0.18, 1.06, 1], [1.4, 1.06, 1], [1.4, 0.3, 1]] }, { c: '#3a3430', p: [[0.27, 0.5], [0.23, 0.76], [0.19, 1.06, 1], [0.13, 0.76], [0.16, 0.5]] }], // the throat patch carries on down below the head with its straight lower edge
+    merge: [{ c: '#9a9ea2', y: 0.4, x: -0.6, x1: 0.16 }, { c: '#f6f4ee', y: 0.3, x: 0.22 }],
     bill: { L: 0.46, D: 0.4, c: '#5e5c60', c2: '#8e8c8e' },
     wing: { c: '#8e5c36', marks: SPARROW_WING('#a8683a', '#3a281c', '#b8743e') },
     tail: { c: '#7a5a40', len: 24, w0: 4.6, w1: 5, end: 'notch', droop: 4 },
@@ -433,21 +436,22 @@ const SPECIES = {
     wing: { c: '#232127', puff: ['#d8222a', '#d9b45e'], marks: [{ c: '#d9b45e', p: [[-0.1, -0.06], [-0.1, -0.7], [0.12, -0.96], [0.4, -0.86], [0.44, -0.5], [0.34, -0.12], [0.16, 0.02]] }, { c: '#d8222a', p: [[-0.1, -0.2], [-0.1, -0.76], [0.12, -1.0], [0.4, -0.92], [0.41, -0.56], [0.31, -0.26], [0.15, -0.14]] }, { c: '#28262c', p: [[-0.2, 0.2], [-0.2, -1.0], [0.0, -1.0], [0.05, -0.6], [0.06, -0.3], [0.04, 0.2]] }], // the epaulet at the bend of the wing, its front half tucked under the black breast feathers
       fm: [{ c: '#f2c84a', p: [[0.02, -0.5], [0.4, -0.56], [0.42, -0.2], [0.02, -0.06]] }, { c: '#d8222a', p: [[0.02, -0.56], [0.4, -0.62], [0.4, -0.3], [0.02, -0.18]] }] },
     lining: '#232127',
-    tail: { c: '#211f24', len: 27, w0: 5, w1: 5.6, end: 'round', droop: 4 },
+    tail: { c: '#211f24', t: 'fan', n: 5, len: 27, w0: 5, w1: 5.4, tip: 0, end: 'round', droop: 4 }, // cut as feathers, so in song it spreads into a fan of rounded tips from the rump
   },
   rose_breasted_grosbeak: { // black hood, throat and back, a rose-red triangle down the white breast from the black throat, white belly, white rump, black wings with two white bars and a white square at the base of the primaries, a huge pale bill
     bw: 25, bh: 19.5, hr: 15.5, tilt: 26, leg: 8, legC: '#8a8e9c', fit: [0.94, 6],
     body: '#f6f2ea', marks: [[K, -0.15, -0.92, 1.05, 0.46, -4], [W, -0.92, -0.3, 0.17, 0.22], // the black back, the white rump just above the tail
-      { c: '#d3264f', p: [[1.4, -0.2, 1], [1.4, 0.3, 1], [1.0, 0.38], [0.78, 0.54], [0.56, 0.72], [0.38, 0.88, 1], [0.35, 0.62], [0.36, 0.34], [0.4, 0.0, 1]] }, // the rose triangle: widest across the upper breast, narrowing to a point at the middle of the belly
-      { c: K, p: [[1.4, -0.4, 1], [1.4, 0.22, 1], [1.0, 0.3], [0.76, 0.25], [0.52, 0.14], [0.3, 0.02, 1]] }], // the black hood coming down onto the throat above it
-    hc: K, dark: 1, merge: { c: K, y: 0.2, x: -0.2 },
-    bill: { x: 0.8, L: 0.78, D: 0.95, uf: 0.56, c: '#e8dccf', c2: '#f4ece2', arch: 0.06, front: 1 },
+      { c: '#d3264f', p: [[1.2, -0.1, 1], [1.1, 0.22], [0.92, 0.42], [0.72, 0.62], [0.42, 0.94, 1], [0.36, 0.66], [0.34, 0.36], [0.4, -0.1, 1]] }], // the rose triangle: broad under the black throat, narrowing to a point in the middle of the belly, white on either side of it
+    hc: K, dark: 1, merge: { c: K, y: 0.2, x: -0.9 }, neck: { c: K, flat: 1 }, // a short black neck so the hood grows out of the black back instead of sitting on it like a ball
+    hlow: [{ c: K, p: [[-0.9, 0.3, 1], [-0.6, 0.78], [-0.35, 0.92, 1], [-0.15, 0.94], [0.05, 1.04, 1], [0.25, 1.06], [0.45, 1.16, 1], [0.62, 1.16], [0.8, 1.26, 1], [0.98, 1.24], [1.5, 1.3, 1], [1.5, 0.0, 1], [-0.9, 0.0, 1]] }], // the hood's lower edge, carried down over the upper breast in a ragged V
+    bill: { x: 1.0, L: 0.8, D: 1.04, uf: 0.56, c: '#e8dccf', c2: '#f4ece2', arch: 0.06 }, // under the head's rim, so its top grows out of the forehead in a curve
     lining: K,
-    // two crisp white bars (the upper one broad), a small white square at the base of the primaries, white-tipped tertials; the far wing in flight shows the rose lining
-    wing: { c: K, ffm: [[K, 0.5, 0.1, 0.9, 1.0], ['#e0486a', 0.12, 0.05, 0.3, 0.42], [W, 0.7, -0.08, 0.06, 0.1]], marks: [WBAR(W, 0.25, -0.64, 0.2, 0.34, 0.12, 0.05), WBAR(W, 0.43, -0.46, 0.38, 0.66, 0.075, 0.06), { c: W, p: [[0.55, 0.32, 1], [0.63, 0.3, 1], [0.645, 0.56, 1], [0.565, 0.58, 1]] }, ...[0.2, 0.42, 0.64].map((y) => [W, 0.88, y - 0.05, 0.05, 0.035])],
+    // two short white straps across the coverts (the upper one broad), a white square at the base of the primaries, white-edged tertials; the far wing in flight shows the rose lining
+    wing: { c: K, ffm: [[K, 0.5, 0.1, 0.9, 1.0], ['#e0486a', 0.12, 0.05, 0.3, 0.42], [W, 0.7, -0.08, 0.06, 0.1]], marks: [STRAP(W, 0.3, -1.0, 0.31, 0.12, 0.1, 0.03), STRAP(W, 0.47, -1.0, 0.47, 0.3, 0.06, 0.035), { c: W, p: [[0.5, 0.42, 1], [0.62, 0.38, 1], [0.64, 0.66, 1], [0.52, 0.72, 1]] }, ...[[0.66, -0.42], [0.76, -0.2]].map(([x, y]) => ({ c: W, p: [[x - 0.05, y + 0.07], [x + 0.06, y + 0.06], [x + 0.12, y + 0.01, 1], [x + 0.07, y + 0.11], [x - 0.05, y + 0.11]] }))],
       fm: [{ c: W, p: [[0.2, -0.22, 1], [0.42, -0.3], [0.64, -0.26, 1], [0.42, -0.18]] }, { c: W, p: [[0.2, 0.04, 1], [0.46, -0.02], [0.7, 0.02, 1], [0.46, 0.1]] }, { c: W, p: [[0.76, -0.16, 1], [0.84, -0.18, 1], [0.85, 0.04, 1], [0.77, 0.06, 1]] }, ...[0.55, 0.75, 0.92].map((x) => [W, x, 0.4 + (x - 0.55) * -0.6, 0.035, 0.05])] }, // flight: the two bars running out along the coverts, the white square at the base of the primaries, white tips on the trailing edge
-    tail: { c: K, len: 23, w0: 5.4, w1: 5, end: 'notch', marks: [[W, 0.88, 0.72, 0.16, 0.32], [W, 0.88, -0.72, 0.16, 0.32]] },
+    tail: { c: K, t: 'fan', n: 5, len: 23, w0: 5.2, w1: 5.2, tip: 0, end: 'notch', um: [{ c: W, p: [[0.64, 1.4, 1], [0.9, 1.4, 1], [0.92, -0.1], [0.68, -0.1]] }] }, // cut as feathers, the central pair a little short so the end is softly notched; the white inner web near the tip of the outer feather shows only as a corner on the underside
   },
+
 
   // ───────── pacific_coast ─────────
   dark_eyed_junco: {
@@ -606,31 +610,32 @@ const SPECIES = {
     wing: { c: '#3d6fc4', dy: 0.14, marks: [['#2f58a6', 0.86, 0.12, 0.28, 0.55]], fm: [['#2f58a6', 0.75, 0.2, 0.4, 0.7]] },
     tail: { c: '#3a6abd', len: 33, w0: 5.2, w1: 5.6, end: 'round', droop: 4 },
   },
-  golden_crowned_sparrow: { // a big plain sparrow: a golden forecrown bordered by broad black brows along the sides of the crown, a grey rear crown, a plain grey-brown face and breast, brown flanks, a brown back streaked dark, two thin white wing bars
-    bw: 24, bh: 19, hr: 15.5, tilt: 20, leg: 8, legC: '#c8a890', hx: 0.74, hy: 0.6, fit: [0.99, 4],
-    body: '#8a6a4a', marks: [under('#aeaaa2', 1.12), oval('#9c8064', -0.3, 0.52, 0.7, 0.36, 0.45), oval('#9c8064', -0.45, 0.44, 0.48, 0.24, 0.5), oval('#cfcbc2', -0.1, 0.9, 0.7, 0.36, 0.55), oval('#e2ded4', -0.12, 0.96, 0.5, 0.24, 0.85), // brown flanks blending softly into the pale belly
+  golden_crowned_sparrow: { // a big plain sparrow, bigger, browner and longer-tailed than the white-throated: a golden teardrop on the forecrown, a broad black stripe below it on each side from the bill over the eye to the nape, a pale grey rear crown, a plain grey face, a warm grey-brown breast, brown flanks, a buffy belly, a brown back streaked dark, two thin white wing bars, a dusky upper and pale lower bill
+    bw: 25.5, bh: 19.5, hr: 15.5, tilt: 20, leg: 8, legC: '#c8a890', hx: 0.74, hy: 0.6, fit: [1.0, 4],
+    body: '#86643f', marks: [under('#a89a86', 1.12), oval('#9a7652', -0.3, 0.5, 0.74, 0.38, 0.6), oval('#946e4a', -0.45, 0.42, 0.5, 0.26, 0.6), oval('#cdbf9f', -0.1, 0.9, 0.7, 0.36, 0.6), oval('#e2d6bc', -0.12, 0.96, 0.5, 0.24, 0.85), // the warm grey-brown breast, brown flanks blending softly into the buffy belly
       ...lstreaks('#3a2a1e', [[0.3, -0.86, 196], [0.0, -0.9, 186], [-0.3, -0.84, 178]], 0.36, 0.09)], // dark streaks down the brown back
-    hc: '#a29e96', hm: [
-      { c: '#8c8278', p: [[-0.2, -0.9, 1], [-0.5, -0.8], [-0.8, -0.6], [-1.0, -0.4, 1], [-1.3, -1.3, 1], [0.2, -1.3, 1]] }, // the dusky grey-brown rear crown
-      { c: '#f2c62c', p: [[0.95, -0.3, 1], [0.66, -0.5], [0.34, -0.64], [0.0, -0.77], [-0.3, -0.87], [-0.5, -0.93, 1], [-0.3, -1.3, 1], [1.3, -1.3, 1]] }, // the golden forecrown, down to the forehead above the bill
-      { c: '#24201d', p: [[0.94, -0.3, 1], [0.66, -0.48], [0.34, -0.61], [0.0, -0.74], [-0.3, -0.83], [-0.52, -0.78], [-0.76, -0.6], [-0.97, -0.38, 1], [-0.7, -0.38], [-0.36, -0.37], [0.0, -0.36], [0.36, -0.35], [0.66, -0.27], [0.9, -0.18, 1]] }], // the broad black stripe: from the forehead just above the bill, arching over the eye, tapering back toward the nape
-    merge: { c: '#aeaaa2', y: 0.4, x: -0.6 },
-    bill: { L: 0.46, D: 0.4, c: '#5e5a58', c2: '#a49c94' },
+    hc: '#a49d92', hm: [
+      { c: '#bdb8ae', p: [[0.1, -0.86, 1], [-0.3, -0.8], [-0.62, -0.6], [-0.95, -0.4, 1], [-1.3, -1.3, 1], [0.2, -1.3, 1]] }, // the pale grey rear crown
+      { c: '#f2c62c', p: [[0.95, -0.33, 1], [0.76, -0.42], [0.5, -0.52], [0.24, -0.63], [0.02, -0.78], [-0.16, -0.99, 1], [-0.2, -1.3, 1], [1.3, -1.3, 1]] }, // the golden teardrop on the forecrown, from just behind the bill to above the back of the eye
+      { c: '#ffe27a', o: 0.7, p: [[0.72, -0.56], [0.46, -0.64], [0.22, -0.76], [0.04, -0.92], [0.36, -0.94], [0.66, -0.76]] }, // ...brightest at the front
+      { c: '#24201d', p: [[0.98, -0.2, 1], [0.95, -0.33], [0.76, -0.42], [0.5, -0.52], [0.24, -0.63], [0.02, -0.78], [-0.16, -0.99], [-0.3, -0.86], [-0.6, -0.64], [-0.97, -0.38, 1], [-0.68, -0.35], [-0.3, -0.38], [0.1, -0.38], [0.4, -0.35], [0.7, -0.27], [0.96, -0.12, 1]] }], // the broad black stripe under the gold: from the forehead above the bill, over the eye, back to the nape
+    merge: { c: '#a89a86', y: 0.4, x: -0.6 },
+    bill: { L: 0.48, D: 0.42, c: '#4c4642', c2: '#bcae9c' }, // two-tone: a dusky upper and a pale lower mandible
     wing: { c: '#86603e', marks: SPARROW_WING('#9a6c44', '#3a281c', '#a8784a') },
-    tail: { c: '#76583e', len: 28, w0: 4.6, w1: 5, end: 'notch', droop: 4 },
+    tail: { c: '#74563a', len: 32, w0: 4.8, w1: 5.4, end: 'notch', droop: 4 },
   },
   band_tailed_pigeon: { // a big soft-grey wood pigeon: a pinkish-grey head and breast fading to a pale vent, a thin white crescent across the back of the neck over a patch of bronze-green, a yellow bill tipped black, yellow feet, dark wingtips, a tail grey at the base, crossed by a dark band and pale grey on its broad tip
     ...DOVE, bw: 31, bh: 21, hr: 11.5, tilt: 16, leg: 6, legW: 2, legC: '#e6b42a', fit: [0.84, 10],
-    body: '#939ba8', marks: [under('#aaa0ac'), oval('#aaa0ac', 0.5, 0.42, 0.7, 0.62, 0.55), ['#a89caa', 0.6, 0.2, 0.45, 0.5, -16], oval('#bab4bc', -0.1, 0.82, 0.62, 0.32, 0.6), oval('#cfccd0', -0.32, 0.9, 0.42, 0.22, 0.7), // the vinaceous breast fading softly into the grey back and down to a pale vent
-      { c: '#7e9a6c', off: ['sleep', 'fluff'], p: [[0.3, -1.0, 1], [0.25, -0.84], [0.22, -0.68], [0.22, -0.52, 1], [0.08, -0.56], [0.03, -0.72], [0.06, -0.9], [0.14, -1.04, 1]] }, // the bronze-green patch on the hind neck...
-      { c: '#a2b48a', off: ['sleep', 'fluff'], o: 0.7, p: [[0.25, -0.96], [0.21, -0.8], [0.19, -0.66], [0.12, -0.7], [0.12, -0.86]] }, // ...with its shimmer
-      { c: W, off: ['sleep', 'fluff'], p: [[0.38, -1.0, 1], [0.34, -0.86], [0.32, -0.72], [0.32, -0.6, 1], [0.27, -0.68], [0.28, -0.84], [0.32, -1.0, 1]] }], // ...and the narrow white crescent above it, a little way down the back of the neck (never round the throat)
-    hc: '#a59ba8',
+    body: '#939ba8', marks: [under('#aaa0ac'), oval('#aaa0ac', 0.5, 0.42, 0.7, 0.62, 0.55), ['#a89caa', 0.6, 0.2, 0.45, 0.5, -16], oval('#bab4bc', -0.1, 0.82, 0.62, 0.32, 0.6), oval('#cfccd0', -0.32, 0.9, 0.42, 0.22, 0.7)], // the vinaceous breast fading softly into the grey back and down to a pale vent
+    hc: '#a59ba8', neck: { c: '#a39cab', flat: 1 }, merge: { c: '#a9a0ac', y: 0.25, x: -0.4 }, // a short soft neck so the small head grows out of the body
+    hm: [{ ...rimCrescent(W, 138, 200, 0.74), off: ['sleep', 'fluff'] }], // the thin white crescent hugging the back of the head, low on the nape
+    hlow: [oval('#869c74', -0.96, 0.84, 0.5, 0.4, 0.5), oval('#7e9a6c', -0.9, 0.8, 0.38, 0.3, 0.8), oval('#a2b88a', -0.82, 0.72, 0.22, 0.14, 0.7), ...scales('#647e56', -0.94, 0.86, 0.36, 0.3, 0.17, -0.86, 0.7, 0.55)], // directly under it, the bronze-green scaly patch on the hind neck, fading into the grey mantle
     eye: { ring: '#c25a66', r: 0.18 },
-    bill: { L: 0.72, D: 0.3, c: '#f2c41e', droop: 0.05, mu: [{ c: '#2e2a28', p: [[1.3, -0.6, 1], [1.25, 0.0], [1.28, 0.4, 1], [1.9, 0.4, 1], [1.9, -0.6, 1]] }], ml: [{ c: '#2e2a28', p: [[1.27, -0.2, 1], [1.23, 0.2], [1.26, 0.6, 1], [1.9, 0.6, 1], [1.9, -0.2, 1]] }] }, // the outer third black
-    wing: { c: '#959daa', fs: 'pt', len: 1.06, w: 0.92, marks: [['#a3aab6', 0.18, -0.3, 0.3, 0.4], ...[[0.5, -0.42], [0.6, -0.2], [0.7, 0.02]].map(([x, y]) => ['#87909e', x, y, 0.2, 0.08, 4]), { c: '#4e525c', p: [[0.56, 0.14], [0.7, -0.14], [0.86, -0.12], [1.06, 0.06, 1], [0.84, 0.4], [0.62, 0.44]] }], fm: [['#4e525c', 0.82, 0.15, 0.3, 0.75]] }, // soft grey coverts, the tertials' edges, the blackish primaries tapering to the tip
-    tail: { c: '#8a929e', len: 35, w0: 5.2, w1: 7.4, end: 'round', droop: 3, marks: [{ c: '#5a606a', p: [[0.34, -1.4, 1], [0.6, -1.4, 1], [0.6, 1.4, 1], [0.34, 1.4, 1]] }, { c: '#b9bec6', p: [[0.6, -1.4, 1], [1.3, -1.4, 1], [1.3, 1.4, 1], [0.6, 1.4, 1]] }] }, // long and tapering from the rump to a slightly fanned, feather-tipped round end: grey at the base, a dark band across the middle, the end pale grey
+    bill: { L: 0.94, D: 0.38, c: '#f2c41e', droop: 0.06, mu: [{ c: '#2e2a28', p: [[1.52, -0.6, 1], [1.47, 0.0], [1.5, 0.4, 1], [2.2, 0.4, 1], [2.2, -0.6, 1]] }], ml: [{ c: '#2e2a28', p: [[1.49, -0.2, 1], [1.45, 0.2], [1.48, 0.7, 1], [2.2, 0.7, 1], [2.2, -0.2, 1]] }] }, // the outer third black
+    wing: { c: '#959daa', fs: 'pg', len: 1.06, w: 0.92, marks: [['#a3aab6', 0.18, -0.3, 0.3, 0.4], ...[[0.5, -0.42], [0.6, -0.2], [0.7, 0.02]].map(([x, y]) => ['#87909e', x, y, 0.2, 0.08, 4]), { c: '#4e525c', p: [[0.56, 0.14], [0.7, -0.14], [0.86, -0.12], [1.06, 0.06, 1], [0.84, 0.4], [0.62, 0.44]] }], fm: [{ c: '#4e525c', p: [[0.58, -0.6, 1], [1.2, -0.6, 1], [1.2, 0.8, 1], [0.66, 0.8, 1], [0.6, 0.1]] }, ...[0.66, 0.8].map((x) => ({ c: '#6a6e78', p: [[x, 0.02, 1], [x + 0.2, 0.08, 1], [x + 0.2, 0.1, 1], [x, 0.04, 1]] }))] }, // soft grey coverts, the tertials' edges, the blackish primaries tapering to the tip; in flight the dark outer wing cut into separate primary tips
+    tail: { c: '#8a929e', len: 33, w0: 5.2, w1: 7.6, end: 'round', droop: 3, marks: [{ c: '#5a606a', p: [[0.34, -1.4, 1], [0.58, -1.4, 1], [0.6, 0.0], [0.58, 1.4, 1], [0.34, 1.4, 1]] }, { c: '#b9bec6', p: [[0.58, -1.4, 1], [1.3, -1.4, 1], [1.3, 1.4, 1], [0.58, 1.4, 1], [0.6, 0.0]] }, { c: '#9ea4ae', p: [[0.62, -0.36, 1], [1.02, -0.4, 1], [1.02, -0.34, 1], [0.62, -0.3, 1]] }, { c: '#9ea4ae', p: [[0.62, 0.3, 1], [1.02, 0.34, 1], [1.02, 0.4, 1], [0.62, 0.36, 1]] }] }, // broad and softly rounded: grey at the base, a dark band across the middle, one smooth pale grey band at the end with a couple of feather edges
   },
+
   townsends_warbler: { // a small yellow-and-black warbler: a black crown from the bill to the nape, a black cheek patch framed in yellow with a yellow crescent under the eye, a rounded black bib from the chin onto the upper breast, a yellow breast streaked black down the sides, a white belly, an olive back spotted black, dark grey wings with two white bars and white-edged tertials
     bw: 19, bh: 15, hr: 13, tilt: 26, leg: 8, legW: 1.2, legC: '#4a4644', hx: 0.8, hy: 0.58,
     body: '#6e8a3c', marks: [under('#f4d62a', 1.12), ['#f6f3e8', -0.32, 0.88, 0.55, 0.26, -6], { c: K, p: [[1.3, -0.6], [1.3, 0.3], [1.02, 0.56], [0.8, 0.66], [0.66, 0.62], [0.62, 0.46], [0.66, 0.26], [0.72, -0.3]] }, // the rounded black bib on the upper breast
@@ -639,14 +644,15 @@ const SPECIES = {
     hc: '#f2d22a', dark: 1, noBlush: 1, hm: [
       { c: '#6e8a3c', p: [[-0.6, -0.5, 1], [-0.78, -0.2], [-0.86, 0.1], [-0.86, 0.5, 1], [-1.3, 0.6, 1], [-1.3, -0.6, 1]] }, // the olive nape, so the black crown doesn't run round the back of the head as a band
       { c: K, p: TOWN_CROWN }, // the black crown, right down to the bill
-      { c: K, p: TOWN_CHEEK }, // the black cheek patch, round the eye
-      { c: '#f2d22a', p: [[0.12, 0.08, 1], [0.38, 0.2], [0.64, 0.06, 1], [0.56, 0.22], [0.38, 0.3], [0.2, 0.22]] }, // the yellow crescent under the eye
-      { c: K, p: [[1.3, 0.3, 1], [0.94, 0.34], [0.62, 0.46], [0.34, 0.62], [0.12, 0.8], [0.0, 1.3, 1], [1.3, 1.3, 1]] }], // the black bib from the chin (under the bill, not the gape), a clean yellow stripe between it and the cheek running back into the yellow side of the neck
-    merge: [{ c: K, y: 0.5, x: 0.13 }, { c: '#f2d22a', y: 0.5, x: -0.5, x1: 0.13 }],
+      { c: K, p: TOWN_CHEEK }, // the black cheek patch, framed by the yellow eyebrow above and the yellow stripe below that runs round behind it into the yellow side of the neck
+      { c: '#f2d22a', p: TOWN_CRESC },
+      { c: K, p: [[1.3, 0.2, 1], [0.92, 0.24], [0.64, 0.32], [0.4, 0.42], [0.18, 0.58], [0.0, 0.74], [-0.14, 0.94], [-0.2, 1.3, 1], [1.3, 1.3, 1]] }], // the black chin and throat, from right under the bill
+    hlow: [{ c: K, p: [[1.0, 0.22, 1], [0.18, 0.58], [-0.14, 0.94], [-0.2, 1.1, 1], [-0.02, 1.16], [0.14, 1.3, 1], [0.3, 1.24], [0.46, 1.4, 1], [0.62, 1.32], [0.78, 1.48, 1], [0.94, 1.38], [1.5, 1.4, 1], [1.5, 0.2, 1]] }], // the bib carried on down over the upper breast, its lower edge breaking into the side streaks
+    merge: [{ c: K, y: 0.5, x: -0.12 }, { c: '#f2d22a', y: 0.5, x: -0.5, x1: -0.12 }],
     bill: { L: 0.56, D: 0.22, c: '#262428' },
-    wing: { c: '#5a6258', marks: [oval('#6e8a3c', 0.1, -0.48, 0.42, 0.42, 0.8), oval('#6e8a3c', 0.3, -0.62, 0.36, 0.3, 0.5), WBAR(W, 0.24, -0.56, 0.2, 0.16, 0.085, 0.04), WBAR(W, 0.48, -0.36, 0.43, 0.46, 0.085, 0.05), [W, 0.72, -0.34, 0.2, 0.03, 4], [W, 0.8, -0.14, 0.18, 0.03, 4], ['#454a4c', 0.86, 0.22, 0.24, 0.4]],
-      fm: [[W, 0.22, -0.05, 0.06, 0.42, 8], [W, 0.38, 0.08, 0.05, 0.44, 8]] },
-    tail: { c: '#4e5258', len: 19, w0: 4.4, w1: 4.8, marks: [[W, 0.6, 0.86, 0.5, 0.2], [W, 0.6, -0.86, 0.5, 0.2]] },
+    wing: { c: '#5a6258', marks: [oval('#6e8a3c', 0.1, -0.48, 0.42, 0.42, 0.8), oval('#6e8a3c', 0.3, -0.62, 0.36, 0.3, 0.5), STRAP(W, 0.3, -1.0, 0.31, 0.2, 0.075, 0.03), STRAP(W, 0.48, -1.0, 0.48, 0.4, 0.075, 0.035), [W, 0.74, -0.3, 0.16, 0.03, 4], [W, 0.8, -0.1, 0.14, 0.03, 4], ['#454a4c', 0.86, 0.22, 0.24, 0.4]],
+      fm: [oval('#6e8a3c', 0.14, -0.2, 0.3, 0.3, 0.8), { c: W, p: [[0.06, -0.12, 1], [0.3, -0.18], [0.56, -0.14, 1], [0.3, -0.1]] }, { c: W, p: [[0.08, 0.1, 1], [0.34, 0.04], [0.62, 0.08, 1], [0.34, 0.14]] }] }, // flight: olive coverts, two white bars running out along the wing
+    tail: { c: '#4e5258', len: 16, w0: 4.6, w1: 3.8, marks: [[W, 0.64, 0.92, 0.4, 0.24], [W, 0.64, -0.92, 0.4, 0.24]] }, // tapering a little, white on the outer feathers
   },
 
 
@@ -1330,28 +1336,29 @@ const VARIANTS = {
   cockatiel: { f: { label: 'female', o: (b) => ({ hc: '#a7a7a0', hedge: null, hm: [['#b7b28c', 0.2, 0.3, 0.5, 0.44], oval('#d6c873', 0.78, -0.3, 0.42, 0.36, 0.55), ['#d9925c', 0.06, 0.32, 0.22, 0.2]], crest: { ...b.crest, c: '#9e9b94', base: '#c9bd84' }, wing: { ...b.wing, ffm: [['#8a8886', 0.5, 0.1, 0.8, 1.0], ...[0.55, 0.7, 0.85].flatMap((x) => [-0.06, 0.18].map((y) => ['#efd86a', x, y + (x - 0.55) * 0.4, 0.035, 0.05]))] }, tail: { ...b.tail, c: '#6e6c69', oc: '#8e8b84', um: bars('#dccb6a', 0.3, 0.92, 6, 0, 1.4, 0.06) } }) } }, // a grey face with only a soft yellow wash fading out from the cheek, a duller orange cheek, a greyer crest, the underside of the tail barred soft yellow and grey, yellow spots under the wings in flight
   crimson_chat: { f: { label: 'female', o: (b) => ({ body: '#93795f', marks: [under('#f1e8e2', 1.3), ['#fbf7f0', 0.86, 0.1, 0.3, 0.56, -16], oval('#e9b3bd', 0.36, 0.4, 0.62, 0.48, 0.32), oval('#e9b3bd', 0.3, 0.38, 0.4, 0.3, 0.3), oval('#f7f0e8', 0.82, 0.44, 0.24, 0.42, 0.55), ['#f4ece8', -0.46, 0.86, 0.42, 0.2, -6], { c: '#e3849a', p: [[-1.2, 0.02, 1], [-1.2, -0.45], [-0.9, -0.8, 1], [-0.72, -0.66], [-0.8, -0.42], [-0.86, -0.18], [-0.92, 0.02, 1]] }, ['#7a644e', -0.3, -0.78, 0.26, 0.06, -6], ['#7a644e', 0.1, -0.84, 0.22, 0.05, -4]], hc: '#93795f', hm: [['#a48c72', 0.3, -0.9, 0.7, 0.3], { c: '#fbf7f0', p: [[1.3, 0.1, 1], [0.6, 0.12], [0.2, 0.18], [-0.12, 0.32], [-0.3, 0.6], [-0.2, 1.1], [1.3, 1.3, 1]] }], merge: { c: '#fbf7f0', y: 0.55, x: 0.05 }, eye: { ...b.eye, shutInk: null }, wing: { c: '#7c6450', len: 0.9, w: 0.86, marks: [['#957c62', 0.3, -0.22, 0.32, 0.26], ['#5e4c3c', 0.86, 0.1, 0.24, 0.52]] }, tail: { ...b.tail, c: '#4e4238', ftip: [W, '#4e4238'] } }) } }, // soft brown, the white throat running down onto the upper breast, a soft see-through pink wash over the breast side fading to buff-white at the front and on the belly, a pinkish rump just above the tail; no crimson cap or black mask
   rose_breasted_grosbeak: { f: { label: 'female', o: (b) => ({ body: '#8a6c4e', marks: [under('#f3ebdc', 1.1), ['#ecd4aa', 0.62, 0.22, 0.42, 0.36, -16], ...streaks('#6a4c34', [[0.78, 0.12], [0.62, 0.24], [0.84, 0.34], [0.46, 0.36], [0.66, 0.46], [0.3, 0.5], [0.5, 0.6], [0.14, 0.6], [0.34, 0.72], [-0.02, 0.66], [-0.22, 0.6]], 0.15, 0.035, -14), ['#4e3a28', -0.42, -0.72, 0.24, 0.05, -6], ['#4e3a28', -0.05, -0.8, 0.2, 0.045, -4]],
-    hc: '#6c4f38', dark: 0, hm: [{ c: '#94785a', p: [[0.5, -0.8, 1], [0.1, -0.97], [-0.5, -0.92], [-0.9, -0.72, 1], [-0.45, -0.8], [0.1, -0.84]] }, // the pale stripe down the middle of the dark crown
-      { c: '#f6efe0', p: [[0.62, -0.44, 1], [0.44, -0.52], [0.16, -0.58], [-0.18, -0.55], [-0.48, -0.47], [-0.74, -0.38, 1], [-0.46, -0.39], [-0.16, -0.41], [0.14, -0.4], [0.4, -0.36], [0.58, -0.32, 1]] }, // the bold white eyebrow, from the bill over the eye, tapering out behind it
-      { c: '#f3ead8', p: [[1.3, 0.5, 1], [0.7, 0.56], [0.3, 0.66], [-0.1, 0.68], [-0.5, 0.66], [-0.74, 0.72], [-0.86, 1.3, 1], [1.3, 1.3, 1]] }, // the pale chin, throat and side of the neck
-      { c: '#f3ead8', p: [[0.6, 0.42, 1], [0.3, 0.42], [0.0, 0.43], [-0.3, 0.46], [-0.6, 0.5, 1], [-0.3, 0.58], [0.0, 0.6], [0.3, 0.62], [0.6, 0.66, 1]] }, // the whitish stripe straight back from the base of the lower bill, under the dark cheek
-      { c: '#5a4230', p: [[0.3, 0.67, 1], [0.05, 0.63], [-0.25, 0.61], [-0.56, 0.6, 1], [-0.25, 0.68], [0.05, 0.7]] }], // the thin dark line below it, at the side of the throat
-    merge: { c: '#f3ead8', y: 0.4, x: -0.7 },
-    eye: { shut: '#6c4f38' }, lining: '#5a4230', wing: { ...b.wing, c: '#5a4230', ffm: [['#5a4230', 0.5, 0.1, 0.9, 1.0], ['#f0c850', 0.12, 0.05, 0.3, 0.42], [W, 0.7, -0.08, 0.05, 0.08]], marks: [['#6a5038', 0.12, -0.32, 0.3, 0.36], WBAR(W, 0.27, -0.6, 0.22, 0.36, 0.075, 0.05), WBAR(W, 0.45, -0.44, 0.39, 0.66, 0.075, 0.06), [W, 0.63, 0.6, 0.06, 0.1], ['#7a5e44', 0.86, 0.1, 0.25, 0.5], ...[0.16, 0.38].map((y) => ['#d8c8b0', 0.86, y, 0.06, 0.03])] },
-    tail: { ...b.tail, c: '#5a4434', marks: [] }, bill: { ...b.bill, c: '#cdbda6', c2: '#eadfcb' } }) } }, // streaky brown with a bold white eyebrow, a pale stripe under the dark cheek, a buff breast streaked brown, two white wing bars and the same big pale bill
+    hc: '#7c5e44', dark: 0, neck: { c: '#7c5e44', flat: 1 }, hlow: null, hm: [
+      { c: '#4a3626', p: [[0.9, -0.36, 1], [0.66, -0.5], [0.36, -0.58], [0.0, -0.6], [-0.4, -0.56], [-0.72, -0.44], [-1.0, -0.3, 1], [-1.3, -1.3, 1], [1.3, -1.3, 1]] }, // the dark brown crown...
+      { c: '#a88a6a', p: [[0.5, -0.82, 1], [0.1, -0.94], [-0.4, -0.9], [-0.8, -0.66, 1], [-0.4, -0.78], [0.1, -0.8]] }, // ...with a pale stripe down its middle
+      { c: '#54402e', p: [[0.4, -0.34, 1], [0.1, -0.38], [-0.2, -0.4], [-0.5, -0.38], [-0.78, -0.3], [-0.94, -0.1, 1], [-0.72, 0.22], [-0.36, 0.4], [0.0, 0.36], [0.22, 0.16], [0.3, -0.06]] }, // the dark brown cheek behind and below the eye
+      { c: '#f6efe0', p: [[0.7, -0.4, 1], [0.46, -0.5], [0.16, -0.56], [-0.18, -0.55], [-0.46, -0.46], [-0.62, -0.38, 1], [-0.42, -0.36], [-0.14, -0.38], [0.14, -0.37], [0.4, -0.33], [0.66, -0.3, 1]] }, // the bold white eyebrow from above the front of the eye, ending before the nape
+      { c: '#f1e6d0', p: [[0.98, 0.34, 1], [0.72, 0.46], [0.48, 0.6], [0.26, 0.76], [0.12, 0.96], [0.06, 1.3, 1], [1.3, 1.3, 1], [1.3, 0.34, 1]] }, // the pale buff throat, cut back from under the bill on a slant
+      { c: '#4e3828', p: [[0.62, 0.5, 1], [0.46, 0.6], [0.28, 0.74], [0.14, 0.92], [0.06, 1.1, 1], [0.1, 0.88], [0.22, 0.7], [0.4, 0.56]] }], // a thin dark stripe down the side of the throat
+    merge: [{ c: '#f1e6d0', y: 0.4, x: 0.05 }, { c: '#8a6c4e', y: 0.3, x: -1.2, x1: 0.05 }],
+    eye: { shut: '#8a6c50', ring: '#8a6c50', ringW: 1.3 }, lining: '#5a4230', wing: { ...b.wing, c: '#5a4230', ffm: [['#5a4230', 0.5, 0.1, 0.9, 1.0], ['#f0c850', 0.12, 0.05, 0.3, 0.42], [W, 0.7, -0.08, 0.05, 0.08]], marks: [['#6a5038', 0.12, -0.32, 0.3, 0.36], STRAP(W, 0.3, -1.0, 0.31, 0.2, 0.07, 0.03), STRAP('#f4ece0', 0.47, -1.0, 0.47, 0.36, 0.06, 0.035), { c: '#efe4d2', p: [[0.5, 0.44, 1], [0.6, 0.4, 1], [0.62, 0.62, 1], [0.52, 0.66, 1]] }, ['#7a5e44', 0.86, 0.1, 0.25, 0.5], ...[[0.66, -0.42], [0.76, -0.2]].map(([x, y]) => ({ c: '#d8c8b0', p: [[x - 0.05, y + 0.07], [x + 0.06, y + 0.06], [x + 0.12, y + 0.01, 1], [x + 0.07, y + 0.11], [x - 0.05, y + 0.11]] }))] },
+    tail: { ...b.tail, c: '#5a4434', um: [] }, bill: { ...b.bill, c: '#cdbda6', c2: '#eadfcb' } }) } }, // streaky brown, a dark crown with a pale centre stripe, a bold white eyebrow over a dark brown cheek, a pale throat edged by a thin dark stripe, a buff breast streaked brown, two white wing bars and the same big pale bill
   red_winged_blackbird: { f: { label: 'female', o: (b) => ({ body: '#5c4636', marks: [under('#e0d4c0', 1.12), oval('#e8c6a2', 0.78, 0.24, 0.3, 0.3, 0.5),
       ...lstreaks('#3c2c20', [[0.95, 0.2, 98], [0.84, 0.3, 102], [0.9, 0.48, 104], [0.72, 0.4, 108], [0.78, 0.6, 112], [0.6, 0.52, 116], [0.66, 0.76, 120], [0.48, 0.66, 124], [0.5, 0.9, 132], [0.32, 0.8, 136], [0.14, 0.92, 146], [0.06, 0.7, 146], [-0.14, 0.84, 154], [-0.36, 0.72, 158], [-0.56, 0.6, 162]], 0.34, 0.075),
       ['#3a2a1e', -0.42, -0.72, 0.26, 0.05, -6], ['#3a2a1e', -0.05, -0.8, 0.22, 0.045, -4], ['#8a6c50', -0.25, -0.78, 0.3, 0.05, -4]],
     hc: '#4e3a2c', dark: 0, hm: [
-      { c: '#7c624c', p: [[0.6, 0.02, 1], [0.3, 0.07], [-0.1, 0.05], [-0.48, 0.0], [-0.72, 0.06, 1], [-0.56, 0.36], [-0.1, 0.42], [0.3, 0.42], [0.62, 0.4, 1]] }, // the paler cheek, under the dark line through the eye
-      { c: '#e8cca6', p: [[0.64, -0.34, 1], [0.4, -0.45], [0.1, -0.49], [-0.24, -0.46], [-0.56, -0.36, 1], [-0.24, -0.38], [0.1, -0.4], [0.4, -0.36], [0.62, -0.28, 1]] }, // the buff eyebrow: from above the front of the eye, tapering out behind it
-      { c: '#e8c6a2', p: [[1.3, 0.4, 1], [0.7, 0.44], [0.4, 0.58], [0.1, 0.62], [-0.3, 0.6], [-0.52, 0.7], [-0.6, 1.3, 1], [1.3, 1.3, 1]] }, // the peach-buff chin and throat
-      { c: '#e2c8a6', p: [[0.56, 0.36, 1], [0.3, 0.37], [0.0, 0.38], [-0.36, 0.42, 1], [0.0, 0.47], [0.3, 0.48], [0.56, 0.48, 1]] }, // the pale stripe under the cheek
-      { c: '#3a2a1e', p: [[0.3, 0.54, 1], [0.05, 0.51], [-0.34, 0.48, 1], [0.05, 0.57]] }], // the thin dark line at the side of the throat
+      { c: '#7c624c', p: [[0.6, 0.02, 1], [0.3, 0.07], [-0.1, 0.05], [-0.48, 0.0], [-0.72, 0.06, 1], [-0.56, 0.36], [-0.1, 0.46], [0.3, 0.46], [0.62, 0.4, 1]] }, // the paler cheek, under the dark line through the eye
+      oval('#e8c6a2', 0.5, 0.82, 0.7, 0.42, 0.95), oval('#e8c6a2', 0.3, 0.5, 0.62, 0.3, 0.45), oval('#e8c6a2', 0.12, 0.3, 0.5, 0.2, 0.22), // the peach wash: strongest on the chin and throat, fading up into the cheek with no edge
+      { c: '#e8cca6', p: [[0.94, -0.24, 1], [0.7, -0.37], [0.4, -0.47], [0.1, -0.52], [-0.25, -0.5], [-0.6, -0.43], [-0.93, -0.3, 1], [-0.6, -0.28], [-0.25, -0.3], [0.1, -0.32], [0.4, -0.3], [0.66, -0.24], [0.92, -0.15, 1]] }, // the broad buff eyebrow from the bill to the nape, tapering at both ends
+      { c: '#3a2a1e', p: [[0.56, 0.5, 1], [0.3, 0.6], [0.04, 0.7], [-0.22, 0.82, 1], [0.04, 0.76], [0.3, 0.66]] }], // the thin dark line at the side of the throat
     merge: { c: '#e8c6a2', y: 0.4, x: -0.5 },
-    eye: { shut: '#4e3a2c' }, lining: '#3e2e24', wing: { c: '#3e2e24', marks: [oval('#94603e', 0.08, -0.44, 0.3, 0.34, 0.4), WBAR('#b89a78', 0.24, -0.6, 0.2, 0.22, 0.045, 0.04), WBAR('#c8ae8a', 0.42, -0.48, 0.37, 0.6, 0.05, 0.05),
+    eye: { shut: '#4e3a2c' }, lining: '#3e2e24', wing: { c: '#3e2e24', marks: [oval('#94603e', 0.08, -0.44, 0.3, 0.34, 0.4), STRAP('#b89a78', 0.3, -1.0, 0.31, 0.22, 0.05, 0.03), STRAP('#c8ae8a', 0.47, -1.0, 0.47, 0.42, 0.05, 0.035),
       ...[[0.66, -0.46], [0.72, -0.26], [0.8, -0.06]].flatMap(([x, y]) => [['#9a7a5a', x, y + 0.03, 0.24, 0.13, 3], ['#2e2219', x - 0.01, y - 0.01, 0.21, 0.08, 3]]), ['#b89a78', 0.7, 0.52, 0.26, 0.035, 8]], fm: [oval('#94603e', 0.2, -0.3, 0.24, 0.24, 0.4)] },
     tail: { ...b.tail, c: '#3a2c22' }, bill: { ...b.bill, c: '#2e2824', c2: '#7a6a5e' } }) } }, // a big dark streaky sparrow of a bird: brown, heavily streaked below, a pale eyebrow, a dark line through the eye, a peachy-buff throat, buff edges in the wing and a faint rusty shoulder
-  townsends_warbler: { f: { label: 'female', o: (b) => ({ marks: [under('#f2d43a', 1.12), ['#f6f3e8', -0.32, 0.88, 0.55, 0.26, -6], ...lstreaks('#56662e', [[0.46, 0.44, 150], [0.26, 0.52, 160], [0.04, 0.58, 166], [-0.2, 0.6, 170]], 0.26, 0.07)], dark: 0, hm: [b.hm[0], { c: '#66792f', p: TOWN_CROWN }, { c: '#71853a', p: TOWN_CHEEK }, b.hm[3], ...spots('#5a5a30', 0.6, 0.86, 0.22, 0.12, 4, 0.05, 0.04)], merge: { c: '#f2d22a', y: 0.5, x: -0.4 } }) } }, // olive where he is black: an olive crown to the bill and an olive cheek patch still framed in yellow, a yellow throat with a few dark flecks, fainter streaks, a plain olive back
+  townsends_warbler: { f: { label: 'female', o: (b) => ({ marks: [under('#f2d43a', 1.12), ['#f6f3e8', -0.32, 0.88, 0.55, 0.26, -6], ...lstreaks('#56662e', [[0.46, 0.44, 150], [0.26, 0.52, 160], [0.04, 0.58, 166], [-0.2, 0.6, 170]], 0.26, 0.07)], dark: 0, hm: [b.hm[0], { c: '#66792f', p: TOWN_CROWN }, { c: '#6c8034', p: TOWN_CHEEK }, { c: '#f2d22a', p: TOWN_CRESC }, ...spots('#5a5a30', 0.56, 0.74, 0.2, 0.1, 4, 0.05, 0.04)], hlow: null, merge: { c: '#f2d22a', y: 0.5, x: -0.4 } }) } }, // olive where he is black: an olive crown to the bill and an olive cheek patch still framed in yellow, a yellow throat with a few dark flecks, fainter streaks, a plain olive back
   budgerigar: { blue: { label: 'blue morph', o: (b) => ({ body: '#5aa6e8', hc: '#f6f4ea', wing: { ...b.wing, c: '#eef0ee' }, tail: { ...b.tail, c: '#2a3a8a' } }) } },
 };
 // seasonal plumage (v12, js/data/seasons.js SEASON_LOOKS): the engine's lookOf gives these ids in their months
@@ -1708,8 +1715,8 @@ const SIG = {
   american_robin: { face: { big: 1.04 }, ff: 'bath', zz: 'loaf', fl: 'down', best: 'peck', call: 'aria', sig: { perch: { tilt: 40, headRot: -14, raise: 1 }, peck: { tilt: 12, headRot: 30, hdx: 3, hdy: 4, hold: 'worm', fx: ['tug'], legs: 'stride', tailDroop: -12 }, fly: { tailFan: 1.45, tailShape: { len: 33, w0: 4.2, w1: 4.6, end: 'notch', marks: [['#3e3836', 0.55, 0, 0.5, 0.06], [W, 0.99, 0.86, 0.045, 0.1], [W, 0.99, -0.86, 0.045, 0.1]] } } } }, // fly: a longer, slimmer tail with a centre shaft line and tiny white corners, not a black mitten // perch = upright on the lawn, bill tilted up; peck = leaning back on a worm
   red_bellied_woodpecker: { fl: 'swoop', best: 'peck', kind: 'cling', post: 'oak', call: 'churr', face: { pupil: 0.9 }, sig: { peck: { hold: 'almond', fx: ['chips'] } } }, // peck = hammering a nut it wedged in the bark
   indigo_bunting: { face: { big: 1.06 }, ff: 'bath', zz: 'ball', fl: 'bound', best: 'sing', call: 'twice', k: 0.86, sig: { sing: { tilt: 34, headRot: -32, raise: 1 }, perch: { fx: ['wag'], headRot: -6 } } }, // sing = every phrase twice, from the top of the hedge; perch = the tail swished side to side
-  white_throated_sparrow: { face: { big: 1.06 }, ff: 'bath', zz: 'ball', fl: 'bound', best: 'sing', call: 'whistle', sig: { sing: { tilt: 34, headRot: -30, raise: 1 }, peck: { legs: 'hop', lift: 5, fx: ['hop', 'kick'], tailDroop: -6 } } }, // sing = "oh sweet canada", head thrown back so the white throat shows; peck = the two-footed backward scratch in the leaves under the feeder
-  red_winged_blackbird: { face: { pupil: 0.8 }, ff: 'bath', zz: 'loaf', fl: 'up', best: 'sing', call: 'shout', sig: { sing: { on: 'cattail', lift: 16, tilt: 30, headRot: -14, puff: 1, tailFan: 2.2, tailDroop: -4 }, peck: { hold: 'seed' } } }, // sing = konk-la-ree from the top of a cattail, shoulders out and tail spread
+  white_throated_sparrow: { face: { big: 1.06 }, ff: 'bath', zz: 'ball', fl: 'bound', best: 'sing', call: 'whistle', sig: { sing: { tilt: 28, headRot: -16, raise: 1, eye: 'open' }, peck: { legs: 'hop', lift: 5, fx: ['hop', 'kick'], tailDroop: -6 } } }, // sing = "oh sweet canada", head thrown back so the white throat shows; peck = the two-footed backward scratch in the leaves under the feeder
+  red_winged_blackbird: { face: { pupil: 0.8 }, ff: 'bath', zz: 'loaf', fl: 'up', best: 'sing', call: 'shout', sig: { sing: { on: 'cattail', lift: 22, tilt: 30, headRot: -14, puff: 1, tailFan: 2.2, tailDroop: -4 } } }, // sing = konk-la-ree from the top of a cattail, shoulders out and tail spread; peck: the bill stays shut (a seed held in an open bill showed a red tick of mouth at the tip)
   rose_breasted_grosbeak: { ff: 'shake', zz: 'loaf', fl: 'up', best: 'peck', call: 'aria', face: { pupil: 0.9 }, sig: { peck: { tilt: 18, headRot: 12, hdx: 0, hdy: 0, tailDroop: 0, gape: 0.5, hold: 'seed', fx: ['crack'] }, sing: { headRot: -26, tilt: 32 } } }, // peck = a sunflower seed split in that huge bill
   // pacific_coast
   dark_eyed_junco: { face: { big: 1.12 }, zz: 'ball', fl: 'bound', best: 'perch', sig: { perch: { legs: 'hop', lift: 6, tilt: 30, fx: ['hop'] } } },
@@ -1729,7 +1736,7 @@ const SIG = {
   california_scrub_jay: { ff: 'bath', zz: 'loaf', fl: 'glide', best: 'peck', call: 'shout', face: { pupil: 0.85 }, sig: { fluff: { gape: 0 },  peck: { hold: 'acorn', fx: ['dustLite'] }, perch: { tilt: 30, headRot: -10 }, fly: { tailFan: 1.55, tailShape: { marks: [['#24498c', 0.55, 0, 0.52, 0.09]] } } } }, // peck = burying an acorn; fly: the long tail a little fanned, its darker centre feathers down the middle
   golden_crowned_sparrow: { face: { big: 1.04 }, ff: 'bath', zz: 'ball', fl: 'bound', best: 'peck', call: 'whistle', sig: { peck: { hold: 'pansy', tailDroop: -8 }, sing: { headRot: -20, tilt: 30 } } }, // peck = nibbling a pansy from the window box
   band_tailed_pigeon: { face: { pupil: 0.8 }, zz: 'loaf', fl: 'down', best: 'peck', call: 'coo', callInk: INK, sig: { peck: { propOnly: 1, tilt: 30, headRot: -10, hdx: 0, hdy: 0, tailDroop: 0, hold: 'berry:#e0562a', raise: 0.9, fx: ['berrytwig'], eye: 'open', dx: -10, porch: { legs: 'stride' } }, perch: { tilt: 12, tailDroop: -4 } } }, // peck = plucking madrone berries off the twig; asleep or fluffed, the head sunk into the shoulders hides the nape crescent (its marks are off in those poses)
-  townsends_warbler: { face: { big: 1.08 }, ff: 'bath', zz: 'ball', fl: 'flutter', best: 'peck', call: 'buzz', k: 0.86, sig: { peck: { propOnly: 1, on: 'fir', lift: 8, tilt: 26, headRot: -12, hdx: 0, hdy: 0, tailDroop: 0, hold: 'grub', raise: 0.8, eye: 'open', porch: { hold: 'grub' } } } }, // peck = gleaning a caterpillar off a fir twig
+  townsends_warbler: { face: { big: 1.08 }, ff: 'bath', zz: 'ball', fl: 'up', best: 'peck', call: 'buzz', k: 0.86, sig: { peck: { propOnly: 1, on: 'hemlock', lift: 8, tilt: 26, headRot: -12, hdx: 0, hdy: 0, tailDroop: 0, hold: 'grub', raise: 0.8, eye: 'open', porch: { hold: 'grub' } } } }, // peck = gleaning a caterpillar off a fir twig
   // desert_canyon
   gambels_quail: { face: { wide: 1 }, ff: 'dust', zz: 'loaf', fl: 'down', best: 'perch', sig: { perch: { legs: 'stride', fx: ['bob'], raise: 0.45 }, peck: { fx: ['bob'] } } },
   white_winged_dove: { ff: 'preen', zz: 'loaf', fl: 'up', best: 'sing', call: 'coo', face: { lid: [0.2, '#3f9ee0'] } },
@@ -1968,12 +1975,13 @@ function postSVG(type, x, w, y0, y1, uid) {
 // What an upright bird stands on in its journal pose (bird coordinates: feet at (x, y), drawn behind the bird).
 function perchSVG(type, x, y) {
   const st = (d, c, w) => `<path d="${d}" fill="none" stroke="${c}" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round"/>`;
-  if (type === 'cattail') { // a cattail at the ditch: a stiff green stalk up to the feet, the brown velvet seed head just below them, two long strap leaves curving away
+  if (type === 'cattail') { // a cattail at the ditch: two long strap leaves curving away, a stiff green stalk up out of the grass, the brown velvet seed head at its top gripped in the bird's toes
     let s = `<path d="M${f(x - 3)} ${f(GROUND + 2)}C${f(x - 12)} ${f(y + 30)} ${f(x - 22)} ${f(y + 16)} ${f(x - 30)} ${f(y + 10)}C${f(x - 22)} ${f(y + 20)} ${f(x - 10)} ${f(y + 32)} ${f(x - 1)} ${f(GROUND + 2)}Z" fill="#8aa060" stroke="#56683a" stroke-width=".8" stroke-linejoin="round"/>`;
-    s += st(`M${f(x + 1)} ${f(GROUND + 2)}L${f(x + 0.5)} ${f(y + 1)}`, '#6f8a4a', 2.2);
-    s += `<path d="M${f(x - 4.4)} ${f(y + 8)}C${f(x - 4.6)} ${f(y + 3.5)} ${f(x + 5.6)} ${f(y + 3.5)} ${f(x + 5.4)} ${f(y + 8)}L${f(x + 5.6)} ${f(y + 27)}C${f(x + 5.6)} ${f(y + 31.5)} ${f(x - 4.6)} ${f(y + 31.5)} ${f(x - 4.6)} ${f(y + 27)}Z" fill="#7a4e2c" stroke="#3e2614" stroke-width=".9" stroke-linejoin="round"/>`;
-    s += st(`M${f(x - 2)} ${f(y + 8)}L${f(x - 2)} ${f(y + 26)}`, '#a07048', 1.2);
+    s += st(`M${f(x + 1)} ${f(GROUND + 2)}L${f(x + 0.4)} ${f(y + 8)}`, '#6f8a4a', 2.2);
+    s += `<path d="M${f(x - 4.6)} ${f(y + 1)}C${f(x - 4.8)} ${f(y - 3.5)} ${f(x + 5.4)} ${f(y - 3.5)} ${f(x + 5.2)} ${f(y + 1)}L${f(x + 5)} ${f(y + 9.5)}C${f(x + 5)} ${f(y + 13.5)} ${f(x - 4.4)} ${f(y + 13.5)} ${f(x - 4.4)} ${f(y + 9.5)}Z" fill="#7a4e2c" stroke="#3e2614" stroke-width=".9" stroke-linejoin="round"/>`;
+    s += st(`M${f(x - 2)} ${f(y + 0.5)}L${f(x - 2)} ${f(y + 9.5)}`, '#a07048', 1.2);
     s += `<path d="M${f(x + 3)} ${f(GROUND + 2)}C${f(x + 10)} ${f(y + 36)} ${f(x + 16)} ${f(y + 24)} ${f(x + 26)} ${f(y + 18)}C${f(x + 18)} ${f(y + 28)} ${f(x + 12)} ${f(y + 38)} ${f(x + 6)} ${f(GROUND + 2)}Z" fill="#9ab06e" stroke="#56683a" stroke-width=".8" stroke-linejoin="round"/>`;
+    s += st(`M${f(x - 12)} ${f(GROUND + 2)}q1 -5 -1 -9M${f(x - 9)} ${f(GROUND + 2)}q1 -4 3 -7M${f(x + 9)} ${f(GROUND + 2)}q-1 -5 1 -8M${f(x + 13)} ${f(GROUND + 2)}q0 -3 3 -5`, '#7f9a56', 1.2); // a few blades of grass round its foot
     return s;
   }
   if (type === 'thistle') { // a thistle head under the feet: a spiny green bulb crowned with a purple tuft, on a leafy stem
@@ -1989,6 +1997,28 @@ function perchSVG(type, x, y) {
     let s = st(`M${f(x - 44)} ${f(y + 4)}Q${f(x)} ${f(y - 1)} ${f(x + 46)} ${f(y + 2)}`, '#6b4a30', 2.6);
     for (let i = 0; i < 13; i++) { const xx = x - 40 + i * 7, yy = y + 4 - 5 * Math.sin(((xx - x + 44) / 90) * Math.PI) * 0.6; if (Math.abs(xx - x) < 6) continue; s += st(`M${f(xx)} ${f(yy)}l-3 ${i % 2 ? 6 : -5}M${f(xx + 2)} ${f(yy)}l2 ${i % 2 ? 6.5 : -5.5}M${f(xx + 4)} ${f(yy)}l4 ${i % 2 ? -4.5 : 5}`, '#3f7a4a', 1.6); }
     s += st(`M${f(x + 24)} ${f(y + 1)}v4`, '#6b4a30', 1.2) + `<path d="M${f(x + 20.5)} ${f(y + 5)}C${f(x + 20)} ${f(y + 12)} ${f(x + 28)} ${f(y + 12)} ${f(x + 27.5)} ${f(y + 5)}Z" fill="#9a6a3e" stroke="#5e3e22" stroke-width=".8"/>` + st(`M${f(x + 21)} ${f(y + 7.5)}h6M${f(x + 22)} ${f(y + 10)}h4`, '#5e3e22', 0.6);
+    return s;
+  }
+  if (type === 'hemlock') { // a western hemlock twig: a thin brown branch with short flat needles in two ranks (paired, angled forward, slightly curved, in two greens), two side shoots, and a small oval cone with open scales hanging from the tip of one
+    const Q = (t, a, b, c) => (1 - t) * (1 - t) * a + 2 * t * (1 - t) * b + t * t * c;
+    const twig = (p0, p1, p2, n, k, skip) => {
+      const g = st(`M${f(p0[0])} ${f(p0[1])}Q${f(p1[0])} ${f(p1[1])} ${f(p2[0])} ${f(p2[1])}`, '#6b4a30', 1.8 * k + 0.4), nd = ['', ''];
+      for (let i = 1; i < n; i++) {
+        const t = i / n, X = Q(t, p0[0], p1[0], p2[0]), Y = Q(t, p0[1], p1[1], p2[1]);
+        if (skip && Math.abs(X - x) < 5) continue;
+        const dx = Q(t + 0.01, p0[0], p1[0], p2[0]) - X, dy = Q(t + 0.01, p0[1], p1[1], p2[1]) - Y, L = Math.hypot(dx, dy), tx = dx / L, ty = dy / L, nx = ty, ny = -tx;
+        const len = (i % 3 === 1 ? 4.6 : 3.6) * k * (1 - t * 0.25);
+        for (const sg of [1, -1]) { // a needle each side, angled forward toward the tip and curving a little
+          const ex = X + (tx * 0.55 + nx * sg * 0.84) * len, ey = Y + (ty * 0.55 + ny * sg * 0.84) * len, qx = X + (tx * 0.1 + nx * sg * 0.62) * len, qy = Y + (ty * 0.1 + ny * sg * 0.62) * len;
+          nd[(i + (sg > 0 ? 0 : 1)) % 2] += `M${f(X)} ${f(Y)}Q${f(qx)} ${f(qy)} ${f(ex)} ${f(ey)}`;
+        }
+      }
+      return st(nd[0], '#46784a', 1.25 * k) + st(nd[1], '#6c9a54', 1.25 * k) + g;
+    };
+    let s = twig([x + 24, y + 1.6], [x + 30, y + 3], [x + 35, y + 9], 6, 0.8) + twig([x - 44, y + 4], [x, y - 1], [x + 46, y + 2], 26, 1, 1) + twig([x - 20, y + 2.6], [x - 28, y - 5], [x - 34, y - 9], 6, 0.8);
+    const cx2 = x + 35.6, cy2 = y + 14;
+    s += `<path d="M${f(cx2)} ${f(cy2 - 5)}C${f(cx2 + 3.6)} ${f(cy2 - 4.6)} ${f(cx2 + 3.8)} ${f(cy2 + 3)} ${f(cx2)} ${f(cy2 + 5)}C${f(cx2 - 3.8)} ${f(cy2 + 3)} ${f(cx2 - 3.6)} ${f(cy2 - 4.6)} ${f(cx2)} ${f(cy2 - 5)}Z" fill="#9a6c40" stroke="#5a3a20" stroke-width=".8"/>` +
+      [[-1.5, -2.2], [1.5, -2.2], [-2.2, 0.6], [0, 0.4], [2.2, 0.6], [-1.2, 3], [1.2, 3]].map(([dx, dy]) => `<path d="M${f(cx2 + dx - 1.3)} ${f(cy2 + dy - 0.6)}Q${f(cx2 + dx)} ${f(cy2 + dy + 1.6)} ${f(cx2 + dx + 1.3)} ${f(cy2 + dy - 0.6)}" fill="#b88a58" stroke="#5a3a20" stroke-width=".55" stroke-linejoin="round"/>`).join(''); // the open scales, their rounded edges lifted
     return s;
   }
   if (type === 'thorn') { // a bare mesquite twig with paired pale thorns
@@ -2106,6 +2136,7 @@ const FLIGHT = {
   glide: { tilt: 3, tailFan: 1.3, near: [0.22, -0.05, 140, 1.08, 0.86], far: [0.2, -0.42, -146, 0.98, 0.8] },
   swoop: { tilt: 26, tailFan: 1, cap: 1.08, fx: 'dip', near: [0.2, -0.05, 152, 0.78, 0.95], far: [0.16, -0.42, -160, 0.66, 0.85], head: -8 },
 };
+const WING_PG = [[-0.04, -0.32], [0.3, -0.46], [0.7, -0.36], [1.05, 0.0, 1], [0.9, 0.06], [0.95, 0.15, 1], [0.8, 0.18], [0.85, 0.29, 1], [0.69, 0.3], [0.73, 0.43, 1], [0.57, 0.42], [0.44, 0.48], [0.3, 0.6], [0.14, 0.7], [-0.04, 0.5]];
 const WING_PT = [[-0.04, -0.3], [0.3, -0.44], [0.72, -0.34], [1.05, 0, 1], [0.84, 0.1], [0.7, 0.24, 1], [0.56, 0.4], [0.44, 0.38, 1], [0.3, 0.6], [0.14, 0.7], [-0.04, 0.5]];
 
 // ───────────────────────── assemble one bird ─────────────────────────
@@ -2190,7 +2221,7 @@ function build(id, c0, pose, uid, flip, opts = {}) {
   const flyWc = { ...wc, marks: [...(wc.fm || wc.marks || []), [wc.nl || lining, 0.02, 0.05, 0.3, 0.75], ...(wc.fmTop || [])] }; // wing.fmTop: flight marks laid over the root patch (a pattern that runs right into the body) (default none)
   const farWc = wc.ffm ? { ...wc, marks: [...wc.ffm, [lining, 0.02, 0.05, 0.3, 0.75]] } : flyWc; // wing.ffm: the far, raised wing shows its underside (a flicker's salmon lining) while the near wing shows the barred upperside (fm, its root in nl) (default: both wings alike)
   const F = P.flight;
-  const flyShape = F && F.round ? WING_OPEN : wc.fs === 'pt' ? WING_PT : wc.fs === 'rd' ? WING_OPEN : WING_FLY;
+  const flyShape = F && F.round ? WING_OPEN : wc.fs === 'pt' ? WING_PT : wc.fs === 'pg' ? WING_PG : wc.fs === 'rd' ? WING_OPEN : WING_FLY; // fs 'pg': a pigeon's long wing with a few separate primary tips
   const flySp = (w) => mkSpace(rx * w[0], ry * w[1], sSpan * w[3], sChord * w[4] * (w[2] < 0 ? -1 : 1), w[2]);
   const ext = []; // rough extent of a flying bird (drawing units) so it can be fitted to the box
   const extWing = (sp) => { for (const [u, v] of [[1.05, 0], [0.9, 0.3], [0.45, -0.6], [0.3, 0.85], [0.62, 0.62], [0.85, -0.42]]) { const q = sp.map(u, v); ext.push(B2G(q[0], q[1])); } };
@@ -2272,7 +2303,7 @@ function build(id, c0, pose, uid, flip, opts = {}) {
     const dx = hx - bxg, dy = hy - byg, len = Math.hypot(dx, dy) || 1, px = -dy / len, py = dx / len;
     const w1 = R * 0.78, w2 = Math.min(R * 1.05, ry * 0.72);
     const d = pathD([[hx + px * w1, hy + py * w1], [hx - px * w1, hy - py * w1], [bxg - px * w2, byg - py * w2], [bxg + px * w2, byg + py * w2]]);
-    out += piece(d, c.neck.c);
+    out += c.neck.flat ? `<path d="${d}" fill="${c.neck.c}"/>` : piece(d, c.neck.c); // neck.flat: no cut edge, only the silhouette filled in between head and body (a stocky bird's short neck) (default a cut-paper piece)
     if (c.neck.stripe) out += `<path d="M${f(hx - px * w1 * 0.1)} ${f(hy - py * w1 * 0.1)}L${f(bxg - px * w2 * 0.35)} ${f(byg - py * w2 * 0.35)}" stroke="${c.neck.stripe}" stroke-width="${f(R * 0.3)}" stroke-linecap="round"/>`;
   }
 
@@ -2317,10 +2348,10 @@ function build(id, c0, pose, uid, flip, opts = {}) {
     const wsp = mkSpace(rx * (droop ? 0.2 : 0.3), -ry * ((droop ? 0.12 : 0.3) + (P.wingUp || 0) - (wc.dy || 0)), -WL * (1 - (P.wingUp || 0) * 0.4), WW * (1 - (P.wingUp || 0) * 0.5) * (P.wingSpread || 1), droop ? P.wingRot ?? -20 : mode === 'fly' ? -3 : -12); // wingRot / wingSpread: a drooped wing angled further down and opened wider (a dust bath) (default -20 / 1) // wingUp: the wing laid higher along the back (a stretching bird whose breast must show)
     const wcF = P.wingUp && wc.upOff ? { ...wc, marks: (wc.marks || []).filter((m) => m[0] !== wc.upOff) } : wc; // wing.upOff: a mark colour left off a wing laid high (the flicker's dark primary tips would read as a hole under the lifted wing)
     Wn = wingSVG(wcF, wsp, WING_FOLD, uid, 'w', -tilt);
-    if (P.puff && wc.puff) { // wing.puff [colour, edge colour]: in a pose with P.puff, the shoulder patch fluffed right out past the wing's edge in ragged feather tips (a singing red-winged blackbird's epaulets) (default none)
-      const [pc, pe] = wc.puff, k = P.puff, rag = (y0, x0, x1, n, h) => Array.from({ length: n + 1 }, (_, i) => { const u = i / n, x = x0 + (x1 - x0) * u, top = y0 - Math.sin(Math.PI * u) * 0.22 * k; return [x, i % 2 ? top : top + h, i % 2 ? 0 : 1]; });
-      Wn += piece(pathD(wob(mapPts(wsp, [[0.46, -0.3], [0.36, -0.06], [0.2, 0.06], [0.04, 0.02], [-0.08, -0.12], ...rag(-0.86, -0.1, 0.5, 8, 0.12)]), 0.2)), pe, { shadow: 1, groupRot: -tilt });
-      Wn += `<path d="${pathD(wob(mapPts(wsp, [[0.44, -0.38], [0.34, -0.2], [0.2, -0.1], [0.04, -0.12], [-0.07, -0.22], ...rag(-0.86, -0.08, 0.48, 8, 0.12)]), 0.15))}" fill="${pc}"/>`;
+    if (P.puff && wc.puff) { // wing.puff [colour, edge colour]: in a pose with P.puff, the shoulder patch fluffed right out past the wing's edge in a smooth swelling (a singing red-winged blackbird's epaulets) (default none)
+      const [pc, pe] = wc.puff, k = P.puff, rag = (y0, x0, x1, n) => Array.from({ length: n + 1 }, (_, i) => { const u = i / n, x = x0 + (x1 - x0) * u, top = y0 - Math.sin(Math.PI * u) * 0.22 * k; return [x, top, i === 0 || i === n ? 1 : 0]; }); // one smooth convex top edge (feather tips cut into it read as a sewn-on sticker)
+      Wn += piece(pathD(wob(mapPts(wsp, [[0.46, -0.3], [0.36, -0.06], [0.2, 0.06], [0.04, 0.02], [-0.08, -0.12], ...rag(-0.9, -0.1, 0.5, 8)]), 0.2)), pe, { shadow: 1, groupRot: -tilt });
+      Wn += `<path d="${pathD(wob(mapPts(wsp, [[0.44, -0.38], [0.34, -0.2], [0.2, -0.1], [0.04, -0.12], [-0.07, -0.22], ...rag(-0.84, -0.08, 0.48, 8)]), 0.15))}" fill="${pc}"/>`;
     }
   }
   B += Wn;
@@ -2364,7 +2395,8 @@ function build(id, c0, pose, uid, flip, opts = {}) {
   if (!front) H += bill;
   const hk = c.hk || [1, 1];
   const headD = pathD(blobPts(0, 0, R * hk[0], R * 0.97 * hk[1], 0, 12, 0.018));
-  H += piece(headD, hc, { shadow: 1, groupRot: headRot, id: uid + 'h' }) + marksSVG(hsp, c.hm, uid + 'h') + outline(uid + 'h');
+  const hMarks = c.hm && c.hm.some((m) => m.off) ? c.hm.filter((m) => !(m.off && m.off.includes(pose))) : c.hm; // a head mark's off: the poses that hide it, as for body marks (default none)
+  H += piece(headD, hc, { shadow: 1, groupRot: headRot, id: uid + 'h' }) + marksSVG(hsp, hMarks, uid + 'h') + outline(uid + 'h');
   if (c.hedge) { const [ec, ex, ey = -2] = c.hedge; H += `<clipPath id="${uid}he"><rect x="${f(ex * R)}" y="${f(ey * R)}" width="${f(3 * R)}" height="${f(4 * R)}"/></clipPath><use href="#${uid}hs" fill="none" stroke="${ec}" stroke-width="${f(LOD ? 1.4 : 1)}" clip-path="url(#${uid}he)"/>`; } // hedge [colour, x, y]: the head's cut edge from x (and y) forward drawn in the face colour's own edge, so a bright face reaches the rim without a grey ring round it (default: one edge all round)
   const ruffC = c.ruff || (Array.isArray(c.hm && c.hm[0]) && c.hm[0][2] < -0.6 ? c.hm[0][0] : hc); // ruff: the crown colour when the cap is a cut shape
   if (P.ruffle && !c.crest && !P.tuck && c.kind !== 'hover') H = `<path d="${pathD(wob([[-0.55 * R, -0.7 * R], [-0.5 * R, -1.08 * R, 1], [-0.3 * R, -0.93 * R], [-0.2 * R, -1.16 * R, 1], [0.02 * R, -0.9 * R]], 0.3))}" fill="${ruffC}" stroke="${c.ruff ? edge(ruffC) : edge(hc)}" stroke-width=".8" stroke-linejoin="round"/>` + H; // not on a hummingbird (kind hover): its crown stays smooth and round, no ear-like tufts
@@ -2373,6 +2405,7 @@ function build(id, c0, pose, uid, flip, opts = {}) {
   H += eyeSVG(c.eye, R, P.eye, c.dark, P.eye === 'open' ? face : {});
   const headT = `translate(${f(hx)} ${f(hy)}) rotate(${f(headRot)})${P.tuck || P.flipHead ? ' scale(-1 1)' : ''}`;
   const headG = `<g transform="${headT}">${H}</g>`;
+  if (c.hlow && !P.tuck && !P.sink) out += `<clipPath id="${uid}hl"><use href="#${uid}bs" transform="${bodyT}"/></clipPath><g clip-path="url(#${uid}hl)"><g transform="${headT}">${c.hlow.map((m) => markSVG(hsp, m)).join('')}</g></g>`; // hlow: head-space marks carried on down over the body under the head (clipped to the body), so a throat patch can hang below the round head with a straight lower edge and move with the head (default none)
   out += headG;
   if (c.merge && !LOD) [].concat(c.merge).forEach((mg, mi) => { // a big head that grows out of the body (kookaburra): over the body, the head's lower rim is painted out in its own colour, so no circle sits pasted on the breast; merge.x: only from there forward (the song thrush's pale throat into its pale breast); x1: only up to there (default 4 head radii on from x); a list paints several stretches of the rim, each in its own colour (a white throat into a white breast in front, a brown nape into a brown back behind)
     const mid = uid + 'hj' + (mi || ''), y0 = (mg.y ?? 0.12) * R, x0 = (mg.x ?? -2) * R, xw = mg.x1 != null ? (mg.x1 - (mg.x ?? -2)) * R : 4 * R;
