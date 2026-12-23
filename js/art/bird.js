@@ -730,8 +730,8 @@ const SPECIES = {
   common_starling: { // glossy black shot with green and purple, freckled with pale stars, a sharp yellow bill, short square tail
     bw: 25, bh: 18, hr: 13.5, tilt: 22, leg: 10, legC: '#c9877c', hx: 0.86, hy: 0.6,
     // the sheen is a wash, not patches: big soft-edged fields of bottle-green and violet that run off the edges into the black
-    body: '#24222a', marks: [['#283a36', 0.5, -0.35, 1.0, 0.8, -20], ['#2c4a3e', 0.7, -0.2, 0.5, 0.45, -20], ['#33293e', 0.15, 0.85, 1.1, 0.45], ...spots('#fff4d6', 0.15, 0.25, 0.85, 0.75, 20, 0.095, 0.08)],
-    hc: '#24222a', dark: 1, hm: [['#2e2a3c', 0.5, 0.85, 1.0, 0.6], ['#29342f', -0.7, -0.5, 0.95, 0.95], ['#2c4a3e', -0.85, -0.35, 0.4, 0.5], ...spots('#fff4d6', -0.5, -0.2, 0.3, 0.3, 3, 0.07, 0.07)],
+    body: '#24222a', marks: [['#283a36', 0.5, -0.35, 1.0, 0.8, -20], ['#2c4a3e', 0.7, -0.2, 0.5, 0.45, -20], ['#33293e', 0.15, 0.85, 1.1, 0.45], ...spots('#f2e6c4', -0.2, 0.45, 0.6, 0.45, 7, 0.07, 0.06)], // spring and summer: glossy, only a few worn pale tips left (winter brings the stars)
+    hc: '#24222a', dark: 1, hm: [['#2e2a3c', 0.5, 0.85, 1.0, 0.6], ['#29342f', -0.7, -0.5, 0.95, 0.95], ['#2c4a3e', -0.85, -0.35, 0.4, 0.5]],
     bill: { L: 1.08, D: 0.2, c: '#f2c62a' },
     wing: { c: '#2a2629', marks: [['#2c3632', 0.1, -0.4, 0.7, 0.55], ...bars('#d0aa72', 0.2, 0.95, 5, 0.42, 0.1, 0.04, 15)] },
     tail: { c: '#2a2629', len: 15, w0: 5, w1: 5.2, end: 'square', droop: 6, marks: [['#b8966a', 1, 0, 0.06, 1.3]] },
@@ -1005,7 +1005,7 @@ const VARIANTS = {
   vermilion_flycatcher: { f: { label: 'female', o: (b) => ({ body: '#8a7c72', marks: [under('#f3e6da'), ['#f2a07e', 0.0, 0.95, 0.8, 0.32], ...spots('#8a7a70', 0.55, 0.42, 0.32, 0.34, 14, 0.13, 0.022, 8)], hc: '#8a7c72', hm: [[W, 0.6, 0.8, 0.55, 0.4], ...spots('#9a8a80', 0.5, 0.85, 0.3, 0.12, 3, 0.1, 0.03, 10), { c: '#5c5048', p: [[0.7, -0.1], [0.45, -0.24], [0.1, -0.2], [-0.5, -0.28], [-0.5, -0.12], [0.1, -0.02], [0.45, 0.02]] }], crest: { ...b.crest, c: '#8a7c72' }, dark: 0, face: { brow: [16, '#5c5048', 1.4, -1.45] } }) } },
   common_chaffinch: { f: { label: 'female', o: (b) => ({ body: '#958f74', marks: [under('#cbc4a8'), [W, -0.78, 0.6, 0.4, 0.3]], hc: '#a39c80', hm: [['#8a846a', 0, -1.25, 1.45, 1.0]], crest: { ...b.crest, c: '#8a846a' }, bill: { ...b.bill, c: '#b4aa96' }, face: { big: 1.06 } }) } },
   eurasian_bullfinch: { f: { label: 'female', o: (b) => ({ body: '#958a80', marks: [under('#c8ab92'), ...b.marks.slice(1)], hc: '#b4aaa2', hm: [['#958a80', -0.95, 0.35, 0.4, 0.7], ...b.hm.slice(1)], wing: { ...b.wing, marks: [['#958a80', 0.1, -0.5, 0.3, 0.4], ...b.wing.marks.slice(1)] } }) } },
-  splendid_fairywren: { f: { label: 'female', o: () => ({ band: null, body: '#9c8e7c', marks: [under('#ece4d4')], hc: '#a39582', hm: [['#e0703e', 0.66, -0.05, 0.27, 0.15, 6]], eye: { ring: '#e0703e', ringW: 1.5 }, dark: 0, wing: { c: '#8a7c6a' }, tail: { c: '#6f92d6', len: 32, w0: 3.2, w1: 3.5, end: 'round', droop: -64 } }) } },
+  splendid_fairywren: { f: { label: 'female', o: () => ({ band: null, body: '#9c8e7c', marks: [under('#ece4d4')], hc: '#a39582', hm: [['#e0703e', 0.66, -0.05, 0.27, 0.15, 6]], eye: { ring: '#e0703e', ringW: 1.5 }, dark: 0, bill: { L: 0.34, D: 0.2, c: '#9a4f36' }, wing: { c: '#8a7c6a' }, tail: { c: '#6f92d6', len: 32, w0: 3.2, w1: 3.5, end: 'round', droop: -64 } }) } }, // her bill is reddish-brown (the eclipse male's stays black)
   zebra_finch: { f: { label: 'female', o: (b) => ({ marks: [under('#ece6da')], hm: b.hm.slice(1, 4), bill: { ...b.bill, c: '#f07a3a' } }) } }, // the tear mark but no orange cheek, barring or chestnut
   resplendent_quetzal: { f: { label: 'female', o: (b) => ({ body: '#2f8e62', marks: [under('#9fa3a2'), ['#c8202c', -0.45, 0.82, 0.48, 0.3, -10], ['#2f8e62', 0.82, -0.1, 0.45, 0.72], ['#6e8a48', 0.86, -0.2, 0.3, 0.55]], hc: '#6a8a44', hm: [['#7a9450', 0.4, -0.5, 0.5, 0.3], ['#9fa3a2', 0.62, 0.95, 0.45, 0.3]], crest: null, tail: { ...b.tail, slen: 22, c: '#4a5a50' }, bill: { ...b.bill, c: '#5a5450' } }) } },
   lesser_goldfinch: { f: { label: 'female', o: (b) => ({ body: '#7f9040', marks: [under('#dccf52')], hc: '#8a9a46', hm: [['#c6c25a', 0.55, 0.7, 0.6, 0.45]], dark: 0, wing: { ...b.wing, c: '#4e4c42', marks: [[W, 0.5, 0.42, 0.12, 0.26], ['#c8c8a0', 0.3, 0.25, 0.03, 0.4, 15]] }, tail: { ...b.tail, c: '#4e4c42' }, face: { big: 1.06 } }) } }, // greener above than an American female, with a white patch at the base of the primaries
@@ -1032,6 +1032,99 @@ const VARIANTS = {
   rufous_hummingbird: { f: { label: 'female', o: () => ({ band: null, body: '#5f9e62', marks: [under('#f1ebe0'), ['#e3955a', -0.1, 0.58, 0.62, 0.3, -10], ['#e3955a', 0.5, 0.4, 0.25, 0.25]], hc: '#5f9e62', hm: [['#f2eee4', 0.55, 0.8, 0.6, 0.45], ...spots('#6a9a6a', 0.55, 0.78, 0.36, 0.26, 6, 0.05, 0.05), ['#e0561e', 0.42, 0.8, 0.14, 0.12], [W, 0.1, -0.1, 0.07, 0.07]], hback: [], tail: { c: '#d47a3c', t: 'fan', n: 5, off: 3, len: 14, w0: 4, w1: 4.6, tip: 0.13, otip: 0.2, ou: 0.2, ftip: [W, '#2d4a34'], sub: K, end: 'round', droop: 0 } }) } }, // green back, rufous flanks, a speckled white throat with one orange spot, a rufous tail tipped black and white
   budgerigar: { blue: { label: 'blue morph', o: (b) => ({ body: '#5aa6e8', hc: '#f6f4ea', wing: { ...b.wing, c: '#eef0ee' }, tail: { ...b.tail, c: '#2a3a8a' } }) } },
 };
+// seasonal plumage (v12, js/data/seasons.js SEASON_LOOKS): the engine's lookOf gives these ids in their months
+// American goldfinch male in winter: no black cap, a dull olive-brown back, buff-grey below with only the face and throat
+// still yellowish, black wings with bold buff wingbars and the male's yellow shoulder, a dark grey bill
+VARIANTS.american_goldfinch.w = { label: 'winter', o: (b) => ({ body: '#a49a6e', hc: '#ab9f6c',
+  marks: [under('#d9d1b4'), [W, -0.78, 0.5, 0.4, 0.4], ['#bdb084', 0.15, -0.55, 0.8, 0.3]],
+  hm: [['#cbbb66', 0.58, 0.8, 0.6, 0.44]],
+  wing: { ...b.wing, c: K, marks: [['#f2d02e', 0.1, -0.04, 0.3, 0.6], ['#eadbb4', 0.3, 0.3, 0.06, 0.5, 15], ['#eadbb4', 0.66, 0.62, 0.32, 0.12]] },
+  tail: { ...b.tail, c: '#2f2b28' }, bill: { ...b.bill, c: '#8c8580' }, face: {} }) };
+// American goldfinch female in winter: the dullest bird at the feeder, brown-grey above and buff-grey below, a faint
+// yellow wash on the throat, brown wings (not the male's black) with buffy bars, no yellow shoulder, a dark bill
+VARIANTS.american_goldfinch.wf = { label: 'winter female', o: (b) => ({ body: '#9a9178', hc: '#9e9478',
+  marks: [under('#d8d0bc'), [W, -0.78, 0.5, 0.4, 0.4]], hm: [['#cfc48e', 0.58, 0.8, 0.5, 0.38]],
+  wing: { ...b.wing, c: '#5e5246', marks: [['#dcc496', 0.3, 0.3, 0.06, 0.5, 15], ['#dcc496', 0.66, 0.62, 0.3, 0.12]] },
+  tail: { ...b.tail, c: '#3c3732' }, bill: { ...b.bill, c: '#8e8780' }, face: {} }) };
+// Common starling in winter: the fresh feathers end in white and buff spots (the "stars"), far more of them than in
+// spring, buff edges on the wing feathers, and the bill goes dark
+VARIANTS.common_starling = { w: { label: 'winter', o: (b) => ({
+  marks: [...b.marks.slice(0, 3), ...spots('#fff4d6', 0.15, 0.25, 0.9, 0.8, 34, 0.1, 0.085), ...spots('#e8d0a0', -0.2, -0.45, 0.7, 0.35, 10, 0.08, 0.07)],
+  hm: [...b.hm.slice(0, 3), ...spots('#fff4d6', -0.45, -0.15, 0.4, 0.4, 7, 0.07, 0.07), ...spots('#fff4d6', 0.5, 0.8, 0.35, 0.25, 4, 0.06, 0.06)],
+  wing: { ...b.wing, marks: [...b.wing.marks, ...bars('#c8a06a', 0.35, 0.6, 4, 0.2, 0.12, 0.035, 15)] },
+  bill: { ...b.bill, c: '#3a3432' } }) } };
+// Splendid fairywren male in eclipse (after breeding): brown above and pale below like a female, but a black bill,
+// no chestnut mask, blue-washed wings and a deep blue tail
+VARIANTS.splendid_fairywren.e = { label: 'eclipse', o: () => ({ band: null, body: '#978a78', marks: [under('#ebe3d3')], hc: '#9e907e',
+  hm: [['#d8d0c2', 0.62, -0.05, 0.22, 0.12, 6]], eye: { ring: '#e8e0d0', ringW: 1.2 }, dark: 0,
+  wing: { c: '#7486ae', marks: [['#5f74a6', 0.85, 0.1, 0.3, 0.5]] }, tail: { c: '#3360cc', len: 32, w0: 3.2, w1: 3.5, end: 'round', droop: -64 }, bill: { L: 0.34, D: 0.2, c: K } }) };
+
+// ───────────────────────── rare plumages (v12) ─────────────────────────
+// birdSVG(id, { morph }) redraws the bird in its rare look, over whatever plumage (male, female, seasonal) it wears:
+//   'leucistic' pale all over (the pigment washed out to cream; eyes, bill and legs keep their colour), the pattern a ghost
+//   'pied'      splashed with white: a white blaze on the face, patches on the body and wing (partial leucism)
+//   'yellow'    xanthochroism: every red or orange feather turned yellow (a yellow cardinal)
+//   'blue'      the budgerigar's blue morph (its existing 'blue' variant)
+export const BIRD_MORPHS = ['leucistic', 'pied', 'yellow', 'blue'];
+const PLUMAGE = ['body', 'marks', 'hc', 'hm', 'hback', 'crest', 'wing', 'tail', 'lining', 'band', 'face'];
+const HEX = /^#(?:[0-9a-f]{3}){1,2}$/i;
+function mapColors(v, fn) {
+  if (typeof v === 'string') return HEX.test(v) ? fn(v) : v;
+  if (Array.isArray(v)) return v.map((x) => mapColors(x, fn));
+  if (v && typeof v === 'object') { const o = {}; for (const k of Object.keys(v)) o[k] = mapColors(v[k], fn); return o; }
+  return v;
+}
+function hsl(h) {
+  const [r, g, b] = hex2rgb(h).map((x) => x / 255), mx = Math.max(r, g, b), mn = Math.min(r, g, b), l = (mx + mn) / 2;
+  if (mx === mn) return [0, 0, l];
+  const d = mx - mn, s = l > 0.5 ? d / (2 - mx - mn) : d / (mx + mn);
+  const hh = mx === r ? (g - b) / d + (g < b ? 6 : 0) : mx === g ? (b - r) / d + 2 : (r - g) / d + 4;
+  return [hh * 60, s, l];
+}
+function fromHsl(hh, s, l) {
+  const q = l < 0.5 ? l * (1 + s) : l + s - l * s, p = 2 * l - q;
+  const ch = (t) => { t = (t + 360) % 360 / 360; if (t < 1 / 6) return p + (q - p) * 6 * t; if (t < 0.5) return q; if (t < 2 / 3) return p + (q - p) * (2 / 3 - t) * 6; return p; };
+  return '#' + [ch(hh + 120), ch(hh), ch(hh - 120)].map((x) => Math.round(Math.max(0, Math.min(1, x)) * 255).toString(16).padStart(2, '0')).join('');
+}
+// leucistic: lift every colour most of the way to warm cream, keeping a little of its own hue and its lightness order
+// Leucism takes out melanin only (the blacks, browns and greys); the carotenoid yellows, oranges and reds stay, a little
+// softened. So a leucistic oriole is still orange and a leucistic goldfinch still yellow, on a cream ground.
+const leucOf = (keepCarotenoid) => (h) => {
+  const [hh, s, l] = hsl(h);
+  if (keepCarotenoid && s > 0.45 && l > 0.25 && l < 0.85 && (hh <= 62 || hh >= 330)) return fromHsl(hh, s * 0.85, Math.min(0.8, l + 0.08));
+  const blue = hh >= 180 && hh <= 280;                     // structural blue needs the melanin under it: it fades nearly to white
+  return fromHsl(hh, Math.min(blue ? 0.22 : 0.4, s * (blue ? 0.3 : 0.45)), 0.72 + 0.26 * l);
+};
+const leuc = leucOf(true);
+// birds whose reds and oranges are melanin, not carotenoid: a hummingbird's gorget (iridescence built on melanin), the
+// robin's and bluebird's rufous breasts. A leucistic one loses those too, to a faint peach or pink.
+// Chestnut and rufous are melanin too (wrens, towhees, the oropendola's body, a quail's flanks, a kookaburra's tail).
+const LEUC_MELANIN = new Set(['ruby_throated_hummingbird', 'annas_hummingbird', 'costas_hummingbird', 'rufous_hummingbird', 'american_robin', 'eastern_bluebird',
+  'carolina_wren', 'chestnut_backed_chickadee', 'cactus_wren', 'gambels_quail', 'laughing_kookaburra', 'montezuma_oropendola', 'spotted_towhee',
+  'black_headed_grosbeak', 'rufous_collared_sparrow', 'eurasian_wren']);
+// a saffron yellow, not mustard: full saturation and lifted, keeping the darker feathers a shade deeper
+const xanth = (h) => { const [hh, s, l] = hsl(h); return s > 0.28 && (hh >= 330 || hh <= 38) ? fromHsl(48, Math.max(0.86, Math.min(1, s * 1.05)), Math.min(0.74, 0.36 + l * 0.5)) : h; };
+const PIED_W = '#f8f3e8';
+function morphCfg(c, morph, id) {
+  if (morph === 'leucistic' || morph === 'yellow') {
+    const fn = morph === 'leucistic' ? (LEUC_MELANIN.has(id) ? leucOf(false) : leuc) : xanth, o = { ...c };
+    for (const k of PLUMAGE) if (o[k] !== undefined) o[k] = mapColors(o[k], fn);
+    if (morph === 'leucistic') o.dark = 0;                  // a pale head: the eye's light rim is not needed
+    return o;
+  }
+  if (morph === 'pied') {                                  // patches seeded by the species, so a pied bird always looks the same
+    const r = rngFrom(id + ':pied'), j = (a) => (r() - 0.5) * a;
+    const o = { ...c };
+    // a pale bird (the clay-colored thrush) needs bigger, cleaner splashes to read as pied, and a white tail feather or two
+    const k = typeof c.body === 'string' && HEX.test(c.body) && hsl(c.body)[2] > 0.35 ? 1.45 : 1;
+    o.hm = [...(c.hm || []), [PIED_W, 0.35 + j(0.2), -0.35 + j(0.2), 0.42 * k, 0.3 * k, j(40)], [PIED_W, 0.62, 0.72 + j(0.1), 0.3 * k, 0.24 * k]];
+    o.marks = [...(c.marks || []), [PIED_W, 0.1 + j(0.3), 0.35 + j(0.2), 0.42 * k, 0.3 * k, j(50)], [PIED_W, -0.45 + j(0.2), -0.1 + j(0.3), 0.26 * k, 0.22 * k, j(50)]];
+    o.wing = { ...(c.wing || {}), marks: [...((c.wing && c.wing.marks) || []), [PIED_W, 0.45 + j(0.2), 0.15 + j(0.2), 0.28 * k, 0.2 * k, j(40)]] };
+    if (k > 1 && c.tail) o.tail = { ...c.tail, marks: [...(c.tail.marks || []), [PIED_W, 0.6, 0.3, 0.5, 0.35]] };
+    return o;
+  }
+  return c;
+}
 /** The extra looks a species can show: [{ id: 'f' | 'juv' | 'blue', label }]. Empty for species with one look. */
 export function birdVariants(speciesId) { return Object.entries(VARIANTS[speciesId] || {}).map(([id, v]) => ({ id, label: v.label })); }
 
@@ -1628,7 +1721,8 @@ function build(id, c0, pose, uid, flip, opts = {}) {
   BATHIN = opts.bath || null;
   const meta = BIRD_BY_ID[id];
   const V = opts.variant && VARIANTS[id] && VARIANTS[id][opts.variant];
-  const c = { ...DEF, ...c0, ...(SIG[id] || {}), ...(V ? V.o(c0) : {}) };
+  let c = { ...DEF, ...c0, ...(SIG[id] || {}), ...(V ? V.o(c0) : {}) };
+  if (opts.morph) c = morphCfg(c, opts.morph, id);
   const P = poseSpec(pose, c);
   const face = { ...(c.face || {}), ...(P.face || {}) };
   const hc = c.hc || c.body;
@@ -2089,7 +2183,9 @@ function unknownBird(id, size, flip) {
  * species fluffs in its puddle or sand only there; elsewhere without props (a feeder, the cam's dishes) it fluffs up dry.
  * An unknown species id warns once on the console and returns a dashed "?" placeholder (data-unknown="1").
  */
-export function birdSVG(speciesId, { pose = 'perch', size = 96, flip = false, gift = false, strict = false, edge, variant, props, bath } = {}) {
+export function birdSVG(speciesId, { pose = 'perch', size = 96, flip = false, gift = false, strict = false, edge, variant, props, morph, bath } = {}) {
+  if (morph === 'blue') { if (VARIANTS[speciesId] && VARIANTS[speciesId].blue) variant = 'blue'; morph = undefined; }   // the budgie's blue is its own look
+  if (morph && !BIRD_MORPHS.includes(morph)) { if (strict) throw new Error(`[bird art] unknown morph "${morph}"`); morph = undefined; }
   const cfg = hasBird(speciesId) ? SPECIES[speciesId] : null;
   if (!cfg) { unknownId('species', speciesId, strict); return unknownBird(speciesId, size, !!flip); }
   if (!BIRD_POSES.includes(pose)) { if (strict) throw new Error(`[bird art] unknown pose "${pose}"`); warnOnce('pose', pose); pose = 'perch'; }
@@ -2098,7 +2194,7 @@ export function birdSVG(speciesId, { pose = 'perch', size = 96, flip = false, gi
   const px = Number(size) || 96;
   LOD = px <= 56 ? 1 : 0;
   let inner;
-  try { inner = build(String(speciesId), cfg, pose, uid, !!flip, { gift, variant, props, bath }); } finally { LOD = 0; }
+  try { inner = build(String(speciesId), cfg, pose, uid, !!flip, { gift, variant, props, morph, bath }); } finally { LOD = 0; }
   // Built-in die-cut edge: a cream rim around the whole silhouette, so small sprites stay readable on any ground
   // even when the caller does not wrap them in `.sticker`. On by default up to 64px; `edge: true/false` forces it.
   if (edge ?? px <= 64) {
@@ -2106,7 +2202,7 @@ export function birdSVG(speciesId, { pose = 'perch', size = 96, flip = false, gi
     inner = `<filter id="${uid}E" x="-5%" y="-5%" width="110%" height="110%" color-interpolation-filters="sRGB"><feMorphology in="SourceAlpha" operator="dilate" radius="${f(r)}" result="d"/><feFlood flood-color="#fffaf0"/><feComposite in2="d" operator="in"/><feMerge><feMergeNode/><feMergeNode in="SourceGraphic"/></feMerge></filter><g filter="url(#${uid}E)">${inner}</g>`;
   }
   const vn = variant && VARIANTS[speciesId] && VARIANTS[speciesId][variant] ? variant : '';
-  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${VB} ${VB}" width="${size}" height="${size}" class="bird-art bird-art--${pose}" data-bird="${speciesId}" data-pose="${pose}"${vn ? ` data-variant="${vn}"` : ''} role="img" aria-label="${name}${vn ? ` (${VARIANTS[speciesId][vn].label})` : ''}">${inner}</svg>`;
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${VB} ${VB}" width="${size}" height="${size}" class="bird-art bird-art--${pose}" data-bird="${speciesId}" data-pose="${pose}"${vn ? ` data-variant="${vn}"` : ''}${morph ? ` data-morph="${morph}"` : ''} role="img" aria-label="${name}${vn ? ` (${VARIANTS[speciesId][vn].label})` : ''}${morph ? ` (${morph})` : ''}">${inner}</svg>`;
 }
 
 // ───────────────────────── keepsakes ─────────────────────────

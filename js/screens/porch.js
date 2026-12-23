@@ -4,9 +4,10 @@
 import * as E from '../engine.js';
 import { ITEM_BY_ID } from '../data/items.js';
 import { BIRD_BY_ID, REGIONS } from '../data/birds.js';
+import { RARE_LOOK_NAMES, RARE_LOOK_NOTES, SEASON_LOOKS, SEASON_NOTES } from '../data/seasons.js';
 import { EXPEDITIONS, EXPEDITION_BIRD_BY_ID } from '../data/expeditions.js';
 import { souvenirSVG } from '../art/expedition.js';
-import { backdropSVG, porchLayersSVG, porchPlacement, PORCH_ANCHORS } from '../art/scenery.js';
+import { backdropSVG, porchLayersSVG, porchPlacement, PORCH_ANCHORS, seasonFxSVG } from '../art/scenery.js';
 import { itemSVG, ITEM_PERCH, ITEM_PERCH2, camBirdW } from '../art/items.js';
 import { birdSVG, birdAnchor, keepsakeSVG } from '../art/bird.js';
 import { h, esc, openSheet, fmtNum, fmtDuration, hash01 } from '../ui.js';
@@ -28,6 +29,13 @@ const TRAY_END = { hopper_feeder: 0.12, tray_feeder: 0.16 };  // with 3+ perches
 const SEAT2_DX = 0.13;                           // how far the second bird on a two-seat piece sits from the first                           // the feeder hangs a little larger than the default: it is the stage
 const RARITY_WORD = ['', 'common', 'uncommon', 'scarce', 'rare', 'very rare'];
 const TOD_WORD = { dawn: 'early morning', day: 'daytime', dusk: 'evening', night: 'night' };
+/** "winter", "spring", ... "dry-season", "rainy-season": the season in front of the time of day ("· winter evening"). */
+/** A tag for a bird in its seasonal plumage ("winter plumage", "eclipse plumage"), or ''. */
+function seasonTag(v) {
+  const sl = SEASON_LOOKS[v.speciesId], look = E.visitorLook(v);
+  return sl && (look === sl.variant || (sl.fVariant && look === sl.fVariant)) ? `<span class="pb-tag">${esc(sl.label)} plumage</span>` : '';
+}
+const seasonWord = (season) => ({ fall: 'autumn', dry: 'dry-season', green: 'rainy-season' })[season] || season;
 /** Set while the porch is on screen, so the away recap can gather gifts with the porch's own animation. */
 export const porchHooks = { collectAll: null };
 const reduceMotion = () => { try { return matchMedia('(prefers-reduced-motion: reduce)').matches; } catch { return false; } };
@@ -269,7 +277,7 @@ export function mount(el, ctx) {
     </div>
     <div class="porch-scene">
       <div class="pb-box">
-        <div class="pb-backdrop"></div><div class="pb-sky"></div><div class="pb-porch"></div><div class="pb-yard"></div><div class="pb-frame"></div><div class="pb-items"></div><div class="pb-spots"></div><div class="pb-birds"></div><div class="pb-gifts"></div>
+        <div class="pb-backdrop"></div><div class="pb-sfx"></div><div class="pb-sky"></div><div class="pb-porch"></div><div class="pb-yard"></div><div class="pb-frame"></div><div class="pb-items"></div><div class="pb-spots"></div><div class="pb-birds"></div><div class="pb-gifts"></div>
         <span class="pb-empty-note" hidden><b>empty!</b><small>fill me up below</small></span>
       </div>
       <button class="pb-guests" hidden aria-label="Invited birds you are expecting"></button>
@@ -306,17 +314,22 @@ export function mount(el, ctx) {
   }
   function renderPorch(force) {
     const s = st(), tod = E.timeOfDay(now()), empty = E.feederInfo(s, now()).empty;
+    const season = E.seasonOf(home, now());
     const souv = porchSouvenirs(s);
-    const key = JSON.stringify([tod, s.porch.feeder.itemId, s.porch.spots, s.upgrades, arranging, E.nextSpotPrice(s), empty, souv.map(x => x.souvenir.id)]);
+    const key = JSON.stringify([tod, season, s.porch.feeder.itemId, s.porch.spots, s.upgrades, arranging, E.nextSpotPrice(s), empty, souv.map(x => x.souvenir.id)]);
     if (key === porchKey && !force) return false;
     porchKey = key;
     root.dataset.time = tod;
-    $('.pb-when').textContent = '· ' + TOD_WORD[tod];
+    root.dataset.season = season;
+    $('.pb-when').textContent = '· ' + seasonWord(season) + ' ' + TOD_WORD[tod];
     const list = placedList(s);
     // layers, back to front: the view, birds crossing the sky, railing + boards, birds on the railing,
     // the porch frame (posts, beam, eave), then placed items and the porch birds
-    if (backdropEl.dataset.key !== home + tod) { backdropEl.innerHTML = backdropSVG(home, { timeOfDay: tod, porch: false, foreground: false }); backdropEl.dataset.key = home + tod; }
-    const layers = porchLayersSVG({ regionId: home, timeOfDay: tod, items: list });
+    if (backdropEl.dataset.key !== home + tod + season) {
+      backdropEl.innerHTML = backdropSVG(home, { timeOfDay: tod, season, porch: false, foreground: false }); backdropEl.dataset.key = home + tod + season;
+      $('.pb-sfx').innerHTML = seasonFxSVG(home, { season, timeOfDay: tod });   // snow, petals, leaves or rain drifting past
+    }
+    const layers = porchLayersSVG({ regionId: home, timeOfDay: tod, season, items: list });
     porchEl.innerHTML = layers.floor; frameEl.innerHTML = layers.frame;
     // expedition souvenirs (each legend's keepsake: the carved owl, the carved gourd) stand at the left of the railing, each in its own place
     for (const x of souv) {
@@ -513,7 +526,7 @@ export function mount(el, ctx) {
   function drawPose(b, v, pose) {
     if (b.pose === pose && b.drawnFlip === b.flip) return;
     b.pose = pose; b.drawnFlip = b.flip;
-    b.art.innerHTML = birdSVG(v.speciesId, { pose, size: 64, flip: b.flip, props: false, bath: bathAt(v.itemId), variant: b.look || undefined });
+    b.art.innerHTML = birdSVG(v.speciesId, { pose, size: 64, flip: b.flip, props: false, bath: bathAt(v.itemId), variant: b.look || undefined, morph: b.morph });
     b.el.dataset.pose = pose;
   }
   function addBird(v, t, animate) {
@@ -525,8 +538,9 @@ export function mount(el, ctx) {
     bob.style.animationDelay = `-${(r * 3).toFixed(2)}s`;
     bob.style.animationDuration = `${(2.6 + r * 1.4).toFixed(2)}s`;
     el.querySelector('.pb-bird-art').style.animationDelay = `${(2 + hash01(v.id + 'h') * 7).toFixed(2)}s`;
-    const b = { el, art: el.querySelector('.pb-bird-art'), pose: null, size: bird && bird.size, speciesId: v.speciesId, look: E.lookOf(v.speciesId, v.poseSeed) };
-    if (b.look === 'f') el.setAttribute('aria-label', `${birdName(v.speciesId)} (female): tap to look closer`);
+    const b = { el, art: el.querySelector('.pb-bird-art'), pose: null, size: bird && bird.size, speciesId: v.speciesId, look: E.visitorLook(v), morph: v.morph || undefined };
+    if (E.femaleLook(b.look)) el.setAttribute('aria-label', `${birdName(v.speciesId)} (female): tap to look closer`);
+    if (b.morph) { el.classList.add('rare'); if (animate && t - v.arrivedAt < 60000) el.classList.add('rare-new'); el.setAttribute('aria-label', `A ${RARE_LOOK_NAMES[b.morph].toLowerCase()} ${birdName(v.speciesId)}, a rare look: tap to look closer`); }
     birdEls.set(v.id, b);
     if (firstVisit.has(v.id)) markNew(b, animate);
     positionBird(b, v);
@@ -597,7 +611,7 @@ export function mount(el, ctx) {
           const tx = br.left + (box.left + box.w / 2) * br.width, ty = br.top + (box.top + box.h) * br.height;
           const dx = tx - (from.left + from.width / 2), dy = ty - from.bottom, sc = box.w * br.width / from.width;
           yardReserve.set(b.speciesId, x);
-          b.art.innerHTML = birdSVG(b.speciesId, { pose: 'fly', size: 64, flip: dx < 0, variant: b.look || undefined });
+          b.art.innerHTML = birdSVG(b.speciesId, { pose: 'fly', size: 64, flip: dx < 0, variant: b.look || undefined, morph: b.morph });
           const a = b.el.querySelector('.pb-bird-move').animate([
             { transform: 'none' }, { transform: `translate(${dx * 0.5}px, ${dy * 0.5 - 40}px) scale(${(1 + sc) / 2})`, offset: 0.5 },
             { transform: `translate(${dx}px, ${dy}px) scale(${sc})` }], { duration: 900, easing: 'cubic-bezier(.4,.2,.5,1)', fill: 'forwards' });
@@ -1149,15 +1163,18 @@ export function mount(el, ctx) {
           <h2>${esc(bird.name)}</h2>
           <div class="note"><i>${esc(bird.sci || '')}</i></div>
           <div class="pb-card-tags">
-            <span class="pb-tag">${RARITY_WORD[bird.rarity] || ''}</span>
-            ${bird.female ? `<span class="pb-tag">${E.lookOf(v.speciesId, v.poseSeed) ? '♀ female' : '♂ male'}</span>` : ''}
+            ${v.morph ? '' : `<span class="pb-tag">${RARITY_WORD[bird.rarity] || ''}</span>`}
+            ${bird.female ? `<span class="pb-tag">${E.femaleLook(E.visitorLook(v)) ? '♀ female' : '♂ male'}</span>` : ''}
+            ${seasonTag(v)}
+            ${v.morph ? `<span class="stamp pb-rare-stamp">✦ rare · ${esc(RARE_LOOK_NAMES[v.morph].toLowerCase())}</span>` : ''}
             ${status && status.visits <= 1 ? '<span class="stamp">first visit</span>' : `<span class="pb-tag">visit no. ${status ? status.visits : 1}</span>`}
           </div>
           <div class="pb-card-call note">"${esc(bird.call || '')}"</div>
-          ${bird.female && E.lookOf(v.speciesId, v.poseSeed) && bird.femaleNote ? `<div class="pb-card-look note">${esc(bird.femaleNote)}</div>` : ''}
+          ${bird.female && E.visitorLook(v) === 'f' && bird.femaleNote && !v.morph ? `<div class="pb-card-look note">${esc(bird.femaleNote)}</div>` : ''}
+          ${v.morph ? `<div class="pb-card-look note">${esc(RARE_LOOK_NOTES[v.morph])} ${status && status.rare && status.rare.photo ? 'I have its photo; a better one would replace it.' : 'No photo of this look yet: the first earns a bonus and golden feathers.'}</div>` : ''}
         </div>
       </div>
-      <p class="pb-blurb">${esc(bird.blurb || '')}</p>
+      ${v.morph ? '' : SEASON_LOOKS[v.speciesId] && E.visitorLook(v) && E.visitorLook(v) !== 'f' ? `<p class="pb-blurb">${esc(SEASON_NOTES[v.speciesId] || '')}</p>` : `<p class="pb-blurb">${esc(bird.blurb || '')}</p>`}
       <div class="pb-card-stay note"></div>
       <div class="pb-shoot">
         <button class="btn sun pb-snap">${ICONS.camera}<span>Snap photo</span></button>
@@ -1174,7 +1191,7 @@ export function mount(el, ctx) {
         return;
       }
       const pose = E.visitorPose(v2, t);
-      if (pose !== lastPose) { lastPose = pose; q('.pb-card-bird-art').innerHTML = birdSVG(v2.speciesId, { pose, size: 132, props: false, bath: bathAt(v2.itemId), variant: E.lookOf(v2.speciesId, v2.poseSeed) || undefined }); }
+      if (pose !== lastPose) { lastPose = pose; q('.pb-card-bird-art').innerHTML = birdSVG(v2.speciesId, { pose, size: 132, props: false, bath: bathAt(v2.itemId), variant: E.visitorLook(v2) || undefined, morph: v2.morph }); }
       const stay = `${stayWords(v2.leaveAt - t)} · ${whyWords(v2)}${v2.liked ? ` · loves the ${itemName(v2.itemId).toLowerCase()}` : ''}`;
       if (q('.pb-card-stay').textContent !== stay) q('.pb-card-stay').textContent = stay;
       const o = E.photoOdds(s2, v2, t);
@@ -1205,14 +1222,16 @@ export function mount(el, ctx) {
       else if (res.isBest) stamps.push('<span class="stamp green">best yet</span>');
       const lines = [];
       if (disc && disc.reward) lines.push(`First photo of this bird: ${priceHTML(disc.reward)} for the journal`);
+      const rareEv = (res.events || []).find(e => e.type === 'rarePhoto');
+      if (rareEv) { stamps.push(`<span class="stamp pb-rare-stamp">rare look! +${priceHTML(rareEv.reward)}</span>`); lines.push(`<b>My first photo of a ${esc(RARE_LOOK_NAMES[rareEv.morph].toLowerCase())} ${esc(birdName(p.speciesId))}!</b> ${priceHTML(rareEv.reward)}, and it gets a gold-edged slot in the journal.`); }
       if (!res.first && !res.isBest && res.kept) lines.push('Tucked into the journal.');
-      if (!res.kept && !res.first) lines.push('Not your best of this bird. Try a singing or fluffed-up moment.');
+      if (!res.kept && !res.first && !rareEv) lines.push('Not your best of this bird. Try a singing or fluffed-up moment.');
       if (res.spooked) lines.push('<b>Click!</b> That startled it. It is off in a flutter.');
       const photoTod = p.timeOfDay || E.timeOfDay(now());
       q('.pb-result').innerHTML = `<div class="pb-photo-row">
-        <figure class="polaroid pb-polaroid">
-          <div class="pb-photo"><div class="pb-photo-bg">${backdropSVG(home, { timeOfDay: photoTod, porch: false })}</div>
-            <div class="pb-photo-bird">${birdSVG(p.speciesId, { pose: p.pose, size: 120, props: false, bath: bathAt(p.itemId), variant: p.look || undefined })}</div></div>
+        <figure class="polaroid pb-polaroid${rareEv ? ' pb-rare-photo' : ''}">
+          <div class="pb-photo"><div class="pb-photo-bg">${backdropSVG(home, { timeOfDay: photoTod, season: p.season, porch: false })}</div>
+            <div class="pb-photo-bird">${birdSVG(p.speciesId, { pose: p.pose, size: 120, props: false, bath: bathAt(p.itemId), variant: p.look || undefined, morph: p.morph })}</div></div>
           <figcaption>${starsHTML(p.quality)}</figcaption>${stamps.join('')}
         </figure>
         <div class="pb-photo-words">${lines.map(l => `<p>${l}</p>`).join('')}</div></div>`;

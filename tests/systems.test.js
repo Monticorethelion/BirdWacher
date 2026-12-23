@@ -83,7 +83,7 @@ test('takePhoto: quality 1-5, discovery bonus once, shot limit, best photos kept
   assert.equal(r.ok, true);
   assert.ok(r.quality >= odds.min && r.quality <= odds.max && r.quality >= 1 && r.quality <= 5);
   assert.equal(r.first, true); assert.equal(r.isBest, true);
-  assert.deepEqual(Object.keys(r.photo).sort(), ['at', 'auto', 'id', 'itemId', 'pose', 'quality', 'speciesId', 'spot', 'timeOfDay']);
+  assert.deepEqual(Object.keys(r.photo).sort(), ['at', 'auto', 'id', 'itemId', 'pose', 'quality', 'season', 'speciesId', 'spot', 'timeOfDay']);
   assert.equal(r.photo.pose, E.visitorPose(v, t)); assert.equal(r.photo.at, t); assert.equal(r.photo.auto, false);
   assert.equal(r.photo.itemId, v.itemId);
   const types = r.events.map(e => e.type);
@@ -571,7 +571,9 @@ test('trip birds visiting home still need the right food', () => {
 });
 
 // ───────────── helpers ─────────────
-test('helpers: canAfford, attractionPreview, visitChances, refillOptions, shopCatalog, feederInfo', () => {
+test('helpers: canAfford, attractionPreview, visitChances, refillOptions, shopCatalog, feederInfo', (tt) => {
+  // seasons off: T0 is in January and this checks the plain formula (migrants have their own tests in seasons.test.js)
+  const straggler = E.TUNING.season.straggler; E.TUNING.season.straggler = 1; tt.after(() => { E.TUNING.season.straggler = straggler; });
   const s = start(1);
   assert.equal(E.canAfford(s, {}), true); assert.equal(E.canAfford(s, undefined), true);
   assert.equal(E.canAfford(s, { coins: 40 }), true); assert.equal(E.canAfford(s, { coins: 41 }), false);

@@ -42,6 +42,12 @@
 //          The container needs `position:relative; overflow:hidden; container-type:size`.
 //   ITEM_SCALE, TIMES_OF_DAY, SCENERY_REGIONS
 //
+//   Seasons: backdropSVG, porchSVG and porchLayersSVG take `season` ('winter' | 'spring' | 'summer' | 'fall' for the
+//   temperate regions, 'dry' | 'green' for rainforest_lodge; js/data/seasons.js says which one it is). No season or a
+//   season the region does not use draws the porch exactly as before; every season has its own look. SEASONS, seasonsFor(regionId).
+//   seasonFxSVG(regionId, { season, timeOfDay, style = true }) -> transparent overlay of falling snow / petals / leaves /
+//   rain (CSS-animated, SEASON_FX_CSS), for between the view and the porch layers. Recipes: SEASON_ART below.
+//
 // Everything is deterministic (seeded per region), self-contained, ids unique per call.
 
 import { ITEM_MOUNT, ITEM_ANCHOR } from './items.js';
@@ -173,8 +179,11 @@ const REGION = {
 };
 
 // ───────────────────────── paper kit ─────────────────────────
-function kit(seed, tod) {
-  const rnd = rngFrom(seed);
+function kit(seed, tod, season = null, rid = null, { stainAt = 1, grade = true } = {}) {
+  // the random stream is swappable: seasonal additions draw from their own stream (k.seasonal), so a season
+  // never shifts where anything in the base scene lands
+  let cur = rngFrom(seed), srnd = null;
+  const rnd = () => cur();
   const m = MOOD[tod];
   const uid = `pbs${++UID}`;
   const defs = [];
@@ -182,7 +191,13 @@ function kit(seed, tod) {
   let np = 0;
   const glows = {};
   const J = (a) => (rnd() - 0.5) * 2 * a;
-  const T = (c) => (c[0] === '#' ? mix(mix(c, m.c1, m.a1), m.c2, m.a2) : c);
+  // seasons: a palette grade (map + hue rules, for the plants and the ground) and a light stain; both off without a season
+  const SS = season && rid ? SEASON_ART[rid]?.[season] || null : null;
+  const gradeFn = SS && (SS.map || SS.rules) ? makeGrade(SS) : null;
+  const stainFn = SS?.stain ? (c) => mix(c, SS.stain[0], SS.stain[1] * stainAt) : null;
+  let G = grade ? gradeFn : null;
+  const T = !SS ? (c) => (c[0] === '#' ? mix(mix(c, m.c1, m.a1), m.c2, m.a2) : c)
+    : (c) => { if (c[0] !== '#') return c; if (G) c = G(c); if (stainFn) c = stainFn(c); return mix(mix(c, m.c1, m.a1), m.c2, m.a2); };
   const dstr = (pts, smooth) => {
     if (!smooth) return 'M' + pts.map((p) => `${f(p[0])} ${f(p[1])}`).join('L') + 'Z';
     const n = pts.length; let d = `M${f(pts[0][0])} ${f(pts[0][1])}`;
@@ -201,7 +216,22 @@ function kit(seed, tod) {
     o.push(s);
   };
   const k = {
-    rnd, J, T, tod, m, uid,
+    rnd, J, T, tod, m, uid, season: SS ? season : null, rid, ss: SS,
+    /** the palette grade on or off (the porch kit grades only what grows beside it) */
+    grading(on) { const was = !!G; G = on ? gradeFn : null; return was; },
+    /** draw seasonal additions: their own random stream, chosen colours (no grade) */
+    seasonal(fn) {
+      const pc = cur, pg = G;
+      cur = srnd || (srnd = rngFrom(seed + '|' + season)); G = null;
+      try { fn(); } finally { cur = pc; G = pg; }
+    },
+    /** run a drawing step but throw its output away (it still uses the random numbers it would have used) */
+    ghost(fn) {
+      const n = o.length, nd = defs.length, gk = new Set(Object.keys(glows));
+      fn();
+      o.length = n; defs.length = nd;
+      for (const key of Object.keys(glows)) if (!gk.has(key)) delete glows[key];
+    },
     /** torn paper strip filling everything below yFn(x); pale ripped rim along the top */
     torn(yFn, fill, opt = {}) {
       const top = [], rim = [];
@@ -296,6 +326,7 @@ function sky(k, R) {
   const { tod, m, rnd, J } = k;
   let cols = m.sky || R.sky;
   if (R.skyMix && tod !== 'night') cols = cols.map((c) => mix(c, R.skyMix[0], R.skyMix[1] * (tod === 'day' ? 0 : 1.6)));
+  if (k.ss?.sky) { const [sc, sa] = k.ss.sky; cols = cols.map((c, i) => mix(c, sc, sa * (tod === 'day' ? 1 : tod === 'night' ? 0.22 : 0.5) * (k.ss.skyTop === false ? i / (cols.length - 1) : 1))); }
   const hz = R.hz;
   // one smooth wash of sky paper, then two low-contrast torn sheets so it still feels cut and layered
   const gid = `${k.uid}sky`;
@@ -470,6 +501,7 @@ SCENE.eastern_backyard = (k, R) => {
   const sx = 196;
   k.rect(sx - 5, hz - 44, 10, 28, '#f6efe0', { jit: 0.3 }); k.poly([[sx - 7, hz - 44], [sx, hz - 66], [sx + 7, hz - 44]], '#e9dfc8', { jit: 0.3 });
   k.torn((x) => hz - 8 + bumps(x, 34, 8, 11) + Math.sin(x / 90 + 1) * 3, '#84ad80', { jag: 1.1 });
+  at(k, 'treeline');
   k.torn((x) => hz + 4 + Math.sin(x / 120 + 2) * 6, '#a2c77f', { jag: 1.2 });
   // barn and silo, a size you can see
   const bx = 92, by = hz + 26;
@@ -481,33 +513,38 @@ SCENE.eastern_backyard = (k, R) => {
   k.line([[bx + 22, by - 24], [bx + 44, by]], '#c8553d', 1.6); k.line([[bx + 44, by - 24], [bx + 22, by]], '#c8553d', 1.6);
   k.rect(bx + 28, by - 34, 10, 7, '#f4ead5', { sh: false, jit: 0.2 });
   for (const x of [bx + 8, bx + 50]) for (let i = 0; i < 4; i++) k.line([[x + i * 3, by - 34], [x + i * 3, by - 2]], '#a23f2c', 0.6, { o: 0.5 });
+  at(k, 'barn');
   // mown lawn
   const mown = k.pat('stripes', '#93bd7a', '#8ab86e', 26, 70);
   k.torn((x) => hz + 30 + Math.sin(x / 130 + 1) * 4, mown, { jag: 1.2, raw: true });
   // apple tree on the left, low, with the clothesline running from it
-  roundTree(k, 34, hz + 104, 98, 38, '#7a5a44', ['#5f8f55', '#76a565', k.pat('dots', '#6b9c5c', '#86b273', 10)]);
-  for (const [x, y] of [[14, hz + 30], [44, hz + 22], [58, hz + 40], [26, hz + 46], [36, hz + 8]]) k.blob(x, y, 4, 4, '#c8402f', { sh: false, n: 6 });
+  part(k, 'apple', () => roundTree(k, 34, hz + 104, 98, 38, '#7a5a44', ['#5f8f55', '#76a565', k.pat('dots', '#6b9c5c', '#86b273', 10)]));
+  part(k, 'apples', () => { for (const [x, y] of [[14, hz + 30], [44, hz + 22], [58, hz + 40], [26, hz + 46], [36, hz + 8]]) k.blob(x, y, 4, 4, '#c8402f', { sh: false, n: 6 }); });
   k.rect(160, hz + 40, 4, 66, '#8a6a4a', { jit: 0.3 });
   const line = [[40, hz + 46], [100, hz + 56], [162, hz + 44]];
   k.line(line, '#f6efe0', 1, { smooth: true, raw: true, o: 0.9 });
-  const wash = [['#eba59c', 14, 16], [k.pat('gingham', '#5f9ea0', '#f4ead5', 6), 18, 20], ['#f2c14e', 10, 13], ['#f4ead5', 16, 22]];
-  wash.forEach(([c, w, h], i) => { const x = 58 + i * 24, y = hz + 50 + Math.sin((x - 40) / 122 * Math.PI) * 6 - (x > 100 ? (x - 100) * 0.16 : 0); k.cut([[x, y, 1], [x + w, y, 1], [x + w + 1, y + h, 1], [x + w * 0.5, y + h - 3], [x - 1, y + h, 1]], c, { smooth: false, jit: 0.6, so: 0.16 }); k.dot(x + 2, y, 1.4, '#a9865a'); k.dot(x + w - 2, y, 1.4, '#a9865a'); });
+  part(k, 'laundry', () => {
+    const wash = [['#eba59c', 14, 16], [k.pat('gingham', '#5f9ea0', '#f4ead5', 6), 18, 20], ['#f2c14e', 10, 13], ['#f4ead5', 16, 22]];
+    wash.forEach(([c, w, h], i) => { const x = 58 + i * 24, y = hz + 50 + Math.sin((x - 40) / 122 * Math.PI) * 6 - (x > 100 ? (x - 100) * 0.16 : 0); k.cut([[x, y, 1], [x + w, y, 1], [x + w + 1, y + h, 1], [x + w * 0.5, y + h - 3], [x - 1, y + h, 1]], c, { smooth: false, jit: 0.6, so: 0.16 }); k.dot(x + 2, y, 1.4, '#a9865a'); k.dot(x + w - 2, y, 1.4, '#a9865a'); });
+  });
   // the vegetable garden: three raised beds, a bean teepee, sunflowers
   for (const [x, y, w] of [[176, hz + 78, 92], [282, hz + 72, 88], [210, hz + 106, 120]]) {
     k.poly([[x, y], [x + w, y - 2], [x + w + 4, y + 12], [x - 4, y + 14]], '#8a6040', { jit: 0.6, so: 0.2 });
     k.poly([[x + 2, y + 1], [x + w - 2, y - 1], [x + w, y + 5], [x, y + 6]], '#5b4433', { sh: false, jit: 0.4 });
     for (let i = 0; i < Math.floor(w / 16); i++) { const cx = x + 10 + i * 16, cy = y - 2; k.blob(cx, cy, 6.4, 4.6, i % 2 ? '#7fb06a' : '#a7cf8a', { n: 8, so: 0.14 }); k.line([[cx - 3, cy], [cx + 3, cy - 1]], '#5f8f55', 0.8); }
   }
+  at(k, 'beds');
   for (const [x, y] of [[300, hz + 34], [316, hz + 30], [332, hz + 35]]) k.line([[x, y + 34], [x + 2, y]], '#7a5a44', 1.6);
   k.line([[300, hz + 68], [316, hz + 22], [332, hz + 68]], '#7a5a44', 1.4);
-  for (let i = 0; i < 7; i++) k.blob(302 + i * 5, hz + 62 - i * 6 + (i % 2) * 3, 3.6, 2.8, '#6b9c5c', { n: 6, sh: false });
-  for (const [x, h] of [[372, 64], [384, 56]]) { k.line([[x, hz + 92], [x - 2, hz + 92 - h]], '#5f8f55', 2); k.blob(x - 2, hz + 92 - h, 8, 8, '#f2c14e', { n: 10 }); k.dot(x - 2, hz + 92 - h, 3.4, '#6b4a33'); }
+  part(k, 'beans', () => { for (let i = 0; i < 7; i++) k.blob(302 + i * 5, hz + 62 - i * 6 + (i % 2) * 3, 3.6, 2.8, '#6b9c5c', { n: 6, sh: false }); });
+  part(k, 'sunflowers', () => { for (const [x, h] of [[372, 64], [384, 56]]) { k.line([[x, hz + 92], [x - 2, hz + 92 - h]], '#5f8f55', 2); k.blob(x - 2, hz + 92 - h, 8, 8, '#f2c14e', { n: 10 }); k.dot(x - 2, hz + 92 - h, 3.4, '#6b4a33'); } });
   // picket fence just above the rail
   k.torn((x) => hz + 112 + Math.sin(x / 140 + 1) * 3, '#80ad64', { jag: 1.2 });
   for (let x = 4; x < W + 10; x += 15) k.poly([[x, hz + 118], [x + 4.5, hz + 111], [x + 9, hz + 118], [x + 9, hz + 150], [x, hz + 150]], '#f6efe0', { sh: x % 30 < 15, jit: 0.4, so: 0.12 });
   k.rect(-4, hz + 122, W + 8, 4, '#e9dfc8', { sh: false, jit: 0.4 }); k.rect(-4, hz + 136, W + 8, 4, '#e9dfc8', { sh: false, jit: 0.4 });
+  at(k, 'fence');
   k.torn((x) => hz + 150 + Math.sin(x / 100 + 3) * 3, '#76a35c', { jag: 1.2 });
-  fireflies(k, 6);
+  part(k, 'fireflies', () => fireflies(k, 6));
 };
 
 // ── misty pacific: a lighthouse on a rocky point mid-left, a big fir headland on the right, sea
@@ -516,6 +553,7 @@ SCENE.pacific_coast = (k, R) => {
   const hz = R.hz;
   // far ridges in the mist
   k.torn((x) => hz - 46 + Math.sin(x / 60) * 10 + Math.sin(x / 23 + 1) * 3, '#b4c6c6', { jag: 1.4, so: 0.06 });
+  at(k, 'farRidge');
   k.torn((x) => hz - 24 + Math.sin(x / 45 + 2) * 7, '#9ab3b1', { jag: 1.3, so: 0.08 });
   // the sea
   k.torn((x) => hz + Math.sin(x / 50) * 0.8, '#6f9fa8', { jag: 0.7, rimW: 1.2 });
@@ -532,14 +570,18 @@ SCENE.pacific_coast = (k, R) => {
   k.rect(lx - 6, ly - 68, 12, 10, k.lit ? '#ffe39a' : '#dce8e6', { jit: 0.3, raw: k.lit });
   k.poly([[lx - 9, ly - 68], [lx, ly - 78], [lx + 9, ly - 68]], '#c8553d', { jit: 0.3 });
   k.rect(lx + 9, ly - 14, 22, 14, '#f6f1e3', { jit: 0.3 }); k.poly([[lx + 7, ly - 14], [lx + 20, ly - 22], [lx + 33, ly - 14]], '#c8553d', { jit: 0.3 });
+  at(k, 'point');
   if (k.lit) { k.glow(lx, ly - 63, 34, k.m.glow, 0.9); k.raw(`<path d="M${lx} ${ly - 63}L${lx - 120} ${ly - 82}L${lx - 120} ${ly - 50}Z" fill="#fff3c4" opacity=".16"/>`); }
   // swell lines
-  for (const [x, y, w] of [[240, hz + 10, 44], [300, hz + 16, 36], [20, hz + 26, 40], [200, hz + 34, 60], [320, hz + 40, 40]]) k.cut([[x, y, 1], [x + w * 0.5, y - 2.4], [x + w, y, 1], [x + w * 0.5, y + 1.2]], '#eef4ef', { sh: false, o: 0.8, jit: 0.5 });
+  part(k, 'swell', () => { for (const [x, y, w] of [[240, hz + 10, 44], [300, hz + 16, 36], [20, hz + 26, 40], [200, hz + 34, 60], [320, hz + 40, 40]]) k.cut([[x, y, 1], [x + w * 0.5, y - 2.4], [x + w, y, 1], [x + w * 0.5, y + 1.2]], '#eef4ef', { sh: false, o: 0.8, jit: 0.5 }); });
+  at(k, 'surf');
   k.torn((x) => hz - 12 + Math.sin(x / 80) * 5, '#f2f4ee', { o: 0.3, rim: false, jag: 2, bottom: hz + 6 });
+  at(k, 'mist');
   // fir headland on the right edge, behind the corner post
   k.cut([[260, hz + 40, 1], [300, hz + 8], [350, hz - 6], [W + 10, hz - 10, 1], [W + 10, hz + 40, 1]], '#56705f', { jit: 1 });
   fir(k, 372, hz + 14, 190, 40, '#35594c', 6);
   fir(k, 336, hz + 12, 120, 28, '#4f7566', 5);
+  at(k, 'headland');
   // the beach: wet sand, dry sand, driftwood and dune grass
   k.torn((x) => hz + 42 + Math.sin(x / 60) * 3, '#cdbf9f', { jag: 1.1 });
   k.torn((x) => hz + 56 + Math.sin(x / 90 + 2) * 5, '#e3d6b4', { jag: 1.3 });
@@ -552,7 +594,8 @@ SCENE.pacific_coast = (k, R) => {
   rock(k, 196, hz + 104, 24, 14, '#7f8a84'); rock(k, 330, hz + 100, 30, 16, '#6f7a74');
   // dune grass and sea-pink
   for (const [x, y, s] of [[10, hz + 108, 1.1], [130, hz + 74, 0.8], [178, hz + 98, 0.9], [306, hz + 102, 1], [366, hz + 104, 1.2], [250, hz + 100, 0.8]]) tuftTall(k, x, y, s, '#9a9a5a');
-  for (const [x, y] of [[150, hz + 106], [276, hz + 96], [108, hz + 104]]) { k.dot(x, y - 3, 2.6, '#eba59c'); k.dot(x + 4, y - 1, 2.2, '#f3c3c6'); }
+  part(k, 'seapink', () => { for (const [x, y] of [[150, hz + 106], [276, hz + 96], [108, hz + 104]]) { k.dot(x, y - 3, 2.6, '#eba59c'); k.dot(x + 4, y - 1, 2.2, '#f3c3c6'); } });
+  at(k, 'dunes');
   k.torn((x) => hz + 106 + Math.sin(x / 90 + 4) * 4, '#d8c9a4', { jag: 1.3 });
   if (k.tod !== 'night') for (const [x, y, s] of [[96, 118, 1], [124, 132, 0.7], [222, 100, 0.8]]) k.line([[x - 8 * s, y - 2 * s], [x - 3 * s, y - 5 * s], [x, y], [x + 3 * s, y - 5 * s], [x + 8 * s, y - 2 * s]], '#4a5a5c', 1.3, { smooth: true });
 };
@@ -579,6 +622,7 @@ SCENE.desert_canyon = (k, R) => {
   for (const [x, y, w, h, c] of [[170, hz + 40, 20, 12, '#b5704a'], [236, hz + 60, 16, 9, '#c88a5a'], [290, hz + 86, 30, 16, '#a9603e'], [36, hz + 74, 26, 14, '#b5704a'], [150, hz + 82, 14, 8, '#c88a5a']]) rock(k, x, y, w, h, c);
   // tall saguaro (centre-left, a real size), cholla, barrel cactus, ocotillo
   saguaro(k, 150, hz + 76, 0.78, '#5f9163');
+  at(k, 'saguaro');
   const cholla = (x, y, s) => {
     const st = [[[x, y], [x, y - 22 * s]], [[x, y - 14 * s], [x - 9 * s, y - 24 * s]], [[x, y - 18 * s], [x + 10 * s, y - 30 * s]], [[x - 9 * s, y - 24 * s], [x - 12 * s, y - 32 * s]]];
     for (const p of st) k.line(p, '#9ab07a', 5.4 * s, { sh: true });
@@ -590,7 +634,8 @@ SCENE.desert_canyon = (k, R) => {
     for (let i = -2; i <= 2; i++) k.line([[x + i * r * 0.35, y - r * 2], [x + i * r * 0.42, y]], '#4f7a4a', 0.7);
     k.blob(x, y - r * 2.05, r * 0.5, r * 0.3, '#f2c14e', { n: 7, sh: false });
   }
-  const oco = (x, y) => { for (const [dx, h] of [[-12, 66], [-6, 80], [0, 86], [7, 74], [13, 60]]) { k.line([[x, y], [x + dx * 0.5, y - h * 0.5], [x + dx, y - h]], '#6e5a44', 1.6, { smooth: true }); k.line([[x + dx * 0.95, y - h * 0.92], [x + dx, y - h]], '#d6402f', 3.4); } };
+  at(k, 'flowers');
+  const oco = (x, y) => { for (const [dx, h] of [[-12, 66], [-6, 80], [0, 86], [7, 74], [13, 60]]) { k.line([[x, y], [x + dx * 0.5, y - h * 0.5], [x + dx, y - h]], '#6e5a44', 1.6, { smooth: true }); part(k, 'ocoBloom', () => k.line([[x + dx * 0.95, y - h * 0.92], [x + dx, y - h]], '#d6402f', 3.4)); } };
   oco(380, hz + 74);
   k.torn((x) => hz + 100 + Math.sin(x / 120 + 4) * 4, '#d69b66', { jag: 1.3 });
   for (const [x, y] of [[20, hz + 104], [190, hz + 106], [300, hz + 104]]) tuft(k, x, y, 0.9, '#b8963f');
@@ -603,7 +648,7 @@ SCENE.english_hedgerow = (k, R) => {
   k.torn((x) => hz - 18 + Math.sin(x / 80 + 1) * 8, '#b7d3aa', { jag: 1.1 });
   // church tower in the far trees
   k.rect(150, hz - 46, 14, 34, '#c9c5b8', { jit: 0.4 }); for (let i = 0; i < 3; i++) k.rect(150 + i * 5, hz - 50, 3, 4, '#c9c5b8', { sh: false, jit: 0.2 });
-  for (let i = 0; i < 9; i++) k.blob(110 + i * 12, hz - 14 - (i % 3) * 3, 9, 8, i % 2 ? '#7fa874' : '#6f9a68', { sh: false, n: 8 });
+  part(k, 'copse', () => { for (let i = 0; i < 9; i++) k.blob(110 + i * 12, hz - 14 - (i % 3) * 3, 9, 8, i % 2 ? '#7fa874' : '#6f9a68', { sh: false, n: 8 }); });
   // patchwork fields: rows of fields, each with its own paper, hedges between them
   const rows = [hz - 8, hz + 18, hz + 48, hz + 84];
   const papers = [
@@ -624,6 +669,7 @@ SCENE.english_hedgerow = (k, R) => {
     k.torn((x) => y1 + bumps(x, 14 + r * 6, 2.5 + r * 1.5, r * 9), '#4f7a4a', { jag: 1, bottom: y1 + 3 + r * 2, so: 0.12 });
     for (let i = 0; i < 4 + r; i++) { const x = 20 + k.rnd() * 350; k.blob(x, y1 - 4 - r * 2, 5 + r * 3, 5 + r * 3, '#5f8f55', { n: 8, so: 0.12 }); }
   }
+  at(k, 'hedges');
   // the cottage, sat in the middle field
   const cx = 186, cy = hz + 40;
   k.rect(cx + 34, cy - 24, 8, 18, '#b9735a', { jit: 0.4 });
@@ -632,9 +678,11 @@ SCENE.english_hedgerow = (k, R) => {
   k.cut([[cx + 23, cy + 34, 1], [cx + 23, cy + 20], [cx + 28, cy + 16], [cx + 33, cy + 20], [cx + 33, cy + 34, 1]], '#5f9ea0', { sh: false, jit: 0.3 });
   k.cut([[cx - 7, cy + 6, 1], [cx - 2, cy - 10], [cx + 14, cy - 22], [cx + 42, cy - 22], [cx + 58, cy - 10], [cx + 63, cy + 6, 1], [cx + 44, cy + 3], [cx + 28, cy + 8], [cx + 12, cy + 3]], '#c39a62', { jit: 0.5 });
   for (let i = 0; i < 6; i++) k.line([[cx + 3 + i * 10, cy - 8], [cx + 2 + i * 10.5, cy + 2]], '#a17a45', 0.8, { o: 0.6 });
+  at(k, 'cottage');
   if (k.tod !== 'night') k.blob(cx + 42, cy - 34, 6, 4, '#fbf6ea', { o: 0.75, sh: false, n: 7 });
   // sheep in the near field
   for (const [x, y] of [[36, hz + 74], [64, hz + 70], [92, hz + 78], [130, hz + 72]]) { k.blob(x, y, 9, 6, '#fbf6ea', { n: 9, lump: 0.16, so: 0.18 }); k.blob(x + 8, y - 2, 3.4, 3.8, '#3b2f2a', { n: 6, sh: false }); k.line([[x - 4, y + 5], [x - 4, y + 9]], '#3b2f2a', 1.2); k.line([[x + 4, y + 5], [x + 4, y + 9]], '#3b2f2a', 1.2); }
+  at(k, 'sheep');
   // dry-stone wall with a five-bar gate (left of centre, so the feeder on the bracket hangs over open meadow)
   const wy = hz + 112, gx = 130;
   k.torn((x) => wy + 2 + Math.sin(x / 100) * 2, '#9cc47a', { jag: 1.2 });
@@ -645,11 +693,13 @@ SCENE.english_hedgerow = (k, R) => {
   k.rect(gx, wy - 34, 6, 36, '#7a5a44', { jit: 0.3 }); k.rect(gx + 62, wy - 34, 6, 36, '#7a5a44', { jit: 0.3 });
   for (let i = 0; i < 5; i++) k.rect(gx + 6, wy - 30 + i * 6.4, 56, 2.8, '#d9c49a', { jit: 0.3, so: 0.2 });
   k.line([[gx + 6, wy - 2], [gx + 62, wy - 30]], '#d9c49a', 2.8);
+  at(k, 'wall');
   // meadow and wildflowers up to the porch, a lane from the gate
   k.torn((x) => wy + 20 + Math.sin(x / 120 + 2) * 4, '#8ab86c', { jag: 1.2 });
   k.cut([[gx + 8, wy + 2, 1], [gx + 60, wy + 2, 1], [gx + 86, wy + 40], [gx + 124, H + 8, 1], [gx - 24, H + 8, 1], [gx + 22, wy + 40]], '#d9c49a', { sh: false, jit: 1 });
   k.line([[gx + 34, wy + 6], [gx + 40, wy + 40], [gx + 52, H]], '#8ab86c', 3, { smooth: true, o: 0.7 });
-  for (let i = 0; i < 12; i++) { const x = 10 + i * 32 + k.rnd() * 12, y = wy + 28 + k.rnd() * 16; k.dot(x, y, 2.4, ['#d6402f', '#fbf6ea', '#c9a0d0', '#f2c14e'][i % 4]); }
+  part(k, 'wildflowers', () => { for (let i = 0; i < 12; i++) { const x = 10 + i * 32 + k.rnd() * 12, y = wy + 28 + k.rnd() * 16; k.dot(x, y, 2.4, ['#d6402f', '#fbf6ea', '#c9a0d0', '#f2c14e'][i % 4]); } });
+  at(k, 'meadow');
 };
 
 // ── rainforest lodge: a gorge full of layered canopy, a tall waterfall into a pool with lily pads,
@@ -662,13 +712,16 @@ SCENE.rainforest_lodge = (k, R) => {
   // gorge walls and the waterfall between them
   k.cut([[-10, hz + 140, 1], [-10, hz - 4], [40, hz + 6], [96, hz + 2], [150, hz + 16], [170, hz + 30], [168, hz + 140, 1]], '#5c8f6e', { jit: 1.2 });
   k.cut([[W + 10, hz + 140, 1], [W + 10, hz - 10], [330, hz - 2], [270, hz + 8], [226, hz + 14], [206, hz + 30], [208, hz + 140, 1]], '#507f63', { jit: 1.2 });
-  k.poly([[170, hz + 26], [206, hz + 26], [212, hz + 112], [164, hz + 112]], '#eef6f1', { jit: 1, so: 0.1 });
-  for (const [x, d] of [[176, '8 5'], [184, '5 6'], [192, '9 4'], [200, '6 5']]) k.line([[x, hz + 30], [x + (x - 188) * 0.12, hz + 108]], '#bfe0dc', 1.4, { dash: d });
+  part(k, 'falls', () => {
+    k.poly([[170, hz + 26], [206, hz + 26], [212, hz + 112], [164, hz + 112]], '#eef6f1', { jit: 1, so: 0.1 });
+    for (const [x, d] of [[176, '8 5'], [184, '5 6'], [192, '9 4'], [200, '6 5']]) k.line([[x, hz + 30], [x + (x - 188) * 0.12, hz + 108]], '#bfe0dc', 1.4, { dash: d });
+  });
   k.torn((x) => hz + 60 + Math.sin(x / 70 + 1) * 5, '#f2f6e8', { o: 0.28, rim: false, jag: 2, bottom: hz + 120 });
   // canopy crowns on the gorge walls (kept below the hanging toys)
   for (const [x, y, r, c] of [[20, hz + 40, 34, '#3f8f62'], [76, hz + 36, 30, '#4fa06a'], [126, hz + 52, 26, '#2f7453'], [252, hz + 48, 28, '#4fa06a'], [306, hz + 40, 32, '#3f8f62'], [368, hz + 38, 30, '#2f7453']]) {
     k.blob(x, y, r, r * 0.7, c, { lump: 0.14, n: 11 }); k.blob(x + r * 0.3, y - r * 0.3, r * 0.6, r * 0.4, mix(c, '#d3ecd3', 0.25), { lump: 0.14, n: 9, sh: false });
   }
+  at(k, 'canopy');
   // tree ferns
   const treeFern = (x, base, h, s) => {
     k.line([[x, base], [x + 2, base - h]], '#6e5a44', 4 * s, { sh: true });
@@ -678,6 +731,7 @@ SCENE.rainforest_lodge = (k, R) => {
   // the pool, with lily pads and a flowering one
   k.cut([[130, hz + 112, 1], [170, hz + 104], [220, hz + 106], [252, hz + 116, 1], [226, hz + 132], [160, hz + 134]], '#7fbcb4', { jit: 0.8 });
   k.cut([[140, hz + 114], [180, hz + 108], [236, hz + 114], [214, hz + 120], [156, hz + 122]], '#a6d6cc', { sh: false, jit: 0.6, o: 0.7 });
+  at(k, 'pool');
   for (const [x, y, r] of [[150, hz + 124, 7], [168, hz + 128, 5], [228, hz + 122, 6], [208, hz + 128, 5]]) k.cut([[x, y, 1], [x + r * 0.9, y - r * 0.5], [x + r, y + r * 0.3], [x, y + r * 0.6], [x - r, y + r * 0.3], [x - r * 0.9, y - r * 0.5]], '#4fa06a', { jit: 0.3, so: 0.14 });
   k.blob(228, hz + 120, 3, 2.4, '#f3c3c6', { n: 6, sh: false });
   for (const [x, y, w, h, c] of [[132, hz + 118, 20, 12, '#6f7f78'], [250, hz + 120, 22, 13, '#5f6f68']]) rock(k, x, y, w, h, c);
@@ -693,6 +747,7 @@ SCENE.rainforest_lodge = (k, R) => {
   k.line([[W + 6, hz - 72], [356, hz - 70], [330, hz - 80]], '#6e5a44', 4, { smooth: true, sh: true });
   // the clearing up to the porch, heliconia and a fern
   k.torn((x) => hz + 132 + Math.sin(x / 110) * 4, '#4f9a6a', { jag: 1.2 });
+  at(k, 'clearing');
   for (const [x, b] of [[60, hz + 182], [334, hz + 178]]) {
     k.line([[x, b], [x - 2, b - 50]], '#2f7453', 2.4);
     for (let i = 0; i < 5; i++) { const y = b - 48 + i * 9, s = i % 2 ? 1 : -1; k.cut([[x - 2, y + 4, 1], [x - 2 + s * 12, y - 2], [x - 2 + s * 15, y - 8, 1], [x - 2 + s * 4, y - 3]], i % 2 ? '#e9683f' : '#f2a03a', { sh: false, jit: 0.4 }); }
@@ -737,6 +792,7 @@ SCENE.outback_station = (k, R) => {
   for (const [x, y, rx, ry, c] of [[34, hz - 52, 36, 16, '#8fa58a'], [80, hz - 64, 28, 13, '#a3b596'], [4, hz - 44, 24, 13, '#7f9a80'], [52, hz - 74, 22, 11, '#9cb08f']]) k.blob(x, y, rx, ry, c, { lump: 0.18, n: 11, so: 0.12 });
   // spinifex and saltbush
   for (const [x, y, s] of [[110, hz + 64, 1.1], [270, hz + 92, 1.2], [360, hz + 102, 1], [86, hz + 110, 1.2]]) { k.blob(x, y, 12 * s, 5 * s, '#d9b866', { lump: 0.2, so: 0.12 }); tuft(k, x - 4 * s, y - 2, s, '#b8963f'); tuft(k, x + 5 * s, y - 2, s, '#b8963f'); }
+  at(k, 'mid');
   // wire stock fence with star pickets
   k.torn((x) => hz + 74 + Math.sin(x / 140 + 4) * 3, '#cf7145', { jag: 1.2 });
   const fy = hz + 76;
@@ -745,13 +801,14 @@ SCENE.outback_station = (k, R) => {
   k.torn((x) => hz + 118 + Math.sin(x / 110 + 1) * 4, '#c5683f', { jag: 1.2 });
   k.cut([[208, fy + 4, 1], [230, fy + 4, 1], [252, hz + 120], [290, H + 8, 1], [140, H + 8, 1], [190, hz + 120]], '#e3a074', { sh: false, jit: 1 });
   for (const [x, y] of [[60, hz + 104], [300, hz + 110], [340, hz + 96]]) rock(k, x, y, 18, 9, '#a85d30');
+  at(k, 'near');
 };
 
 // near ground for views without the porch (photo backgrounds): what grows beside the porch, lowered
 function foreground(k, R) {
   const kind = R.porch.rail, cols = { baluster: '#5f8f55', rope: '#a6a46a', adobe: '#b8963f', lattice: '#5f8f55', bamboo: '#2f7453', wire: '#b8963f' };
   for (let i = 0; i < 9; i++) { const x = 20 + i * 44 + k.J(10), y = 420 + k.rnd() * 110; tuftTall(k, x, y, 0.9 + k.rnd() * 0.5, cols[kind]); }
-  k.raw('<g transform="translate(0 140)">'); beside(k, kind); k.raw('</g>');
+  k.raw('<g transform="translate(0 140)">'); besideSeason(k, kind); k.raw('</g>');
 }
 
 // ───────────────────────── porch foreground ─────────────────────────
@@ -862,7 +919,7 @@ function beside(k, kind) {
   } else if (kind === 'adobe') {    // agave and a prickly pear in bloom
     for (const a of [-160, -135, -110, -90, -70, -45, -20]) leafCut(k, 36, 342, 46 - Math.abs(a + 90) * 0.18, a, '#7fa08a', '#5f8070', 0.18);
     for (const [x, y, rx, ry] of [[340, 318, 14, 18], [360, 300, 11, 14], [322, 300, 10, 13]]) { k.blob(x, y, rx, ry, '#6fa070', { lump: 0.06, n: 9, so: 0.18 }); k.dot(x - 3, y - 2, 0.9, '#fbf6ea'); k.dot(x + 4, y + 4, 0.9, '#fbf6ea'); }
-    for (const [x, y] of [[358, 284], [326, 286], [342, 298]]) k.blob(x, y, 4, 4.4, '#f2c14e', { n: 7, sh: false });
+    part(k, 'pearBloom', () => { for (const [x, y] of [[358, 284], [326, 286], [342, 298]]) k.blob(x, y, 4, 4.4, '#f2c14e', { n: 7, sh: false }); });
   } else if (kind === 'lattice') {  // hollyhocks and foxgloves
     stalkFlower(k, 18, b, 120, '#eba59c', '#f2c14e', 4); stalkFlower(k, 44, b, 96, '#c9a0d0', '#fbf6ea', -3);
     stalkFlower(k, 330, b, 104, '#d6402f', '#f2c14e', -4); stalkFlower(k, 372, b, 128, '#f3c3c6', '#c8553d', 2);
@@ -962,8 +1019,8 @@ function porch(k, R, { rail = true, lights, lamps, items, hooks } = {}) {
   }
   for (const i of hooks || []) { const h = HOOKS[((Number(i) | 0) % 6 + 6) % 6]; hard.push({ x: h[0], y: h[1] }); }
 
-  beside(k, R.porch.rail);
-  if (rail) railing(k, R.porch.rail, paint, paintD, paintL);
+  besideSeason(k, R.porch.rail);
+  if (rail) { railing(k, R.porch.rail, paint, paintD, paintL); at(k, 'rail'); }
   // boards
   k.poly([[-8, FLOOR_Y], [W + 8, FLOOR_Y], [W + 8, H + 8], [-8, H + 8]], wood, { sh: false, jit: 0.5 });
   const boards = 9;
@@ -1000,12 +1057,13 @@ function porch(k, R, { rail = true, lights, lamps, items, hooks } = {}) {
   k.poly([[px - 4, FLOOR_Y - 15], [px + pw + 4, FLOOR_Y - 15], [px + pw + 5, FLOOR_Y + 4], [px - 5, FLOOR_Y + 4]], paintD, { jit: 0.5 });
   k.cut([[px, BEAM_Y, 1], [px - 30, BEAM_Y, 1], [px - 14, BEAM_Y + 8], [px - 4, BEAM_Y + 20], [px, BEAM_Y + 36, 1]], paintD, { jit: 0.4 });
   k.poly([[W + 8, BEAM_Y - 4], [W + 8, BEAM_Y + 30], [px + pw, BEAM_Y + 12], [px + pw, BEAM_Y - 4]], paintD, { jit: 0.4, sh: false });
-  accent(k, kind);
+  part(k, 'accent', () => accent(k, kind));
   // roof beam, then the eave over it
   k.poly([[-8, 18], [W + 8, 17], [W + 8, BEAM_Y - 0.6], [-8, BEAM_Y]], wood, { jit: 0.5, so: 0.24, sy: 3.2 });
   k.line([[-8, BEAM_Y - 3.4], [W + 8, BEAM_Y - 4]], woodD, 1, { o: 0.5 });
   k.poly([[px - 5, BEAM_Y - 4], [px + pw + 5, BEAM_Y - 4], [px + pw + 4, BEAM_Y + 6], [px - 4, BEAM_Y + 6]], paintD, { jit: 0.5 });
   fascia(k, kind, paint, paintD, wood);
+  at(k, 'eave');
   if (lit) stringLights(k);
   // hardware for what actually hangs
   for (const h of hard) if (h.swing) swingChains(k, h.x, h.y, h.w); else hook(k, h.x, h.y);
@@ -1019,25 +1077,756 @@ function porch(k, R, { rail = true, lights, lamps, items, hooks } = {}) {
   k.raw(`<g opacity=".2" transform="translate(2 3)">${br.replaceAll(col, '#1f1820')}</g>${br}`);
 }
 
+// ───────────────────────── seasons ─────────────────────────
+// The view from the porch follows the real season (js/data/seasons.js decides which one it is). Each region-season
+// is a small recipe, never a redrawn scene:
+//   sky     [colour, amount]   the sky paper mixed toward a seasonal colour (full by day, less at dawn/dusk/night)
+//   stain   [colour, amount]   the light: every cut colour nudged a little (cooler in winter, warmer in autumn)
+//   map     { colour: colour } exact recolours of scene papers (far woods going bare, hedges russet, ploughed fields)
+//   rules   [{ h:[from,to], s, to, t }]  every other paper whose hue falls in range mixed toward `to` by t (greens to snow,
+//           to spring green, to autumn olive); the porch only grades what grows beside it
+//   hide    [part names]       base-scene parts left out (an apple tree in leaf, sunflowers, summer fireflies, ...)
+//   hideAt  { tod: [names] }   parts left out only at one time of day (the washing taken in on a winter night)
+//   at      { hook: fn(k, hz) } seasonal layers drawn at named points of the scene (snow on the barn roof, redbud in the
+//           tree line, wildflowers, puddles); they use their own random stream, so the base scene never shifts
+// No season is the scene as it always was; a region-season with no recipe (an English summer) draws that too.
+export const SEASONS = ['winter', 'spring', 'summer', 'fall', 'dry', 'green'];
+const TEMPERATE = ['winter', 'spring', 'summer', 'fall'];
+/** The season ids a region uses (outback_station has the temperate four on southern timing; the rainforest dry/green). */
+export function seasonsFor(regionId) { return pickRegion(regionId) === 'rainforest_lodge' ? ['dry', 'green'] : [...TEMPERATE]; }
+const pickSeason = (rid, s) => (s && seasonsFor(rid).includes(s) ? s : null);
+
+function hsl(hex) {
+  const [r, g, b] = hex2rgb(hex).map((v) => v / 255);
+  const mx = Math.max(r, g, b), mn = Math.min(r, g, b), l = (mx + mn) / 2, d = mx - mn;
+  let h = 0, s = 0;
+  if (d) {
+    s = d / (1 - Math.abs(2 * l - 1));
+    h = mx === r ? ((g - b) / d) % 6 : mx === g ? (b - r) / d + 2 : (r - g) / d + 4;
+    h *= 60; if (h < 0) h += 360;
+  }
+  return [h, s, l];
+}
+function makeGrade({ map = {}, rules = [] }) {
+  const cache = new Map();
+  return (c) => {
+    let r = cache.get(c);
+    if (r) return r;
+    r = map[c.toLowerCase()];
+    if (!r) {
+      r = c;
+      const [h, sat] = hsl(c);
+      for (const ru of rules) if (h >= ru.h[0] && h <= ru.h[1] && sat >= (ru.s ?? 0.12)) { r = mix(c, ru.to, ru.t); break; }
+    }
+    cache.set(c, r);
+    return r;
+  };
+}
+const seasonArt = (k) => (k.season ? SEASON_ART[k.rid]?.[k.season] : null);
+/** a named part of a scene: left out in seasons that hide it, followed by that season's layer of the same name */
+function part(k, name, fn) {
+  const sa = seasonArt(k);
+  if (sa?.hide?.includes(name) || sa?.hideAt?.[k.tod]?.includes(name)) k.ghost(fn); else fn();
+  at(k, name);
+}
+/** a seasonal layer at a named point of the scene (nothing without a season) */
+function at(k, name) {
+  const fn = seasonArt(k)?.at?.[name];
+  if (fn) k.seasonal(() => fn(k, REGION[k.rid].hz));
+}
+function besideSeason(k, kind) {
+  const was = k.grading(!!k.ss && k.ss.besideGrade !== false);
+  part(k, 'beside', () => beside(k, kind));
+  k.grading(was);
+}
+
+// ── seasonal pieces
+const snowCol = (k) => (k.tod === 'night' ? '#dfe8ff' : '#f5f7fb');
+const along = (x0, x1, step, yFn) => { const p = []; for (let x = x0; x <= x1 + 0.01; x += step) p.push([x, yFn(x)]); return p; };
+/** snow lying along the top of something: pts follow its upper edge, th is how deep it lies */
+function snowOn(k, pts, th = 4, opt = {}) {
+  const top = [], bot = [], n = pts.length;
+  pts.forEach(([x, y], i) => {
+    const e = i === 0 || i === n - 1 ? 0.2 : 1;
+    top.push([x, y - th * e * (0.6 + k.rnd() * 0.6)]);
+    bot.unshift([x + k.J(0.5), y + (opt.under ?? 1.3) * e]);
+  });
+  k.cut([...top, ...bot], snowCol(k), { jit: 0.3, so: opt.so ?? 0.1, sx: 0.6, sy: 1.2, o: opt.o });
+}
+/** snow on whatever part of a ridge rises above `level`, with a ragged snowline */
+function capPeaks(k, yFn, x0, x1, level, opt = {}) {
+  let seg = [];
+  const flush = () => {
+    if (seg.length > 2) {
+      const bot = seg.map(([x], i) => [x, level + (i % 2 ? 2.2 : -0.6) + k.J(1.2)]).reverse();
+      k.cut([...seg.map(([x, y]) => [x, y - 0.4]), ...bot], opt.col || snowCol(k), { smooth: false, jit: 0.3, sh: false, o: opt.o });
+    }
+    seg = [];
+  };
+  for (let x = x0; x <= x1; x += 4) { const y = yFn(x); if (y < level - 1) seg.push([x, y]); else flush(); }
+  flush();
+}
+/** a leafless tree: forked branches, snow along the flatter ones */
+function bareTree(k, x, base, h, w, col = '#6e5444', snow = false) {
+  const segs = [];
+  const grow = (x0, y0, ang, len, wd, d) => {
+    const x1 = x0 + Math.cos(ang) * len, y1 = y0 + Math.sin(ang) * len;
+    segs.push([[x0, y0], [x1, y1], wd]);
+    if (d > 0) { grow(x1, y1, ang - 0.36 - k.rnd() * 0.28, len * 0.74, wd * 0.62, d - 1); grow(x1, y1, ang + 0.32 + k.rnd() * 0.28, len * 0.7, wd * 0.62, d - 1); }
+  };
+  grow(x, base, -Math.PI / 2 + k.J(0.05), h * 0.4, w, 4);
+  for (const [a, b, wd] of segs) k.line([a, b], col, Math.max(0.7, wd), { sh: wd > 2 });
+  if (snow) for (const [a, b, wd] of segs) if (wd > 0.9 && Math.abs(b[0] - a[0]) > Math.abs(b[1] - a[1]) * 0.5) k.line([[a[0], a[1] - wd * 0.55], [b[0], b[1] - wd * 0.55]], snowCol(k), Math.max(1.1, wd * 0.7));
+}
+/** a little conifer with snow lying on each tier */
+function snowFir(k, x, base, h, w, col = '#3f5e4e') {
+  fir(k, x, base, h, w, col, 5);
+  for (let i = 0; i < 5; i++) {
+    const t1 = (i + 1) / 5, y1 = base - h + h * t1 * 0.94, wo = w * (0.22 + 0.78 * t1), wi = w * (0.1 + 0.5 * t1);
+    snowOn(k, [[x - wo + 1, y1 - 0.6], [x - wi * 0.6, y1 - h * 0.05], [x + wi * 0.6, y1 - h * 0.05], [x + wo - 1, y1 - 0.6]], 1.8, { so: 0.06, under: 0.6 });
+  }
+  k.blob(x, base - h + 1.4, 1.8, 2.4, snowCol(k), { sh: false, n: 6 });
+}
+/** a breaking whitecap: a darker wave face, a thin white lip curling over at its left end, spray off the crest, foam behind */
+function breaker(k, x, y, w, h, foam) {
+  k.cut([[x - 2, y + 1.6, 1], [x + w * 0.22, y - h * 0.55], [x + w * 0.55, y - h * 0.8], [x + w * 0.85, y - h * 0.4], [x + w + 2, y + 1.6, 1], [x + w * 0.5, y + h * 0.45]], '#3c524e', { sh: false, o: 0.55, jit: 0.4 });
+  const lip = [[x + w * 0.96, y + 0.4], [x + w * 0.72, y - h * 0.55], [x + w * 0.42, y - h * 0.95], [x + w * 0.2, y - h * 0.82], [x + w * 0.1, y - h * 0.3], [x + w * 0.15, y + h * 0.1], [x + w * 0.21, y - h * 0.12]];
+  k.line(lip, foam, 1 + h * 0.16, { smooth: true, o: 0.95 });
+  k.line([[x + w * 0.62, y - h * 0.4], [x + w * 0.4, y - h * 0.62], [x + w * 0.24, y - h * 0.5]], foam, 0.7, { smooth: true, o: 0.6 });
+  // tumbling whitewater where the lip is breaking: a ragged run of small foam bits, never one slab
+  for (let i = 0; i < 4 + Math.round(h); i++) { const t = 0.16 + (i / (4 + h)) * 0.4; k.blob(x + w * t + k.J(1.5), y - h * (0.85 - t * 0.5) + k.J(0.8), 0.7 + k.rnd() * 0.5 + h * 0.08, 0.5 + k.rnd() * 0.4 + h * 0.05, foam, { n: 6, sh: false, o: 0.7 + k.rnd() * 0.25 }); }
+  // spray blown back off the crest
+  for (let i = 0; i < 6 + Math.round(h); i++) { const t = 0.12 + k.rnd() * 0.5; k.dot(x + w * t + k.J(2), y - h * (0.9 + k.rnd() * 0.7) - 1, 0.4 + k.rnd() * 0.6, foam, { o: 0.55 + k.rnd() * 0.4 }); }
+  // broken foam spilling down the face and trailing behind the crest
+  for (let i = 0; i < 5 + Math.round(h * 1.5); i++) { const t = 0.1 + k.rnd() * 0.75; k.dot(x + w * t, y - h * 0.1 + k.rnd() * h * 0.45, 0.4 + k.rnd() * 0.8, foam, { o: 0.5 + k.rnd() * 0.4 }); }
+  k.line([[x + w * 0.22, y + h * 0.3 + 1], [x + w * 0.88, y + h * 0.25 + 1]], foam, 0.8, { o: 0.5, dash: '4 3 1 3' });
+}
+/** a fallen leaf on the ground */
+const litter = (k, x, y, col, s = 1) => leafCut(k, x, y, 5.4 * s, k.rnd() * 360, col, null, 0.42, { sh: false });
+/** a round crown of blossom or autumn colour, cut in two tones with a scatter of lighter dots */
+function crown(k, x, y, r, col, light, dots = 6) {
+  k.blob(x, y, r, r * 0.8, col, { lump: 0.16, n: 10, so: 0.14 });
+  for (let i = 0; i < dots; i++) { const a = k.rnd() * 6.28, d = k.rnd() * r * 0.7; k.dot(x + Math.cos(a) * d, y + Math.sin(a) * d * 0.75, 1.2 + k.rnd() * 1.2, light); }
+}
+const flowerSpike = (k, x, base, h, col, n = 5) => {
+  k.line([[x, base], [x + 0.6, base - h]], '#5f7a4a', 1.1);
+  for (let i = 0; i < n; i++) k.blob(x + (i % 2 ? 1 : -1) * 0.8, base - h * 0.35 - i * (h * 0.65 / n), 2.2 - i * 0.22, 1.9 - i * 0.18, col, { n: 6, sh: false });
+};
+const daisy = (k, x, y, r, col, centre) => { k.dot(x, y, r, col); k.dot(x, y, r * 0.38, centre); };
+/** the station's earth dam below the tank: level 1 brim-full, lower shows the cracked clay bed */
+function dam(k, hz, level) {
+  const x = 176, y = hz + 40;
+  k.blob(x, y - 2.4, 31, 6.4, '#b8683e', { lump: 0.06, n: 12, so: 0.14 });
+  k.blob(x, y, 26, 4, '#d8b48c', { lump: 0.06, n: 12, sh: false });
+  for (const [a, b] of [[[158, y - 1], [166, y + 1.4]], [[170, y - 2], [174, y + 2]], [[184, y + 1.6], [192, y - 1]], [[194, y + 1], [198, y - 1.6]]]) k.line([a, b], '#b08a64', 0.6, { o: 0.8 });
+  if (level > 0.4) k.blob(x, y + 0.2, 25 * level, 3.6 * level, '#86a8b4', { lump: 0.05, n: 12, sh: false });
+  else k.blob(x + 3, y + 0.8, 25 * level, 3.6 * level + 0.6, '#9a9478', { lump: 0.05, n: 10, sh: false });
+  if (level > 0.4) k.line([[x - 14 * level, y - 0.8], [x + 4 * level, y - 1.2]], '#eaf2f4', 0.8, { o: 0.8 });
+}
+/** a cluster of blackberries: glossy purple-black drupes, one still red */
+function blackberries(k, x, y, s = 1) {
+  for (const [dx, dy, c] of [[-1.6, 0, '#2a1830'], [1.6, -0.4, '#3a2240'], [0, -1.8, '#2a1830'], [0.4, 1.6, '#3a2240'], [3, 1.4, '#b03040']]) k.blob(x + dx * s, y + dy * s, 1.3 * s, 1.4 * s, c, { n: 6, sh: false });
+  k.dot(x - 1.9 * s, y - 0.4 * s, 0.36 * s, '#8a7a9a');
+}
+/** the climbing rose on the English post: in bloom (summer), in bud, or bare with hips */
+function roseAccent(k, leaf, mode) {
+  const px = POST_X;
+  k.line([[px + 14, FLOOR_Y - 10], [px + 2, FLOOR_Y - 46], [px + 15, FLOOR_Y - 92], [px + 4, FLOOR_Y - 140]], mode === 'hips' ? '#6a5a3a' : '#4f7a4a', 2, { smooth: true, sh: true });
+  const leaves = mode === 'hips' ? [[4, FLOOR_Y - 40, 200]] : [[4, FLOOR_Y - 40, 200], [15, FLOOR_Y - 80, -20], [5, FLOOR_Y - 120, 190]];
+  for (const [x, y, a] of leaves) { const r = a * Math.PI / 180; k.cut([[px + x, y, 1], [px + x + Math.cos(r - 0.5) * 6, y + Math.sin(r - 0.5) * 6], [px + x + Math.cos(r) * 12, y + Math.sin(r) * 12, 1], [px + x + Math.cos(r + 0.5) * 6, y + Math.sin(r + 0.5) * 6]], leaf, { sh: false, jit: 0.4 }); }
+  for (const [x, y] of [[3, FLOOR_Y - 58], [16, FLOOR_Y - 100], [5, FLOOR_Y - 136]]) {
+    if (mode === 'hips') { k.blob(px + x - 2, y, 2.2, 2.8, '#c8402a', { n: 6, so: 0.2 }); k.blob(px + x + 2.4, y + 2, 2, 2.6, '#b5341f', { n: 6, so: 0.2 }); }
+    else if (mode === 'buds') { k.blob(px + x, y, 2, 3, '#7fae5a', { n: 6, sh: false }); k.blob(px + x, y - 1.6, 1.4, 1.8, '#e58fa6', { n: 6, sh: false }); }
+    else { k.blob(px + x, y, 4.4, 4.4, '#e58fa6', { n: 7, so: 0.2 }); k.blob(px + x, y, 2, 2, '#f6c9d2', { n: 6, sh: false }); }
+  }
+}
+// what grows beside the eastern porch through the year: hydrangea shrubs, leafing, in flower, fading, dried
+function hydrangeaYear(k, leaf, heads, { scale = 0.8, snow = false, bare = false } = {}) {
+  [[-4, 330, 22], [26, 318, 18], [52, 334, 16], [320, 326, 18], [342, 314, 16], [372, 330, 20]].forEach(([x, y, r], i) => {
+    if (bare) for (const dx of [-0.7, -0.2, 0.3, 0.8]) k.line([[x + dx * r * 0.5, y + 34], [x + dx * r, y + 2]], '#7a6450', 1.4);
+    else k.blob(x, y + 18, r * 1.1, r * 0.9, leaf, { lump: 0.15 });
+    if (heads) hydrangea(k, x, y + (bare ? 2 : 0), r * scale, heads[i % heads.length]);
+    if (snow) k.blob(x, y - r * scale * 0.5 + (bare ? 2 : 0), r * scale * 0.85, r * scale * 0.34, snowCol(k), { sh: false, n: 8, lump: 0.1 });
+  });
+}
+// the English cottage-garden border: hollyhocks and foxgloves, through the year
+function borderYear(k, mode) {
+  const b = FLOOR_Y - 4;
+  const dead = (x, h, lean) => {
+    k.line([[x, b], [x + lean * 0.5, b - h * 0.5], [x + lean, b - h]], '#8a7656', 1.8, { smooth: true });
+    for (let i = 0; i < 5; i++) { const t = 0.5 + i * 0.12; k.blob(x + lean * t + (i % 2 ? 2 : -2), b - h * t, 2.2, 2.8, i < 2 && mode === 'fall' ? '#8a6a3a' : '#a48a62', { n: 6, sh: false }); }
+    if (mode === 'winter') k.blob(x + lean, b - h - 1, 2.2, 1.2, snowCol(k), { sh: false, n: 6 });
+  };
+  if (mode === 'spring') {
+    stalkFlower(k, 44, b, 84, '#c9a0d0', '#fbf6ea', -3); stalkFlower(k, 372, b, 96, '#f3c3c6', '#c8553d', 2);
+    for (const [x, y] of [[14, b - 6], [26, b - 2], [330, b - 4], [346, b - 8]]) { for (let i = 0; i < 4; i++) leafCut(k, x, y + 2, 9, -150 + i * 40, '#6fa85a', null, 0.4, { sh: false }); daisy(k, x - 2, y - 3, 2.6, '#f6e68a', '#e8b83a'); daisy(k, x + 3, y - 1, 2.2, '#f6e68a', '#e8b83a'); }
+  } else {
+    dead(18, 116, 4); dead(44, 92, -3); dead(330, 100, -4); dead(372, 124, 2);
+    if (mode === 'fall') {
+      stalkFlower(k, 372, b, 60, '#f3c3c6', '#c8553d', 2);
+      for (const [x, y] of [[22, b - 8], [340, b - 6], [358, b - 14]]) { k.blob(x, y + 4, 10, 6, '#6f8a52', { lump: 0.2, n: 9 }); for (let i = 0; i < 6; i++) daisy(k, x - 7 + i * 2.8, y - (i % 2) * 3, 2, '#9a7ac8', '#f2c14e'); }
+    }
+  }
+}
+
+const SEASON_ART = {
+  eastern_backyard: {
+    winter: {
+      sky: ['#dfe3e8', 0.62], stain: ['#c9d3e0', 0.08],
+      map: { '#9cbf9a': '#ab9fa2', '#84ad80': '#978a88' },
+      rules: [{ h: [60, 170], to: '#e4ebf4', t: 0.86 }],
+      hide: ['apple', 'apples', 'beans', 'sunflowers', 'fireflies', 'beside'],
+      hideAt: { night: ['laundry'] },
+      at: {
+        // bare woods: trunks showing through, a few snowy white pines and hemlocks standing out dark
+        treeline(k, hz) {
+          for (let i = 0; i < 26; i++) { const x = k.rnd() * W, y = hz - 12 + k.J(3); k.line([[x, y], [x + k.J(1), hz + 3]], '#7d6c6a', 0.8, { o: 0.55 }); }
+          for (const [x, h, w] of [[22, 46, 13], [118, 36, 10], [212, 28, 8], [374, 44, 12]]) snowFir(k, x, hz + 3, h, w);
+        },
+        barn(k, hz) {
+          const bx = 92, by = hz + 26;
+          k.cut([[bx - 2, by - 38.6, 1], [bx + 12.4, by - 57.6, 1], [bx + 53.6, by - 57.6, 1], [bx + 68, by - 38.6, 1], [bx + 58, by - 41.4], [bx + 46, by - 40], [bx + 34, by - 42], [bx + 22, by - 40.2], [bx + 9, by - 41.6]], snowCol(k), { jit: 0.4, so: 0.1, sy: 1.4 });
+          k.blob(bx - 4, by - 60, 8.6, 4.2, snowCol(k), { n: 8, so: 0.08 });
+        },
+        apple(k, hz) { bareTree(k, 34, hz + 104, 98, 7, '#6e5444', true); },
+        sunflowers(k, hz) { for (const [x, h] of [[372, 58], [384, 50]]) { k.line([[x, hz + 92], [x - 1, hz + 92 - h]], '#8a7656', 1.6); k.blob(x + 2.4, hz + 96 - h, 4, 4.4, '#6b4a33', { n: 8, sh: false }); k.blob(x + 2, hz + 92 - h, 3.4, 1.6, snowCol(k), { n: 6, sh: false }); } },
+        fence(k, hz) {
+          snowOn(k, along(-4, W + 4, 13, () => hz + 122), 3);
+          for (let x = 4; x < W + 10; x += 15) k.poly([[x + 0.6, hz + 117.4], [x + 4.5, hz + 110.6], [x + 8.4, hz + 117.4], [x + 4.5, hz + 115.6]], snowCol(k), { jit: 0.2, sh: false });
+        },
+        // the foundation evergreens (boxwood, rhododendron) with snow lying on top
+        beside(k) {
+          for (const [x, y, r] of [[-4, 338, 24], [28, 330, 19], [56, 342, 14], [322, 336, 17], [346, 326, 16], [376, 338, 22]]) {
+            k.blob(x, y + 10, r * 1.1, r * 0.8, '#46664c', { lump: 0.16 });
+            k.blob(x + r * 0.25, y + 14, r * 0.55, r * 0.36, '#58785a', { lump: 0.2, sh: false });
+            snowOn(k, along(x - r * 0.95, x + r * 0.95, r * 0.38, (xx) => y + 10 - r * 0.8 * Math.sqrt(Math.max(0, 1 - ((xx - x) / (r * 1.1)) ** 2)) + 1.5), r * 0.22, { under: r * 0.1 });
+          }
+        },
+        // the raised beds under a blanket of snow, a few dead stalks poking through
+        beds(k, hz) {
+          for (const [x, y, w] of [[176, hz + 78, 92], [282, hz + 72, 88], [210, hz + 106, 120]]) {
+            snowOn(k, along(x - 3, x + w + 3, 8, (xx) => y + 5 - (xx - x) / w * 2), 7, { under: 2.4 });
+            for (let i = 0; i < 4; i++) { const sx = x + 12 + k.rnd() * (w - 24); k.line([[sx, y + 2], [sx + k.J(2), y - 5 - k.rnd() * 4]], '#8a7656', 0.9); }
+          }
+        },
+        rail(k) { snowOn(k, along(-8, W + 8, 10, (x) => RAIL_Y - 0.4 - (x + 8) / (W + 16)), 4.6); },
+        eave(k) {
+          snowOn(k, along(-8, W + 8, 12, () => 2), 9, { under: 1.6 });
+          for (const [x, l] of [[24, 12], [61, 8], [98, 15], [153, 9], [208, 13], [264, 7], [301, 12], [338, 10]]) {
+            k.cut([[x - 2.2, 17, 1], [x + 2.2, 17, 1], [x + 0.4, 17 + l, 1]], '#dceaf4', { smooth: false, jit: 0.2, so: 0.12 });
+            k.line([[x - 0.8, 18], [x - 0.1, 15 + l * 0.8]], '#ffffff', 0.6, { o: 0.7 });
+          }
+        },
+      },
+    },
+    summer: {
+      hide: ['apples'],
+      at: {
+        // midsummer: the apples are still small and green among the leaves (they redden in the fall)
+        apples(k, hz) { for (const [x, y] of [[14, hz + 30], [44, hz + 22], [58, hz + 40], [26, hz + 46], [36, hz + 8], [6, hz + 14], [52, hz + 6]]) k.blob(x, y, 2.6, 2.6, '#a8c860', { sh: false, n: 6 }); },
+      },
+    },
+    spring: {
+      sky: ['#bfe0f2', 0.15],
+      map: { '#9cbf9a': '#b8d69c', '#84ad80': '#a2ca8a' },
+      rules: [{ h: [60, 170], to: '#c3e38f', t: 0.3 }],
+      hide: ['apples', 'sunflowers', 'fireflies', 'beside'],
+      at: {
+        // redbud (rosy magenta) and flowering dogwood (white) lighting up the edge of the woods
+        treeline(k, hz) {
+          for (const [x, r, red] of [[16, 10, 1], [64, 10, 0], [146, 11, 1], [230, 10, 0], [364, 10, 1], [388, 8, 0]]) {
+            k.line([[x, hz + 4], [x + 0.6, hz - 6]], '#6e5444', 1.6);
+            if (red) crown(k, x, hz - 10, r, '#c8619c', '#e48fbe', 7);
+            else { k.blob(x, hz - 10, r, r * 0.72, '#9cc48a', { lump: 0.18, n: 10, so: 0.14 }); for (let i = 0; i < 12; i++) { const a = k.rnd() * 6.28, d = Math.sqrt(k.rnd()) * r * 0.85; k.dot(x + Math.cos(a) * d, hz - 10 + Math.sin(a) * d * 0.7, 1.4 + k.rnd() * 0.6, '#fdfaf2'); } }
+          }
+        },
+        apple(k, hz) { for (let i = 0; i < 30; i++) { const a = k.rnd() * 6.28, d = Math.sqrt(k.rnd()); k.dot(34 + Math.cos(a) * d * 40, hz + 34 + Math.sin(a) * d * 26, 1.4 + k.rnd() * 1.2, i % 3 ? '#fbf3f3' : '#f4c6d4'); } },
+        beside(k) { hydrangeaYear(k, '#6fa85a', ['#cfe0a0', '#d8e6b0'], { scale: 0.42 }); },
+      },
+    },
+    fall: {
+      sky: ['#cfe0ea', 0.15], stain: ['#e8b070', 0.04],
+      map: { '#9cbf9a': '#c7a46e', '#84ad80': '#b5804e', '#5f8f55': '#a49a44', '#76a565': '#c49a3e', '#6b9c5c': '#b48838', '#86b273': '#d6ae4c', '#a2c77f': '#b8bd7a' },
+      rules: [{ h: [60, 170], to: '#b4b06a', t: 0.28 }],
+      hide: ['sunflowers', 'fireflies', 'beside'],
+      at: {
+        // sugar maples, red maples, oaks and hickories: red, orange and gold along the woods
+        treeline(k, hz) {
+          const cols = [['#c8553d', '#e07a5a'], ['#e0823a', '#f0a860'], ['#e8b84a', '#f4d27a'], ['#b8452f', '#d86a4a'], ['#d9a040', '#ecc066']];
+          for (let i = 0; i < 17; i++) { const x = i * 24 + k.J(6), q = x > 252 && x < 344; const [c, l] = cols[(i * 3) % 5]; crown(k, x, hz - 9 + k.J(2), q ? 7 : 8 + k.rnd() * 4, q ? mix(c, '#b8a080', 0.35) : c, l, q ? 2 : 5); }
+        },
+        apples(k, hz) { for (const [x, y] of [[48, hz + 100], [20, hz + 104]]) k.blob(x, y, 3, 2.6, '#b8402f', { n: 6, sh: false }); },
+        beds(k, hz) {
+          for (const [x, y, r] of [[226, hz + 103, 6], [252, hz + 104, 7.6], [298, hz + 102, 6.4]]) {
+            k.blob(x, y, r, r * 0.78, '#e0782e', { n: 11, lump: 0.05, so: 0.2 });
+            k.line([[x, y - r * 0.7], [x, y + r * 0.7]], '#b85a1e', 0.8, { o: 0.7 }); k.line([[x - r * 0.45, y - r * 0.6], [x - r * 0.5, y + r * 0.6]], '#b85a1e', 0.7, { o: 0.6 });
+            k.line([[x, y - r * 0.7], [x + 1.4, y - r - 1.6]], '#6b5a33', 1.6);
+          }
+          const leafCols = ['#c8553d', '#e0823a', '#e8b84a', '#b8452f'];
+          for (let i = 0; i < 18; i++) litter(k, 4 + k.rnd() * 382, hz + 88 + k.rnd() * 22, leafCols[i % 4], 0.9);
+        },
+        sunflowers(k, hz) { for (const [x, h] of [[372, 62], [384, 54]]) { k.line([[x, hz + 92], [x - 1, hz + 92 - h]], '#8a7a4a', 1.8); k.blob(x + 3, hz + 97 - h, 6, 6.4, '#6b4a33', { n: 9 }); for (let i = 0; i < 5; i++) k.dot(x + 3 + Math.cos(i * 1.2) * 6, hz + 99 - h + Math.sin(i * 1.2) * 6, 1.6, '#c9a03a'); } },
+        beside(k) { hydrangeaYear(k, '#8a8a4a', ['#b98a9a', '#a9b08a', '#c4949a', '#9a7a8a']); },
+      },
+    },
+  },
+  pacific_coast: {
+    winter: {
+      // winter storms: a grey sky over a dark grey-green sea, whitecaps breaking and spray bursting on the rocks
+      sky: ['#aab2b5', 0.72], stain: ['#9aa6ac', 0.12],
+      map: { '#9a9a5a': '#8c8c66', '#cdbf9f': '#b2ab9c', '#e3d6b4': '#cfc8b4', '#d8c9a4': '#c6bea8', '#6f9fa8': '#4f6a66', '#b4c6c6': '#a9b4b6', '#9ab3b1': '#93a4a4', '#7c9f86': '#6e9a74', '#a6a46a': '#8f8c6a' },
+      hide: ['seapink', 'swell'],
+      at: {
+        back(k, hz) {
+          k.torn((x) => 70 + Math.sin(x / 90) * 8, '#d4dadb', { o: 0.32, rim: false, jag: 2, bottom: hz - 40 });
+          k.torn((x) => hz - 78 + Math.sin(x / 50) * 6 + Math.sin(x / 17) * 2, '#7f8a8f', { o: 0.38, rim: false, jag: 2.4, bottom: hz - 30 });
+        },
+        // a dusting on the highest far hill only; the coast itself stays green and wet
+        farRidge(k, hz) { capPeaks(k, (x) => hz - 46 + Math.sin(x / 60) * 10 + Math.sin(x / 23 + 1) * 3, -8, W + 8, hz - 50); },
+        point(k, hz) { bareTree(k, 224, hz + 13, 34, 2.4, '#5e5a4c'); },
+        // whitecaps, not floes: each breaker is a dark steepening face with a thin white lip curling over at its
+        // leading end, broken spray thrown off the crest and a scatter of foam spilling down behind it
+        surf(k, hz) {
+          const foam = '#f3f5f2';
+          for (const [x, y, w, h] of [[-12, hz + 12, 70, 4], [92, hz + 18, 40, 3.4], [236, hz + 8, 58, 3.6], [300, hz + 20, 70, 4.6], [-6, hz + 32, 96, 6.4], [120, hz + 36, 94, 6], [228, hz + 30, 80, 6.4], [330, hz + 36, 70, 6]]) breaker(k, x, y, w, h, foam);
+          // spray bursting on the sea stacks and the point: broken drops, not clouds
+          for (const [x, y, s] of [[60, hz + 12, 1], [98, hz + 12, 0.7], [126, hz + 20, 0.9], [226, hz + 20, 0.9]]) {
+            for (let i = 0; i < 12; i++) { const a = -Math.PI / 2 + k.J(1.1), d = (2 + k.rnd() * 11) * s; k.dot(x + Math.cos(a) * d * 1.2, y - 2 * s + Math.sin(a) * d, (0.5 + k.rnd() * 0.9) * s, foam, { o: 0.6 + k.rnd() * 0.35 }); }
+          }
+          // the last of the waves running up the sand: a lacy, broken line of foam, never a solid band
+          k.line(along(-8, W + 8, 10, (x) => hz + 40 + Math.sin(x / 24) * 1.6), foam, 1.2, { smooth: true, o: 0.8, dash: '7 3 2 4' });
+          k.line(along(-8, W + 8, 12, (x) => hz + 37.6 + Math.sin(x / 30 + 1) * 1.4), foam, 0.7, { smooth: true, o: 0.55, dash: '3 5 9 4' });
+          for (let i = 0; i < 30; i++) { const x = k.rnd() * W; k.dot(x, hz + 38.5 + Math.sin(x / 24) * 1.6 + k.J(1.6), 0.5 + k.rnd() * 0.7, foam, { o: 0.7 }); }
+        },
+        mist(k, hz) { k.torn((x) => hz - 30 + Math.sin(x / 70 + 2) * 6, '#eef1ee', { o: 0.38, rim: false, jag: 2, bottom: hz + 4 }); k.torn((x) => hz + 30 + Math.sin(x / 60) * 4, '#eef1ee', { o: 0.22, rim: false, jag: 2, bottom: hz + 60 }); },
+      },
+    },
+    spring: {
+      sky: ['#b0d6ea', 0.24],
+      map: { '#9a9a5a': '#7fae54', '#7c9f86': '#7fbc66', '#a6a46a': '#8cbc5c', '#6f8f5b': '#7fbe5e', '#56705f': '#5f9256' },
+      rules: [{ h: [80, 170], to: '#8ed468', t: 0.18 }],
+      at: {
+        // a bigleaf maple on the point in new leaf, hung with yellow-green flower tassels; poppies and lupine on the slope
+        point(k, hz) {
+          roundTree(k, 224, hz + 13, 36, 14, '#5e5a4c', ['#9cc46a', '#b2d47a', '#a6cc70']); for (let i = 0; i < 9; i++) { const x = 212 + k.rnd() * 24, y = hz - 10 + k.rnd() * 14; k.line([[x, y], [x + 0.4, y + 4]], '#d8dc78', 1.8); }
+          for (let i = 0; i < 16; i++) { const x = 136 + k.rnd() * 70, y = hz + 1 + k.rnd() * 6 + Math.abs(x - 170) * 0.08; k.dot(x, y, 1.5 + k.rnd() * 0.5, i % 3 ? '#f08a1e' : '#f6a83a'); }
+          for (const x of [140, 152, 196, 204]) flowerSpike(k, x, hz + 6, 7, '#6c5cd0', 3);
+        },
+        // California poppies and lupine sheeting the headland
+        headland(k, hz) {
+          for (let i = 0; i < 34; i++) { const x = 262 + k.rnd() * 60, y = hz + 14 + k.rnd() * 20 - (x - 262) * 0.14; k.dot(x, y, 1.6 + k.rnd() * 0.6, i % 4 ? '#f08a1e' : '#f8b440'); }
+          for (let i = 0; i < 10; i++) { const x = 266 + k.rnd() * 56, y = hz + 30 + k.rnd() * 8 - (x - 262) * 0.14; flowerSpike(k, x, y, 8 + k.rnd() * 3, i % 2 ? '#6c5cd0' : '#8a76e0', 3); }
+        },
+        // seashore lupine, thrift, beach primrose and poppies on the dunes
+        dunes(k, hz) {
+          for (const [x, y, h] of [[40, hz + 100, 18], [196, hz + 92, 15], [322, hz + 100, 17], [116, hz + 88, 13], [70, hz + 104, 15], [350, hz + 94, 14]]) { for (const a of [-140, -40]) leafCut(k, x, y - 2, 6, a, '#6f9a68', null, 0.4, { sh: false }); flowerSpike(k, x, y, h, '#6c5cd0'); flowerSpike(k, x + 5, y + 1, h * 0.7, '#8a76e0', 4); }
+          for (const [x, y] of [[150, hz + 102], [276, hz + 94], [108, hz + 104], [62, hz + 106], [360, hz + 100], [236, hz + 100]]) { k.blob(x, y, 4.6, 2.4, '#6f9a68', { n: 7, sh: false }); for (let i = 0; i < 4; i++) k.dot(x - 3 + i * 2, y - 2.6 - (i % 2) * 1.4, 1.7, i % 2 ? '#f3c3c6' : '#e58fa6'); }
+          for (const [cx, cy, n] of [[176, hz + 104, 5], [300, hz + 98, 5], [86, hz + 96, 4], [20, hz + 104, 4], [252, hz + 104, 4]]) for (let i = 0; i < n; i++) daisy(k, cx + k.J(9), cy + k.J(3), 2.2 + k.rnd() * 0.6, i % 3 ? '#f08a1e' : '#f6a83a', '#d0601a');
+        },
+        // red-flowering currant, the Northwest's first pink of spring, among the salal
+        beside(k) { for (const [x, y] of [[30, 356], [50, 340], [344, 352], [366, 336]]) for (let i = 0; i < 5; i++) k.blob(x + (i % 2) * 3, y + i * 3.6, 2.6 - i * 0.2, 2.2, i % 2 ? '#d8607e' : '#e9829a', { n: 6, so: 0.14 }); },
+      },
+    },
+    summer: {
+      // the dry summer: the grass on the point, the headland and the dunes cured gold, blue sky over a calm sea
+      sky: ['#a4cce2', 0.24], stain: ['#f0d090', 0.035],
+      map: { '#9a9a5a': '#c9a656', '#7c9f86': '#cfae66', '#a6a46a': '#c8a95e', '#6f8f5b': '#bca05c', '#56705f': '#a48f56', '#6f9fa8': '#5f9eb0' },
+      at: {
+        headland(k, hz) {
+          // coyote brush and a few dark shrubs staying green in the gold
+          for (const [x, y, r] of [[268, hz + 30, 7], [290, hz + 22, 6], [312, hz + 14, 5], [252, hz + 34, 5]]) k.blob(x, y, r, r * 0.6, '#5f7448', { lump: 0.2, n: 8, so: 0.12 });
+          for (let i = 0; i < 12; i++) { const x = 262 + k.rnd() * 70, y = hz + 22 + k.rnd() * 14 - (x - 262) * 0.18; k.line([[x, y], [x + 1, y - 4]], '#e2c27a', 0.9, { o: 0.8 }); }
+        },
+      },
+    },
+    fall: {
+      sky: ['#d6d0c0', 0.18], stain: ['#d9b98a', 0.05],
+      map: { '#9a9a5a': '#c2a65c', '#a6a46a': '#c8ae64', '#7c9f86': '#b8a46c', '#6f8f5b': '#a69a5e', '#56705f': '#8f8a5a' },
+      hide: ['seapink'],
+      at: {
+        point(k, hz) { roundTree(k, 224, hz + 13, 36, 14, '#5e5a4c', ['#d6aa3c', '#e6c25a', '#c99a34']); for (let i = 0; i < 4; i++) litter(k, 210 + k.rnd() * 28, hz + 16 + k.rnd() * 6, '#d6aa3c', 0.7); },
+        // poison oak gone scarlet and toyon hung with red berries in the dry scrub
+        headland(k, hz) {
+          for (const [x, y, r, c] of [[268, hz + 30, 7, '#c0482e'], [290, hz + 22, 6, '#5f7448'], [312, hz + 14, 5, '#d0663a'], [252, hz + 34, 5, '#a83a2a']]) k.blob(x, y, r, r * 0.6, c, { lump: 0.2, n: 8, so: 0.12 });
+          for (let i = 0; i < 5; i++) k.dot(286 + k.J(5), hz + 20 + k.J(2.4), 1.1, '#d0302a');
+        },
+        dunes(k, hz) { for (const [x, y] of [[44, hz + 100], [326, hz + 100], [200, hz + 94]]) { k.blob(x, y - 3, 6, 3.6, '#a8583a', { n: 8, lump: 0.2, so: 0.12 }); k.blob(x + 4, y - 4, 3.4, 2.4, '#c87a3a', { n: 6, sh: false }); } },
+        mist(k, hz) { k.torn((x) => hz - 26 + Math.sin(x / 70 + 2) * 6, '#f4efe4', { o: 0.22, rim: false, jag: 2, bottom: hz + 4 }); },
+      },
+    },
+  },
+  desert_canyon: {
+    winter: {
+      sky: ['#8fbde6', 0.3], stain: ['#a8bcdc', 0.12],
+      map: { '#b8963f': '#a89c74' },
+      hide: ['ocoBloom'],
+      at: {
+        // the sky islands beyond the mesa (think the Santa Catalinas) white on top; nothing on the desert floor
+        back(k, hz) {
+          const g = (x, c, w) => Math.exp(-(((x - c) / w) ** 2));
+          const y = (x) => hz - 56 - 30 * g(x, 150, 60) - 18 * g(x, 44, 36) - 12 * g(x, 250, 40) + Math.sin(x / 13) * 1.4 + Math.sin(x / 31) * 2.4;
+          k.torn(y, '#b6b4d2', { jag: 1.1, so: 0.06 });
+          capPeaks(k, y, -8, W + 8, hz - 72);
+          k.torn((x) => y(x) + 10 + Math.sin(x / 40) * 2, '#c8c2d4', { o: 0.5, rim: false, jag: 1, bottom: hz });
+        },
+      },
+    },
+    spring: {
+      map: { '#b8963f': '#9aa44a', '#e6b987': '#dfbe8c' },
+      at: {
+        // saguaro blossom: a crown of white flowers on the tip of every arm (late April to June)
+        saguaro(k, hz) {
+          const s = 0.78, x = 150, base = hz + 76;
+          for (const [tx, ty] of [[x + 1 * s, base - 110 * s], [x - 26 * s, base - 82 * s], [x + 24 * s, base - 96 * s]]) for (let i = 0; i < 5; i++) { const fx = tx + (i - 2) * 2.6, fy = ty - 1 - (2 - Math.abs(i - 2)) * 1; k.blob(fx, fy, 2.3, 2, '#fbf8ee', { n: 6, so: 0.14 }); k.dot(fx, fy, 0.8, '#f2c14e'); }
+          for (const [tx, ty] of [[92.2, hz - 6.2], [346.2, hz - 5.8]]) for (const dx of [-1.6, 0, 1.6]) k.dot(tx + dx, ty - 0.6, 1, '#fbf8ee');
+        },
+        // golden poppies, lupine and brittlebush after the winter rains
+        flowers(k, hz) {
+          for (const [x, y, r] of [[40, hz + 46, 12], [252, hz + 52, 10], [362, hz + 40, 9], [120, hz + 34, 8]]) { k.blob(x, y, r, r * 0.55, '#a9b48c', { lump: 0.2, n: 9, so: 0.14 }); for (let i = 0; i < 6; i++) daisy(k, x - r * 0.7 + i * r * 0.28, y - r * 0.45 - (i % 2) * 2, 1.8, '#f2cc2e', '#a8781e'); }
+          for (const [cx, cy, n] of [[78, hz + 62, 8], [196, hz + 74, 6], [304, hz + 58, 7], [118, hz + 84, 6], [232, hz + 40, 5], [20, hz + 86, 5]]) for (let i = 0; i < n; i++) daisy(k, cx + k.J(16), cy + k.J(5), 2 + k.rnd() * 0.7, i % 4 ? '#f09a28' : '#f6b83a', '#d0701a');
+          for (const [x, y] of [[60, hz + 86], [270, hz + 72], [212, hz + 92], [330, hz + 84], [166, hz + 60]]) flowerSpike(k, x, y, 12, '#7a5cc0', 4);
+        },
+      },
+    },
+    summer: {
+      at: {
+        // a monsoon thunderhead building over the mesa (July and August afternoons)
+        back(k, hz) {
+          if (k.tod === 'night') return;
+          const cx = 196, b = hz - 56;
+          for (const [dx, dy, r] of [[-46, -10, 20], [44, -8, 22], [0, -12, 26]]) k.blob(cx + dx, b + dy, r * 1.2, r * 0.7, '#cfc8d6', { lump: 0.1, n: 11, so: 0.05 });
+          for (const [dx, dy, r] of [[-36, -26, 22], [34, -24, 24], [-12, -46, 26], [18, -64, 22], [-2, -84, 18], [-30, -62, 16], [40, -48, 18]]) k.blob(cx + dx, b + dy, r * 1.1, r * 0.9, '#f8f4ec', { lump: 0.1, n: 11, so: 0.06 });
+          for (const [dx, dy, r] of [[-30, -16, 16], [26, -14, 18]]) k.blob(cx + dx, b + dy, r * 1.2, r * 0.5, '#e2dce4', { lump: 0.1, n: 10, sh: false, o: 0.8 });
+        },
+      },
+    },
+    fall: {
+      stain: ['#f0c890', 0.04],
+      map: { '#b8963f': '#c9a24a' },
+      hide: ['ocoBloom'],
+      at: {
+        // Fremont cottonwoods along the wash turn gold; a velvet mesquite yellowing on the flat
+        saguaro(k, hz) {
+          roundTree(k, 236, hz + 18, 44, 16, '#8a7a66', ['#d9a52e', '#e8c050', '#c99028']);
+          roundTree(k, 212, hz + 14, 30, 11, '#8a7a66', ['#e8c050', '#d9a52e', '#f0d070']);
+          k.line([[44, hz + 52], [40, hz + 36], [26, hz + 28]], '#6b5a44', 2.4, { smooth: true, sh: true }); k.line([[40, hz + 38], [58, hz + 28]], '#6b5a44', 2, { smooth: true });
+          for (const [x, y, r] of [[24, hz + 26, 12], [42, hz + 22, 13], [60, hz + 26, 11]]) k.blob(x, y, r, r * 0.45, '#b8b060', { lump: 0.2, n: 10, so: 0.14 });
+          for (const [x, y] of [[30, hz + 24], [50, hz + 21], [62, hz + 25]]) k.dot(x, y, 2, '#d9c25a');
+        },
+        beside(k) { for (const [x, y] of [[358, 284], [326, 286], [342, 298]]) k.blob(x, y, 2.6, 3.4, '#9a2f5a', { n: 7, so: 0.16 }); },
+      },
+    },
+  },
+  english_hedgerow: {
+    winter: {
+      sky: ['#d6dce2', 0.5], stain: ['#c4cedc', 0.07],
+      map: { '#4f7a4a': '#6c5652', '#5f8f55': '#6e5a54', '#7fa874': '#b0a3a3', '#6f9a68': '#a29494', '#e3cf7a': '#9a7c60', '#dac46c': '#8e7157', '#e8d58a': '#a88a6c', '#ddc777': '#9b7d61', '#b7d3aa': '#c6d0ca' },
+      rules: [{ h: [60, 170], to: '#cbd4cd', t: 0.52 }],
+      hide: ['wildflowers', 'beside', 'accent'],
+      at: {
+        // bare hedges studded with haws and holly berries
+        // the far copse stands bare: dark trunks and branching twigs against the pale sky
+        copse(k, hz) {
+          for (const [x, h, w] of [[108, 30, 1.9], [124, 24, 1.5], [140, 34, 2.1], [172, 28, 1.7], [188, 33, 2], [204, 24, 1.5], [96, 20, 1.3]]) bareTree(k, x, hz - 4, h, w, '#4e3e3c');
+        },
+        hedges(k, hz) {
+          [hz + 18, hz + 48, hz + 84].forEach((y1, r) => { for (let i = 0; i < 9 + r * 2; i++) k.dot(8 + k.rnd() * 374, y1 - 3 - r * 2 + k.J(2 + r * 2), 1.1 + r * 0.35, i % 3 ? '#b8262f' : '#d0402a'); });
+        },
+        cottage(k, hz) {
+          const cx = 186, cy = hz + 40;
+          k.cut([[cx, cy - 9.4, 1], [cx + 14, cy - 23, 1], [cx + 42, cy - 23, 1], [cx + 56, cy - 9.4, 1], [cx + 46, cy - 12.4], [cx + 34, cy - 14.4], [cx + 22, cy - 11.4], [cx + 10, cy - 13.4]], snowCol(k), { jit: 0.4, so: 0.1 });
+          k.blob(cx + 38, cy - 25.4, 4.6, 1.8, snowCol(k), { n: 6, sh: false });
+        },
+        wall(k, hz) {
+          const wy = hz + 112, gx = 130;
+          snowOn(k, along(-6, gx, 9, () => wy - 25.4), 2.4); snowOn(k, along(gx + 68, W + 6, 9, () => wy - 25.4), 2.4);
+          snowOn(k, along(gx + 6, gx + 62, 8, () => wy - 30), 1.6, { under: 0.6 });
+        },
+        beside(k) { borderYear(k, 'winter'); },
+        accent(k) { roseAccent(k, '#7a6a4a', 'hips'); },
+        rail(k) { for (let x0 = -8; x0 < W; x0 += 58) snowOn(k, along(x0, x0 + 30 + k.rnd() * 18, 6, (x) => RAIL_Y - 0.4 - (x + 8) / (W + 16)), 2.6); },
+      },
+    },
+    spring: {
+      sky: ['#bcdcf0', 0.15],
+      map: { '#e3cf7a': '#f0dc3c', '#dac46c': '#e6cf30', '#e8d58a': '#a8d27c', '#ddc777': '#9cc96e', '#4f7a4a': '#5a8a48', '#5f8f55': '#6a9c58' },
+      rules: [{ h: [60, 170], to: '#b4e07c', t: 0.25 }],
+      hide: ['wildflowers', 'beside', 'accent'],
+      at: {
+        // May: the hawthorn hedges foam white
+        hedges(k, hz) { [hz + 18, hz + 48, hz + 84].forEach((y1, r) => { for (let i = 0; i < 14 + r * 4; i++) k.dot(6 + k.rnd() * 378, y1 - 3 - r * 2.4 + k.J(2 + r * 2.4), 1.2 + r * 0.45 + k.rnd() * 0.5, i % 4 ? '#fbf8f0' : '#f6e6e8'); }); },
+        sheep(k, hz) { for (const [x, y] of [[50, hz + 79], [108, hz + 81]]) { k.blob(x, y, 5.4, 3.8, '#fbf6ea', { n: 8, lump: 0.14, so: 0.16 }); k.blob(x + 5, y - 1.6, 2.2, 2.4, '#3b2f2a', { n: 6, sh: false }); k.line([[x - 2.4, y + 3], [x - 2.4, y + 6]], '#3b2f2a', 0.9); k.line([[x + 2.4, y + 3], [x + 2.4, y + 6]], '#3b2f2a', 0.9); } },
+        // bluebells at the foot of the wall, primroses and cowslips in the grass
+        meadow(k, hz) {
+          const wy = hz + 112;
+          for (let i = 0; i < 46; i++) { const x = k.rnd() * W; if (x > 128 && x < 196) continue; k.dot(x, wy + 4 + k.rnd() * 9, 1.4 + k.rnd() * 0.8, i % 3 ? '#6a6ad0' : '#8a7ee0'); }
+          for (let i = 0; i < 9; i++) daisy(k, 14 + i * 42 + k.J(10), wy + 30 + k.rnd() * 12, 2.2, '#f6e68a', '#e8b83a');
+        },
+        beside(k) { borderYear(k, 'spring'); },
+        accent(k) { roseAccent(k, '#7fb06a', 'buds'); },
+      },
+    },
+    fall: {
+      sky: ['#d8d4c8', 0.25], stain: ['#d9a870', 0.05],
+      map: { '#4f7a4a': '#7a5634', '#5f8f55': '#9a6838', '#7fa874': '#b08a4c', '#6f9a68': '#9c7040', '#e3cf7a': '#d9c896', '#dac46c': '#cdbb88', '#e8d58a': '#a08066', '#ddc777': '#94765c' },
+      rules: [{ h: [60, 170], to: '#b4ae6a', t: 0.3 }],
+      hide: ['wildflowers', 'beside', 'accent'],
+      at: {
+        // blackberries (black, with a red unripe one) and scarlet haws and rose hips all along the russet hedges
+        hedges(k, hz) {
+          [hz + 18, hz + 48, hz + 84].forEach((y1, r) => {
+            const s = 0.7 + r * 0.45;
+            for (let i = 0; i < 7 + r * 3; i++) {
+              const x = 8 + k.rnd() * 374, y = y1 - 3 - r * 2 + k.J(1.5 + r * 1.5);
+              if (i % 2) blackberries(k, x, y, s);
+              else for (let j = 0; j < 3; j++) k.blob(x + k.J(3.4 * s), y + k.J(2 * s), 1.2 * s, 1.5 * s, j % 2 ? '#c8302a' : '#d84a2a', { n: 6, sh: false });
+            }
+          });
+        },
+        // a bramble arching over the near wall, heavy with blackberries, and a briar with hips
+        wall(k, hz) {
+          const wy = hz + 112, top = wy - 26;
+          for (const [x0, x1, hh] of [[-4, 56, 18], [30, 104, 14], [6, 88, 24]]) {
+            k.line([[x0, top + 6], [(x0 + x1) / 2, top - hh], [x1, top + 4]], '#7a3a40', 1.6, { smooth: true, sh: true });
+            for (let i = 1; i < 5; i++) { const t = i / 5, x = x0 + (x1 - x0) * t, y = top + 6 - hh * 4 * t * (1 - t) * 0.95; leafCut(k, x, y, 7, i % 2 ? -150 : -30, i % 3 ? '#6a7a3a' : '#a8503a', null, 0.45, { sh: false }); }
+          }
+          for (const [x, y] of [[14, top - 6], [30, top - 12], [46, top - 4], [62, top - 10], [80, top - 6], [96, top], [52, top - 16]]) blackberries(k, x, y, 1.5);
+          k.line([[110, top + 4], [118, top - 10], [126, top - 4]], '#6a4a32', 1.2, { smooth: true });
+          for (const [x, y] of [[116, top - 8], [122, top - 6], [112, top - 2]]) k.blob(x, y, 1.8, 2.4, '#d0402a', { n: 6, so: 0.16 });
+        },
+        meadow(k, hz) { const cols = ['#a8582c', '#c88a3a', '#8a4a2a', '#d0a040']; for (let i = 0; i < 12; i++) litter(k, 8 + k.rnd() * 374, hz + 132 + k.rnd() * 18, cols[i % 4], 0.9); },
+        beside(k) { borderYear(k, 'fall'); },
+        accent(k) { roseAccent(k, '#9a9a4a', 'hips'); },
+      },
+    },
+  },
+  outback_station: {
+    summer: {
+      // the hot wet: bleached sky, dry storm towers building, heat shimmer, the grass gone to straw and the dam low
+      sky: ['#d2d8d6', 0.22], stain: ['#f2b070', 0.05],
+      map: { '#d9b866': '#cfa460', '#b8963f': '#a8844a', '#8fa58a': '#97a088', '#a3b596': '#a7aa92', '#7f9a80': '#8a9482', '#9cb08f': '#a2a68c' },
+      at: {
+        // an anvil-topped thunderhead out beyond the range (they build and rumble, and mostly don't rain)
+        back(k, hz) {
+          if (k.tod === 'night') return;
+          const cx = 196, b = hz - 6;
+          // the anvil: a flat, wind-sheared top spreading out from the tower
+          k.cut([[cx - 70, b - 104, 1], [cx - 40, b - 114], [cx + 6, b - 118], [cx + 44, b - 113], [cx + 62, b - 104, 1], [cx + 30, b - 98], [cx + 4, b - 94], [cx - 30, b - 97]], '#e6e0e0', { jit: 0.8, so: 0.08 });
+          // the tower: heaped, shadowed cauliflower puffs over a dark flat base
+          for (const [dx, dy, r] of [[-30, -14, 20], [0, -12, 22], [30, -14, 20], [-24, -36, 19], [4, -38, 21], [28, -36, 17], [-14, -58, 18], [14, -62, 18], [-4, -80, 17], [12, -88, 14]]) k.blob(cx + dx * 1.25, b + dy, r * 1.2, r * 0.86, dx < -10 ? '#f8f4ee' : '#ebe5e4', { lump: 0.1, n: 11, so: 0.07 });
+          k.blob(cx, b - 2, 52, 7, '#b4acb6', { lump: 0.1, n: 10, sh: false });
+        },
+        mid(k, hz) {
+          dam(k, hz, 0.25);
+          if (k.tod !== 'day') return;
+          // heat shimmer over the flat
+          for (const [y, x0, x1] of [[hz - 4, -8, 140], [hz + 2, 200, W + 8], [hz + 10, 40, 260], [hz + 18, 230, W + 8], [hz + 24, -8, 120]]) k.line(along(x0, x1, 9, (x) => y + Math.sin(x / 6) * 1.3), '#fff6e6', 1.3, { smooth: true, o: 0.42, raw: true });
+        },
+      },
+    },
+    fall: {
+      // autumn (March to May): the wet is over; a green flush through the grass on the red earth, water standing in the
+      // dam and the claypans, and a soft, low golden light
+      sky: ['#f2d4a0', 0.4], skyTop: false, stain: ['#f0bf72', 0.08],
+      map: { '#d9b866': '#a9b65c', '#b8963f': '#6f9a3a', '#dd8a58': '#cf9462', '#d67c4b': '#c4844c', '#cf7145': '#b98048', '#c5683f': '#b0743e', '#e6a878': '#dcae7c', '#e3a074': '#d6aa7a' },
+      at: {
+        mid(k, hz) {
+          // the green pick: broad soft flushes of new grass and herbage across the flat, tufts coming through
+          for (const [x, y, rx, ry] of [[60, hz + 40, 70, 9], [168, hz + 50, 40, 6], [330, hz + 46, 76, 10], [96, hz + 62, 60, 8], [290, hz + 64, 46, 7], [24, hz + 70, 40, 6], [210, hz + 34, 36, 4]]) k.blob(x, y, rx, ry, '#93b25a', { lump: 0.22, n: 14, sh: false, o: 0.78 });
+          for (let i = 0; i < 26; i++) { const x = 6 + k.rnd() * 378, y = hz + 32 + k.rnd() * 40; if (x > 176 && x < 236 && y > hz + 44) continue; tuft(k, x, y, 0.5 + k.rnd() * 0.3, i % 3 ? '#6f9a3a' : '#88b048'); }
+          dam(k, hz, 1);
+          // a claypan holding water out on the flat, the sky in it
+          k.blob(318, hz + 30, 22, 2.6, '#9ac2cc', { lump: 0.06, n: 10, sh: false, o: 0.9 });
+          k.line([[304, hz + 29.6], [322, hz + 29.2]], '#eef6f4', 0.7, { o: 0.8 });
+          k.blob(64, hz + 34, 14, 1.8, '#9ac2cc', { lump: 0.06, n: 9, sh: false, o: 0.85 });
+        },
+        near(k, hz) { for (const [x, y, rx] of [[40, hz + 126, 50], [340, hz + 130, 56], [130, hz + 150, 40]]) k.blob(x, y, rx, rx * 0.16, '#8aaa52', { lump: 0.22, n: 12, sh: false, o: 0.7 }); },
+      },
+    },
+    winter: {
+      // winter (June to August): dry and cold-clear; a deep blue sky, the grass bleached to pale straw, dust on the
+      // flat and a willy-willy spinning off the track, the dam low but clear, frost whitening the ground at dawn
+      sky: ['#2f80d0', 0.42], stain: ['#c8d4e4', 0.06],
+      map: { '#d9b866': '#ebe0bc', '#b8963f': '#cbbc8e', '#dd8a58': '#d8a07a', '#d67c4b': '#cc8c62', '#cf7145': '#c4845e', '#c5683f': '#b87c58', '#e6a878': '#e8c8a6', '#e3a074': '#e2bc98', '#c97b5a': '#bd8670', '#c2733f': '#bc8058' },
+      at: {
+        mid(k, hz) {
+          // dust lying over the far flat
+          k.torn((x) => hz + 2 + Math.sin(x / 50) * 2, '#efe0cc', { o: 0.22, rim: false, jag: 1.4, bottom: hz + 16 });
+          // the grass gone to pale straw in bleached patches
+          for (const [x, y, rx, ry] of [[60, hz + 42, 64, 8], [330, hz + 48, 70, 9], [100, hz + 64, 54, 7], [292, hz + 66, 40, 6]]) k.blob(x, y, rx, ry, '#efe6c8', { lump: 0.22, n: 14, sh: false, o: 0.55 });
+          for (let i = 0; i < 18; i++) { const x = 6 + k.rnd() * 378, y = hz + 34 + k.rnd() * 38; if (x > 176 && x < 236 && y > hz + 44) continue; tuft(k, x, y, 0.5 + k.rnd() * 0.25, '#dccfa4'); }
+          dam(k, hz, 0.62);
+          if (k.tod === 'night') return;
+          // a willy-willy lifting dust off the track
+          for (let i = 0; i < 9; i++) { const t = i / 8, w = 2 + t * 8; k.blob(246 + Math.sin(t * 5) * 2.6, hz + 30 - t * 46, w, 3.4, '#dcc09c', { n: 8, sh: false, o: 0.62 - t * 0.32 }); }
+          // frost: the whole flat pale and silvered in the early light, still a cool whiteness on it by day
+          k.torn((x) => hz + 26 + Math.sin(x / 120 + 2) * 3, '#eef2f8', { o: k.tod === 'dawn' ? 0.3 : k.tod === 'day' ? 0.1 : 0.06, rim: false, jag: 1.2, bottom: hz + 74 });
+          if (k.tod === 'dawn') for (let i = 0; i < 40; i++) { const x = k.rnd() * W, y = hz + 32 + k.rnd() * 44; k.line([[x, y], [x + k.J(1.4), y - 2.4]], '#f4f8fc', 0.9, { o: 0.8 }); }
+        },
+        near(k, hz) { if (k.tod === 'dawn' || k.tod === 'day') k.torn((x) => hz + 118 + Math.sin(x / 110 + 1) * 4, '#eef2f8', { o: k.tod === 'dawn' ? 0.28 : 0.1, rim: false, jag: 1.2 }); },
+        beside(k) { if (k.tod === 'dawn') for (let i = 0; i < 24; i++) { const s = i % 2, x = s ? 330 + k.rnd() * 60 : k.rnd() * 60; k.dot(x, 330 + k.rnd() * 26, 0.9, '#eef3fa', { o: 0.8 }); } },
+      },
+    },
+    spring: {
+      sky: ['#78b8e4', 0.14],
+      map: { '#d9b866': '#c4c070', '#b8963f': '#a0a048' },
+      at: {
+        // carpets of yellow and white everlastings (paper daisies), golden wattle in flower
+        mid(k, hz) {
+          dam(k, hz, 0.85);
+          for (const [cx, cy, rx, ry, n] of [[64, hz + 58, 62, 13, 36], [152, hz + 66, 38, 8, 16], [338, hz + 60, 56, 12, 32], [300, hz + 42, 28, 6, 10], [108, hz + 40, 40, 6, 12]]) {
+            k.blob(cx, cy, rx, ry, '#e8d68a', { lump: 0.2, n: 12, sh: false, o: 0.5 });
+            for (let i = 0; i < n; i++) { const a = k.rnd() * 6.28, d = Math.sqrt(k.rnd()); daisy(k, cx + Math.cos(a) * d * rx, cy + Math.sin(a) * d * ry, 1.7 + k.rnd() * 0.7, ['#f6d034', '#fbf6ea', '#f2c81e', '#fbf6ea', '#f6d034', '#ec98b8'][i % 6], '#c8901e'); }
+          }
+          for (const [x, b, s] of [[70, hz + 40, 1], [326, hz + 36, 0.8]]) {
+            k.line([[x, b], [x - 1, b - 14 * s]], '#5b4433', 2.4 * s, { sh: true });
+            for (const [dx, dy, r] of [[-10, -18, 11], [9, -19, 10], [0, -27, 10], [-2, -16, 9]]) k.blob(x + dx * s, b + dy * s, r * s, r * 0.72 * s, '#7a8a4a', { lump: 0.18, n: 9, so: 0.12 });
+            for (let i = 0; i < 16; i++) k.blob(x + k.J(16) * s, b - 20 * s + k.J(8) * s, 2.6 * s, 2.6 * s, i % 3 ? '#f2c81e' : '#f6dc5a', { n: 6, sh: false });
+          }
+        },
+        beside(k) { for (const [x, y] of [[352, 330], [364, 322], [378, 328], [388, 318], [20, 340], [34, 334]]) for (let i = 0; i < 3; i++) k.blob(x + i * 3.4 - 3, y - (i % 2) * 3, 2.8, 2.8, i % 2 ? '#fbf6ea' : '#f2c81e', { n: 6, sh: false }); },
+      },
+    },
+  },
+  rainforest_lodge: {
+    dry: {
+      // the dry season: sun on the canopy, the falls down to a clear thin ribbon, trumpet trees in flower
+      sky: ['#9fd8e8', 0.16], stain: ['#ffd890', 0.035],
+      hide: ['falls'],
+      at: {
+        falls(k, hz) {
+          k.poly([[168, hz + 26], [208, hz + 26], [214, hz + 112], [162, hz + 112]], '#7d8a7e', { jit: 1, so: 0.1 });
+          for (const [x0, y0, x1, y1] of [[170, hz + 40, 206, hz + 44], [166, hz + 66, 210, hz + 62], [164, hz + 90, 212, hz + 94]]) k.line([[x0, y0], [x1, y1]], '#6a766c', 1.2, { o: 0.8 });
+          k.blob(178, hz + 54, 6, 10, '#5f8f6a', { n: 8, sh: false, o: 0.8 }); k.blob(202, hz + 80, 5, 8, '#5f8f6a', { n: 8, sh: false, o: 0.8 });
+          k.poly([[184, hz + 26], [193, hz + 26], [196, hz + 112], [181, hz + 112]], '#e8f6f4', { jit: 0.6, so: 0.08 });
+          k.line([[188, hz + 30], [188.6, hz + 108]], '#c4e4e4', 1.2, { dash: '7 5' });
+          k.blob(188, hz + 110, 8, 3, '#f4faf8', { n: 8, sh: false, o: 0.8 });
+        },
+        // pink and golden trumpet trees (tabebuia) flowering out of the canopy
+        canopy(k, hz) {
+          for (const [x, y, r, c, l] of [[72, hz + 24, 17, '#e070a8', '#f6b0d0'], [20, hz + 30, 13, '#e88ab8', '#f8c4dc'], [128, hz + 42, 14, '#f2c81e', '#f8e478'], [250, hz + 38, 13, '#e070a8', '#f6b0d0'], [366, hz + 26, 14, '#f2c81e', '#f8e478']]) {
+            for (const [dx, dy, q] of [[-r * 0.5, r * 0.15, 0.6], [r * 0.5, r * 0.1, 0.62], [0, -r * 0.12, 0.7]]) k.blob(x + dx, y + dy, r * q, r * q * 0.72, c, { lump: 0.2, n: 9, so: 0.12 });
+            for (let i = 0; i < 12; i++) { const a = k.rnd() * 6.28, d = Math.sqrt(k.rnd()) * r * 0.85; k.dot(x + Math.cos(a) * d, y + Math.sin(a) * d * 0.5, 1 + k.rnd() * 1.1, i % 3 ? l : '#fbf3f6'); }
+          }
+        },
+      },
+    },
+    green: {
+      // the rains: cloud down on the ridges, everything lush, the falls in flood and running brown
+      sky: ['#a6b4b2', 0.58], stain: ['#4f7f68', 0.03],
+      rules: [{ h: [60, 170], to: '#2c9050', t: 0.24 }],
+      hide: ['falls'],
+      at: {
+        back(k, hz) {
+          if (k.tod !== 'night') k.torn((x) => 34 + Math.sin(x / 70) * 8, '#c3ccca', { o: 0.5, rim: false, jag: 2, bottom: hz - 20 });
+          for (const [x, y, rx, ry, c] of [[300, 70, 76, 34, '#cdd5d3'], [210, 92, 66, 18, '#d9e0de'], [360, 104, 50, 16, '#c3ccca'], [120, 118, 60, 13, '#e2e8e6']]) k.blob(x, y, rx, ry, c, { lump: 0.1, n: 12, so: 0.07, o: k.tod === 'night' ? 0.5 : 0.95 });
+          k.torn((x) => hz - 28 + Math.sin(x / 40 + 1) * 6, '#eef2ee', { o: 0.4, rim: false, jag: 2, bottom: hz - 6 });
+        },
+        falls(k, hz) {
+          k.poly([[160, hz + 24], [216, hz + 24], [222, hz + 112], [154, hz + 112]], '#ccb38c', { jit: 0.8, so: 0.12 });
+          for (const [x, w, c, o] of [[165, 2.6, '#f2e8d2', 0.8], [171, 1.6, '#a08058', 0.6], [178, 3.4, '#f6eedc', 0.75], [186, 1.4, '#a88660', 0.55], [193, 3, '#f2e8d2', 0.8], [201, 1.8, '#9a7a54', 0.55], [208, 2.8, '#f6eedc', 0.7], [214, 1.6, '#f2e8d2', 0.6]]) {
+            const y0 = hz + 30 + k.rnd() * 14, y1 = hz + 70 + k.rnd() * 36, bend = (x - 188) * 0.16;
+            k.line([[x, y0], [x + bend * 0.5 + k.J(1), (y0 + y1) / 2], [x + bend * ((y1 - hz) / 110), y1]], c, w, { smooth: true, o });
+          }
+          for (let x = 162; x < 214; x += 7) k.blob(x + 3, hz + 27 + k.J(1), 4.4, 2.4, '#f6efe0', { n: 7, sh: false, o: 0.9 });
+          k.torn((x) => hz + 74 + Math.abs(x - 188) * 0.5 + Math.sin(x / 9) * 3, '#f2efe6', { o: 0.32, rim: false, jag: 2, bottom: hz + 112 });
+          for (const [x, r] of [[158, 10], [176, 12], [196, 13], [216, 10], [232, 7], [146, 7]]) k.blob(x, hz + 108, r, r * 0.5, '#f4efe2', { n: 9, sh: false, o: 0.85 });
+          k.torn((x) => hz + 92 + Math.sin(x / 20) * 3 + Math.abs(x - 188) * 0.25, '#eef0ea', { o: 0.35, rim: false, jag: 2, bottom: hz + 112 });
+        },
+        // the pool swollen and muddy
+        pool(k, hz) { k.cut([[128, hz + 112, 1], [170, hz + 102], [222, hz + 104], [256, hz + 116, 1], [228, hz + 134], [158, hz + 136]], '#9a9a76', { jit: 0.8, so: 0.1 }); k.line([[150, hz + 116], [230, hz + 114]], '#e0dcc8', 1, { o: 0.7, dash: '9 6' }); },
+        canopy(k, hz) { for (const [x, y, r] of [[48, hz + 30, 22], [334, hz + 32, 22], [276, hz + 46, 16], [104, hz + 46, 16]]) k.blob(x, y, r, r * 0.5, '#2f9a56', { lump: 0.16, n: 10, sh: false, o: 0.7 }); },
+        clearing(k, hz) {
+          for (const [x, y, rx] of [[150, hz + 150, 20], [236, hz + 156, 16], [92, hz + 146, 12], [300, hz + 148, 10], [196, hz + 142, 9]]) {
+            k.blob(x, y, rx, rx * 0.2, '#8a9c8a', { n: 10, lump: 0.08, sh: false });
+            k.line([[x - rx * 0.6, y - 0.6], [x + rx * 0.2, y - 1]], '#e8f4f0', 0.9, { o: 0.85 });
+            k.raw(`<ellipse cx="${f(x + rx * 0.3)}" cy="${f(y)}" rx="${f(rx * 0.22)}" ry="${f(rx * 0.06)}" fill="none" stroke="${k.T('#e8f4f0')}" stroke-width=".6" opacity=".7"/>`);
+          }
+        },
+      },
+    },
+  },
+};
+
+// ── the falling things: a transparent overlay for between the backdrop and the porch
+const FX_SPEC = {
+  eastern_backyard: { winter: { kind: 'snow', n: 34 }, spring: { kind: 'petal', n: 14, cols: ['#fbf1f3', '#f3c6d6', '#e9a3c4'] }, fall: { kind: 'leaf', n: 16, cols: ['#c8553d', '#e0823a', '#e8b84a', '#b8452f'] } },
+  pacific_coast: { winter: { kind: 'drizzle', n: 24 }, spring: { kind: 'petal', n: 8, cols: ['#f3c6d6', '#e9829a', '#fbf1f3'] }, fall: { kind: 'leaf', n: 8, cols: ['#d6aa3c', '#e6c25a', '#c99a34'] } },
+  desert_canyon: { fall: { kind: 'leaf', n: 6, cols: ['#e0b23a', '#d9a52e', '#f0d070'] } },
+  english_hedgerow: { winter: { kind: 'snow', n: 20 }, spring: { kind: 'petal', n: 14, cols: ['#fbf8f0', '#f6e6e8', '#ffffff'] }, fall: { kind: 'leaf', n: 14, cols: ['#a8582c', '#c88a3a', '#8a4a2a', '#d0a040'] } },
+  rainforest_lodge: { green: { kind: 'rain', n: 36 } },
+  outback_station: {},
+};
+/** Suggested CSS for the overlay (seasonFxSVG puts it in a <style> of its own unless asked not to). */
+export const SEASON_FX_CSS = '.season-fx .sfx-fall{animation:sfx-fall var(--t,10s) linear var(--d,0s) infinite}'
+  + '.season-fx .sfx-spin{transform-box:fill-box;transform-origin:center;animation:sfx-spin calc(var(--t,10s) * .3) ease-in-out var(--d,0s) infinite alternate}'
+  + '@keyframes sfx-fall{from{transform:translate(0,calc(-40px - var(--y,0px)))}to{transform:translate(var(--x,0px),calc(600px - var(--y,0px)))}}'
+  + '@keyframes sfx-spin{from{transform:rotate(-50deg)}to{transform:rotate(60deg)}}'
+  + '@media (prefers-reduced-motion:reduce){.season-fx .sfx-fall,.season-fx .sfx-spin{animation:none}}';
+
+/**
+ * seasonFxSVG(regionId, { season, timeOfDay = 'day', style = true }) -> a transparent full-bleed overlay (same viewBox and
+ * "xMidYMax slice" as the backdrop) of gently falling things: snow (Eastern Backyard, English Hedgerow), drizzle (a
+ * Pacific winter), blossom petals (spring), a few leaves (autumn), rain (the rainforest's green season). Under 40 small
+ * shapes, each in a <g class="sfx-fall"> with --d (delay), --t (duration), --x (drift) and --y (resting height) custom
+ * properties, so CSS alone animates it (SEASON_FX_CSS); with no animation the bits rest where they are drawn. A season
+ * with nothing falling gives an empty overlay.
+ */
+export function seasonFxSVG(regionId, { season, timeOfDay = 'day', style = true } = {}) {
+  const rid = pickRegion(regionId), tod = pickTime(timeOfDay), sea = pickSeason(rid, season);
+  const spec = sea ? FX_SPEC[rid][sea] : null;
+  const m = MOOD[tod], tint = (c) => mix(mix(c, m.c1, m.a1 * 0.7), m.c2, m.a2 * 0.7);
+  const rnd = rngFrom(`${rid}|${sea}|fx`);
+  let body = '';
+  if (spec) {
+    const n = Math.min(spec.n, 38);
+    for (let i = 0; i < n; i++) {
+      const x = rnd() * W, y = rnd() * (H - 40), r = rnd();
+      let shape, t, dx;
+      if (spec.kind === 'snow') {
+        const rr = 1.1 + r * 1.7;
+        shape = `<circle r="${f(rr)}" fill="${tod === 'night' ? '#dfe8ff' : '#ffffff'}" opacity="${f(tod === 'night' ? 0.55 : 0.9)}"/>`;
+        t = 9 + rnd() * 7; dx = (rnd() - 0.5) * 50;
+      } else if (spec.kind === 'rain' || spec.kind === 'drizzle') {
+        const L = spec.kind === 'rain' ? 14 + r * 10 : 7 + r * 5;
+        shape = `<path d="M0 0l${f(-L * 0.18)} ${f(L)}" stroke="${tint('#e4eef0')}" stroke-width="${spec.kind === 'rain' ? 1.1 : 0.8}" stroke-linecap="round" opacity="${f(spec.kind === 'rain' ? 0.55 : 0.4)}"/>`;
+        t = spec.kind === 'rain' ? 0.9 + rnd() * 0.5 : 1.8 + rnd() * 0.8; dx = spec.kind === 'rain' ? -60 : -30;
+      } else {
+        const col = tint(spec.cols[i % spec.cols.length]);
+        shape = spec.kind === 'leaf'
+          ? `<path class="sfx-spin" d="M-4.6 0Q-1 -3 4.6 0Q-1 3 -4.6 0Z" fill="${col}" transform="rotate(${Math.round(r * 360)})"/>`
+          : `<ellipse class="sfx-spin" rx="2.4" ry="1.5" fill="${col}" opacity=".92" transform="rotate(${Math.round(r * 360)})"/>`;
+        t = spec.kind === 'leaf' ? 11 + rnd() * 7 : 12 + rnd() * 8; dx = (rnd() - 0.3) * 90;
+      }
+      body += `<g class="sfx-fall sfx-${spec.kind}" style="--d:-${f(rnd() * t)}s;--t:${f(t)}s;--x:${f(dx)}px;--y:${f(y)}px"><g transform="translate(${f(x)} ${f(y)})">${shape}</g></g>`;
+    }
+  }
+  return `${svgOpen('season-fx', ` data-region="${rid}" data-time="${tod}"${seaAttr(sea)} style="display:block;pointer-events:none"`)}${style && body ? `<style>${SEASON_FX_CSS}</style>` : ''}${body}</svg>`;
+}
+
 // ───────────────────────── public API ─────────────────────────
 const FRAME_MARK = '<!--pb:frame-->';
 const svgOpen = (cls, extra = '') => `<svg xmlns="http://www.w3.org/2000/svg" class="${cls}" viewBox="0 0 ${W} ${H}" width="100%" height="100%" preserveAspectRatio="xMidYMax slice" aria-hidden="true"${extra}>`;
 const pickTime = (t) => (TIMES_OF_DAY.includes(t) ? t : 'day');
 const pickRegion = (r) => (REGION[r] ? r : 'eastern_backyard');
 
-export function backdropSVG(regionId, { timeOfDay = 'day', porch: withPorch = true, foreground: withFg = !withPorch, rail = true, lights, lamps, items, hooks } = {}) {
-  const rid = pickRegion(regionId), tod = pickTime(timeOfDay), R = REGION[rid];
-  const k = kit(rid, tod);
+export function backdropSVG(regionId, { timeOfDay = 'day', season, porch: withPorch = true, foreground: withFg = !withPorch, rail = true, lights, lamps, items, hooks } = {}) {
+  const rid = pickRegion(regionId), tod = pickTime(timeOfDay), R = REGION[rid], sea = pickSeason(rid, season);
+  const k = kit(rid, tod, sea, rid);
   sky(k, R);
+  at(k, 'back');
   SCENE[rid](k, R);
+  at(k, 'front');
   // night: a soft veil so the ground sits back behind the porch
   if (tod === 'night') k.raw(`<rect x="-8" y="${R.hz + 40}" width="${W + 16}" height="${H}" fill="#0f1530" opacity=".1"/>`);
   if (!withPorch && withFg) foreground(k, R);
   fibres(k);
-  if (withPorch) { const kp = kit(rid + ':porch', tod); porch(kp, R, { rail, lights, lamps, items, hooks }); const p = kp.out(); k.raw((p.defs ? `<defs>${p.defs}</defs>` : '') + p.body.replace(FRAME_MARK, '')); }
+  if (withPorch) { const kp = porchKit(rid, tod, sea); porch(kp, R, { rail, lights, lamps, items, hooks }); const p = kp.out(); k.raw((p.defs ? `<defs>${p.defs}</defs>` : '') + p.body.replace(FRAME_MARK, '')); }
   const { defs, body } = k.out();
-  return `${svgOpen('backdrop-art', ` data-region="${rid}" data-time="${tod}" style="display:block"`)}${defs ? `<defs>${defs}</defs>` : ''}${body.replace(FRAME_MARK, '')}</svg>`;
+  return `${svgOpen('backdrop-art', ` data-region="${rid}" data-time="${tod}"${seaAttr(sea)} style="display:block"`)}${defs ? `<defs>${defs}</defs>` : ''}${body.replace(FRAME_MARK, '')}</svg>`;
 }
+const porchKit = (rid, tod, sea) => kit(rid + ':porch', tod, sea, rid, { stainAt: 0.5, grade: false });
+const seaAttr = (sea) => (sea ? ` data-season="${sea}"` : '');
 
 /**
  * The porch in two layers, for scenes that put distant birds between them:
@@ -1047,28 +1836,28 @@ export function backdropSVG(regionId, { timeOfDay = 'day', porch: withPorch = tr
  * backdropSVG(id, { porch: false, foreground: false }) under them). Stacked in order they look exactly
  * like backdropSVG with the porch.
  */
-export function porchLayersSVG({ regionId, timeOfDay = 'day', rail = true, lights, lamps, items, hooks } = {}) {
-  const rid = pickRegion(regionId), tod = pickTime(timeOfDay);
-  const k = kit(rid + ':porch', tod);
+export function porchLayersSVG({ regionId, timeOfDay = 'day', season, rail = true, lights, lamps, items, hooks } = {}) {
+  const rid = pickRegion(regionId), tod = pickTime(timeOfDay), sea = pickSeason(rid, season);
+  const k = porchKit(rid, tod, sea);
   porch(k, REGION[rid], { rail, lights, lamps, items, hooks });
   const { defs, body } = k.out();
   const [floor, frame] = body.split(FRAME_MARK);
   // the frame gets its own copy of the shared gradients, under ids of its own (no duplicate ids)
   const uidRe = new RegExp(`${k.uid}(?![0-9])`, 'g');
   const fdefs = defs.replace(uidRe, k.uid + 'f'), fbody = (frame || '').replace(uidRe, k.uid + 'f');
-  const open = (cls) => svgOpen(cls, ` data-region="${rid}" data-time="${tod}" style="display:block"`);
+  const open = (cls) => svgOpen(cls, ` data-region="${rid}" data-time="${tod}"${seaAttr(sea)} style="display:block"`);
   return {
     floor: `${open('porch-art porch-floor')}${defs ? `<defs>${defs}</defs>` : ''}${floor}</svg>`,
     frame: `${open('porch-art porch-frame')}${fdefs ? `<defs>${fdefs}</defs>` : ''}${fbody}</svg>`,
   };
 }
 
-export function porchSVG({ regionId, timeOfDay = 'day', rail = true, lights, lamps, items, hooks } = {}) {
-  const rid = pickRegion(regionId), tod = pickTime(timeOfDay);
-  const k = kit(rid + ':porch', tod);
+export function porchSVG({ regionId, timeOfDay = 'day', season, rail = true, lights, lamps, items, hooks } = {}) {
+  const rid = pickRegion(regionId), tod = pickTime(timeOfDay), sea = pickSeason(rid, season);
+  const k = porchKit(rid, tod, sea);
   porch(k, REGION[rid], { rail, lights, lamps, items, hooks });
   const { defs, body } = k.out();
-  return `${svgOpen('porch-art', ` data-region="${rid}" data-time="${tod}" style="display:block"`)}${defs ? `<defs>${defs}</defs>` : ''}${body.replace(FRAME_MARK, '')}</svg>`;
+  return `${svgOpen('porch-art', ` data-region="${rid}" data-time="${tod}"${seaAttr(sea)} style="display:block"`)}${defs ? `<defs>${defs}</defs>` : ''}${body.replace(FRAME_MARK, '')}</svg>`;
 }
 
 // ───────────────────────── feeder cam backdrops ─────────────────────────
