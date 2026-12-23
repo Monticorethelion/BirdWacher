@@ -112,7 +112,7 @@ What the critics still want:
   - The takahē wing blend uses an SVG blur mask, checked in Chromium only, not yet on an Android WebView.
   - Kākāpō Recovery volunteers apply; the game's framing ("on the roster") is a simplification.
 
-- **Second wave of new birds, part 2, critic leftovers** (1.11.0, 2026-12-23). Final birder critic after 3 loops:
+- **Second wave of new birds, part 2, critic leftovers** (1.12.0, 2026-12-23). Final birder critic after 3 loops:
   7.5/10 polish, 8/10 accuracy (Song Thrush 8.5/9, Inca Dove 8/8.5, Jay, Oriole and Sparrow 7.5/8, Gilded Flicker
   6.5/7.5). A polish pass then redrew the Gilded Flicker's moustache as a straight bar, gave it round spots, and fixed
   the sparrow's wing bar and the gold feather keepsake; not re-scored.
