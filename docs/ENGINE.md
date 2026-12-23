@@ -831,6 +831,31 @@ birds, base find chance, the camera gear that helps and what a repeat sighting p
 (Loop 3: the sea eagle went from 0.45 to 0.6, since it is near-certain on the winter boats off Rausu; the kingfisher
 and the Ural owl stay the hard commoners. The fish owl went from 0.06 to 0.04: see the odds below.)
 
+The second expedition is `andes_antpitta_farm`, "Andean Antpitta Farm" (2026-12): a cloud-forest journey along the
+Andes, from the Paz family's farm near Mindo in northwest Ecuador (Refugio Paz de las Aves: worm-fed antpittas, with
+the Giant Antpitta "Maria", and an Andean Cock-of-the-rock lek at dawn) south to Tapichalaca (the Jocotoco Antpitta,
+fed the same way) and over the border to the Huembo reserve in northern Peru (the Marvelous Spatuletail at the
+feeders). Fare 650 coins + 1 feather (325 coins and no feather once complete), 9 h (5 h 30 min with a guide), guide
+70 trinkets. The same rules; only the data differ:
+
+| Bird | find | gear | footage fee |
+| --- | --- | --- | --- |
+| Marvelous Spatuletail (the legend) | 0.04 | tripod | 150 coins + 1 feather |
+| Andean Cock-of-the-rock | 0.9 | — | 15 |
+| Giant Antpitta | 0.75 | — | 20 |
+| Sword-billed Hummingbird | 0.55 | trail cam | 25 |
+| Jocotoco Antpitta | 0.3 | parabolic mic | 45 |
+| Plate-billed Mountain-Toucan | 0.25 | zoom lens | 55 |
+
+(The lek is near-certain at dawn; Maria comes to the worms most mornings; the swordbill is filmed on the
+passionflowers; the Jocotoco is harder, and the mountain-toucan is uncommon. Before completion the best footage is
+150 + 55 + 45 + 25 + 20 = 295 < 650 coins.) Every id (place, birds, keepsakes, souvenir `carved_hummingbird_gourd`) is
+unique across both places and `BIRDS` (tested). Each place keeps its own record in `state.expeditions`; an older v11
+save gets a blank record for a new place from `migrateExpeditions` (it builds one per `EXPEDITIONS` entry), with no
+version bump. The porch gives each place's souvenir its own spot on the rail (`SOUV_X + index x SOUV_STEP` in
+`js/screens/porch.js`, by `EXPEDITIONS` order). The screens' words for a legend still in the dark are per place
+(`legendWords(expeditionId)` in `js/screens/xwords.js`), and so are the slot hints (`HINTS`) and short names (`shortName`).
+
 **Rules.**
 
 - **Unlock:** after `unlockTrips` (5) finished regular trips (`stats.trips`). Expeditions do not count as trips.
@@ -890,7 +915,20 @@ and the Ural owl stay the hard commoners. The fish owl went from 0.06 to 0.04: s
   | no gear + guide | 55.1% | 5 / 8 / 8 (6.3%) | 5 / 8 / 8 / 8 (5.37) | 110 coins + 0.07 feathers vs 250 coins + 60 trinkets |
   | every camera + guide | 57.5% | 4 / 7 / 7 (8.9%) | 4 / 7 / 7 / 7 (4.54) | 132 coins + 0.09 feathers vs 250 coins + 60 trinkets |
 
-  ("new bird" is the share of expeditions, until completion, that brought at least one first find.) Loop 2's legend
+  ("new bird" is the share of expeditions, until completion, that brought at least one first find.)
+
+  The Andean Antpitta Farm, measured the same way (2026-12, 10,000 games each; its legend's gear is the tripod):
+
+  | | new bird | legend: median / 90th / worst (on the 1st) | all six: median / 90th / 99th / worst (mean) | a revisit: average return vs fare |
+  | --- | --- | --- | --- | --- |
+  | no gear, no guide | 59.9% | 7 / 8 / 8 (3.9%) | 7 / 8 / 8 / 8 (6.30) | 76 coins + 0.04 feathers vs 325 coins |
+  | tripod only | 68.3% | 6 / 7 / 7 (5.5%) | 6 / 7 / 7 / 7 (5.43) | 78 coins + 0.06 feathers vs 325 coins |
+  | every camera, no guide | 62.0% | 6 / 7 / 7 (5.5%) | 6 / 7 / 7 / 7 (5.34) | 95 coins + 0.06 feathers vs 325 coins |
+  | no gear + guide | 55.6% | 5 / 8 / 8 (6.3%) | 5 / 8 / 8 / 8 (5.39) | 108 coins + 0.07 feathers vs 325 coins + 70 trinkets |
+  | every camera + guide | 57.5% | 4 / 7 / 7 (8.9%) | 4 / 7 / 7 / 7 (4.54) | 132 coins + 0.09 feathers vs 325 coins + 70 trinkets |
+
+  The legend's odds match Hokkaido's (same base chance, clue bonus and pity); a revisit there pays back even less of
+  its larger fare. No expedition brought neither a new bird nor a clue. At Hokkaido, loop 2's legend
   came on a schedule (pity on the 5th expedition, median 4, the same expedition that completed the set). Loop 3 made it
   rarer: `pityClues` 4 -> 7, `clueBonus` 0.08 -> 0.02 and the fish owl's `find` 0.06 -> 0.04. The asked-for 0.06 /
   0.03 measured 6 / 8 / 8 with no gear but only 5 with the trail cam and 4 with every camera and a guide; 0.04 / 0.02

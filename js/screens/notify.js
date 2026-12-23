@@ -9,7 +9,7 @@ import { expeditionBirdSVG } from '../art/expedition.js';
 import { openSheet, esc, fmtNum, fmtDuration, setToastHandler } from '../ui.js';
 import { ICONS } from '../art/icons.js';
 import { starsHTML, aBird, porchHooks, flyToHud, showKeepsakeReveal } from './porch.js';
-import { hintWord, hintLine } from './xwords.js';
+import { hintWord, hintLine, legendWords } from './xwords.js';
 
 const cap = t => t.charAt(0).toUpperCase() + t.slice(1);
 const birdName = id => (BIRD_BY_ID[id] && BIRD_BY_ID[id].name) || 'a bird';
@@ -295,8 +295,9 @@ export function install(ctx) {
     const xWhere = expeditionName((store.get().expedition || {}).expeditionId || (xIds[0] && EXPEDITION_BIRD_BY_ID[xIds[0]].expedition));
     // first finds are the field notes' surprise: the cards below show them as silhouettes (the legend as "something at
     // the stream"), so the lines name nobody; one closing line says where the notes are
-    if (recap.expeditionReady) lines.push(`${xLegend ? '<b>Something happened at the stream.</b> ' : ''}The expedition to the ${esc(xWhere)} is over, and the field notes are waiting.`);
-    else if (xLegend) lines.push('<b>Something happened at the stream.</b> The field notes will tell, once the expedition is home.');
+    const xWords = legendWords(xLegend ? EXPEDITION_BIRD_BY_ID[xLegend].expedition : null);
+    if (recap.expeditionReady) lines.push(`${xLegend ? `<b>${esc(xWords.news)}</b> ` : ''}The expedition to the ${esc(xWhere)} is over, and the field notes are waiting.`);
+    else if (xLegend) lines.push(`<b>${esc(xWords.news)}</b> The field notes will tell, once the expedition is home.`);
     if (recap.streams && recap.streams.length) {
       const g = recap.streams.reduce((a, x) => a + (x.guestCount || 0), 0), c = recap.streams.reduce((a, x) => a + (x.total || 0), 0);
       small.push(`The livestream ran out of seed: ${fmtNum(g)} guest${g === 1 ? '' : 's'} on camera${recap.streamGuests && recap.streamGuests < g ? ` in all (${fmtNum(recap.streamGuests)} while you were out)` : ''}, ${fmtNum(c)} coins in the tip jar. The recap is in the studio.`);
@@ -314,7 +315,7 @@ export function install(ctx) {
         <div class="note nt-when">${span} on the porch · ${recap.visitCount || 0} visit${recap.visitCount === 1 ? '' : 's'}${recap.streamGuests ? ` · ${fmtNum(recap.streamGuests)} on the stream` : ''}${xIds.length ? ` · ${xIds.length} bird${xIds.length === 1 ? '' : 's'} on the expedition` : ''}</div>
         ${birds ? `<div class="nt-birds">${birds}</div>` : ''}${visits.length ? '' : `<p class="note">${E.feederInfo(store.get(), recap.to).empty ? 'The feeder was empty, so nobody stopped by. Fill it and they will be back within minutes.' : xIds.length || lines.length ? 'Nobody came by the porch.' : 'Nobody came by. It was a quiet one.'}</p>`}
         ${xIds.length ? `<div class="nt-xfinds"><div class="note">${birds ? 'and far away, on the expedition' : 'Far away, on the expedition'}</div><div class="nt-birds nt-xbirds">${xIds.map(id => id === xLegend
-          ? '<div class="nt-bird nt-secret"><span class="nt-q">?</span><span class="nt-name">something at the stream</span></div>'
+          ? `<div class="nt-bird nt-secret"><span class="nt-q">?</span><span class="nt-name">${esc(xWords.spot)}</span></div>`
           : xNew.includes(id)
           ? `<div class="nt-bird is-new nt-hidden" aria-label="A new bird: ${esc(hintLine(EXPEDITION_BIRD_BY_ID[id]))}"><span class="stamp">new</span><span class="nt-sil">${expeditionBirdSVG(id, { size: 60, found: false })}<i>?</i></span><span class="nt-name">a ${esc(hintWord(EXPEDITION_BIRD_BY_ID[id]))} bird</span></div>`
           : `<div class="nt-bird">${expeditionBirdSVG(id, { size: 60 })}<span class="nt-name">${esc(xBirdName(id))}</span><span class="nt-again">filmed again</span></div>`).join('')}</div></div>` : ''}
@@ -402,7 +403,7 @@ export function install(ctx) {
       case 'expeditionSighting': {
         const b = EXPEDITION_BIRD_BY_ID[ev.speciesId];
         if (!b || !ev.isNew) break;   // a bird filmed again is told on the way home
-        if (b.legend) say('Expedition note: something huge came down to the stream last night...', { key: 'xsight:' + ev.speciesId, prio: 3 });   // the field notes tell the rest
+        if (b.legend) say(`Expedition note: ${legendWords(b.expedition).sighting}`, { key: 'xsight:' + ev.speciesId, prio: 3 });   // the field notes tell the rest
         else if (scr !== 'travel') say(`Expedition note: a new bird, something ${hintLine(b)}!`, { key: 'xsight:' + ev.speciesId, prio: 2 });   // named in the field notes
         break;
       }

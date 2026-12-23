@@ -10,7 +10,7 @@ import { itemSVG } from '../art/items.js';
 import { ICONS } from '../art/icons.js';
 import { h, esc, openSheet, closeSheet, hash01 } from '../ui.js';
 import { store as STORE } from '../store.js';
-import { chanceWord, hintLine, beforeNotes } from './xwords.js';
+import { chanceWord, hintLine, beforeNotes, legendWords } from './xwords.js';
 
 // ---------------------------------------------------------------------------
 // "Seen in journal" bookkeeping (per viewer, so localStorage is fine).
@@ -954,7 +954,6 @@ export function mount(el, ctx) {
   // ---------------- view: expeditions ----------------
   // One page per expedition (travel-only places, js/data/expeditions.js). Their birds are not porch birds: they stay
   // out of the catalog, the counts above, the visiting list and the keepsake shelf, and live only here.
-  const X_SIZE = { s: 'small', m: 'mid-sized', l: 'big', xl: 'huge' };
   const xRec = (state, exId) => (state.expeditions && state.expeditions[exId]) || { trips: 0, clues: 0, found: {}, keepsakes: {}, souvenir: null, completedAt: null };
   const xSeenCount = (state, id) => Math.max(xFoundAt(state, id) ? 1 : 0, (state.expeditionLog || []).filter(x => (x.sightings || []).includes(id)).length);
   let lastX = '';
@@ -1067,7 +1066,7 @@ export function mount(el, ctx) {
     } else {
       const help = gear ? `${row.gearOwned ? 'My' : 'A'} ${lc(gear.name)} ${row.gearOwned ? 'helps' : 'would help'} with this one.` : '';
       story = `<div class="jr-blurb paper lined tilt-l"><i class="tape"></i><p class="jr-pencil">${b.legend
-        ? `Everyone at the guesthouse talks about it, and nobody has a photo. Something ${X_SIZE[b.size]} that only comes down to the water after dark. ${opt.clues ? `I have ${opt.clues} clue${opt.clues === 1 ? '' : 's'}; at ${opt.pityAt} I'll find it for sure.` : 'Every night it stays hidden, I find a clue.'}`
+        ? `${esc(legendWords(b.expedition).rumour)} ${opt.clues ? `I have ${opt.clues} clue${opt.clues === 1 ? '' : 's'}; at ${opt.pityAt} I'll find it for sure.` : esc(legendWords(b.expedition).hidden)}`
         : `Not found yet: something ${esc(hintLine(b))}. ${help}`}</p></div>
         <p class="jr-xodds note">Next expedition: ${esc(chanceWord(row.chance))}${b.legend ? '' : '. Every expedition finds a new bird until the other five are found; only the legend can hide'}.</p>`;
     }
@@ -1083,11 +1082,11 @@ export function mount(el, ctx) {
         + (at ? '' : Array.from({ length: Math.max(0, opt.pityAt - notes.length) }, (_, i) => `<li class="jr-xscrap empty"><span class="jr-xscrap-k">scrap ${notes.length + i + 1}</span>not found yet</li>`).join(''));
       legendBlock = `<h3 class="jr-sec">Diary scraps <small>${at ? `all ${total}` : `${notes.length} of ${opt.pityAt}`}</small></h3>
         ${scraps ? `<ol class="jr-xscraplist">${scraps}</ol>` : ''}
-        ${at && notes.length ? '<p class="jr-look-note note">Every clue I found, and the ones luck skipped, pieced together after the night by the stream.</p>' : ''}
+        ${at && notes.length ? `<p class="jr-look-note note">Every clue I found, and the ones luck skipped, pieced together ${esc(legendWords(b.expedition).pieced)}.</p>` : ''}
         <h3 class="jr-sec">Souvenir</h3>
         ${rec.souvenir ? `<div class="jr-keep jr-xsouv"><span class="jr-keep-box">${souvenirSVG(b.souvenir.id, { size: 76 })}</span>
           <div><b class="jr-keep-name">${esc(b.souvenir.name)}</b><p class="note">${esc(b.souvenir.note)}</p><p class="jr-keep-date">on the porch rail since ${esc(fmtDate(rec.souvenir))}</p></div></div>`
-          : `<div class="jr-keep"><span class="jr-keep-box empty"><b>?</b></span><div><b class="jr-keep-name">Not yet</b><p class="note">Something for the porch, the night I find it.</p></div></div>`}`;
+          : `<div class="jr-keep"><span class="jr-keep-box empty"><b>?</b></span><div><b class="jr-keep-name">Not yet</b><p class="note">Something for the porch, ${esc(legendWords(b.expedition).souvenir)}.</p></div></div>`}`;
     }
     return `<div class="jr-sheet jr-xsheet" data-xid="${id}">
       <button class="jr-close" aria-label="Close">${ICONS.close}</button>

@@ -2,10 +2,15 @@
 
 **What it is:** a cozy idle birdwatching game for Android phones, in a scrapbook style. Put out a feeder on your
 porch, wait for birds, photograph them, run a bird-feeder livestream, and travel to bring new birds home.
-73 real species across 6 regions, plus 6 rare birds on expeditions. Plain web code (no build step) wrapped as a signed Android app.
+73 real species across 6 regions, plus 12 rare birds on 2 expeditions. Plain web code (no build step) wrapped as a signed Android app.
 
-## Status (2026-12-22)
+## Status (2026-12-23)
 
+- **Version 1.8.0** (2026-12-23): the second expedition, the **Andean Antpitta Farm** (cloud forest from Mindo in
+  Ecuador to Huembo in Peru; the legend is the Marvelous Spatuletail, with the Andean Cock-of-the-rock, Giant and
+  Jocotoco Antpittas, Sword-billed Hummingbird and Plate-billed Mountain-Toucan). Its souvenir is a carved gourd on the
+  porch rail. No save change (still version 11). Birder critic after 3 art loops: 8.5/10 polish, 8/10 accuracy.
+  New Zealand Sanctuary Island comes next, then the 36 backlog birds.
 - **Version 1.7.0** (2026-12-22): **expeditions**, Monti's idea of travel-only places where you try to find extremely
   rare birds. The first one is the Hokkaido Winter Marsh (six birds; the legend is Blakiston's Fish Owl, found after
   about 6 to 8 expeditions, with a clue on every miss and a sure find at 7 clues). It unlocks after 5 trips; its birds
