@@ -43,6 +43,12 @@ export const MIGRANT_MONTHS = {
   rufous_hummingbird:        [0, 0.3, 0.8, 1, 1, 1, 1, 0.5, 0.3, 0, 0, 0],    // (1.10.0 bird) first hummer back in early spring, heads south from late summer
   white_winged_dove:         [0.3, 0.3, 0.6, 1, 1, 1, 1, 1, 0.8, 0.5, 0.3, 0.3], // pours into the Sonoran desert for the saguaro bloom and fruit; a few now stay the winter in town
   bohemian_waxwing:          [1, 1, 0.5, 0, 0, 0, 0, 0, 0, 0.2, 1, 1],      // a winter irruption from Scandinavia, late October to March
+  hooded_oriole:             [0, 0, 0.5, 1, 1, 1, 1, 1, 0.5, 0.1, 0, 0],    // (1.12.0 bird) back from Mexico in March to the palms, gone south by September
+  white_throated_sparrow:    [1, 1, 1, 0.8, 0.2, 0, 0, 0, 0.1, 0.7, 1, 1],    // (1.14.0 bird) a winter visitor from the northern forests, October to early May
+  rose_breasted_grosbeak:    [0, 0, 0, 0.3, 1, 1, 1, 1, 0.6, 0.1, 0, 0],     // (1.14.0 bird) arrives in late April or May, gone to the tropics by early October
+  golden_crowned_sparrow:    [1, 1, 1, 1, 0.4, 0, 0, 0, 0.3, 1, 1, 1],       // (1.14.0 bird) winters on the coast from late September, back north to Alaska in early May
+  townsends_warbler:         [1, 1, 1, 0.6, 0.2, 0, 0, 0, 0.4, 1, 1, 1],     // (1.14.0 bird) a winter warbler on the coast, September to April; breeds in the northern conifers
+  elf_owl:                   [0, 0, 0.5, 1, 1, 1, 1, 1, 0.6, 0.2, 0, 0],    // (1.15.0 night bird) back from Mexico in March, gone by October as the insects fade
 };
 
 /**

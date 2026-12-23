@@ -2,13 +2,33 @@
 
 **What it is:** a cozy idle birdwatching game for Android phones, in a scrapbook style. Put out a feeder on your
 porch, wait for birds, photograph them, run a bird-feeder livestream, and travel to bring new birds home.
-85 real species across 6 regions, plus 18 rare birds on 3 expeditions. Plain web code (no build step) wrapped as a signed Android app.
+103 real species across 6 regions (6 of them owls that come at night), plus 18 rare birds on 3 expeditions. Plain web code (no build step) wrapped as a signed Android app.
 
 ## Status (2026-12-23)
 
-- **Version 1.15.0** (2026-12-23, in review): moving house. A "Move house" panel at the bottom of the Travel screen
-  makes another region home, for coins. New locals join, old locals you've seen stay, the old home becomes a trip.
-  Numbered after the open 1.13.0 (birds part 3) and 1.14.0 (owls) pull requests; renumber if it merges first.
+- **Version 1.16.0** (2026-12-23): **moving house**. A "Move house" panel at the bottom of the Travel screen makes
+  another region home, for coins (300 + 60 per new local). The new region's birds (and its owl) join as locals; old
+  locals you've seen at the porch stay (Monti's choice), unseen ones go back to being trip finds; the old home
+  becomes a trip. See [DESIGN.md](DESIGN.md), "Travel".
+- **Version 1.15.0** (2026-12-23): **night and owls**, part 1 of Monti's night birds. The porch keeps the phone's
+  hours: from 8 PM to 5 AM most day birds roost, the porch light draws moths, and an owl comes to the railing (one per
+  region: Eastern and Western Screech-Owls, Elf Owl, Tawny Owl, Black-and-white Owl, Australian Boobook). A new Owl
+  Box lets an owl sleep on the porch by day; Eastern Screech-Owls come grey or red. Save version 13. Owl art after 3
+  loops, birder critic: 8/10 polish, 8.5/10 accuracy. See [DESIGN.md](DESIGN.md), "Night and owls". Part 2 (six
+  other night birds, "heard" pages, night trail cam) comes later.
+- **Version 1.14.0** (2026-12-23): the second wave of new birds, part 4 of 6: three more each for the Eastern
+  Backyard (White-throated Sparrow, Red-winged Blackbird, Rose-breasted Grosbeak) and the Pacific Coast
+  (Golden-crowned Sparrow, Band-tailed Pigeon, Townsend's Warbler), 97 in all; the blackbird, grosbeak and warbler have
+  female looks. A cattail perch for the blackbird. No save change. Birder critic over 3 loops: 7 → 7 → 7/10 polish
+  and 7 → 7 → 7.5/10 accuracy, then a polish pass on its main points (not re-scored). Four of them are migrants
+  (the grosbeak in summer; the two sparrows and the warbler in winter). Two busy-porch tests now run more games; see
+  [BACKLOG.md](BACKLOG.md).
+- **Version 1.13.0** (2026-12-23): the second wave of new birds, part 3 of 6: three each for the Rainforest Lodge
+  (Rufous-tailed Hummingbird, Collared Aracari, Bananaquit) and the Outback Station (Cockatiel, Crimson Chat,
+  Spinifex Pigeon), 91 in all; the Cockatiel and Crimson Chat have female looks. The dust bath lost its sign post for
+  a small "dust" tag, its puffs are soft, and a bird fluttering over it sits a little higher. No save change. Birder
+  critic over 3 loops: 6 → 6.5 → 6.9/10 polish and 6.5 → 7.2 → 7.4/10 accuracy, then a polish pass on its main
+  points (not re-scored). Leftovers are in [BACKLOG.md](BACKLOG.md).
 - **Version 1.12.1** (2026-12-23): Remorce's second batch. Fixes the 1.11.0 Journal crash on expedition birds and
   shows "Rare look" on ordinary birds (#25); railing birds clear of the porch swing (#21); livestream chat counts and
   draws only birds on camera, in their real look (#15); grammar ("an American Robin", "1 coin") (#20); "Download

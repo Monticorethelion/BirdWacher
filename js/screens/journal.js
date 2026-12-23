@@ -128,9 +128,9 @@ function seasonMonths(months) {
   const from = on.findIndex((x, i) => x && !on[(i + 11) % 12]), to = on.findIndex((x, i) => x && !on[(i + 1) % 12]);
   return from >= 0 ? `Mostly from ${MONTH_NAMES[from]} to ${MONTH_NAMES[to]}.` : '';
 }
-function silhouette(id, size, flip) {
+function silhouette(id, size, flip, props) {
   // The species' own shape, drawn as a dotted outline (filter + dot mask in CSS) with a "?" on top.
-  return `<span class="jr-sil" style="width:${size}px;height:${size}px">${birdSVG(id, { pose: 'perch', size, flip, edge: false })}<b>?</b></span>`;
+  return `<span class="jr-sil" style="width:${size}px;height:${size}px">${birdSVG(id, { pose: 'perch', size, flip, edge: false, ...(props === false ? { props } : {}) })}<b>?</b></span>`;
 }
 function hintFor(state, id) {
   const b = BIRD_BY_ID[id];
@@ -139,14 +139,18 @@ function hintFor(state, id) {
   const food = fav ? lc(itemName(fav.seedId)) : '';
   if (state.homeList.includes(id)) {
     if (!isEnabled(state, id)) return 'switched off on your list';
+    if (b.night) return needs && needs.comesNow ? (needs.why === 'roost' ? 'dozing in the owl box' : 'out hunting nearby') : 'comes after dark';
     if (needs && needs.comesNow) return 'could drop by any time';
     return food ? `put out ${food}` : 'on your list';
   }
   // The region page already names where it lives: tease with its food, or what it sits on.
+  if (b.night) return 'only about after dark';
   if (food) return `fond of ${food}`;
   const like = b.likes && b.likes[0];
   return like ? `likes a ${lc(itemName(like))}` : 'still a mystery';
 }
+/** A paper crescent moon for the "after dark" chip of night birds. */
+const MOON_ICON = '<svg viewBox="0 0 30 30" width="30" height="30" aria-hidden="true"><path d="M19 4.5a11 11 0 1 0 6.5 17.6A9 9 0 0 1 19 4.5z" fill="#f3e2a6" stroke="#6b5a2e" stroke-width="1.4" stroke-linejoin="round"/><circle cx="12" cy="17" r="1.6" fill="#d9c27e"/><circle cx="16" cy="23" r="1.1" fill="#d9c27e"/></svg>';
 const PHOTO_BG = {
   dawn: 'linear-gradient(#f4c4b4, #fbe5c6 70%)',
   day: null, // region sky
@@ -494,6 +498,7 @@ function porchNotes(state, id) {
       else todo.push(`The guidebook says it likes a ${lc(itemName(l.itemId))}. I don't have one yet.`);
       if (todo.length >= 2) break;
     }
+    if (needs.night && todo.length < 3) todo.push('It hunts moths and mice after dark and wants no seed. The porch light draws the moths in.');
     const fav = needs.foods.find(f => f.favourite);
     if (fav && !fav.loaded && todo.length < 3) todo.push(`Its favourite food is ${lc(itemName(fav.seedId))}${fav.feederOwned ? '' : ` (needs a ${lc(itemName(fav.feeders[0] || ''))})`}.`);
   }
@@ -864,6 +869,7 @@ export function mount(el, ctx) {
     const trip = b.region !== state.homeRegion;
     let note = '';
     if (!on) note = 'staying away for now';
+    else if (needs && needs.night) note = needs.comesNow ? 'about tonight' : 'comes after dark';
     else if (needs && !needs.comesNow) {
       const fav = needs.foods.find(f => f.feederOwned) || needs.foods[0];
       note = fav ? `waiting for ${lc(itemName(fav.seedId))}` : 'nothing out it wants';
@@ -1218,6 +1224,13 @@ export function mount(el, ctx) {
         ${st.looks[k] ? birdSVG(id, { pose: 'perch', size: 104, variant, props: false }) : silhouette(id, 104, false)}
         <span class="jr-look-cap">${label}${st.looks[k] ? '' : ' · not yet'}</span></div>`).join('')}</div>
       <p class="jr-look-note note">${esc(SEASON_NOTES[id] || '')} ${esc(seasonMonths(sl.months))}</p>` : '';
+    // colour forms (v13): the eastern screech-owl comes grey or red, both seen as they turn up
+    const fm = b.forms;
+    const formsBlock = fm && st.seenHome ? `<h3 class="jr-sec">${esc(fm.base[0].toUpperCase() + fm.base.slice(1))} &amp; ${esc(fm.label)} ${st.looks.m && st.looks[fm.variant] ? '<small class="stamp jr-pair">both seen</small>' : ''}</h3>
+      <div class="jr-looks">${[['m', fm.base, undefined], [fm.variant, fm.label, fm.variant]].map(([k, label, variant]) => `<div class="jr-look ${st.looks[k] ? 'seen' : ''} ${k === 'm' ? 'picked' : ''}" data-look="${variant || ''}"${st.looks[k] ? ` role="button" tabindex="0" aria-label="Show the ${esc(label)} one"` : ''}>
+        ${st.looks[k] ? birdSVG(id, { pose: 'perch', size: 104, variant, props: false }) : silhouette(id, 104, false, false)}
+        <span class="jr-look-cap">${esc(label)}${st.looks[k] ? '' : ' · not yet'}</span></div>`).join('')}</div>
+      <p class="jr-look-note note">${esc(fm.note)}</p>` : '';
     // the species' rare look (v12): a slot that fills when one turns up, with its best photo
     const rareBlock = st.seenHome ? (st.rare
       ? `<h3 class="jr-sec">Rare look <small class="stamp jr-rare-stamp">${esc(RARE_LOOK_NAMES[st.rare.look].toLowerCase())}</small></h3>
@@ -1253,8 +1266,9 @@ export function mount(el, ctx) {
     }).join('');
     const likeChips = seen ? (needs ? needs.likes : []).map(l =>
       `<span class="jr-need ${l.placed ? 'ok' : ''}">${itemSVG(l.itemId, { size: 30 })}<span>${esc(itemName(l.itemId))}${l.placed ? ' <em>out</em>' : l.owned ? ' <em>owned</em>' : ''}</span></span>`).join('') : '';
+    const nightChip = needs && needs.night ? `<span class="jr-need ${needs.comesNow ? 'ok' : ''}">${MOON_ICON}<span>After dark${seen ? ' <em>hunts moths, no seed</em>' : ''}</span></span>` : '';
     const wants = `<h3 class="jr-sec">${seen ? 'What it eats & likes' : 'A clue'}</h3>
-      <div class="jr-needs">${foodChips}${likeChips}</div>`;
+      <div class="jr-needs">${nightChip}${foodChips}${likeChips}</div>`;
 
     let toggle;
     if (listed) {
@@ -1273,7 +1287,7 @@ export function mount(el, ctx) {
       <div class="jr-hero" style="--sky:${r.palette.sky};--ground:${r.palette.ground};--sil:url(#jr-sil-${b.region})">${hero}</div>
       <h2 class="jr-name">${title}</h2>${nick ? `<p class="jr-nick big">known on the porch as "${esc(nick)}"</p>` : ''}${sci}
       ${tagRow}
-      ${pairBlock}${alikeBlock}${seasonBlock}
+      ${pairBlock}${alikeBlock}${seasonBlock}${formsBlock}
       ${story}
       ${stats}
       ${notesBlock}

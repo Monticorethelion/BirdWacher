@@ -3,7 +3,7 @@
 // slightly wobbly scissor-cut edges, a soft offset shadow under every layer, the odd piece of
 // patterned paper (gingham, dots, stripes), stitched and pencil details, hand-lettered labels.
 //
-//   itemSVG(itemId, { size = 96, timeOfDay, placed, outline, shadow, warm, lit })
+//   itemSVG(itemId, { size = 96, timeOfDay, placed, outline, shadow, warm, lit, occupant, pose, variant })
 //       -> SVG string (transparent background, 120x120 viewBox). With only { size } it is the plain
 //          daylight icon for shops and lists (wrap it in `.sticker` from base.css for the die-cut rim).
 //          For an item PLACED IN THE PORCH SCENE pass { placed: true, timeOfDay } and do NOT add
@@ -17,6 +17,10 @@
 //            warm       0..1, how much lamplight falls on the item at dusk / night (near a lantern)
 //            lit        light sources (the lantern) glow; default: on at dusk and night. A lit lantern
 //                       throws a warm paper halo and a pool of light on the boards around itself.
+//            occupant   owl_box only: an owl id (OWL_BOX_OWLS in owl.js) whose face fills the round door;
+//                       pose 'sleep' (eyes shut, dozing by day; default) or 'perch' (awake, looking out);
+//                       variant e.g. 'r' for the red Eastern Screech-Owl. OWL_BOX_DOOR = the door { x, y, r }
+//                       as fractions of the box (for a tap target).
 //   ITEM_IDS            -> every id this module can draw
 //   ITEM_MOUNT[itemId]  -> 'hang' (hangs from a hook: all feeders, chime, swing, hanging toys) or
 //                          'floor' (stands on the boards); undefined for seed and camera gear
@@ -30,6 +34,8 @@
 //
 // Wobble is seeded by the item id, so an item always looks the same. Ids inside the SVG are unique
 // per call.
+
+import { owlDoorwaySVG } from './owl.js';
 
 const VB = 120;
 let UID = 0;
@@ -732,22 +738,26 @@ DRAW.pinwheel = (k) => {
 };
 
 DRAW.dust_bath = (k) => {
-  // a shallow clay dish heaped with fine sand, a hand-lettered stake, a feather where a bird rolled,
-  // and a spray of sand grains kicked up over the rim
-  for (const [x, y, r] of [[30, 58, 1.8], [24, 50, 1.4], [36, 48, 1.2], [20, 42, 1], [86, 56, 1.8], [94, 48, 1.4], [82, 46, 1.2], [100, 40, 1], [62, 50, 1.3], [56, 44, 1]]) k.dot(x, y, r, '#c9ad6d');
+  // a shallow clay dish heaped with fine sand, a hand-lettered tag tied on its front, a feather where a bird rolled,
+  // and two soft puffs of dust rising off the ends of the heap. Nothing stands up out of the sand: a bather sits anywhere along
+  // the dish (two seats), so a stake there would run up into its belly or peek out behind its back. Nothing floats free
+  // over the dish either: on the porch the die-cut rim turns a loose grain into a white square, and a bird flutters there.
   k.S([[8, 78, 1], [112, 78, 1], [100, 100], [60, 107], [20, 100]], C.terra);
   k.stitch([[24, 93], [44, 99], [60, 100.5], [76, 99], [96, 93]], C.terraL, 1);
+  // the dust puffs: two low, flat, soft clouds of fine sand rising off the ends of the heap, half behind the rim
+  const puff = (x, y, s) => `<path d="M${x - 9 * s} ${y + 3 * s}c${-3 * s} 0 ${-4 * s} ${-4 * s} ${-0.5 * s} ${-5 * s}c${0.5 * s} ${-4 * s} ${6 * s} ${-5 * s} ${8 * s} ${-2 * s}c${2 * s} ${-4 * s} ${9 * s} ${-3 * s} ${8.5 * s} ${1 * s}c${4 * s} ${-0.5 * s} ${5 * s} ${5 * s} ${1 * s} ${6 * s}Z" fill="#eedfbd" stroke="#cdb47e" stroke-width=".7" stroke-linejoin="round" opacity=".9"/>`;
+  k.raw(puff(25, 68, 1.05) + puff(96, 67, 0.95));
   k.E(60, 77, 54, 10, C.terraL);
   k.E(60, 76.5, 46, 7, C.sand, { sh: false, st: '#c9ad6d' });
   k.S([[26, 76, 1], [42, 64], [60, 60], [80, 65], [94, 76, 1], [60, 80]], C.sand, { st: '#c9ad6d', sh: false });
   k.dots(34, 64, 52, 12, 22, ['#c9ad6d', C.W, '#b39558'], 0.9);
-  // the stake sign
-  k.R(41, 40, 3.4, 30, C.woodD, { sh: true });
-  k.R(26, 24, 34, 19, C.kraft, { r: 2, tf: 'rotate(-6 43 33)' });
-  k.T(43, 38, 'dust', 14, C.ink, { rot: -6 });
-  // a dropped feather
-  k.S([[66, 70, 1], [76, 64], [90, 63], [80, 69]], C.W, { st: C.stoneD, sw: 0.6, sh: false, tf: 'rotate(-8 78 66)' });
-  k.L([[64, 71], [88, 64]], C.stoneD, 0.8, { smooth: false });
+  // the hand-lettered tag, tied on the front of the dish below the sand
+  k.L([[45, 84], [40, 80.5]], C.kraftD, 1.1); k.L([[75, 83], [80, 80]], C.kraftD, 1.1);
+  k.R(43, 83, 34, 13, C.kraft, { r: 2, tf: 'rotate(-4 60 89.5)' });
+  k.T(60, 93.6, 'dust', 11, C.ink, { rot: -4 });
+  // a dropped feather, lying on the flat sand at the left end, clear of where a bather's bill comes down
+  k.S([[17, 77, 1], [26, 72], [39, 70], [30, 75.5]], C.W, { st: C.stoneD, sw: 0.6, sh: false, tf: 'rotate(-6 28 74)' });
+  k.L([[15, 78], [37, 71]], C.stoneD, 0.8, { smooth: false });
 };
 
 DRAW.nest_box = (k) => {
@@ -786,6 +796,55 @@ DRAW.wool_ball = (k) => {
   // the loose end trailing down, with a little curl
   k.L([[cx + 22, cy + 24], [cx + 30, cy + 38], [cx + 20, cy + 46], [cx + 26, cy + 54]], C.pink, 3.2, { edge: true, sh: true });
   k.L([[cx + 26, cy + 54], [cx + 31, cy + 52], [cx + 30, cy + 47]], C.pink, 2.6, { edge: true });
+};
+
+// ───────────────────────── the owl box ─────────────────────────
+// A deep cedar box on a short post, a round door high on the front, a slanted shed roof, a bed of wood shavings.
+// itemSVG('owl_box', { occupant: '<owl id>', pose: 'sleep' | 'perch', variant }) puts that owl's face in the door
+// (eyes shut, dozing by day; or awake, looking out). The door: OWL_BOX_DOOR, as fractions of the box.
+const DOOR = { x: 55, y: 55, r: 13 };
+export const OWL_BOX_DOOR = { x: DOOR.x / VB, y: DOOR.y / VB, r: DOOR.r / VB };
+DRAW.owl_box = (k, opt = {}) => {
+  const cedar = '#b9764a', cedarD = '#8e5434', cedarL = '#d39a6c', side = '#97593a';
+  // the post, its foot block on the boards
+  k.R(53.5, 92, 13, 20, cedarD);
+  k.L([[57, 95], [57.6, 110]], shade(cedarD, -0.25), 0.7, { o: 0.6 });
+  k.R(48, 108.5, 24, 5.4, side, { r: 1.2 });
+  // the box: the front, the shaded right side going back
+  k.P([[86, 31.5], [96, 25], [96, 89], [86, 96.5]], side);
+  k.P([[26, 39], [86, 30.5], [86, 96.5], [26, 96.5]], cedar);
+  // cedar boards and grain on the front
+  k.L([[45.5, 37], [45.5, 96]], cedarD, 0.8, { smooth: false, o: 0.75 });
+  k.L([[66, 34], [66, 96]], cedarD, 0.8, { smooth: false, o: 0.75 });
+  for (const [x, y, w] of [[30, 76, 10], [70, 82, 11], [33, 88, 8], [72, 46, 9], [49, 86, 11]]) k.L([[x, y], [x + w * 0.5, y - 1.4], [x + w, y]], cedarD, 0.6, { o: 0.55 });
+  k.L([[89, 36], [89.4, 88]], shade(side, -0.25), 0.7, { o: 0.6 }); k.L([[92.6, 33], [93, 86]], shade(side, -0.25), 0.7, { o: 0.6 });
+  // a hinge and a hook on the side (the clean-out door), a stitched seam round the front
+  k.R(87.5, 44, 3.4, 7, C.iron, { sh: false, r: 0.8 }); k.R(87.5, 74, 3.4, 7, C.iron, { sh: false, r: 0.8 });
+  k.stitch([[29, 93], [83, 93]], C.cream, 0.8);
+  // a painted crescent moon and a star on the front, low down
+  k.S([[39, 74, 1], [35.6, 78.6], [36.8, 84], [41.6, 86, 1], [38.4, 82.6], [38, 77.8]], C.cream, { sh: false, sw: 0.5 });
+  k.S([[76, 76, 1], [77.2, 79], [80.4, 79.2, 1], [77.9, 81.1], [78.8, 84.2, 1], [76, 82.4], [73.2, 84.2, 1], [74.1, 81.1], [71.6, 79.2, 1], [74.8, 79]], C.sun, { sh: false, sw: 0.5 });
+  // the door: dark inside, the shavings or an owl's face, a worn pale rim and the box's thickness at the top
+  const { x, y, r } = DOOR;
+  k.E(x, y, r + 1.6, r + 1.6, cedarL, { sh: false, st: cedarD });
+  k.raw(`<circle cx="${x}" cy="${y}" r="${r}" fill="#2a1a12"/>`);
+  const owl = opt.occupant && { pose: opt.pose === 'perch' ? 'perch' : 'sleep', variant: opt.variant, r, cx: x, cy: y, px: opt.px ?? 24 };
+  if (owl) k.raw(owlDoorwaySVG(opt.occupant, owl));
+  else { // a bed of pale shavings curling up at the sill
+    const sy = y + r * 0.42;
+    k.raw(`<path d="M${x - r} ${sy}L${x - r * 0.7} ${sy - 1.2}L${x - r * 0.45} ${sy - 0.2}L${x - r * 0.2} ${sy - 1.8}L${x + r * 0.1} ${sy - 0.6}L${x + r * 0.38} ${sy - 1.5}L${x + r * 0.7} ${sy - 0.3}L${x + r} ${sy}A${r} ${r} 0 0 1 ${x - r} ${sy}Z" fill="#d9b680"/>`);
+    for (const [dx, dy, s2] of [[-8, 2.4, 1], [-2.4, 3.6, -1], [3.4, 1.8, 1], [7.6, 4, -1], [0.6, 7, 1]]) k.L([[x + dx, sy + dy], [x + dx + 1.4 * s2, sy + dy - 1.3], [x + dx + 2.6 * s2, sy + dy - 0.2]], '#f3dcae', 0.9, { o: 0.9 });
+  }
+  k.raw(`<path d="M${x - r} ${y}A${r} ${r} 0 0 1 ${x + r} ${y}A${r} ${r * 0.72} 0 0 0 ${x - r} ${y}Z" fill="#1a100b" opacity=".45"/>`); // the top of the hole in shadow
+  k.raw(`<circle cx="${x}" cy="${y}" r="${r + 0.2}" fill="none" stroke="${cedarD}" stroke-width="1"/>`);
+  // at dusk and night (the owl hour) the owl's eyes are laid over unstained: awake they shine out of the dark door,
+  // asleep the shut eyes stay crisp
+  if (owl && k.lit) k.light(owlDoorwaySVG(opt.occupant, { ...owl, layer: 'eyes' }));
+  // the slanted roof: a cedar slab overhanging the front and the door side
+  k.P([[17, 36.5], [91, 23.5], [104, 15.5], [31, 27.5]], '#a7643e');
+  k.P([[17, 36.5], [91, 23.5], [91, 29], [17, 42]], cedarD);
+  k.P([[91, 23.5], [104, 15.5], [104, 21], [91, 29]], shade(cedarD, -0.2));
+  k.L([[24, 33.5], [96, 20.5]], cedarL, 0.8, { smooth: false, o: 0.7 });
 };
 
 // ───────────────────────── camera gear ─────────────────────────
@@ -926,7 +985,7 @@ export const ITEM_PERCH = Object.fromEntries(Object.entries({
   rocking_chair: [42, 9], porch_swing: [52, 38], flower_box: [104, 70], bird_bath: [20, 37], lantern: [60, 3], wind_chime: [62, 57],
   rain_barrel: [86, 21], potted_fern: [86, 63], trellis: [36, 13], welcome_mat: [40, 72],
   mirror_bell: [34, 74], rope_perch: [44, 76], pinecone_puzzle: [24, 80], mini_swing: [60, 83], pinwheel: [60, 6], dust_bath: [60, 68],
-  nest_box: [60, 10], wool_ball: [60, 52],
+  nest_box: [60, 10], wool_ball: [60, 52], owl_box: [62, 26],
 }).map(([id, [x, y]]) => [id, { x: x / VB, y: y / VB }]));
 
 /** Two-seat pieces: where the second bird stands (same box fractions), facing the first one. */
@@ -939,13 +998,13 @@ export const ITEM_MOUNT = Object.fromEntries([
   ...['tray_feeder', 'tube_feeder', 'hopper_feeder', 'suet_cage', 'nectar_feeder', 'fruit_spike',
     'wind_chime', 'porch_swing', 'mirror_bell', 'rope_perch', 'pinecone_puzzle', 'mini_swing', 'wool_ball'].map((id) => [id, 'hang']),
   ...['rocking_chair', 'flower_box', 'bird_bath', 'lantern', 'rain_barrel', 'potted_fern', 'trellis', 'welcome_mat',
-    'pinwheel', 'dust_bath', 'nest_box'].map((id) => [id, 'floor']),
+    'pinwheel', 'dust_bath', 'nest_box', 'owl_box'].map((id) => [id, 'floor']),
 ]);
 
 // floor items: [centre x, base y, half-width of the footprint] in box units
 const FOOT = {
   rocking_chair: [58, 109, 52], flower_box: [60, 107, 50], bird_bath: [60, 108.5, 34], lantern: [60, 99.5, 30], rain_barrel: [60, 105.5, 42],
-  potted_fern: [60, 107.5, 24], trellis: [60, 112, 46], welcome_mat: [60, 99, 58], pinwheel: [62, 114, 9], dust_bath: [60, 104, 46], nest_box: [60, 113.5, 13],
+  potted_fern: [60, 107.5, 24], trellis: [60, 112, 46], welcome_mat: [60, 99, 58], pinwheel: [62, 114, 9], dust_bath: [60, 104, 46], nest_box: [60, 113.5, 13], owl_box: [60, 113.9, 14],
 };
 const RING_Y = { porch_swing: 3.6 };
 
@@ -994,12 +1053,12 @@ function rimColour(tod, warm) {
   return '#' + base.map((v, i) => Math.round(Math.min(255, v * p.sc + p.off[i] * 255)).toString(16).padStart(2, '0')).join('');
 }
 
-export function itemSVG(itemId, { size = 96, timeOfDay = 'day', placed = false, outline = placed, shadow = placed, warm = 0, lit } = {}) {
+export function itemSVG(itemId, { size = 96, timeOfDay = 'day', placed = false, outline = placed, shadow = placed, warm = 0, lit, occupant, pose, variant } = {}) {
   const id = String(itemId);
   const tod = ITEM_TIMES.includes(timeOfDay) ? timeOfDay : 'day';
   const dark = tod === 'dusk' || tod === 'night';
   const k = kit(id, lit ?? dark);
-  (DRAW[itemId] || unknownItem)(k);
+  (DRAW[itemId] || unknownItem)(k, { occupant, pose, variant, px: size * DOOR.r * 2 / VB });
   const { defs, body, under, over } = k.out();
   const mat = stainMatrix(tod, warm);
   let extra = '', pre = '', inner = body;
@@ -1535,6 +1594,9 @@ const BIRD_CM = {
   passerinis_tanager: 16, great_kiskadee: 23, red_legged_honeycreeper: 12, montezuma_oropendola: 48, diamond_dove: 20, willie_wagtail: 20, apostlebird: 31, australian_ringneck: 36,
   american_robin: 25, red_bellied_woodpecker: 24, indigo_bunting: 13, northern_flicker: 30, rufous_hummingbird: 8, california_scrub_jay: 29,
   inca_dove: 20, hooded_oriole: 19, gilded_flicker: 28, house_sparrow: 15, song_thrush: 23, eurasian_jay: 34,
+  rufous_tailed_hummingbird: 10, bananaquit: 11, collared_aracari: 40, cockatiel: 32, spinifex_pigeon: 21, crimson_chat: 12,
+  white_throated_sparrow: 17, red_winged_blackbird: 22, rose_breasted_grosbeak: 20, golden_crowned_sparrow: 18, band_tailed_pigeon: 37, townsends_warbler: 12,
+  eastern_screech_owl: 21, western_screech_owl: 22, elf_owl: 14, tawny_owl: 38, black_and_white_owl: 38, australian_boobook: 30,
 };
 const ART_FILL = {
   black_capped_chickadee: 0.72, mourning_dove: 0.91, american_goldfinch: 0.62, northern_cardinal: 0.86, blue_jay: 0.98, carolina_wren: 0.68, baltimore_oriole: 0.84,
@@ -1551,6 +1613,10 @@ const ART_FILL = {
   passerinis_tanager: 0.72, great_kiskadee: 0.85, red_legged_honeycreeper: 0.62, montezuma_oropendola: 0.9, diamond_dove: 0.77, willie_wagtail: 0.8, apostlebird: 0.87, australian_ringneck: 0.86,
   american_robin: 0.89, red_bellied_woodpecker: 0.66, indigo_bunting: 0.6, northern_flicker: 0.97, rufous_hummingbird: 0.74, california_scrub_jay: 0.82,
   inca_dove: 0.91, hooded_oriole: 0.78, gilded_flicker: 0.8, house_sparrow: 0.7, song_thrush: 0.78, eurasian_jay: 0.88,
+  rufous_tailed_hummingbird: 0.82, bananaquit: 0.56, collared_aracari: 0.83, cockatiel: 0.85, spinifex_pigeon: 0.8, crimson_chat: 0.62,
+  white_throated_sparrow: 0.74, red_winged_blackbird: 0.79, rose_breasted_grosbeak: 0.74, golden_crowned_sparrow: 0.76, band_tailed_pigeon: 0.96, townsends_warbler: 0.6,
+  // owls stand upright, so their length is their height (crown to tail tip, ear tufts left out), measured from js/art/owl.js
+  eastern_screech_owl: 0.63, western_screech_owl: 0.64, elf_owl: 0.56, tawny_owl: 0.79, black_and_white_owl: 0.82, australian_boobook: 0.83,
 };
 const SIZE_CM = { s: 13, m: 24, l: 40 };
 /** Scene units per real cm on a layer of scale 1 (the 4-heap canoe, 154 units, is about 38 cm: a cosy, bird-sized vessel). */

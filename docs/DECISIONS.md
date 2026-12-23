@@ -6,7 +6,7 @@ clearly asked for or approved are here; ideas and open questions live in [BACKLO
 ## 2026-12-23
 
 - **Moving house:** "Can we make a way to stay in a location? Let's say i started in hedgerow but want to move to
-  Eastern backyard." Built in 1.15.0 as a "Move house" option on the Travel screen (see [DESIGN.md](DESIGN.md)).
+  Eastern backyard." Built in 1.16.0 as a "Move house" option on the Travel screen (see [DESIGN.md](DESIGN.md)).
   On Claude's card Monti chose "Keep the ones you've seen": the old home's birds you have seen at the porch stay on
   the list, and the ones you never saw go back to being trip finds. The price is Claude's, not Monti's.
 - **Night birds:** "We should consider some night birds too. Owls showing up at night might be a nice addition to

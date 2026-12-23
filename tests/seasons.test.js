@@ -44,9 +44,15 @@ test('migrants: out of their months they come at the straggler share; in season 
   const jan = rateOf(sJ, 'ruby_throated_hummingbird', JAN), jul = rateOf(sY, 'ruby_throated_hummingbird', JUL);
   assert.ok(jul > 0);
   assert.ok(Math.abs(jan / jul - E.TUNING.season.straggler) < 1e-9, `${jan} vs ${jul}`);
-  // a year-round bird does not care
+  // a year-round bird does not care: always present, and level with the other year-round regulars in every month (its
+  // absolute rate can still rise in summer, when a winter visitor on the same seed, the white-throated sparrow, has left
+  // and the porch's traffic is shared among fewer birds)
   const tJ = home(JAN), tY = home(JUL);
-  assert.ok(Math.abs(rateOf(tJ, 'black_capped_chickadee', JAN) - rateOf(tY, 'black_capped_chickadee', JUL)) < 1e-9);
+  assert.equal(E.presenceOf('black_capped_chickadee', JAN), 1);
+  assert.equal(E.presenceOf('black_capped_chickadee', JUL), 1);
+  const lvl = (s, t) => rateOf(s, 'black_capped_chickadee', t) / rateOf(s, 'mourning_dove', t);
+  assert.ok(rateOf(tJ, 'black_capped_chickadee', JAN) > 0);
+  assert.ok(Math.abs(lvl(tJ, JAN) - lvl(tY, JUL)) < 1e-9);
   const info = E.migrantInfo('ruby_throated_hummingbird', JAN);
   assert.deepEqual([info.away, info.back, info.from, info.to], [true, Date.UTC(2027, 4, 1), 4, 8]);
   assert.equal(E.migrantInfo('blue_jay', JAN), null);
@@ -193,7 +199,10 @@ test('rare looks: a rare visitor stays longer, leaves a golden feather, and its 
       const g = s.gifts.slice(gifts0).find(x => x.speciesId === v.speciesId);
       assert.ok(g && g.feathers >= 1, 'a golden feather');
     }
-    assert.equal(E.journalCompletion(s).rare, 1);
+    // with the chance raised 40-fold another species may also turn up rare while this one stays: count what was seen
+    const rareSeen = Object.values(s.journal).filter(j => j.rare && j.rare.seen > 0).length;
+    assert.ok(rareSeen >= 1);
+    assert.equal(E.journalCompletion(s).rare, rareSeen);
     assert.equal(E.journalCompletion(s).rarePhotos, 1);
   } finally { E.TUNING.rare.chance = E.TUNING.rare.chance.map(c => c / 40); }
 });
@@ -227,7 +236,7 @@ test('save upgrade v11 -> v12: journal rare records and seasonal looks are kept 
   old.visitors = (old.visitors || []).map(v => ({ ...v, morph: 'nonsense' }));
   old.away = { visits: {}, rareVisits: [{ speciesId: 'blue_jay', morph: 'x' }, { speciesId: 'nope' }], migrantsBack: ['blue_jay', 'baltimore_oriole'], season: 'monsoon' };
   const m = E.migrate(JSON.parse(JSON.stringify(old)));
-  assert.equal(m.version, 12);
+  assert.equal(m.version, E.VERSION);
   assert.deepEqual(m.journal.blue_jay.rare, { look: 'leucistic', firstAt: JAN + HOUR, seen: 1, photo: { speciesId: 'blue_jay', quality: 5, morph: 'leucistic' } });
   assert.equal(m.journal.american_goldfinch.looks.w, true);
   assert.equal(m.journal.mourning_dove.rare, undefined);

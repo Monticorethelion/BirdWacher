@@ -22,13 +22,14 @@ test('keepsakes are a long tail: few on day 1, they lag the home list for weeks,
   // a pacing test of keepsakes, not of the calendar: without seasons, so a migrant brought home in its off months does not lag
   const st0 = E.TUNING.season.straggler; E.TUNING.season.straggler = 1; tt.after(() => { E.TUNING.season.straggler = st0; });
   for (const [seed, home] of [[3, 'eastern_backyard'], [4, 'rainforest_lodge'], [5, 'english_hedgerow']]) {
-    const r = simulate({ profile: 'casual', days: 60, seed, home });
+    const r = simulate({ profile: 'casual', days: 70, seed, home });
     const d = n => r.days[n - 1];
     assert.ok(d(1).keepsakes <= 2, `${home}: ${d(1).keepsakes} keepsakes on day 1`);
     for (const n of [10, 20]) assert.ok(d(n).listed - d(n).keepsakes >= 4, `${home} day ${n}: listed ${d(n).listed}, keepsakes ${d(n).keepsakes}`);
     assert.ok(d(28).keepsakes <= BIRDS.length - 3, `${home}: the keepsake set is still open after four weeks (${d(28).keepsakes})`);
     assert.ok(d(42).keepsakes - d(20).keepsakes >= 10, `${home}: ${d(42).keepsakes - d(20).keepsakes} new keepsakes in weeks 3-6`);
-    assert.equal(d(60).keepsakes, BIRDS.length, `${home}: the pity in days completes the set (${d(60).keepsakes}/${BIRDS.length} by day 60)`);
+    // 103 birds (with the owls) reach the home list later than 97 did, so the set now closes in days 60 to 70
+    assert.equal(d(70).keepsakes, BIRDS.length, `${home}: the pity in days completes the set (${d(70).keepsakes}/${BIRDS.length} by day 70)`);
     assert.equal(r.days.at(-1).lost, 0);
   }
 });
@@ -84,7 +85,7 @@ test('birdNeeds: foods with their feeders, liked items, and whether it comes now
   for (const b of BIRDS) {
     const n = E.birdNeeds(s, b.id);
     assert.deepEqual(n.foods.map(f => f.seedId), b.diet);
-    assert.equal(n.foods[0].favourite, true);
+    if (b.night) assert.equal(n.night, true); else assert.equal(n.foods[0].favourite, true);   // owls eat no seed
     for (const f of n.foods) { assert.ok(f.feeders.length >= 1); for (const id of f.feeders) assert.ok(ITEM_BY_ID[id].accepts.includes(f.seedId)); }
     assert.deepEqual(n.likes.map(l => l.itemId), b.likes);
     assert.equal(n.eatsFreeSeed, b.diet.includes('mixed_seed'));
