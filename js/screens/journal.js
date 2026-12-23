@@ -1112,7 +1112,6 @@ export function mount(el, ctx) {
       ${tags}
       ${story}
       ${legendBlock}
-      ${rareBlock}
       <h3 class="jr-sec">Keepsake</h3>${keep}
       ${at ? '' : '<button class="btn small secondary jr-xgo" data-go="travel">Plan an expedition</button>'}
     </div>`;
@@ -1274,6 +1273,7 @@ export function mount(el, ctx) {
       ${story}
       ${stats}
       ${notesBlock}
+      ${rareBlock}
       ${photoBlock}
       <h3 class="jr-sec">Keepsake</h3>${keep}
       ${wants}
