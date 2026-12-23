@@ -110,6 +110,16 @@ What the critics still want:
   - The takahē wing blend uses an SVG blur mask, checked in Chromium only, not yet on an Android WebView.
   - Kākāpō Recovery volunteers apply; the game's framing ("on the roster") is a simplification.
 
+- **Second wave of new birds, part 1, critic leftovers** (1.10.0, 2026-12-23). Final birder critic after 3 loops:
+  8.5/10 polish, 8.5/10 accuracy ("close, not wowed").
+  - Northern Flicker: in the dust bath and sleep the black bib wraps round the neck like a collar; in sleep and sing
+    the male's red moustache runs off the gape and reads a little like a mouth.
+  - Indigo Bunting female: the buff wing bars are long slashes; two short faint bars on the shoulder would be truer.
+    The male shows no wing in flight.
+  - Rufous Hummingbird female: at journal size the orange throat spot sits like a lip under the bill.
+  - California Scrub-Jay: the flying tail is a flat paddle. Red-bellied female: the red nasal tuft reads like a
+    nose dot.
+
 ## Known bugs
 
 - The shop's stream-treat note still says "One per stage spot. On a ★ spot a treat is a centrepiece". It should
