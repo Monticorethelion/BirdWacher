@@ -7,7 +7,7 @@ import { itemSVG, treatSVG, camFoodSVG, camFoodInner, vesselSVG, decorSVG, camSp
 import { birdSVG } from '../art/bird.js';
 import { camPlaceSVG, camPlaceFrontSVG, camPlaceLight } from '../art/scenery.js';
 import { ICONS } from '../art/icons.js';
-import { h, esc, fmtNum, fmtDuration, hash01 } from '../ui.js';
+import { h, esc, fmtNum, fmtDuration, hash01, shortfall, glide } from '../ui.js';
 
 const STREAM_GEAR = ['streaming_kit', 'parabolic_mic', 'trail_cam'];
 const PHOTO_GEAR = ['phone_cam', 'point_shoot', 'zoom_lens', 'tripod', 'trail_cam'];
@@ -1222,10 +1222,11 @@ function comingNow(state) {
   return out;
 }
 /** Best and usual stars my camera bag manages (optionally with extra gear). */
-export function cameraStars(state, extra = []) {
+/** `body`: work it out as if photos were taken with this camera, not the best one in the bag. */
+export function cameraStars(state, extra = [], body = null) {
   const has = id => !!state.owned[id] || extra.includes(id);
-  const body = Math.max(...['phone_cam', 'point_shoot'].filter(has).map(id => ITEM_BY_ID[id].photo.body), 1.6);
-  const base = body + (has('zoom_lens') ? ITEM_BY_ID.zoom_lens.photo.lens : 0) + (has('tripod') ? ITEM_BY_ID.tripod.photo.steady : 0);
+  const cam = Math.max(...(body ? [body] : ['phone_cam', 'point_shoot'].filter(has)).map(id => ITEM_BY_ID[id].photo.body), 1.6);
+  const base = cam + (has('zoom_lens') ? ITEM_BY_ID.zoom_lens.photo.lens : 0) + (has('tripod') ? ITEM_BY_ID.tripod.photo.steady : 0);
   const T = E.TUNING;
   // a typical shy bird (shy 0.7): the zoom lens cuts its penalty
   const shy = 0.7 * (T.shyPhoto || 1.6) * (has('zoom_lens') ? (T.zoomShy ?? 0.4) : 1);
@@ -1688,7 +1689,8 @@ export function mount(el, ctx) {
     return true;
   };
   const curRig = () => E.setupInfo(ctx.store.get()).rig;
-  const buyErr = (res, name, need) => ctx.toast(res.error === 'needs_subscribers' ? `The ${name} unlocks at ${fmtNum(need)} fans` : res.error === 'cannot_afford' ? `Not enough for the ${name} yet` : res.error === 'max_owned' ? `Four of those is plenty` : 'Could not get that');
+  const short = price => `Not quite: ${shortfall(ctx.store.get(), price)}`;
+  const buyErr = (res, name, need, price) => ctx.toast(res.error === 'needs_subscribers' ? `The ${name} unlocks at ${fmtNum(need)} fans` : res.error === 'cannot_afford' ? short(price) : res.error === 'max_owned' ? `Four of those is plenty` : 'Could not get that');
   body.addEventListener('toggle', e => { if (e.target.classList && e.target.classList.contains('st-fmore')) fcMore = e.target.open; }, true);
   tabsEl.addEventListener('click', e => {
     const b = e.target.closest('[data-tab]'); if (!b || b.dataset.tab === tab) return;
@@ -1744,10 +1746,10 @@ export function mount(el, ctx) {
       const k = info.kit.find(x => x.vessel.id === id);
       if (vessels[selSlot] === id) return;
       if (!k || k.free < 1) {
-        if (!k || !k.canBuy) { buyErr({ error: k ? k.reason || (k.owned ? 'cannot_afford' : '') : '' }, k ? k.vessel.name : 'vessel', k ? k.vessel.subs : 0); return; }
+        if (!k || !k.canBuy) { buyErr({ error: k ? k.reason || (k.owned ? 'cannot_afford' : '') : '' }, k ? k.vessel.name : 'vessel', k ? k.vessel.subs : 0, k && k.vessel.price); return; }
         if (!sure('vessel:' + id, b)) return;
         const res = ctx.store.dispatch('buyVessel', { vesselId: id });
-        if (!res.ok) { buyErr(res, k.vessel.name, k.vessel.subs); return; }
+        if (!res.ok) { buyErr(res, k.vessel.name, k.vessel.subs, k.vessel.price); return; }
         burst(at, 0, `${k.vessel.name}!`);
       }
       vessels[selSlot] = id;
@@ -1765,7 +1767,7 @@ export function mount(el, ctx) {
         const x = E.setupInfo(s).decor.find(d => d.decorId === id);
         if (x && E.canAfford(s, x.price) && !sure('decor:' + id, b)) return;
         const res = ctx.store.dispatch('buyDecor', { decorId: id });
-        if (!res.ok) { ctx.toast(res.error === 'cannot_afford' ? 'Not enough trinkets for that yet' : 'Could not get that'); return; }
+        if (!res.ok) { ctx.toast(res.error === 'cannot_afford' ? short(E.setupInfo(ctx.store.get()).decor.find(d => d.decorId === id).price) : 'Could not get that'); return; }
       }
       const decor = curRig().decor.slice(); decor[selDecor] = id || null;
       if (rig({ decor }) && id) { const n = decor.length; for (let k = 1; k <= n; k++) if (!decor[(selDecor + k) % n]) { selDecor = (selDecor + k) % n; refreshSetup(); break; } }
@@ -1777,12 +1779,12 @@ export function mount(el, ctx) {
       if (E.setupInfo(ctx.store.get()).locations.find(o => o.location.id === id)?.canUnlock && !sure('loc:' + id, b)) return;
       const res = ctx.store.dispatch('unlockLocation', { locationId: id });
       const l = LOCATION_BY_ID[id];
-      if (!res.ok) { ctx.toast(res.error === 'needs_subscribers' ? `The ${l.name} opens at ${fmtNum(l.subs)} fans` : res.error === 'cannot_afford' ? `The trip to the ${l.name} costs more than I have` : 'Could not go there'); return; }
+      if (!res.ok) { ctx.toast(res.error === 'needs_subscribers' ? `The ${l.name} opens at ${fmtNum(l.subs)} fans` : res.error === 'cannot_afford' ? short(l.price) : 'Could not go there'); return; }
       ctx.toast(`New place to film: the ${l.name}!`);
       const s1 = ctx.store.get();
       if (s1.channel.recap && !s1.channel.recap.seen) ctx.store.dispatch('dismissStreamRecap');
       lastFc = null; tab = 'channel'; render(true);
-      body.querySelector('.st-camwrap')?.scrollIntoView({ block: 'center', behavior: 'smooth' });
+      body.querySelector('.st-camwrap')?.scrollIntoView({ block: 'center', behavior: glide() });
       return;
     }
     if (act === 'advice') {
@@ -1823,7 +1825,7 @@ export function mount(el, ctx) {
       const res = ctx.store.dispatch('unlockStage', { stageId: id });
       if (!res.ok) {
         const st = STAGE_BY_ID[id];
-        ctx.toast(res.error === 'needs_subscribers' ? `The ${st.name} needs ${fmtNum(st.subs)} fans` : res.error === 'cannot_afford' ? `The ${st.name} costs more than I have` : 'Could not set that up');
+        ctx.toast(res.error === 'needs_subscribers' ? `The ${st.name} needs ${fmtNum(st.subs)} fans` : res.error === 'cannot_afford' ? short(st.price) : 'Could not set that up');
         return;
       }
       justUnlocked = id; lastFc = null;
@@ -1835,15 +1837,15 @@ export function mount(el, ctx) {
       }
       ctx.toast(`New stage: the ${STAGE_BY_ID[id].name}!`);
       tab = 'channel'; render(true);
-      body.querySelector('.st-camwrap')?.scrollIntoView({ block: 'center', behavior: 'smooth' });
+      body.querySelector('.st-camwrap')?.scrollIntoView({ block: 'center', behavior: glide() });
       return;
     }
     if (act === 'golive') {
-      if (b.dataset.risky === '1') { confirmLive = true; refreshSetup(); body.querySelector('.st-confirm')?.scrollIntoView({ block: 'center', behavior: 'smooth' }); return; }
+      if (b.dataset.risky === '1') { confirmLive = true; refreshSetup(); body.querySelector('.st-confirm')?.scrollIntoView({ block: 'center', behavior: glide() }); return; }
       justUnlocked = null; goLive(); return;
     }
     if (act === 'golive-yes') { justUnlocked = null; goLive(); return; }
-    if (act === 'golive-no') { confirmLive = false; refreshSetup(); body.querySelector('.st-camwrap')?.scrollIntoView({ block: 'center', behavior: 'smooth' }); return; }
+    if (act === 'golive-no') { confirmLive = false; refreshSetup(); body.querySelector('.st-camwrap')?.scrollIntoView({ block: 'center', behavior: glide() }); return; }
     if (act === 'again') {
       const s = ctx.store.get();
       if (E.channelInfo(s).unclaimed >= 1) { const res = ctx.store.dispatch('claimChannel'); if (res.ok) burst(at, res.coins, `+${res.coins}`); }
@@ -1865,7 +1867,7 @@ export function mount(el, ctx) {
     }
     if (act === 'pantryup') {
       const res = ctx.store.dispatch('upgradePantry');
-      if (!res.ok) { ctx.toast('Not enough for the new shelves yet'); return; }
+      if (!res.ok) { ctx.toast(short(E.pantryInfo(ctx.store.get()).next?.price)); return; }
       ctx.toast(`${E.pantryInfo(ctx.store.get()).name}: room for ${fmtNum(res.capacity)} scoops!`);
       render(true); return;
     }
@@ -1893,15 +1895,16 @@ export function mount(el, ctx) {
       const head = body.querySelector('.st-chead .grow');
       head.innerHTML = `<input class="st-input" id="st-rename" aria-label="Channel name" maxlength="28" value="${esc(cur)}"><div class="row"><button class="btn small" data-act="saveName">Save</button><button class="btn small secondary" data-act="cancelName">Cancel</button></div>`;
       head.querySelector('input').focus();
+      head.querySelector('input').onkeydown = e => { const go = { Enter: 'saveName', Escape: 'cancelName' }[e.key]; if (go) { e.preventDefault(); head.querySelector(`[data-act="${go}"]`).click(); } };
       editing = true; // keep the editor open until saved or cancelled
       return;
     }
     if (act === 'saveName') {
       const res = ctx.store.dispatch('renameChannel', { name: body.querySelector('#st-rename').value });
       if (!res.ok) ctx.toast('That name will not fit on the sign');
-      render(true); return;
+      render(true); body.querySelector('.st-rename')?.focus({ preventScroll: true }); return;
     }
-    if (act === 'cancelName') { render(true); return; }
+    if (act === 'cancelName') { render(true); body.querySelector('.st-rename')?.focus({ preventScroll: true }); return; }
     if (act === 'claim') {
       const res = ctx.store.dispatch('claimChannel');
       if (!res.ok) { ctx.toast('Nothing in the jar yet'); return; }
@@ -1927,7 +1930,7 @@ export function mount(el, ctx) {
       if (!res.ok) { ctx.toast('Not finished yet'); return; }
       funded.push({ grant: g, reward: res.reward, until: ctx.now() + 3500 });
       render(true);
-      body.querySelector('.st-letter.funded')?.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+      body.querySelector('.st-letter.funded')?.scrollIntoView({ block: 'nearest', behavior: glide() });
       setTimeout(() => { if (body.isConnected) render(true); }, 3600);
       return;
     }

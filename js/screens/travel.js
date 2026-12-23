@@ -1,6 +1,7 @@
 // Travel screen: the travel desk (open destinations with a featured/wanted bird and exact bring-home odds,
 // filled pages folded away), the boarding pass, the trip postcard with live suitcase odds, the bring-home
 // reveal, and the habitat reserves. Owned by the travel part.
+import { glide } from '../ui.js';
 import * as E from '../engine.js';
 import { count, withA, withThe } from '../ui.js';
 import { REGIONS, BIRDS, BIRDS_BY_REGION, BIRD_BY_ID } from '../data/birds.js';
@@ -34,6 +35,7 @@ const iName = id => (ITEM_BY_ID[id] ? ITEM_BY_ID[id].name : id);
 const TAPES = ['', 'pink', 'mint', 'blue'];
 const CUR = [['coins', 'coin'], ['trinkets', 'trinket'], ['feathers', 'feather']];
 const tilt = (key, amp = 1.6) => ((hash01(key) - 0.5) * 2 * amp).toFixed(2);
+const hereWord = trip => (trip.ready ? 'Trip over' : "You're here");
 const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
 
 function priceChips(price) {
@@ -180,9 +182,9 @@ function invitesHTML(state, now) {
       let how;
       if (x.lured) how = `Tempted! Expect it about every <b>${shortTime(x.everyMs)}</b>${b.rarity >= 4 ? ' (rare: be patient)' : ''}.`;
       else {
-        const fav = n.foods.find(f => f.feederOwned) || n.foods[0];
+        const fav = easiestFood(state, n.foods);
         const like = n.likes.find(l => l.owned) || n.likes[0];
-        const food = fav ? `${esc(iName(fav.seedId).toLowerCase())}${fav.feederOwned || fav.seedId === 'mixed_seed' ? '' : ` (in a ${esc(iName(fav.feeders[0]).toLowerCase())})`}` : '';
+        const food = fav ? `${esc(iName(fav.seedId).toLowerCase())}${fav.seedId === 'mixed_seed' || fav.feeders.includes(state.porch.feeder.itemId) ? '' : ` (${feederFor(state, fav)})`}` : '';
         how = `Not tempted yet. Put out ${food}${like ? ` or ${like.owned ? 'your' : 'a'} ${esc(iName(like.itemId).toLowerCase())}` : ''}.`;
       }
       return `<div class="tv-inv-row ${x.lured ? 'lured' : ''}"><span class="sticker">${bird(x.speciesId, 44)}</span><span><b>${esc(b.name)}</b>${rarityDots(b.rarity)}<br><small>${how}</small></span></div>`;
@@ -307,7 +309,7 @@ function destCardHTML(state, o, i) {
       : `<button class="${cls}" data-want="${o.regionId}|${b.id}" aria-label="Want this one: ${esc(label)}, ${esc(o.region.name)}, no. ${i + 1}" aria-pressed="${!!(f && f.wanted && f.b.id === b.id)}">${bird(b.id, 40, 'perch')}${rarityDots(b.rarity)}</button>`;
   }).join('');
   let action;
-  if (here) action = `<span class="stamp tv-here">You're here</span>`;
+  if (here) action = `<span class="stamp tv-here">${hereWord(trip)}</span>`;
   else if (trip) action = `<button class="btn secondary small" disabled>One trip at a time</button>`;
   else if (o.reason === 'expedition_in_progress') action = `<button class="btn secondary small" disabled>Away on an expedition</button>`;
   else if (o.reason === 'invites_waiting') action = `<span class="tv-short">guests first</span>`;
@@ -343,7 +345,7 @@ function doneCardHTML(state, o) {
   const fi = fareInfo(state, o);
   const birds = BIRDS_BY_REGION[o.regionId] || [];
   let action;
-  if (trip && trip.regionId === o.regionId) action = `<span class="stamp tv-here">You're here</span>`;
+  if (trip && trip.regionId === o.regionId) action = `<span class="stamp tv-here">${hereWord(trip)}</span>`;
   else if (trip || state.expedition || !o.affordable) action = '';
   else action = `<button class="btn secondary small" data-book="${o.regionId}" aria-label="Holiday: ${esc(r.name)}">Holiday</button>`;
   return `
@@ -475,11 +477,20 @@ function burstHTML() {
   return `<div class="tv-rays" aria-hidden="true"></div><div class="tv-confetti" aria-hidden="true">${conf}</div><div class="tv-sparks" aria-hidden="true">${sparks}</div>`;
 }
 
+/** How a food gets to the birds: the feeder that is hanging takes it, one in the shed does, or it needs a new one. */
+function feederFor(state, f) {
+  if (f.feeders.includes(state.porch.feeder.itemId)) return 'your feeder takes it';
+  const own = f.feeders.find(x => state.owned[x]);
+  return own ? `hang up your ${esc(iName(own))}` : `needs a ${esc(iName(f.feeders[0]))}`;
+}
+/** The food to suggest first: one the hanging feeder takes, then one for a feeder in the shed. */
+const easiestFood = (state, foods) => foods.find(f => f.feeders.includes(state.porch.feeder.itemId)) || foods.find(f => f.feederOwned) || foods[0];
+
 function needsHTML(state, id) {
   const n = E.birdNeeds(state, id);
   if (!n) return '';
   const foods = n.foods.map(f => {
-    const fits = f.feederOwned ? 'your feeder takes it' : `needs a ${esc(iName(f.feeders[0]))}`;
+    const fits = feederFor(state, f);
     return `<li><span class="tv-food sticker">${itemSVG(f.seedId, { size: 40 })}</span><span><b>${esc(iName(f.seedId))}</b>${f.favourite ? ' <span class="tv-fav">favourite</span>' : ''}<br><small>${f.seedId === 'mixed_seed' ? 'free, always out' : fits}</small></span></li>`;
   }).join('');
   const likes = n.likes.length ? `<p class="tv-likes">Also fond of: ${n.likes.map(l => `<b>${esc(iName(l.itemId))}</b>`).join(', ')}</p>` : '';
@@ -1096,7 +1107,8 @@ export function mount(el, ctx) {
           ${choices.map(id => {
             const b = BIRD_BY_ID[id];
             const n = E.birdNeeds(s, id);
-            const eats = n ? (n.eatsFreeSeed ? 'eats the free mixed seed' : n.foods.some(f => f.feederOwned) ? `eats ${esc(iName(n.foods.find(f => f.feederOwned).seedId).toLowerCase())}, your feeder takes it` : `needs a ${esc(iName(n.foods[0].feeders[0]))}`) : '';
+            const f = n && easiestFood(s, n.foods);
+            const eats = !n ? '' : n.eatsFreeSeed ? 'eats the free mixed seed' : `eats ${esc(iName(f.seedId).toLowerCase())}: ${feederFor(s, f)}`;
             return `<button class="tv-choice ${pick === id ? 'on' : ''}" data-pick="${id}" aria-pressed="${pick === id}" style="--tilt:${tilt(id, 3)}deg">
               <span class="sticker">${bird(id, 64)}</span>
               <span class="tv-choice-text"><b>${esc(b.name)}</b>${rarityDots(b.rarity)}<small>${eats}</small>${id === want ? '<span class="tv-new want">wanted!</span>' : ''}</span>
@@ -1144,7 +1156,7 @@ export function mount(el, ctx) {
 
   function openExpBooking(expeditionId) {
     let guide = false;
-    sheet = openSheet('', { center: true, onClose: () => { sheet = null; } });
+    sheet = openSheet('', { center: true, label: 'Expedition permit', onClose: () => { sheet = null; } });
     sheet.el.classList.add('tv-sheet');
     const s2 = sheet;
     const draw = () => {
@@ -1173,7 +1185,7 @@ export function mount(el, ctx) {
         xCount = 0;
         setTimeout(() => { if (s2.el.isConnected) s2.close(); }, 1000);
         render();
-        try { el.scrollTo({ top: 0, behavior: 'smooth' }); } catch { el.scrollTop = 0; }
+        try { el.scrollTo({ top: 0, behavior: glide() }); } catch { el.scrollTop = 0; }
       }
     });
   }

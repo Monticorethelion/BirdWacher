@@ -19,6 +19,7 @@ public class MainActivity extends BridgeActivity {
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
+        registerPlugin(SaveFilePlugin.class);   // before the page loads, so the game can see it
         super.onCreate(savedInstanceState);
         keepClearOfSystemBars();
         // Back asks the game first (js/main.js, porchlightBack): it closes an open card or returns to the porch.

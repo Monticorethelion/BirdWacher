@@ -47,8 +47,15 @@ export async function go(id, params) {
   const chrome = id !== 'onboarding';
   hudEl.hidden = !chrome; tabsEl.hidden = !chrome;
   cleanup = mod.mount(screenEl, { ...ctx, params: params || {} }) || null;
-  renderTabs();
+  renderTabs(); fitTabs();
 }
+/** With large text a long tab name can outgrow its tab: then all five get a smaller one. */
+function fitTabs() {
+  tabsEl.classList.remove('tight');
+  tabsEl.classList.toggle('tight', [...tabsEl.querySelectorAll('.tab > span:not(.badge)')].some(s => s.offsetWidth > s.parentElement.clientWidth - 2));
+}
+window.addEventListener('resize', fitTabs);
+document.fonts?.addEventListener?.('loadingdone', fitTabs);   // the stand-in font is wider than ours
 
 const tabName = (label, badge) => label + (!badge ? '' : /\d/.test(badge) ? `, ${badge} new` : ', something new');
 function renderTabs() {

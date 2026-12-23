@@ -6,7 +6,7 @@ import { BIRD_BY_ID } from '../data/birds.js';
 import { itemSVG, seedPileSVG, treatSVG } from '../art/items.js';
 import { birdSVG } from '../art/bird.js';
 import { ICONS } from '../art/icons.js';
-import { h, esc, openSheet, closeSheet, fmtNum, hash01 } from '../ui.js';
+import { h, esc, openSheet, closeSheet, fmtNum, hash01, shortfall, CUR_WORD } from '../ui.js';
 import { grantWants, cameraStars, channelOutlook, fmtEta } from './studio.js';
 
 const CATS = [
@@ -18,7 +18,6 @@ const CATS = [
   { id: 'porch', label: 'Upgrades', tape: 'mint' },
 ];
 const CUR = [['coins', 'coin'], ['trinkets', 'trinket'], ['feathers', 'feather']];
-const CUR_WORD = { coins: ['coin', 'coins'], trinkets: ['trinket', 'trinkets'], feathers: ['golden feather', 'golden feathers'] };
 const TIER_NAMES = ['Spruced up', 'Hand-painted', 'Heirloom'];
 
 let category = 'feeder';
@@ -71,11 +70,6 @@ function priceHTML(price, cls = '') {
   return `<span class="sh-price ${cls}">${parts.map(p => `<span class="sh-amt">${icon(p.ic)}<b>${fmtNum(p.n)}</b><span class="sr-only"> ${CUR_WORD[p.k][p.n === 1 ? 0 : 1]}</span></span>`).join('')}</span>`;
 }
 function scalePrice(price, q) { const o = {}; for (const [k] of CUR) if (price[k]) o[k] = price[k] * q; return o; }
-function shortfall(state, price) {
-  const out = [];
-  for (const [k] of CUR) { const need = (price[k] || 0) - Math.floor(state[k] || 0); if (need > 0) out.push(`${fmtNum(need)} ${CUR_WORD[k][need === 1 ? 0 : 1]}`); }
-  return out.length ? `need ${out.join(' + ')} more` : '';
-}
 const met = (state, id) => { const j = state.journal[id]; return !!(j && (j.seenHome || j.seenAway)); };
 /**
  * Who an item would bring, honestly: for each listed bird, 'new' (would start visiting), 'more' (comes more often),
@@ -150,6 +144,8 @@ function attractRow(state, bi, max = 4, tags = true) {
 function tierStars(tier) {
   return `<span class="sh-tier" role="img" aria-label="${tier ? TIER_NAMES[tier - 1] : 'not upgraded'}">${'✦'.repeat(tier)}<i>${'✦'.repeat(3 - tier)}</i></span>`;
 }
+/** "Tube or Tray feeder", "Suet cage", "Nectar feeder" */
+function listFeeders(ids) { const last = ITEM_BY_ID[ids[ids.length - 1]]; return ids.map(feederShort).join(' or ') + (last && / Feeder$/.test(last.name) ? ' feeder' : ''); }
 function feederShort(id) { return (ITEM_BY_ID[id]?.name || id).replace(/ Feeder$/, '').replace(/^Suet Cage$/, 'Suet cage'); }
 
 function statusOf(state, row) {
@@ -181,7 +177,7 @@ function cardHTML(state, row, wants) {
   if (it.category === 'seed' && !it.free) {
     const fits = row.feeders || [];
     const ownedFit = fits.some(f => state.owned[f]);
-    if (!ownedFit) extra = `<div class="sh-fits warn">needs: ${fits.map(feederShort).join(' or ')}</div>`;
+    if (!ownedFit) extra = `<div class="sh-fits warn">needs: ${listFeeders(fits)}</div>`;
   }
   if (it.category === 'camera') extra = `<div class="sh-fits">${esc(gearShort(state, it))}</div>`;
   if ((it.category === 'furniture' || it.category === 'toy') && row.owned) extra += `<div class="sh-fits">${tierStars(row.tier)}</div>`;
@@ -212,7 +208,8 @@ function gearShort(state, it) {
   if (it.photo?.body || it.photo?.lens || it.photo?.steady) {
     const now = cameraStars(state), w = cameraStars(state, [it.id]);
     const bits = [];
-    if (state.owned[it.id]) return it.photo.body ? `usually ${now.usual}★ · best ${now.best}★` : it.photo.lens ? `shy birds ${now.shyUsual}★` : 'steadier shots';
+    const own = it.photo.body ? cameraStars(state, [], it.id) : now;
+    if (state.owned[it.id]) return it.photo.body ? `usually ${own.usual}★ · best ${own.best}★` : it.photo.lens ? `shy birds ${now.shyUsual}★` : 'steadier shots';
     if (it.photo.lens) bits.push(`shy birds stay put: ${now.shyUsual}→${w.shyUsual}★`);
     if (it.photo.steady) bits.push('no blurry tails');
     if (it.photo.body) bits.push('sharper camera');
@@ -451,8 +448,8 @@ function cameraPreviewHTML(state, it, row) {
   const stars = n => `<span class="sh-stars">${[1, 2, 3, 4, 5].map(i => `<i class="${i <= n ? 'on' : ''}">${ICONS.star}</i>`).join('')}</span>`;
   let out = '';
   if (it.photo) {
-    const a = cameraStars(state), b = cameraStars(state, [it.id]);
     const owned = row.owned;
+    const a = cameraStars(state, [], owned && it.photo.body ? it.id : null), b = cameraStars(state, [it.id]);
     out += `<div class="sh-campv"><div class="label">${owned ? 'My photos with it' : 'My photos, now → with it'}</div>
       <div class="sh-camrow"><span>usually</span>${owned ? stars(a.usual) : `${stars(a.usual)}<span class="sh-arrow">→</span>${stars(b.usual)}`}</div>
       <div class="sh-camrow"><span>best shot</span>${owned ? stars(a.best) : `${stars(a.best)}<span class="sh-arrow">→</span>${stars(b.best)}`}</div></div>`;

@@ -214,7 +214,7 @@
 .st-ic svg { width: 100%; height: 100%; }
 .st-tabs { position: sticky; top: 0; z-index: 3; display: flex; gap: 6px; margin-inline: -12px; padding: 10px 14px 6px; background: var(--paper) var(--grain); border-bottom: 2px dashed rgba(59,47,42,.2); box-shadow: 0 7px 8px -7px rgba(59,47,42,.28); }
 .st-tab {
-  flex: 1; min-height: 46px; border: 0; border-radius: 12px 12px 3px 3px; position: relative;
+  flex: 1; min-height: 46px; padding-inline: 2px; border: 0; border-radius: 12px 12px 3px 3px; position: relative;
   display: inline-flex; align-items: center; justify-content: center; gap: 6px;
   font-family: var(--font-hand); font-weight: 700; font-size: 1.35rem; color: var(--ink-soft);
   background: var(--paper-dark) var(--grain); box-shadow: var(--shadow-paper); transform: translateY(3px);
@@ -822,7 +822,7 @@
 .st-adv small { display: block; color: var(--moss-ink); font-weight: 700; font-size: .8125rem; }
 .st-adv .btn { min-height: 44px; flex: 0 0 auto; }
 .st-adv .st-ic { width: 14px; height: 14px; }
-.st-live .st-tvscreen { height: auto; background: none; }
+.st-live .st-tvscreen { height: auto; background: none; isolation: isolate; }   /* its labels stay inside it, under the tabs when it scrolls */
 .st-live .st-tvscreen .cam { border-radius: 6px; }
 .st-live .st-onair, .st-live .st-watch, .st-loctag { z-index: 7; }
 .st-live .st-watch { left: 70px; right: auto; top: 8px; bottom: auto; line-height: 1.55; }
