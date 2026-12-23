@@ -470,11 +470,16 @@ function cockOfTheRock() {
   // the black tail, angled down behind the branch, its tip just showing below it
   s += cut([[31, 68], [26.6, 77.6], [24.2, 88.6], [27, 92.2, 1], [30.2, 88.4], [34.8, 79.4], [38.6, 72.6]], BK, { id: 't' }) + inside('t', LOD ? '' : line('M31 76l-4 11M34 77l-3.6 9', '#3c3536', 0.7)) + rim('t', BK);
   if (!SIL) s += bough([[3, 90.6], [24, 87.6], [48, 84.8], [72, 82.2], [96, 78.8]], LOD ? 6.4 : 5.8, 3.2, '#6e5442', { id: 'br', moss: LOD ? 3 : 2.6, from: 0.04, to: 0.9 });
-  // body, head and crest in one piece, the bird bowing forward: the crest a tall half-disc from the nape right out over
-  // the bill, its flat underside jutting out past the throat like a visor
-  const body = [[26.6, 66], [29.6, 57.4], [37, 51.6], [43.6, 48.4], [49, 44.8], [53.4, 41], [56.6, 37.6], [59.4, 34.8], [64.6, 31], [71.2, 29.6], [77.6, 31.4], [82.8, 36], [86.2, 42.4], [87.6, 49], [87.4, 55.2, 1], [83.2, 55.8], [79.2, 56.2, 1], [77.4, 60.2], [73, 65.4], [67.6, 71.2], [60.6, 77], [52.4, 80.6], [43, 80.6], [34.6, 77], [28.6, 72]];
+  // the bill: only its yellowish tip peeks out from under the front of the crest
+  s += cut([[83.4, 56.4], [87.8, 56.2], [91.8, 57.6, 1], [88.6, 58.8], [84.2, 58.8]], '#eec456', { sh: 0, j: 0.1 });
+  // body, head and crest in one piece, the bird bowing forward: the crest a tall rounded half-disc from the nape right
+  // out over the bill, sweeping down and forward to a soft point above the bill tip, its underside running smoothly back
+  // into the throat
+  const body = [[26.6, 66], [29.6, 57.4], [37, 51.6], [43.6, 48.4], [49, 44.8], [53.4, 41], [56.6, 37.6], [59.4, 34.8], [64.4, 30.8], [71, 29.4], [79.4, 31.6], [85.4, 36.4], [89.2, 42], [91, 47.4], [91.2, 52.4], [89.6, 55.8], [86.4, 57.6], [82.2, 58.8], [78.6, 61.2], [73, 65.4], [67.6, 71.2], [60.6, 77], [52.4, 80.6], [43, 80.6], [34.6, 77], [28.6, 72]];
+  // (unfound, the crest is drawn about a tenth taller, so the dome still reads in a small ink silhouette)
+  if (SIL) for (const p of body) { const w = Math.max(0, Math.min(1, (p[0] - 55) / 10)); if (p[1] < 58) p[1] -= w * 0.1 * (58 - p[1]); }
   let m = '';
-  m += line('M55 50.6Q66.6 50.4 74.4 53Q77.8 54.4 79.6 56.4', shade(OR, -0.28), LOD ? 1.5 : 1, 0.85); // the lower edge of the crest
+  m += line('M55 50.6Q66.6 50.4 74.4 53Q80.6 55.6 87.4 56.8', shade(OR, -0.28), LOD ? 1.5 : 1, 0.85); // the lower edge of the crest
   if (!LOD) m += line('M61 36Q71 36 80.4 42.6M58.4 41.6Q70 42 83.4 49M57 46.6Q69 47 84.4 53.4', shade(OR, 0.25), 0.8, 0.8) + line('M66 66q1 5 -2.4 9.4M59.6 71q0 4 -3 7', shade(OR, -0.18), 0.8, 0.8);
   s += cut(body, OR, { id: 'b' }) + inside('b', m) + rim('b', OR);
   // the folded wing: black, its front edge orange (the lesser coverts), broad pale grey tertials lying over the rump
@@ -597,11 +602,11 @@ function swordbill() {
   if (!LOD) m += line('M54.4 66.6q-3 5 -7.4 9.4M51.4 66q-2.4 4 -5.6 7', '#7aa858', 1, 0.8);
   s += cut(sp(body), GR, { id: 'b' }) + inside('b', G(m)) + rim('b', GR);
   s += whirr(...S(48.8, 68.6), (LOD ? 26 : 25) * K, -122, '#4f4a52'); // the near wing
-  // the bill: a thin rapier from the face right up into the flower, longer than the body, with the faint upward curve
+  // the bill: a thin rapier from the face right up into the flower, longer than the body, nearly straight with a faint upturn
   const [BX, BY] = S(59.4, 59.6), dx = TX - BX, dy = TY - BY, L = Math.hypot(dx, dy), ux = dx / L, uy = dy / L, nx = -uy, ny = ux;
   const up = [], dn = [];
   for (let i = 0; i <= 8; i++) {
-    const t = i / 8, bow = 1.5 * 4 * t * (1 - t), w = (LOD ? 1.1 : 0.8) * (1 - t * 0.6), cx = BX + dx * t + nx * bow, cy = BY + dy * t + ny * bow;
+    const t = i / 8, bow = 1 * 4 * t * (1 - t), w = (LOD ? 1.1 : 0.8) * (1 - t * 0.6), cx = BX + dx * t + nx * bow, cy = BY + dy * t + ny * bow;
     up.push([cx - nx * w, cy - ny * w]); dn.unshift([cx + nx * w, cy + ny * w]);
   }
   up[8] = [TX + ux * 0.4, TY + uy * 0.4, 1]; dn.shift();
@@ -961,13 +966,20 @@ function farBird(k, kind, x, y, s, d = 1, night = false) {
   let g = '';
   const E = (cx, cy, rx, ry, col, r = 0) => `<ellipse cx="${cx}" cy="${cy}" rx="${rx}" ry="${ry}"${r ? ` transform="rotate(${r} ${cx} ${cy})"` : ''} fill="${col}"/>`;
   const L = (d0, col, w) => `<path d="${d0}" fill="none" stroke="${col}" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round"/>`;
-  if (kind === 'antpitta') { // Maria: round, rufous, grey-capped, on long pale legs, heavy bill
-    g += L('M-1.4 -6L-2 0M1.6 -6L2.4 0M-2 0h-1.6M-2 0h2M2.4 0h2M2.4 0h-1.4', '#d7cdc4', 0.8) + E(0, -11, 5.6, 6.6, '#2a1f1a', 0) + E(0, -11, 5.2, 6.2, '#b2582c') +
-      `<path d="M-5 -14Q-3 -18.4 1.6 -17.6Q4.4 -17 4.6 -14.4Q1 -15.6 -1.6 -13.4Q-4 -11 -5 -9Z" fill="#8c8b7c"/>` + E(-3, -10, 2.4, 4, '#6f6040', -18) +
-      L('M-2.4 -9.4q2 -.8 4.4 0M-2.4 -7.2q2 -.8 4.4 0M-1.6 -5q1.6 -.6 3.2 0', '#3a2216', 0.4) + `<path d="M4.4 -15L7.6 -13.8L4.6 -12.6Z" fill="#2f2a28"/>` + `<circle cx="2.6" cy="-14.6" r=".8" fill="#1f1814"/><circle cx="2.4" cy="-14.9" r=".28" fill="#fff"/>`;
-  } else if (kind === 'cock') { // a blaze of orange: the crest disc, the black wing with its grey tertials, black tail
-    g += `<path d="M-4 -3L-6.6 3.4L-4.6 3.8L-2 -1.6Z" fill="#211c1d"/>` + `<path d="M-6 -4Q-6 -9 -1 -10Q0 -14 3.4 -15Q7.4 -15.4 8.6 -11.6Q9.2 -8.8 8.2 -7.4L6.2 -7Q4.6 -6 3.6 -3.4Q1.4 .4 -2.4 .2Q-5.6 0 -6 -4Z" fill="#f0611c" stroke="#b9420f" stroke-width=".35"/>` +
-      `<path d="M2.6 -6.6Q-1 -8.4 -4 -6.6Q-6 -4.4 -6.4 -1.4Q-2 -3 2 -4.4Z" fill="#211c1d"/><path d="M-1 -6.4Q-3.4 -6.2 -4.6 -4.2L-1.6 -4.8Z" fill="#bfc2c4"/>` + `<circle cx="6.4" cy="-8.4" r=".55" fill="#f7c463"/>` + L('M-.6 .2v1.6M1 0v1.6', '#f2a62a', 0.5);
+  if (kind === 'antpitta') { // Maria: an upright rufous egg, finely barred, grey-capped, on long pale legs, a heavy blunt bill
+    g += L('M-1.5 -5.4L-2.1 0M1.7 -5.4L2.5 0M-2.1 0h-1.7M-2.1 0h2.1M2.5 0h2.1M2.5 0h-1.5', '#bdb3ab', 1.2);
+    const egg = (k0) => `M${f(.2 * k0)} ${f(-19.4 - .4 * k0)}C${f(3.8 + .4 * k0)} ${f(-19.4 - .4 * k0)} ${f(5.6 + .4 * k0)} -14 ${f(5.4 + .4 * k0)} -10C${f(5.2 + .4 * k0)} ${f(-5.6 + .4 * k0)} 3 ${f(-4.2 + .4 * k0)} 0 ${f(-4.2 + .4 * k0)}C-3 ${f(-4.2 + .4 * k0)} ${f(-5.6 - .4 * k0)} ${f(-5.6 + .4 * k0)} ${f(-5.6 - .4 * k0)} -10C${f(-5.6 - .4 * k0)} -14 ${f(-3.6 - .4 * k0)} ${f(-19.4 - .4 * k0)} ${f(.2 * k0)} ${f(-19.4 - .4 * k0)}Z`;
+    g += `<path d="${egg(1)}" fill="#2a1f1a"/><path d="${egg(0)}" fill="#b2582c"/>` +
+      `<path d="M-5 -15.6Q-3.4 -19.4 .8 -19.2Q3.8 -18.8 4.4 -16.4Q1 -17.2 -1.4 -15Q-3.8 -12.6 -5.2 -10.6Z" fill="#8c8b7c"/>` + E(-3.2, -10.8, 2.2, 4.4, '#6f6040', -8) +
+      L('M-1.6 -12.4q2 -.8 4.4 0M-2.2 -10.2q2.2 -.8 4.6 0M-2 -8q2 -.8 4.4 0M-1.4 -5.9q1.6 -.6 3.2 0', '#3a2216', 0.4) +
+      `<path d="M4.1 -17.3L7.1 -16.4Q8 -15.7 7.3 -14.9L4.3 -13.6Z" fill="#2f2a28"/><path d="M4.3 -15.3L7.6 -15.2L7.3 -14.9L4.3 -13.6Z" fill="#6b625c"/>` +
+      `<circle cx="2.4" cy="-15.8" r=".8" fill="#1f1814"/><circle cx="2.2" cy="-16.1" r=".28" fill="#fff"/>`;
+  } else if (kind === 'cock') { // a blaze of orange, bowing: the big rounded half-disc crest bulging forward over the bill
+    // (just its yellow tip showing), the black wing with its grey tertials, black tail
+    g += `<path d="M-4 -3L-6.6 3.4L-4.6 3.8L-2 -1.6Z" fill="#211c1d"/>` + `<path d="M7.4 -7.4L9.6 -6.5L7.2 -6Z" fill="#eec456"/>` +
+      `<path d="M-6.2 -3C-6 -6.6 -3.4 -9.2 -.8 -11.4C1.2 -13.2 3 -15.6 6.2 -15.6Q9 -15.2 9.9 -11.8Q10.3 -9.2 8.8 -7.2Q7.2 -6.3 5.4 -6Q4.2 -5 3.2 -3Q1.2 .4 -2.4 .2Q-5.8 0 -6.2 -3Z" fill="#f0611c" stroke="#b9420f" stroke-width=".35"/>` +
+      L('M3 -8.6Q6 -7.6 8.8 -7.2', '#c84c14', 0.35) +
+      `<path d="M2.6 -6.6Q-1 -8.4 -4 -6.6Q-6 -4.4 -6.4 -1.4Q-2 -3 2 -4.4Z" fill="#211c1d"/><path d="M-1 -6.4Q-3.4 -6.2 -4.6 -4.2L-1.6 -4.8Z" fill="#bfc2c4"/>` + `<circle cx="6.6" cy="-9" r=".55" fill="#f7c463"/>` + L('M-.6 .2v1.6M1 0v1.6', '#f2a62a', 0.5);
   } else if (kind === 'toucan') { // perched upright: black cap, blue-grey front, olive back, the big black-and-red bill with its yellow plate
     g += `<path d="M-3 -4L-5.4 4.8L-3.6 5.2L-1 -2Z" fill="#2b2a2b"/>` + E(0, -9, 3.6, 6.4, '#a9bccd', 8) + `<path d="M-3.4 -11Q-3 -16 .6 -16.4Q2.6 -16.2 3 -14.2Q.4 -14.6 -1 -12Q-2.2 -8 -3 -5Z" fill="#1f1c1d"/>` +
       E(-1.6, -7.6, 2.2, 4.6, '#6c5c37', 10) + `<path d="M2.6 -15.6Q8 -16 11.4 -12.6L11 -12Q7 -13.2 2.8 -12.4Z" fill="#1f1c1d"/><path d="M2.6 -15.4Q3.6 -15.6 4.2 -15.4L4.2 -12.6L2.8 -12.4Z" fill="#8e1f26"/><path d="M4.6 -15.4L6.6 -15.3L6.6 -14.3L4.6 -14.2Z" fill="#f1e08a"/>` +
