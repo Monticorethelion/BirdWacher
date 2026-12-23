@@ -129,6 +129,17 @@ What the critics still want:
   - The takahē wing blend uses an SVG blur mask, checked in Chromium only, not yet on an Android WebView.
   - Kākāpō Recovery volunteers apply; the game's framing ("on the roster") is a simplification.
 
+- **Second wave of new birds, part 3, critic leftovers** (1.13.0, 2026-12-23). Final birder critic after 3 loops:
+  6.9/10 polish, 7.4/10 accuracy (Bananaquit 7.5/8, Hummingbird 7/8, Cockatiel 7/7.5, Crimson Chat 7/7.5, Aracari
+  6.5/7.5, Spinifex Pigeon 6/6.5). A polish pass then fixed the pigeon's wing bars, breast bands, face stripe and crest,
+  the cockatiel's white shoulder and face edge, the aracari's sleeping face, breast spot, band and rump, the chat's mask,
+  throat and red "skirt", the hummingbird's belly and tail join and the bananaquit's eyebrow and throat; not re-scored.
+  - Collared Aracari: the bill could be longer, the nape collar softer, and the tail one graduated shape; the red rump
+    is small in flight; the bird is still dark at phone size.
+  - Cockatiel: the tail could be one long graduated point; the female's yellow forehead wash hardly shows at 64 px.
+  - Rufous-tailed Hummingbird: a longer, square-ended tail with a dark tip band when perched.
+  - Spinifex Pigeon: the fine wing bars read as texture at porch size.
+  - Galah (not new): it can stand in front of the outback flower box and hide it.
 - **Second wave of new birds, part 2, critic leftovers** (1.12.0, 2026-12-23). Final birder critic after 3 loops:
   7.5/10 polish, 8/10 accuracy (Song Thrush 8.5/9, Inca Dove 8/8.5, Jay, Oriole and Sparrow 7.5/8, Gilded Flicker
   6.5/7.5). A polish pass then redrew the Gilded Flicker's moustache as a straight bar, gave it round spots, and fixed

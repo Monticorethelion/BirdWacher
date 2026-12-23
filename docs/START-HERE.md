@@ -6,6 +6,12 @@ porch, wait for birds, photograph them, run a bird-feeder livestream, and travel
 
 ## Status (2026-12-23)
 
+- **Version 1.13.0** (2026-12-23): the second wave of new birds, part 3 of 6: three each for the Rainforest Lodge
+  (Rufous-tailed Hummingbird, Collared Aracari, Bananaquit) and the Outback Station (Cockatiel, Crimson Chat,
+  Spinifex Pigeon), 91 in all; the Cockatiel and Crimson Chat have female looks. The dust bath lost its sign post for
+  a small "dust" tag, its puffs are soft, and a bird fluttering over it sits a little higher. No save change. Birder
+  critic over 3 loops: 6 → 6.5 → 6.9/10 polish and 6.5 → 7.2 → 7.4/10 accuracy, then a polish pass on its main
+  points (not re-scored). Leftovers are in [BACKLOG.md](BACKLOG.md).
 - **Version 1.12.0** (2026-12-23): the second wave of new birds, part 2 of 6: three each for the Desert Canyon
   (Inca Dove, Hooded Oriole, Gilded Flicker) and the English Hedgerow (House Sparrow, Song Thrush, Eurasian Jay),
   85 in all; three of them have female looks. Dust-bathers now lie belly-down in the dust, and big birds holding an
