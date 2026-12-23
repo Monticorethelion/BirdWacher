@@ -3,7 +3,7 @@ import { store } from './store.js';
 import { now, skip } from './clock.js';
 import { h, toast, fmtNum, keepFocus, count } from './ui.js';
 import { ICONS } from './art/icons.js';
-import { openSettings, noticeText, GEAR_SVG } from './settings.js';
+import { openSettings, openNotSaving, noticeText, GEAR_SVG } from './settings.js';
 import { beforeNotes } from './screens/xwords.js';
 import { openPurse } from './help.js';
 
@@ -92,6 +92,12 @@ function refreshBadges() {
   }
 }
 
+/** Saving has stopped working: say so once, when no other card is up or on its way. */
+function warnNotSaving() {
+  const s = store.get();
+  if (s.homeRegion && !s.away && !document.getElementById('overlay').children.length && store.takeFailing()) openNotSaving(ctx);
+}
+
 /** Android's Back button (MainActivity.java). True when the game used it: a card closed, Arrange mode or a Studio part ended, or back to the porch. */
 window.porchlightBack = () => {
   const click = sel => { const b = document.querySelector(sel); if (b) b.click(); return !!b; };
@@ -106,7 +112,7 @@ window.porchlightBack = () => {
 async function start() {
   const s = store.init();
   keepFocus(document.getElementById('app'), screenEl);
-  store.subscribe(() => { renderHud(); refreshBadges(); });
+  store.subscribe(() => { renderHud(); refreshBadges(); setTimeout(warnNotSaving); });   // after the tap that got here has opened its own card
   hudEl.addEventListener('click', e => {
     if (e.target.closest('[data-act="settings"]')) return openSettings(ctx);
     const key = e.target.closest('[data-currency]')?.dataset.currency;

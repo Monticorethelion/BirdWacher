@@ -48,6 +48,7 @@ export function openSettings(ctx) {
     <button class="sheet-x" data-act="close" aria-label="Close">${ICONS.close}</button>
     <h2 class="set-h">Settings</h2>
     ${store.readOnly ? `<p class="set-warn">Your save could not be read, so nothing is being saved right now to keep it safe. Copy the damaged save below before closing the game.</p>` : ''}
+    ${store.failing ? `<p class="set-warn">Nothing is being saved right now, because storage is full or blocked here. Download your save below before closing the game.</p>` : ''}
     <button class="btn secondary help-open" data-act="help">How the porch works</button>
     <section class="paper set-card">
       <span class="tape"></span>
@@ -131,6 +132,22 @@ export function openSettings(ctx) {
     else if (act === 'copy-corrupt') toast(await copyText(corrupt, out) ? 'Damaged save copied.' : 'Could not copy it.');
   });
   return sheet;
+}
+
+/** The card for when saving has stopped working. */
+export function openNotSaving(ctx) {
+  const { el, close } = openSheet(`
+    <button class="sheet-x" data-act="close" aria-label="Close">${ICONS.close}</button>
+    <h2>Your porch isn't being saved</h2>
+    <p>Storage is full or blocked here. If you close the game now, what you did since the last save is lost.</p>
+    <p>Download your save in Settings first, then free some space. Once there is room, the game saves again by itself.</p>
+    <button class="btn" data-act="settings">Open Settings</button>`, { center: true });
+  el.classList.add('help-sheet');
+  el.addEventListener('click', e => {
+    const act = e.target.closest('[data-act]')?.dataset.act;
+    if (act === 'close') close();
+    else if (act === 'settings') openSettings(ctx);
+  });
 }
 
 /** The one-off toast after loading, if the save needed care. */

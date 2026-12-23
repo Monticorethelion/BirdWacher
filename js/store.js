@@ -10,6 +10,9 @@ const eventListeners = new Set();
 let state = null;
 let saved = null;          // the save text this tab last read or wrote: other text in storage is another tab's newer save
 let readOnly = false;      // set when an unreadable save could not be set aside: never overwrite it
+let failing = false;       // the last save did not go through: storage is full or blocked
+let failedAt = 0;          // when that last happened; 0 again once a minute of saving has gone well
+let toldFailed = false;    // the player knows about this spell
 let notice = null;         // 'upgraded' | 'corrupt' | 'corrupt-unsaved' | null, shown once by the shell
 
 function storage() { try { return window.localStorage; } catch { return { getItem: () => null, setItem() { throw new Error('no storage'); } }; } }
@@ -24,7 +27,10 @@ function load() {
 function save() {
   if (readOnly || stored() !== saved) return;   // another tab's newer save stays
   const text = JSON.stringify(state);
-  try { localStorage.setItem(SAVE_KEY, text); saved = text; } catch (e) { console.warn('save failed', e); }
+  try {
+    localStorage.setItem(SAVE_KEY, text); saved = text; failing = false;
+    if (now() - failedAt > 60_000) { failedAt = 0; toldFailed = false; }
+  } catch (e) { console.warn('save failed', e); failing = true; failedAt = now(); }
 }
 /** Carry on from the save another open tab has written since this one last looked. True when there was one. */
 function takeOver() {
@@ -82,6 +88,10 @@ export const store = {
   onEvent(fn) { eventListeners.add(fn); return () => eventListeners.delete(fn); },
   /** One-time load notice for the shell ('upgraded' | 'corrupt' | 'corrupt-unsaved' | null). */
   takeNotice() { const n = notice; notice = null; return n; },
+  /** True while saves do not go through because storage is full or blocked. */
+  get failing() { return failing; },
+  /** True once each time saving stops working, for the shell to tell the player. */
+  takeFailing() { const tell = failing && !toldFailed; if (tell) toldFailed = true; return tell; },
   /** True when saving is switched off to protect an unreadable save. */
   get readOnly() { return readOnly; },
   /** Replace the whole game with an imported (already migrated) state. The old save goes to the backup slot, or to the one given. */
