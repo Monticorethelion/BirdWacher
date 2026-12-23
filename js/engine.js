@@ -14,7 +14,7 @@ import { REGION_CLIMATE, SEASON_BY_MONTH, SEASON_NAMES, MIGRANT_MONTHS, SEASON_L
 import { ITEMS, ITEM_BY_ID, SEED_SIZES, SIZE_BY_ID, PANTRY_LEVELS, STREAM_TREATS, TREAT_BY_ID, STREAM_TREAT_MAX, STREAM_STAGES, STAGE_BY_ID,
   STREAM_VESSELS, VESSEL_BY_ID, VESSEL_MAX, STREAM_DECOR, DECOR_BY_ID, STREAM_LOCATIONS, LOCATION_BY_ID, CRITTER_BY_ID, STREAM_LAYERS, STREAM_STYLE_OF } from './data/items.js';
 
-export const VERSION = 12;
+export const VERSION = 13;
 const MIN = 60 * 1000, HOUR = 60 * MIN, DAY = 24 * HOUR;
 
 // ───────────────────────────── tuning ─────────────────────────────
@@ -181,6 +181,17 @@ export const TUNING = {
     photoCoins: 60,                      // its first photo pays photoCoins x rarityCoin coins ...
     photoFeathers: 2,                    // ... and this many golden feathers
   },
+  // night (v13): the porch keeps the phone's hours (state.tzOffset). Day birds roost after dark; night birds (bird.night:
+  // the owls) keep their own arrival draw, which needs no seed, and sit on the night perches by the porch light.
+  night: {
+    dayShare: 0.1,                       // a day bird's rate from 8 PM to 5 AM (a few still drop in; the seed lasts the night)
+    draw: 0.4,                           // a night bird's own rate = visitsPerHour[rarity] x draw x (1 + likeBonus x liked items) at night ...
+    twilight: 0.35,                      // ... x this at dusk and dawn, and nothing by day ...
+    roost: 0.15,                         // ... except an owl that likes the Owl Box, which dozes in its doorway by day at this share
+    perches: 2,                          // night perches: 0 the railing post, 1 the beam by the porch light
+    stayMs: [15 * MIN, 35 * MIN],        // owls sit a good while
+    roostStayMs: [60 * MIN, 150 * MIN],  // a day roost is a long doze
+  },
   // away
   awayMs: 10 * MIN,
 };
@@ -240,6 +251,8 @@ export function createInitialState(now = 0, seed) {
     cooldowns: {},
     waiting: [],
     nextArrivalAt: null,
+    tzOffset: null,                  // v13: the phone's time-zone offset in minutes (Date#getTimezoneOffset), kept by the shell; null = unknown (no night rules)
+    nextNightAt: null,               // v13: the next night-bird arrival attempt
     gifts: [],
     journal: {},
     pantryLevel: 0,                  // index into PANTRY_LEVELS: how much paid seed the pantry holds
@@ -311,14 +324,16 @@ export function migrate(saved) {
   s.visitors = [];
   if (Array.isArray(saved.visitors)) for (const v of saved.visitors) {
     if (!v || !BIRD_BY_ID[v.speciesId] || typeof v.id !== 'string') continue;
-    const onFeeder = v.spot === 'feeder';
-    if (!onFeeder && !(Number.isInteger(v.spot) && s.porch.spots[v.spot])) continue;
-    const seatN = onFeeder ? Infinity : seatsOf(s.porch.spots[v.spot]);
+    const onFeeder = v.spot === 'feeder', onNight = v.spot === 'night', owl = !!BIRD_BY_ID[v.speciesId].night;
+    if (owl ? !onNight && !(Number.isInteger(v.spot) && s.porch.spots[v.spot] === 'owl_box') : onNight) continue;   // v13: owls on the night perches or in the owl box only
+    if (!onFeeder && !onNight && !(Number.isInteger(v.spot) && s.porch.spots[v.spot])) continue;
+    const seatN = onFeeder ? Infinity : onNight ? T.night.perches : seatsOf(s.porch.spots[v.spot]);
     const perch = Math.max(0, Math.floor(num(v.perch)));
     if (!onFeeder && (perch >= seatN || s.visitors.some(x => x.spot === v.spot && x.perch === perch))) continue;
+    const whys = owl ? ['night', 'roost'] : ['food', 'scatter', 'decor', 'local'];
     s.visitors.push({ id: v.id, speciesId: v.speciesId, spot: v.spot, perch,
-      itemId: onFeeder ? s.porch.feeder.itemId : s.porch.spots[v.spot], seedId: ITEM_BY_ID[v.seedId] ? v.seedId : 'mixed_seed',
-      arrivedAt: Math.floor(num(v.arrivedAt, s.lastTick)), leaveAt: Math.floor(num(v.leaveAt, s.lastTick)), stay: 0, liked: !!v.liked, why: ['food', 'scatter', 'decor', 'local'].includes(v.why) ? v.why : 'food', photos: Math.floor(num(v.photos)), poseSeed: num(v.poseSeed) >>> 0 });
+      itemId: onFeeder ? s.porch.feeder.itemId : onNight ? null : s.porch.spots[v.spot], seedId: owl ? null : ITEM_BY_ID[v.seedId] ? v.seedId : 'mixed_seed',
+      arrivedAt: Math.floor(num(v.arrivedAt, s.lastTick)), leaveAt: Math.floor(num(v.leaveAt, s.lastTick)), stay: 0, liked: !!v.liked, why: whys.includes(v.why) ? v.why : whys[0], photos: Math.floor(num(v.photos)), poseSeed: num(v.poseSeed) >>> 0 });
     const nv = s.visitors[s.visitors.length - 1];
     if (v.morph && v.morph === rareLookOf(v.speciesId)) nv.morph = v.morph;   // v12: a rare-look visitor stays rare
     nv.stay = Math.max(1, Math.floor(num(v.stay, nv.leaveAt - nv.arrivedAt)));
@@ -327,7 +342,7 @@ export function migrate(saved) {
   if (saved.cooldowns && typeof saved.cooldowns === 'object') for (const id of Object.keys(saved.cooldowns)) if (BIRD_BY_ID[id] && num(saved.cooldowns[id]) > 0) s.cooldowns[id] = Math.floor(saved.cooldowns[id]);
   s.waiting = [];
   if (Array.isArray(saved.waiting)) for (const w of saved.waiting.slice(0, T.waitMax)) {
-    if (!w || !BIRD_BY_ID[w.speciesId] || !s.homeList.includes(w.speciesId) || s.waiting.some(x => x.speciesId === w.speciesId)) continue;
+    if (!w || !BIRD_BY_ID[w.speciesId] || BIRD_BY_ID[w.speciesId].night || !s.homeList.includes(w.speciesId) || s.waiting.some(x => x.speciesId === w.speciesId)) continue;
     s.waiting.push({ speciesId: w.speciesId, why: ['food', 'scatter', 'decor', 'local'].includes(w.why) ? w.why : 'food', since: Math.floor(num(w.since, s.lastTick)), until: Math.floor(num(w.until, s.lastTick)) });
   }
   s.reserves = {};
@@ -338,6 +353,8 @@ export function migrate(saved) {
     if (tier > 0 && s.owned[id] && (ITEM_BY_ID[id].category === 'furniture' || ITEM_BY_ID[id].category === 'toy')) s.upgrades[id] = tier;
   }
   s.nextArrivalAt = typeof saved.nextArrivalAt === 'number' ? Math.floor(saved.nextArrivalAt) : null;
+  s.tzOffset = okTz(saved.tzOffset) ? Math.round(saved.tzOffset) : null;                        // v13
+  s.nextNightAt = typeof saved.nextNightAt === 'number' && s.tzOffset !== null ? Math.floor(saved.nextNightAt) : null;
 
   s.gifts = [];
   if (Array.isArray(saved.gifts)) for (const g of saved.gifts.slice(0, T.giftPileCap)) {
@@ -361,6 +378,8 @@ export function migrate(saved) {
     const sl = SEASON_LOOKS[id];                   // v12: a seasonal look (winter, eclipse) once it has visited in it
     if (sl && lk && lk[sl.variant]) ne.looks[sl.variant] = true;
     if (sl && sl.fVariant && lk && lk[sl.fVariant] && ne.looks.f) ne.looks[sl.fVariant] = true;
+    const fm = BIRD_BY_ID[id].forms;   // v13: a colour form seen (the red screech-owl)
+    if (fm && lk && lk[fm.variant]) ne.looks[fm.variant] = true;
     // v12: the species' rare look, once one has visited: {look, firstAt, seen, photo (its best photo, or null)}
     const r = e.rare;
     if (r && typeof r === 'object' && typeof r.firstAt === 'number' && isFinite(r.firstAt)) {
@@ -412,6 +431,7 @@ export function migrate(saved) {
   s.stats = { ...base.stats };
   if (saved.stats && typeof saved.stats === 'object') for (const k of Object.keys(base.stats)) s.stats[k] = Math.max(0, num(saved.stats[k]));
   if (s.homeRegion && s.nextArrivalAt === null) scheduleArrival(s, s.lastTick);   // older saves, or a save caught between draws
+  else if (s.homeRegion && s.tzOffset !== null && s.nextNightAt === null) scheduleNight(s, s.lastTick);
   sync(s, s.lastTick);
   return s;
 }
@@ -790,6 +810,8 @@ export function lookOf(speciesId, poseSeed, t) {
   const inSeason = !!sl && hashInt(poseSeed >>> 0, 0x5EA5) / 4294967296 < sl.months[monthOf(t)];
   if (female) return inSeason && sl.fVariant ? sl.fVariant : 'f';
   if (inSeason && (sl.who === 'all' || sl.who === 'm')) return sl.variant;
+  // a colour form (v13, the screech-owl's red form): a fixed share of the species, whatever the sex or month
+  if (bird?.forms && hashInt(poseSeed >>> 0, 0xF0F0) / 4294967296 < bird.forms.share) return bird.forms.variant;
   return '';
 }
 /** Is this look one of the female's (her own, or her seasonal one such as the goldfinch's 'wf')? */
@@ -869,6 +891,118 @@ export function timeOfDay(now) {
   if (h >= 8 && h < 17) return 'day';
   if (h >= 17 && h < 20) return 'dusk';
   return 'night';
+}
+/** 'dawn' | 'day' | 'dusk' | 'night' for a local hour 0..23 (the same bands as timeOfDay). */
+function bandOfHour(h) {
+  if (h >= 5 && h < 8) return 'dawn';
+  if (h >= 8 && h < 17) return 'day';
+  if (h >= 17 && h < 20) return 'dusk';
+  return 'night';
+}
+const BAND_STARTS = [5, 8, 17, 20];
+const okTz = o => typeof o === 'number' && isFinite(o) && Math.abs(o) <= 16 * 60;
+/**
+ * The porch's time of day by the rules (v13): 'dawn' | 'day' | 'dusk' | 'night' at t, in the phone's local time as the
+ * shell last reported it (state.tzOffset), or null while that is unknown (then there are no night rules at all: day
+ * birds keep their daytime rates and night birds never come). Screens keep using timeOfDay() for pictures.
+ */
+export function porchTime(state, t = state.lastTick) {
+  if (!okTz(state.tzOffset)) return null;
+  return bandOfHour(new Date(t - state.tzOffset * MIN).getUTCHours());
+}
+/** The next instant after t when the porch's time of day changes (5, 8, 17 or 20 o'clock local), or null. */
+function nextBandAt(state, t) {
+  if (!okTz(state.tzOffset)) return null;
+  const off = state.tzOffset * MIN, local = t - off, day0 = Math.floor(local / DAY) * DAY;
+  for (const k of [0, 1]) for (const h of BAND_STARTS) { const at = day0 + k * DAY + h * HOUR; if (at > local) return at + off; }
+  return null;
+}
+/** Night bird: rate share by the porch's time of day (day: 0; see TUNING.night.roost for the owl box). */
+const NIGHT_SHARE = { night: 1, dusk: T.night.twilight, dawn: T.night.twilight, day: 0 };
+/**
+ * Night birds' own arrival rates (v13). Needs no seed. At night and in twilight every enabled night bird on the home list
+ * comes at visitsPerHour[rarity] x night.draw x (1 + likeBonus x liked items) (x its usual invitation, reserve, new-porch and
+ * season factors); by day only an owl that likes a placed Owl Box comes, to roost in it ('roost').
+ */
+function nightPool(state, t) {
+  const tod = porchTime(state, t), rows = [];
+  if (!tod || !state.homeRegion) return { rows, total: 0 };
+  const box = state.porch.spots.indexOf('owl_box');
+  const fame = porchFame(state, t);
+  let total = 0;
+  for (const id of state.homeList) {
+    const bird = BIRD_BY_ID[id];
+    if (!bird.night || !isEnabled(state, id)) continue;
+    const liked = likedPlaced(bird, state.porch.spots, state.upgrades);
+    let m = NIGHT_SHARE[tod] * (1 + T.likeBonus * liked), why = 'night';
+    if (tod === 'day') { if (box >= 0 && bird.likes.includes('owl_box')) { m = T.night.roost; why = 'roost'; } }
+    if (!m) continue;
+    const eager = isInvited(state, bird) ? T.invite.eager : 1;
+    const rate = T.visitsPerHour[bird.rarity - 1] * T.night.draw * m * eager * (1 + T.reserve.bonus * (state.reserves[bird.region] || 0))
+      * (bird.rarity >= T.newPorchRarity ? fame : 1) * seasonMult(bird, t);
+    rows.push({ bird, why, regular: false, liked, raw: rate, base: rate, rate });
+    total += rate;
+  }
+  return { rows, total };
+}
+/** (Re)draw the next night-bird arrival from the current rates (memoryless, so a redraw is exact). */
+function scheduleNight(state, t) {
+  const pool = nightPool(state, t);
+  state.nextNightAt = pool.total > 0 ? t + Math.max(T.minGapMs, Math.round(-Math.log(1 - rnd(state)) / pool.total * HOUR)) : null;
+}
+/**
+ * A night bird's visits in an average day (v13), for keepsake odds and journal hints: its night rate over the 9 night
+ * hours and the twilight share over the 6 dusk and dawn hours (each visit counted with its stay and revisit pause), plus
+ * the day roosts when an Owl Box it likes is out. Independent of the hour it is asked at.
+ */
+function nightVisitsPerDay(state, bird) {
+  if (!state.homeList.includes(bird.id) || !isEnabled(state, bird.id)) return 0;
+  const liked = likedPlaced(bird, state.porch.spots, state.upgrades);
+  const base = T.visitsPerHour[bird.rarity - 1] * T.night.draw * (1 + T.reserve.bonus * (state.reserves[bird.region] || 0)) * seasonMult(bird, state.lastTick);
+  const stay = (T.night.stayMs[0] + T.night.stayMs[1]) / 2, pause = T.revisitMs[bird.rarity - 1];
+  const lands = (r, st) => (r > 0 ? HOUR / (HOUR / r + st + pause) : 0);
+  const night = base * (1 + T.likeBonus * liked);
+  let n = 9 * lands(night, stay) + 6 * lands(night * T.night.twilight, stay);
+  if (state.porch.spots.includes('owl_box') && bird.likes.includes('owl_box')) n += 9 * lands(base * T.night.roost, (T.night.roostStayMs[0] + T.night.roostStayMs[1]) / 2);
+  return n;
+}
+/** A free night perch (0..night.perches-1), or -1. */
+function freeNightPerch(state) {
+  const used = new Set(state.visitors.filter(v => v.spot === 'night').map(v => v.perch));
+  for (let i = 0; i < T.night.perches; i++) if (!used.has(i)) return i;
+  return -1;
+}
+function arriveNight(state, t, events) {
+  state.nextNightAt = null;
+  for (const id of Object.keys(state.cooldowns)) if (state.cooldowns[id] <= t) delete state.cooldowns[id];
+  const pool = nightPool(state, t);
+  if (pool.rows.length) {
+    const row = pickWeighted(state, pool.rows, r => r.rate), bird = row.bird;
+    if (!isPresent(state, bird.id) && !isCooling(state, bird.id, t)) {
+      let place = null;
+      if (row.why === 'roost') {
+        const i = state.porch.spots.indexOf('owl_box'), k = i >= 0 ? freeSeat(state, i) : -1;
+        if (k >= 0) place = { spot: i, perch: k, liked: true };
+      } else {
+        const k = freeNightPerch(state);
+        if (k >= 0) place = { spot: 'night', perch: k, liked: row.liked > 0 };
+      }
+      if (place) land(state, bird, row.why, place, null, t, events);
+    }
+  }
+  scheduleNight(state, t);
+}
+/**
+ * The shell reports the phone's time-zone offset (minutes, as Date#getTimezoneOffset gives it) before it advances the
+ * clock, and again whenever it changes (travel, daylight saving). The arrival draws are redone from the new rates.
+ * Not an action: it never advances the clock. Returns true when it changed anything.
+ */
+export function setTimeZone(state, offset) {
+  const o = okTz(offset) ? Math.round(offset) : null;
+  if (state.tzOffset === o) return false;
+  state.tzOffset = o;
+  if (state.homeRegion) scheduleArrival(state, state.lastTick);
+  return true;
 }
 /** True when the state holds at least `price` ({coins?, trinkets?, feathers?}). */
 export function canAfford(state, price) {
@@ -954,9 +1088,11 @@ function poolRates(state, t, over) {
   if (!seedId) return { rows, total: 0, regular: 0, rare: 0 };
   let regSum = 0;
   const fame = porchFame(state, t);
+  const roost = porchTime(state, t) === 'night' ? T.night.dayShare : 1;   // v13: day birds roost after dark
   for (const id of state.homeList) {
     if (!isEnabled(state, id)) continue;
     const bird = BIRD_BY_ID[id];
+    if (bird.night) continue;                                    // night birds have their own draw (nightPool)
     const liked = likedPlaced(bird, spots, state.upgrades);
     let m = 0, why = null;
     if (bird.diet.includes(seedId)) { m = 1 + T.likeBonus * liked; why = 'food'; }
@@ -967,7 +1103,7 @@ function poolRates(state, t, over) {
     const regular = bird.rarity <= T.regularMaxRarity;
     const eager = isInvited(state, bird) ? T.invite.eager : 1;   // a standing invitation: keen to see the place
     const raw = T.visitsPerHour[bird.rarity - 1] * m * eager * (1 + T.reserve.bonus * (state.reserves[bird.region] || 0)) * (bird.rarity >= T.newPorchRarity ? fame : 1)
-      * seasonMult(bird, t);                                     // migrants: mostly away outside their months (v12)
+      * seasonMult(bird, t) * roost;                             // migrants: mostly away outside their months (v12)
     if (regular) regSum += raw;
     rows.push({ bird, why, regular, liked, raw, base: 0, rate: 0 });
   }
@@ -1028,6 +1164,7 @@ function sampleGap(state, t) {
  * arrival that is already booked is kept, so fiddling with the porch can never delay the first birds.
  */
 function scheduleArrival(state, t) {
+  if (state.homeRegion) scheduleNight(state, t); else state.nextNightAt = null;   // v13: the owls' own draw, seed or no seed
   if (!state.homeRegion || seedAmount(state, t) <= 0) { state.nextArrivalAt = null; return; }
   if (state.nextArrivalAt !== null && inWarmup(state, poolRates(state, t), t)) return;
   const gap = sampleGap(state, t);
@@ -1571,7 +1708,7 @@ function groupHas(group, bird) {
 }
 /** Can the player bring this bird in with what they already own (free mixed seed, an owned feeder, owned decor)? */
 function reachable(state, bird) {
-  if (bird.diet.includes('mixed_seed')) return true;
+  if (bird.night || bird.diet.includes('mixed_seed')) return true;   // owls come after dark whatever is out
   for (const it of ITEMS) {
     if (!state.owned[it.id]) continue;
     if (it.category === 'feeder' && it.accepts.some(sd => bird.diet.includes(sd))) return true;
@@ -1734,17 +1871,19 @@ function land(state, bird, why, place, phase, t, events) {
     {
       const f = state.porch.feeder;
       const onFeeder = place.spot === 'feeder';
-      const itemId = onFeeder ? f.itemId : state.porch.spots[place.spot];
-      const item = ITEM_BY_ID[itemId];
-      let stay = Math.max(T.minStayMs, between(state, T.stayMs) * (1 - T.shyStay * bird.shy) * itemComfort(state, itemId) * (place.liked ? T.likedStay : 1));
-      if (phase === 'warm') stay = Math.min(stay, between(state, T.warmupStayMs) * (1 + T.warmupStayGrow * state.stats.visits));
+      const itemId = onFeeder ? f.itemId : place.spot === 'night' ? null : state.porch.spots[place.spot];
+      let stay = bird.night   // v13: owls sit a good while, and a day roost in the owl box is a long doze
+        ? between(state, why === 'roost' ? T.night.roostStayMs : T.night.stayMs) * (place.liked && why !== 'roost' ? T.likedStay : 1)
+        : Math.max(T.minStayMs, between(state, T.stayMs) * (1 - T.shyStay * bird.shy) * itemComfort(state, itemId) * (place.liked ? T.likedStay : 1));
+      if (bird.night) { /* never part of the scripted opening */ }
+      else if (phase === 'warm') stay = Math.min(stay, between(state, T.warmupStayMs) * (1 + T.warmupStayGrow * state.stats.visits));
       // while settling in, short stays; near the end they stretch so the porch is not empty at the hand-off
       else if (phase === 'settle') {
         const short = between(state, T.settleStayMs);
         stay = Math.min(stay, t + short < state.openingUntil ? short : Math.max(short, state.openingUntil + T.settleHandoffMs - t));
       }
       stay = Math.round(stay);
-      const v = { id: nextId(state, 'v'), speciesId: bird.id, spot: place.spot, perch: place.perch || 0, itemId, seedId: f.seedId, why,
+      const v = { id: nextId(state, 'v'), speciesId: bird.id, spot: place.spot, perch: place.perch || 0, itemId, seedId: bird.night ? null : f.seedId, why,
         arrivedAt: t, leaveAt: t + stay, stay, liked: place.liked, photos: 0, poseSeed: Math.floor(rnd(state) * 4294967296) >>> 0 };
       // a rare plumage (v12): rolled from the poseSeed once the scripted opening is over; it stays longer
       const morph = phase ? '' : rareOf(bird.id, v.poseSeed);
@@ -1775,7 +1914,8 @@ function land(state, bird, why, place, phase, t, events) {
         events.push({ type: 'migrantBack', at: t, speciesId: bird.id, awayMs: t - lastSeen });
       }
       grantsOnVisit(state, bird.id, t, events);
-      // every visitor uses up a little seed (eaten, kicked about, carried off)
+      // every visitor uses up a little seed (eaten, kicked about, carried off); the owls eat none of it
+      if (bird.night) return;
       const left = seedAmount(state, t) - T.biteBySize[bird.size];
       if (left <= 0) { setSeed(state, 0, t); events.push({ type: 'seedEmpty', at: t, seedId: f.seedId }); }
       else setSeed(state, left, t);
@@ -1838,7 +1978,8 @@ function keepsakeVisitChance(state, bird, v, t) {
 function keepsakeFactors(state, bird, { why, seedId, seat, liked }, t) {
   const e = state.journal[bird.id];
   const days = e && e.firstSeenAt !== null ? Math.max(0, (t - e.firstSeenAt) / DAY) : 0;
-  const food = (why === 'food' ? 1 : T.keepsakeSideDish) * (why === 'food' && seedId === bird.diet[0] ? T.keepsakeFavFood : 1);
+  const food = bird.night ? T.keepsakeFavFood   // v13: an owl comes for the night itself (the moths, the mice), always its favourite
+    : (why === 'food' ? 1 : T.keepsakeSideDish) * (why === 'food' && seedId === bird.diet[0] ? T.keepsakeFavFood : 1);
   const seatMult = liked && seat ? T.keepsakeLikedSeat + T.keepsakeTier * tierOf(state, seat) : 1;
   const pity = 1 + T.keepsakePityPerDay * Math.max(0, days - T.keepsakePityDays);
   return { food, seat: seatMult, pity, days };
@@ -1904,6 +2045,8 @@ function nextEvent(state) {
   for (const v of state.visitors) offer(v.leaveAt, 'leave', v);
   offer(seedEmptyAt(state), 'empty');
   offer(state.nextArrivalAt, 'arrive');
+  offer(state.nextNightAt, 'nightArrive');                   // v13: the owls' own draw
+  offer(nextBandAt(state, state.lastTick), 'band');          // v13: dusk, night, dawn, day: the rates change
   const trip = state.trip;
   if (trip && !trip.ready) {
     if (trip.plan.length) offer(trip.plan[0].at, 'sighting');
@@ -2010,6 +2153,8 @@ export function advance(state, now) {
           break;
         }
         case 'arrive': arrive(state, t, events); break;
+        case 'nightArrive': arriveNight(state, t, events); break;
+        case 'band': scheduleArrival(state, t); break;   // a new time of day: redraw both arrivals from the new rates
         case 'sighting': {
           const s = state.trip.plan.shift();
           state.trip.sightings.push(s.speciesId);
@@ -2854,7 +2999,7 @@ export function keepsakeOdds(state, speciesId, now = state.lastTick) {
   const base = { speciesId, has: !!e?.keepsakeAt, keepsakeAt: e?.keepsakeAt || null };
   const tips = [];
   const loaded = seedAmount(state, now) > 0 ? state.porch.feeder.seedId : null;
-  if (loaded !== bird.diet[0]) tips.push({ kind: 'food', seedId: bird.diet[0] });
+  if (!bird.night && loaded !== bird.diet[0]) tips.push({ kind: 'food', seedId: bird.diet[0] });
   const likedOut = bird.likes.filter(id => state.porch.spots.includes(id));
   for (const id of bird.likes) if (!likedOut.includes(id)) tips.push({ kind: 'seat', itemId: id, owned: !!state.owned[id] });
   for (const id of likedOut) if (tierOf(state, id) < T.upgrade.maxTier) tips.push({ kind: 'upgrade', itemId: id, tier: tierOf(state, id) });
@@ -2862,10 +3007,10 @@ export function keepsakeOdds(state, speciesId, now = state.lastTick) {
   const known = e && e.firstSeenAt !== null;
   const eligibleAt = known ? e.firstSeenAt + T.keepsakeMinHours * HOUR : null;
   const row = poolRates(state, now).rows.find(r => r.bird.id === speciesId);
-  const seat = likedOut.slice().sort((a, b) => tierOf(state, b) - tierOf(state, a))[0] || null;
+  const seat = bird.night ? null : likedOut.slice().sort((a, b) => tierOf(state, b) - tierOf(state, a))[0] || null;   // an owl sits on a night perch
   const f = keepsakeFactors(state, bird, { why: row ? row.why : 'scatter', seedId: loaded, seat, liked: !!seat }, now);
   const perVisit = Math.min(1, T.keepsakeBase[bird.rarity - 1] * f.food * f.seat * f.pity);
-  const visitsPerDay = row ? landsPerHour(bird, row.base) * 24 : 0;
+  const visitsPerDay = bird.night ? nightVisitsPerDay(state, bird) : row ? landsPerHour(bird, row.base) * 24 : 0;
   const eligible = !!known && e.visits >= 1 && now >= eligibleAt;
   const perDay = eligible ? 1 - Math.pow(1 - perVisit, visitsPerDay) : 0;
   const mood = !eligible ? 'stranger' : perDay < 0.04 ? 'wary' : perDay < 0.12 ? 'curious' : perDay < 0.3 ? 'fond' : 'devoted';
@@ -2885,9 +3030,9 @@ export function birdNeeds(state, speciesId, now = state.lastTick) {
     return { seedId, favourite: i === 0, feeders, feederOwned: feeders.some(id => state.owned[id]), loaded: loaded === seedId };
   });
   const likes = bird.likes.map(itemId => ({ itemId, owned: !!state.owned[itemId], placed: state.porch.spots.includes(itemId), tier: tierOf(state, itemId) }));
-  const row = poolRates(state, now).rows.find(r => r.bird.id === speciesId);
+  const row = (bird.night ? nightPool(state, now) : poolRates(state, now)).rows.find(r => r.bird.id === speciesId);
   return { speciesId, foods, likes, eatsFreeSeed: bird.diet.includes('mixed_seed'), onHomeList: state.homeList.includes(speciesId),
-    comesNow: !!row, why: row ? row.why : null };
+    comesNow: !!row, why: row ? row.why : null, night: !!bird.night };
 }
 /** Birds waiting on the railing for a seat right now: [{speciesId, why, since, until}] (real birds: one lands as soon as a seat frees). */
 export function waitingBirds(state, now = state.lastTick) {
@@ -2928,7 +3073,9 @@ export function availableSpots(state) {
 export function visitorPose(visitor, now) {
   if (now - visitor.arrivedAt < 1500 || visitor.leaveAt - now < 1500) return 'fly';
   const slot = Math.floor((now - visitor.arrivedAt) / T.poseMs);
-  const pool = visitor.spot === 'feeder'
+  if (visitor.why === 'roost') return hashInt(visitor.poseSeed, slot) % 6 ? 'sleep' : 'fluff';   // an owl dozing in the box doorway by day
+  const pool = BIRD_BY_ID[visitor.speciesId]?.night ? ['perch', 'perch', 'perch', 'peck', 'peck', 'sing', 'fluff']   // an owl at night: watching the lawn, now and then calling
+    : visitor.spot === 'feeder'
     ? ['peck', 'peck', 'peck', 'perch', 'perch', 'sing', 'fluff']
     : ['perch', 'perch', 'perch', 'sing', 'sing', 'fluff', 'fluff', 'sleep'];
   return pool[hashInt(visitor.poseSeed, slot) % pool.length];
@@ -2985,14 +3132,17 @@ export function visitChances(state, now = state.lastTick) {
   const pool = poolRates(state, now);
   const byId = Object.fromEntries(pool.rows.map(r => [r.bird.id, r]));
   const total = pool.regular + pool.rare;
+  const nightById = Object.fromEntries(nightPool(state, now).rows.map(r => [r.bird.id, r]));
   return state.homeList.map(id => {
     const bird = BIRD_BY_ID[id];
     const enabled = isEnabled(state, id);
-    const row = byId[id];
-    const rate = row ? row.base : 0, perHour = row ? landsPerHour(bird, rate) : 0;
-    const reason = !enabled ? 'hidden' : !loaded ? 'no_seed' : !row ? 'wrong_food' : null;
+    const row = bird.night ? nightById[id] : byId[id];
+    const rate = row ? row.base : 0;
+    const perHour = !row ? 0 : bird.night ? HOUR / (HOUR / rate + (row.why === 'roost' ? (T.night.roostStayMs[0] + T.night.roostStayMs[1]) / 2 : (T.night.stayMs[0] + T.night.stayMs[1]) / 2) + T.revisitMs[bird.rarity - 1]) : landsPerHour(bird, rate);
+    // v13: a night bird has no food; out of its hours it is 'daytime' (or 'no_clock' before the phone's time is known)
+    const reason = !enabled ? 'hidden' : bird.night ? (row ? null : porchTime(state, now) ? 'daytime' : 'no_clock') : !loaded ? 'no_seed' : !row ? 'wrong_food' : null;
     return { speciesId: id, enabled, eats: !!loaded && bird.diet.includes(loaded), likedPlaced: bird.likes.filter(l => state.porch.spots.includes(l)),
-      why: row ? row.why : null, rate, perHour, everyMs: perHour > 0 ? Math.round(HOUR / perHour) : null, weight: rate, share: total > 0 ? rate / total : 0,
+      why: row ? row.why : null, rate, perHour, everyMs: perHour > 0 ? Math.round(HOUR / perHour) : null, weight: rate, share: total > 0 && !bird.night ? rate / total : 0, night: !!bird.night,
       reason, present: isPresent(state, id), coolingUntil: isCooling(state, id, now) ? state.cooldowns[id] : null };
   });
 }
@@ -3045,7 +3195,7 @@ export function birdStatus(state, speciesId) {
   const onHomeList = state.homeList.includes(speciesId);
   return { speciesId, bird, onHomeList, enabled: onHomeList && isEnabled(state, speciesId), known: e.seenHome || e.seenAway || onHomeList,
     seenHome: e.seenHome, seenAway: e.seenAway, visits: e.visits, firstSeenAt: e.firstSeenAt, firstSeenAwayAt: e.firstSeenAwayAt, lastSeenAt: e.lastSeenAt,
-    looks: { m: !!e.looks?.m, f: !!e.looks?.f, ...(SEASON_LOOKS[speciesId] ? { [SEASON_LOOKS[speciesId].variant]: !!e.looks?.[SEASON_LOOKS[speciesId].variant] } : {}), ...(SEASON_LOOKS[speciesId]?.fVariant ? { [SEASON_LOOKS[speciesId].fVariant]: !!e.looks?.[SEASON_LOOKS[speciesId].fVariant] } : {}) }, female: !!bird.female,
+    looks: { m: !!e.looks?.m, f: !!e.looks?.f, ...(SEASON_LOOKS[speciesId] ? { [SEASON_LOOKS[speciesId].variant]: !!e.looks?.[SEASON_LOOKS[speciesId].variant] } : {}), ...(SEASON_LOOKS[speciesId]?.fVariant ? { [SEASON_LOOKS[speciesId].fVariant]: !!e.looks?.[SEASON_LOOKS[speciesId].fVariant] } : {}), ...(bird.forms ? { [bird.forms.variant]: !!e.looks?.[bird.forms.variant] } : {}) }, female: !!bird.female,
     seasonLook: SEASON_LOOKS[speciesId] ? { variant: SEASON_LOOKS[speciesId].variant, label: SEASON_LOOKS[speciesId].label, who: SEASON_LOOKS[speciesId].who, fVariant: SEASON_LOOKS[speciesId].fVariant || null, months: SEASON_LOOKS[speciesId].months.slice() } : null,
     migrant: migrantInfo(speciesId, state.lastTick),
     rareLook: rareLookOf(speciesId), rare: e.rare ? { look: e.rare.look, firstAt: e.rare.firstAt, seen: e.rare.seen, photo: e.rare.photo || null } : null,
@@ -3102,7 +3252,7 @@ export function openInvites(state) {
 }
 /** One row per open invitation: what would lure it, and whether the porch already does. */
 export function inviteInfo(state, now = state.lastTick) {
-  const rows = poolRates(state, now).rows;
+  const rows = poolRates(state, now).rows.concat(nightPool(state, now).rows);   // an owl brought home comes by night
   return openInvites(state).map(id => {
     const row = rows.find(r => r.bird.id === id);
     const log = state.tripLog.slice().reverse().find(x => x.speciesId === id);
@@ -3703,7 +3853,7 @@ export function describeGrant(grant) {
   const p = grant.params || {};
   if (grant.type === 'log_visits') {
     const b = BIRD_BY_ID[p.speciesId];
-    return { sponsor: 'County Bird Count', title: `${b.name} tally`, text: `Log ${grant.goal} visits from the ${b.name} at your feeder.` };
+    return { sponsor: 'County Bird Count', title: `${b.name} tally`, text: `Log ${grant.goal} visits from the ${b.name} ${b.night ? 'on your porch after dark' : 'at your feeder'}.` };
   }
   if (grant.type === 'photo_group') {
     const g = p.group || { kind: 'any' };

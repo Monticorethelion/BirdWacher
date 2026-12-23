@@ -180,7 +180,8 @@ function invitesHTML(state, now) {
     ${rows.map(x => {
       const n = x.needs, b = BIRD_BY_ID[x.speciesId];
       let how;
-      if (x.lured) how = `Tempted! Expect it about every <b>${shortTime(x.everyMs)}</b>${b.rarity >= 4 ? ' (rare: be patient)' : ''}.`;
+      if (n.night) how = x.lured ? `It knows your porch. Look for it <b>after dark</b>.` : `A night bird: it comes once the sun is down.`;
+      else if (x.lured) how = `Tempted! Expect it about every <b>${shortTime(x.everyMs)}</b>${b.rarity >= 4 ? ' (rare: be patient)' : ''}.`;
       else {
         const fav = easiestFood(state, n.foods);
         const like = n.likes.find(l => l.owned) || n.likes[0];

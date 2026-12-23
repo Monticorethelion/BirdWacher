@@ -48,6 +48,7 @@ export const MIGRANT_MONTHS = {
   rose_breasted_grosbeak:    [0, 0, 0, 0.3, 1, 1, 1, 1, 0.6, 0.1, 0, 0],     // (1.14.0 bird) arrives in late April or May, gone to the tropics by early October
   golden_crowned_sparrow:    [1, 1, 1, 1, 0.4, 0, 0, 0, 0.3, 1, 1, 1],       // (1.14.0 bird) winters on the coast from late September, back north to Alaska in early May
   townsends_warbler:         [1, 1, 1, 0.6, 0.2, 0, 0, 0, 0.4, 1, 1, 1],     // (1.14.0 bird) a winter warbler on the coast, September to April; breeds in the northern conifers
+  elf_owl:                   [0, 0, 0.5, 1, 1, 1, 1, 1, 0.6, 0.2, 0, 0],    // (1.15.0 night bird) back from Mexico in March, gone by October as the insects fade
 };
 
 /**

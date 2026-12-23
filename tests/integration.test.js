@@ -138,7 +138,7 @@ test('hostile ids are just unknown: no prototype lookups, strict seed quantities
   }
   for (const qty of [1.5, '1', 0, 21, NaN, null]) assert.equal(E.actions.buyItem(s, { itemId: 'sunflower', qty }, T0).error, 'bad_quantity', String(qty));
   assert.equal(E.actions.buyItem(s, { itemId: 'sunflower', qty: 2 }, T0).ok, true);
-  assert.ok(BIRDS.length === 97);
+  assert.ok(BIRDS.length === 103);   // 97 day birds + 6 owls
 });
 
 // ───────────── standing invitations: the porch brings trip birds home ─────────────

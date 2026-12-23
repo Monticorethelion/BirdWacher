@@ -243,6 +243,7 @@ export function simulate({ profile = 'casual', days = 45, seed = 1, home = 'east
   const rand = lcg(seed * 7919 + 13);
   const first = T0 + Math.round(p.hours[0] * HOUR);   // the moment the player first opens the game
   const state = E.createInitialState(first, seed);
+  E.setTimeZone(state, 0);                             // the phone's clock: T0 is local midnight, so nights fall at night (v13)
   let now = first;
   const marks = {}, errors = [];
   const dayOf = t => (t - T0) / DAY;

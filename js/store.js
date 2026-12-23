@@ -23,6 +23,8 @@ function save() {
   if (readOnly) return;
   try { localStorage.setItem(SAVE_KEY, JSON.stringify(state)); } catch (e) { console.warn('save failed', e); }
 }
+/** The phone's time-zone offset at the game clock's time (minutes, as Date#getTimezoneOffset): the porch keeps the phone's hours. */
+function tzNow() { try { return new Date(now()).getTimezoneOffset(); } catch { return null; } }
 function scheduleSave() { clearTimeout(saveTimer); saveTimer = setTimeout(save, 400); }
 function emit(events) {
   for (const fn of listeners) { try { fn(state); } catch (e) { console.error(e); } }
@@ -32,6 +34,7 @@ function emit(events) {
 export const store = {
   init() {
     state = load();
+    engine.setTimeZone(state, tzNow());   // before the catch-up, so the nights while away are nights
     const events = engine.advance(state, now()) || [];
     save();
     emit(events);
@@ -44,6 +47,7 @@ export const store = {
   get() { return state; },
   /** Advance the simulation to the current clock time. Called every second. */
   tick() {
+    engine.setTimeZone(state, tzNow());   // travel or daylight saving: a no-op unless the offset changed
     const events = engine.advance(state, now()) || [];
     scheduleSave();
     emit(events);

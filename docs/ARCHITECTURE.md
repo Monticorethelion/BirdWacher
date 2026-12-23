@@ -85,7 +85,7 @@ Items (`js/data/items.js` owns names, prices, effects; ids and categories are fi
 
 - `feeder`: `tray_feeder` (starter), `tube_feeder`, `hopper_feeder`, `suet_cage`, `nectar_feeder`, `fruit_spike`
 - `seed` (consumable): `mixed_seed` (starter), `sunflower`, `nyjer`, `suet_cake`, `nectar`, `mealworms`, `orange_halves`
-- `furniture`: `rocking_chair`, `porch_swing`, `flower_box`, `bird_bath`, `lantern`, `wind_chime`, `rain_barrel`, `potted_fern`, `trellis`, `welcome_mat`
+- `furniture`: `rocking_chair`, `porch_swing`, `flower_box`, `bird_bath`, `lantern`, `wind_chime`, `rain_barrel`, `potted_fern`, `trellis`, `welcome_mat`, `owl_box` (1.15.0)
 - `toy`: `mirror_bell`, `rope_perch`, `pinecone_puzzle`, `mini_swing`, `pinwheel`, `dust_bath`, `nest_box`, `wool_ball`
 - `camera` (gear, owned not placed): `phone_cam` (starter), `point_shoot`, `zoom_lens`, `tripod`, `trail_cam`, `streaming_kit`, `parabolic_mic`
 
@@ -120,6 +120,13 @@ export const BIRD_BY_ID; export const BIRDS_BY_REGION; // lookups
 Poses: `perch`, `peck`, `sing`, `fluff`, `fly`, `sleep`. Each species must be recognisable and
 distinct (colour blocks, markings, silhouette) in a cut-paper / sticker style consistent with the
 scrapbook look. Also `keepsakeSVG(keepsakeId, {size})` for the 97 keepsakes (one per species).
+
+## Owls (1.15.0, `js/art/owl.js`)
+
+The six owls' art lives in `js/art/owl.js` (`owlSVG`, `owlAnchor`, `owlSignaturePose`, `OWL_KEEPSAKES`,
+`OWL_VARIANTS`, `owlDoorwaySVG`); `bird.js` hands every owl id to it, so screens keep calling `birdSVG` /
+`keepsakeSVG` as before. `itemSVG('owl_box', { occupant, pose, variant })` draws a sleeping owl's face in the box's
+doorway (`OWL_BOX_DOOR` gives the door's place in the item's box, for the porch). Review page: `demo/owls.html`.
 
 ## Seasons and rare looks (1.11.0)
 

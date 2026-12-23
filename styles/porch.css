@@ -571,3 +571,19 @@
 /* the away recap's rare-look line: the bird in its rare look beside the words */
 .nt-rare { display: flex; align-items: center; gap: 8px; }
 .nt-rare svg { flex: 0 0 auto; filter: drop-shadow(0 0 4px rgba(255, 238, 176, .95)); }
+
+/* ---------- night (v13): moths round the porch light and the lanterns ---------- */
+.pb-box > .pb-moths { z-index: 60; }
+.pb-moth { position: absolute; width: 14px; height: 10px; margin: -5px 0 0 -7px; opacity: .9;
+  animation: pb-moth var(--md, 4s) linear var(--mdel, 0s) infinite; }
+.pb-moth svg { display: block; animation: pb-moth-flap .16s ease-in-out infinite alternate; transform-origin: 50% 50%; }
+@keyframes pb-moth {
+  0%   { transform: translate(0, 0) rotate(-10deg); }
+  25%  { transform: translate(var(--mx), calc(var(--my) * -1)) rotate(14deg); }
+  50%  { transform: translate(calc(var(--mx) * .3), var(--my)) rotate(-6deg); }
+  75%  { transform: translate(calc(var(--mx) * -1), calc(var(--my) * -.4)) rotate(10deg); }
+  100% { transform: translate(0, 0) rotate(-10deg); }
+}
+@keyframes pb-moth-flap { from { transform: scaleX(1); } to { transform: scaleX(.45); } }
+.pb-bird.roost .pb-bird-art { visibility: hidden; }   /* the owl box draws the dozing owl in its doorway; the button stays as the tap target */
+@media (prefers-reduced-motion: reduce) { .pb-moth, .pb-moth svg { animation: none; } }

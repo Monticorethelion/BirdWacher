@@ -18,7 +18,7 @@ const strip = s => { const c = JSON.parse(JSON.stringify(s)); delete c.away; ret
 const FIXED = {
   feeder: ['tray_feeder', 'tube_feeder', 'hopper_feeder', 'suet_cage', 'nectar_feeder', 'fruit_spike'],
   seed: ['mixed_seed', 'sunflower', 'nyjer', 'suet_cake', 'nectar', 'mealworms', 'orange_halves'],
-  furniture: ['rocking_chair', 'porch_swing', 'flower_box', 'bird_bath', 'lantern', 'wind_chime', 'rain_barrel', 'potted_fern', 'trellis', 'welcome_mat'],
+  furniture: ['rocking_chair', 'porch_swing', 'flower_box', 'bird_bath', 'lantern', 'wind_chime', 'rain_barrel', 'potted_fern', 'trellis', 'welcome_mat', 'owl_box'],
   toy: ['mirror_bell', 'rope_perch', 'pinecone_puzzle', 'mini_swing', 'pinwheel', 'dust_bath', 'nest_box', 'wool_ball'],
   camera: ['phone_cam', 'point_shoot', 'zoom_lens', 'tripod', 'trail_cam', 'streaming_kit', 'parabolic_mic'],
 };
@@ -44,9 +44,17 @@ test('items: every fixed id exists once with the right category and a sane defin
   assert.ok(ITEM_BY_ID.tray_feeder.accepts.includes('mixed_seed'));
 });
 
-test('roster: 15 birds per region, 18 on the Pacific Coast and 19 in the Eastern Backyard (12 each before the second wave), 97 in all, with the rarity spread', () => {
-  assert.equal(BIRDS.length, 97);
+test('roster: 15 day birds per region, 18 on the Pacific Coast and 19 in the Eastern Backyard (12 each before the second wave), 97 in all, plus one owl per region, with the rarity spread', () => {
+  const DAY = BIRDS.filter(b => !b.night);
+  assert.equal(DAY.length, 97);
+  assert.equal(BIRDS.length, 103);
   assert.equal(new Set(BIRDS.map(b => b.id)).size, BIRDS.length);
+  // and one night bird per region (1.15.0): an owl, rarity 2 or 3, no seed in its diet
+  for (const r of REGIONS) {
+    const owls = BIRDS.filter(b => b.region === r.id && b.night);
+    assert.equal(owls.length, 1, r.id);
+    assert.ok([2, 3].includes(owls[0].rarity) && owls[0].diet.length === 0 && owls[0].likes.length >= 1, owls[0].id);
+  }
   // every region: four 1s, three 2s, two 3s, two 4s, one 5 (the 2026-12-22 wave added a 1, 2, 3 and 4 to each);
   // Eastern Backyard has one extra friendly regular (rarity 2, the Carolina wren); the second wave (2026-12-23) added a
   // 1, 2 and 3 to the Eastern Backyard (robin, red-bellied woodpecker, indigo bunting) and the Pacific Coast (scrub-jay,
@@ -58,7 +66,7 @@ test('roster: 15 birds per region, 18 on the Pacific Coast and 19 in the Eastern
   const THREE = [1, 1, 1, 1, 1, 2, 2, 2, 2, 3, 3, 3, 4, 4, 5];
   const SPREAD = { eastern_backyard: [1, 1, 1, 1, 1, 1, 2, 2, 2, 2, 2, 2, 3, 3, 3, 3, 4, 4, 5], pacific_coast: [1, 1, 1, 1, 1, 1, 2, 2, 2, 2, 2, 3, 3, 3, 3, 4, 4, 5], desert_canyon: THREE, english_hedgerow: THREE, rainforest_lodge: THREE, outback_station: THREE };
   for (const r of REGIONS) {
-    const rar = BIRDS.filter(b => b.region === r.id).map(b => b.rarity).sort();
+    const rar = DAY.filter(b => b.region === r.id).map(b => b.rarity).sort();
     assert.deepEqual(rar, SPREAD[r.id] || [1, 1, 1, 1, 2, 2, 2, 3, 3, 4, 4, 5], r.id);
   }
   assert.equal(BIRD_BY_ID.carolina_wren.region, 'eastern_backyard');
@@ -94,7 +102,7 @@ test('chooseHome: sets the region, its home birds (15; 18 on the Pacific Coast, 
     assert.equal(res.ok, true);
     assert.equal(res.events[0].type, 'homeChosen');
     assert.equal(s.homeRegion, r.id);
-    assert.equal(s.homeList.length, { eastern_backyard: 19, pacific_coast: 18 }[r.id] || 15);
+    assert.equal(s.homeList.length, ({ eastern_backyard: 19, pacific_coast: 18 }[r.id] || 15) + 1);   // + the region's owl
     assert.ok(s.homeList.every(id => BIRD_BY_ID[id].region === r.id));
     assert.equal(s.porch.feeder.itemId, 'tray_feeder');
     assert.equal(s.porch.feeder.seedId, 'mixed_seed');
@@ -268,7 +276,7 @@ test('migrate: tolerates junk, partial and hostile saves', () => {
     journal: { galah: { visits: 3, photos: 'nope' }, dodo: {} }, grants: { offers: [{ id: 'x' }], active: 'no' }, trip: { regionId: 'desert_canyon' }, channel: { started: 1, subscribers: -4 } };
   const s = E.migrate(old);
   assert.equal(s.coins, 123);
-  assert.equal(s.homeList.length, 16, '15 home birds restored + galah');
+  assert.equal(s.homeList.length, 17, '15 home birds + the owl restored + galah');
   assert.ok(!s.homeList.includes('not_a_bird'));
   assert.deepEqual(s.hidden, { galah: true });
   assert.deepEqual(Object.keys(s.owned).sort(), ['phone_cam', 'tray_feeder', 'tube_feeder']);

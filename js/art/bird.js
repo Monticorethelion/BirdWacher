@@ -19,6 +19,7 @@
 // Add the `.sticker` class from base.css around/on the svg for the white die-cut border.
 
 import { BIRD_BY_ID } from '../data/birds.js';
+import { isOwl, owlSVG, owlAnchor, owlSignaturePose, OWL_KEEPSAKES, OWL_VARIANTS } from './owl.js'; // owls are drawn by their own module (js/art/owl.js)
 
 export const BIRD_POSES = ['perch', 'peck', 'sing', 'fluff', 'fly', 'sleep'];
 
@@ -1488,7 +1489,7 @@ function morphCfg(c, morph, id) {
   return c;
 }
 /** The extra looks a species can show: [{ id: 'f' | 'juv' | 'blue', label }]. Empty for species with one look. */
-export function birdVariants(speciesId) { return Object.entries(VARIANTS[speciesId] || {}).map(([id, v]) => ({ id, label: v.label })); }
+export function birdVariants(speciesId) { return Object.entries(VARIANTS[speciesId] || OWL_VARIANTS[speciesId] || {}).map(([id, v]) => ({ id, label: v.label })); }
 
 const UNKNOWN = { body: '#b9a58c', marks: [under('#e9dcc6')], hc: '#b9a58c', wing: { c: '#9a866e' }, tail: { c: '#9a866e' } };
 
@@ -1840,6 +1841,7 @@ const SIG = {
  *  0 for a seed or nothing. The porch spaces a feeder's birds by it, so an acorn never lands on a neighbour's face. */
 const LONG_HELD = { nutmeg: 0.06, acorn: 0.1, snail: 0.08, almond: 0.06, fish: 0.1, worm: 0.08, straw: 0.1, suet: 0.06 };
 export function birdHeldReach(speciesId) {
+  if (isOwl(speciesId)) return 0; // an owl brings its keepsake in its bill, nothing long
   const sg = SIG[speciesId] && SIG[speciesId].sig;
   let r = 0;
   if (sg) for (const [pose, o] of Object.entries(sg)) if (pose !== 'fly' && o && o.hold && !o.propOnly && o.mode !== 'hang') r = Math.max(r, LONG_HELD[o.hold] || 0);
@@ -1847,7 +1849,7 @@ export function birdHeldReach(speciesId) {
 }
 
 /** The pose in which this species does the thing only it would do (use it for hero shots). */
-export function signaturePose(speciesId) { return (SIG[speciesId] && SIG[speciesId].best) || 'perch'; }
+export function signaturePose(speciesId) { if (isOwl(speciesId)) return owlSignaturePose(speciesId); return (SIG[speciesId] && SIG[speciesId].best) || 'perch'; }
 
 // Second idiosyncratic poses. `ff` (fluff) and `zz` (sleep) in SIG pick how this species loafs about:
 //   ff: (default) puffball | shake | bath | dust | preen | stretch | sun
@@ -2661,6 +2663,7 @@ function build(id, c0, pose, uid, flip, opts = {}) {
 
 /** Feet anchor for a species as fractions of the svg box (useful to stand birds on a perch). */
 export function birdAnchor(speciesId, { flip = false } = {}) {
+  if (isOwl(speciesId)) return owlAnchor(speciesId, { flip });
   const c = SPECIES[speciesId] || {};
   const x = (FEET_X + ((c.fit && c.fit[1]) || 0)) / VB;
   return { x: flip ? 1 - x : x, y: GROUND / VB };
@@ -2678,9 +2681,9 @@ function unknownId(kind, id, strict) {
   warnOnce(kind, id);
 }
 /** True when `speciesId` has art (use it to validate ids before drawing). */
-export function hasBird(speciesId) { return Object.prototype.hasOwnProperty.call(SPECIES, speciesId); }
+export function hasBird(speciesId) { return Object.prototype.hasOwnProperty.call(SPECIES, speciesId) || isOwl(speciesId); }
 /** True when `keepsakeId` has art. */
-export function hasKeepsake(keepsakeId) { return Object.prototype.hasOwnProperty.call(KEEPSAKES, keepsakeId); }
+export function hasKeepsake(keepsakeId) { return Object.prototype.hasOwnProperty.call(KEEPSAKES, keepsakeId) || Object.prototype.hasOwnProperty.call(OWL_KEEPSAKES, keepsakeId); }
 // Unmistakable placeholder for a mistyped id: a dashed pencil outline with a question mark.
 function unknownBird(id, size, flip) {
   const d = 'M34 78C22 70 22 48 40 42C40 28 54 20 66 26C74 30 77 38 76 44L90 50L76 54C76 70 62 84 46 82Z';
@@ -2699,6 +2702,7 @@ function unknownBird(id, size, flip) {
 export function birdSVG(speciesId, { pose = 'perch', size = 96, flip = false, gift = false, strict = false, edge, variant, props, morph, bath } = {}) {
   if (morph === 'blue') { if (VARIANTS[speciesId] && VARIANTS[speciesId].blue) variant = 'blue'; morph = undefined; }   // the budgie's blue is its own look
   if (morph && !BIRD_MORPHS.includes(morph)) { if (strict) throw new Error(`[bird art] unknown morph "${morph}"`); morph = undefined; }
+  if (isOwl(speciesId)) return owlSVG(speciesId, { pose, size, flip, gift, variant, props, morph, edge, strict });
   const cfg = hasBird(speciesId) ? SPECIES[speciesId] : null;
   if (!cfg) { unknownId('species', speciesId, strict); return unknownBird(speciesId, size, !!flip); }
   if (!BIRD_POSES.includes(pose)) { if (strict) throw new Error(`[bird art] unknown pose "${pose}"`); warnOnce('pose', pose); pose = 'perch'; }
@@ -3109,7 +3113,7 @@ const KEEPSAKES = {
 function keepsakeBody(id, u) { const b = KEEPSAKES[id]; return typeof b === 'function' ? b(u) : b || ''; }
 
 export function keepsakeSVG(keepsakeId, { size = 64, strict = false } = {}) {
-  let body = hasKeepsake(keepsakeId) ? KEEPSAKES[keepsakeId] : null, unk = '';
+  let body = hasKeepsake(keepsakeId) ? KEEPSAKES[keepsakeId] || OWL_KEEPSAKES[keepsakeId] : null, unk = '';
   if (!body) { unknownId('keepsake', keepsakeId, strict); unk = ' data-unknown="1"'; body = '<path d="M12 14H52V52H12Z" fill="#efe6d2" stroke="#8a7f72" stroke-width="2" stroke-dasharray="5 4" stroke-linejoin="round"/><path d="M25 27C25 18 40 18 40 27C40 33 32 32 32 39M32 45v.5" fill="none" stroke="#c8553d" stroke-width="4" stroke-linecap="round"/>'; }
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="${size}" height="${size}" class="keepsake-art" data-keepsake="${String(keepsakeId).replace(/[^\w-]/g, '')}"${unk} role="img" aria-label="keepsake">${typeof body === 'function' ? body('pk' + (++UID).toString(36)) : body}</svg>`;
 }

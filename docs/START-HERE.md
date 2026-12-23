@@ -2,10 +2,16 @@
 
 **What it is:** a cozy idle birdwatching game for Android phones, in a scrapbook style. Put out a feeder on your
 porch, wait for birds, photograph them, run a bird-feeder livestream, and travel to bring new birds home.
-97 real species across 6 regions, plus 18 rare birds on 3 expeditions. Plain web code (no build step) wrapped as a signed Android app.
+103 real species across 6 regions (6 of them owls that come at night), plus 18 rare birds on 3 expeditions. Plain web code (no build step) wrapped as a signed Android app.
 
 ## Status (2026-12-23)
 
+- **Version 1.15.0** (2026-12-23): **night and owls**, part 1 of Monti's night birds. The porch keeps the phone's
+  hours: from 8 PM to 5 AM most day birds roost, the porch light draws moths, and an owl comes to the railing (one per
+  region: Eastern and Western Screech-Owls, Elf Owl, Tawny Owl, Black-and-white Owl, Australian Boobook). A new Owl
+  Box lets an owl sleep on the porch by day; Eastern Screech-Owls come grey or red. Save version 13. Owl art after 3
+  loops, birder critic: 8/10 polish, 8.5/10 accuracy. See [DESIGN.md](DESIGN.md), "Night and owls". Part 2 (six
+  other night birds, "heard" pages, night trail cam) comes later.
 - **Version 1.14.0** (2026-12-23): the second wave of new birds, part 4 of 6: three more each for the Eastern
   Backyard (White-throated Sparrow, Red-winged Blackbird, Rose-breasted Grosbeak) and the Pacific Coast
   (Golden-crowned Sparrow, Band-tailed Pigeon, Townsend's Warbler), 97 in all; the blackbird, grosbeak and warbler have

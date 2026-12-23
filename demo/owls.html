@@ -1,0 +1,102 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Porchlight Birds — owl sticker sheet</title>
+<link rel="stylesheet" href="../styles/base.css">
+<style>
+  html, body { height: auto; }
+  body { padding: 18px 10px 60px; -webkit-user-select: text; user-select: text; }
+  .sheet-wrap { max-width: 1180px; margin: 0 auto; }
+  header.top { text-align: center; margin: 4px auto 26px; max-width: 560px; transform: rotate(-1deg); }
+  header.top h1 { font-size: 2.6rem; }
+  .card { padding: 16px 12px 12px; margin: 0 0 22px; }
+  .card:nth-child(odd) { transform: rotate(-.3deg); } .card:nth-child(even) { transform: rotate(.3deg); }
+  .card .head { display: flex; align-items: baseline; gap: 8px; flex-wrap: wrap; }
+  .card .head .label { font-size: 1.55rem; line-height: 1; }
+  .card .head .sci { font-style: italic; color: var(--ink-soft); font-size: .9rem; }
+  .row { display: flex; flex-wrap: wrap; gap: 4px; align-items: flex-end; margin-top: 6px; }
+  .row figure { margin: 0; text-align: center; }
+  .row figcaption { font-family: var(--font-hand); color: var(--pencil); font-size: .95rem; line-height: 1; }
+  .big svg { width: 160px; height: 160px; }
+  .tiny { display: flex; gap: 6px; align-items: center; margin-top: 8px; padding: 4px 6px; background: var(--kraft) var(--grain); border-radius: 3px; }
+  .tiny.dark { background: #2f3b48 var(--grain); margin-top: 4px; }
+  .looks { display: flex; flex-wrap: wrap; gap: 10px; align-items: flex-end; margin: 8px 0 0; padding: 4px 6px 2px; border-top: 1.5px dashed rgba(59,47,42,.2); }
+  .check { display: inline-block; margin-top: 8px; transform: rotate(-3deg); }
+  .check.bad { color: var(--berry); border-color: var(--berry); }
+  .problems { font-family: var(--font-body); font-size: .85rem; text-align: left; color: var(--berry); max-height: 160px; overflow: auto; }
+  .keeps { display: flex; flex-wrap: wrap; gap: 14px; }
+  .keeps figure { margin: 0; text-align: center; background: var(--cream); padding: 6px 8px 2px; box-shadow: var(--shadow-paper); }
+  .keeps figcaption { font-family: var(--font-hand); font-size: .95rem; }
+  .boxcell { border-radius: 6px; padding: 2px 4px 0; }
+  .boxcell.day { background: linear-gradient(#bfdcea, #eadfc6); } .boxcell.dusk { background: linear-gradient(#c47a6a, #6e5878); } .boxcell.night { background: linear-gradient(#1d2444, #3a3550); }
+</style>
+</head>
+<body>
+<div class="sheet-wrap">
+  <header class="top paper"><i class="tape pink"></i>
+    <h1>Owl sticker sheet</h1>
+    <p class="note">six owls · six poses at 160px · the porch row at 56px and 40px (no props) · signature on its prop · red screech-owl · leucistic · keepsakes</p>
+    <div id="check"></div>
+  </header>
+  <main id="sheet"></main>
+</div>
+<script type="module">
+import { BIRD_POSES, birdSVG, keepsakeSVG, signaturePose, birdVariants, checkBirdArt } from '../js/art/bird.js';
+import { OWL_IDS, OWL_KEEPSAKES, OWL_BOX_OWLS } from '../js/art/owl.js';
+import { itemSVG } from '../js/art/items.js';
+import { BIRD_BY_ID } from '../js/data/birds.js';
+
+const q = new URLSearchParams(location.search);
+const want = q.get('only') ? q.get('only').split(',') : null;   // ?only=elf_owl,tawny_owl
+const part = q.get('part');                                    // ?part=big | small | keeps | box (for screenshots)
+const NAMES = { eastern_screech_owl: ['Eastern Screech-Owl', 'Megascops asio'], western_screech_owl: ['Western Screech-Owl', 'Megascops kennicottii'], elf_owl: ['Elf Owl', 'Micrathene whitneyi'],
+  tawny_owl: ['Tawny Owl', 'Strix aluco'], black_and_white_owl: ['Black-and-white Owl', 'Strix nigrolineata'], australian_boobook: ['Australian Boobook', 'Ninox boobook'] };
+const tapes = ['', 'pink', 'mint', 'blue'];
+let html = '';
+OWL_IDS.filter((id) => !want || want.includes(id)).forEach((id, i) => {
+  if (part === 'box') return;
+  const [name, sci] = BIRD_BY_ID[id] ? [BIRD_BY_ID[id].name, BIRD_BY_ID[id].sci] : NAMES[id];
+  html += `<article class="card paper" id="${id}"><i class="tape ${tapes[i % 4]}"></i><div class="head"><span class="label">${name}</span><span class="sci">${sci}</span></div>`;
+  if (part !== 'small' && part !== 'keeps') html += `<div class="row big">${BIRD_POSES.map((p) => `<figure><div class="sticker">${birdSVG(id, { pose: p, size: 160, props: false })}</div><figcaption>${p}</figcaption></figure>`).join('')}</div>`;
+  if (part !== 'big' && part !== 'keeps') {
+    html += `<div class="tiny">${BIRD_POSES.map((p, j) => birdSVG(id, { pose: p, size: 56, props: false, flip: j % 2 === 1 })).join('')}${birdVariants(id).map((v) => BIRD_POSES.map((p) => birdSVG(id, { pose: p, size: 56, props: false, variant: v.id })).join('')).join('')}</div>`;
+    html += `<div class="tiny dark">${BIRD_POSES.map((p, j) => birdSVG(id, { pose: p, size: 40, props: false, flip: j % 2 === 0 })).join('')}</div>`;
+  }
+  if (!part) {
+    const sig = signaturePose(id);
+    html += `<div class="looks">` +
+      `<figure><div class="sticker">${birdSVG(id, { pose: sig, size: 160 })}</div><figcaption>signature: ${sig} (props)</figcaption></figure>` +
+      birdVariants(id).map((v) => ['perch', 'sing', 'fly', 'sleep'].map((p) => `<figure><div class="sticker">${birdSVG(id, { pose: p, size: 120, variant: v.id, props: false })}</div><figcaption>${v.label} ${p}</figcaption></figure>`).join('') + `<figure><div class="sticker">${birdSVG(id, { pose: sig, size: 120, variant: v.id })}</div><figcaption>${v.label}, props</figcaption></figure>`).join('') +
+      ['perch', 'fly'].map((p) => `<figure><div class="sticker">${birdSVG(id, { pose: p, size: 120, morph: 'leucistic', props: false })}</div><figcaption>leucistic ${p}</figcaption></figure>`).join('') +
+      `<figure><div class="sticker">${birdSVG(id, { pose: 'perch', size: 120, morph: 'pied', props: false })}</div><figcaption>pied</figcaption></figure>` +
+      `<figure><div class="sticker">${birdSVG(id, { size: 120, gift: true, flip: true })}</div><figcaption>bringing a keepsake</figcaption></figure>` +
+      `<figure><div class="sticker">${birdSVG(id, { pose: 'fly', size: 120, gift: true })}</div><figcaption>flying one in</figcaption></figure>` +
+      `</div>`;
+  }
+  html += `</article>`;
+});
+if (!part || part === 'keeps') {
+  html += `<article class="card paper"><div class="head"><span class="label">Keepsakes</span></div><div class="keeps">${Object.keys(OWL_KEEPSAKES).filter((k) => k !== 'owl_pellet').map((k) => `<figure><div class="sticker">${keepsakeSVG(k, { size: 110 })}</div><figcaption>${k}</figcaption></figure>`).join('')}</div>` +
+    `<div class="keeps" style="margin-top:10px">${Object.keys(OWL_KEEPSAKES).filter((k) => k !== 'owl_pellet').map((k) => `<figure><div class="sticker">${keepsakeSVG(k, { size: 40 })}</div></figure>`).join('')}</div></article>`;
+}
+if (!part || part === 'box') { // the porch owl box: empty, and with each owl that roosts in it dozing by day / looking out at night
+  const occ = [[null], ...OWL_BOX_OWLS.flatMap((id) => [[id], ...birdVariants(id).map((v) => [id, v.id])])];
+  const cell = (tod, o, v, pose, sz) => `<figure><div class="boxcell ${tod}">${itemSVG('owl_box', { size: sz, placed: true, timeOfDay: tod, occupant: o, variant: v, pose })}</div><figcaption>${o ? (BIRD_BY_ID[o]?.name || o) + (v ? ' (' + v + ')' : '') : 'empty'}</figcaption></figure>`;
+  html += `<article class="card paper" id="owl_box"><div class="head"><span class="label">Owl Box</span><span class="sci">dozing in the door by day · eyes shining out at dusk and night · asleep after dark · porch size and 160px</span></div>` +
+    `<div class="row">${occ.map(([o, v]) => cell('day', o, v, 'sleep', 96)).join('')}</div><div class="row">${occ.map(([o, v]) => cell('dusk', o, v, 'perch', 96)).join('')}</div>` +
+    `<div class="row">${occ.map(([o, v]) => cell('night', o, v, 'perch', 96)).join('')}</div><div class="row">${occ.map(([o, v]) => cell('night', o, v, 'sleep', 96)).join('')}</div>` +
+    `<div class="row">${occ.slice(1).map(([o, v]) => cell('day', o, v, 'sleep', 160)).join('')}</div></article>`;
+}
+document.getElementById('sheet').innerHTML = html;
+
+// contract self-check over the owls (works before the data entries exist: it only needs ids and keepsake ids)
+const KEEP = { eastern_screech_owl: 'screech_tuft', western_screech_owl: 'fringed_feather', elf_owl: 'beetle_shell', tawny_owl: 'tawny_pellet', black_and_white_owl: 'barred_feather', australian_boobook: 'bogong_wing' };
+const res = checkBirdArt(OWL_IDS.map((id) => BIRD_BY_ID[id] || { id, keepsake: { id: KEEP[id] } }));
+document.getElementById('check').innerHTML = `<span class="stamp check${res.ok ? '' : ' bad'}">${res.ok ? `owl art check ok · ${res.checked} drawings` : `${res.problems.length} art problems`}</span>` +
+  (res.ok ? '' : `<div class="problems">${res.problems.map((p) => `<div>${p}</div>`).join('')}</div>`);
+if (!res.ok) console.error('[owl art] self-check failed', res.problems);
+</script>
+</body>
+</html>
