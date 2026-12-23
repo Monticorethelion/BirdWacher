@@ -9,7 +9,7 @@ import { EXPEDITIONS, EXPEDITION_BIRD_BY_ID } from '../data/expeditions.js';
 import { souvenirSVG } from '../art/expedition.js';
 import { backdropSVG, porchLayersSVG, porchPlacement, PORCH_ANCHORS, seasonFxSVG } from '../art/scenery.js';
 import { itemSVG, ITEM_PERCH, ITEM_PERCH2, camBirdW } from '../art/items.js';
-import { birdSVG, birdAnchor, keepsakeSVG } from '../art/bird.js';
+import { birdSVG, birdAnchor, birdHeldReach, keepsakeSVG } from '../art/bird.js';
 import { h, esc, openSheet, fmtNum, fmtDuration, hash01, shortfall, reduceMotion } from '../ui.js';
 import { ICONS } from '../art/icons.js';
 import { note, recentRecap } from './notify.js';
@@ -364,13 +364,8 @@ export function mount(el, ctx) {
     const perch = ITEM_PERCH[v.itemId] || { x: 0.5, y: 0.3 };
     let px = mirror ? 1 - perch.x : perch.x, flip = false;
     if (v.spot === 'feeder') {
-      const n = (ITEM_BY_ID[v.itemId] && ITEM_BY_ID[v.itemId].perches) || 2;
-      // a long tray seats a full house end to end, tails over the rim, instead of shoulder to shoulder
-      const a = n >= 3 && TRAY_END[v.itemId] != null ? TRAY_END[v.itemId] : perch.x, b = 1 - a;
-      const order = n <= 1 ? [0] : [0, n - 1, ...Array.from({ length: n - 2 }, (_, k) => k + 1)];
-      const slot = order[(v.perch || 0) % n] ?? 0;
-      px = n <= 1 ? a : a + (b - a) * slot / (n - 1);
-      flip = px > 0.52;
+      ({ px, flip } = feederSeat(v));
+      px += feederRoom(v);
     } else {
       flip = pl.anchor.x > 0.55 ? hash01(v.id) < 0.8 : hash01(v.id) < 0.2;
       if (mirror) flip = !flip;
@@ -399,6 +394,41 @@ export function mount(el, ctx) {
       pt.flip = (mirror ? -dx : dx) > 0;
     }
     return pt;
+  }
+  /** A feeder seat as the tray lays it out: x along the piece (box fraction) and which way the bird faces. */
+  function feederSeat(v) {
+    const perch = ITEM_PERCH[v.itemId] || { x: 0.5, y: 0.3 };
+    const n = (ITEM_BY_ID[v.itemId] && ITEM_BY_ID[v.itemId].perches) || 2;
+    // a long tray seats a full house end to end, tails over the rim, instead of shoulder to shoulder
+    const a = n >= 3 && TRAY_END[v.itemId] != null ? TRAY_END[v.itemId] : perch.x, b = 1 - a;
+    const order = n <= 1 ? [0] : [0, n - 1, ...Array.from({ length: n - 2 }, (_, k) => k + 1)];
+    const slot = order[(v.perch || 0) % n] ?? 0;
+    const px = n <= 1 ? a : a + (b - a) * slot / (n - 1);
+    return { px, flip: px > 0.52, end: Math.min(a, TRAY_END[v.itemId] ?? a) };   // end: the farthest out a bird can stand (a tray's rim; a tube's or cage's own end perches)
+  }
+  /** Room for big birds on the feeder: neighbours that face each other are moved apart until one's bill (and
+   *  anything in it: the jay's acorn) stays off the other's face, the row kept centred and in the picture.
+   *  Small and medium birds keep their seats. Returns the shift along the piece (box fraction). */
+  function feederRoom(v) {
+    const pl = placements.feeder, vs = st().visitors.filter(x => x.spot === 'feeder');
+    if (!pl || vs.length < 2) return 0;
+    const k = pl.row === 0 ? 0.85 : 1, end = feederSeat(v).end;
+    const row = vs.map(x => {
+      const { px, flip } = feederSeat(x), bw = birdW(x.speciesId) * k, an = birdAnchor(x.speciesId, { flip }).x, held = birdHeldReach(x.speciesId) * bw;
+      // how far its face reaches from its feet toward the side it faces: most of its box (the head and bill), plus anything it holds
+      return { id: x.id, flip, x0: pl.left + px * pl.width, x: pl.left + px * pl.width, front: 0.8 * (flip ? an : 1 - an) * bw + held, l: an * bw, r: (1 - an) * bw };
+    }).sort((p, q) => p.x0 - q.x0 || (p.id < q.id ? -1 : 1));
+    // only a face-to-face pair needs room (a bill over a neighbour's tail is just a full tray)
+    for (let i = 1; i < row.length; i++) row[i].x = Math.max(row[i].x, row[i].x0 - row[i - 1].x0 + row[i - 1].x, !row[i - 1].flip && row[i].flip ? row[i - 1].x + row[i - 1].front + row[i].front : -1);
+    if (row.every(r => r.x === r.x0)) return 0;
+    const mean = key => row.reduce((t, r) => t + r[key], 0) / row.length;
+    let d = mean('x0') - mean('x');
+    const lo = Math.min(...row.map(r => r.x + d - r.l)), hi = Math.max(...row.map(r => r.x + d + r.r));
+    if (hi > 0.99) d -= Math.min(hi - 0.99, Math.max(0, lo - 0.01)); else if (lo < 0.01) d += Math.min(0.01 - lo, Math.max(0, 0.99 - hi));
+    const me = row.find(r => r.id === v.id);
+    if (!me) return 0;
+    const x = Math.max(pl.left + end * pl.width, Math.min(pl.left + (1 - end) * pl.width, me.x + d));   // never off the end of the tray
+    return (x - me.x0) / pl.width;
   }
   function birdBox(v, pt) {
     const bird = BIRD_BY_ID[v.speciesId];
