@@ -44,10 +44,10 @@ test('items: every fixed id exists once with the right category and a sane defin
   assert.ok(ITEM_BY_ID.tray_feeder.accepts.includes('mixed_seed'));
 });
 
-test('roster: 15 day birds per region, 17 in the Desert Canyon, 18 on the Pacific Coast and in the English Hedgerow and 19 in the Eastern Backyard (12 each before the second wave), 102 in all, plus one owl per region, with the rarity spread', () => {
+test('roster: 17 day birds in the Desert Canyon, 18 on the Pacific Coast, in the English Hedgerow, the Rainforest Lodge and the Outback Station and 19 in the Eastern Backyard (12 each before the second wave), 108 in all, plus one owl per region, with the rarity spread', () => {
   const DAY = BIRDS.filter(b => !b.night);
-  assert.equal(DAY.length, 102);
-  assert.equal(BIRDS.length, 108);
+  assert.equal(DAY.length, 108);
+  assert.equal(BIRDS.length, 114);
   assert.equal(new Set(BIRDS.map(b => b.id)).size, BIRDS.length);
   // and one night bird per region (1.15.0): an owl, rarity 2 or 3, no seed in its diet
   for (const r of REGIONS) {
@@ -63,9 +63,11 @@ test('roster: 15 day birds per region, 17 in the Desert Canyon, 18 on the Pacifi
   // bananaquit, collared aracari) and the Outback Station (cockatiel, spinifex pigeon, crimson chat), then a second 1, 2 and 3
   // to the Eastern Backyard (white-throated sparrow, red-winged blackbird, rose-breasted grosbeak) and the Pacific Coast
   // (golden-crowned sparrow, band-tailed pigeon, Townsend's warbler), then a second 1, 2 and 3 to the English Hedgerow (dunnock,
-  // coal tit, Eurasian nuthatch) and a second 1 and 2 to the Desert Canyon (black-throated sparrow, Abert's towhee)
-  const THREE = [1, 1, 1, 1, 1, 2, 2, 2, 2, 3, 3, 3, 4, 4, 5];
-  const SPREAD = { eastern_backyard: [1, 1, 1, 1, 1, 1, 2, 2, 2, 2, 2, 2, 3, 3, 3, 3, 4, 4, 5], pacific_coast: [1, 1, 1, 1, 1, 1, 2, 2, 2, 2, 2, 3, 3, 3, 3, 4, 4, 5], desert_canyon: [1, 1, 1, 1, 1, 1, 2, 2, 2, 2, 2, 3, 3, 3, 4, 4, 5], english_hedgerow: [1, 1, 1, 1, 1, 1, 2, 2, 2, 2, 2, 3, 3, 3, 3, 4, 4, 5], rainforest_lodge: THREE, outback_station: THREE };
+  // coal tit, Eurasian nuthatch) and a second 1 and 2 to the Desert Canyon (black-throated sparrow, Abert's towhee), then a second
+  // 1, 2 and 3 to the Rainforest Lodge (buff-throated saltator, golden-hooded tanager, Hoffmann's woodpecker) and the Outback
+  // Station (yellow-throated miner, spiny-cheeked honeyeater, mulga parrot)
+  const SIX = [1, 1, 1, 1, 1, 1, 2, 2, 2, 2, 2, 3, 3, 3, 3, 4, 4, 5];
+  const SPREAD = { eastern_backyard: [1, 1, 1, 1, 1, 1, 2, 2, 2, 2, 2, 2, 3, 3, 3, 3, 4, 4, 5], pacific_coast: [1, 1, 1, 1, 1, 1, 2, 2, 2, 2, 2, 3, 3, 3, 3, 4, 4, 5], desert_canyon: [1, 1, 1, 1, 1, 1, 2, 2, 2, 2, 2, 3, 3, 3, 4, 4, 5], english_hedgerow: SIX, rainforest_lodge: SIX, outback_station: SIX };
   for (const r of REGIONS) {
     const rar = DAY.filter(b => b.region === r.id).map(b => b.rarity).sort();
     assert.deepEqual(rar, SPREAD[r.id] || [1, 1, 1, 1, 2, 2, 2, 3, 3, 4, 4, 5], r.id);
@@ -94,7 +96,7 @@ test('createInitialState: no home yet, starter kit, nothing happens until a home
   assert.deepEqual(E.tripOptions(s), []);
 });
 
-test('chooseHome: sets the region, its home birds (15; 17 in the Desert Canyon, 18 on the Pacific Coast and in the English Hedgerow, 19 in the Eastern Backyard), the starter feeder with seed; rejects bad input', () => {
+test('chooseHome: sets the region, its home birds (17 in the Desert Canyon, 18 on the Pacific Coast, in the English Hedgerow, the Rainforest Lodge and the Outback Station, 19 in the Eastern Backyard), the starter feeder with seed; rejects bad input', () => {
   for (const r of REGIONS) {
     const s = E.createInitialState(T0, 3);
     assert.equal(E.actions.chooseHome(s, { regionId: 'atlantis' }, T0).error, 'unknown_region');
@@ -103,7 +105,7 @@ test('chooseHome: sets the region, its home birds (15; 17 in the Desert Canyon, 
     assert.equal(res.ok, true);
     assert.equal(res.events[0].type, 'homeChosen');
     assert.equal(s.homeRegion, r.id);
-    assert.equal(s.homeList.length, ({ eastern_backyard: 19, pacific_coast: 18, english_hedgerow: 18, desert_canyon: 17 }[r.id] || 15) + 1);   // + the region's owl
+    assert.equal(s.homeList.length, ({ eastern_backyard: 19, pacific_coast: 18, english_hedgerow: 18, desert_canyon: 17, rainforest_lodge: 18, outback_station: 18 }[r.id] || 15) + 1);   // + the region's owl
     assert.ok(s.homeList.every(id => BIRD_BY_ID[id].region === r.id));
     assert.equal(s.porch.feeder.itemId, 'tray_feeder');
     assert.equal(s.porch.feeder.seedId, 'mixed_seed');

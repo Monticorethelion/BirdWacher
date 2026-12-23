@@ -56,10 +56,10 @@ Ideas, open questions and unbuilt plans. Nothing here is decided. When Monti app
     added 2026-12-23; the Elf Owl came as the desert's owl in 1.15.0)
   - English Hedgerow: none left (House Sparrow, Song Thrush, Eurasian Jay, Dunnock, Coal Tit and Eurasian Nuthatch were
     added 2026-12-23)
-  - Rainforest Lodge: Hoffmann's Woodpecker, Golden-hooded Tanager, Buff-throated Saltator (Rufous-tailed
-    Hummingbird, Collared Aracari and Bananaquit were added 2026-12-23)
-  - Outback Station: Yellow-throated Miner, Spiny-cheeked Honeyeater, Mulga Parrot (Cockatiel, Spinifex Pigeon and
-    Crimson Chat were added 2026-12-23)
+  - Rainforest Lodge: none left (Rufous-tailed Hummingbird, Collared Aracari, Bananaquit, Hoffmann's Woodpecker,
+    Golden-hooded Tanager and Buff-throated Saltator were added 2026-12-23)
+  - Outback Station: none left (Cockatiel, Spinifex Pigeon, Crimson Chat, Yellow-throated Miner, Spiny-cheeked
+    Honeyeater and Mulga Parrot were added 2026-12-23)
 - **New birds, critic leftovers** (2026-12-22, each batch ended at 7.5 vs Neko Atsume 8.5): the Black-headed Grosbeak
   still reads close to the Baltimore Oriole at porch size; the two nuthatches share one template; dark birds (Willie
   Wagtail, Passerini's Tanager, Phainopepla, Blackbird) lose shape in the fly and fluff poses; the Pyrrhuloxia is drawn
@@ -153,6 +153,18 @@ What the critics still want:
   - The takahē wing blend uses an SVG blur mask, checked in Chromium only, not yet on an Android WebView.
   - Kākāpō Recovery volunteers apply; the game's framing ("on the roster") is a simplification.
 
+- **Second wave of new birds, part 6, critic leftovers** (1.18.0, 2026-12-23). Final birder critic after 3 loops:
+  7/10 polish, 7/10 accuracy (Spiny-cheeked Honeyeater 7.5/7.5, Hoffmann's Woodpecker 7/7.5, Yellow-throated Miner
+  7/7, Buff-throated Saltator 7/6.5, Mulga Parrot 6.5/7, Golden-hooded Tanager 6.5/6.5). A polish pass then rebuilt the
+  saltator's throat stripe (it read as a crack, and as a mouth in flight), the tanager's mask (a gold helmet with a
+  black visor), the miner's mask, the Mulga's tail and head ring, the woodpecker's barring, and the turk's-cap keepsake
+  (its bite read as an eye); not re-scored.
+  - Hoffmann's Woodpecker: its white rump in flight is faint against the pale body; on the feeder cam it pecks the
+    seed dish in the level porch peck pose.
+  - Buff-throated Saltator: the turk's-cap it holds in its journal pose is the older drawing, not the new keepsake's.
+  - Golden-hooded Tanager: a tiny step where the violet edge crosses the head's rim (seen at 3x).
+  - Mulga Parrot: the female's red nape patch is as big as the male's, only duller.
+  - The Rainforest Lodge and Outback Station feeder cams still show a "Back Garden" label and a garden backdrop.
 - **Second wave of new birds, part 5, critic leftovers** (1.17.0, 2026-12-23). Final birder critic after 3 loops:
   6.8/10 polish, 7/10 accuracy (Dunnock 7.5/8, Eurasian Nuthatch 7.5/8, Black-throated Sparrow 7/7, Abert's Towhee
   6.5/6, Coal Tit 6/6.5). A polish pass then reshaped the coal tit's cheek (it kept reading as a grinning mouth), nape

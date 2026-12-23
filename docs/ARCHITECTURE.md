@@ -96,11 +96,13 @@ export const REGIONS = [{ id, name, tagline, palette: {sky, ground, accent}, tra
 export const BIRDS = [{
   id,            // snake_case, unique, e.g. 'northern_cardinal'
   name, sci,     // common + scientific name (real species)
-  region,        // region id; 15 birds per region (17 in the Desert Canyon, 18 on the Pacific Coast and in the
-                 // English Hedgerow, 19 in the Eastern Backyard) since the second wave (12 before): 102 total
+  region,        // region id; 17 birds in the Desert Canyon, 18 on the Pacific Coast, in the English Hedgerow, the
+                 // Rainforest Lodge and the Outback Station, 19 in the Eastern Backyard since the second wave
+                 // (12 before): 108 total
   rarity,        // 1 common .. 5 very rare; each region: four 1s, three 2s, two 3s, two 4s, one 5
                  // (eastern_backyard has an extra 2, the Carolina wren; the second wave adds a 1, 2 and 3 to
-                 // every region, a second 1, 2 and 3 to eastern_backyard, pacific_coast and english_hedgerow, and a
+                 // every region, a second 1, 2 and 3 to eastern_backyard, pacific_coast, english_hedgerow, rainforest_lodge and
+                 // outback_station, and a
                  // second 1 and 2 to desert_canyon). Code and copy never hard-code
                  // a per-region or total count: use BIRDS.length / BIRDS_BY_REGION[id].length
   size,          // 's' | 'm' | 'l'
@@ -120,7 +122,7 @@ export const BIRD_BY_ID; export const BIRDS_BY_REGION; // lookups
 `birdSVG(speciesId, { pose = 'perch', size = 96, flip = false } = {})` -> SVG string.
 Poses: `perch`, `peck`, `sing`, `fluff`, `fly`, `sleep`. Each species must be recognisable and
 distinct (colour blocks, markings, silhouette) in a cut-paper / sticker style consistent with the
-scrapbook look. Also `keepsakeSVG(keepsakeId, {size})` for the 108 keepsakes (one per species, owls included).
+scrapbook look. Also `keepsakeSVG(keepsakeId, {size})` for the 114 keepsakes (one per species, owls included).
 
 ## Owls (1.15.0, `js/art/owl.js`)
 

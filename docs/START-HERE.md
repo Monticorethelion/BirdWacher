@@ -2,10 +2,18 @@
 
 **What it is:** a cozy idle birdwatching game for Android phones, in a scrapbook style. Put out a feeder on your
 porch, wait for birds, photograph them, run a bird-feeder livestream, and travel to bring new birds home.
-108 real species across 6 regions (6 of them owls that come at night), plus 18 rare birds on 3 expeditions. Plain web code (no build step) wrapped as a signed Android app.
+114 real species across 6 regions (6 of them owls that come at night), plus 18 rare birds on 3 expeditions. Plain web code (no build step) wrapped as a signed Android app.
 
 ## Status (2026-12-23)
 
+- **Version 1.18.0** (2026-12-23): the second wave of new birds, part 6 of 6, the last of the backlog birds: three
+  more each for the Rainforest Lodge (Buff-throated Saltator, Golden-hooded Tanager, Hoffmann's Woodpecker) and the
+  Outback Station (Yellow-throated Miner, Spiny-cheeked Honeyeater, Mulga Parrot), 108 day birds and 114 in all.
+  Hoffmann's Woodpecker and the Mulga Parrot have female looks. New signature poses: the saltator holding a
+  turk's-cap flower, the woodpecker at a banana on a post, the miner mobbing a falcon, the honeyeater probing an emu
+  bush, the Mulga picking seeds from a grass tuft. No save change. Birder critic over 3 loops: 6 → 6.2 → 7/10 polish and
+  6.5 → 6.7 → 7/10 accuracy, then a polish pass on its must-fix points (not re-scored). Leftovers are in
+  [BACKLOG.md](BACKLOG.md).
 - **Version 1.17.0** (2026-12-23): the second wave of new birds, part 5 of 6: two more for the Desert Canyon
   (Black-throated Sparrow, Abert's Towhee) and three more for the English Hedgerow (Dunnock, Coal Tit, Eurasian
   Nuthatch), 102 day birds and 108 in all. No female looks and no migrants in this set. New signature poses: the towhee

@@ -2,14 +2,14 @@
 // Schema is fixed by docs/ARCHITECTURE.md. Ids here are final: art, rules and saves key off them.
 // 6 regions x 12 real species, plus the Carolina wren as a 13th Eastern Backyard bird (73), plus the second wave
 // (2026-12-23): three more each for every region (Eastern Backyard, Pacific Coast, Desert Canyon, English Hedgerow,
-// Rainforest Lodge, Outback Station), then three more again for the Eastern Backyard and the Pacific Coast, two more for
-// the Desert Canyon and three more for the English Hedgerow, 102 in all. Each region's newcomers are appended after its
-// original birds.
+// Rainforest Lodge, Outback Station), then three more again for the Eastern Backyard, the Pacific Coast, the English
+// Hedgerow, the Rainforest Lodge and the Outback Station and two more for the Desert Canyon, 108 in all. Each region's
+// newcomers are appended after its original birds.
 // `female: true` marks the species whose female looks clearly different (Monti, 2026-12-22).
 // Every other species carries `alikeNote` instead: a journal line on how its look-alike pair can still be told apart.
 // Rarity spread per region: 1,1,1,1,2,2,2,3,3,4,4,5 (Eastern Backyard has the extra 2 from the wren); the second wave
-// added a 1, 2 and 3 to each region, a second 1, 2 and 3 to the Eastern Backyard, the Pacific Coast and the English
-// Hedgerow, and a second 1 and 2 to the Desert Canyon.
+// added a 1, 2 and 3 to each region, a second 1, 2 and 3 to the Eastern Backyard, the Pacific Coast, the English
+// Hedgerow, the Rainforest Lodge and the Outback Station, and a second 1 and 2 to the Desert Canyon.
 
 export const REGIONS = [
   {
@@ -1840,6 +1840,67 @@ export const BIRDS = [
     funFact: 'A group of collared aracaris sleeps together in an old woodpecker hole, as many as six or seven to a hole, each folding its long tail up over its back so they all fit.',
     call: 'pseek! pseek! ... purrr',
   },
+  {
+    id: 'buff_throated_saltator',
+    name: 'Buff-throated Saltator',
+    sci: 'Saltator maximus',
+    region: 'rainforest_lodge',
+    rarity: 1,
+    size: 'm',
+    alikeNote: 'He and she are the same in every feather, white eyebrow, buff throat and black edges to it. They go about as a pair, and when one sings from the guava tree the other answers from the hedge.',
+    diet: ['orange_halves', 'nectar'],
+    likes: ['flower_box', 'potted_fern'],
+    shy: 0.25,
+    keepsake: {
+      id: 'turks_cap_flower',
+      name: "Nibbled turk's-cap flower",
+      note: "A red turk's-cap flower off the hedge by the steps, the kind that never quite opens, with a ragged bite taken out of one side. I did not know birds ate flowers until I watched the saltator do it.",
+    },
+    blurb: 'A big, solid, olive-green bird with a grey face under an olive crown, a short white eyebrow and a heavy black bill. Under the bill a white chin, then a patch of warm buff on the throat, framed by a black stripe down each side. It sat on the fruit table working through a slice of papaya with great seriousness.',
+    funFact: 'Saltators are fond of flowers as well as fruit: they bite off petals and whole blossoms and eat them, and they take nectar too. A pair keeps together all year round.',
+    call: 'chip! ... a mellow, rambling carol that ends on a question',
+  },
+  {
+    id: 'golden_hooded_tanager',
+    name: 'Golden-hooded Tanager',
+    sci: 'Stilpnia larvata',
+    region: 'rainforest_lodge',
+    rarity: 2,
+    size: 's',
+    alikeNote: 'Very alike. Her golden hood has a faint green tinge and there is a little more white on her belly, but I only see it when they sit side by side, which they nearly always do.',
+    diet: ['orange_halves', 'mealworms'],
+    likes: ['trellis', 'bird_bath'],
+    shy: 0.35,
+    keepsake: {
+      id: 'berry_stalk',
+      name: 'Stripped berry stalk',
+      note: 'A little branched stalk off the fruiting tree by the gate, every tiny berry picked off but one. They swallow the berries whole, one after another, and then move on to the next stalk.',
+    },
+    blurb: 'A tiny jewel: a shining golden hood, a black mask from the bill round the eye and down over the throat into a black breast, finely edged in violet-blue, a black back, turquoise on the shoulder and the rump, blue down the sides and a clean white belly. Two of them came down to the bananas with a flock of other tanagers and left before I found my camera.',
+    funFact: 'Golden-hooded tanagers sometimes build their little cup nest in a bunch of green bananas still on the plant, and the young of a first brood may stay on to help feed the second.',
+    call: 'tsit! ... tik-tik-tik-tik (a dry little rattle)',
+  },
+  {
+    id: 'hoffmanns_woodpecker',
+    name: "Hoffmann's Woodpecker",
+    sci: 'Melanerpes hoffmannii',
+    region: 'rainforest_lodge',
+    rarity: 3,
+    size: 'm',
+    female: true,             // the female looks clearly different: visits are male or female (engine lookOf)
+    femaleNote: 'She has no red on her head at all: a plain whitish-buff crown over her pale face, with the same golden nape and the same yellow wash on her belly.',
+    diet: ['orange_halves', 'suet_cake'],
+    likes: ['nest_box', 'rope_perch'],
+    shy: 0.5,
+    keepsake: {
+      id: 'golden_nape_feather',
+      name: 'Golden nape feather',
+      note: 'A short, soft little feather from the back of its head, grey at the base and golden-yellow at the tip. It turned up on the rail under the banana nail after a squabble with a tanager.',
+    },
+    blurb: 'A zebra-backed woodpecker with a soft buff-grey face and front, a golden-yellow nape, a soft yellow wash low on the belly and, on him, a small red patch in the middle of the crown. It flew straight to the banana on the nail by the feeder, clung to the post and helped itself, then rattled off a call at me as if I were late with breakfast.',
+    funFact: 'Hoffmann\'s woodpeckers eat a lot of fruit and even nectar as well as insects, so they are regulars at banana feeders. Where their range meets the red-crowned woodpecker\'s, the two sometimes pair up, and their young have orange napes.',
+    call: 'churr-churr-churr! ... a dry rattle',
+  },
 
   // ───────────────────────── outback_station ─────────────────────────
   {
@@ -2145,6 +2206,67 @@ export const BIRDS = [
     blurb: 'A little brown-backed bird with a crimson cap and a crimson front, a black mask through a pale eye and a snow-white throat between. It walked, never hopped, across the red ground under the saltbush, then flew up showing a red rump and a dark tail tipped white.',
     funFact: 'Crimson chats are nomads: they turn up in big numbers after rain, nest, and are gone. Their tongues are brush-tipped like a honeyeater\'s, for a sip of nectar between the insects.',
     call: 'see! ... dik-it, dik-it',
+  },
+  {
+    id: 'yellow_throated_miner',
+    name: 'Yellow-throated Miner',
+    sci: 'Manorina flavigula',
+    region: 'outback_station',
+    rarity: 1,
+    size: 'm',
+    alikeNote: 'No telling them apart, and there are always a dozen of them, so I have given up trying. The whole colony helps feed each nest of chicks.',
+    diet: ['nectar', 'mealworms'],
+    likes: ['bird_bath', 'wind_chime'],
+    shy: 0.15,
+    keepsake: {
+      id: 'gum_blossom',
+      name: 'Gum blossom',
+      note: 'A eucalyptus flower that fell off the coolabah by the tank: a little green cup crowned with a pom-pom of creamy stamens, still sticky. The miners had been squabbling over that branch all morning.',
+    },
+    blurb: 'A pale grey honeyeater with a black mask from the bill through the eye, curving down and back over the ear, a bright yellow bill and legs, a patch of yellow skin behind the eye and a yellow wash on the forehead and down the sides of the throat. When it flew off there was a clean white rump. There were a dozen of them, piping at once, chasing every other bird out of the yard.',
+    funFact: 'Miners live in colonies and gang up on anything they think is a danger, from hawks and snakes to the station cat. "Miner" is an old spelling of "myna", though they are honeyeaters and no relation to mynas.',
+    call: 'pwee-pwee-pwee! ... chur-chur-chur (a whole colony at once)',
+  },
+  {
+    id: 'spiny_cheeked_honeyeater',
+    name: 'Spiny-cheeked Honeyeater',
+    sci: 'Acanthagenys rufogularis',
+    region: 'outback_station',
+    rarity: 2,
+    size: 'm',
+    alikeNote: 'He and she look the same, pink bill, spiky white cheek and all. He sings more, a strange gurgling, bubbling song at dawn from the top of the emu bush.',
+    diet: ['nectar', 'orange_halves'],
+    likes: ['flower_box', 'bird_bath'],
+    shy: 0.4,
+    keepsake: {
+      id: 'emu_bush_flower',
+      name: 'Emu bush flower',
+      note: 'A curved red tube of a flower off the emu bush by the shed, dotted inside. The honeyeater works along the bush every morning, pushing its long bill right into each flower from the front.',
+    },
+    blurb: 'A streaky grey-brown honeyeater with a long pink bill tipped black, a pale blue eye, a dark line through it and below that a patch of stiff white feathers like a spiky whisker. Its throat and upper breast are a soft pinkish buff, the rest of the front cream streaked brown. It probed every flower on the emu bush, then sang something like water going down a drain.',
+    funFact: 'The white cheek feathers that give it its name are stiff and bristly, and its long tongue ends in a brush for mopping up nectar. It eats insects and fruit too, and it is one of the few birds that live right across the dry inland.',
+    call: 'quock! ... a gurgling, bubbling warble',
+  },
+  {
+    id: 'mulga_parrot',
+    name: 'Mulga Parrot',
+    sci: 'Psephotellus varius',
+    region: 'outback_station',
+    rarity: 3,
+    size: 'm',
+    female: true,             // the female looks clearly different: visits are male or female (engine lookOf)
+    femaleNote: 'She is a duller olive-brown and green, with only a faint yellowish forehead, a smaller, duller red patch on the back of her head, a red patch on the shoulder and a plain pale green belly.',
+    diet: ['mixed_seed', 'nyjer'],
+    likes: ['rain_barrel', 'bird_bath'],
+    shy: 0.6,
+    keepsake: {
+      id: 'mulga_pod',
+      name: 'Mulga pod',
+      note: 'A thin, flat seed pod off the mulga tree, papery and pale brown, split down one side and empty. The parrots had been picking about under the tree for the seeds that fell.',
+    },
+    blurb: 'A slim, long-tailed parrot in the brightest emerald green, with a yellow band across the forehead, a red patch on the back of the head, a yellow shoulder, yellow and orange-red low on the belly and a long blue-green tail. The pair walked about quietly under the mulga picking up seeds, and I would have missed them if he had not shone so.',
+    funFact: 'Mulga parrots feed mostly on the ground, on the seeds of grasses, saltbush and acacia. They come in to drink only early in the morning and late in the afternoon, and on a cool day they may not drink at all. Only she sits on the eggs, deep in a tree hollow, while he brings her food.',
+    call: 'huweet! huweet! ... a soft, chattering whistle',
   },
   // ───────────── night birds (1.15.0): one owl per region, out after dark ─────────────
   // `night: true` birds keep their own hours (TUNING.night): they come at night, less at dusk and dawn, and never by day
