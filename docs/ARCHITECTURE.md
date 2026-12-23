@@ -27,7 +27,10 @@ A show/hide list controls which species are allowed to visit home.
 Paper textures, washi tape, die-cut stickers, polaroids, handwritten labels, pencil notes, stamps.
 Use the tokens and building blocks in `styles/base.css` (`.paper`, `.tape`, `.sticker`,
 `.polaroid`, `.label`, `.note`, `.stamp`, `.btn`, `.chip`, `.sheet`). Fonts: `var(--font-hand)`
-(Caveat) for labels and headings, `var(--font-body)` (Patrick Hand) for text. Things should sit
+(Caveat) for labels and headings, `var(--font-body)` (Patrick Hand) for text. Both are subsets of
+the upstream google/fonts files (Caveat 2.000, Patrick Hand 1.003): the same characters as Google Fonts' latin
+subset plus the macron vowels (ā ē ī ō ū, upper and lower case) and the combining macron, for te reo Māori names
+(Kākāpō, Takahē); re-subset with `pyftsubset` rather than swapping in another cut. Things should sit
 slightly crooked, overlap, and feel pasted in by hand. Motion is soft and springy.
 Target viewport: 390x844 portrait; must also work at 360x640. Tap targets at least 44px.
 
