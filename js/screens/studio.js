@@ -1658,6 +1658,7 @@ export function mount(el, ctx) {
       el.firstElementChild.classList.toggle('stepping', !!body.querySelector('.st-setup.step'));   // the picture takes the tabs' place at the top
       if (typed != null) { const i = body.querySelector('#st-name'); if (i) i.value = typed; }
       if (signTyped != null) { const i = body.querySelector('#st-sign'); if (i) i.value = signTyped; }
+      fitPin();
       el.scrollTop = y;
       chat.id = null;
     }
@@ -1761,7 +1762,7 @@ export function mount(el, ctx) {
   });
   /** Open one part of the setup; Done (or Android's Back) returns to where the page was. */
   let glanceY = 0;
-  const openStep = id => { glanceY = el.scrollTop; mode = id; render(true); fitPin(); el.scrollTop = body.offsetTop - el.firstElementChild.offsetTop; };
+  const openStep = id => { glanceY = el.scrollTop; mode = id; render(true); el.scrollTop = body.offsetTop - el.firstElementChild.offsetTop; };
   /** First tap on something that costs: ask. Second tap on the same thing: go ahead. */
   const sure = (key, b) => {
     if (asked === key) return true;
