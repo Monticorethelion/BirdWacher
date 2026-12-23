@@ -783,6 +783,7 @@
 .st-pin .st-camwrap { flex: 1 1 160px; max-width: 230px; margin: 0; }
 .st-pin .st-mini { flex: 1 1 13ch; display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 9.4ch), 1fr)); gap: 3px; margin: 0; }   /* a column beside the picture, or two by two under it with large text */
 .st-pin .st-mini > span[data-fk] { flex-flow: row wrap; justify-content: space-between; column-gap: 4px; align-items: baseline; padding: 1px 8px; }
+.st-pin.loose { position: relative; }
 .st-setup[data-step="decor"] .st-pin { position: relative; }   /* decor is placed on the picture and changes no numbers: all the room goes to the picture */
 .st-setup[data-step="decor"] .st-camwrap { flex-basis: 100%; max-width: none; }
 .st-setup[data-step="decor"] .st-mini { display: none; }

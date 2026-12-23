@@ -1638,6 +1638,9 @@ export function mount(el, ctx) {
     }
     tick(s, now);
   };
+  /** The picture only stays at the top where it leaves room for the choices (not on a phone held sideways). */
+  const fitPin = () => { const pin = body.querySelector('.st-pin'); if (pin) pin.classList.toggle('loose', pin.offsetHeight > el.clientHeight * 0.45); };
+  window.addEventListener('resize', fitPin);
   /** Redraw just the setup parts after a tap on the stage (keeps the page and its scroll still). */
   const refreshSetup = () => {
     const s = ctx.store.get();
@@ -1653,7 +1656,7 @@ export function mount(el, ctx) {
     [...body.querySelectorAll('.st-palette, .st-vcards')].forEach((n, k) => { if (scrolls[k]) n.scrollLeft = scrolls[k]; });
     if (signTyped != null) { const i = body.querySelector('#st-sign'); if (i) i.value = signTyped; }
     for (const m of body.querySelectorAll('.st-mode')) m.setAttribute('aria-selected', String(m.dataset.id === mode));
-    const stepEl = body.querySelector('.st-setup.step'); if (stepEl) stepEl.dataset.step = mode;
+    const stepEl = body.querySelector('.st-setup.step'); if (stepEl) stepEl.dataset.step = mode; fitPin();
     flashChanges(body, lastFc, f);
     lastFc = f.reason ? null : fcNums(f);
     sig = signature(s);
@@ -1732,7 +1735,7 @@ export function mount(el, ctx) {
   });
   /** Open one part of the setup; Done (or Android's Back) returns to where the page was. */
   let glanceY = 0;
-  const openStep = id => { glanceY = el.scrollTop; mode = id; render(true); el.scrollTop = body.offsetTop - el.firstElementChild.offsetTop; };
+  const openStep = id => { glanceY = el.scrollTop; mode = id; render(true); fitPin(); el.scrollTop = body.offsetTop - el.firstElementChild.offsetTop; };
   /** First tap on something that costs: ask. Second tap on the same thing: go ahead. */
   const sure = (key, b) => {
     if (asked === key) return true;
@@ -1995,7 +1998,7 @@ export function mount(el, ctx) {
       chatAdd(body.querySelector('.st-chatlog'), pick(HANDLES, 'ms' + ev.subscribers), `${fmtNum(ev.subscribers)} FANS!! congrats on the milestone${pay ? ` (+${pay})` : ''}`, null, 'clip');
     } else ctx.toast(`The channel reached ${fmtNum(ev.subscribers)} fans!${pay ? ` +${pay}` : ''}`);
   });
-  return () => { unsub(); unEvent(); };
+  return () => { unsub(); unEvent(); window.removeEventListener('resize', fitPin); };
 }
 
 /** Coins hop out of `r`: where the button was when it was tapped (the redraw may have replaced it since). */
