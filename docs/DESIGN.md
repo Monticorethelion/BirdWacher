@@ -41,21 +41,22 @@ explains that currency: where it comes from and what it buys (`js/help.js`).
 ## Regions and birds
 
 - Six regions: Eastern Backyard, Pacific Coast, Desert Canyon, English Hedgerow, Rainforest Lodge, Outback Station.
-- 97 real species: 12 per region, plus a 13th in the Eastern Backyard (the Carolina wren), plus the second wave of
+- 102 real species: 12 per region, plus a 13th in the Eastern Backyard (the Carolina wren), plus the second wave of
   backlog birds so far: American Robin, Red-bellied Woodpecker, Indigo Bunting, White-throated Sparrow, Red-winged
   Blackbird and Rose-breasted Grosbeak in the Eastern Backyard (19 birds), Northern Flicker (the red-shafted western
   form), Rufous Hummingbird, California Scrub-Jay, Golden-crowned Sparrow, Band-tailed Pigeon and Townsend's Warbler on
   the Pacific Coast (18),
-  Inca Dove, Hooded Oriole and Gilded Flicker in the Desert Canyon (15), House Sparrow, Song Thrush and Eurasian Jay in
-  the English Hedgerow (15), Rufous-tailed Hummingbird, Bananaquit and Collared Aracari at the Rainforest Lodge (15),
+  Inca Dove, Hooded Oriole, Gilded Flicker, Black-throated Sparrow and Abert's Towhee in the Desert Canyon (17), House
+  Sparrow, Song Thrush, Eurasian Jay, Dunnock, Coal Tit and Eurasian Nuthatch in the English Hedgerow (18), Rufous-tailed Hummingbird, Bananaquit and Collared Aracari at the Rainforest Lodge (15),
   Cockatiel, Spinifex Pigeon and Crimson Chat at the Outback Station (15).
 - Plus six night birds, one owl per region (1.15.0, see "Night and owls"), 103 in all.
   24 were added in 1.6.0 (four per region; see [DECISIONS.md](DECISIONS.md), 2026-12-22). Rarity per region: four 1s,
   three 2s, two 3s, two 4s and one 5; the second wave adds a 1, a 2 and a 3 to each region (twice so far to the
-  Eastern Backyard and the Pacific Coast).
+  Eastern Backyard, the Pacific Coast and the English Hedgerow), and a second 1 and 2 to the Desert Canyon (its third
+  backlog bird, the Elf Owl, is left for the night birds).
 - Each bird has a rarity from 1 (common) to 5 (very rare), favourite foods, favourite furniture or toys, a shyness,
   a keepsake, a journal note, a fun fact and a call.
-- **Look-alike pairs (1.6.1):** the other 59 species carry an `alikeNote`: once the bird has visited home, its journal page shows a "Male & female · look alike" section with a diary line on how the pair really differ (size, song, a small mark) or that they don't.
+- **Look-alike pairs (1.6.1):** the other 64 species carry an `alikeNote`: once the bird has visited home, its journal page shows a "Male & female · look alike" section with a diary line on how the pair really differ (size, song, a small mark) or that they don't.
 - **Male and female (1.6.0):** 38 species (19 of the first 49, 7 of the 1.6.0 birds, 12 of the second wave: Red-bellied
   Woodpecker, Indigo Bunting, Northern Flicker, Rufous Hummingbird, Hooded Oriole, Gilded Flicker, House Sparrow,
   Cockatiel, Crimson Chat, Red-winged Blackbird, Rose-breasted Grosbeak, Townsend's Warbler) whose female looks clearly different (`female: true` in the bird data) visit

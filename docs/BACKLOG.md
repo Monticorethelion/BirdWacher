@@ -52,10 +52,10 @@ Ideas, open questions and unbuilt plans. Nothing here is decided. When Monti app
     Red-winged Blackbird and White-throated Sparrow were added 2026-12-23)
   - Pacific Coast: none left (Northern Flicker, Rufous Hummingbird, California Scrub-Jay, Band-tailed Pigeon,
     Golden-crowned Sparrow and Townsend's Warbler were added 2026-12-23)
-  - Desert Canyon: Black-throated Sparrow, Abert's Towhee, Elf Owl (Inca Dove, Hooded Oriole and Gilded Flicker were
+  - Desert Canyon: Elf Owl (Inca Dove, Hooded Oriole, Gilded Flicker, Black-throated Sparrow and Abert's Towhee were
     added 2026-12-23)
-  - English Hedgerow: Coal Tit, Dunnock, Eurasian Nuthatch (House Sparrow, Song Thrush and Eurasian Jay were added
-    2026-12-23)
+  - English Hedgerow: none left (House Sparrow, Song Thrush, Eurasian Jay, Dunnock, Coal Tit and Eurasian Nuthatch were
+    added 2026-12-23)
   - Rainforest Lodge: Hoffmann's Woodpecker, Golden-hooded Tanager, Buff-throated Saltator (Rufous-tailed
     Hummingbird, Collared Aracari and Bananaquit were added 2026-12-23)
   - Outback Station: Yellow-throated Miner, Spiny-cheeked Honeyeater, Mulga Parrot (Cockatiel, Spinifex Pigeon and
