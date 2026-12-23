@@ -317,7 +317,7 @@ test('finds: sightings appear during the expedition, first finds give keepsakes;
   assert.equal(s.expedition, null);
   assert.equal(f.events.at(-1).type, 'expeditionFinished');
   assert.deepEqual(s.expeditionLog.at(-1), { expeditionId: X, startedAt: T0, finishedAt: s.lastTick, sightings: seen, newFinds: seen, guide: true, clueGained: f.clueGained });
-  assert.equal(s.homeList.length, 13, 'the home list is untouched');
+  assert.equal(s.homeList.length, 16, 'the home list is untouched');
   assert.equal(s.stats.trips, TX.unlockTrips, 'expeditions do not count as regular trips');
   // play on until complete, counting rewards
   let souvenirs = f.souvenir ? 1 : 0, completions = f.completed ? 1 : 0, featherGain = s.feathers - feathers, footageFeathers = 0;
@@ -426,7 +426,7 @@ test('save upgrade v10 -> v11: an old save gets empty expedition records; garbag
   if (old.away) { delete old.away.expeditionSightings; delete old.away.expeditionReady; }
   const m = E.migrate(old);
   assert.equal(m.version, E.VERSION);
-  assert.equal(E.VERSION, 11);
+  assert.ok(E.VERSION >= 11);
   assert.equal(m.expedition, null);
   assert.deepEqual(m.expeditionLog, []);
   assert.deepEqual(m.expeditions[X], { trips: 0, clues: 0, found: {}, keepsakes: {}, souvenir: null, completedAt: null });
@@ -937,4 +937,297 @@ test('field notes: a save\'s notes are repaired from the record and the rules; g
   // a v10 save has none
   const old = JSON.parse(JSON.stringify(s)); old.version = 10; delete old.expeditionNotes;
   assert.equal(E.migrate(old).expeditionNotes, null);
+});
+
+// ───────────── more than one expedition (the Andean Antpitta Farm, 2026-12) ─────────────
+
+const A = 'andes_antpitta_farm';
+const AX = EXPEDITION_BY_ID[A];
+/** Run one expedition to `xid` from start to finish (reading any field notes first); returns the finish result. */
+function runAt(s, xid, guide = false) {
+  if (s.expeditionNotes) E.actions.seenExpeditionNotes(s, {}, s.lastTick);
+  const r = E.actions.startExpedition(s, { expeditionId: xid, guide }, s.lastTick);
+  assert.equal(r.ok, true, r.error);
+  E.advance(s, s.expedition.endsAt);
+  const f = E.actions.finishExpedition(s, {}, s.lastTick);
+  assert.equal(f.ok, true, f.error);
+  return f;
+}
+
+test('expedition data: the Andean Antpitta Farm, and every id unique across every expedition and BIRDS', () => {
+  assert.ok(AX, 'the second expedition exists');
+  assert.deepEqual(EXPEDITIONS.map(x => x.id).slice(0, 2), [X, A]);
+  assert.deepEqual(AX.birds, ['marvelous_spatuletail', 'andean_cock_of_the_rock', 'giant_antpitta', 'sword_billed_hummingbird', 'jocotoco_antpitta', 'plate_billed_mountain_toucan']);
+  assert.deepEqual([AX.fare.coins, AX.fare.feathers, AX.durationMs, AX.guide.trinkets], [650, 1, 9 * HOUR, 70]);
+  assert.equal(AX.legend, 'marvelous_spatuletail');
+  const xb = id => EXPEDITION_BIRD_BY_ID[id];
+  assert.deepEqual(AX.birds.map(id => xb(id).sci), ['Loddigesia mirabilis', 'Rupicola peruvianus', 'Grallaria gigantea', 'Ensifera ensifera', 'Grallaria ridgelyi', 'Andigena laminirostris']);
+  assert.deepEqual(AX.birds.map(id => xb(id).find), [0.04, 0.9, 0.75, 0.55, 0.3, 0.25]);
+  assert.deepEqual(AX.birds.map(id => xb(id).gear), ['tripod', null, null, 'trail_cam', 'parabolic_mic', 'zoom_lens']);
+  // the same spread as Hokkaido: a legend at 0.04, commoners from about 0.9 down to 0.25, in display order
+  for (const ex of EXPEDITIONS) {
+    const finds = ex.birds.slice(1).map(id => xb(id).find);
+    assert.deepEqual(finds, [...finds].sort((a, b) => b - a), `${ex.id}: commoners from easiest to hardest`);
+    assert.ok(finds[0] >= 0.85 && finds.at(-1) >= 0.2 && finds.at(-1) <= 0.3, ex.id);
+    assert.equal(xb(ex.legend).find, 0.04);
+    assert.ok(xb(ex.legend).gear, `${ex.id}: the legend's gear brings pity a clue sooner`);
+  }
+  // every id unique: expeditions, birds (and not porch birds or regions), keepsakes, souvenirs
+  const ids = [...EXPEDITIONS.map(x => x.id), ...EXPEDITION_BIRDS.map(b => b.id), ...BIRDS.map(b => b.id),
+    ...EXPEDITION_BIRDS.map(b => b.keepsake.id), ...EXPEDITION_BIRDS.filter(b => b.souvenir).map(b => b.souvenir.id), ...BIRDS.map(b => b.keepsake.id)];
+  assert.equal(new Set(ids).size, ids.length, 'no id is used twice');
+  // facts kept honest: the swordbill's bill and the spatuletail's four tail feathers; the Jocotoco's dates
+  assert.match(xb('sword_billed_hummingbird').funFact, /longer than the rest of its body, not counting the tail/);
+  assert.match(xb('marvelous_spatuletail').funFact, /only four tail feathers/);
+  assert.match(xb('jocotoco_antpitta').funFact, /1997/); assert.match(xb('jocotoco_antpitta').funFact, /1999/);
+  assert.match(xb('andean_cock_of_the_rock').funFact, /national bird of Peru/);
+  assert.match(AX.travelNote, /Ecuador/); assert.match(AX.travelNote, /Peru/);
+  // the legend's diary: one note per clue, and none of them names it (it stays "the legend" until found)
+  const L = xb(AX.legend);
+  assert.equal(L.clues.length, TX.pityClues);
+  for (const c of L.clues) assert.doesNotMatch(c, /spatuletail|Marvelous/i);
+  assert.match(L.clues.join(' '), /Utcubamba/);
+  assert.match(L.souvenir.note, /mate burilado/);
+});
+
+test('expedition words: every bird has a one-word hint and a longer one, distinct in its place and never naming it; the legend has its own words', async () => {
+  const { hintWord, hintLine, shortName, legendWords } = await import('../js/screens/xwords.js');
+  for (const ex of EXPEDITIONS) {
+    const words = ex.birds.map(id => hintWord(EXPEDITION_BIRD_BY_ID[id]));
+    const lines = ex.birds.map(id => hintLine(EXPEDITION_BIRD_BY_ID[id]));
+    assert.equal(words[0], 'legend', ex.id);
+    assert.equal(new Set(words).size, words.length, `${ex.id}: ${words}`);
+    assert.equal(new Set(lines).size, lines.length, `${ex.id}: ${lines}`);
+    for (const [i, id] of ex.birds.entries()) {
+      const b = EXPEDITION_BIRD_BY_ID[id];
+      assert.ok(words[i] && lines[i].length > words[i].length, id);
+      assert.ok(lines[i].startsWith(i ? words[i] : ''), `${id}: the line starts with the word`);
+      // no word of the bird's name (or its tell-tale bill, sword, toucan, antpitta...) in either hint
+      const nameWords = b.name.toLowerCase().split(/[\s-']+/).filter(w => w.length > 3);
+      for (const w of [...nameWords, 'sword', 'toucan', 'antpitta', 'hummingbird', 'owl', 'crane', 'swan', 'eagle', 'kingfisher', 'racket', 'parrot', 'kiwi', 'kea', 'stitch', 'rail '])
+        assert.ok(!lines[i].toLowerCase().includes(w) && !words[i].toLowerCase().includes(w), `${id}: "${lines[i]}" gives away "${w}"`);
+      assert.ok(shortName(b).length <= 16, `${id}: ${shortName(b)}`);
+    }
+    const lw = legendWords(ex.id, ex.name);
+    for (const k of ['spot', 'news', 'sighting', 'kicker', 'veil', 'there', 'missed', 'pieced', 'revisit', 'rumour', 'hidden', 'souvenir']) assert.ok(lw[k], `${ex.id}.${k}`);
+    assert.ok(lw.kicker.includes(ex.name));
+    assert.doesNotMatch(Object.values(lw).join(' '), new RegExp(EXPEDITION_BIRD_BY_ID[ex.legend].name.split(' ').at(-1), 'i'), `${ex.id}: the legend's words never name it`);
+  }
+  assert.notEqual(legendWords(X).spot, legendWords(A).spot);
+});
+
+test('two expeditions: records are independent (finds, clues, keepsakes, souvenir, trips); one trip or expedition at a time across both', () => {
+  const s = ready(31);
+  // an older save (v11 with only the Hokkaido record) gets a blank record for the new place; nothing else moves
+  const old = JSON.parse(JSON.stringify(s));
+  delete old.expeditions[A];
+  old.expeditions[X].clues = 3;
+  const m = E.migrate(old);
+  assert.deepEqual(m.expeditions[A], { trips: 0, clues: 0, found: {}, keepsakes: {}, souvenir: null, completedAt: null });
+  assert.equal(m.expeditions[X].clues, 3);
+  assert.equal(E.expeditionOptions(m).length, EXPEDITIONS.length);
+  // one at a time: an expedition to either place blocks the other, and a regular trip
+  assert.equal(startX(s, { expeditionId: A }, T0).ok, true);
+  const other = startX(s, { expeditionId: X }, T0);
+  assert.deepEqual([other.error, other.expeditionId], ['expedition_in_progress', A]);
+  assert.deepEqual(E.expeditionOptions(s).map(o => o.reason), EXPEDITIONS.map(() => 'expedition_in_progress'));
+  assert.equal(E.actions.startTrip(s, { regionId: 'pacific_coast' }, T0).error, 'expedition_in_progress');
+  E.advance(s, s.expedition.endsAt);
+  const f = E.actions.finishExpedition(s, {}, s.lastTick);
+  assert.equal(f.expeditionId, A);
+  assert.ok(f.sightings.every(id => AX.birds.includes(id)), 'finds come from the place visited');
+  // unopened notes from one place hold back both
+  assert.deepEqual(E.expeditionOptions(s).map(o => o.reason), EXPEDITIONS.map(() => 'notes_unopened'));
+  assert.equal(E.actions.startExpedition(s, { expeditionId: X }, s.lastTick).error, 'notes_unopened');
+  E.actions.seenExpeditionNotes(s, {}, s.lastTick);
+  // a trip blocks both
+  const t = ready(32);
+  assert.equal(E.actions.startTrip(t, { regionId: 'pacific_coast' }, T0).ok, true);
+  assert.deepEqual(E.expeditionOptions(t).map(o => o.reason), EXPEDITIONS.map(() => 'trip_in_progress'));
+  for (const id of EXPEDITIONS.map(x => x.id)) assert.equal(startX(t, { expeditionId: id }, T0).error, 'trip_in_progress');
+  // records: playing one place never touches the other
+  const before = JSON.stringify(s.expeditions[X]);
+  for (let n = 0; n < 12; n++) runAt(s, A, n % 2 === 0);
+  assert.equal(JSON.stringify(s.expeditions[X]), before, 'Hokkaido untouched by twelve expeditions to the Andes');
+  const rec = s.expeditions[A];
+  assert.equal(rec.trips, 13);
+  for (const id of Object.keys(rec.found)) assert.ok(AX.birds.includes(id));
+  for (const k of Object.keys(rec.keepsakes)) assert.ok(AX.birds.some(id => EXPEDITION_BIRD_BY_ID[id].keepsake.id === k));
+  // and the other way round, with the two places' clues apart
+  const andesBefore = JSON.stringify(s.expeditions[A]);
+  const g = ready(33);
+  g.expeditions[A].clues = 4;
+  const fx = runAt(g, X);
+  assert.equal(g.expeditions[A].clues, 4);
+  if (fx.clueGained) {
+    assert.equal(g.expeditions[X].clues, 1);
+    assert.equal(fx.clueText, EXPEDITION_BIRD_BY_ID[EX.legend].clues[0], 'the clue note is the place\'s own');
+  }
+  for (let n = 0; n < 3; n++) runAt(s, X);
+  assert.equal(JSON.stringify(s.expeditions[A]), andesBefore);
+  // the log keeps both places apart
+  assert.deepEqual([...new Set(s.expeditionLog.map(l => l.expeditionId))].sort(), [A, X].sort());
+  for (const l of s.expeditionLog) assert.ok(l.sightings.every(id => EXPEDITION_BY_ID[l.expeditionId].birds.includes(id)));
+});
+
+test('every expedition: a new bird each time until the commoners are found (five at most), its legend\'s pity and gear, and the souvenir and feathers once', () => {
+  for (const ex of EXPEDITIONS) {
+    const L = EXPEDITION_BIRD_BY_ID[ex.legend];
+    const others = ex.birds.filter(id => id !== ex.legend);
+    const when = [];
+    for (let seed = 1; seed <= 60; seed++) {
+      const s = ready(seed);
+      if (seed % 2) s.owned[L.gear] = 1;
+      const pityAt = seed % 2 ? TX.pityClues - TX.gearPity : TX.pityClues;
+      let n = 0, misses = 0, souvenirs = 0;
+      while (!s.expeditions[ex.id].completedAt) {
+        n++;
+        const missing = others.filter(id => s.expeditions[ex.id].found[id] === undefined);
+        const f = runAt(s, ex.id, seed % 3 === 0);
+        if (missing.length) assert.ok(f.newFinds.some(id => missing.includes(id)), `${ex.id} seed ${seed}: a new commoner`);
+        assert.ok(f.newFinds.length || f.clueGained, `${ex.id} seed ${seed}: never home with nothing`);
+        if (f.clueGained) misses++;
+        if (f.souvenir) { souvenirs++; assert.deepEqual(f.souvenir, L.souvenir); }
+        assert.ok(misses <= pityAt, `${ex.id} seed ${seed}: pity at ${pityAt}`);
+        assert.ok(n <= 12, `${ex.id} seed ${seed}`);
+      }
+      assert.equal(souvenirs, 1);
+      assert.ok(others.every(id => s.expeditions[ex.id].found[id] !== undefined));
+      when.push(n);
+    }
+    when.sort((a, b) => a - b);
+    const median = when[Math.floor(when.length / 2)];
+    assert.ok(median >= 5 && median <= 8, `${ex.id}: median ${median}`);
+  }
+});
+
+test('every expedition: before completion its footage never pays back the fare, and on average a revisit never does', () => {
+  const FEATHER_COINS = 500, N = 200;
+  for (const ex of EXPEDITIONS) {
+    for (const [gear, guide] of [[[], false], [CAMERAS, true]]) {
+      let total = 0, fare = null;
+      for (let seed = 1; seed <= N; seed++) {
+        const c = ready(seed);
+        for (const id of gear) c.owned[id] = 1;
+        for (const id of ex.birds) c.expeditions[ex.id].found[id] = T0;
+        c.expeditions[ex.id].completedAt = T0; c.expeditions[ex.id].souvenir = T0;
+        const r = startX(c, { expeditionId: ex.id, guide }, T0);
+        fare = r.price;
+        c.lastTick = c.expedition.endsAt;
+        const f = E.actions.finishExpedition(c, {}, c.lastTick);
+        assert.ok(f.ok && f.newFinds.length === 0 && f.sightings.every(id => ex.birds.includes(id)));
+        total += f.coins + f.feathers * FEATHER_COINS;
+      }
+      assert.deepEqual([fare.coins, fare.feathers], [Math.round(ex.fare.coins * TX.revisitCoinShare), 0]);
+      assert.ok(total / N < fare.coins * 0.95, `${ex.id}, ${gear.length} cameras, guide ${guide}: ${(total / N).toFixed(1)} vs ${fare.coins}`);
+    }
+  }
+});
+
+// ───────────── a third expedition (New Zealand Sanctuary Island, 2026-12) ─────────────
+
+const N = 'nz_sanctuary_island';
+const NX = EXPEDITION_BY_ID[N];
+
+test('expedition data: New Zealand Sanctuary Island, with its own fare, birds, gear, diary and souvenir', () => {
+  assert.ok(NX, 'the third expedition exists');
+  assert.deepEqual(EXPEDITIONS.map(x => x.id), [X, A, N]);
+  assert.deepEqual(NX.birds, ['kakapo', 'takahe', 'hihi', 'kaka', 'kea', 'north_island_brown_kiwi']);
+  assert.deepEqual([NX.fare.coins, NX.fare.feathers, NX.durationMs, NX.guide.trinkets], [800, 1, 10 * HOUR, 80]);
+  // a step above the Andes, which is a step above Hokkaido
+  for (let i = 1; i < EXPEDITIONS.length; i++) {
+    const [a, b] = [EXPEDITIONS[i - 1], EXPEDITIONS[i]];
+    assert.ok(b.fare.coins > a.fare.coins && b.durationMs > a.durationMs && b.guide.trinkets > a.guide.trinkets, b.id);
+    assert.equal(b.fare.feathers, a.fare.feathers);
+  }
+  assert.equal(NX.legend, 'kakapo');
+  const xb = id => EXPEDITION_BIRD_BY_ID[id];
+  assert.deepEqual(NX.birds.map(id => xb(id).name), ['Kākāpō', 'Takahē', 'Hihi', 'Kākā', 'Kea', 'North Island Brown Kiwi']);
+  assert.deepEqual(NX.birds.map(id => xb(id).sci), ['Strigops habroptilus', 'Porphyrio hochstetteri', 'Notiomystis cincta', 'Nestor meridionalis', 'Nestor notabilis', 'Apteryx mantelli']);
+  assert.deepEqual(NX.birds.map(id => xb(id).find), [0.04, 0.9, 0.75, 0.55, 0.4, 0.25]);
+  // the legend is heard (the boom), the rest spread the other three cameras as in the other places
+  assert.deepEqual(NX.birds.map(id => xb(id).gear), ['parabolic_mic', null, null, 'zoom_lens', 'tripod', 'trail_cam']);
+  assert.deepEqual(NX.birds.map(id => fee(id).coins), [150, 15, 20, 25, 35, 55]);
+  // facts kept honest
+  assert.match(xb('kakapo').funFact, /only flightless parrot/); assert.match(xb('kakapo').funFact, /rimu/);
+  assert.match(xb('takahe').funFact, /1948/); assert.match(xb('takahe').funFact, /Murchison Mountains/);
+  assert.match(xb('hihi').funFact, /stitchbird/); assert.match(xb('hihi').funFact, /kōkako/);
+  assert.match(xb('north_island_brown_kiwi').funFact, /nostrils/);
+  assert.match(xb('kea').funFact, /above the tree line/);
+  for (const w of ['Tiritiri Matangi', 'Tāwharanui', 'Arthur\'s Pass', 'Ulva Island', 'Stewart Island']) assert.ok(NX.travelNote.includes(w), w);
+  // the legend's diary: one note per clue, never naming it; the travel note doesn't name it either
+  const L = xb(NX.legend);
+  assert.equal(L.clues.length, TX.pityClues);
+  for (const c of [...L.clues, NX.travelNote, NX.tagline]) assert.doesNotMatch(c, /kākāpō|kakapo|parrot/i);
+  const diary = L.clues.join(' ');
+  for (const w of [/[Cc]hews/, /bowl/, /musty/, /ching/, /rimu/, /nest-minder/]) assert.match(diary, w);
+  // keepsakes are paper and odds and ends, never a native bird's feather (holding one needs a permit in New Zealand)
+  for (const id of NX.birds) assert.doesNotMatch(xb(id).keepsake.name + ' ' + xb(id).keepsake.id, /feather|plume|quill|down\b/i, id);
+  assert.match(L.souvenir.note, /rimu/);
+  assert.doesNotMatch(L.souvenir.note, /pounamu|greenstone|tiki|taonga/i);
+});
+
+test('three expeditions: New Zealand keeps its own record; the others are untouched, and one trip or expedition at a time across all three', () => {
+  const s = ready(41);
+  // an older save without the NZ record gets a blank one; the other places keep theirs
+  const old = JSON.parse(JSON.stringify(s));
+  delete old.expeditions[N];
+  old.expeditions[A].clues = 2; old.expeditions[X].clues = 5;
+  const m = E.migrate(old);
+  assert.deepEqual(m.expeditions[N], { trips: 0, clues: 0, found: {}, keepsakes: {}, souvenir: null, completedAt: null });
+  assert.deepEqual([m.expeditions[X].clues, m.expeditions[A].clues], [5, 2]);
+  assert.deepEqual(E.expeditionOptions(m).map(o => o.expeditionId), [X, A, N]);
+  const o = E.expeditionOptions(s).find(r => r.expeditionId === N);
+  assert.deepEqual([o.cost.coins, o.cost.feathers], [800, 1]);
+  // one at a time across all three
+  assert.equal(startX(s, { expeditionId: N, guide: true }, T0).ok, true);
+  assert.equal(s.expedition.endsAt - s.expedition.startedAt, Math.round(10 * HOUR * TX.guide.durationMult));
+  for (const id of [X, A]) assert.deepEqual([startX(s, { expeditionId: id }, T0).error, s.expedition.expeditionId], ['expedition_in_progress', N]);
+  E.advance(s, s.expedition.endsAt);
+  const f = E.actions.finishExpedition(s, {}, s.lastTick);
+  assert.equal(f.expeditionId, N);
+  assert.ok(f.sightings.every(id => NX.birds.includes(id)));
+  // playing New Zealand never touches the other two, and the other two never touch it
+  const others = JSON.stringify([s.expeditions[X], s.expeditions[A]]);
+  for (let n = 0; n < 10; n++) runAt(s, N, n % 2 === 1);
+  assert.equal(JSON.stringify([s.expeditions[X], s.expeditions[A]]), others);
+  const rec = s.expeditions[N];
+  assert.equal(rec.trips, 11);
+  for (const id of Object.keys(rec.found)) assert.ok(NX.birds.includes(id));
+  for (const k of Object.keys(rec.keepsakes)) assert.ok(NX.birds.some(id => EXPEDITION_BIRD_BY_ID[id].keepsake.id === k));
+  const nz = JSON.stringify(s.expeditions[N]);
+  for (let n = 0; n < 2; n++) { runAt(s, X); runAt(s, A); }
+  assert.equal(JSON.stringify(s.expeditions[N]), nz);
+  // a clue here gets this place's own diary note
+  const g = ready(42);
+  const fx = runAt(g, N);
+  if (fx.clueGained) assert.equal(fx.clueText, EXPEDITION_BIRD_BY_ID.kakapo.clues[0]);
+  assert.deepEqual([g.expeditions[X].clues, g.expeditions[A].clues], [0, 0]);
+});
+
+test('the porch rail has a place for every expedition\'s souvenir: left to right, none overlapping, all clear of the feeder', async () => {
+  const src = await import('node:fs').then(fs => fs.readFileSync(new URL('../js/screens/porch.js', import.meta.url), 'utf8'));
+  const num = re => Function(`return (${src.match(re)[1]})`)();
+  const SOUV_X = num(/const SOUV_X = ([^,]+),/), SOUV_W = num(/SOUV_W = ([\d.]+);/), STEP = SOUV_W + 0.01;
+  const { PORCH_ANCHORS } = await import('../js/art/scenery.js');
+  const xs = EXPEDITIONS.map((_, i) => SOUV_X + i * STEP);
+  for (let i = 1; i < xs.length; i++) assert.ok(xs[i] - xs[i - 1] >= SOUV_W, 'no overlap');
+  // the feeder hangs from the corner post's bracket and is about 0.3 of the box wide; the last souvenir stays left of it
+  assert.ok(xs.at(-1) + SOUV_W / 2 < PORCH_ANCHORS.feederHook.x - 0.15, `${xs.at(-1)} vs feeder at ${PORCH_ANCHORS.feederHook.x}`);
+});
+
+test('expedition art: every place, bird (found and unfound), keepsake and souvenir has its own drawing, none the "?" tag', async () => {
+  const A = await import('../js/art/expedition.js');
+  for (const ex of EXPEDITIONS) {
+    for (const time of ['day', 'night']) { const s = A.expeditionSceneSVG(ex.id, { time }); assert.ok(s.startsWith('<svg') && !s.includes('data-unknown'), `${ex.id} ${time}`); }
+    for (const id of ex.birds) {
+      const b = EXPEDITION_BIRD_BY_ID[id];
+      for (const found of [true, false]) for (const size of [48, 96]) assert.ok(!A.expeditionBirdSVG(id, { size, found }).includes('data-unknown'), `${id} ${found} ${size}`);
+      const norm = v => v.replace(/\bxp[0-9a-z]+/g, 'U');
+      assert.equal(norm(A.expeditionBirdSVG(id, { size: 96 })), norm(A.expeditionBirdSVG(id, { size: 96 })), `${id}: the same picture every call`);
+      assert.ok(!A.expeditionKeepsakeSVG(b.keepsake.id).includes('data-unknown'), b.keepsake.id);
+      if (b.souvenir) assert.ok(!A.souvenirSVG(b.souvenir.id).includes('data-unknown'), b.souvenir.id);
+    }
+  }
+  assert.ok(A.expeditionBirdSVG('nope').includes('data-unknown'));
 });

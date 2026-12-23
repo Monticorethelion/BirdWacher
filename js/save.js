@@ -11,7 +11,7 @@ import * as engine from './engine.js';
 export const SAVE_KEY = 'porchlight.save.v1';
 export const BACKUP_KEY = 'porchlight.save.backup';
 export const CORRUPT_KEY = 'porchlight.save.corrupt';
-export const GAME_VERSION = '1.7.0';
+export const GAME_VERSION = '1.11.0';
 /**
  * Per-save notes kept by screens outside the engine state (the journal's porch-notes field log).
  * An export carries them under EXTRAS_FIELD so a save moved to another phone keeps its porch notes.
@@ -77,8 +77,8 @@ function cleanExtras(x) {
  */
 export function readImport(text) {
   let parsed;
-  try { parsed = JSON.parse(String(text || '').trim()); } catch { return { ok: false, error: 'That text is not a save (it does not parse).' }; }
-  if (!looksLikeSave(parsed)) return { ok: false, error: 'That text parses, but it is not a Porchlight save.' };
+  try { parsed = JSON.parse(String(text || '').trim()); } catch { return { ok: false, error: 'That is not a complete save. Copy the whole text again, from the first { to the last }, and paste it here.' }; }
+  if (!looksLikeSave(parsed)) return { ok: false, error: 'That text is not from Porchlight Birds. Use "Copy save" on the other phone and paste that here.' };
   const extras = cleanExtras(parsed[EXTRAS_FIELD]);
   delete parsed[EXTRAS_FIELD];
   let state;

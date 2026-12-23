@@ -1,10 +1,12 @@
 // Porchlight Birds — bird roster.
 // Schema is fixed by docs/ARCHITECTURE.md. Ids here are final: art, rules and saves key off them.
-// 6 regions x 12 real species, plus the Carolina wren as a 13th Eastern Backyard bird (73 in all once every region
-// has its four newcomers; each region's newcomers are appended after its original birds).
+// 6 regions x 12 real species, plus the Carolina wren as a 13th Eastern Backyard bird (73), plus the second wave
+// (2026-12-23): three more each for the Eastern Backyard and the Pacific Coast, 79 in all. Each region's newcomers are
+// appended after its original birds.
 // `female: true` marks the species whose female looks clearly different (Monti, 2026-12-22).
 // Every other species carries `alikeNote` instead: a journal line on how its look-alike pair can still be told apart.
-// Rarity spread per region: 1,1,1,1,2,2,2,3,3,4,4,5 (Eastern Backyard has the extra 2 from the wren).
+// Rarity spread per region: 1,1,1,1,2,2,2,3,3,4,4,5 (Eastern Backyard has the extra 2 from the wren); the second wave
+// added a 1, 2 and 3 to the Eastern Backyard and the Pacific Coast.
 
 export const REGIONS = [
   {
@@ -318,6 +320,68 @@ export const BIRDS = [
     funFact: 'Eastern bluebirds became scarce in the 1900s and came back largely thanks to people putting up nest boxes along "bluebird trails".',
     call: 'tu-a-wee, chur-lee',
   },
+  {
+    id: 'american_robin',
+    name: 'American Robin',
+    sci: 'Turdus migratorius',
+    region: 'eastern_backyard',
+    rarity: 1,
+    size: 'm',
+    alikeNote: 'They look nearly alike, but side by side he is the darker one: a head almost black against his grey back, and a deeper brick-red breast. Hers is paler, with a greyer head that hardly stands out from her back.',
+    diet: ['mealworms', 'orange_halves'],
+    likes: ['bird_bath', 'welcome_mat'],
+    shy: 0.2,
+    keepsake: {
+      id: 'mud_nest_cup',
+      name: 'Bit of mud nest',
+      note: 'A piece of the nest that came down off the gutter after the chicks left: dry grass packed hard with mud from the worm casts on my lawn, still curved like the inside of a teacup.',
+    },
+    blurb: 'Runs three steps across the lawn, stops dead, tips its head at the grass, and hauls out a worm as long as a shoelace. A grey back, a nearly black head and that brick-orange chest. The first one singing at dawn is how I know winter is properly over.',
+    funFact: 'When robins eat nothing but honeysuckle berries, they can end up a little tipsy.',
+    call: 'cheerily, cheer-up, cheer-up!',
+  },
+  {
+    id: 'red_bellied_woodpecker',
+    name: 'Red-bellied Woodpecker',
+    sci: 'Melanerpes carolinus',
+    region: 'eastern_backyard',
+    rarity: 2,
+    size: 'm',
+    female: true,             // the female looks clearly different: visits are male or female (engine lookOf)
+    femaleNote: 'She wears red only on the back of her neck, with a soft grey crown above it and a dab of red over the bill. His red runs all the way from his bill to his nape.',
+    diet: ['suet_cake', 'sunflower', 'orange_halves'],
+    likes: ['pinecone_puzzle', 'rope_perch'],
+    shy: 0.35,
+    keepsake: {
+      id: 'barred_back_feather',
+      name: 'Zebra-barred feather',
+      note: 'Black and white in neat stripes, like a tiny zebra crossing. It was caught in the wire of the suet cage.',
+    },
+    blurb: 'Not red-bellied that I can see: a zebra-striped back, a pale face, and a red cap running from his bill right down the back of his neck. The red belly is a faint pink smudge you only catch when he leans back off the suet. Twice the size of the little Downy, with a bill to match.',
+    funFact: 'A red-bellied woodpecker can stick its tongue out nearly 2 inches past the tip of its bill; the tip is barbed and its spit is sticky.',
+    call: 'churrr! ... chuck-chuck-chuck',
+  },
+  {
+    id: 'indigo_bunting',
+    name: 'Indigo Bunting',
+    sci: 'Passerina cyanea',
+    region: 'eastern_backyard',
+    rarity: 3,
+    size: 's',
+    female: true,             // the female looks clearly different: visits are male or female (engine lookOf)
+    femaleNote: 'She is plain warm brown with a pale throat, faint streaks on her chest and two buff wing bars, and only a hint of blue in her wings and tail. You would never guess she was with him.',
+    diet: ['nyjer', 'mealworms'],
+    likes: ['mini_swing', 'flower_box'],
+    shy: 0.5,
+    keepsake: {
+      id: 'brown_blue_feather',
+      name: 'Blue feather (or is it?)',
+      note: 'Bright blue lying on the step. Held up to the window it turns a dull brown-black. There is no blue in it at all, only the way the light bounces off it.',
+    },
+    blurb: 'Sang from the top of the telephone wire, every phrase twice over, a blue so deep it looked like a hole cut in the sky. In the shade of the maple he went nearly black. A little silver beak like a sunflower seed, and a tail that swishes side to side.',
+    funFact: 'Indigo buntings have no blue pigment at all: tiny structures in their feathers scatter blue light, the same trick that makes the sky blue.',
+    call: 'what-what! where-where? here-here!',
+  },
 
   // ───────────────────────── pacific_coast ─────────────────────────
   {
@@ -564,6 +628,68 @@ export const BIRDS = [
     blurb: 'Cinnamon and black with white flashes on the wings and a beak like a nutcracker. He sings like a robin that has had lessons, from the top of the alder, all morning, and cracks sunflower seeds between verses.',
     funFact: 'Black-headed grosbeaks are among the few birds that can eat toxic monarch butterflies, which they do on the monarchs\' wintering grounds in Mexico.',
     call: 'eek! ... cheery-cheerily-cheeroo',
+  },
+  {
+    id: 'northern_flicker',
+    name: 'Northern Flicker',
+    sci: 'Colaptes auratus',
+    region: 'pacific_coast',
+    rarity: 2,
+    size: 'm',
+    female: true,             // the female looks clearly different: visits are male or female (engine lookOf)
+    femaleNote: 'She has the same spots, black bib and barred back, but no red moustache: just a clean grey cheek.',
+    diet: ['suet_cake', 'mealworms', 'sunflower'],
+    likes: ['dust_bath', 'bird_bath'],
+    shy: 0.45,
+    keepsake: {
+      id: 'red_shafted_feather',
+      name: 'Salmon flight feather',
+      note: 'A long wing feather, brown on top, and underneath the colour of ripe salmon all down the shaft. Found on the lawn by the ant hill.',
+    },
+    blurb: 'A woodpecker that would rather be on the lawn: it hops about digging up ants like a big spotty thrush with a crowbar. Then it flew, and the underside of its wings flashed salmon pink, with a white patch on its back like a lamp going on. No other woodpecker here does that.',
+    funFact: 'Flickers probably eat more ants than any other North American bird, digging into ant hills and lapping them up with a long, barbed tongue.',
+    call: 'wicka-wicka-wicka ... kleeer!',
+  },
+  {
+    id: 'rufous_hummingbird',
+    name: 'Rufous Hummingbird',
+    sci: 'Selasphorus rufus',
+    region: 'pacific_coast',
+    rarity: 3,
+    size: 's',
+    female: true,             // the female looks clearly different: visits are male or female (engine lookOf)
+    femaleNote: 'She is green on top instead of copper, with rusty sides, a rufous tail tipped black and white, and just one orange spot in the middle of a speckled white throat. Just as bossy.',
+    diet: ['nectar'],
+    likes: ['flower_box', 'wind_chime'],
+    shy: 0.4,
+    keepsake: {
+      id: 'currant_sprig',
+      name: 'Red-flowering currant sprig',
+      note: 'A drooping pink spray off the currant bush by the gate, the first flowers of spring. It guarded that bush all week from everyone, me included.',
+    },
+    blurb: 'Copper-coloured, the size of my thumb, with a throat that flares like a struck match, and it has decided the nectar feeder belongs to it. Every other hummingbird that comes near, even the Anna\'s, gets chased over the fence with a buzz and a squeak.',
+    funFact: 'Its trip from Alaska to Mexico, about 3,900 miles one way, is some 78 million of its own body lengths: farther for its size than an Arctic Tern goes.',
+    call: 'zeee! chip-chip-chip',
+  },
+  {
+    id: 'california_scrub_jay',
+    name: 'California Scrub-Jay',
+    sci: 'Aphelocoma californica',
+    region: 'pacific_coast',
+    rarity: 1,
+    size: 'm',
+    alikeNote: 'Same blue, same necklace, same racket: I cannot tell them apart and I am not sure they can either. Only at nesting time does it show, when she sits on the eggs and does all the sitting herself.',
+    diet: ['sunflower', 'mixed_seed', 'mealworms'],
+    likes: ['rain_barrel', 'rocking_chair'],
+    shy: 0.2,
+    keepsake: {
+      id: 'potted_acorn',
+      name: 'Acorn in the geranium pot',
+      note: 'An acorn pushed into my geranium pot with a leaf laid over the top. It checked I was not watching before it hid it. I was. It came back later and moved it.',
+    },
+    blurb: 'A jay with no crest: blue head, blue wings, a grey-brown back like a waistcoat, and a white throat in a streaky blue necklace. It sat on the fence post like it owned the street, shouted at me, then went and buried a sunflower seed in the geraniums.',
+    funFact: 'California scrub-jays sometimes ride on mule deer and pick off their ticks; the deer stand still and hold their ears up to help.',
+    call: 'jree? jree? check-check-check',
   },
 
   // ───────────────────────── desert_canyon ─────────────────────────

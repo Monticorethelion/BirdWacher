@@ -37,10 +37,10 @@ Ideas, open questions and unbuilt plans. Nothing here is decided. When Monti app
 - **Second wave of new birds** (from the 2026-12-22 research, not approved): the 36 candidates left after the first
   wave of 24 (see [DECISIONS.md](DECISIONS.md), 2026-12-22, and the
   [research doc](https://claude.ai/artifact/QhU59okv1FS6Dnic7J1yVy)), maybe as seasonal visitors:
-  - Eastern Backyard: Red-bellied Woodpecker, American Robin, Rose-breasted Grosbeak, Indigo Bunting, Red-winged
-    Blackbird, White-throated Sparrow
-  - Pacific Coast: Northern Flicker, Rufous Hummingbird, Band-tailed Pigeon, Golden-crowned Sparrow, California
-    Scrub-Jay, Townsend's Warbler
+  - Eastern Backyard: Rose-breasted Grosbeak, Red-winged Blackbird, White-throated Sparrow (Red-bellied Woodpecker,
+    American Robin and Indigo Bunting were added 2026-12-23)
+  - Pacific Coast: Band-tailed Pigeon, Golden-crowned Sparrow, Townsend's Warbler (Northern Flicker, Rufous
+    Hummingbird and California Scrub-Jay were added 2026-12-23)
   - Desert Canyon: Inca Dove, Hooded Oriole, Gilded Flicker, Black-throated Sparrow, Abert's Towhee, Elf Owl
   - English Hedgerow: Coal Tit, Song Thrush, Dunnock, House Sparrow, Eurasian Nuthatch, Eurasian Jay
   - Rainforest Lodge: Rufous-tailed Hummingbird, Collared Aracari, Bananaquit, Hoffmann's Woodpecker, Golden-hooded
@@ -57,6 +57,23 @@ Ideas, open questions and unbuilt plans. Nothing here is decided. When Monti app
   match the look shown; a bigger first-female event than a toast; the three hummingbird females still look alike.
   Dark-eyed Junco and Australian Magpie have female art that is not used (judged too close to the male).
 - **"On air" badge on the porch** linking to the studio while a stream is live (engine supports it, not built).
+
+- **From the 2026-12-23 "weakest part" review** (Claude's ideas, not approved; Monti picked seasons and rare
+  plumages from the same list):
+  - **Scrapbook pages:** make-your-own scrapbook pages from photos, stickers and keepsakes, as a late-game way to spend.
+  - **Visible porch and yard upgrades:** let the porch and yard grow visibly (plantings, a bigger deck, a pond)
+    instead of the invisible habitat reserves.
+  - **Night visitors drawn by the porch light:** moths at the light and the birds that come for them. (Owls and night
+    birds now have their own plan, "Plan owls and night birds"; Monti chose "Two parts, owls first".)
+  - **Alert and badge overload:** fewer and calmer badges and notices (99+ on the Porch tab, dozens on Journal).
+- **Seasons and rare plumages, next steps** (Claude's ideas, not approved):
+  - Rare looks on expedition birds (a leucistic kea, a pale kiwi), drawn in `js/art/expedition.js`.
+  - Baltimore Orioles wintering at the Rainforest Lodge (October to April), so "your oriole went south" becomes a
+    story; English Hedgerow and Outback migrants of their own (swallow, chiffchaff, nomadic budgerigar flocks).
+  - "Waxwing winters": Bohemian Waxwings come in irruption years only, many some winters and none in others.
+  - A light lure for rare looks (a hint in the porch notes, or a winter food that makes them a little likelier), so
+    the player can do something about them, as Neko Atsume's goodies draw its rare cats.
+  - Tag the months of the second-wave birds as they land (wintering, breeding and passage birds among the 36).
 
 ## Critic leftovers (latest round of each part)
 
@@ -93,8 +110,46 @@ What the critics still want:
   - While field notes are waiting, the top bar shows the pre-notes coins but the shop uses the real amount.
   - The "notes waiting" card still shows the fare chips next to "Open the field notes".
   - tools/sim.mjs bots don't play expeditions, so days-to-complete is not measured.
+- **Andean Antpitta Farm, critic leftovers** (1.8.0, 2026-12-23). Final birder critic after 3 loops and a polish
+  pass: 8.5/10 polish, 8/10 accuracy ("pleased, not wowed"; the spatuletail reveal is the wow moment).
+  - Tree ferns still look a little like palms at scene size: a frond or two angled toward the viewer and a rough,
+    scaly trunk edge would help.
+  - The Jocotoco's white puff has stacked grey lines that read a little like a folded napkin: one or two soft
+    strokes and a more tufted edge.
+  - The cock-of-the-rock's crest was reworked in the polish pass after the critic's last look (a rounded dome with
+    the bill tip showing); a fresh critic hasn't scored that change yet.
+  - The locked "sealed postcard" teaser only shows the first expedition.
+- **New Zealand Sanctuary Island, critic leftovers** (1.9.0, 2026-12-23). Facts critic 8/10 accuracy, 8/10 charm.
+  Final art critic after 3 loops: 8/10 polish, 8.5/10 accuracy ("close, not wowed"). A polish pass then softened the
+  takahē wing (the critic's biggest leftover), the kākāpō barring and the wiper keepsake; not re-scored.
+  - The night scene (Whenua Hou) still uses the day scene's layout: sea at left, hill at right, the same tree spot.
+  - The kea's scallops are still regular rows; vary them and fade them on the breast and nape.
+  - The takahē wing blend uses an SVG blur mask, checked in Chromium only, not yet on an Android WebView.
+  - Kākāpō Recovery volunteers apply; the game's framing ("on the roster") is a simplification.
+
+- **Second wave of new birds, part 1, critic leftovers** (1.10.0, 2026-12-23). Final birder critic after 3 loops:
+  8.5/10 polish, 8.5/10 accuracy ("close, not wowed").
+  - Northern Flicker: in the dust bath and sleep the black bib wraps round the neck like a collar; in sleep and sing
+    the male's red moustache runs off the gape and reads a little like a mouth.
+  - Indigo Bunting female: the buff wing bars are long slashes; two short faint bars on the shoulder would be truer.
+    The male shows no wing in flight.
+  - Rufous Hummingbird female: at journal size the orange throat spot sits like a lip under the bill.
+  - California Scrub-Jay: the flying tail is a flat paddle. Red-bellied female: the red nasal tuft reads like a
+    nose dot.
+
+- **Seasons and rare plumages (2026-12-23, after 3 loops):** seasonal bird looks 8/10, rare plumage art 6.5/10,
+  seasonal scenery 7.5/10, screens 6/10, month tables 7.5/10 (birder and Neko Atsume critic; "wowed" on the looks
+  and scenery). Left over: the winter male and female goldfinch are close at porch size; the starling's bill should
+  turn yellow from January while it is still spotted (split the bill from the spots); leucistic small grey birds
+  (chickadee, titmouse, junco) are near-identical pale birds, keep a ghost of their cap or hood; a one-line rare note
+  per family instead of one sentence for every species; Pacific Coast summer and autumn, and Eastern Backyard spring,
+  are hard to tell apart at phone size (sky and light per season, bare trees in March); the rare moment could still
+  be bigger (a chime, a one-off keepsake); the budgie's back should be scalloped, not spotted; on Travel, use a
+  colour other than gold for "in season".
 
 ## Known bugs
 
 - The shop's stream-treat note still says "One per stage spot. On a ★ spot a treat is a centrepiece". It should
   say one per nook, and a centrepiece on the ★ pedestal (`js/screens/shop.js:261`).
+- A bird on a back-row trellis seat (spot 3) can stand in front of the expedition souvenirs on the railing (seen
+  2026-12-23 with the carved owl and the gourd; the trellis's second seat could also cover the third souvenir).

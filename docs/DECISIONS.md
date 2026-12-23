@@ -3,6 +3,17 @@
 What Monti decided, newest first, and why. Quotes are Monti's own words from the project chat. Only things Monti
 clearly asked for or approved are here; ideas and open questions live in [BACKLOG.md](BACKLOG.md).
 
+## 2026-12-23
+
+- **Seasons and rare plumages:** after Claude's "weakest part" review (verdict: the long game), Monti said "lets do
+  seasons and rare plumage". Built in 1.11.0 as planned by Claude (see [DESIGN.md](DESIGN.md), "Seasons and rare
+  plumages"): real-calendar seasons per region, migrants, seasonal plumage, seasonal porch scenery, and rare looks
+  (leucistic, pied, yellow, blue budgie) with a journal slot per species. Rare looks on expedition birds are not built
+  yet (see [BACKLOG.md](BACKLOG.md)).
+- **Migrants out of season "mostly leave, rare stragglers"** (one tenth of their usual rate). This was **the
+  coordinator's pick, not Monti's**: Claude offered "mostly leave" or "leave completely" and the coordinator chose
+  the first while Monti was away. Monti can change it (`TUNING.season.straggler` in `js/engine.js`).
+
 ## 2026-12-22
 
 - **Expeditions for extremely rare birds:** "Maybe destinations that aren't tied to regional start locations but you

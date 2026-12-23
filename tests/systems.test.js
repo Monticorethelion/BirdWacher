@@ -83,7 +83,7 @@ test('takePhoto: quality 1-5, discovery bonus once, shot limit, best photos kept
   assert.equal(r.ok, true);
   assert.ok(r.quality >= odds.min && r.quality <= odds.max && r.quality >= 1 && r.quality <= 5);
   assert.equal(r.first, true); assert.equal(r.isBest, true);
-  assert.deepEqual(Object.keys(r.photo).sort(), ['at', 'auto', 'id', 'itemId', 'pose', 'quality', 'speciesId', 'spot', 'timeOfDay']);
+  assert.deepEqual(Object.keys(r.photo).sort(), ['at', 'auto', 'id', 'itemId', 'pose', 'quality', 'season', 'speciesId', 'spot', 'timeOfDay']);
   assert.equal(r.photo.pose, E.visitorPose(v, t)); assert.equal(r.photo.at, t); assert.equal(r.photo.auto, false);
   assert.equal(r.photo.itemId, v.itemId);
   const types = r.events.map(e => e.type);
@@ -194,8 +194,8 @@ test('trail cam: automatic photos of unphotographed visitors, never better than 
 test('journal: visits, first seen, completion counters and bird status', () => {
   const s = start(2);
   const before = E.journalCompletion(s);
-  assert.deepEqual([before.total, before.listed, before.seenHome, before.homeComplete, before.rosterComplete], [BIRDS.length, 13, 0, false, false]);
-  assert.equal(before.byRegion.eastern_backyard.listed, 13); assert.equal(before.byRegion.outback_station.listed, 0);
+  assert.deepEqual([before.total, before.listed, before.seenHome, before.homeComplete, before.rosterComplete], [BIRDS.length, 16, 0, false, false]);
+  assert.equal(before.byRegion.eastern_backyard.listed, 16); assert.equal(before.byRegion.outback_station.listed, 0);
   const t = until(s, st => st.stats.visits >= 4);
   const c = E.journalCompletion(s);
   assert.ok(c.seenHome >= 1 && c.seenHome <= 4);
@@ -480,14 +480,14 @@ test('trips: home keeps running, sightings appear during the trip and are marked
   const r = E.actions.finishTrip(s, {}, s.lastTick);
   assert.equal(r.ok, true);
   assert.ok(sightings.some(e => e.speciesId === r.speciesId), 'the bird brought home was sighted on this trip');
-  assert.equal(s.homeList.length, 14); assert.equal(s.homeList[13], r.speciesId);   // 13 Eastern Backyard birds + the new one
+  assert.equal(s.homeList.length, 17); assert.equal(s.homeList[16], r.speciesId);   // 16 Eastern Backyard birds + the new one
   assert.equal(r.souvenir, null); assert.equal(s.trip, null);
   assert.deepEqual(s.tripLog.at(-1), { regionId: 'rainforest_lodge', startedAt: T0, finishedAt: s.lastTick, speciesId: r.speciesId, sightings: sightings.map(e => e.speciesId), guide: false });
   assert.equal(r.events.at(-1).type, 'tripFinished');
   assert.equal(E.birdStatus(s, r.speciesId).enabled, true);
 });
 
-test('trips never repeat: one trip per bird completes a region, then the roster (60 or 61 trips), then souvenirs', () => {
+test('trips never repeat: one trip per bird completes a region, then the roster (63 to 67 trips), then souvenirs', () => {
   for (const seed of [1, 2, 3]) for (const home of [REGIONS[seed % 6].id, REGIONS[(seed + 3) % 6].id]) {
     const s = start(seed, home);
     let t = T0, trips = 0;
@@ -516,7 +516,7 @@ test('trips never repeat: one trip per bird completes a region, then the roster 
       trips++;
       assert.ok(trips < 400);
     }
-    const away = BIRDS.filter(b => b.region !== home).length;   // 40, or 41 when the 9-bird Eastern Backyard is a destination
+    const away = BIRDS.filter(b => b.region !== home).length;   // 79 less the home region's 12, 15 or 16 birds
     assert.equal(s.stats.trips, away, `exactly one bird per trip: ${away} trips for ${away} birds`);
     assert.equal(new Set(s.homeList).size, BIRDS.length);
     const done = E.journalCompletion(s);
@@ -571,7 +571,9 @@ test('trip birds visiting home still need the right food', () => {
 });
 
 // ───────────── helpers ─────────────
-test('helpers: canAfford, attractionPreview, visitChances, refillOptions, shopCatalog, feederInfo', () => {
+test('helpers: canAfford, attractionPreview, visitChances, refillOptions, shopCatalog, feederInfo', (tt) => {
+  // seasons off: T0 is in January and this checks the plain formula (migrants have their own tests in seasons.test.js)
+  const straggler = E.TUNING.season.straggler; E.TUNING.season.straggler = 1; tt.after(() => { E.TUNING.season.straggler = straggler; });
   const s = start(1);
   assert.equal(E.canAfford(s, {}), true); assert.equal(E.canAfford(s, undefined), true);
   assert.equal(E.canAfford(s, { coins: 40 }), true); assert.equal(E.canAfford(s, { coins: 41 }), false);
@@ -587,7 +589,7 @@ test('helpers: canAfford, attractionPreview, visitChances, refillOptions, shopCa
   E.actions.setBirdVisible(s, { speciesId: 'blue_jay', enabled: false }, T0);
   const again = E.attractionPreview(s, 'suet_cake');
   assert.deepEqual(again.hidden, ['blue_jay']); assert.equal(again.listed.length, suetHome.length - 1);
-  assert.deepEqual(E.attractionPreview(s, 'flower_box').listed.sort(), ['american_goldfinch', 'carolina_wren', 'ruby_throated_hummingbird']);
+  assert.deepEqual(E.attractionPreview(s, 'flower_box').listed.sort(), ['american_goldfinch', 'carolina_wren', 'indigo_bunting', 'ruby_throated_hummingbird']);
   assert.ok(E.attractionPreview(s, 'nectar_feeder').listed.includes('ruby_throated_hummingbird'));
   assert.equal(E.attractionPreview(s, 'nope'), null);
   for (const it of ITEMS) if (it.category !== 'camera') assert.ok(E.attractionPreview(s, it.id).total > 0, `${it.id} attracts somebody`);

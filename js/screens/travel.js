@@ -10,19 +10,20 @@ import { expeditionBirdSVG, expeditionSceneSVG, expeditionKeepsakeSVG, souvenirS
 import { itemSVG } from '../art/items.js';
 import { backdropSVG } from '../art/scenery.js';
 import { ICONS } from '../art/icons.js';
-import { chanceWord, hintWord, hintLine, beforeNotes } from './xwords.js';
+import { chanceWord, hintWord, hintLine, beforeNotes, shortName, legendWords } from './xwords.js';
 import { h, esc, openSheet, fmtNum, fmtDuration, hash01 } from '../ui.js';
 
 // ───────────────────────── shared bits ─────────────────────────
 const IMG = new Map();
 /** A region's scenery (no porch) as a cached image URL, cheap to show many times. */
-export function postcardImage(regionId) {
-  if (IMG.has(regionId)) return IMG.get(regionId);
-  const svg = backdropSVG(regionId, { timeOfDay: 'day', porch: false });
+export function postcardImage(regionId, season) {
+  const key = regionId + '|' + (season || '');
+  if (IMG.has(key)) return IMG.get(key);
+  const svg = backdropSVG(regionId, { timeOfDay: 'day', season, porch: false });
   let url;
   try { url = URL.createObjectURL(new Blob([svg], { type: 'image/svg+xml' })); }
   catch { url = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg); }
-  IMG.set(regionId, url);
+  IMG.set(key, url);
   return url;
 }
 
@@ -35,7 +36,7 @@ const tilt = (key, amp = 1.6) => ((hash01(key) - 0.5) * 2 * amp).toFixed(2);
 const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
 
 function priceChips(price) {
-  return CUR.filter(([k]) => price && price[k]).map(([k, icon]) => `<span class="chip tv-chip">${ICONS[icon]}<b>${fmtNum(price[k])}</b></span>`).join('');
+  return CUR.filter(([k]) => price && price[k]).map(([k, icon]) => `<span class="chip tv-chip">${ICONS[icon]}<b>${fmtNum(price[k])}</b><span class="sr-only"> ${price[k] === 1 ? icon : k}</span></span>`).join('');
 }
 function shortTime(ms) {
   const m = Math.round(ms / 60000), hh = Math.floor(m / 60), mm = m % 60;
@@ -51,6 +52,7 @@ const bird = (id, size, pose) => birdSVG(id, { size, pose: pose || signaturePose
 const UPSIDE_DOWN_SING = new Set(['galah']);
 const revealPose = id => (UPSIDE_DOWN_SING.has(id) ? 'perch' : 'sing');
 const RARITY = ['', 'common', 'uncommon', 'scarce', 'rare', 'very rare'];
+const anA = w => (/^[aeiou]/.test(w) ? 'an ' : 'a ') + w;
 const T = E.TUNING || {};
 const round5 = n => Math.round(n / 5) * 5;
 /** Why a fare is what it is: every bird brought home (from anywhere) adds the same small step to every fare. */
@@ -77,12 +79,13 @@ export function bringHomeOdds(state, regionId, guide = false, observed = []) {
   const listed = new Set(state.homeList);
   const missing = birds.filter(b => !listed.has(b.id));
   if (!missing.length) return null;
-  const key = `${regionId}|${guide ? 1 : 0}|${missing.map(b => b.id).join(',')}|${[...observed].sort().join(',')}`;
+  const at = state.trip && state.trip.regionId === regionId ? state.trip.startedAt : state.lastTick;   // migrants are mostly away out of season
+  const key = `${regionId}|${guide ? 1 : 0}|${missing.map(b => b.id).join(',')}|${[...observed].sort().join(',')}|${E.monthOf(at)}`;
   if (ODDS.has(key)) return ODDS.get(key);
   const W = T.tripPickWeight || [10, 7, 4, 2.5, 1.5];
   const boost = (T.guide && T.guide.rareBoost) || 2;
   const n = Math.min(T.tripSightings || 4, birds.length);
-  const w = b => W[b.rarity - 1] * (guide && b.rarity >= 3 ? boost : 1);
+  const w = b => W[b.rarity - 1] * (guide && b.rarity >= 3 ? boost : 1) * E.seasonMultOf(b.id, at);
   const obs = [...new Set(observed)];
   const out = {}; let total = 0;
   const seq = [];
@@ -212,7 +215,7 @@ function tripHTML(state, now, freshFrom) {
         <span class="sticker">${bird(id, 58)}</span>
         <figcaption>${esc(bName(id))}</figcaption>
         ${id === want ? '<span class="tv-new want">wanted!</span>' : isNew ? '<span class="tv-new">new!</span>' : '<span class="tv-old">already home</span>'}
-        ${isNew ? `<span class="tv-case-odds" title="spotted: you can bring it home">${ICONS.travel}<b>yours to pick</b></span>` : ''}
+        ${isNew ? `<span class="tv-case-odds" title="spotted: you can bring it home">${ICONS.travel}<b>yours<br>to pick</b></span>` : ''}
       </figure>`);
     } else stickers.push(`<figure class="tv-seen empty"><span class="tv-q">?</span><figcaption>${t.ready ? '' : 'keep looking'}</figcaption></figure>`);
   }
@@ -223,7 +226,7 @@ function tripHTML(state, now, freshFrom) {
   let oddsLine = '';
   if (holiday) oddsLine = '';
   else if (fresh.length === 1) oddsLine = t.ready || !t.sightingsToCome ? `One new bird spotted: the <b>${esc(bName(fresh[0]))}</b> is coming home with you.` : `So far the <b>${esc(bName(fresh[0]))}</b> is the only new bird. ${t.sightingsToCome} more ${t.sightingsToCome === 1 ? 'sighting' : 'sightings'} could add another to choose from.`;
-  else if (fresh.length > 1) oddsLine = `${fresh.length} new birds spotted. The suitcase has room for one, and <b>you pick which</b> when you get home${t.guide ? ' (your guide is good at finding the rare ones)' : ''}.`;
+  else if (fresh.length > 1) oddsLine = `${fresh.length} new birds spotted. The suitcase has room for one, and <b>you pick which</b> ${t.ready ? 'now that you are back' : 'when you get home'}${t.guide ? ' (your guide is good at finding the rare ones)' : ''}.`;
   const wantOn = want && odds[want] !== undefined && !t.sightings.includes(want) && !t.ready ? `<p class="tv-want-line">Still hoping for your wanted bird: <b>${pct(odds[want])}</b> it is spotted on the rest of this trip.</p>` : '';
   const nn = t.ready ? null : nextNoteMs(state, now);
   return `
@@ -257,7 +260,7 @@ function hookHTML(state, o) {
   const plain = bringHomeOdds(state, o.regionId, false) || {};
   const guided = bringHomeOdds(state, o.regionId, true) || {};
   const kicker = f.wanted ? 'Your wanted bird' : seen ? 'Spotted here, not home yet' : f.likeliest ? 'Likeliest to be spotted' : 'Still out there';
-  const who = seen ? esc(b.name) : `a ${RARITY[b.rarity]} ${{ s: 'little', m: 'mid-sized', l: 'big' }[b.size] || ''} bird`;
+  const who = seen ? esc(b.name) : `${anA(RARITY[b.rarity])} ${{ s: 'little', m: 'mid-sized', l: 'big' }[b.size] || ''} bird`;
   const gBetter = Math.round((guided[b.id] || 0) * 100) > Math.round((plain[b.id] || 0) * 100);
   return `
   <div class="tv-hook ${f.wanted ? 'wanted' : ''}">
@@ -271,6 +274,22 @@ function hookHTML(state, o) {
   </div>`;
 }
 
+/** "Winter there now" and, when some of its birds are migrants away for the season, who (v12). */
+function seasonLineHTML(state, regionId) {
+  const t = state.lastTick, si = E.seasonInfo(regionId, t);
+  const birds = (BIRDS_BY_REGION[regionId] || []).filter(b => !state.homeList.includes(b.id));
+  // lead with the reason to go: migrants there in their own months (the ones still missing from home)
+  const inSeason = birds.filter(b => { const m = E.migrantInfo(b.id, t); return m && m.here >= 0.5; });
+  const away = birds.filter(b => E.presenceOf(b.id, t) === 0);
+  const names = (list) => list.map(b => `the ${esc(b.name)}`).join(' and ');
+  const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+  const backWord = (b) => { const m = E.migrantInfo(b.id, t); return m && m.back ? ` till ${MONTHS[E.monthOf(m.back)]}` : ''; };
+  const parts = [`${esc(si.name)} there now`];
+  if (inSeason.length) parts.push(`${inSeason.length > 2 ? `${inSeason.length} birds are` : `${names(inSeason)} ${inSeason.length === 1 ? 'is' : 'are'}`} in season`);
+  if (away.length === 1) parts.push(`the ${esc(away[0].name)} is away${backWord(away[0])}`);
+  else if (away.length) parts.push(`${away.length} birds are away for the season`);
+  return `<p class="tv-season note">${parts.join(' &middot; ')}</p>`;
+}
 function destCardHTML(state, o, i) {
   const r = o.region;
   const ownedSet = new Set(o.owned);
@@ -278,13 +297,14 @@ function destCardHTML(state, o, i) {
   const here = trip && trip.regionId === o.regionId;
   const birds = BIRDS_BY_REGION[o.regionId] || [];
   const f = featured(state, o);
-  const slots = birds.map(b => {
+  const slots = birds.map((b, i) => {
     const has = ownedSet.has(b.id), seen = !has && seenAway(state, b.id);
-    const cls = `tv-slot ${has ? 'home' : 'missing'} ${seen ? 'seen' : ''} ${!has && b.rarity >= 4 ? 'prize' : ''} ${f && f.b.id === b.id ? 'picked' : ''}`;
-    const label = has ? `${b.name}, home` : seen ? `${b.name}, spotted, not home yet` : `a ${RARITY[b.rarity]} bird, not seen yet`;
+    const cls = `tv-slot ${has ? 'home' : 'missing'} ${seen ? 'seen' : ''} ${!has && E.presenceOf(b.id, state.lastTick) === 0 ? 'away' : ''} ${!has && b.rarity >= 4 ? 'prize' : ''} ${f && f.b.id === b.id ? 'picked' : ''}`;
+    const away = !has && E.presenceOf(b.id, state.lastTick) === 0;   // a migrant away for the season: rarely seen there now
+    const label = (has ? `${b.name}, home` : seen ? `${b.name}, spotted, not home yet` : `${anA(RARITY[b.rarity])} bird, not seen yet`) + (away ? ', mostly away for the season' : '');
     return has
       ? `<span class="${cls}" title="${esc(label)}">${bird(b.id, 40, 'perch')}${rarityDots(b.rarity)}</span>`
-      : `<button class="${cls}" data-want="${o.regionId}|${b.id}" aria-label="Want this one: ${esc(label)}" aria-pressed="${!!(f && f.wanted && f.b.id === b.id)}">${bird(b.id, 40, 'perch')}${rarityDots(b.rarity)}</button>`;
+      : `<button class="${cls}" data-want="${o.regionId}|${b.id}" aria-label="Want this one: ${esc(label)}, ${esc(o.region.name)}, no. ${i + 1}" aria-pressed="${!!(f && f.wanted && f.b.id === b.id)}">${bird(b.id, 40, 'perch')}${rarityDots(b.rarity)}</button>`;
   }).join('');
   let action;
   if (here) action = `<span class="stamp tv-here">You're here</span>`;
@@ -299,13 +319,14 @@ function destCardHTML(state, o, i) {
   <article class="tv-dest" style="--tilt:${tilt(o.regionId)}deg;--accent:${r.palette.accent}">
     <i class="tape ${TAPES[i % 4]}"></i>
     <div class="tv-dest-photo">
-      <img alt="" src="${postcardImage(o.regionId)}" loading="lazy">
+      <img alt="" src="${postcardImage(o.regionId, E.seasonOf(o.regionId, state.lastTick))}" loading="lazy">
       <span class="tv-dest-name">${esc(r.name)}</span>
       <span class="tv-post">${o.owned.length}/${o.total} home</span>
     </div>
     <p class="tv-dest-tag">${esc(r.tagline)}</p>
+    ${seasonLineHTML(state, o.regionId)}
     ${hookHTML(state, o)}
-    <div class="tv-slots" style="grid-template-columns:repeat(${Math.max(8, o.total)}, minmax(0, 1fr))">${slots}</div>
+    <div class="tv-slots">${slots}</div>
     <p class="tv-slots-note">${o.owned.length ? `${o.owned.length} home` : 'none home yet'}${seenCount ? ` &middot; ${seenCount} spotted, not home yet` : ''} &middot; ${plural(o.missing.length - seenCount, 'never seen', 'never seen')}</p>
     <div class="tv-dest-foot">
       <span class="chip tv-chip" title="+${fmtNum(fi.step)} for each bird you bring home from here">${ICONS.coin}<b>${fmtNum(o.cost)}</b></span>
@@ -324,14 +345,14 @@ function doneCardHTML(state, o) {
   let action;
   if (trip && trip.regionId === o.regionId) action = `<span class="stamp tv-here">You're here</span>`;
   else if (trip || state.expedition || !o.affordable) action = '';
-  else action = `<button class="btn secondary small" data-book="${o.regionId}">Holiday</button>`;
+  else action = `<button class="btn secondary small" data-book="${o.regionId}" aria-label="Holiday: ${esc(r.name)}">Holiday</button>`;
   return `
   <div class="tv-done-row" style="--accent:${r.palette.accent}">
     <span class="tv-done-stamp" aria-hidden="true"><img alt="" src="${postcardImage(o.regionId)}"><i>${esc(r.name.split(' ')[0])}</i></span>
     <div class="tv-done-text">
       <b>${esc(r.name)}</b>
       <span class="tv-done-birds">${birds.map(b => bird(b.id, 26, 'perch')).join('')}</span>
-      <small>All 8 live with you. Holiday: <span>costs ${ICONS.coin}${fmtNum(o.cost)}</span>, <span>brings back ${ICONS.coin}${fmtNum(fi.souvenir.coins)} ${ICONS.trinket}${fi.souvenir.trinkets} ${ICONS.feather}${fi.souvenir.feathers}</span></small>
+      <small>All ${birds.length} live with you. Holiday: <span>costs ${ICONS.coin}${fmtNum(o.cost)}</span>, <span>brings back ${ICONS.coin}${fmtNum(fi.souvenir.coins)} ${ICONS.trinket}${fi.souvenir.trinkets} ${ICONS.feather}${fi.souvenir.feathers}</span></small>
     </div>
     ${action}
   </div>`;
@@ -345,7 +366,7 @@ function destHTML(state) {
   return `
     ${open.length ? `
     <h2 class="tv-h2">Where to next?</h2>
-    <p class="tv-dest-help">Tap a bird to mark it <b>wanted</b>. Guides find rare ones twice as often.</p>
+    <p class="tv-dest-help">Tap a bird to mark it <b>wanted</b>. Guides make rare ones easier to find.</p>
     <div class="tv-dests">${open.map((o, i) => destCardHTML(state, o, i)).join('')}</div>` : `
     <h2 class="tv-h2">Every trip is done!</h2>
     <p class="tv-dest-help">All ${BIRDS.length} birds can visit your porch. The holidays below are just for the view.</p>`}
@@ -388,10 +409,10 @@ function passOddsHTML(state, o, guide) {
   const odds = bringHomeOdds(state, o.regionId, guide) || {};
   const want = wishes[o.regionId];
   const birds = (BIRDS_BY_REGION[o.regionId] || []).filter(b => o.missing.includes(b.id)).sort((a, b) => a.rarity - b.rarity);
-  return `<div class="tv-pass-odds" style="grid-template-columns:repeat(${Math.max(8, birds.length)}, minmax(0, 1fr))" aria-label="chance each bird comes home">
+  return `<div class="tv-pass-odds" aria-label="chance each bird comes home">
     ${birds.map(b => {
       const seen = seenAway(state, b.id);
-      return `<span class="tv-po ${seen ? 'seen' : 'sil'} ${b.id === want ? 'wanted' : ''}" title="${esc(seen ? b.name : `a ${RARITY[b.rarity]} bird`)}">${bird(b.id, 34, 'perch')}<b>${pct(odds[b.id])}</b></span>`;
+      return `<span class="tv-po ${seen ? 'seen' : 'sil'} ${b.id === want ? 'wanted' : ''}" title="${esc(seen ? b.name : `${anA(RARITY[b.rarity])} bird`)}">${bird(b.id, 34, 'perch')}<b>${pct(odds[b.id])}</b></span>`;
     }).join('')}
   </div>`;
 }
@@ -423,14 +444,14 @@ function boardingPassHTML(state, o, guide) {
       <p class="tv-pass-promise">At least one is new. Invite one home; your porch does the rest.</p>
       <p class="tv-pass-k tv-pass-ok">chance you spot each one ${guide ? '(with your guide)' : ''}</p>
       ${passOddsHTML(state, o, guide)}
-      ${want ? `<p class="tv-pass-want">Your wanted bird: <b>${pct(wOdds[guide ? 1 : 0])}</b>${!guide && Math.round(wOdds[1] * 100) > Math.round(wOdds[0] * 100) ? ` (a guide makes it ${pct(wOdds[1])})` : ''}</p>` : ''}`}
+      ${want ? `<p class="tv-pass-want">Your wanted bird: <b>${pct(wOdds[guide ? 1 : 0])}</b>${Math.round(wOdds[1] * 100) === Math.round(wOdds[0] * 100) ? '' : guide ? ` (${pct(wOdds[0])} without the guide)` : ` (a guide makes it ${pct(wOdds[1])})`}</p>` : ''}`}
       ${left < 60 ? `<p class="tv-pass-warn">Leaves you ${ICONS.coin}${fmtNum(Math.max(0, left))}. Mixed seed is free.</p>` : ''}
     </div>
     <div class="tv-pass-stub">
       <button class="tv-guide ${guide ? 'on' : ''}" data-act="guide" aria-pressed="${guide}" ${o.guideAffordable ? '' : 'disabled'}>
         <span class="tv-check">${guide ? '&#10003;' : ''}</span>
         <span><b>Hire a local guide</b> ${ICONS.trinket}${fmtNum(gp.trinkets)}<br>
-        <small>${o.guideAffordable ? `Back in ${shortTime(o.guideDurationMs)}${o.complete ? '.' : ', and rare birds are twice as likely to be spotted.'}` : `Needs ${fmtNum(gp.trinkets)} trinkets (you have ${fmtNum(state.trinkets)}).`}</small></span>
+        <small>${o.guideAffordable ? `Back in ${shortTime(o.guideDurationMs)}${o.complete ? '.' : ', and rare birds are easier to spot (common ones a little harder).'}` : `Needs ${fmtNum(gp.trinkets)} trinkets (you have ${fmtNum(state.trinkets)}).`}</small></span>
       </button>
     </div>
   </div>
@@ -551,7 +572,7 @@ function sponsorHTML(state, o) {
     <p class="label">Sponsor ${esc(o.region.name)}</p>
     <p>Level ${o.level} &rarr; <b>${o.level + 1}</b>: its birds visit your porch <b>+${next}%</b> as often${o.level ? ` (now +${Math.round(o.bonus * 100)}%)` : ''}.</p>
     <p class="tv-spon-cost">This costs ${priceChips(o.price)}</p>
-    <p class="tv-spon-have note">You have ${fmtNum(state.coins)} coins, ${fmtNum(state.trinkets)} trinkets, ${fmtNum(state.feathers)} feathers.</p>
+    <p class="tv-spon-have note" role="status">You have ${fmtNum(state.coins)} coins, ${fmtNum(state.trinkets)} trinkets, ${fmtNum(state.feathers)} feathers.</p>
     <div class="tv-pass-foot">
       <button class="btn secondary" data-act="cancel">Not now</button>
       <button class="btn berry" data-act="sponsor">Sponsor</button>
@@ -612,7 +633,7 @@ function expBirdSlotHTML(state, o, id, chances) {
   const label = found ? `${b.name}, found` : b.legend ? `The legend, not found yet: ${xHint(id)}` : `A bird not found yet: ${xHint(id)}`;
   return `<button class="tv-x-slot ${found ? 'found' : 'missing'} ${b.legend ? 'legend' : ''}" data-xbird="${id}" aria-label="${esc(label)}">
     <span class="tv-x-slot-art">${xBird(id, 52, found)}${found ? '' : '<i>?</i>'}</span>${gear}
-    <span class="tv-x-slot-cap ${found || b.legend ? '' : 'hint'}">${found ? esc(b.name.replace(/^(Blakiston's|Steller's|Red-crowned|Whooper|Crested) /, '')) : esc(hintWord(b))}</span>
+    <span class="tv-x-slot-cap ${found || b.legend ? '' : 'hint'}">${found ? esc(shortName(b)) : esc(hintWord(b))}</span>
   </button>`;
 }
 
@@ -628,7 +649,7 @@ function expLegendHTML(state, o, out) {
       <div class="tv-x-legend-text">
         <span class="tv-hook-k">The legend &middot; found ${esc(shortDate(at))}</span>
         <b class="tv-hook-who">${esc(L.name)}</b>
-        <span class="tv-x-small">The carved owl keeps watch on your porch rail. Seeing it again pays ${ICONS.coin}${fmtNum(lr.footage?.coins || 0)} ${ICONS.feather}${lr.footage?.feathers || 0}.</span>
+        <span class="tv-x-small">The ${esc((L.souvenir ? L.souvenir.name : 'souvenir').toLowerCase())} keeps watch on your porch rail. Seeing it again pays ${ICONS.coin}${fmtNum(lr.footage?.coins || 0)} ${ICONS.feather}${lr.footage?.feathers || 0}.</span>
       </div></div>`;
   }
   // when it is sure, in words, so the pips never read like the "2/6 found" count: "sure at 6 (trail cam)", "sure at 7, 6 with a trail cam"
@@ -641,7 +662,7 @@ function expLegendHTML(state, o, out) {
     <span class="tv-x-legend-art sil">${xBird(o.legend, 58, false)}<i>?</i></span>
     <div class="tv-x-legend-text">
       <span class="tv-hook-k">The legend &middot; extremely rare</span>
-      <b class="tv-hook-who">Something huge, out after dark</b>
+      <b class="tv-hook-who">Something ${esc(hintLine(L))}</b>
       <div class="tv-x-meter">${cluePips(o.clues, o.pityAt)}</div>
       <span class="tv-x-small">${line}</span>
     </div></div>`;
@@ -736,7 +757,7 @@ function expTripHTML(state, now, freshFrom, notes) {
     </figure>`
     : xb(id).legend
     ? `<figure class="tv-seen secret ${i >= freshFrom ? 'fresh' : ''}" style="--tilt:${tilt(id, 7)}deg">
-      <span class="tv-q glow">?</span><figcaption>something at the stream</figcaption>
+      <span class="tv-q glow">?</span><figcaption>${esc(legendWords(t.expeditionId).spot)}</figcaption>
     </figure>`
     : `<figure class="tv-seen hidden ${i >= freshFrom ? 'fresh' : ''} is-new" style="--tilt:${tilt(id, 7)}deg" aria-label="A new bird: ${esc(hintLine(xb(id)))}">
       <span class="tv-x-hid">${xBird(id, 58, false)}<i>?</i></span>
@@ -777,7 +798,7 @@ function expPermitHTML(state, o, guide) {
   const chances = E.expeditionChances(state, o.expeditionId, guide) || [];
   const legendRow = o.legendFound ? null : chances.find(c => c.legend);
   const left = Math.floor(state.coins) - o.cost.coins;
-  const promise = o.complete ? 'A revisit: no new birds, but footage fees for every bird you film, and the cranes still dance.'
+  const promise = o.complete ? `A revisit: no new birds, but footage fees for every bird you film, ${esc(legendWords(o.expeditionId).revisit)}.`
     : o.missing.some(id => id !== o.legend) ? 'At least one bird you haven\u2019t found yet. If the legend stays hidden, a clue for the diary.'
     : o.clues >= o.pityAt ? 'Enough clues: this time the legend shows itself.' : 'The legend, or a clue for the diary. Never home empty-handed.';
   return `
@@ -815,6 +836,7 @@ function expPermitHTML(state, o, guide) {
 /** Coming home from an expedition: new finds with their keepsakes, the clue and its diary note, footage, the legend. */
 function expResultHTML(state, res, prev = {}) {
   const ex = EXPEDITION_BY_ID[res.expeditionId];
+  const words = legendWords(ex.id, ex.name);
   const legendNew = res.newFinds.includes(ex.legend);
   const others = res.newFinds.filter(id => id !== ex.legend);
   const heroId = legendNew ? ex.legend : others[0] || null;
@@ -837,13 +859,13 @@ function expResultHTML(state, res, prev = {}) {
         <div class="tv-lift tv-xlift"><div class="tv-pop">${xBird(heroId, 200)}</div>
           <span class="tv-call">&ldquo;${esc(hero.call)}&rdquo;</span></div>
       </div>
-      ${legendNew ? '<p class="tv-x-veilnote">Something huge is wading into the water...</p>' : ''}`;
+      ${legendNew ? `<p class="tv-x-veilnote">${esc(words.veil)}</p>` : ''}`;
     name = legendNew ? `
       <div class="tv-reveal-name">
         <span class="stamp tv-x-legendstamp">The legend!</span>
         <h2 class="tv-x-legendname">${esc(hero.name)}</h2>
         <p class="tv-sci">${esc(hero.sci)}</p>
-        <p class="tv-x-legendline">${rec.trips > 1 ? `${plural(rec.trips, 'expedition', 'expeditions')}${prev.clues ? ` and ${plural(prev.clues, 'clue', 'clues')} in the diary` : ''}, and` : 'On my very first expedition,'} there it was: wading into the stream for its supper.</p>
+        <p class="tv-x-legendline">${rec.trips > 1 ? `${plural(rec.trips, 'expedition', 'expeditions')}${prev.clues ? ` and ${plural(prev.clues, 'clue', 'clues')} in the diary` : ''}, and` : 'On my very first expedition,'} there it was: ${esc(words.there)}.</p>
       </div>` : `
       <div class="tv-reveal-name">
         <h2>${esc(hero.name)}</h2>
@@ -854,7 +876,7 @@ function expResultHTML(state, res, prev = {}) {
     stage = res.clueGained
       ? `<div class="tv-x-cluehero"><span class="tv-x-legend-art sil">${xBird(ex.legend, 120, false)}<i>?</i></span></div>`
       : `<div class="tv-x-cluehero day"><img alt="" src="${expeditionImage(res.expeditionId)}"></div>`;
-    name = `<div class="tv-reveal-name"><h2>${res.clueGained ? 'Not tonight...' : 'Old friends'}</h2>
+    name = `<div class="tv-reveal-name"><h2>${res.clueGained ? esc(words.missed) : 'Old friends'}</h2>
       <p class="tv-sci">${res.clueGained ? 'but it was here. I found a clue.' : 'Every bird here is already in the journal.'}</p></div>`;
   }
   const parts = [];
@@ -877,7 +899,7 @@ function expResultHTML(state, res, prev = {}) {
   return `
   <div class="tv-reveal tv-xreveal ${legendNew ? 'legend veiled' : ''}" style="--accent:${ex.palette.accent}">
     <div class="tv-reveal-scroll">
-      ${legendNew ? `<p class="tv-kicker tv-x-veilonly">The last night at the ${esc(ex.name)}, down by the stream...</p>` : ''}
+      ${legendNew ? `<p class="tv-kicker tv-x-veilonly">${esc(words.kicker)}</p>` : ''}
       <p class="tv-kicker tv-x-afteronly">Back from the ${esc(ex.name)}${legendNew ? ', and my hands are still shaking...' : hero ? ', with a new page...' : '...'}</p>
       ${stage}${name}
       <div class="tv-reveal-text">${parts.join('')}${totalLine}</div>
@@ -997,7 +1019,7 @@ export function mount(el, ctx) {
       if (!o) return;
       sheet.el.innerHTML = boardingPassHTML(store.get(), o, guide);
     };
-    sheet = openSheet('', { center: true, onClose: () => { sheet = null; } });
+    sheet = openSheet('', { center: true, label: 'Boarding pass', onClose: () => { sheet = null; } });
     sheet.el.classList.add('tv-sheet');
     draw();
     sheet.el.addEventListener('click', e => {
@@ -1020,6 +1042,7 @@ export function mount(el, ctx) {
         sightCount = 0;
         setTimeout(() => { if (s2.el.isConnected) s2.close(); }, 1000);
         render();
+        el.scrollTop = 0;   // the trip and its countdown are at the top
       }
     });
   }

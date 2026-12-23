@@ -2,10 +2,35 @@
 
 **What it is:** a cozy idle birdwatching game for Android phones, in a scrapbook style. Put out a feeder on your
 porch, wait for birds, photograph them, run a bird-feeder livestream, and travel to bring new birds home.
-73 real species across 6 regions, plus 6 rare birds on expeditions. Plain web code (no build step) wrapped as a signed Android app.
+79 real species across 6 regions, plus 18 rare birds on 3 expeditions. Plain web code (no build step) wrapped as a signed Android app.
 
-## Status (2026-12-22)
+## Status (2026-12-23)
 
+- **Version 1.11.0** (2026-12-23): **seasons and rare plumages**. The year follows the real calendar in every home
+  region (southern for the outback, wet and drier spells at the lodge), with seasonal porch scenery, 11 migrants that
+  come mostly in their months, winter goldfinches and starlings and eclipse fairywrens, and rare looks (leucistic,
+  pied, yellow, blue budgie) that glow gold on the porch and fill a slot in the journal. Save version 12. Critics
+  after 3 loops: seasonal looks 8, rare art 6.5, scenery 7.5, screens 6, month tables 7.5 (of 10). See
+  [DESIGN.md](DESIGN.md), "Seasons and rare plumages".
+- **Version 1.10.0** (2026-12-23): the second wave of new birds, part 1 of 6: three each for the Eastern Backyard
+  (American Robin, Red-bellied Woodpecker, Indigo Bunting) and the Pacific Coast (Northern Flicker, Rufous
+  Hummingbird, California Scrub-Jay), 79 in all; four of them have female looks. Bathing birds now fluff up dry when
+  they are away from a bird bath or dust bath. No save change. Birder critic after 3 loops: 8.5/10 polish,
+  8.5/10 accuracy. See [DESIGN.md](DESIGN.md), "Regions and birds".
+- **Version 1.9.0** (2026-12-23): the third expedition, **New Zealand Sanctuary Island** (Tiritiri Matangi, a kiwi
+  night walk at Tāwharanui, Arthur's Pass, Ulva Island, and a volunteer stint with Kākāpō Recovery on Whenua Hou;
+  the legend is the Kākāpō, with Takahē, Hihi, Kākā, Kea and North Island Brown Kiwi). Ngāi Tahu, who run Kākāpō
+  Recovery with DOC, are credited in the first clue. Its souvenir is a kākāpō whittled from a rimu floorboard. The
+  game fonts now include macron vowels. No save change (still version 11). New Zealand birder critics: facts 8/10
+  accuracy, 8/10 charm; art after 3 loops 8/10 polish, 8.5/10 accuracy. The 36 backlog birds come next.
+- **Version 1.8.1** (2026-12-23): Remorce's #9 and #10 (merged through #14): easier to read text and buttons in
+  reach on every screen, asks before Studio purchases, Android Back closes the open card, the page stays clear of the
+  system bars and keyboard on Android 15+, plus currency help cards and "How the porch works". Remorce's #11 (undo for
+  livestream food) and #12 (livestream chat and swing chain fixes) went in just before 1.8.0. No save change.
+- **Version 1.8.0** (2026-12-23): the second expedition, the **Andean Antpitta Farm** (cloud forest from Mindo in
+  Ecuador to Huembo in Peru; the legend is the Marvelous Spatuletail, with the Andean Cock-of-the-rock, Giant and
+  Jocotoco Antpittas, Sword-billed Hummingbird and Plate-billed Mountain-Toucan). Its souvenir is a carved gourd on the
+  porch rail. No save change (still version 11). Birder critic after 3 art loops: 8.5/10 polish, 8/10 accuracy.
 - **Version 1.7.0** (2026-12-22): **expeditions**, Monti's idea of travel-only places where you try to find extremely
   rare birds. The first one is the Hokkaido Winter Marsh (six birds; the legend is Blakiston's Fish Owl, found after
   about 6 to 8 expeditions, with a clue on every miss and a sure find at 7 clues). It unlocks after 5 trips; its birds

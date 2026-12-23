@@ -11,15 +11,81 @@ export function toast(text) {
   root.appendChild(el); setTimeout(() => el.remove(), 3400);
   while (root.children.length > 3) root.firstElementChild.remove();
 }
-/** Open a bottom sheet (or centred card with {center:true}). Returns {el, close}. Tapping the dimmed backdrop closes it unless {modal:true}. */
+/** Open a bottom sheet (or centred card with {center:true}). Returns {el, close}. {label} names it when it has no heading.
+ *  Tapping the dimmed backdrop closes it unless {modal:true}; Escape and Android's Back close every card. */
 export function openSheet(html, opts = {}) {
   const root = document.getElementById('overlay');
+  watchOverlay(root);
+  if (!root.children.length) opener = placeOf(document.activeElement);
   root.innerHTML = '';
-  const el = h(`<div class="sheet ${opts.center ? 'center' : ''}" role="dialog" aria-modal="true">${html}</div>`);
+  const el = h(`<div class="sheet ${opts.center ? 'center' : ''}" role="dialog" aria-modal="true" tabindex="-1">${html}</div>`);
   root.appendChild(el);
   const close = () => { if (el.isConnected) root.innerHTML = ''; if (opts.onClose) opts.onClose(); };
   root.onclick = e => { if (e.target === root && !opts.modal) close(); };
+  top = { el, close };
+  if (opts.label) el.setAttribute('aria-label', opts.label);
+  el.addEventListener('scroll', () => el.classList.toggle('scrolled', el.scrollTop > 24), { passive: true });   // its name slides in beside the close button
+  setBackground(root, true);
+  if (!el.contains(document.activeElement)) el.focus({ preventScroll: true });
+  // some cards fill themselves in right after opening: name the dialog by its heading once it is there
+  queueMicrotask(() => {
+    const t = el.querySelector('h1, h2, h3, .label'); if (t && !el.hasAttribute('aria-label')) el.setAttribute('aria-label', t.textContent.trim());
+    el.dataset.title = el.getAttribute('aria-label') || '';
+  });
   return { el, close };
+}
+// While a card is up, the page behind it is out of reach for the keyboard and screen readers; when the last card
+// goes (whatever closed it), the page comes back and focus returns to what opened the card.
+let top = null, opener = null, watched = null;
+function setBackground(root, away) { for (const n of root.parentElement.children) if (n.matches('.hud, .screen, .tabs')) n.inert = away; }
+function watchOverlay(root) {
+  if (watched === root) return;
+  watched = root;
+  new MutationObserver(() => {
+    if (root.children.length) return;
+    setBackground(root, false); top = null;
+    const back = opener && (opener.el.isConnected ? opener.el : twinOf(opener)); opener = null;
+    if (back && lostFocus()) back.focus({ preventScroll: true });
+  }).observe(root, { childList: true });
+  document.addEventListener('keydown', e => {
+    // something laid over the card (a photo viewer) handles its own Escape first
+    if (e.key === 'Escape' && !e.defaultPrevented && top && top.el.isConnected && root.lastElementChild === top.el) top.close();
+  });
+}
+// Screens redraw by replacing their markup, which would drop the keyboard's (and TalkBack's) place on every tap.
+// Remember which control has focus, and hand focus to its twin in the new markup.
+const lostFocus = () => !document.activeElement || document.activeElement === document.body;
+/** Where a control is, in terms that survive a redraw: its data-* attributes (or first class) and which match it was. */
+function placeOf(el) {
+  if (!el || el === document.body || !el.closest) return null;
+  const data = [...el.attributes].filter(a => a.name.startsWith('data-'));
+  const sel = el.tagName.toLowerCase() + (data.length ? data.map(a => `[${a.name}="${CSS.escape(a.value)}"]`).join('') : el.classList[0] ? '.' + CSS.escape(el.classList[0]) : '');
+  const box = el.closest('[role="dialog"]');
+  return { el, sel, box, nth: [...(box || document).querySelectorAll(sel)].indexOf(el) };
+}
+function twinOf(p) {
+  const all = [...(p.box || document).querySelectorAll(p.sel)], ok = n => n && !n.disabled && !n.closest('[inert]') && n.getClientRects().length;
+  return ok(all[p.nth]) ? all[p.nth] : all.find(ok);
+}
+export function keepFocus(app, fallback) {
+  let held = null;
+  app.addEventListener('focusin', e => { held = e.target.matches('button, a, summary, [role="button"]') ? placeOf(e.target) : null; });
+  app.addEventListener('focusout', () => { const was = held; queueMicrotask(() => { if (held === was && was && was.el.isConnected && lostFocus()) held = null; }); });
+  new MutationObserver(() => {
+    if (!held || held.el.isConnected) return;
+    const p = held; held = null;
+    if (!lostFocus() || (p.box && !p.box.isConnected)) return;   // a closed card hands focus back itself
+    (twinOf(p) || p.box || fallback).focus({ preventScroll: true });
+  }).observe(app, { childList: true, subtree: true });
+  app.addEventListener('keydown', e => {
+    // things that act as buttons without being one, and the arrow keys along a row of tabs or choices
+    if ((e.key === 'Enter' || e.key === ' ') && e.target.matches('[role="button"]:not(button)')) { e.preventDefault(); e.target.click(); return; }
+    const d = e.key === 'ArrowRight' ? 1 : e.key === 'ArrowLeft' ? -1 : 0;
+    if (!d || !e.target.matches('[role="tab"], [role="radio"]')) return;
+    const tabs = [...e.target.closest('[role="tablist"], [role="radiogroup"]').querySelectorAll('[role="tab"], [role="radio"]:not([disabled])')];
+    const next = tabs[(tabs.indexOf(e.target) + d + tabs.length) % tabs.length];
+    e.preventDefault(); next.focus(); next.click();
+  });
 }
 export function closeSheet() { const root = document.getElementById('overlay'); if (root) root.innerHTML = ''; }
 export function fmtNum(n) {

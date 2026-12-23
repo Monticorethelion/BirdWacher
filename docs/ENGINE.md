@@ -806,6 +806,36 @@ Returned by `advance` and inside action results; delivered to `store.onEvent(fn)
 Tab badges: `state.gifts.length` (porch), finished grants + an unseen stream recap (studio),
 `state.trip && state.lastTick >= state.trip.endsAt` or `state.expedition && state.lastTick >= state.expedition.endsAt` (travel).
 
+## Seasons and rare looks (v12, 1.11.0)
+
+Data in `js/data/seasons.js`: `REGION_CLIMATE` (north / south / tropic), `SEASON_BY_MONTH`, `SEASON_NAMES`,
+`MIGRANT_MONTHS` (12 weights per migrant, January first), `SEASON_LOOKS` (`{variant, fVariant?, label, who, months}`),
+`SEASON_NOTES`, `RARE_LOOKS` (species whose rare look is not leucistic), `RARE_LOOK_DEFAULT`, `RARE_LOOK_NAMES`,
+`RARE_LOOK_NOTES`. Months are UTC calendar months.
+
+- **Season:** `seasonOf(regionId, t)`, `seasonInfo(regionId, t)` → `{id, name, climate, month, next: {id, name, at}}`.
+  `nextEvent` wakes at each month boundary ('month'); if a migrant's weight changes, the next arrival is redrawn, so
+  results do not depend on step size. `seasonTurned {regionId, season, from}` fires when the home season turns.
+- **Migrants:** a migrant's rate is multiplied by `max(TUNING.season.straggler, weight)` (0.1) in the home pool, the
+  stream pool, trip odds (`startTrip`, at the trip's start) and grant offers (only birds at 0.5 or more).
+  `presenceOf(id, t)`, `seasonMultOf(id, t)`, `migrantInfo(id, t)` → `{here, away, months, from, to, back, leaves}`.
+  `migrantBack {speciesId}` fires when a migrant lands in its months after more than `backAfterDays` (60) unseen.
+- **Seasonal looks:** `lookOf(id, poseSeed, t)` returns the seasonal variant (`'w'`, `'e'`, the female's `'wf'`) in its
+  months by a hash of the poseSeed (no RNG used); without `t` there is none (old callers). `visitorLook(v)` uses
+  `v.arrivedAt`. `femaleLook(look)` is true for `'f'` and a female's seasonal look; the journal files `'wf'` as `f`
+  (and as `wf`). Photos keep `look` and `season`.
+- **Rare looks:** `rareOf(id, poseSeed)` rolls `TUNING.rare.chance[rarity - 1]` (1/2100, 1/1050, 1/470, 1/210, 1/100) by a
+  hash of the poseSeed, never during the scripted opening; `rareLookOf(id)`. A rare visitor carries `morph`, stays
+  `stayMult` (1.5) times longer and gives at least one feather. Events: `rareArrived {speciesId, visitorId, morph,
+  first, leaveAt}`; `birdArrived` carries `morph`; `rarePhoto {speciesId, morph, reward}` on the first photo of the
+  look (by hand or the trail cam): `photoCoins` (60) × the rarity coin and `photoFeathers` (2). `takePhoto` returns
+  `rareFirst`. The journal entry's `rare` keeps the best photo of the look.
+- **Recap:** the away recap adds `rareVisits [{speciesId, morph}]`, `migrantsBack [speciesId]` and `season` (counts as
+  news). `birdStatus` adds `looks` (with the seasonal ones), `seasonLook`, `migrant`, `rareLook`, `rare`;
+  `journalCompletion` adds `rare`, `rarePhotos`, `seasonLooks`, `seasonLookTotal`.
+- **Pacing** (casual sim, 30 days): about 7 to 14 rare visits a month (2 to 3 a week, many while away), the first
+  in days 1 to 10.
+
 ## Expeditions
 
 Monti, 2026-12-22: "destinations that aren't tied to regional start locations but you can try to find extremely rare
@@ -830,6 +860,61 @@ birds, base find chance, the camera gear that helps and what a repeat sighting p
 
 (Loop 3: the sea eagle went from 0.45 to 0.6, since it is near-certain on the winter boats off Rausu; the kingfisher
 and the Ural owl stay the hard commoners. The fish owl went from 0.06 to 0.04: see the odds below.)
+
+The second expedition is `andes_antpitta_farm`, "Andean Antpitta Farm" (2026-12): a cloud-forest journey along the
+Andes, from the Paz family's farm near Mindo in northwest Ecuador (Refugio Paz de las Aves: worm-fed antpittas, with
+the Giant Antpitta "Maria", and an Andean Cock-of-the-rock lek at dawn) south to Tapichalaca (the Jocotoco Antpitta,
+fed the same way) and over the border to the Huembo reserve in northern Peru (the Marvelous Spatuletail at the
+feeders). Fare 650 coins + 1 feather (325 coins and no feather once complete), 9 h (5 h 30 min with a guide), guide
+70 trinkets. The same rules; only the data differ:
+
+| Bird | find | gear | footage fee |
+| --- | --- | --- | --- |
+| Marvelous Spatuletail (the legend) | 0.04 | tripod | 150 coins + 1 feather |
+| Andean Cock-of-the-rock | 0.9 | — | 15 |
+| Giant Antpitta | 0.75 | — | 20 |
+| Sword-billed Hummingbird | 0.55 | trail cam | 25 |
+| Jocotoco Antpitta | 0.3 | parabolic mic | 45 |
+| Plate-billed Mountain-Toucan | 0.25 | zoom lens | 55 |
+
+(The lek is near-certain at dawn; Maria comes to the worms most mornings; the swordbill is filmed on the
+passionflowers; the Jocotoco is harder, and the mountain-toucan is uncommon. Before completion the best footage is
+150 + 55 + 45 + 25 + 20 = 295 < 650 coins.) Every id (place, birds, keepsakes, souvenir `carved_hummingbird_gourd`) is
+unique across every place and `BIRDS` (tested). Each place keeps its own record in `state.expeditions`; an older v11
+save gets a blank record for a new place from `migrateExpeditions` (it builds one per `EXPEDITIONS` entry), with no
+version bump. The porch gives each place's souvenir its own spot on the rail (`SOUV_X + index x SOUV_STEP` in
+`js/screens/porch.js`, by `EXPEDITIONS` order). The screens' words for a legend still in the dark are per place
+(`legendWords(expeditionId)` in `js/screens/xwords.js`), and so are the slot hints (`HINTS`) and short names (`shortName`).
+
+The third expedition is `nz_sanctuary_island`, "New Zealand Sanctuary Island" (2026-12): predator-free islands and
+sanctuaries down the length of New Zealand, from Tiritiri Matangi in the Hauraki Gulf (takahē by the lighthouse, hihi
+at the sugar-water feeders) and a kiwi night walk at Tāwharanui north of Auckland, over Arthur's Pass (kea) to Ulva
+Island off Stewart Island / Rakiura (kākā), and last a volunteer stint with Kākāpō Recovery on Whenua Hou / Codfish
+Island, which only permitted staff and volunteers may land on (Ngāi Tahu and DOC have run Kākāpō Recovery together
+since 1995; the first clue says so) (the kākāpō as a rostered nest-minder, at night). Fare
+800 coins + 1 feather (400 coins and no feather once complete), 10 h (6 h with a guide), guide 80 trinkets. The same
+rules; only the data differ:
+
+| Bird | find | gear | footage fee |
+| --- | --- | --- | --- |
+| Kākāpō (the legend) | 0.04 | parabolic mic | 150 coins + 1 feather |
+| Takahē | 0.9 | — | 15 |
+| Hihi | 0.75 | — | 20 |
+| Kākā | 0.55 | zoom lens | 25 |
+| Kea | 0.4 | tripod | 35 |
+| North Island Brown Kiwi | 0.25 | trail cam | 55 |
+
+(The takahē graze in the open by the Tiritiri lighthouse; the hihi come to the feeders most days; the kākā are up in
+the Ulva canopy; the kea are likely at Arthur's Pass village and Death's Corner, though they come and go with the
+weather; the kiwi is a
+night-walk bird, hence the trail cam; the kākāpō's boom is what the parabolic mic is for. Before completion the best
+footage is 285 < 800 coins.) The names are the ones New Zealanders use, with macrons. The kākāpō's scientific
+name is `Strigops habroptilus`, the spelling of the New Zealand checklist (Birds New Zealand 2022) and NZ Birds Online
+(the 2023 Bulletin of Zoological Nomenclature note holds it is the valid one); IOC and eBird spell it `habroptila`.
+No keepsake is a native bird's feather (holding one needs a permit in New Zealand); the souvenir `carved_rimu_kakapo`
+is a volunteer's whittled kākāpō from an old rimu floorboard, deliberately not pounamu or a Māori design (tested). Its
+porch spot is the third on the rail (`SOUV_X + 2 x SOUV_STEP`, about 0.38 of the design box), still well left of the
+feeder (tested).
 
 **Rules.**
 
@@ -890,7 +975,38 @@ and the Ural owl stay the hard commoners. The fish owl went from 0.06 to 0.04: s
   | no gear + guide | 55.1% | 5 / 8 / 8 (6.3%) | 5 / 8 / 8 / 8 (5.37) | 110 coins + 0.07 feathers vs 250 coins + 60 trinkets |
   | every camera + guide | 57.5% | 4 / 7 / 7 (8.9%) | 4 / 7 / 7 / 7 (4.54) | 132 coins + 0.09 feathers vs 250 coins + 60 trinkets |
 
-  ("new bird" is the share of expeditions, until completion, that brought at least one first find.) Loop 2's legend
+  ("new bird" is the share of expeditions, until completion, that brought at least one first find.)
+
+  The Andean Antpitta Farm, measured the same way (2026-12, 10,000 games each; its legend's gear is the tripod):
+
+  | | new bird | legend: median / 90th / worst (on the 1st) | all six: median / 90th / 99th / worst (mean) | a revisit: average return vs fare |
+  | --- | --- | --- | --- | --- |
+  | no gear, no guide | 59.9% | 7 / 8 / 8 (3.9%) | 7 / 8 / 8 / 8 (6.30) | 76 coins + 0.04 feathers vs 325 coins |
+  | tripod only | 68.3% | 6 / 7 / 7 (5.5%) | 6 / 7 / 7 / 7 (5.43) | 78 coins + 0.06 feathers vs 325 coins |
+  | every camera, no guide | 62.0% | 6 / 7 / 7 (5.5%) | 6 / 7 / 7 / 7 (5.34) | 95 coins + 0.06 feathers vs 325 coins |
+  | no gear + guide | 55.6% | 5 / 8 / 8 (6.3%) | 5 / 8 / 8 / 8 (5.39) | 108 coins + 0.07 feathers vs 325 coins + 70 trinkets |
+  | every camera + guide | 57.5% | 4 / 7 / 7 (8.9%) | 4 / 7 / 7 / 7 (4.54) | 132 coins + 0.09 feathers vs 325 coins + 70 trinkets |
+
+  The legend's odds match Hokkaido's (same base chance, clue bonus and pity); a revisit there pays back even less of
+  its larger fare. No expedition brought neither a new bird nor a clue.
+
+  New Zealand Sanctuary Island, measured the same way (2026-12, 10,000 games each; its legend's gear is the parabolic
+  mic):
+
+  | | new bird | legend: median / 90th / worst (on the 1st) | all six: median / 90th / 99th / worst (mean) | a revisit: average return vs fare |
+  | --- | --- | --- | --- | --- |
+  | no gear, no guide | 58.2% | 7 / 8 / 8 (3.9%) | 7 / 8 / 8 / 8 (6.29) | 76 coins + 0.04 feathers vs 400 coins |
+  | parabolic mic only | 66.6% | 6 / 7 / 7 (5.5%) | 6 / 7 / 7 / 7 (5.42) | 79 coins + 0.06 feathers vs 400 coins |
+  | every camera, no guide | 59.8% | 6 / 7 / 7 (5.5%) | 6 / 7 / 7 / 7 (5.33) | 95 coins + 0.06 feathers vs 400 coins |
+  | no gear + guide | 53.2% | 5 / 8 / 8 (6.3%) | 5 / 8 / 8 / 8 (5.38) | 110 coins + 0.07 feathers vs 400 coins + 80 trinkets |
+  | every camera + guide | 54.3% | 4 / 7 / 7 (8.9%) | 4 / 7 / 7 / 7 (4.51) | 133 coins + 0.09 feathers vs 400 coins + 80 trinkets |
+
+  The legend's odds are the Andes' (same base chance, clue bonus and pity). The kea is easier than the Andes' fourth
+  bird (0.4, after a New Zealand birder's review: kea are likely at Arthur's Pass), so slightly fewer expeditions
+  bring a new bird once it is found early. A revisit pays back the least of the three. No expedition brought neither
+  a new bird nor a clue.
+
+  At Hokkaido, loop 2's legend
   came on a schedule (pity on the 5th expedition, median 4, the same expedition that completed the set). Loop 3 made it
   rarer: `pityClues` 4 -> 7, `clueBonus` 0.08 -> 0.02 and the fish owl's `find` 0.06 -> 0.04. The asked-for 0.06 /
   0.03 measured 6 / 8 / 8 with no gear but only 5 with the trail cam and 4 with every camera and a guide; 0.04 / 0.02
@@ -1085,6 +1201,11 @@ less, so the first trip is affordable inside the first session or two.
 
 ## Pacing (measured with `tools/sim.mjs`)
 
+**79 birds, second wave part 1** (same command, 2026-12-23): home region complete day 5.0 casual / 3.3 obsessive /
+6.5 neglectful; all 79 on the home list day 26.6 casual (25.2 .. 27.6), 23.2 obsessive (22.2 .. 24.3), not reached
+by neglectful in 70 days (as with 73); all keepsakes day 52.2 casual, 43.2 obsessive; every item day 18 casual. No
+tuning was changed: six more birds cost well under a day on the roster, about six days on the keepsakes.
+
 **1.6.0, 73 birds** (`node tools/sim.mjs all 70 1 eastern_backyard --runs 4`, 2026-12-22): home region complete day 4.2
 casual / 4.0 obsessive / 6.5 neglectful (as before); all 73 on the home list day 26.2 casual (23.0 .. 26.4), 22.2
 obsessive; all keepsakes day 46.2 casual, 42.0 obsessive; every item day 21 casual. No tuning was changed: the roster
@@ -1242,6 +1363,13 @@ still comes about 0.07 times an hour and the porch earns about a tenth of what i
   `cost {coins: 1e15, feathers: 9999, trinkets: 9999}` refunds 500 / 1 / 60). `guide` is read as `!!guide` (like
   trips). Clues are clamped to the new `pityClues` (7).
   Screens loop 3 (same v11, the field was simply added; VERSION stays 11): every save gets `expeditionNotes` (null when absent).
+- v11 -> v12 (seasons and rare plumages, 1.11.0): no new top-level fields. Journal entries keep a seasonal look
+  (`looks.w`, `looks.e`, `looks.wf`) only for a species in `SEASON_LOOKS` (`wf`, the winter female, only with `f`).
+  `e.rare` (`{look, firstAt, seen, photo}`) is repaired: `look` is always `rareLookOf(id)`, `firstAt` must be a finite
+  number (else the slot is dropped) and is clamped to `lastTick`, `seen` is at least 1, and `photo` must be this
+  species' photo (quality clamped to 1..5, `morph` set to the species' look) or null. Photos and visitors keep a
+  `morph` only when it is the species' own rare look. An unread away recap gets `rareVisits`, `migrantsBack` (unique)
+  and `season` repaired. Stable under `migrate(migrate(x))`. Tested in `tests/seasons.test.js`.
   Saved notes are repaired from the record and the rules, never trusted (they only tell, so nothing can be minted
   through them): an unknown expedition, a non-object or notes with no sighting the record holds give `null`; ids are
   de-duplicated and kept to that expedition's birds; a first find the record does not hold is dropped; every sighting

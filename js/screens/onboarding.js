@@ -105,6 +105,8 @@ export function mount(el, ctx) {
     el.scrollTop = 0;
   }
 
+  const back = () => { if (!busy) show(page === 'confirm' ? 'choose' : 'cover', -1); };
+  root.addEventListener('back', back);   // Android's Back button (js/main.js)
   root.addEventListener('click', e => {
     if (busy) return;
     const card = e.target.closest('[data-region]');
@@ -113,7 +115,7 @@ export function mount(el, ctx) {
     if (!act) return;
     if (act === 'skip') show('choose');
     else if (act === 'next') show('choose');
-    else if (act === 'back') show('choose', -1);
+    else if (act === 'back') back();
     else if (act === 'home') {
       const res = ctx.store.dispatch('chooseHome', { regionId: picked });
       if (!res.ok && res.error !== 'already_home') { ctx.toast('Hmm, that page will not stick. Try again?'); return; }

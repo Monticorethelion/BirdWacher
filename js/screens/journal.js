@@ -4,13 +4,14 @@ import * as E from '../engine.js';
 import { REGIONS, BIRDS, BIRD_BY_ID, BIRDS_BY_REGION } from '../data/birds.js';
 import { EXPEDITIONS, EXPEDITION_BY_ID, EXPEDITION_BIRD_BY_ID } from '../data/expeditions.js';
 import { ITEM_BY_ID } from '../data/items.js';
+import { RARE_LOOK_NAMES, RARE_LOOK_NOTES, SEASON_LOOKS, SEASON_NOTES } from '../data/seasons.js';
 import { birdSVG, keepsakeSVG, signaturePose } from '../art/bird.js';
 import { expeditionBirdSVG, expeditionSceneSVG, expeditionKeepsakeSVG, souvenirSVG } from '../art/expedition.js';
 import { itemSVG } from '../art/items.js';
 import { ICONS } from '../art/icons.js';
 import { h, esc, openSheet, closeSheet, hash01 } from '../ui.js';
 import { store as STORE } from '../store.js';
-import { chanceWord, hintLine, beforeNotes } from './xwords.js';
+import { chanceWord, hintLine, beforeNotes, legendWords } from './xwords.js';
 
 // ---------------------------------------------------------------------------
 // "Seen in journal" bookkeeping (per viewer, so localStorage is fine).
@@ -110,7 +111,21 @@ function stars(q, cls = '') {
 /** One photographed moment: the bird in the pose it was shot in, against that hour's light.
  *  A photo of a female (p.look 'f') shows her plumage, as she looked on the porch. */
 function shotHTML(id, p, size) {
-  return `<span class="jr-shot" style="background:${shotBg(id, p)}">${p.look === 'f' ? '<b class="jr-fem" title="female">♀</b>' : ''}<i class="jr-ground" style="background:${groundCol(id)}"></i>${birdSVG(id, { pose: p.pose || 'perch', size, flip: hash01('f' + p.id) < 0.35, props: false, variant: p.look || undefined })}${p.timeOfDay === 'night' ? '<i class="jr-night"></i>' : ''}</span>`;
+  return `<span class="jr-shot" style="background:${shotBg(id, p)}">${E.femaleLook(p.look) ? '<b class="jr-fem" title="female">♀</b>' : ''}<i class="jr-ground" style="background:${groundCol(id)}"></i>${birdSVG(id, { pose: p.pose || 'perch', size, flip: hash01('f' + p.id) < 0.35, props: false, variant: p.look || undefined, morph: p.morph })}${p.morph ? '<b class="jr-rare-mark" title="rare look">✦</b>' : ''}${p.timeOfDay === 'night' ? '<i class="jr-night"></i>' : ''}</span>`;
+}
+const MONTH_NAMES = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+/** A migrant's line for its journal page (v12): "Here May to September · away now, back around May". */
+function migrantWords(m) {
+  const span = m.from >= 0 && m.to >= 0 ? `here ${MONTH_NAMES[m.from]} to ${MONTH_NAMES[m.to]}` : 'comes and goes with the seasons';
+  if (m.here >= 1) return `${span} · here now`;
+  if (m.back) return `${span} · ${m.here > 0 ? 'only a few around now' : 'away now'}, back around ${MONTH_NAMES[new Date(m.back).getUTCMonth()]}`;
+  return span;
+}
+/** "Worn from October to March." for a seasonal look's months (the months most birds wear it). */
+function seasonMonths(months) {
+  const on = months.map(x => x >= 0.5);
+  const from = on.findIndex((x, i) => x && !on[(i + 11) % 12]), to = on.findIndex((x, i) => x && !on[(i + 1) % 12]);
+  return from >= 0 ? `Mostly from ${MONTH_NAMES[from]} to ${MONTH_NAMES[to]}.` : '';
 }
 function silhouette(id, size, flip) {
   // The species' own shape, drawn as a dotted outline (filter + dot mask in CSS) with a "?" on top.
@@ -496,7 +511,7 @@ function entrySig(state, id) {
 }
 function sheetSig(state, id) {
   const e = entryOf(state, id);
-  return entrySig(state, id) + '|' + (e ? [e.visits, e.photoCount, (e.photos || []).map(p => p.id).join(','), e.firstSeenAwayAt || 0, e.lastSeenAt || 0].join('|') : '');
+  return entrySig(state, id) + '|' + (e ? [e.visits, e.photoCount, (e.photos || []).map(p => p.id).join(','), e.firstSeenAwayAt || 0, e.lastSeenAt || 0, JSON.stringify(e.looks || {}), e.rare ? [e.rare.seen, e.rare.photo ? e.rare.photo.quality : 0].join(',') : ''].join('|') : '');
 }
 function porchSig(state) {
   const f = state.porch.feeder;
@@ -597,14 +612,14 @@ export function mount(el, ctx) {
   function renderHead(state) {
     const c = E.journalCompletion(state);
     const found = BIRDS.filter(b => { const e = entryOf(state, b.id); return e && (e.seenHome || e.seenAway); }).length;
-    const key = [found, c.photographed, c.keepsakes, c.fiveStar, c.listed, porchNewCount(state), xNewCount(state)].join('|');
+    const key = [found, c.photographed, c.keepsakes, c.fiveStar, c.rare, c.listed, porchNewCount(state), xNewCount(state)].join('|');
     if (key === lastHead) return;
     lastHead = key;
     const pct = Math.round((found / c.total) * 100);
     ribbon.innerHTML = `<span class="jr-ribbon-num">${found}</span><span class="jr-ribbon-of">of ${c.total}</span><span class="jr-ribbon-word">found</span>
       <span class="jr-ribbon-bar" aria-hidden="true"><i style="height:${pct}%"></i></span>`;
     ribbon.setAttribute('aria-label', `${found} of ${c.total} species found`);
-    headSub.innerHTML = `<span>${c.photographed} photographed</span> · <span>${c.keepsakes} keepsake${c.keepsakes === 1 ? '' : 's'}</span>${c.fiveStar ? ` · <span>${c.fiveStar} five-star</span>` : ''}`;
+    headSub.innerHTML = `<span>${c.photographed} photographed</span> · <span>${c.keepsakes} keepsake${c.keepsakes === 1 ? '' : 's'}</span>${c.fiveStar ? ` · <span>${c.fiveStar} five-star</span>` : ''}${c.rare ? ` · <span class="jr-rare-count">✦ ${c.rare} rare look${c.rare === 1 ? '' : 's'}</span>` : ''}`;
     const nb = porchNewCount(state), nx = xNewCount(state);
     const dot = root.querySelector('.jr-tab-dot');
     dot.textContent = nb ? String(nb) : '';
@@ -632,7 +647,8 @@ export function mount(el, ctx) {
     const data = `data-id="${id}" data-k="${kind}"${e && e.keepsakeAt ? ' data-ks="1"' : ''}`;
     const nick = nicknameOf(state, id);
     // species with a different-looking female: ♂♀ after the name, the unseen one faded, so missing pairs can be spotted
-    const pm = b.female && e && e.seenHome ? `<span class="jr-pairmark" title="${e.looks?.m && e.looks?.f ? 'pair seen' : 'one of the pair still to see'}"><i class="${e.looks?.m ? 'on' : ''}">♂</i><i class="${e.looks?.f ? 'on' : ''}">♀</i></span>` : '';
+    const mSeen = !!(e && (e.looks?.m || (SEASON_LOOKS[id] && SEASON_LOOKS[id].who === 'm' && e.looks?.[SEASON_LOOKS[id].variant])));   // a winter or eclipse male counts
+    const pm = b.female && e && e.seenHome ? `<span class="jr-pairmark" title="${mSeen && e.looks?.f ? 'pair seen' : 'one of the pair still to see'}"><i class="${mSeen ? 'on' : ''}">♂</i><i class="${e.looks?.f ? 'on' : ''}">♀</i></span>` : '';
     if (kind === 'photo') {
       const p = e.photos[0];
       return `<button class="jr-entry jr-photo" ${data} style="--t:${t}deg" aria-label="${esc(b.name)}, photographed, ${p.quality} stars">
@@ -706,7 +722,7 @@ export function mount(el, ctx) {
   function sectionHTML(state, rid) {
     const r = REGION_BY_ID[rid];
     const folded = isFolded(state, rid);
-    const style = `--sky:${r.palette.sky};--accent:${r.palette.accent};--accent-ink:${inkier(r.palette.accent)};--sil:url(#jr-sil-${rid})`;
+    const style = `--sky:${r.palette.sky};--accent:${r.palette.accent};--accent-ink:${inkier(r.palette.accent, 0.6)};--sil:url(#jr-sil-${rid})`;
     if (folded) return `<section class="jr-page jr-fold paper" data-region="${rid}" data-folded="1" style="${style}">${foldedHTML(state, rid)}</section>`;
     return `<section class="jr-page paper" data-region="${rid}" style="${style}">
         <header class="jr-rhead">${regionHeadHTML(state, rid)}</header>
@@ -729,7 +745,7 @@ export function mount(el, ctx) {
     const c = filterCounts(state);
     return `<div class="jr-tools">
       <div class="jr-filters" role="radiogroup" aria-label="Show">${FILTERS.map(([k, w]) =>
-        `<button class="jr-fchip" role="radio" data-filter="${k}" aria-checked="${filter === k}"><span>${w}</span><b>${c[k]}</b></button>`).join('')}</div>
+        `<button class="jr-fchip" role="radio" data-filter="${k}" aria-checked="${filter === k}" aria-label="${w}, ${c[k]}"><span>${w}</span><b>${c[k]}</b></button>`).join('')}</div>
       <div class="jr-jump" role="group" aria-label="Jump to a region"><span class="jr-jump-lbl">jump to</span>${regionOrder(state).map(rid => {
         const r = REGION_BY_ID[rid];
         return `<button class="jr-jchip" data-jump="${rid}" style="--accent:${r.palette.accent}"><i></i><span>${esc(r.name.split(' ')[0])}</span><b>${foundIn(state, rid)}/${BIRDS_BY_REGION[rid].length}</b></button>`;
@@ -954,7 +970,6 @@ export function mount(el, ctx) {
   // ---------------- view: expeditions ----------------
   // One page per expedition (travel-only places, js/data/expeditions.js). Their birds are not porch birds: they stay
   // out of the catalog, the counts above, the visiting list and the keepsake shelf, and live only here.
-  const X_SIZE = { s: 'small', m: 'mid-sized', l: 'big', xl: 'huge' };
   const xRec = (state, exId) => (state.expeditions && state.expeditions[exId]) || { trips: 0, clues: 0, found: {}, keepsakes: {}, souvenir: null, completedAt: null };
   const xSeenCount = (state, id) => Math.max(xFoundAt(state, id) ? 1 : 0, (state.expeditionLog || []).filter(x => (x.sightings || []).includes(id)).length);
   let lastX = '';
@@ -1067,7 +1082,7 @@ export function mount(el, ctx) {
     } else {
       const help = gear ? `${row.gearOwned ? 'My' : 'A'} ${lc(gear.name)} ${row.gearOwned ? 'helps' : 'would help'} with this one.` : '';
       story = `<div class="jr-blurb paper lined tilt-l"><i class="tape"></i><p class="jr-pencil">${b.legend
-        ? `Everyone at the guesthouse talks about it, and nobody has a photo. Something ${X_SIZE[b.size]} that only comes down to the water after dark. ${opt.clues ? `I have ${opt.clues} clue${opt.clues === 1 ? '' : 's'}; at ${opt.pityAt} I'll find it for sure.` : 'Every night it stays hidden, I find a clue.'}`
+        ? `${esc(legendWords(b.expedition).rumour)} ${opt.clues ? `I have ${opt.clues} clue${opt.clues === 1 ? '' : 's'}; at ${opt.pityAt} I'll find it for sure.` : esc(legendWords(b.expedition).hidden)}`
         : `Not found yet: something ${esc(hintLine(b))}. ${help}`}</p></div>
         <p class="jr-xodds note">Next expedition: ${esc(chanceWord(row.chance))}${b.legend ? '' : '. Every expedition finds a new bird until the other five are found; only the legend can hide'}.</p>`;
     }
@@ -1083,11 +1098,11 @@ export function mount(el, ctx) {
         + (at ? '' : Array.from({ length: Math.max(0, opt.pityAt - notes.length) }, (_, i) => `<li class="jr-xscrap empty"><span class="jr-xscrap-k">scrap ${notes.length + i + 1}</span>not found yet</li>`).join(''));
       legendBlock = `<h3 class="jr-sec">Diary scraps <small>${at ? `all ${total}` : `${notes.length} of ${opt.pityAt}`}</small></h3>
         ${scraps ? `<ol class="jr-xscraplist">${scraps}</ol>` : ''}
-        ${at && notes.length ? '<p class="jr-look-note note">Every clue I found, and the ones luck skipped, pieced together after the night by the stream.</p>' : ''}
+        ${at && notes.length ? `<p class="jr-look-note note">Every clue I found, and the ones luck skipped, pieced together ${esc(legendWords(b.expedition).pieced)}.</p>` : ''}
         <h3 class="jr-sec">Souvenir</h3>
         ${rec.souvenir ? `<div class="jr-keep jr-xsouv"><span class="jr-keep-box">${souvenirSVG(b.souvenir.id, { size: 76 })}</span>
           <div><b class="jr-keep-name">${esc(b.souvenir.name)}</b><p class="note">${esc(b.souvenir.note)}</p><p class="jr-keep-date">on the porch rail since ${esc(fmtDate(rec.souvenir))}</p></div></div>`
-          : `<div class="jr-keep"><span class="jr-keep-box empty"><b>?</b></span><div><b class="jr-keep-name">Not yet</b><p class="note">Something for the porch, the night I find it.</p></div></div>`}`;
+          : `<div class="jr-keep"><span class="jr-keep-box empty"><b>?</b></span><div><b class="jr-keep-name">Not yet</b><p class="note">Something for the porch, ${esc(legendWords(b.expedition).souvenir)}.</p></div></div>`}`;
     }
     return `<div class="jr-sheet jr-xsheet" data-xid="${id}">
       <button class="jr-close" aria-label="Close">${ICONS.close}</button>
@@ -1097,6 +1112,7 @@ export function mount(el, ctx) {
       ${tags}
       ${story}
       ${legendBlock}
+      ${rareBlock}
       <h3 class="jr-sec">Keepsake</h3>${keep}
       ${at ? '' : '<button class="btn small secondary jr-xgo" data-go="travel">Plan an expedition</button>'}
     </div>`;
@@ -1143,7 +1159,8 @@ export function mount(el, ctx) {
     const tagRow = `<div class="jr-tags">
       <span class="jr-chip" style="--c:${r.palette.accent}">${esc(r.name)}</span>
       ${seen ? `<span class="jr-chip">${RARITY_WORD[b.rarity]}</span>` : ''}
-      ${st.present ? '<span class="stamp jr-now">on the porch now</span>' : ''}
+      ${st.present ? (() => { const rv = state.visitors.find(v => v.speciesId === id && v.morph); return rv ? `<span class="stamp jr-now jr-now-rare">✦ a ${esc(RARE_LOOK_NAMES[rv.morph].toLowerCase())} one is on the porch now</span>` : '<span class="stamp jr-now">on the porch now</span>'; })() : ''}
+      ${(seen || listed) && st.migrant ? `<span class="jr-chip jr-migrant">${esc(migrantWords(st.migrant))}</span>` : ''}
     </div>`;
 
     let story;
@@ -1179,14 +1196,31 @@ export function mount(el, ctx) {
     }
     const photos = (st.photos || []).slice(0, 4);
     // species whose female looks different: one page, two looks, a "pair seen" stamp once both have visited home
-    const pairBlock = st.female && st.seenHome ? `<h3 class="jr-sec">Male &amp; female ${st.looks.m && st.looks.f ? '<small class="stamp jr-pair">pair seen</small>' : ''}</h3>
-      <div class="jr-looks">${[['m', '♂ male', undefined], ['f', '♀ female', 'f']].map(([k, label, variant]) => `<div class="jr-look ${st.looks[k] ? 'seen' : ''} ${k === 'm' ? 'picked' : ''}" data-look="${variant || ''}"${st.looks[k] ? ` role="button" tabindex="0" aria-label="Show the ${label.slice(2)}"` : ''}>
-        ${st.looks[k] ? birdSVG(id, { pose: 'perch', size: 104, variant, props: false }) : silhouette(id, 104, false)}
-        <span class="jr-look-cap">${label}${st.looks[k] ? '' : ' · not yet'}</span></div>`).join('')}</div>
+    // a male in his seasonal plumage (winter goldfinch, eclipse fairywren) is still the male of the pair
+    const slm = st.seasonLook && st.seasonLook.who === 'm' ? st.seasonLook.variant : null;
+    const maleLook = !st.looks.m && slm && st.looks[slm] ? slm : undefined;   // only ever seen in winter (or eclipse): draw him as he was seen
+    const pairLooks = { m: st.looks.m || (!!slm && !!st.looks[slm]), f: st.looks.f };
+    const pairBlock = st.female && st.seenHome ? `<h3 class="jr-sec">Male &amp; female ${pairLooks.m && pairLooks.f ? '<small class="stamp jr-pair">pair seen</small>' : ''}</h3>
+      <div class="jr-looks">${[['m', '♂ male', maleLook], ['f', '♀ female', 'f']].map(([k, label, variant]) => `<div class="jr-look ${pairLooks[k] ? 'seen' : ''} ${k === 'm' ? 'picked' : ''}" data-look="${variant || ''}"${pairLooks[k] ? ` role="button" tabindex="0" aria-label="Show the ${label.slice(2)}"` : ''}>
+        ${pairLooks[k] ? birdSVG(id, { pose: 'perch', size: 104, variant, props: false }) : silhouette(id, 104, false)}
+        <span class="jr-look-cap">${label}${!pairLooks[k] ? ' · not yet' : k === 'm' && maleLook ? ` · ${esc(st.seasonLook.label)} dress` : ''}</span></div>`).join('')}</div>
       ${b.femaleNote ? `<p class="jr-look-note note">${esc(b.femaleNote)}</p>` : ''}` : '';
     // species whose male and female look alike (or nearly): a short note on how the pair can still be told apart
     const alikeBlock = !st.female && st.seenHome && b.alikeNote ? `<h3 class="jr-sec">Male &amp; female <small class="stamp jr-pair">look alike</small></h3>
       <p class="jr-look-note note">${esc(b.alikeNote)}</p>` : '';
+    // seasonal plumage (v12): the usual look and the seasonal one (winter goldfinch and starling, eclipse fairywren)
+    const sl = st.seasonLook;
+    const seasonBlock = sl && st.seenHome ? `<h3 class="jr-sec">Through the year ${st.looks[sl.variant] && st.looks.m ? '<small class="stamp jr-pair">both seen</small>' : ''}</h3>
+      <div class="jr-looks">${[['m', sl.variant === 'e' ? '♂ breeding blue' : sl.who === 'all' ? 'spring & summer' : '♂ summer', undefined], [sl.variant, sl.variant === 'e' ? '♂ in eclipse' : sl.who === 'all' ? 'winter' : '♂ winter', sl.variant], ...(sl.fVariant ? [[sl.fVariant, '♀ winter', sl.fVariant]] : [])].map(([k, label, variant]) => `<div class="jr-look ${st.looks[k] ? 'seen' : ''} ${k === 'm' ? 'picked' : ''}" data-look="${variant || ''}"${st.looks[k] ? ` role="button" tabindex="0" aria-label="Show the ${esc(label)} look"` : ''}>
+        ${st.looks[k] ? birdSVG(id, { pose: 'perch', size: 104, variant, props: false }) : silhouette(id, 104, false)}
+        <span class="jr-look-cap">${label}${st.looks[k] ? '' : ' · not yet'}</span></div>`).join('')}</div>
+      <p class="jr-look-note note">${esc(SEASON_NOTES[id] || '')} ${esc(seasonMonths(sl.months))}</p>` : '';
+    // the species' rare look (v12): a slot that fills when one turns up, with its best photo
+    const rareBlock = st.seenHome ? (st.rare
+      ? `<h3 class="jr-sec">Rare look <small class="stamp jr-rare-stamp">${esc(RARE_LOOK_NAMES[st.rare.look].toLowerCase())}</small></h3>
+        <div class="jr-rare has"><span class="jr-rare-art">${st.rare.photo ? shotHTML(id, st.rare.photo, 96) : birdSVG(id, { pose: 'perch', size: 96, morph: st.rare.look, props: false })}</span>
+          <div><p class="note">${esc(RARE_LOOK_NOTES[st.rare.look])}</p><p class="jr-keep-date">first seen ${esc(fmtDate(st.rare.firstAt))}${st.rare.seen > 1 ? ` · ${st.rare.seen} visits` : ''}${st.rare.photo ? ` · photo ${'★'.repeat(st.rare.photo.quality)}` : ' · no photo yet'}</p></div></div>`
+      : `<h3 class="jr-sec">Rare look</h3><div class="jr-rare"><span class="jr-rare-art empty">${silhouette(id, 80, false)}</span><p class="note">Once in a long while a ${esc(RARE_LOOK_NAMES[st.rareLook].toLowerCase())} ${esc(b.name)} turns up. I'll know it when I see it.</p></div>`) : '';
     const photoBlock = seen ? `<h3 class="jr-sec">Best photos ${st.photoCount ? `<small>${st.photoCount} taken</small>` : ''}</h3>
       ${photos.length ? `<div class="jr-photos">${photos.map((p, i) => polaroidHTML(id, p, i)).join('')}</div>`
         : `<div class="jr-empty-slot">No photo yet. Tap a visitor on the porch to snap one.</div>`}` : '';
@@ -1232,11 +1266,11 @@ export function mount(el, ctx) {
     }
 
     return `<div class="jr-sheet" data-id="${id}">
-      <button class="jr-close" aria-label="Close">${ICONS.close}</button>
+      <button class="sheet-x jr-x" aria-label="Close">${ICONS.close}</button>
       <div class="jr-hero" style="--sky:${r.palette.sky};--ground:${r.palette.ground};--sil:url(#jr-sil-${b.region})">${hero}</div>
       <h2 class="jr-name">${title}</h2>${nick ? `<p class="jr-nick big">known on the porch as "${esc(nick)}"</p>` : ''}${sci}
       ${tagRow}
-      ${pairBlock}${alikeBlock}
+      ${pairBlock}${alikeBlock}${seasonBlock}
       ${story}
       ${stats}
       ${notesBlock}
@@ -1267,7 +1301,7 @@ export function mount(el, ctx) {
     wireSheet(sheet.el);
   }
   function wireSheet(sel) {
-    sel.querySelector('.jr-close').onclick = () => closeSheet();
+    sel.querySelector('.jr-x').onclick = () => closeSheet();
     const go = sel.querySelector('[data-go]');
     if (go) go.onclick = () => { closeSheet(); ctx.go(go.dataset.go); };
     const tg = sel.querySelector('[data-toggle]');
@@ -1288,7 +1322,15 @@ export function mount(el, ctx) {
   // A full-screen look at one photo, laid over the open sheet (inside the shared overlay, so
   // closing the sheet or leaving the screen removes it too). Swipe or use the arrows.
   let viewer = null;
-  function closeViewer() { if (viewer) { viewer.el.remove(); if (viewer.onKey) document.removeEventListener('keydown', viewer.onKey); viewer = null; } }
+  function closeViewer() {
+    if (!viewer) return;
+    const v = viewer; viewer = null;
+    if (v.onKey) document.removeEventListener('keydown', v.onKey);
+    if (v.under) v.under.inert = false;
+    const had = v.el.contains(document.activeElement);
+    v.el.remove();
+    if (had && v.under && v.under.isConnected) (v.under.querySelector(`[data-photo="${v.i}"]`) || v.under).focus({ preventScroll: true });
+  }
   function viewerHTML(state, id, i) {
     const b = BIRD_BY_ID[id];
     const st = E.birdStatus(state, id);
@@ -1320,8 +1362,8 @@ export function mount(el, ctx) {
     const host = document.getElementById('overlay');
     if (!host || !BIRD_BY_ID[id]) return;
     closeViewer();
-    const node = h(`<div class="jr-viewer" role="dialog" aria-modal="true" aria-label="Photo"></div>`);
-    viewer = { el: node, id, i };
+    const node = h(`<div class="jr-viewer" role="dialog" aria-modal="true" aria-label="Photo of the ${esc(BIRD_BY_ID[id].name)}" tabindex="-1"></div>`);
+    viewer = { el: node, id, i, under: host.querySelector('.sheet') };
     const draw = () => {
       const html = viewerHTML(store.get(), id, viewer.i);
       if (!html) { closeViewer(); return; }
@@ -1349,6 +1391,8 @@ export function mount(el, ctx) {
     document.addEventListener('keydown', viewer.onKey);
     draw();
     host.appendChild(node);
+    if (viewer && viewer.under) viewer.under.inert = true;   // only the photo is in reach until it is put away
+    node.focus({ preventScroll: true });
   }
 
   // ---------------- keepsake close-up ----------------
@@ -1360,7 +1404,7 @@ export function mount(el, ctx) {
     const seen = st.seenHome || st.seenAway;
     if (st.hasKeepsake) {
       return `<div class="jr-kview has">
-        <button class="jr-close" aria-label="Close">${ICONS.close}</button>
+        <button class="sheet-x jr-x" aria-label="Close">${ICONS.close}</button>
         <div class="jr-kbox"><span class="jr-kart">${keepsakeSVG(b.keepsake.id, { size: 150 })}</span></div>
         <h2 class="jr-kname">${esc(b.keepsake.name)}</h2>
         <p class="jr-knote">${esc(b.keepsake.note)}</p>
@@ -1382,7 +1426,7 @@ export function mount(el, ctx) {
     else if (seen) hint = `You've seen it on a trip. Bring it home from the ${r.name} and let it visit for a while.`;
     else hint = `It belongs to a bird from the ${r.name} you haven't met yet.`;
     return `<div class="jr-kview">
-      <button class="jr-close" aria-label="Close">${ICONS.close}</button>
+      <button class="sheet-x jr-x" aria-label="Close">${ICONS.close}</button>
       <div class="jr-kbox empty"><span class="jr-ghost">${keepsakeSVG(b.keepsake.id, { size: 130 })}</span><b>?</b></div>
       <h2 class="jr-kname">${known ? `The ${esc(b.name)}'s keepsake` : 'An empty slot'}</h2>
       <p class="jr-knote">${esc(hint)}</p>
@@ -1396,7 +1440,7 @@ export function mount(el, ctx) {
     markViewed(state, [id]);
     const s = openSheet(keepsakeViewHTML(state, id), { center: true });
     s.el.classList.add('jr-kview-wrap');
-    s.el.querySelector('.jr-close').onclick = () => closeSheet();
+    s.el.querySelector('.jr-x').onclick = () => closeSheet();
     const op = s.el.querySelector('[data-open]');
     if (op) op.onclick = () => openDetail(op.dataset.open);
     refreshNow(true);

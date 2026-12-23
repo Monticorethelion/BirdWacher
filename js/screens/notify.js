@@ -2,16 +2,24 @@
 // install(ctx) is called once at startup by main.js. It shows friendly toasts for the important
 // moments (throttled, de-duplicated, never a flood) and the "While you were away" scrapbook page.
 import * as E from '../engine.js';
-import { BIRD_BY_ID, REGIONS } from '../data/birds.js';
+import { BIRDS, BIRD_BY_ID, REGIONS } from '../data/birds.js';
 import { EXPEDITION_BY_ID, EXPEDITION_BIRD_BY_ID } from '../data/expeditions.js';
 import { birdSVG } from '../art/bird.js';
 import { expeditionBirdSVG } from '../art/expedition.js';
 import { openSheet, esc, fmtNum, fmtDuration, setToastHandler } from '../ui.js';
 import { ICONS } from '../art/icons.js';
 import { starsHTML, aBird, porchHooks, flyToHud, showKeepsakeReveal } from './porch.js';
-import { hintWord, hintLine } from './xwords.js';
+import { hintWord, hintLine, legendWords } from './xwords.js';
+import { RARE_LOOK_NAMES, SEASON_LOOKS, SEASON_NAMES } from '../data/seasons.js';
 
 const cap = t => t.charAt(0).toUpperCase() + t.slice(1);
+/** "Spring has come to the Eastern Backyard." and the like (v12): one line for a season turning at home. */
+function seasonLine(regionId, season) {
+  const where = (REGIONS.find(r => r.id === regionId) || {}).name || 'the porch';
+  const said = { winter: `Winter has come to the ${where}.`, spring: `Spring has come to the ${where}. Watch for birds coming back!`, summer: `Summer on the ${where}.`,
+    fall: `Autumn on the ${where}: some birds are getting ready to leave.`, dry: `The dry season has come to the ${where}.`, green: `The rains have come: it is the green season at the ${where}.` };
+  return said[season] || `${SEASON_NAMES[season] || 'A new season'} at the ${where}.`;
+}
 const birdName = id => (BIRD_BY_ID[id] && BIRD_BY_ID[id].name) || 'a bird';
 const regionName = id => (REGIONS.find(r => r.id === id) || {}).name || 'far away';
 const xBirdName = id => (EXPEDITION_BIRD_BY_ID[id] && EXPEDITION_BIRD_BY_ID[id].name) || 'a rare bird';
@@ -235,10 +243,12 @@ export function install(ctx) {
       if (typeof y === 'number') out[k] = (x || 0) + y;
       else if (typeof y === 'boolean') out[k] = !!x || y;
       else if (Array.isArray(y)) out[k] = [...(Array.isArray(x) ? x : []), ...y];
+      else if (typeof y === 'string') out[k] = y;                 // the season the porch turned to (v12): the newest one
       else if (y && typeof y === 'object') { const o = { ...(x || {}) }; for (const [kk, v] of Object.entries(y)) o[kk] = typeof v === 'number' ? (o[kk] || 0) + v : v; out[k] = o; }
     }
     out.newSpecies = [...new Set(out.newSpecies || [])];
     out.keepsakes = [...new Set(out.keepsakes || [])];
+    out.migrantsBack = [...new Set(out.migrantsBack || [])];
     if (out.streamClips) { out.streamClips.sort((p, q) => (q.score || 0) - (p.score || 0) || p.at - q.at); out.streamClips.length = Math.min(3, out.streamClips.length); }
     return out;
   }
@@ -254,26 +264,49 @@ export function install(ctx) {
     const visits = Object.entries(recap.visits || {}).sort((a, b) => b[1] - a[1]);
     const isNew = new Set(recap.newSpecies || []);
     const kept = new Set(recap.keepsakes || []);
-    const birds = visits.map(([id, n]) => `<div class="nt-bird">${isNew.has(id) ? '<span class="stamp">new</span>' : ''}
-        ${birdSVG(id, { size: 60 })}<div class="nt-n">x${n}</div><span class="nt-name">${esc(birdName(id))}</span></div>`).join('');
+    const trip = store.get().trip;
+    const holiday = !!trip && !BIRDS.some(b => b.region === trip.regionId && !store.get().homeList.includes(b.id));   // every bird from there is home already
+    const tile = ([id, n]) => `<div class="nt-bird">${isNew.has(id) ? '<span class="stamp">new</span>' : kept.has(id) ? '<span class="stamp">gift</span>' : ''}
+        ${birdSVG(id, { size: 60 })}<div class="nt-n">x${n}</div><span class="nt-name">${esc(birdName(id))}</span></div>`;
+    // the news first: birds never seen before, then birds that left a keepsake. The regulars fold into one line.
+    const stars = [...visits.filter(([id]) => isNew.has(id)), ...visits.filter(([id]) => kept.has(id) && !isNew.has(id))];
+    const regulars = visits.filter(v => !stars.includes(v));
+    const short = !stars.length && regulars.length <= 4;
+    const birds = short ? regulars.map(tile).join('') : stars.map(tile).join('');
+    const regularVisits = regulars.reduce((a, [, n]) => a + n, 0);
+    const folded = !short && regulars.length ? `<details class="nt-regulars"><summary><span>${stars.length ? 'And the' : 'The'} regulars: ${regulars.length} kind${regulars.length === 1 ? '' : 's'}, ${regularVisits} visit${regularVisits === 1 ? '' : 's'}</span></summary><div class="nt-birds">${regulars.map(tile).join('')}</div></details>` : '';
+    // the amounts belong to the count beside them: with gifts on the boards that is the whole pile, older gifts included
+    const pile = E.giftPileTotal(store.get()), sum = pile.count ? pile : recap;
     const loot = [];
-    if (recap.coins) loot.push(`<span class="chip" data-cur="coins">${ICONS.coin}<b>${fmtNum(recap.coins)}</b></span>`);
-    if (recap.trinkets) loot.push(`<span class="chip" data-cur="trinkets">${ICONS.trinket}<b>${fmtNum(recap.trinkets)}</b></span>`);
-    if (recap.feathers) loot.push(`<span class="chip" data-cur="feathers">${ICONS.feather}<b>${fmtNum(recap.feathers)}</b></span>`);
-    const lines = [];
+    if (sum.coins) loot.push(`<span class="chip" data-cur="coins">${ICONS.coin}<b>${fmtNum(sum.coins)}</b></span>`);
+    if (sum.trinkets) loot.push(`<span class="chip" data-cur="trinkets">${ICONS.trinket}<b>${fmtNum(sum.trinkets)}</b></span>`);
+    if (sum.feathers) loot.push(`<span class="chip" data-cur="feathers">${ICONS.feather}<b>${fmtNum(sum.feathers)}</b></span>`);
+    const lines = [], small = [];   // the headlines, and the rest of the news
     const home = store.get().homeRegion;
     const guests = [...isNew].filter(id => BIRD_BY_ID[id] && BIRD_BY_ID[id].region !== home), locals = [...isNew].filter(id => !guests.includes(id));
     if (guests.length) lines.push(`Invitation accepted: the ${guests.map(birdName).join(' and the ')} found your porch!`);
     if (locals.length) lines.push(`First visit${locals.length > 1 ? 's' : ''} ever: ${locals.map(birdName).join(', ')}!`);
+    // seasons and rare plumages (v12): a new season, migrants back for it, and any rare-look visitors
+    if (recap.season) lines.push(seasonLine(home, recap.season));
+    if (recap.migrantsBack && recap.migrantsBack.length) lines.push(`Back for the season: the ${recap.migrantsBack.map(birdName).join(' and the ')}!`);
+    const rares = recap.rareVisits || [];
+    if (rares.length) {
+      const st1 = store.get(), r1 = rares[0];
+      const photo = st1.journal[r1.speciesId] && st1.journal[r1.speciesId].rare && st1.journal[r1.speciesId].rare.photo;
+      lines.push(`<span class="nt-rare">${birdSVG(r1.speciesId, { size: 44, morph: r1.morph, props: false })}<span>A <b>${esc(RARE_LOOK_NAMES[r1.morph].toLowerCase())} ${esc(birdName(r1.speciesId))}</b> came by while you were out${rares.length > 1 ? `, and ${rares.length - 1} more rare look${rares.length > 2 ? 's' : ''}` : ''}!${photo ? ' The trail cam got its picture.' : ''}${store.get().visitors.some(v => v.morph) ? ' One is still on the porch.' : ''}</span></span>`);
+    }
     if (kept.size) lines.push(`Something special is waiting on the boards: a keepsake from the ${[...kept].map(birdName).join(' and the ')}.`);
+    if (recap.tripReady) lines.push(`Your trip is over. ${holiday ? 'The suitcase is full of souvenirs.' : 'Come and see who is coming home with you.'}${currentScreen() !== 'travel' ? ' <button class="btn small secondary" data-go="travel">See the trip</button>' : ''}`);
+    if (recap.grantsCompleted && recap.grantsCompleted.length) lines.push(`${recap.grantsCompleted.length} grant${recap.grantsCompleted.length > 1 ? 's' : ''} finished: claim ${recap.grantsCompleted.length > 1 ? 'them' : 'it'} in the studio.`);
+    if (recap.seedEmpty && visits.length) lines.push('The feeder ran dry while you were out.');
     if (recap.autoPhotos && recap.autoPhotos.length) {
       const best = recap.autoPhotos.reduce((a, b) => (b.quality > a.quality ? b : a));
-      lines.push(`The trail cam caught ${recap.autoPhotos.length} photo${recap.autoPhotos.length > 1 ? 's' : ''} (best: ${birdName(best.speciesId)}, ${starsHTML(best.quality)}).`);
+      small.push(`The trail cam caught ${recap.autoPhotos.length} photo${recap.autoPhotos.length > 1 ? 's' : ''} (best: ${birdName(best.speciesId)}, ${starsHTML(best.quality)}).`);
     }
-    if (recap.seedEmpty) lines.push('The feeder ran dry while you were out.');
-    if (recap.giftsLost) lines.push(`${recap.giftsLost} bird${recap.giftsLost > 1 ? 's' : ''} found no room for a gift: the pile was full.`);
-    if (recap.sightings && recap.sightings.length) lines.push(`On the trip: spotted ${recap.sightings.map(birdName).join(', ')}.`);
-    if (recap.tripReady) lines.push('Your trip is over. Come and see who is coming home with you.');
+    if (recap.giftsLost) small.push(`${recap.giftsLost} bird${recap.giftsLost > 1 ? 's' : ''} found no room for a gift: the pile was full.`);
+    if (recap.sightings && recap.sightings.length) small.push(`On the trip: spotted ${recap.sightings.map(birdName).join(', ')}.`);
+    if (recap.milestones && recap.milestones.length) small.push(`The channel passed ${listNames(recap.milestones.map(fmtNum))} fans!`);
+    else if (recap.subscribersGained >= 1) small.push(`${fmtNum(recap.subscribersGained)} new fan${recap.subscribersGained >= 2 ? 's' : ''} on the feeder channel.`);
     // expedition news: finds revealed while away (their birds never visit the porch) and the expedition ending
     const xIds = [...new Set(recap.expeditionSightings || [])].filter(id => EXPEDITION_BIRD_BY_ID[id]);
     const xNew = xNewFinds(store.get(), xIds);
@@ -281,43 +314,42 @@ export function install(ctx) {
     const xWhere = expeditionName((store.get().expedition || {}).expeditionId || (xIds[0] && EXPEDITION_BIRD_BY_ID[xIds[0]].expedition));
     // first finds are the field notes' surprise: the cards below show them as silhouettes (the legend as "something at
     // the stream"), so the lines name nobody; one closing line says where the notes are
-    if (recap.expeditionReady) lines.push(`${xLegend ? '<b>Something happened at the stream.</b> ' : ''}The expedition to the ${esc(xWhere)} is over, and the field notes are waiting.`);
-    else if (xLegend) lines.push('<b>Something happened at the stream.</b> The field notes will tell, once the expedition is home.');
-    if (recap.milestones && recap.milestones.length) lines.push(`The channel passed ${listNames(recap.milestones.map(fmtNum))} fans!`);
-    else if (recap.subscribersGained >= 1) lines.push(`${fmtNum(recap.subscribersGained)} new fan${recap.subscribersGained >= 2 ? 's' : ''} on the feeder channel.`);
+    const xWords = legendWords(xLegend ? EXPEDITION_BIRD_BY_ID[xLegend].expedition : null);
+    if (recap.expeditionReady) lines.push(`${xLegend ? `<b>${esc(xWords.news)}</b> ` : ''}The expedition to the ${esc(xWhere)} is over, and the field notes are waiting.`);
+    else if (xLegend) lines.push(`<b>${esc(xWords.news)}</b> The field notes will tell, once the expedition is home.`);
     if (recap.streams && recap.streams.length) {
       const g = recap.streams.reduce((a, x) => a + (x.guestCount || 0), 0), c = recap.streams.reduce((a, x) => a + (x.total || 0), 0);
-      lines.push(`The livestream ran out of seed: ${fmtNum(g)} guest${g === 1 ? '' : 's'} on camera, ${fmtNum(c)} coins in the tip jar. The recap is in the studio.`);
+      small.push(`The livestream ran out of seed: ${fmtNum(g)} guest${g === 1 ? '' : 's'} on camera${recap.streamGuests && recap.streamGuests < g ? ` in all (${fmtNum(recap.streamGuests)} while you were out)` : ''}, ${fmtNum(c)} coins in the tip jar. The recap is in the studio.`);
     }
     const ll = liveLine(recap);
-    if (ll) lines.push(`<span data-nt="live">${esc(ll)}</span>`);
-    else if (recap.streamGuests && !(recap.streams && recap.streams.length)) lines.push(`${fmtNum(recap.streamGuests)} guests dropped in on the livestream.`);
-    if (recap.grantsCompleted && recap.grantsCompleted.length) lines.push(`${recap.grantsCompleted.length} grant${recap.grantsCompleted.length > 1 ? 's' : ''} finished: claim ${recap.grantsCompleted.length > 1 ? 'them' : 'it'} in the studio.`);
+    if (ll) small.push(`<span data-nt="live">${esc(ll)}</span>`);
+    else if (recap.streamGuests && !(recap.streams && recap.streams.length)) small.push(`${fmtNum(recap.streamGuests)} guests dropped in on the livestream.`);
+    const list = (a, cls = '') => (a.length ? `<ul class="nt-lines ${cls}">${a.map(l => `<li>${l}</li>`).join('')}</ul>` : '');
     const gifts = (store.get().gifts || []).length;
     // an expedition is back: its field notes are the news, so they get the bright button and "Lovely" steps back
     const xNotes = recap.expeditionReady && !recap.tripReady && currentScreen() !== 'travel';
     const html = `<div class="nt-recap">
         <i class="tape"></i>
-        <div class="nt-recap-scroll">
         <h2>While you were away</h2>
         <div class="note nt-when">${span} on the porch · ${recap.visitCount || 0} visit${recap.visitCount === 1 ? '' : 's'}${recap.streamGuests ? ` · ${fmtNum(recap.streamGuests)} on the stream` : ''}${xIds.length ? ` · ${xIds.length} bird${xIds.length === 1 ? '' : 's'} on the expedition` : ''}</div>
-        ${birds ? `<div class="nt-birds">${birds}</div>` : xIds.length ? '' : `<p class="note">${lines.length ? 'Nobody came by the porch.' : 'Nobody came by. It was a quiet one.'}</p>`}
+        ${birds ? `<div class="nt-birds">${birds}</div>` : ''}${visits.length ? '' : `<p class="note">${E.feederInfo(store.get(), recap.to).empty ? 'The feeder was empty, so nobody stopped by. Fill it and they will be back within minutes.' : xIds.length || lines.length ? 'Nobody came by the porch.' : 'Nobody came by. It was a quiet one.'}</p>`}
         ${xIds.length ? `<div class="nt-xfinds"><div class="note">${birds ? 'and far away, on the expedition' : 'Far away, on the expedition'}</div><div class="nt-birds nt-xbirds">${xIds.map(id => id === xLegend
-          ? '<div class="nt-bird nt-secret"><span class="nt-q">?</span><span class="nt-name">something at the stream</span></div>'
+          ? `<div class="nt-bird nt-secret"><span class="nt-q">?</span><span class="nt-name">${esc(xWords.spot)}</span></div>`
           : xNew.includes(id)
           ? `<div class="nt-bird is-new nt-hidden" aria-label="A new bird: ${esc(hintLine(EXPEDITION_BIRD_BY_ID[id]))}"><span class="stamp">new</span><span class="nt-sil">${expeditionBirdSVG(id, { size: 60, found: false })}<i>?</i></span><span class="nt-name">a ${esc(hintWord(EXPEDITION_BIRD_BY_ID[id]))} bird</span></div>`
           : `<div class="nt-bird">${expeditionBirdSVG(id, { size: 60 })}<span class="nt-name">${esc(xBirdName(id))}</span><span class="nt-again">filmed again</span></div>`).join('')}</div></div>` : ''}
-        ${loot.length || gifts ? `<div class="nt-gifts paper kraft tilt-r"><div class="note">left on the porch for you${gifts ? ` · ${gifts} gift${gifts === 1 ? '' : 's'}` : ''}</div>
-          <div class="nt-loot">${loot.join('')}</div>
-          ${gifts ? `<button class="btn sun nt-gather" data-act="gather">${ICONS.coin}<span>Gather ${gifts === 1 ? 'it' : 'them all'}</span></button>` : ''}</div>` : ''}
-        ${lines.length ? `<ul class="nt-lines">${lines.map(l => `<li>${l}</li>`).join('')}</ul>` : ''}
-        </div>
+        ${list(lines, 'nt-top')}
+        ${folded}
+        ${list(small)}
+        <div class="nt-foot">
+        ${loot.length || gifts ? `<div class="nt-gifts"><span class="note">${gifts ? `${gifts} gift${gifts === 1 ? '' : 's'} on the porch` : 'left on the porch'}</span>
+          <span class="nt-loot">${loot.join('')}</span></div>` : ''}
         <div class="nt-btns">
-          ${recap.tripReady && currentScreen() !== 'travel' ? '<button class="btn secondary" data-go="travel">See the trip</button>' : ''}
+          ${gifts ? `<button class="btn sun nt-gather" data-act="gather">${ICONS.coin}<span>Gather ${gifts === 1 ? 'it' : 'them all'}</span></button>` : ''}
           ${currentScreen() !== 'porch' ? '<button class="btn secondary" data-go="porch">To the porch</button>' : ''}
           <button class="btn ${gifts || xNotes ? 'secondary' : 'sun'}" data-act="ok">${currentScreen() === 'porch' && visits.length ? 'Go and see' : 'Lovely'}</button>
           ${xNotes ? '<button class="btn sun" data-go="travel" data-notes="1">Open the field notes</button>' : ''}
-        </div></div>`;
+        </div></div></div>`;
     const sh = merging ? openRecap.sh : openSheet(html, { center: true });
     if (merging) sh.el.innerHTML = html;
     sh.el.classList.add('pb-sheet', 'nt-recap-sheet');
@@ -373,10 +405,16 @@ export function install(ctx) {
       }
       case 'newLook': {
         // the first female of a species whose female looks different: worth a note, it fills the other half of its journal page
-        const st = store.get(), e = st && st.journal[ev.speciesId];
-        say(`A female ${birdName(ev.speciesId)} is on the porch!${e && e.looks && e.looks.m ? ' Now you have seen the pair.' : ''}`, { key: 'look:' + ev.speciesId, prio: 2 });
+        const st = store.get(), e = st && st.journal[ev.speciesId], sl = SEASON_LOOKS[ev.speciesId];
+        if (sl && ev.look === sl.variant) say(`A ${birdName(ev.speciesId)} in ${sl.label} plumage! A new look for the journal.`, { key: 'look:' + ev.speciesId + ev.look, prio: 2 });
+        else say(`A female ${birdName(ev.speciesId)} is on the porch!${e && e.looks && e.looks.m ? ' Now you have seen the pair.' : ''}`, { key: 'look:' + ev.speciesId, prio: 2 });
         break;
       }
+      // seasons and rare plumages (v12)
+      case 'rareArrived': say(`✦ Something unusual is at the feeder: a ${RARE_LOOK_NAMES[ev.morph].toLowerCase()} ${birdName(ev.speciesId)}!${ev.first ? ' Quick, get its picture!' : ''}`, { key: 'rare:' + ev.visitorId, prio: 3, cooldown: 0 }); break;
+      case 'rarePhoto': if (scr !== 'porch') say(`The trail cam caught the ${RARE_LOOK_NAMES[ev.morph].toLowerCase()} ${birdName(ev.speciesId)}! +${priceText(ev.reward)}`, { key: 'rarep:' + ev.speciesId, prio: 3 }); break;
+      case 'migrantBack': say(`The ${birdName(ev.speciesId)} is back for the season!`, { key: 'back:' + ev.speciesId, prio: 3 }); break;
+      case 'seasonTurned': say(seasonLine(ev.regionId, ev.season).replace(/<[^>]+>/g, ''), { key: 'season:' + ev.season, prio: 2, cooldown: 0 }); break;
       case 'birdArrived': {
         const b = BIRD_BY_ID[ev.speciesId];
         if (!ev.first && b && b.rarity >= 3) noteArrival('rare', ev.speciesId);
@@ -390,7 +428,7 @@ export function install(ctx) {
       case 'expeditionSighting': {
         const b = EXPEDITION_BIRD_BY_ID[ev.speciesId];
         if (!b || !ev.isNew) break;   // a bird filmed again is told on the way home
-        if (b.legend) say('Expedition note: something huge came down to the stream last night...', { key: 'xsight:' + ev.speciesId, prio: 3 });   // the field notes tell the rest
+        if (b.legend) say(`Expedition note: ${legendWords(b.expedition).sighting}`, { key: 'xsight:' + ev.speciesId, prio: 3 });   // the field notes tell the rest
         else if (scr !== 'travel') say(`Expedition note: a new bird, something ${hintLine(b)}!`, { key: 'xsight:' + ev.speciesId, prio: 2 });   // named in the field notes
         break;
       }
