@@ -11,6 +11,12 @@ porch, wait for birds, photograph them, run a bird-feeder livestream, and travel
   85 in all; three of them have female looks. Dust-bathers now lie belly-down in the dust, and big birds holding an
   acorn or snail get more room on the feeder tray. No save change. Birder critic after 3 loops and a polish pass:
   7.5/10 polish, 8/10 accuracy (the Gilded Flicker's moustache was redrawn after that score).
+- **Version 1.11.0** (2026-12-23): **seasons and rare plumages**. The year follows the real calendar in every home
+  region (southern for the outback, wet and drier spells at the lodge), with seasonal porch scenery, 11 migrants that
+  come mostly in their months, winter goldfinches and starlings and eclipse fairywrens, and rare looks (leucistic,
+  pied, yellow, blue budgie) that glow gold on the porch and fill a slot in the journal. Save version 12. Critics
+  after 3 loops: seasonal looks 8, rare art 6.5, scenery 7.5, screens 6, month tables 7.5 (of 10). See
+  [DESIGN.md](DESIGN.md), "Seasons and rare plumages".
 - **Version 1.10.0** (2026-12-23): the second wave of new birds, part 1 of 6: three each for the Eastern Backyard
   (American Robin, Red-bellied Woodpecker, Indigo Bunting) and the Pacific Coast (Northern Flicker, Rufous
   Hummingbird, California Scrub-Jay), 79 in all; four of them have female looks. Bathing birds now fluff up dry when

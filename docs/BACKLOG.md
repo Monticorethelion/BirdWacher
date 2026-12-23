@@ -60,6 +60,23 @@ Ideas, open questions and unbuilt plans. Nothing here is decided. When Monti app
   Dark-eyed Junco and Australian Magpie have female art that is not used (judged too close to the male).
 - **"On air" badge on the porch** linking to the studio while a stream is live (engine supports it, not built).
 
+- **From the 2026-12-23 "weakest part" review** (Claude's ideas, not approved; Monti picked seasons and rare
+  plumages from the same list):
+  - **Scrapbook pages:** make-your-own scrapbook pages from photos, stickers and keepsakes, as a late-game way to spend.
+  - **Visible porch and yard upgrades:** let the porch and yard grow visibly (plantings, a bigger deck, a pond)
+    instead of the invisible habitat reserves.
+  - **Night visitors drawn by the porch light:** moths at the light and the birds that come for them. (Owls and night
+    birds now have their own plan, "Plan owls and night birds"; Monti chose "Two parts, owls first".)
+  - **Alert and badge overload:** fewer and calmer badges and notices (99+ on the Porch tab, dozens on Journal).
+- **Seasons and rare plumages, next steps** (Claude's ideas, not approved):
+  - Rare looks on expedition birds (a leucistic kea, a pale kiwi), drawn in `js/art/expedition.js`.
+  - Baltimore Orioles wintering at the Rainforest Lodge (October to April), so "your oriole went south" becomes a
+    story; English Hedgerow and Outback migrants of their own (swallow, chiffchaff, nomadic budgerigar flocks).
+  - "Waxwing winters": Bohemian Waxwings come in irruption years only, many some winters and none in others.
+  - A light lure for rare looks (a hint in the porch notes, or a winter food that makes them a little likelier), so
+    the player can do something about them, as Neko Atsume's goodies draw its rare cats.
+  - Tag the months of the second-wave birds as they land (wintering, breeding and passage birds among the 36).
+
 ## Critic leftovers (latest round of each part)
 
 Latest scores, ours vs benchmark, out of 10:
@@ -131,6 +148,16 @@ What the critics still want:
   - Rufous Hummingbird female: at journal size the orange throat spot sits like a lip under the bill.
   - California Scrub-Jay: the flying tail is a flat paddle. Red-bellied female: the red nasal tuft reads like a
     nose dot.
+
+- **Seasons and rare plumages (2026-12-23, after 3 loops):** seasonal bird looks 8/10, rare plumage art 6.5/10,
+  seasonal scenery 7.5/10, screens 6/10, month tables 7.5/10 (birder and Neko Atsume critic; "wowed" on the looks
+  and scenery). Left over: the winter male and female goldfinch are close at porch size; the starling's bill should
+  turn yellow from January while it is still spotted (split the bill from the spots); leucistic small grey birds
+  (chickadee, titmouse, junco) are near-identical pale birds, keep a ghost of their cap or hood; a one-line rare note
+  per family instead of one sentence for every species; Pacific Coast summer and autumn, and Eastern Backyard spring,
+  are hard to tell apart at phone size (sky and light per season, bare trees in March); the rare moment could still
+  be bigger (a chime, a one-off keepsake); the budgie's back should be scalloped, not spotted; on Travel, use a
+  colour other than gold for "in season".
 
 ## Known bugs
 

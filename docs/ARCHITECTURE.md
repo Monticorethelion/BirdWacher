@@ -121,6 +121,16 @@ Poses: `perch`, `peck`, `sing`, `fluff`, `fly`, `sleep`. Each species must be re
 distinct (colour blocks, markings, silhouette) in a cut-paper / sticker style consistent with the
 scrapbook look. Also `keepsakeSVG(keepsakeId, {size})` for the 85 keepsakes (one per species).
 
+## Seasons and rare looks (1.11.0)
+
+- `js/data/seasons.js`: climates, season names, migrant months, seasonal looks, rare looks (see ENGINE.md, "Seasons
+  and rare looks").
+- `birdSVG(id, { variant, morph })`: `variant` takes the seasonal looks (`american_goldfinch` `w` / `wf`,
+  `common_starling` `w`, `splendid_fairywren` `e`); `morph` is `'leucistic' | 'pied' | 'yellow' | 'blue'` and redraws
+  any look in its rare colours (`BIRD_MORPHS`; `blue` is the budgie's own variant).
+- `backdropSVG / porchLayersSVG / porchSVG(region, { season })` draw the seasonal scene (no `season`: exactly the old
+  scene); `seasonFxSVG(region, { season, timeOfDay })` is the falling snow, leaves or rain layer (`SEASON_FX_CSS`).
+
 ## Expedition art (`js/art/expedition.js`)
 
 Expedition birds are not in `BIRDS` and have no `birdSVG` art. Every screen draws expedition things only through this

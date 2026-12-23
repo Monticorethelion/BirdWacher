@@ -259,6 +259,45 @@ Up to 3 offers at a time, up to 2 accepted, 4 days to finish each. Types: log vi
 of species, take a high-quality photo, or stream a number of hours with birds on camera. Grants only ask for birds
 you can actually attract with what you own.
 
+## Seasons and rare plumages
+
+Added in 1.11.0 (Monti, 2026-12-23: "lets do seasons and rare plumage").
+
+**Seasons follow the real calendar** of the home region. The Eastern Backyard, Pacific Coast, Desert Canyon and
+English Hedgerow have a northern year (winter December to February, spring March to May, summer June to August,
+autumn September to November). The Outback Station has the southern year (summer in December). The Rainforest Lodge
+sits on Costa Rica's Caribbean slope: a green, rainy season most of the year and two drier spells, February to April
+and September to October. The porch header names the season ("winter night"), and the porch view changes with it:
+snow, blossom, autumn colour, dry gold grass, monsoon clouds, storm surf, a lodge waterfall in flood, with falling
+snow, leaves or rain on top (still when the phone asks for reduced motion).
+
+**Migrants** come mostly in their own months and leave for the rest of the year. Out of season a few stragglers still
+turn up (one tenth of the usual rate; this rate was the coordinator's pick, see [DECISIONS.md](DECISIONS.md)). The
+migrants: Ruby-throated Hummingbird, Baltimore Oriole, Indigo Bunting (Eastern Backyard); Western Tanager,
+Black-headed Grosbeak, Rufous Hummingbird (Pacific Coast); Costa's Hummingbird and Phainopepla (desert, winter and
+spring), Varied Thrush (down to lowland yards in winter), Bohemian Waxwing (an English winter visitor), and the
+White-winged Dove (pours into the desert from spring to early autumn, a few stay the winter). Months are in
+`js/data/seasons.js`. A migrant's journal page says when it is around; the Travel desk says what is in season at
+each place and what is away; trip odds follow the season at the place you visit. When a migrant comes back after
+two months away, a note says so, and the turn of a season gets its own note.
+
+**Seasonal plumage.** Some birds change with the season and the journal keeps each look under "Through the year":
+the American Goldfinch in winter (the male olive-brown with only his yellow shoulder, the female even plainer), the
+Common Starling in winter (covered in white "stars", dark bill), and the male Splendid Fairywren in eclipse (brown
+like the female, but a blue tail and a black bill) in the austral autumn and winter. A male only ever seen in his
+winter dress still counts for the pair.
+
+**Rare plumages.** Now and then a visitor turns up in a rare look: leucistic for most species (no dark pigment, so
+pale as a ghost, but yellows, oranges and reds that come from food pigments stay), pied for the Eurasian Blackbird,
+Common Starling and Clay-colored Thrush, yellow (xanthochroic) for the Northern Cardinal, House Finch and Vermilion
+Flycatcher, and the blue budgie. It is rolled from the visit itself, so it costs nothing and never shows in the
+scripted opening. About two a week turn up in a casual month (the first in the first week or so); rarer birds roll a
+little more often, since they visit far less. A rare visitor glows gold on the porch with a breathing halo and
+twinkles, a gold ring opens when it lands, and a note says "Something unusual is at the feeder". It stays half as
+long again, leaves at least one golden feather, and its first photo pays a bonus (60 coins times the bird's rarity
+coin, plus 2 golden feathers) on a gold-edged print. Each species has a "Rare look" slot in its journal page with
+the best photo, the first date and the number of visits; the journal header counts rare looks.
+
 ## Long game
 
 Once the roster, keepsakes and shop are done, coins go into habitat reserves: sponsoring a region (10 levels each)

@@ -267,8 +267,10 @@ test('setBirdVisible: toggles, refuses strangers and the last enabled bird', () 
 });
 
 test('show/hide and diet are respected: hidden birds never arrive, and every arrival has a reason to be there', () => {
-  // the locals' occasional drop-ins (localDraw) are switched off here; they have their own test
+  // the locals' occasional drop-ins (localDraw) are switched off here; they have their own test. So are the seasons
+  // (T0 is in January, when the hummingbird is mostly away): migrants have their own tests in seasons.test.js
   const localDraw = E.TUNING.localDraw; E.TUNING.localDraw = 0;
+  const straggler = E.TUNING.season.straggler; E.TUNING.season.straggler = 1;
   try {
     const s = rich(6);
     for (const id of ['black_capped_chickadee', 'american_goldfinch', 'carolina_wren', 'tufted_titmouse']) E.actions.setBirdVisible(s, { speciesId: id, enabled: false }, T0);
@@ -309,7 +311,7 @@ test('show/hide and diet are respected: hidden birds never arrive, and every arr
     assert.ok(s.nextArrivalAt > t);
     t += 3 * HOUR; E.advance(s, t);
     assert.ok(s.journal.american_goldfinch?.seenHome);
-  } finally { E.TUNING.localDraw = localDraw; }
+  } finally { E.TUNING.localDraw = localDraw; E.TUNING.season.straggler = straggler; }
 });
 
 test('porch seats: never more birds than perches + placed items, one species at a time, one bird per item', () => {
