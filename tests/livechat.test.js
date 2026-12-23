@@ -12,9 +12,10 @@ const SEC = 1000, MIN = 60 * SEC;
 
 // ----- just enough of a page for the live panel -----
 function element() {
+  const classes = new Set();
   const el = {
     dataset: {}, style: {}, children: [], parent: null, className: '', innerHTML: '', textContent: '', offsetWidth: 100,
-    classList: { add() {}, remove() {}, toggle() {} },
+    classList: { add: c => classes.add(c), remove: c => classes.delete(c), toggle: (c, on) => (on ? classes.add(c) : classes.delete(c)), contains: c => classes.has(c) },
     get isConnected() { return !!el.parent; },
     get firstElementChild() { return el.children[0]; },
     appendChild(c) { c.parent = el; el.children.push(c); return c; },
@@ -38,13 +39,14 @@ function livePanel() {
   log.appendChild = li => { said.push(li.innerHTML); return add(li); };
   const body = element();
   body.querySelector = s => (s === '.st-live .cam' ? scene : s === '.st-chatlog' ? log : null);
-  /** The species drawn on the cam whose middle is inside the frame of the running shot (scene units, 400 x 300). */
+  /** The birds (a species for each) drawn on the cam whose middle is inside the frame of the running shot (scene units,
+   *  400 x 300). One that is fading out is on its way off the picture. */
   const onCam = (state) => {
     const m = /scale\(([\d.]+)\) translate\((-?[\d.]+)%, (-?[\d.]+)%\)/.exec(zoom.style.transform);
     const z = Number(m[1]), x0 = -Number(m[2]) * 4;
     const byId = new Map(state.channel.live.birds.map(b => [String(b.id), b.speciesId]));
-    return new Set([...layers.back.children, ...layers.front.children].filter(el => byId.has(el.dataset.bid))
-      .filter(el => { const x = parseFloat(el.style.left) * 4; return x >= x0 && x <= x0 + 400 / z; }).map(el => byId.get(el.dataset.bid)));
+    return [...layers.back.children, ...layers.front.children].filter(el => byId.has(el.dataset.bid) && !el.classList.contains('leave'))
+      .filter(el => { const x = parseFloat(el.style.left) * 4; return x >= x0 && x <= x0 + 400 / z; }).map(el => byId.get(el.dataset.bid));
   };
   return { body, said, onCam };
 }
@@ -72,31 +74,60 @@ const unescape = s => s.replace(/&#39;/g, "'").replace(/&quot;/g, '"').replace(/
 const read = html => ({ past: html.includes('st-ago'), text: unescape(html.replace(/<svg[\s\S]*?<\/svg>/g, '').replace(/<b>.*?<\/b>/, '').replace(/<[^>]+>/g, '')).trim() });
 const named = text => BIRDS.filter(b => text.includes(b.name));
 
+/** Watch a few streams on a setup: every line of the chat that is about now, with the birds in the frame as it was said
+ *  (`cam`: a species for each bird) and the number of birds in the frame a second before (`before`). */
+const watched = {};
+function watch(stageId) {
+  if (watched[stageId]) return watched[stageId];
+  const out = [];
+  for (const seed of [3, 8]) {
+    const s = liveStream(seed, stageId), panel = livePanel();
+    let t = s.lastTick, before = 0;
+    for (let i = 0; i < 900 && s.channel.live; i++) {
+      t += i % 300 === 299 ? 7 * MIN : SEC;   // now and then the phone was put away for a while
+      E.advance(s, t);
+      if (!s.channel.live) break;
+      const from = panel.said.length;
+      tickLive(panel.body, s, t);
+      const cam = panel.onCam(s);
+      for (const { past, text } of panel.said.slice(from).map(read)) if (!past) out.push({ text, cam, before });
+      before = cam.length;
+    }
+  }
+  return (watched[stageId] = out);
+}
+const showing = cam => `(on cam: ${cam.join(', ') || 'nobody'})`;
+
 for (const stageId of ['stump_spread', 'grand_banquet']) {
   test(`live chat: only names birds the cam is showing (${stageId})`, () => {
     let lines = 0;
     const wrong = [];
-    for (const seed of [3, 8]) {
-      const s = liveStream(seed, stageId), panel = livePanel();
-      let t = s.lastTick;
-      for (let i = 0; i < 900 && s.channel.live; i++) {
-        t += i % 300 === 299 ? 7 * MIN : SEC;   // now and then the phone was put away for a while
-        E.advance(s, t);
-        if (!s.channel.live) break;
-        const from = panel.said.length;
-        tickLive(panel.body, s, t);
-        const cam = panel.onCam(s);
-        for (const { past, text } of panel.said.slice(from).map(read)) {
-          if (past) continue;
-          // some of the fixed lines name a kind of bird instead ("you can tell the doves feel at home here")
-          const kind = /\b(dove|woodpecker)s?\b/i.exec(text)?.[1].toLowerCase(), birds = named(text);
-          if (!kind && !birds.length) continue;
-          lines++;
-          if (birds.some(b => !cam.has(b.id)) || (kind && ![...cam].some(id => id.includes(kind)))) wrong.push(`"${text}" (on cam: ${[...cam].join(', ') || 'nobody'})`);
-        }
-      }
+    for (const { text, cam } of watch(stageId)) {
+      // some of the fixed lines name a kind of bird instead ("you can tell the doves feel at home here")
+      const kind = /\b(dove|woodpecker)s?\b/i.exec(text)?.[1].toLowerCase(), birds = named(text);
+      if (!kind && !birds.length) continue;
+      lines++;
+      if (birds.some(b => !cam.includes(b.id)) || (kind && !cam.some(id => id.includes(kind)))) wrong.push(`"${text}" ${showing(cam)}`);
     }
     assert.ok(lines >= 40, `the chat still talks about its guests (${lines} lines)`);
     assert.deepEqual(wrong.slice(0, 5), [], `${wrong.length} of ${lines} lines name a bird that is not on camera`);
+  });
+
+  test(`live chat: a number of birds in the picture is the number the cam is showing (${stageId})`, () => {
+    // lines about the whole stream ("5 kinds of birds already", "9 birds at once, new record?") are not about the picture
+    let lines = 0;
+    const wrong = [];
+    for (const { text, cam, before } of watch(stageId)) {
+      const all = /^(\d+) birds on screen right now/.exec(text), gone = /^(\d+) birds? just vanished/.exec(text);
+      const party = /^here come (\d+) | gang x(\d+) |^(\d+) .+ at once, i can't cope|^incoming: (\d+) |^FLOCK INCOMING\. (\d+) /.exec(text);
+      if (!all && !gone && !party) continue;
+      lines++;
+      const said = Number((all || gone || party).slice(1).find(Boolean));
+      const there = all ? cam.length : gone ? before : Math.max(0, ...named(text).map(b => cam.filter(id => id === b.id).length));
+      // (a party may join others of its kind, so there can be more of them in the picture than it brought)
+      if (party ? said > there : said !== there) wrong.push(`"${text}" ${showing(cam)}`);
+    }
+    assert.ok(lines >= 3, `the chat still counts birds (${lines} lines)`);
+    assert.deepEqual(wrong.slice(0, 5), [], `${wrong.length} of ${lines} lines count birds that are not on camera`);
   });
 }
