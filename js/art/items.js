@@ -733,11 +733,14 @@ DRAW.pinwheel = (k) => {
 
 DRAW.dust_bath = (k) => {
   // a shallow clay dish heaped with fine sand, a hand-lettered tag tied on its front, a feather where a bird rolled,
-  // and a spray of sand grains kicked up over the rim. Nothing stands up out of the sand: a bather sits anywhere along
-  // the dish (two seats), so a stake there would run up into its belly or peek out behind its back.
-  for (const [x, y, r] of [[30, 58, 1.8], [24, 50, 1.4], [36, 48, 1.2], [20, 42, 1], [86, 56, 1.8], [94, 48, 1.4], [82, 46, 1.2], [100, 40, 1], [62, 50, 1.3], [56, 44, 1]]) k.dot(x, y, r, '#c9ad6d');
+  // and two soft puffs of dust rising off the ends of the heap. Nothing stands up out of the sand: a bather sits anywhere along
+  // the dish (two seats), so a stake there would run up into its belly or peek out behind its back. Nothing floats free
+  // over the dish either: on the porch the die-cut rim turns a loose grain into a white square, and a bird flutters there.
   k.S([[8, 78, 1], [112, 78, 1], [100, 100], [60, 107], [20, 100]], C.terra);
   k.stitch([[24, 93], [44, 99], [60, 100.5], [76, 99], [96, 93]], C.terraL, 1);
+  // the dust puffs: two low, flat, soft clouds of fine sand rising off the ends of the heap, half behind the rim
+  const puff = (x, y, s) => `<path d="M${x - 9 * s} ${y + 3 * s}c${-3 * s} 0 ${-4 * s} ${-4 * s} ${-0.5 * s} ${-5 * s}c${0.5 * s} ${-4 * s} ${6 * s} ${-5 * s} ${8 * s} ${-2 * s}c${2 * s} ${-4 * s} ${9 * s} ${-3 * s} ${8.5 * s} ${1 * s}c${4 * s} ${-0.5 * s} ${5 * s} ${5 * s} ${1 * s} ${6 * s}Z" fill="#eedfbd" stroke="#cdb47e" stroke-width=".7" stroke-linejoin="round" opacity=".9"/>`;
+  k.raw(puff(25, 68, 1.05) + puff(96, 67, 0.95));
   k.E(60, 77, 54, 10, C.terraL);
   k.E(60, 76.5, 46, 7, C.sand, { sh: false, st: '#c9ad6d' });
   k.S([[26, 76, 1], [42, 64], [60, 60], [80, 65], [94, 76, 1], [60, 80]], C.sand, { st: '#c9ad6d', sh: false });
@@ -746,9 +749,9 @@ DRAW.dust_bath = (k) => {
   k.L([[45, 84], [40, 80.5]], C.kraftD, 1.1); k.L([[75, 83], [80, 80]], C.kraftD, 1.1);
   k.R(43, 83, 34, 13, C.kraft, { r: 2, tf: 'rotate(-4 60 89.5)' });
   k.T(60, 93.6, 'dust', 11, C.ink, { rot: -4 });
-  // a dropped feather
-  k.S([[66, 70, 1], [76, 64], [90, 63], [80, 69]], C.W, { st: C.stoneD, sw: 0.6, sh: false, tf: 'rotate(-8 78 66)' });
-  k.L([[64, 71], [88, 64]], C.stoneD, 0.8, { smooth: false });
+  // a dropped feather, lying on the flat sand at the left end, clear of where a bather's bill comes down
+  k.S([[17, 77, 1], [26, 72], [39, 70], [30, 75.5]], C.W, { st: C.stoneD, sw: 0.6, sh: false, tf: 'rotate(-6 28 74)' });
+  k.L([[15, 78], [37, 71]], C.stoneD, 0.8, { smooth: false });
 };
 
 DRAW.nest_box = (k) => {

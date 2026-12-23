@@ -110,6 +110,7 @@
 /* a quick look over the shoulder every so often */
 .pb-bird-art { animation: pb-look 9s steps(1, end) infinite; transform-origin: 50% 80%; }
 .pb-bird[data-pose="sleep"] .pb-bird-art, .pb-bird[data-pose="fly"] .pb-bird-art { animation: none; }
+.pb-bird[data-pose="fly"][data-bath="dust"] .pb-bird-art { transform: translateY(-13%); }
 @keyframes pb-bob { 0%, 100% { transform: translateY(0) scaleY(1); } 40% { transform: translateY(-1.5%) scaleY(1.015); } 55% { transform: translateY(0) scaleY(.985); } }
 @keyframes pb-breath { 50% { transform: scale(1.025, .975); } }
 @keyframes pb-peck { 0%, 60%, 100% { transform: rotate(0); } 70% { transform: rotate(6deg) translateY(2%); } 80% { transform: rotate(0); } 88% { transform: rotate(5deg) translateY(2%); } }
