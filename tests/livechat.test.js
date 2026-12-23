@@ -39,17 +39,22 @@ function livePanel() {
   log.appendChild = li => { said.push(li.innerHTML); return add(li); };
   const body = element();
   body.querySelector = s => (s === '.st-live .cam' ? scene : s === '.st-chatlog' ? log : null);
-  /** The birds (a species for each) drawn on the cam whose middle is inside the frame of the running shot (scene units,
+  /** The birds (species and look) drawn on the cam whose middle is inside the frame of the running shot (scene units,
    *  400 x 300). One that is fading out is on its way off the picture. */
   const onCam = (state) => {
     const m = /scale\(([\d.]+)\) translate\((-?[\d.]+)%, (-?[\d.]+)%\)/.exec(zoom.style.transform);
     const z = Number(m[1]), x0 = -Number(m[2]) * 4;
-    const byId = new Map(state.channel.live.birds.map(b => [String(b.id), b.speciesId]));
-    return [...layers.back.children, ...layers.front.children].filter(el => byId.has(el.dataset.bid) && !el.classList.contains('leave'))
-      .filter(el => { const x = parseFloat(el.style.left) * 4; return x >= x0 && x <= x0 + 400 / z; }).map(el => byId.get(el.dataset.bid));
+    const ids = new Set(state.channel.live.birds.map(b => String(b.id)));
+    return [...layers.back.children, ...layers.front.children].filter(el => ids.has(el.dataset.bid) && !el.classList.contains('leave'))
+      .filter(el => { const x = parseFloat(el.style.left) * 4; return x >= x0 && x <= x0 + 400 / z; }).map(el => pictured(el.innerHTML));
   };
   return { body, said, onCam };
 }
+/** Which bird a picture shows, and in which look ('' is the usual one). */
+const pictured = html => {
+  const id = / data-bird="(\w+)"/.exec(html)?.[1];
+  return id ? { id, look: / data-variant="(\w+)"/.exec(html)?.[1] || '' } : null;
+};
 /** A busy channel, live on a big setup of mixed food. */
 function liveStream(seed, stageId) {
   const s = E.createInitialState(T0, seed);
@@ -71,11 +76,12 @@ function liveStream(seed, stageId) {
 }
 const unescape = s => s.replace(/&#39;/g, "'").replace(/&quot;/g, '"').replace(/&amp;/g, '&');
 /** What a chat line says, without its markup. A line about the past carries its time ("5m ago"). */
-const read = html => ({ past: html.includes('st-ago'), text: unescape(html.replace(/<svg[\s\S]*?<\/svg>/g, '').replace(/<b>.*?<\/b>/, '').replace(/<[^>]+>/g, '')).trim() });
+const read = html => ({ pic: pictured(html), past: html.includes('st-ago'), text: unescape(html.replace(/<svg[\s\S]*?<\/svg>/g, '').replace(/<b>.*?<\/b>/, '').replace(/<[^>]+>/g, '')).trim() });
 const named = text => BIRDS.filter(b => text.includes(b.name));
 
 /** Watch a few streams on a setup: every line of the chat that is about now, with the birds in the frame as it was said
- *  (`cam`: a species for each bird) and the number of birds in the frame a second before (`before`). */
+ *  (`birds`, and just their species in `cam`), the bird pictured beside it (`pic`) and the number of birds in the frame a
+ *  second before (`before`). */
 const watched = {};
 function watch(stageId) {
   if (watched[stageId]) return watched[stageId];
@@ -89,8 +95,8 @@ function watch(stageId) {
       if (!s.channel.live) break;
       const from = panel.said.length;
       tickLive(panel.body, s, t);
-      const cam = panel.onCam(s);
-      for (const { past, text } of panel.said.slice(from).map(read)) if (!past) out.push({ text, cam, before });
+      const birds = panel.onCam(s), cam = birds.map(b => b.id);
+      for (const { past, text, pic } of panel.said.slice(from).map(read)) if (!past) out.push({ text, pic, birds, cam, before });
       before = cam.length;
     }
   }
@@ -129,5 +135,17 @@ for (const stageId of ['stump_spread', 'grand_banquet']) {
     }
     assert.ok(lines >= 3, `the chat still counts birds (${lines} lines)`);
     assert.deepEqual(wrong.slice(0, 5), [], `${wrong.length} of ${lines} lines count birds that are not on camera`);
+  });
+
+  test(`live chat: the picture beside a line has the look of a bird the cam is showing (${stageId})`, () => {
+    let female = 0;
+    const wrong = [], say = b => `${b.id} (${b.look || 'usual look'})`;
+    for (const { text, pic, birds } of watch(stageId)) {
+      if (!pic) continue;
+      if (pic.look === 'f') female++;
+      if (!birds.some(b => b.id === pic.id && b.look === pic.look)) wrong.push(`"${text}" pictures ${say(pic)}, on cam: ${birds.map(say).join(', ')}`);
+    }
+    assert.deepEqual(wrong.slice(0, 5), [], `${wrong.length} lines picture a look that is not on camera`);
+    assert.ok(female >= 5, `females get their own picture (${female} lines)`);
   });
 }
