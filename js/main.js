@@ -92,12 +92,13 @@ function refreshBadges() {
   }
 }
 
-/** Android's Back button (MainActivity.java). True when the game used it: a card closed, Arrange mode ended, or back to the porch. */
+/** Android's Back button (MainActivity.java). True when the game used it: a card closed, Arrange mode or a Studio part ended, or back to the porch. */
 window.porchlightBack = () => {
   const click = sel => { const b = document.querySelector(sel); if (b) b.click(); return !!b; };
   if (document.getElementById('overlay').children.length) { document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', cancelable: true })); return true; }
   if (current === 'onboarding') { const ob = document.querySelector('.ob:not([data-step="cover"])'); if (ob) ob.dispatchEvent(new Event('back')); return !!ob; }
   if (click('.porch.arranging .pb-arrange')) return true;
+  if (click('.st-setup.step [data-act="done"]')) return true;
   if (current && current !== 'porch') { go('porch'); return true; }
   return false;
 };

@@ -111,7 +111,8 @@ function momentAt(si, now) {
 const CRITTER_WORD = { grey_squirrel: 'squirrel', red_squirrel: 'red squirrel', chipmunk: 'chipmunk' };
 let sel = { kind: 'seed', id: 'mixed_seed' };   // what a tap on a nook puts there
 let undo = null;             // the layout before the last tap that threw food away
-let mode = 'food';           // the setup panel: 'food' | 'vessel' | 'decor'
+let mode = null;             // the setup page: null (all of it at a glance) | 'food' | 'vessel' | 'decor' | 'place'
+const STEPS = [['food', 'Food'], ['vessel', 'Vessels'], ['decor', 'Decor'], ['place', 'Place']];
 let selSlot = -1;            // the slot being crafted (-1: the first front slot)
 let selDecor = 0;            // the decor spot being decorated
 let chat = { id: null, seen: 0, late: [], inShot: 0, recent: [], nextIdle: 0, mood: null, layoutAt: 0 };
@@ -324,8 +325,10 @@ function chipsHTML(state, info) {
     if (o.unlocked) return `<button class="st-stage ${o.selected ? 'on' : ''}" data-act="stage" data-id="${st.id}" aria-pressed="${!!o.selected}"><b>${esc(st.name)}</b><small>${st.slots.length} vessels · ${st.n} nooks</small></button>`;
     return `<button class="st-stage locked ${o.canUnlock ? 'ready' : ''}" data-act="unlockstage" data-id="${st.id}"><b>${icon('lock')} ${esc(st.name)}</b><small>${sureTag('stage:' + st.id, st.price) || (o.reason === 'needs_subscribers' ? `${fmtNum(st.subs)} fans` : rewardHTML(st.price))}</small></button>`;
   }).join('');
-  return `<div class="st-chiprow"><span class="st-rowlab">Where</span><div class="st-stages" role="group" aria-label="Where to film">${locs}</div></div>
-    <div class="st-chiprow"><span class="st-rowlab">Setup</span><div class="st-stages" role="group" aria-label="Which setup">${stages}</div></div>`;
+  return `<div class="st-placegroup"><span class="st-rowlab">Where</span><div class="st-stages" role="group" aria-label="Where to film">${locs}</div>
+      <p class="note">${esc((LOCATION_BY_ID[info.location] || LOCATION_BY_ID.backyard).desc)}</p></div>
+    <div class="st-placegroup"><span class="st-rowlab">Setup</span><div class="st-stages" role="group" aria-label="Which setup">${stages}</div>
+      <p class="note">${esc(info.stage.desc)}</p></div>`;
 }
 function setupFoods(state, st) {
   return st.spotSlot.map((_, i) => { const c = state.channel.layout[i]; return c ? { cell: c, fill: heapFill(c) } : null; });
@@ -333,7 +336,7 @@ function setupFoods(state, st) {
 function setupSceneHTML(state, info, now) {
   const st = info.stage;
   return camSceneHTML(state, { stage: st, vessels: info.rig.vessels, roofs: info.rig.roofs, decor: info.rig.decor, sign: info.sign, location: info.location,
-    foods: setupFoods(state, st), mode: 'setup', select: selSlot, decorMode: mode === 'decor' }, now);
+    foods: setupFoods(state, st), mode: 'setup', select: mode === 'food' || mode === 'vessel' ? selSlot : -1, decorMode: mode === 'decor' }, now);
 }
 const DOTS = v => (v >= 1.3 ? 3 : v >= 1.05 ? 2 : v >= 0.85 ? 1 : 0);
 function suitsHTML(suits) {
@@ -366,7 +369,7 @@ function foodPanelHTML(state, info, f) {
     <div class="st-nooks n${sl.nooks}">${nooks}</div>
     <div data-part="palette">${paletteHTML(state, f)}</div>
     <p class="note st-how" data-part="hint">${hintHTML(state)}</p>
-    <div class="st-quick"><button class="btn small secondary" data-act="fillall">Fill empty nooks</button><button class="btn small secondary" data-act="clearall">Clear all</button>${undo && undo.length === state.channel.layout.length ? '<button class="btn small sun" data-act="undo">Undo</button>' : ''}</div>`;
+    <div class="st-quick"><button class="btn small secondary" data-act="fillall">Fill empty nooks</button><button class="btn small secondary" data-act="clearall">Clear all</button>${canUndo(state) ? '<button class="btn small sun" data-act="undo">Undo</button>' : ''}</div>`;
 }
 function vesselPanelHTML(state, info) {
   const sl = info.slots[selSlot];
@@ -408,6 +411,7 @@ function decorPanelHTML(state, info) {
 function panelHTML(state, info, f) {
   if (mode === 'vessel') return vesselPanelHTML(state, info);
   if (mode === 'decor') return decorPanelHTML(state, info);
+  if (mode === 'place') return chipsHTML(state, info);
   return foodPanelHTML(state, info, f);
 }
 function paletteHTML(state, forecast) {
@@ -584,6 +588,11 @@ function goLiveHTML(state, f) {
   return `<div class="st-gobar"><button class="btn berry st-golive ${risky.length ? 'risky' : ''}" data-act="golive" ${risky.length ? 'data-risky="1"' : ''} ${can ? '' : 'disabled'}>${icon('studio')} Go live${f.ready ? '' : ` · buy for ${fmtNum(f.buyPrice.coins)}`}</button></div>
     <p class="note center st-uses">${f.ready ? `Uses ${count(f.totalUnits, 'scoop')}${free ? ' of free mixed seed' : ' from the pantry'}${Object.keys(f.treats).length ? ' and the treats' : ''}. Leftovers come back.` : can ? `Short of ${esc(w.list)}: bought as you go live.${buyNote(f)}` : `Short of ${esc(w.list)} and not enough coins: use what is in the pantry.`}</p>`;
 }
+/** The bar at the bottom: Go live, and Done in front of it while one part is open. */
+function goBarHTML(state, f) {
+  const html = goLiveHTML(state, f), bar = '<div class="st-gobar">';
+  return mode ? html.replace(bar, `<div class="st-gobar two ${f.reason || f.ready ? '' : 'priced'}"><button class="btn secondary st-done" data-act="done">Done</button>`) : html;
+}
 function fixSel(info) {
   if (selSlot < 0 || selSlot >= info.slots.length) {
     const front = info.slots.findIndex(s => s.layer === 'front' && s.vessel);
@@ -591,22 +600,75 @@ function fixSel(info) {
   }
   if (selDecor >= info.decorSpots.length) selDecor = 0;
 }
+const listWords = (names, n) => names.slice(0, n).join(', ') + (names.length > n ? ` +${names.length - n}` : '');
+/** The setup in four lines: what is out now, each one a way in to change it. */
+function rowsHTML(state, info) {
+  const count = {};
+  for (const c of state.channel.layout) if (c) { const k = cellKey(c); count[k] = (count[k] || 0) + 1; }
+  const foods = Object.keys(count).sort((a, b) => count[b] - count[a]);
+  const first = state.channel.layout.find(c => c && cellKey(c) === foods[0]);
+  const vessels = info.rig.vessels.filter(Boolean), decor = info.rig.decor.filter(Boolean);
+  const v = VESSEL_BY_ID[vessels[0]];
+  const more = info.locations.some(o => !o.unlocked && o.canUnlock) || E.stageOptions(state).some(o => !o.unlocked && o.canUnlock);
+  const rows = {
+    food: [first ? camFoodSVG(first, { size: 44, fill: 1 }) : '', foods.length ? listWords(foods.map(keyName), 2) : 'nothing yet'],
+    vessel: [v ? vesselSVG(v.id, { size: v.size === 'big' ? 48 : 32, nooks: v.size === 'big' ? 3 : 1, roof: v.roof ? roofArt(info.rig.roofs[info.rig.vessels.indexOf(v.id)]) : null }) : '', vessels.length ? listWords(vessels.map(id => VESSEL_BY_ID[id].name), 1) : 'nothing yet'],
+    decor: [decor.length ? decorSVG(decor[0], { size: 36, sign: info.sign }) : '', decor.length ? `${decor.length} of ${info.decorSpots.length} spots` : 'nothing yet'],
+    place: [icon('travel'), `${(LOCATION_BY_ID[info.location] || LOCATION_BY_ID.backyard).name}, ${info.stage.name}`],
+  };
+  return `<div class="st-rows">${STEPS.map(([k, l]) => `<button class="st-row" data-act="mode" data-id="${k}"><span class="st-rowart">${rows[k][0]}</span><b>${l}</b><span class="st-rownow">${esc(rows[k][1])}${k === 'place' && more ? '<em>something new to get</em>' : ''}</span><i aria-hidden="true">›</i></button>`).join('')}</div>`;
+}
+const canUndo = state => undo && undo.length === state.channel.layout.length;
+function readyHTML(state) {
+  return `<div class="st-ready"><button class="btn secondary" data-act="readymade">Fill it for me<small>from my pantry, nothing to buy</small></button>${canUndo(state) ? '<button class="btn small sun" data-act="undo">Undo</button>' : ''}</div>`;
+}
+/**
+ * A ready-made spread from what is in the pantry: each food in turn over as many nooks as the stock covers, the rest free
+ * mixed seed, all weighed by the same forecast and score as its own advice. Null when what is out does as well or better.
+ */
+export function readyMade(state) {
+  const st = E.setupInfo(state).stage, open = E.setupInfo(state).slots.flatMap(sl => (sl.vessel ? sl.spots : []));
+  const score = f => (f.reason ? -Infinity : f.net + 0.3 * f.fans);
+  const now = E.streamForecast(state);
+  let best = null, top = now.ready || (!now.reason && E.canAfford(state, now.buyPrice)) ? score(now) : -Infinity;
+  for (const it of ITEMS.filter(i => i.category === 'seed')) {
+    for (const scoops of [2, E.TUNING.stream.maxScoops]) {
+      const nooks = it.free ? open.length : Math.min(open.length, Math.floor((state.pantry[it.id] || 0) / (scoops * st.scoop)));
+      if (!nooks) continue;
+      const spots = state.channel.layout.map(() => null);
+      open.forEach((spot, i) => { spots[spot] = { seedId: i < nooks ? it.id : 'mixed_seed', scoops }; });
+      const f = E.streamForecast(state, { spots });
+      if (f.ready && score(f) > top + 1) { best = spots; top = score(f); }
+    }
+  }
+  return best;
+}
+/** While one part is open: the first thing the forecast would warn about, in a line under the picture. */
+const stepWarnHTML = f => (!f.reason && f.warnings.length ? `<p class="st-fwarn">! ${esc(warnShort(f.warnings[0]))}</p>` : '');
 function setupHTML(state, now) {
   const info = E.setupInfo(state);
   fixSel(info);
-  const f = E.streamForecast(state, { advice: true });
+  const f = E.streamForecast(state, { advice: !mode });
   lastAdvice = f.advice || [];
   const st = info.stage;
   const fresh = justUnlocked === st.id;
+  const cam = `<div class="st-camwrap">${fresh ? '<span class="stamp st-newstage">new setup!</span>' : ''}<div data-part="scene">${setupSceneHTML(state, info, now)}</div></div>`;
+  const mini = `<div class="st-mini" data-part="mini">${miniHTML(f)}</div>`;
+  if (mode) return `<section class="st-setup paper step" data-step="${mode}">
+    <h3 class="sr-only">Set up the cam</h3>
+    <div class="st-pin"><div class="st-pinrow">${cam}${mini}</div><div data-part="warn">${stepWarnHTML(f)}</div></div>
+    <div class="st-modes" role="tablist" aria-label="What to set up">${STEPS.map(([k, l]) => `<button class="st-mode" role="tab" aria-selected="${mode === k}" data-act="mode" data-id="${k}">${l}</button>`).join('')}</div>
+    <div class="st-panel" data-part="panel">${panelHTML(state, info, f)}</div>
+    <div data-part="golive">${goBarHTML(state, f)}</div>
+  </section>`;
   return `<section class="st-setup paper ${fresh ? 'fresh' : ''}">
     <i class="tape mint"></i>
-    <h3 class="st-mtitle">Set up the cam <small>${esc(st.desc)}</small></h3>
-    <div class="st-camwrap">${fresh ? '<span class="stamp st-newstage">new setup!</span>' : ''}<div data-part="scene">${setupSceneHTML(state, info, now)}</div>
-      <span class="st-locnote note">${esc((LOCATION_BY_ID[info.location] || LOCATION_BY_ID.backyard).desc)} Tap a vessel to fill it.</span></div>
-    ${chipsHTML(state, info)}
-    <div class="st-mini" data-part="mini">${miniHTML(f)}</div>
-    <div class="st-modes" role="tablist" aria-label="What to set up">${[['food', 'Food'], ['vessel', 'Vessels'], ['decor', 'Decor']].map(([k, l]) => `<button class="st-mode" role="tab" aria-selected="${mode === k}" data-act="mode" data-id="${k}">${l}</button>`).join('')}</div>
-    <div class="st-panel" data-part="panel">${panelHTML(state, info, f)}</div>
+    <h3 class="st-mtitle">Set up the cam</h3>
+    ${cam}
+    <p class="st-locnote note">Tap a vessel to fill it.</p>
+    ${mini}
+    <div data-part="rows">${rowsHTML(state, info)}</div>
+    <div data-part="ready">${readyHTML(state)}</div>
     <div data-part="forecast">${forecastHTML(state, f)}</div>
     <div data-part="golive">${goLiveHTML(state, f)}</div>
   </section>`;
@@ -1132,19 +1194,15 @@ function channelHTML(state, now) {
   const info = E.channelInfo(state, now);
   if (!info.started) return startHTML(state, info);
   const r = state.channel.recap;
-  const parts = [channelHeadHTML(state, info)];
-  if (info.live) parts.push(liveHTML(state, now));
-  else {
-    if (r && !r.seen) parts.push(recapHTML(state, r));
-    else parts.push(setupHTML(state, now));
-  }
-  const grow = growHTML(state, info);
-  if (grow) parts.push(grow);
-  parts.push(pantryHTML(state));
-  parts.push(milestonesHTML(state, info));
-  parts.push(gearHTML(state));
-  parts.push(cameraHTML(state));
-  return parts.join('');
+  if (info.live) return channelHeadHTML(state, info) + liveHTML(state, now);
+  if (r && !r.seen) return channelHeadHTML(state, info) + recapHTML(state, r);
+  return (mode ? '' : channelHeadHTML(state, info)) + setupHTML(state, now);   // one part open: the picture goes to the top of the page
+}
+/** Everything about the channel that is not tonight's stream: what comes next, the pantry, milestones and gear. */
+function backstageHTML(state, now) {
+  const info = E.channelInfo(state, now);
+  if (!info.started) return startHTML(state, info);
+  return growHTML(state, info) + pantryHTML(state) + milestonesHTML(state, info) + gearHTML(state) + cameraHTML(state);
 }
 function milestonesHTML(state, info) {
   const T = E.TUNING;
@@ -1535,10 +1593,12 @@ function grantsHTML(state, now) {
 // ---------- screen ----------
 export function mount(el, ctx) {
   if (ctx.params?.tab === 'grants' || ctx.params?.tab === 'channel') tab = ctx.params.tab;
+  mode = null;
   el.innerHTML = `<div class="st-screen">
     <h1 class="sr-only">Studio</h1>
     <nav class="st-tabs" role="tablist" aria-label="Studio sections">
       <button class="st-tab" role="tab" data-tab="channel">${icon('studio')} Livestream<span class="st-tbadge" data-b="channel"></span></button>
+      <button class="st-tab" role="tab" data-tab="backstage">${icon('star')} Backstage</button>
       <button class="st-tab" role="tab" data-tab="grants">${icon('journal')} Grants<span class="st-tbadge" data-b="grants"></span></button>
     </nav>
     <div class="st-body"></div>
@@ -1552,7 +1612,7 @@ export function mount(el, ctx) {
     const c = s.channel;
     const base = [tab, justUnlocked, c.started, c.name, c.milestone, Object.keys(s.owned).filter(k => ITEM_BY_ID[k]?.category === 'camera').join(','), funded.length, confirmAbandon];
     if (!c.started) base.push(s.stats.visits >= 1);
-    else if (tab === 'channel') {
+    else if (tab !== 'grants') {
       // the live view updates itself every tick: only a new stream (or its end) rebuilds the page
       base.push(c.live ? 'live:' + c.live.id : 'off', c.recap ? c.recap.id + ':' + c.recap.seen : '', c.stage, Object.keys(c.stages).join(','), c.streams, Math.floor(c.bank) >= 1,
         Math.floor(c.subscribers / 10), Math.floor(s.feathers), s.grants.offers.length + ':' + s.grants.active.length);
@@ -1576,7 +1636,8 @@ export function mount(el, ctx) {
     const now = ctx.now();
     funded = funded.filter(f => f.until > now);
     const k = signature(s);
-    for (const t of tabsEl.children) t.setAttribute('aria-selected', String(t.dataset.tab === tab));
+    if (tab === 'backstage' && !s.channel.started) tab = 'channel';
+    for (const t of tabsEl.children) { t.setAttribute('aria-selected', String(t.dataset.tab === tab)); if (t.dataset.tab === 'backstage') t.hidden = !s.channel.started; }
     const done = s.grants.active.filter(g => g.done).length;
     const offers = !done && s.grants.offers.length && s.grants.active.length < E.TUNING.grantActiveMax;
     setTabBadge('grants', done ? String(done) : offers ? '✉' : '', done ? `Grants, ${done} ready` : offers ? 'Grants, new offers' : 'Grants');
@@ -1590,36 +1651,34 @@ export function mount(el, ctx) {
       const signIn = body.querySelector('#st-sign');
       const signTyped = signIn ? signIn.value : null;
       camBirds = new Map();
-      body.innerHTML = tab === 'channel' ? channelHTML(s, now) : grantsHTML(s, now);
+      body.innerHTML = tab === 'channel' ? channelHTML(s, now) : tab === 'backstage' ? backstageHTML(s, now) : grantsHTML(s, now);
+      el.firstElementChild.classList.toggle('stepping', !!body.querySelector('.st-setup.step'));   // the picture takes the tabs' place at the top
       if (typed != null) { const i = body.querySelector('#st-name'); if (i) i.value = typed; }
       if (signTyped != null) { const i = body.querySelector('#st-sign'); if (i) i.value = signTyped; }
       el.scrollTop = y;
-      // the chosen stage chip may sit past the edge of its scrolling row: bring it into view
-      for (const row of body.querySelectorAll('.st-stages')) {
-        const on = row.querySelector('.st-stage.on');
-        if (!on) continue;
-        const rr = row.getBoundingClientRect(), orr = on.getBoundingClientRect();
-        if (orr.right > rr.right || orr.left < rr.left) row.scrollLeft += orr.left - rr.left - (rr.width - orr.width) / 2;
-      }
       chat.id = null;
     }
     tick(s, now);
   };
+  /** The picture only stays at the top where it leaves room for the choices (not on a phone held sideways). */
+  const fitPin = () => { const pin = body.querySelector('.st-pin'); if (pin) pin.classList.toggle('loose', pin.offsetHeight > el.clientHeight * 0.45); };
+  window.addEventListener('resize', fitPin);
   /** Redraw just the setup parts after a tap on the stage (keeps the page and its scroll still). */
   const refreshSetup = () => {
     const s = ctx.store.get();
     if (!body.querySelector('.st-setup')) { render(true); return; }
-    const f = E.streamForecast(s, { advice: true });
+    const f = E.streamForecast(s, { advice: !mode });
     lastAdvice = f.advice || [];
     const info = E.setupInfo(s);
     fixSel(info);
     const put = (part, html) => { const n = body.querySelector(`[data-part="${part}"]`); if (n) n.innerHTML = html; };
     const scrolls = [...body.querySelectorAll('.st-palette, .st-vcards')].map(n => n.scrollLeft);
     const signIn = body.querySelector('#st-sign'), signTyped = signIn ? signIn.value : null;
-    put('scene', setupSceneHTML(s, info, ctx.now())); put('panel', panelHTML(s, info, f)); put('mini', miniHTML(f)); put('forecast', forecastHTML(s, f)); put('golive', goLiveHTML(s, f));
+    put('scene', setupSceneHTML(s, info, ctx.now())); put('panel', panelHTML(s, info, f)); put('mini', miniHTML(f)); put('rows', rowsHTML(s, info)); put('ready', readyHTML(s)); put('warn', stepWarnHTML(f)); if (!mode) put('forecast', forecastHTML(s, f)); put('golive', goBarHTML(s, f));
     [...body.querySelectorAll('.st-palette, .st-vcards')].forEach((n, k) => { if (scrolls[k]) n.scrollLeft = scrolls[k]; });
     if (signTyped != null) { const i = body.querySelector('#st-sign'); if (i) i.value = signTyped; }
     for (const m of body.querySelectorAll('.st-mode')) m.setAttribute('aria-selected', String(m.dataset.id === mode));
+    const stepEl = body.querySelector('.st-setup.step'); if (stepEl) stepEl.dataset.step = mode; fitPin();
     flashChanges(body, lastFc, f);
     lastFc = f.reason ? null : fcNums(f);
     sig = signature(s);
@@ -1627,11 +1686,11 @@ export function mount(el, ctx) {
   const tick = (s, now) => {
     const info = E.channelInfo(s, now);
     const set = (k, v) => { const n = body.querySelector(`[data-t="${k}"]`); if (n && n.textContent !== v) n.textContent = v; };
-    if (info.started && tab === 'channel') {
+    if (info.started && tab !== 'grants') {
       set('unclaimed', fmtNum(info.unclaimed));
       set('subs', fmtNum(info.subscribers)); set('subs2', fmtNum(info.subscribers));
       const btn = body.querySelector('[data-act="claim"]'); if (btn) btn.disabled = info.unclaimed < 1;
-      if (info.live) tickLive(body, s, now);
+      if (info.live && tab === 'channel') tickLive(body, s, now);
     }
     for (const n of body.querySelectorAll('[data-exp]')) { const v = fmtDuration(Number(n.dataset.exp) - now); if (n.textContent !== v) n.textContent = v; }
     if (tab === 'grants') for (const g of s.grants.active) {
@@ -1651,6 +1710,7 @@ export function mount(el, ctx) {
     const res = ctx.store.dispatch('goLive', { autoBuy: true });
     if (!res.ok) { ctx.toast(streamError(res)); render(true); return false; }
     undo = null;
+    mode = null;
     onAirUntil = ctx.now() + 5000;   // a stamp on the stream itself instead of a toast over the chat
     confirmLive = false;
     el.scrollTop = 0;
@@ -1694,16 +1754,17 @@ export function mount(el, ctx) {
   body.addEventListener('toggle', e => { if (e.target.classList && e.target.classList.contains('st-fmore')) fcMore = e.target.open; }, true);
   tabsEl.addEventListener('click', e => {
     const b = e.target.closest('[data-tab]'); if (!b || b.dataset.tab === tab) return;
-    tab = b.dataset.tab; confirmAbandon = null; el.scrollTop = 0; render(true);
+    tab = b.dataset.tab; mode = null; confirmAbandon = null; el.scrollTop = 0; render(true);
   });
+  /** Open one part of the setup; Done (or Android's Back) returns to where the page was. */
+  let glanceY = 0;
+  const openStep = id => { glanceY = el.scrollTop; mode = id; render(true); fitPin(); el.scrollTop = body.offsetTop - el.firstElementChild.offsetTop; };
   /** First tap on something that costs: ask. Second tap on the same thing: go ahead. */
   const sure = (key, b) => {
     if (asked === key) return true;
     sureKey = key;
     if (b.closest('.st-panel')) { refreshSetup(); return false; }
-    const row = b.closest('.st-stages'), at = row ? row.scrollLeft : 0, nth = row ? [...body.querySelectorAll('.st-stages')].indexOf(row) : -1;
     render(true);
-    if (row) body.querySelectorAll('.st-stages')[nth].scrollLeft = at;   // the chip that asks stays where it was tapped
     return false;
   };
   let asked = '';
@@ -1717,8 +1778,10 @@ export function mount(el, ctx) {
     const slot = e.target.closest('[data-slot]');
     if (slot && slot.classList.contains('cam-slot')) {
       const k = Number(slot.dataset.slot);
-      if (k === selSlot && mode === 'food') mode = 'vessel'; else if (mode === 'decor') mode = 'food';
-      selSlot = k; refreshSetup(); return;
+      const same = k === selSlot; selSlot = k;
+      if (!mode) { openStep('food'); return; }
+      if (same && mode === 'food') mode = 'vessel'; else if (mode === 'decor' || mode === 'place') mode = 'food';
+      refreshSetup(); return;
     }
     const ds = e.target.closest('[data-dspot]');
     if (ds) { selDecor = Number(ds.dataset.dspot); refreshSetup(); return; }
@@ -1728,12 +1791,22 @@ export function mount(el, ctx) {
     const act = b.dataset.act, id = b.dataset.id, at = b.getBoundingClientRect();
     if (act === 'tab') { tab = id; el.scrollTop = 0; render(true); return; }
     if (act === 'mode') {
-      mode = id; refreshSetup();
-      // the drawer opens below the buttons, often under the Go live bar: bring its first choices into view
-      const box = q => body.querySelector(q)?.getBoundingClientRect(), bar = box('.st-gobar');
-      const hiddenPart = Math.min(box('.st-panel').bottom - (bar ? bar.top : window.innerHeight), box('.st-modes').top - tabsEl.getBoundingClientRect().bottom - 8);
-      if (hiddenPart > 0) el.scrollBy({ top: hiddenPart, behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+      if (!mode) openStep(id); else { mode = id; refreshSetup(); }
       return;
+    }
+    if (act === 'done') {
+      const was = mode;
+      mode = null; confirmLive = false; render(true); el.scrollTop = glanceY;
+      body.querySelector(`[data-act="mode"][data-id="${was}"]`)?.focus({ preventScroll: true });
+      return;
+    }
+    if (act === 'readymade') {
+      const s = ctx.store.get(), spots = readyMade(s);
+      if (!spots) { ctx.toast('What is out now does better'); return; }
+      const f0 = E.streamForecast(s); lastFc = f0.reason ? null : fcNums(f0);
+      confirmLive = false; undo = s.channel.layout.some(Boolean) ? s.channel.layout.slice() : null;
+      editing = true; ctx.store.dispatch('setStreamLayout', { spots }); editing = false;
+      refreshSetup(); return;
     }
     if (act === 'slotprev' || act === 'slotnext') {
       const n = stageOf(ctx.store.get()).slots.length;
@@ -1949,7 +2022,7 @@ export function mount(el, ctx) {
       chatAdd(body.querySelector('.st-chatlog'), pick(HANDLES, 'ms' + ev.subscribers), `${fmtNum(ev.subscribers)} FANS!! congrats on the milestone${pay ? ` (+${pay})` : ''}`, null, 'clip');
     } else ctx.toast(`The channel reached ${fmtNum(ev.subscribers)} fans!${pay ? ` +${pay}` : ''}`);
   });
-  return () => { unsub(); unEvent(); };
+  return () => { unsub(); unEvent(); window.removeEventListener('resize', fitPin); };
 }
 
 /** Coins hop out of `r`: where the button was when it was tapped (the redraw may have replaced it since). */
