@@ -2,6 +2,7 @@
 // mount(el, ctx) builds the scene once, then a 1 s store subscription diffs visitors / gifts / panel
 // in place (by visitorId and giftId), so animations and taps survive the tick.
 import * as E from '../engine.js';
+import { count, withA, withThe } from '../ui.js';
 import { ITEM_BY_ID } from '../data/items.js';
 import { BIRD_BY_ID, REGIONS } from '../data/birds.js';
 import { RARE_LOOK_NAMES, RARE_LOOK_NOTES, SEASON_LOOKS, SEASON_NOTES } from '../data/seasons.js';
@@ -10,7 +11,7 @@ import { souvenirSVG } from '../art/expedition.js';
 import { backdropSVG, porchLayersSVG, porchPlacement, PORCH_ANCHORS, seasonFxSVG } from '../art/scenery.js';
 import { itemSVG, ITEM_PERCH, ITEM_PERCH2, camBirdW, OWL_BOX_DOOR } from '../art/items.js';
 import { birdSVG, birdAnchor, birdHeldReach, keepsakeSVG } from '../art/bird.js';
-import { h, esc, openSheet, fmtNum, fmtDuration, hash01 } from '../ui.js';
+import { h, esc, openSheet, fmtNum, fmtDuration, hash01, shortfall, reduceMotion } from '../ui.js';
 import { ICONS } from '../art/icons.js';
 import { note, recentRecap } from './notify.js';
 import { beforeNotes } from './xwords.js';
@@ -44,7 +45,6 @@ function seasonTag(v) {
 const seasonWord = (season) => ({ fall: 'autumn', dry: 'dry-season', green: 'rainy-season' })[season] || season;
 /** Set while the porch is on screen, so the away recap can gather gifts with the porch's own animation. */
 export const porchHooks = { collectAll: null };
-const reduceMotion = () => { try { return matchMedia('(prefers-reduced-motion: reduce)').matches; } catch { return false; } };
 
 export function badge(state) {
   const n = (state && state.gifts && state.gifts.length) || 0;
@@ -62,12 +62,12 @@ export function priceHTML(price = {}) {
 export function starsHTML(n, max = 5) {
   let s = '';
   for (let i = 1; i <= max; i++) s += `<i class="pb-star ${i <= n ? 'on' : ''}">${ICONS.star}</i>`;
-  return `<span class="pb-stars" aria-label="${n} stars">${s}</span>`;
+  return `<span class="pb-stars" aria-label="${count(n, 'star')}">${s}</span>`;
 }
 const cap = t => t.charAt(0).toUpperCase() + t.slice(1);
 const birdName = id => (BIRD_BY_ID[id] && BIRD_BY_ID[id].name) || 'a bird';
 /** 'a Chickadee' / 'an American Goldfinch' */
-export const aBird = id => { const n = birdName(id); return (/^[aeiou]/i.test(n) ? 'an ' : 'a ') + n; };
+export const aBird = id => withA(birdName(id));
 const itemName = id => (ITEM_BY_ID[id] && ITEM_BY_ID[id].name) || id;
 // what a bather has under it on this piece: it splashes only in the bird bath and dusts only in the dust bath (anywhere else it fluffs up dry)
 const bathAt = itemId => (itemId === 'bird_bath' ? 'water' : itemId === 'dust_bath' ? 'dust' : undefined);
@@ -217,6 +217,43 @@ function floorShifts(s) {
   return out;
 }
 
+/** How far from the middle of the porch swing a railing bird has to stand for the swing, which hangs in front of the
+ *  railing, not to cut off its tail or bill: the swing's posts (0.13) and half the widest railing bird (0.12). */
+const SWING_CLEAR = 0.25;
+const RAIL_GAP = 0.15;   // railing birds stand at least this far apart
+/** Where the next bird stands on the railing (x as a fraction of the design box), or null when there is no room.
+ *  isFree(x) says whether a place is free, others is where birds stand already. With a swing (its middle at `swing`)
+ *  a bird goes where the most birds fit, then where the most of them are clear of the swing, then as far from the
+ *  swing and the others as it can.
+ *  Without a swing: as near to `near` as possible, or the nicest free one. */
+export function railSpot(isFree, { near = null, others = [], swing = null } = {}) {
+  let best = null, bd = Infinity;
+  if (swing != null) {
+    const open = (from, to) => {        // free places, the furthest from the swing first
+      const xs = [];
+      for (let i = from; i <= to; i++) if (isFree(i / 100)) xs.push(i / 100);
+      return xs.sort((a, b) => Math.abs(b - swing) - Math.abs(a - swing));
+    };
+    const room = xs => { const at = []; for (const x of xs) if (at.every(o => Math.abs(o - x) >= RAIL_GAP)) at.push(x); return at.length; };
+    let xs = open(swing > 0.5 ? 16 : 13, 79);                       // tails clear of the wall and the corner post too
+    if (!xs.length || room(xs) + others.length < 2) xs = open(9, 81);
+    const clear = x => Math.abs(x - swing) >= SWING_CLEAR;
+    for (const x of xs) {
+      const rest = xs.filter(v => Math.abs(v - x) >= RAIL_GAP);
+      const space = Math.min(Math.abs(x - swing) - 0.1, ...others.map(o => Math.abs(o - x)));   // 0.1: the swing is wider than a bird
+      const d = -100 * room(rest) - 10 * (room(rest.filter(clear)) + clear(x)) - space;
+      if (d < bd) { bd = d; best = x; }
+    }
+    return best;
+  }
+  for (let x = 0.09; x <= 0.83; x += 0.02) {
+    if (!isFree(x)) continue;
+    const d = near == null ? hash01('ys' + Math.round(x * 50) + others.length) : Math.abs(x - near);
+    if (d < bd) { bd = d; best = x; }
+  }
+  return best;
+}
+
 // ───────────────────────── the screen ─────────────────────────
 // Expedition souvenirs (v11): purely decorative porch keepsakes, one per legend found (js/data/expeditions.js).
 const SOUV_X = 40 / 390, SOUV_W = 0.13;   // on the railing at the far left, clear of the corner post, the back-row seats and the feeder (fractions of the design box)
@@ -308,7 +345,7 @@ export function mount(el, ctx) {
       const w = SOUV_W, hh = w * W / H;
       const sv = h(`<button class="pb-souvenir" data-souvenir="${x.souvenir.id}" aria-label="${esc(x.souvenir.name)}"
         style="left:${(x.x - w / 2) * 100}%;top:${(PORCH_ANCHORS.railTop - hh * 0.94 + 0.002) * 100}%;width:${w * 100}%;height:${hh * 100}%">${souvenirSVG(x.souvenir.id, { size: 64 })}</button>`);
-      sv.onclick = e => { e.stopPropagation(); if (arranging) return; sv.classList.remove('hop'); void sv.offsetWidth; sv.classList.add('hop'); note(`The ${x.souvenir.name.toLowerCase()} from the ${x.expedition.name} keeps an eye on the feeder for me.`); };
+      sv.onclick = e => { e.stopPropagation(); if (arranging) return; sv.classList.remove('hop'); void sv.offsetWidth; sv.classList.add('hop'); note(`The ${x.souvenir.name.toLowerCase()} from ${withThe(x.expedition.name)} keeps an eye on the feeder for me.`); };
       porchEl.appendChild(sv);
     }
     placements = {};
@@ -548,7 +585,7 @@ export function mount(el, ctx) {
   }
   function addBird(v, t, animate) {
     const bird = BIRD_BY_ID[v.speciesId];
-    const el = h(`<button class="pb-bird" data-vid="${v.id}" aria-label="${esc(birdName(v.speciesId))}: tap to look closer">
+    const el = h(`<button class="pb-bird" data-vid="${v.id}" aria-label="${esc(birdName(v.speciesId))}${(BIRD_BY_ID[v.speciesId] || {}).rarity >= 4 ? ', a rare visitor' : ''}: tap to look closer">
       <span class="pb-bird-move"><span class="pb-bird-bob"><span class="pb-bird-art"></span></span></span></button>`);
     const bob = el.querySelector('.pb-bird-bob');
     const r = hash01(v.id + 'b');
@@ -556,7 +593,7 @@ export function mount(el, ctx) {
     bob.style.animationDuration = `${(2.6 + r * 1.4).toFixed(2)}s`;
     el.querySelector('.pb-bird-art').style.animationDelay = `${(2 + hash01(v.id + 'h') * 7).toFixed(2)}s`;
     const b = { el, art: el.querySelector('.pb-bird-art'), pose: null, size: bird && bird.size, speciesId: v.speciesId, look: E.visitorLook(v), morph: v.morph || undefined };
-    if (E.femaleLook(b.look)) el.setAttribute('aria-label', `${birdName(v.speciesId)} (female): tap to look closer`);
+    if (E.femaleLook(b.look)) el.setAttribute('aria-label', `${birdName(v.speciesId)} (female)${(BIRD_BY_ID[v.speciesId] || {}).rarity >= 4 ? ', a rare visitor' : ''}: tap to look closer`);
     if (b.morph) { el.classList.add('rare'); if (animate && t - v.arrivedAt < 60000) el.classList.add('rare-new'); el.setAttribute('aria-label', `A ${RARE_LOOK_NAMES[b.morph].toLowerCase()} ${birdName(v.speciesId)}, a rare look: tap to look closer`); }
     birdEls.set(v.id, b);
     if (firstVisit.has(v.id)) markNew(b, animate);
@@ -683,7 +720,7 @@ export function mount(el, ctx) {
   const yard = new Map();        // speciesId -> {el, art, x, until, pose}
   const yardReserve = new Map(); // speciesId -> x, a porch bird on its way up to the railing
   const yardGone = new Map();    // speciesId -> when it last flew off the railing (no instant comebacks)
-  let held = [], yardRefresh = false, yardPause = 0, yardFilled = false, yardLastAdd = 0, yardLastDrop = 0;
+  let held = [], yardRefresh = false, yardPause = 0, yardFilled = false, yardLastAdd = 0, yardLastDrop = 0, yardSwing = null;
   const RAIL = PORCH_ANCHORS.railTop;
   const YARD_K = 0.17 / BIRD_W_REF;   // railing birds stand further back: the same real sizes, a little smaller
   const holding = () => !!(st().away || document.querySelector('.nt-recap'));
@@ -710,7 +747,7 @@ export function mount(el, ctx) {
       if (!sv) return;
       try { localStorage.setItem(SOUV_SEEN_KEY, JSON.stringify([...seen, x.souvenir.id])); } catch {}
       sv.classList.remove('welcome'); void sv.offsetWidth; sv.classList.add('welcome');
-      note(`The ${x.souvenir.name.toLowerCase()} from the ${x.expedition.name} has found its place on the porch rail.`);
+      note(`The ${x.souvenir.name.toLowerCase()} from ${withThe(x.expedition.name)} has found its place on the porch rail.`);
     };
     setTimeout(go, 900);
   }
@@ -725,20 +762,16 @@ export function mount(el, ctx) {
     }
     for (const b of birdEls.values()) if (b.box && b.box.top < RAIL && b.box.top + b.box.h > RAIL - 0.13) blocks.push([b.box.left + b.box.w * 0.1, b.box.left + b.box.w * 0.9]);
     if (!blocks.every(([a, c]) => x + half <= a || x - half >= c)) return false;
-    for (const [id, y] of yard) if (id !== ignore && Math.abs(y.x - x) < 0.15) return false;
-    for (const [id, rx] of yardReserve) if (id !== ignore && Math.abs(rx - x) < 0.15) return false;
+    for (const [id, y] of yard) if (id !== ignore && Math.abs(y.x - x) < RAIL_GAP) return false;
+    for (const [id, rx] of yardReserve) if (id !== ignore && Math.abs(rx - x) < RAIL_GAP) return false;
     return true;
   }
-  /** A free railing position, as near to `near` as possible (or the nicest free one). */
-  function yardSpot(near) {
-    let best = null, bd = Infinity;
-    for (let x = 0.09; x <= 0.83; x += 0.02) {
-      if (!railFree(x)) continue;
-      const d = near == null ? hash01('ys' + Math.round(x * 50) + yard.size) : Math.abs(x - near);
-      if (d < bd) { bd = d; best = x; }
-    }
-    return best;
+  /** The middle of the porch swing, or null when there is none. */
+  function swingX() {
+    const pl = placements[st().porch.spots.indexOf('porch_swing')];
+    return pl ? pl.anchor.x : null;
   }
+  const yardSpot = near => railSpot(x => railFree(x), { near, others: [...yard.values()].map(y => y.x), swing: swingX() });
   function yardTarget(s, t, fi) {
     const waiting = E.waitingBirds(s, t).length;
     return Math.min(5, waiting + (fi.empty ? 0 : 1));
@@ -809,7 +842,9 @@ export function mount(el, ctx) {
     if (rt < yardPause) return;
     const fi = E.feederInfo(s, t);
     const cands = yardCandidates(s, t, fi), target = yardTarget(s, t, fi);
-    for (const [id, y] of [...yard]) if (!cands.has(id) || !railFree(y.x, id)) yardLeave(id);
+    const swing = swingX(), beside = x => swing != null && swing !== yardSwing && Math.abs(x - swing) < SWING_CLEAR;   // a swing just hung next to a bird sends it off
+    for (const [id, y] of [...yard]) if (!cands.has(id) || !railFree(y.x, id) || beside(y.x)) yardLeave(id);
+    yardSwing = swing;
     for (const [id, y] of yard) drawYardPose(id, y, t);
     const expired = [...yard].filter(([, y]) => t > y.until).sort((a, b) => a[1].until - b[1].until);
     if (yardRefresh) {             // back from a long absence: the old crowd moves on, the recap's birds come by
@@ -931,7 +966,7 @@ export function mount(el, ctx) {
       pileEl.querySelector('.pb-pile-art').innerHTML = pileSVG(t);
       pileEl.querySelector('.pb-pile-n').textContent = t.count > 99 ? '99+' : String(t.count);
       pileEl.classList.toggle('keepsake', !!t.keepsakes);
-      const what = [`${fmtNum(t.coins)} coins`, t.trinkets ? `${t.trinkets} trinkets` : '', t.feathers ? `${t.feathers} golden feather${t.feathers === 1 ? '' : 's'}` : '', t.keepsakes ? 'a keepsake!' : ''].filter(Boolean).join(', ');
+      const what = [count(t.coins, 'coin'), t.trinkets ? count(t.trinkets, 'trinket') : '', t.feathers ? `${t.feathers} golden feather${t.feathers === 1 ? '' : 's'}` : '', t.keepsakes ? 'a keepsake!' : ''].filter(Boolean).join(', ');
       pileEl.setAttribute('aria-label', `${t.count} gift${t.count === 1 ? '' : 's'} waiting (${what}): tap to gather`);
       if (grew && animate && !reduceMotion()) { pileEl.classList.remove('bump'); void pileEl.offsetWidth; pileEl.classList.add('bump'); }
     }
@@ -987,7 +1022,7 @@ export function mount(el, ctx) {
     }
     setTimeout(() => { for (const gel of els) gel.remove(); }, 420);
     giftEls.clear(); pileEl = null; pileKey = '';
-    const bits = [`${fmtNum(res.coins)} coins`];
+    const bits = [count(res.coins, 'coin')];
     if (res.trinkets) bits.push(`${res.trinkets} trinket${res.trinkets === 1 ? '' : 's'}`);
     if (res.feathers) bits.push(`${res.feathers} golden feather${res.feathers === 1 ? '' : 's'}`);
     note(`Gathered ${res.count} gift${res.count === 1 ? '' : 's'}: ${bits.join(', ')}`);
@@ -1003,6 +1038,7 @@ export function mount(el, ctx) {
     const f = s.porch.feeder;
     const loaded = opts.find(o => o.seedId === f.seedId) || opts[0];
     if (loaded && loaded.canRefill) return { opt: loaded, payload: { seedId: loaded.seedId, autoBuy: true } };
+    if (loaded && loaded.need < 1) return { opt: loaded, payload: null };   // full: a second tap must not swap the seed just poured
     const free = opts.find(o => o.seed.free && o.canRefill);
     if (free) return { opt: free, payload: { seedId: free.seedId, autoBuy: true }, fallback: true };
     return { opt: loaded, payload: null };
@@ -1028,7 +1064,8 @@ export function mount(el, ctx) {
     const f = root.querySelector('.pb-item.is-feeder');
     if (f && !reduceMotion()) { f.classList.remove('jiggle'); void f.offsetWidth; f.classList.add('jiggle'); }
     const spent = res.price && res.price.coins ? ` (${res.price.coins} coins)` : '';
-    note(res.flurry ? `Filled up${spent}. Hear that? Wings, already.` : `Topped up${spent}.`);
+    const poured = itemName(payload.seedId).toLowerCase();
+    note(res.flurry ? `Filled up with ${poured}${spent}. Hear that? Wings, already.` : `Topped up with ${poured}${spent}.`);
     update();
     return res;
   }
@@ -1041,6 +1078,7 @@ export function mount(el, ctx) {
   function setArranging(on) {
     arranging = on;
     root.classList.toggle('arranging', on);
+    for (const n of [birdsEl, yardEl, giftsEl]) n.inert = on;   // nothing in them answers a tap now, so the keyboard skips them too
     $('.pb-arrange').textContent = on ? 'Done' : 'Arrange';
     $('.pb-arrange').classList.toggle('sun', on);
     $('.pb-arrange').setAttribute('aria-pressed', on ? 'true' : 'false');
@@ -1145,7 +1183,7 @@ export function mount(el, ctx) {
       else {
         const food = n.foods.find(f => f.feederOwned) || n.foods[0];
         const like = n.likes.find(l => l.owned) || n.likes[0];
-        how = `Not tempted yet. Try ${food ? `${itemName(food.seedId).toLowerCase()}${food.feederOwned || food.seedId === 'mixed_seed' ? '' : ` (needs a ${itemName(food.feeders[0]).toLowerCase()})`}` : ''}${like ? ` or ${like.owned ? 'putting out your' : 'a'} ${itemName(like.itemId).toLowerCase()}` : ''}.`;
+        how = `Not tempted yet. Try ${food ? `${itemName(food.seedId).toLowerCase()}${food.seedId === 'mixed_seed' || food.feeders.includes(s.porch.feeder.itemId) ? '' : food.feederOwned ? ` (hang up your ${itemName(food.feeders.find(id => s.owned[id])).toLowerCase()})` : ` (needs a ${itemName(food.feeders[0]).toLowerCase()})`}` : ''}${like ? ` or ${like.owned ? 'putting out your' : 'a'} ${itemName(like.itemId).toLowerCase()}` : ''}.`;
       }
       return `<div class="pb-guest-row"><span class="pb-guest-art">${birdSVG(x.speciesId, { size: 52 })}</span><div><b>${esc(b.name)}</b><p class="note">${esc(how)}</p></div></div>`;
     }).join('');
@@ -1280,7 +1318,7 @@ export function mount(el, ctx) {
         else if (!bags && o.canRefill) label = 'Load';
         else label = `Load · ${priceHTML({ coins: cost || o.buyCost })}`;
         act = o.canRefill ? '' : 'disabled';
-        const stock = o.seed.free ? 'free, never runs out' : (o.stock ? `${o.stock} scoops in the pantry` : `${o.seed.price.coins} coins a bag`) + (bags && o.need >= 1 ? ` · buys ${bags} bag${bags === 1 ? '' : 's'}` : '');
+        const stock = o.seed.free ? 'free, never runs out' : (o.stock ? `${count(o.stock, 'scoop')} in the pantry` : `${o.seed.price.coins} coins a bag`) + (bags && o.need >= 1 ? ` · buys ${bags} bag${bags === 1 ? '' : 's'}` : '');
         return `<div class="pb-row ${o.loaded ? 'is-loaded' : ''}">
           <span class="pb-row-icon sticker">${itemSVG(o.seedId, { size: 44 })}</span>
           <div class="pb-row-text"><b>${esc(o.seed.name)}</b>${o.loaded ? ' <span class="pb-tag">loaded</span>' : ''}<div class="note">${stock}</div>
@@ -1379,7 +1417,7 @@ export function mount(el, ctx) {
       sh.el.querySelector('.pb-itemcard').innerHTML = `
         <div class="pb-feeder-top"><span class="sticker pb-itemcard-art">${itemSVG(id, { size: 84 })}</span>
           <div><h2>${esc(it.name)}</h2><div class="note">spot ${spot + 1} · ${tierLine}</div><p class="pb-small">${esc(it.desc || '')}</p></div></div>
-        ${sitter ? `<p class="pb-small note">A ${esc(birdName(sitter.speciesId))} is sitting on it. Moving it will send the bird off early.</p>` : ''}
+        ${sitter ? `<p class="pb-small note">${esc(cap(aBird(sitter.speciesId)))} is sitting on it. Moving it will send the bird off early.</p>` : ''}
         <h3 class="pb-h">Who likes it</h3>
         <div class="pb-minis">${prev.listed.length ? miniBirds(prev.listed, 7) : '<span class="note">none of your birds yet</span>'}</div>
         ${prev.elsewhere ? `<div class="note pb-small">and ${prev.elsewhere} bird${prev.elsewhere > 1 ? 's' : ''} from far away</div>` : ''}
@@ -1393,7 +1431,7 @@ export function mount(el, ctx) {
       const ub = q('[data-act="upgrade"]');
       if (ub) ub.onclick = () => {
         const r = store.dispatch('upgradeItem', { itemId: id });
-        if (!r.ok) { note(r.error === 'cannot_afford' ? 'Not enough trinkets yet.' : 'Cannot upgrade that.'); return; }
+        if (!r.ok) { note(r.error === 'cannot_afford' ? `Not quite: ${shortfall(st(), E.upgradeInfo(st(), id).nextPrice)}.` : 'Cannot upgrade that.'); return; }
         note(`${it.name}: ${r.tierName}!`);
         lastKey = ''; update(); render();
       };
@@ -1485,7 +1523,6 @@ export function mount(el, ctx) {
     tag.style.left = (best.x * 100) + '%';
   }
   function sceneLife(s, t) {
-    if (reduceMotion()) return;
     // the rarest bird here (rarity 4-5) turns heads: the others face it, a soft light falls on it
     let rare = null;
     for (const v of s.visitors) { const b = BIRD_BY_ID[v.speciesId]; if (b && b.rarity >= 4 && E.visitorPose(v, t) !== 'fly' && (!rare || b.rarity > BIRD_BY_ID[rare.speciesId].rarity)) rare = v; }
@@ -1514,6 +1551,7 @@ export function mount(el, ctx) {
         for (const b of birdEls.values()) b.el.classList.remove('watching');
       }
     }
+    if (reduceMotion()) return;
     // neighbours: two birds close together trade a note now and then (more often when they share a seat)
     const pn = performance.now();
     if (pn < nextChat || holding() || arranging) return;
@@ -1551,6 +1589,11 @@ export function mount(el, ctx) {
     declutter(st());
   }) : null;
   if (ro) ro.observe(scene);
+  // Very large text leaves little room between the title and the panel. Rather than shrink the picture until nothing
+  // in it can be tapped, give it a real size and let the page scroll (styles/porch.css, .porch.tall).
+  const fit = () => { root.classList.remove('tall'); root.classList.toggle('tall', scene.clientHeight < 270); };
+  const fitter = typeof ResizeObserver === 'function' ? new ResizeObserver(fit) : null;
+  if (fitter) for (const n of [el, $('.porch-head'), $('.porch-panel')]) fitter.observe(n);   // these change size when our fonts arrive, too
   // pre-open a sheet when asked (e.g. go('porch', {open: 'feeder'}))
   if (ctx.params && ctx.params.open === 'feeder') openFeederSheet();
 
@@ -1558,6 +1601,7 @@ export function mount(el, ctx) {
     mounted = false;
     unsub(); offEvent();
     if (ro) ro.disconnect();
+    if (fitter) fitter.disconnect();
     document.removeEventListener('keydown', onKey);
     clearTimeout(skyTimer); clearTimeout(hushTagTimer);
     if (porchHooks.collectAll === collectAll) porchHooks.collectAll = null;

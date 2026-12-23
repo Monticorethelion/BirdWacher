@@ -27,7 +27,7 @@ const STEPS = [
   ['travel', 'Take a trip', 'Spot birds in other places and invite one home. Put out what it likes, and it will find your porch.'],
   ['studio', 'Go live', 'Lay out food for the feeder cam. Birds come to eat, people watch, and you keep the tips.'],
 ];
-const CLOSE = `<button class="help-x" data-act="close" aria-label="Close">${ICONS.close}</button>`;
+const CLOSE = `<button class="sheet-x" data-act="close" aria-label="Close">${ICONS.close}</button>`;
 const list = items => `<ul>${items.map(x => `<li>${x}</li>`).join('')}</ul>`;
 const rows = items => items.map(([icon, title, text]) =>
   `<li><span class="help-ic" aria-hidden="true">${ICONS[icon]}</span><span><b>${title}</b>${text}</span></li>`).join('');
@@ -44,7 +44,7 @@ function openCard(name, html, opener) {
     if (act === 'close') sheet.close();
     else if (act === 'help') openHelp(opener);
   });
-  sheet.el.querySelector('.help-x').focus();
+  sheet.el.querySelector('.sheet-x').focus();
 }
 
 /** What one currency is, where it comes from and what it buys. key: 'coins' | 'trinkets' | 'feathers'. */

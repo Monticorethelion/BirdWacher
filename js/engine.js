@@ -3538,11 +3538,11 @@ export function streamForecast(state, { stageId, spots, rig: rigIn, location, ad
     if (pool.rows.length && perHour < 2) {
       const who = pool.rows.map(r => r.bird);
       const names = who.length <= 2 ? `Only the ${who.map(b => b.name).join(' and the ')} ${who.length > 1 ? 'eat' : 'eats'} this${who.every(b => b.rarity >= 3) ? `, and ${who.length > 1 ? 'they are' : 'it is'} rare` : ''}` : 'Hardly anyone comes for this';
-      warnings.push({ kind: 'dead', text: `${names} (${perHour < 1 ? 'a bird every few hours at best' : `about ${Math.round(perHour)} birds an hour`}): the stage will stand empty most of the time.` });
+      warnings.push({ kind: 'dead', text: `${names} (${perHour < 1 ? 'a bird every few hours at best' : `about ${Math.round(perHour) === 1 ? '1 bird' : `${Math.round(perHour)} birds`} an hour`}): the stage will stand empty most of the time.` });
     }
     if (!lefts && pool.rows.length && est.foodCost > 0 && est.net < 0) {
       const fansUp = vsMixed && vsMixed.fans > 0 ? `; it does bring about ${fmtInt(vsMixed.fans)} more fans than mixed seed would` : '';
-      warnings.push({ kind: 'loss', text: `This uses about ${fmtInt(est.foodCost)} coins of food and should bring in about ${fmtInt(est.estCoins)}: roughly ${fmtInt(-est.net)} coins short${fansUp}.` });
+      warnings.push({ kind: 'loss', text: `This uses about ${fmtInt(est.foodCost)} coins of food and should bring in about ${fmtInt(est.estCoins)}: roughly ${fmtInt(-est.net)} coin${fmtInt(-est.net) === '1' ? '' : 's'} short${fansUp}.` });
     }
     if (!lefts && run.ms > 0) {
       // a dish that will sit there long after the rest: say why (a food few birds want, or one they only peck at)

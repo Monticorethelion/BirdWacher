@@ -188,16 +188,15 @@
 .tv-trip:empty { display: none; }
 .tv-trip { padding: 10px 16px 0; }
 .tv-card { position: relative; }
-.tv-front { position: relative; height: 150px; overflow: hidden; border: 7px solid var(--cream); border-bottom-width: 0; box-shadow: var(--shadow-paper); transform: rotate(-1deg); background: var(--paper-dark); }
-.tv-front img { width: 100%; height: 100%; object-fit: cover; object-position: 50% 24%; display: block; }
-.tv-greet { position: absolute; left: 0; right: 0; top: 0; padding: 8px 10px 22px; background: linear-gradient(rgba(59,47,42,.62), rgba(59,47,42,.5) 60%, transparent); font-family: var(--font-hand); font-size: 1.15rem; color: var(--cream); line-height: .95; text-shadow: 0 1px 1px rgba(0,0,0,.55), 0 0 6px rgba(59,47,42,.8), 0 0 14px rgba(59,47,42,.5); }
+.tv-front { position: relative; min-height: 150px; overflow: hidden; border: 7px solid var(--cream); border-bottom-width: 0; box-shadow: var(--shadow-paper); transform: rotate(-1deg); background: var(--paper-dark); }
+.tv-front img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: 50% 24%; display: block; }
+.tv-greet { position: relative; display: block; padding: 8px 10px max(36px, 5.5ch); background: linear-gradient(rgba(59,47,42,.62), rgba(59,47,42,.5) 60%, transparent); font-family: var(--font-hand); font-size: 1.15rem; color: var(--cream); line-height: .95; text-shadow: 0 1px 1px rgba(0,0,0,.55), 0 0 6px rgba(59,47,42,.8), 0 0 14px rgba(59,47,42,.5); }
 .tv-greet b { font-size: 2.1rem; }
 .tv-guide-tag { position: absolute; right: 8px; bottom: 8px; background: var(--tape-mint); padding: 2px 8px; font-family: var(--font-hand); font-size: 1.05rem; transform: rotate(-2deg); }
 .tv-done { position: absolute; right: 10px; bottom: 10px; font-size: 1.5rem; background: rgba(255,250,240,.88); }
 .tv-card.ready .tv-guide-tag { right: auto; left: 8px; }
-.tv-card.ready .tv-front { height: auto; min-height: 128px; display: flex; flex-direction: column; justify-content: space-between; }   /* the stamp sits under the name, however large the text */
-.tv-card.ready .tv-front img { position: absolute; inset: 0; }
-.tv-card.ready .tv-greet { position: relative; }
+.tv-card.ready .tv-front { min-height: 128px; display: flex; flex-direction: column; justify-content: space-between; }   /* the stamp sits under the name, however large the text */
+.tv-card.ready .tv-greet { padding-bottom: 22px; }
 .tv-card.ready .tv-done { position: relative; right: auto; bottom: auto; align-self: flex-end; margin: 0 10px 10px 0; }
 .tv-back { margin-top: -4px; padding: 14px 14px 12px; transform: rotate(.6deg); background-image: var(--grain), repeating-linear-gradient(transparent 0 27px, rgba(110,150,190,.22) 27px 28px); }
 .tv-wish { font-family: var(--font-hand); font-size: 1.9rem; font-weight: 700; margin: 0; color: var(--accent); filter: brightness(.8); }
@@ -253,8 +252,8 @@
 .tv-pass { position: relative; background: var(--cream) var(--grain); border-radius: 8px; box-shadow: var(--shadow-paper); overflow: hidden; border-top: 8px solid var(--accent); }
 .tv-pass-main { padding: 10px 14px 12px; }
 .tv-pass-kicker { font-family: var(--font-hand); text-transform: uppercase; letter-spacing: .14em; color: var(--pencil); margin: 0; font-size: 1.05rem; }
-.tv-pass-route { display: flex; align-items: center; gap: 8px; margin: 4px 0 8px; }
-.tv-pass-route > div { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.tv-pass-route { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 4px 0 8px; }
+.tv-pass-route > div { flex: 1 1 min-content; min-width: 0; display: flex; flex-direction: column; }
 .tv-pass-route > div:last-child { text-align: right; }
 .tv-pass-route b { font-family: var(--font-hand); font-size: 1.5rem; line-height: 1; }
 .tv-pass-arrow { font-size: 1.6rem; color: var(--accent); }
@@ -317,7 +316,7 @@
 @keyframes tv-rise { 0% { opacity: 0; } 15% { opacity: 1; } 70% { transform: translateY(-10%) scale(1.06); opacity: 1; } 100% { transform: none; opacity: 1; } }
 .tv-pop > svg { animation: tv-bob 2.6s 1.5s ease-in-out infinite; }
 @keyframes tv-bob { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-4px); } }
-.tv-call { position: absolute; left: 58%; top: -20px; width: max-content; max-width: 130px; padding: 4px 9px 5px; background: var(--cream); border-radius: 12px 12px 12px 2px; box-shadow: var(--shadow-paper); font: 700 1.05rem/1.05 var(--font-hand); color: var(--ink); text-wrap: balance; transform: rotate(4deg) scale(0); transform-origin: 0 100%; animation: tv-call .4s 1.2s cubic-bezier(.2,1.7,.4,1) forwards; }
+.tv-call { position: absolute; left: 58%; top: min(-20px, 10px - 3.4ch); width: max-content; max-width: 130px; padding: 4px 9px 5px; background: var(--cream); border-radius: 12px 12px 12px 2px; box-shadow: var(--shadow-paper); font: 700 1.05rem/1.05 var(--font-hand); color: var(--ink); text-wrap: balance; transform: rotate(4deg) scale(0); transform-origin: 0 100%; animation: tv-call .4s 1.2s cubic-bezier(.2,1.7,.4,1) forwards; }
 @keyframes tv-call { to { transform: rotate(4deg) scale(1); } }
 
 .tv-rays { position: absolute; left: 50%; top: 46%; width: min(280px, 100%); aspect-ratio: 1; translate: -50% -50%; border-radius: 50%; z-index: 0; opacity: 0;
@@ -441,19 +440,19 @@ button.tv-slot:active { background: rgba(59,47,42,.08); }
 .tv-donebox[open] summary::after { content: '\2013'; }
 .tv-done-count { font: 700 1.1rem/1 var(--font-hand); background: var(--moss-fill); color: var(--cream); border-radius: 10px; padding: 2px 8px; }
 .tv-done-what { margin: 0 0 6px; font-size: .9rem; color: var(--ink-soft); line-height: 1.25; }
-.tv-done-row { display: flex; align-items: center; gap: 10px; padding: 8px 0; border-top: 1px dashed rgba(59,47,42,.22); }
+.tv-done-row { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; padding: 8px 0; border-top: 1px dashed rgba(59,47,42,.22); }
 .tv-done-stamp { position: relative; flex: 0 0 60px; height: 70px; padding: 4px; background: var(--cream); transform: rotate(-4deg);
   border: 3px dotted var(--paper); box-shadow: 0 1px 3px rgba(59,47,42,.3); }
 .tv-done-stamp img { width: 100%; height: 100%; object-fit: cover; display: block; border-bottom: 3px solid var(--accent); }
 .tv-done-stamp i { position: absolute; left: 4px; right: 4px; bottom: 6px; text-align: center; font: 700 .82rem/1 var(--font-hand); letter-spacing: -.01em; font-style: normal; color: var(--cream); text-shadow: 0 0 4px rgba(59,47,42,.8); }
-.tv-done-text { flex: 1; min-width: 0; display: flex; flex-direction: column; line-height: 1.2; }
+.tv-done-text { flex: 1 1 min-content; min-width: 0; display: flex; flex-direction: column; line-height: 1.2; }
 .tv-done-text b { font-family: var(--font-hand); font-size: 1.3rem; font-weight: 700; }
 .tv-done-text small { color: var(--ink-soft); font-size: .82rem; }
 .tv-done-text small svg { display: inline-block; width: 13px; height: 13px; vertical-align: -2px; }
 .tv-done-birds { display: flex; flex-wrap: wrap; }
 .tv-done-birds svg { width: 24px; height: 24px; margin-right: -4px; flex: none; }
 .tv-done-text small span { white-space: nowrap; }
-.tv-done-row .btn.small { min-height: 44px; flex: none; }
+.tv-done-row .btn.small { min-height: 44px; flex: none; margin-left: auto; }   /* drops below the text when there is no room beside it */
 
 /* reveal: backdrop from the first frame, the birds left behind */
 .tv-stage-bg { position: absolute; left: 50%; top: 8px; width: min(240px, 86%); height: 66%; translate: -50% 0; padding: 5px 5px 14px; background: var(--cream); box-shadow: var(--shadow-paper); rotate: -2deg; z-index: 0; }
@@ -510,12 +509,13 @@ button.tv-slot:active { background: rgba(59,47,42,.08); }
 .tv-xcard { position: relative; margin: 0; background: var(--cream) var(--grain); padding: 8px 10px 12px; border-radius: 2px; box-shadow: var(--shadow-lift); transform: rotate(.5deg);
   outline: 2px dashed color-mix(in srgb, var(--accent) 45%, transparent); outline-offset: -5px; }
 .tv-exp-wrap > .tv-xcard { margin: 12px 16px 0; }
-.tv-x-photo { position: relative; height: 104px; overflow: hidden; background: #dce6ef; border-bottom: 3px solid var(--accent); }
-.tv-x-photo img { width: 100%; height: 100%; object-fit: cover; display: block; }
-.tv-x-photo::after { content: ''; position: absolute; left: 0; right: 0; bottom: 0; height: 55%; pointer-events: none; background: linear-gradient(rgba(30,40,60,0), rgba(30,40,60,.38)); }
-.tv-x-photo .tv-dest-name { z-index: 1; }
-.tv-x-flag { position: absolute; z-index: 1; top: 6px; left: 6px; padding: 1px 8px 2px; background: var(--accent); color: #fffaf0; font: 700 1rem/1.2 var(--font-hand); letter-spacing: .08em; text-transform: uppercase; transform: rotate(-3deg); box-shadow: 0 1px 2px rgba(0,0,0,.3); }
+.tv-x-photo { position: relative; display: flex; flex-direction: column; justify-content: flex-end; min-height: 104px; padding-top: 5ch; overflow: hidden; background: #dce6ef; border-bottom: 3px solid var(--accent); }
+.tv-x-photo img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; display: block; }
+.tv-x-photo::after { content: ''; position: absolute; left: 0; right: 0; bottom: 0; height: 65%; pointer-events: none; background: linear-gradient(rgba(30,40,60,0), rgba(30,40,60,.68)); }
+.tv-x-photo .tv-dest-name { position: relative; z-index: 1; left: auto; right: auto; bottom: auto; margin: 0 8px 4px; }   /* a long name makes the picture taller, so it never runs under the tags */
+.tv-x-flag { position: absolute; z-index: 1; top: 6px; left: 6px; padding: 1px 8px 2px; background: color-mix(in srgb, var(--accent) 84%, var(--ink)); color: #fffaf0; font: 700 1rem/1.2 var(--font-hand); letter-spacing: .08em; text-transform: uppercase; transform: rotate(-3deg); box-shadow: 0 1px 2px rgba(0,0,0,.3); }
 .tv-front .tv-x-flag { left: auto; right: 8px; top: auto; bottom: 8px; }
+.tv-x-photo .tv-post { z-index: 2; }   /* if they meet at the largest text, the count stays whole */
 .tv-x-small { display: block; margin: 2px 0 0; font-size: .86rem; line-height: 1.22; color: var(--ink-soft); }
 .tv-x-small b { font-weight: 400; color: var(--ink); }
 .tv-x-small svg, .tv-x-guide svg, .tv-x-revisit svg { display: inline-block; width: 14px; height: 14px; vertical-align: -2px; }
@@ -524,7 +524,8 @@ button.tv-slot:active { background: rgba(59,47,42,.08); }
 .tv-xcard .tv-dest-foot [data-act="xnotes"] { flex: 1 0 auto; }
 
 /* the six birds: found in colour, the rest as ink silhouettes with a size hint */
-.tv-x-birds { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 2px; margin: 4px 0 2px; }
+.tv-x-birds { display: grid; gap: 2px; margin: 4px 0 2px;
+  grid-template-columns: repeat(auto-fit, minmax(max(100% / 6 - 2px, min(100% / 3 - 2px, (6ch - 100% / 6) * 999)), 1fr)); }   /* six to a row, or two rows of three when large text needs the room */
 .tv-x-slot { position: relative; display: flex; flex-direction: column; align-items: center; min-height: 72px; padding: 2px 0 0; border: 0; border-radius: 6px; background: none; font: inherit; color: inherit; cursor: pointer; }
 .tv-x-slot:active { background: rgba(59,47,42,.08); }
 .tv-x-slot-art { position: relative; display: block; line-height: 0; }
@@ -536,7 +537,7 @@ button.tv-slot:active { background: rgba(59,47,42,.08); }
 .tv-x-slot.missing .tv-x-slot-cap { color: var(--pencil); }
 .tv-x-slot.legend::before { content: ''; position: absolute; left: 50%; top: 26px; width: 48px; height: 48px; margin: -24px 0 0 -24px; border-radius: 50%; background: radial-gradient(circle, rgba(242,193,78,.6), transparent 70%); }
 .tv-x-slot.legend.found::before { background: radial-gradient(circle, rgba(242,193,78,.85), transparent 72%); }
-.tv-x-gear { position: absolute; top: 0; right: 2px; width: 18px; height: 18px; padding: 2px; border-radius: 50%; background: var(--trinket); color: #fffaf0; box-shadow: 0 0 0 1.5px #fffaf0; }
+.tv-x-gear { position: absolute; top: 0; right: max(2px, 50% - 30px); width: 18px; height: 18px; padding: 2px; border-radius: 50%; background: var(--trinket); color: #fffaf0; box-shadow: 0 0 0 1.5px #fffaf0; }
 .tv-x-gear svg { width: 100%; height: 100%; }
 
 @media (max-width: 339px) {   /* six to a row leaves ~44px a bird: two rows of three keep every name whole */
@@ -545,7 +546,6 @@ button.tv-slot:active { background: rgba(59,47,42,.08); }
   .tv-x-slot-art svg { max-width: 46px; }
   .tv-x-slot-cap { white-space: nowrap; }
   .tv-x-slot.legend::before { top: 23px; }
-  .tv-x-gear { right: auto; left: calc(50% + 12px); }   /* the camera badge stays on the bird's shoulder, not out at the column's edge */
 }
 
 /* the legend: clue meter, latest diary scrap */
@@ -570,18 +570,18 @@ button.tv-slot:active { background: rgba(59,47,42,.08); }
   font-family: var(--font-hand); font-size: 1.08rem; line-height: 1.15; color: var(--ink);
   clip-path: polygon(0 4%, 8% 0, 22% 3%, 38% 0, 55% 3%, 72% 0, 88% 2%, 100% 0, 100% 96%, 90% 100%, 74% 97%, 58% 100%, 40% 97%, 22% 100%, 6% 97%, 0 100%); }
 .tv-x-scrap.big { display: block; margin: 4px 2px 8px; font-size: 1.22rem; line-height: 1.2; text-align: left; transform: rotate(-.6deg); }
-.tv-x-scrap-k { display: block; font-family: var(--font-body); font-size: .74rem; letter-spacing: .08em; text-transform: uppercase; color: var(--pencil); }
+.tv-x-scrap-k { display: block; font-family: var(--font-body); font-size: .8125rem; letter-spacing: .08em; text-transform: uppercase; color: var(--pencil); }
 
 /* camera gear that helps */
 .tv-x-gearbox { margin: 6px 0 2px; padding: 6px 8px 4px; border: 1.5px dashed rgba(59,47,42,.22); border-radius: 6px; }
 .tv-x-gearrow { display: flex; align-items: center; gap: 8px; padding: 3px 0; font-size: .9rem; line-height: 1.15; }
 .tv-x-gearrow > span:nth-child(2) { flex: 1; min-width: 0; }
 .tv-x-gearrow b { font-weight: 400; color: var(--ink); }
-.tv-x-gearrow small { display: block; font-size: .8rem; color: var(--pencil); }
+.tv-x-gearrow small { display: block; font-size: .8125rem; color: var(--pencil); }
 .tv-x-gear-art svg { width: 30px; height: 30px; }
 .tv-x-gearrow:not(.owned) .tv-x-gear-art { opacity: .55; filter: grayscale(.6); }
 .tv-x-own { flex: none; font-family: var(--font-hand); font-size: 1.05rem; color: var(--pencil); }
-.tv-x-gearrow.owned .tv-x-own { color: var(--moss); font-weight: 700; }
+.tv-x-gearrow.owned .tv-x-own { color: var(--moss-ink); font-weight: 700; }
 .tv-x-revisit { margin-top: 6px; }
 
 /* locked: a sealed, frosted postcard */
@@ -592,7 +592,7 @@ button.tv-slot:active { background: rgba(59,47,42,.08); }
 .tv-x-kicker { margin: 8px 2px 2px; font: 700 1.5rem/1 var(--font-hand); }
 .tv-x-tease { margin: 0 2px 8px; font-size: .95rem; line-height: 1.25; color: var(--ink-soft); }
 .tv-x-lockrow { display: flex; align-items: center; gap: 10px; font-size: .95rem; line-height: 1.2; }
-.tv-x-lockrow b { font-weight: 400; color: var(--berry); }
+.tv-x-lockrow b { font-weight: 400; color: var(--berry-ink); }
 
 /* under way */
 .tv-xtrip .tv-front { background: #dce6ef; }
@@ -600,12 +600,12 @@ button.tv-slot:active { background: rgba(59,47,42,.08); }
 /* permit */
 .tv-xpass .tv-pass-grid > div { justify-content: space-between; }
 /* three columns sized to their contents, spread across: the fare's two prices and the expedition's number never touch */
-.tv-xpass .tv-pass-grid { grid-template-columns: auto auto auto; justify-content: space-between; column-gap: 12px; }
+.tv-xpass .tv-pass-grid { display: flex; flex-wrap: wrap; justify-content: space-between; column-gap: 12px; }
 .tv-x-fare { gap: 10px !important; }
 .tv-x-fare > span { display: inline-flex; align-items: center; gap: 2px; }
 .tv-x-nobox { align-items: flex-end; }
 .tv-x-no { align-self: flex-end; margin-top: 1px; padding: 0 7px 1px 5px; border: 2px solid var(--accent); border-radius: 4px; color: var(--accent); font-family: var(--font-hand); font-weight: 700 !important; line-height: 1.15; transform: rotate(-3deg); }
-.tv-x-no small { margin-right: 3px; font-size: .8rem; letter-spacing: .04em; }
+.tv-x-no small { margin-right: 3px; font-size: .8125rem; letter-spacing: .04em; }
 .tv-x-permit-legend { display: flex; align-items: baseline; gap: 8px; margin: 8px 0 0; padding: 4px 8px; border-radius: 4px; background: rgba(242,193,78,.2); }
 .tv-x-permit-legend b { font: 700 1.2rem/1.1 var(--font-hand); color: var(--ink); }
 
@@ -620,7 +620,7 @@ button.tv-slot:active { background: rgba(59,47,42,.08); }
 /* under way: up to six finds on one row, their tags under the name (never over it); a new legend is a glowing "?" */
 .tv-xtrip .tv-sightings { grid-template-columns: repeat(var(--cols, 4), minmax(0, 1fr)); gap: 4px 2px; }
 .tv-xtrip .tv-seen figcaption { font-size: .86rem; min-height: 0; overflow-wrap: normal; hyphens: none; text-wrap: balance; }
-.tv-xtrip .tv-seen .tv-new, .tv-xtrip .tv-seen .tv-old { position: static; margin-top: 3px; transform: rotate(-3deg); font-size: .8rem; white-space: nowrap; }
+.tv-xtrip .tv-seen .tv-new, .tv-xtrip .tv-seen .tv-old { position: static; margin-top: 3px; transform: rotate(-3deg); font-size: .8125rem; white-space: nowrap; }
 .tv-xtrip .tv-seen.empty .tv-q, .tv-seen.secret .tv-q { width: min(52px, 100%); height: auto; aspect-ratio: 1; }
 .tv-seen.secret .tv-q { display: grid; place-items: center; margin: 4px 0; font: 700 1.7rem var(--font-hand); }
 .tv-seen.secret .tv-q.glow { border: 0; color: #fff7dc; background: radial-gradient(circle, #2b3a55 52%, rgba(43,58,85,0) 72%); box-shadow: 0 0 0 3px var(--sun), 0 0 16px rgba(242,193,78,.85); border-radius: 50%; text-shadow: 0 0 8px var(--sun); animation: tvx-glow 2.4s ease-in-out infinite; }
@@ -634,7 +634,7 @@ button.tv-slot:active { background: rgba(59,47,42,.08); }
 .tv-xstage.legend { --bird: 210px; }
 .tv-xlift { bottom: 4px; }
 .tv-xstage { --body: 30px; }
-.tv-x-legendstamp { display: inline-block; margin: 2px 0 4px; border-color: var(--sun); color: #b07d12; background: rgba(255,250,240,.85); font-size: 1.5rem; transform: rotate(-6deg); animation: tv-stamp-thud .45s 1.1s cubic-bezier(.2,1.6,.4,1) backwards; }
+.tv-x-legendstamp { display: inline-block; margin: 2px 0 4px; border-color: var(--sun); color: var(--tier-ink); background: rgba(255,250,240,.85); font-size: 1.5rem; transform: rotate(-6deg); animation: tv-stamp-thud .45s 1.1s cubic-bezier(.2,1.6,.4,1) backwards; }
 .tv-x-legendname { text-wrap: balance; }
 /* the legend, step one: lights off, a dark shape by the stream, centred in the sheet; a tap turns the lights on. The
    night is a layer over the paper; when the lamp is lit it warms from the owl outwards (navy, then lamplight gold and
