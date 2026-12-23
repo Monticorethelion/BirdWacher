@@ -48,12 +48,14 @@ Ideas, open questions and unbuilt plans. Nothing here is decided. When Monti app
 - **Second wave of new birds** (from the 2026-12-22 research, not approved): the 36 candidates left after the first
   wave of 24 (see [DECISIONS.md](DECISIONS.md), 2026-12-22, and the
   [research doc](https://claude.ai/artifact/QhU59okv1FS6Dnic7J1yVy)), maybe as seasonal visitors:
-  - Eastern Backyard: Red-bellied Woodpecker, American Robin, Rose-breasted Grosbeak, Indigo Bunting, Red-winged
-    Blackbird, White-throated Sparrow
-  - Pacific Coast: Northern Flicker, Rufous Hummingbird, Band-tailed Pigeon, Golden-crowned Sparrow, California
-    Scrub-Jay, Townsend's Warbler
-  - Desert Canyon: Inca Dove, Hooded Oriole, Gilded Flicker, Black-throated Sparrow, Abert's Towhee, Elf Owl
-  - English Hedgerow: Coal Tit, Song Thrush, Dunnock, House Sparrow, Eurasian Nuthatch, Eurasian Jay
+  - Eastern Backyard: Rose-breasted Grosbeak, Red-winged Blackbird, White-throated Sparrow (Red-bellied Woodpecker,
+    American Robin and Indigo Bunting were added 2026-12-23)
+  - Pacific Coast: Band-tailed Pigeon, Golden-crowned Sparrow, Townsend's Warbler (Northern Flicker, Rufous
+    Hummingbird and California Scrub-Jay were added 2026-12-23)
+  - Desert Canyon: Black-throated Sparrow, Abert's Towhee, Elf Owl (Inca Dove, Hooded Oriole and Gilded Flicker were
+    added 2026-12-23)
+  - English Hedgerow: Coal Tit, Dunnock, Eurasian Nuthatch (House Sparrow, Song Thrush and Eurasian Jay were added
+    2026-12-23)
   - Rainforest Lodge: Rufous-tailed Hummingbird, Collared Aracari, Bananaquit, Hoffmann's Woodpecker, Golden-hooded
     Tanager, Buff-throated Saltator
   - Outback Station: Yellow-throated Miner, Spiny-cheeked Honeyeater, Mulga Parrot, Cockatiel, Spinifex Pigeon,
@@ -68,6 +70,23 @@ Ideas, open questions and unbuilt plans. Nothing here is decided. When Monti app
   match the look shown; a bigger first-female event than a toast; the three hummingbird females still look alike.
   Dark-eyed Junco and Australian Magpie have female art that is not used (judged too close to the male).
 - **"On air" badge on the porch** linking to the studio while a stream is live (engine supports it, not built).
+
+- **From the 2026-12-23 "weakest part" review** (Claude's ideas, not approved; Monti picked seasons and rare
+  plumages from the same list):
+  - **Scrapbook pages:** make-your-own scrapbook pages from photos, stickers and keepsakes, as a late-game way to spend.
+  - **Visible porch and yard upgrades:** let the porch and yard grow visibly (plantings, a bigger deck, a pond)
+    instead of the invisible habitat reserves.
+  - **Night visitors drawn by the porch light:** moths at the light and the birds that come for them. (Owls and night
+    birds now have their own plan, "Plan owls and night birds"; Monti chose "Two parts, owls first".)
+  - **Alert and badge overload:** fewer and calmer badges and notices (99+ on the Porch tab, dozens on Journal).
+- **Seasons and rare plumages, next steps** (Claude's ideas, not approved):
+  - Rare looks on expedition birds (a leucistic kea, a pale kiwi), drawn in `js/art/expedition.js`.
+  - Baltimore Orioles wintering at the Rainforest Lodge (October to April), so "your oriole went south" becomes a
+    story; English Hedgerow and Outback migrants of their own (swallow, chiffchaff, nomadic budgerigar flocks).
+  - "Waxwing winters": Bohemian Waxwings come in irruption years only, many some winters and none in others.
+  - A light lure for rare looks (a hint in the porch notes, or a winter food that makes them a little likelier), so
+    the player can do something about them, as Neko Atsume's goodies draw its rare cats.
+  - Tag the months of the second-wave birds as they land (wintering, breeding and passage birds among the 36).
 
 ## Critic leftovers (latest round of each part)
 
@@ -120,6 +139,36 @@ What the critics still want:
   - The kea's scallops are still regular rows; vary them and fade them on the breast and nape.
   - The takahē wing blend uses an SVG blur mask, checked in Chromium only, not yet on an Android WebView.
   - Kākāpō Recovery volunteers apply; the game's framing ("on the roster") is a simplification.
+
+- **Second wave of new birds, part 2, critic leftovers** (1.12.0, 2026-12-23). Final birder critic after 3 loops:
+  7.5/10 polish, 8/10 accuracy (Song Thrush 8.5/9, Inca Dove 8/8.5, Jay, Oriole and Sparrow 7.5/8, Gilded Flicker
+  6.5/7.5). A polish pass then redrew the Gilded Flicker's moustache as a straight bar, gave it round spots, and fixed
+  the sparrow's wing bar and the gold feather keepsake; not re-scored.
+  - Eurasian Jay in flight: the head sinks into the round body; push it forward so the neck shows.
+  - Inca Dove sunning: the tail is still a straight grey plank; taper it and show the white edges.
+  - Dust-bathers: the flung puff above the back reads a little like a thought bubble; a few low puffs behind the
+    tail would be better. On the porch the bather sits on the dust bowl's rim rather than in the dust.
+  - Hooded and Baltimore Orioles, fluff pose: the back patch reads like a bandage.
+  - The Elf Owl is no longer in this list: Monti chose to build it as a night bird (2026-12-23).
+- **Second wave of new birds, part 1, critic leftovers** (1.10.0, 2026-12-23). Final birder critic after 3 loops:
+  8.5/10 polish, 8.5/10 accuracy ("close, not wowed").
+  - Northern Flicker: in the dust bath and sleep the black bib wraps round the neck like a collar; in sleep and sing
+    the male's red moustache runs off the gape and reads a little like a mouth.
+  - Indigo Bunting female: the buff wing bars are long slashes; two short faint bars on the shoulder would be truer.
+    The male shows no wing in flight.
+  - Rufous Hummingbird female: at journal size the orange throat spot sits like a lip under the bill.
+  - California Scrub-Jay: the flying tail is a flat paddle. Red-bellied female: the red nasal tuft reads like a
+    nose dot.
+
+- **Seasons and rare plumages (2026-12-23, after 3 loops):** seasonal bird looks 8/10, rare plumage art 6.5/10,
+  seasonal scenery 7.5/10, screens 6/10, month tables 7.5/10 (birder and Neko Atsume critic; "wowed" on the looks
+  and scenery). Left over: the winter male and female goldfinch are close at porch size; the starling's bill should
+  turn yellow from January while it is still spotted (split the bill from the spots); leucistic small grey birds
+  (chickadee, titmouse, junco) are near-identical pale birds, keep a ghost of their cap or hood; a one-line rare note
+  per family instead of one sentence for every species; Pacific Coast summer and autumn, and Eastern Backyard spring,
+  are hard to tell apart at phone size (sky and light per season, bare trees in March); the rare moment could still
+  be bigger (a chime, a one-off keepsake); the budgie's back should be scalloped, not spotted; on Travel, use a
+  colour other than gold for "in season".
 
 ## Known bugs
 

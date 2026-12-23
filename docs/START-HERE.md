@@ -2,10 +2,26 @@
 
 **What it is:** a cozy idle birdwatching game for Android phones, in a scrapbook style. Put out a feeder on your
 porch, wait for birds, photograph them, run a bird-feeder livestream, and travel to bring new birds home.
-73 real species across 6 regions, plus 18 rare birds on 3 expeditions. Plain web code (no build step) wrapped as a signed Android app.
+85 real species across 6 regions, plus 18 rare birds on 3 expeditions. Plain web code (no build step) wrapped as a signed Android app.
 
 ## Status (2026-12-23)
 
+- **Version 1.12.0** (2026-12-23): the second wave of new birds, part 2 of 6: three each for the Desert Canyon
+  (Inca Dove, Hooded Oriole, Gilded Flicker) and the English Hedgerow (House Sparrow, Song Thrush, Eurasian Jay),
+  85 in all; three of them have female looks. Dust-bathers now lie belly-down in the dust, and big birds holding an
+  acorn or snail get more room on the feeder tray. No save change. Birder critic after 3 loops and a polish pass:
+  7.5/10 polish, 8/10 accuracy (the Gilded Flicker's moustache was redrawn after that score).
+- **Version 1.11.0** (2026-12-23): **seasons and rare plumages**. The year follows the real calendar in every home
+  region (southern for the outback, wet and drier spells at the lodge), with seasonal porch scenery, 11 migrants that
+  come mostly in their months, winter goldfinches and starlings and eclipse fairywrens, and rare looks (leucistic,
+  pied, yellow, blue budgie) that glow gold on the porch and fill a slot in the journal. Save version 12. Critics
+  after 3 loops: seasonal looks 8, rare art 6.5, scenery 7.5, screens 6, month tables 7.5 (of 10). See
+  [DESIGN.md](DESIGN.md), "Seasons and rare plumages".
+- **Version 1.10.0** (2026-12-23): the second wave of new birds, part 1 of 6: three each for the Eastern Backyard
+  (American Robin, Red-bellied Woodpecker, Indigo Bunting) and the Pacific Coast (Northern Flicker, Rufous
+  Hummingbird, California Scrub-Jay), 79 in all; four of them have female looks. Bathing birds now fluff up dry when
+  they are away from a bird bath or dust bath. No save change. Birder critic after 3 loops: 8.5/10 polish,
+  8.5/10 accuracy. See [DESIGN.md](DESIGN.md), "Regions and birds".
 - **Version 1.9.0** (2026-12-23): the third expedition, **New Zealand Sanctuary Island** (Tiritiri Matangi, a kiwi
   night walk at Tāwharanui, Arthur's Pass, Ulva Island, and a volunteer stint with Kākāpō Recovery on Whenua Hou;
   the legend is the Kākāpō, with Takahē, Hihi, Kākā, Kea and North Island Brown Kiwi). Ngāi Tahu, who run Kākāpō

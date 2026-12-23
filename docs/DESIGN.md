@@ -41,13 +41,18 @@ explains that currency: where it comes from and what it buys (`js/help.js`).
 ## Regions and birds
 
 - Six regions: Eastern Backyard, Pacific Coast, Desert Canyon, English Hedgerow, Rainforest Lodge, Outback Station.
-- 73 real species: 12 per region, plus a 13th in the Eastern Backyard (the Carolina wren). 24 of them were added in
-  1.6.0 (four per region; see [DECISIONS.md](DECISIONS.md), 2026-12-22). Rarity per region: four 1s, three 2s, two 3s,
-  two 4s and one 5.
+- 85 real species: 12 per region, plus a 13th in the Eastern Backyard (the Carolina wren), plus the second wave of
+  backlog birds so far: American Robin, Red-bellied Woodpecker and Indigo Bunting in the Eastern Backyard (16 birds),
+  Northern Flicker (the red-shafted western form), Rufous Hummingbird and California Scrub-Jay on the Pacific Coast (15),
+  Inca Dove, Hooded Oriole and Gilded Flicker in the Desert Canyon (15), House Sparrow, Song Thrush and Eurasian Jay in
+  the English Hedgerow (15).
+  24 were added in 1.6.0 (four per region; see [DECISIONS.md](DECISIONS.md), 2026-12-22). Rarity per region: four 1s,
+  three 2s, two 3s, two 4s and one 5; the second wave adds a 1, a 2 and a 3 to each of its regions.
 - Each bird has a rarity from 1 (common) to 5 (very rare), favourite foods, favourite furniture or toys, a shyness,
   a keepsake, a journal note, a fun fact and a call.
-- **Look-alike pairs (1.6.1):** the other 47 species carry an `alikeNote`: once the bird has visited home, its journal page shows a "Male & female · look alike" section with a diary line on how the pair really differ (size, song, a small mark) or that they don't.
-- **Male and female (1.6.0):** 26 species (19 of the first 49, 7 of the new birds) whose female looks clearly different (`female: true` in the bird data) visit
+- **Look-alike pairs (1.6.1):** the other 52 species carry an `alikeNote`: once the bird has visited home, its journal page shows a "Male & female · look alike" section with a diary line on how the pair really differ (size, song, a small mark) or that they don't.
+- **Male and female (1.6.0):** 33 species (19 of the first 49, 7 of the 1.6.0 birds, 7 of the second wave: Red-bellied
+  Woodpecker, Indigo Bunting, Northern Flicker, Rufous Hummingbird, Hooded Oriole, Gilded Flicker, House Sparrow) whose female looks clearly different (`female: true` in the bird data) visit
   as male or female, about half each. She is drawn in her own plumage on the porch, the bird card, photos and the
   feeder cam. Both share one journal page, which has a "Male & female" section (tap a look to show it big), a diary
   line about her, and a "pair seen" stamp once both have visited home. The journal grid marks ♂ and ♀ after the name.
@@ -253,6 +258,45 @@ An eye-level camera on a feeding setup you craft, filmed in front of a blurred p
 Up to 3 offers at a time, up to 2 accepted, 4 days to finish each. Types: log visits of a bird, photograph a group
 of species, take a high-quality photo, or stream a number of hours with birds on camera. Grants only ask for birds
 you can actually attract with what you own.
+
+## Seasons and rare plumages
+
+Added in 1.11.0 (Monti, 2026-12-23: "lets do seasons and rare plumage").
+
+**Seasons follow the real calendar** of the home region. The Eastern Backyard, Pacific Coast, Desert Canyon and
+English Hedgerow have a northern year (winter December to February, spring March to May, summer June to August,
+autumn September to November). The Outback Station has the southern year (summer in December). The Rainforest Lodge
+sits on Costa Rica's Caribbean slope: a green, rainy season most of the year and two drier spells, February to April
+and September to October. The porch header names the season ("winter night"), and the porch view changes with it:
+snow, blossom, autumn colour, dry gold grass, monsoon clouds, storm surf, a lodge waterfall in flood, with falling
+snow, leaves or rain on top (still when the phone asks for reduced motion).
+
+**Migrants** come mostly in their own months and leave for the rest of the year. Out of season a few stragglers still
+turn up (one tenth of the usual rate; this rate was the coordinator's pick, see [DECISIONS.md](DECISIONS.md)). The
+migrants: Ruby-throated Hummingbird, Baltimore Oriole, Indigo Bunting (Eastern Backyard); Western Tanager,
+Black-headed Grosbeak, Rufous Hummingbird (Pacific Coast); Costa's Hummingbird and Phainopepla (desert, winter and
+spring), Varied Thrush (down to lowland yards in winter), Bohemian Waxwing (an English winter visitor), and the
+White-winged Dove (pours into the desert from spring to early autumn, a few stay the winter). Months are in
+`js/data/seasons.js`. A migrant's journal page says when it is around; the Travel desk says what is in season at
+each place and what is away; trip odds follow the season at the place you visit. When a migrant comes back after
+two months away, a note says so, and the turn of a season gets its own note.
+
+**Seasonal plumage.** Some birds change with the season and the journal keeps each look under "Through the year":
+the American Goldfinch in winter (the male olive-brown with only his yellow shoulder, the female even plainer), the
+Common Starling in winter (covered in white "stars", dark bill), and the male Splendid Fairywren in eclipse (brown
+like the female, but a blue tail and a black bill) in the austral autumn and winter. A male only ever seen in his
+winter dress still counts for the pair.
+
+**Rare plumages.** Now and then a visitor turns up in a rare look: leucistic for most species (no dark pigment, so
+pale as a ghost, but yellows, oranges and reds that come from food pigments stay), pied for the Eurasian Blackbird,
+Common Starling and Clay-colored Thrush, yellow (xanthochroic) for the Northern Cardinal, House Finch and Vermilion
+Flycatcher, and the blue budgie. It is rolled from the visit itself, so it costs nothing and never shows in the
+scripted opening. About two a week turn up in a casual month (the first in the first week or so); rarer birds roll a
+little more often, since they visit far less. A rare visitor glows gold on the porch with a breathing halo and
+twinkles, a gold ring opens when it lands, and a note says "Something unusual is at the feeder". It stays half as
+long again, leaves at least one golden feather, and its first photo pays a bonus (60 coins times the bird's rarity
+coin, plus 2 golden feathers) on a gold-edged print. Each species has a "Rare look" slot in its journal page with
+the best photo, the first date and the number of visits; the journal header counts rare looks.
 
 ## Long game
 

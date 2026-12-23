@@ -11,6 +11,14 @@ clearly asked for or approved are here; ideas and open questions live in [BACKLO
   home region); part 2 is the other six night birds (nighthawks, pauraque, frogmouth and the rest), "heard" journal
   pages and the night trail-cam look. The card noted that day birds roosting at night means about a third fewer coins
   overnight. Building starts after the seasons work merges, since both change the visit rules.
+- **Seasons and rare plumages:** after Claude's "weakest part" review (verdict: the long game), Monti said "lets do
+  seasons and rare plumage". Built in 1.11.0 as planned by Claude (see [DESIGN.md](DESIGN.md), "Seasons and rare
+  plumages"): real-calendar seasons per region, migrants, seasonal plumage, seasonal porch scenery, and rare looks
+  (leucistic, pied, yellow, blue budgie) with a journal slot per species. Rare looks on expedition birds are not built
+  yet (see [BACKLOG.md](BACKLOG.md)).
+- **Migrants out of season "mostly leave, rare stragglers"** (one tenth of their usual rate). This was **the
+  coordinator's pick, not Monti's**: Claude offered "mostly leave" or "leave completely" and the coordinator chose
+  the first while Monti was away. Monti can change it (`TUNING.season.straggler` in `js/engine.js`).
 
 ## 2026-12-22
 

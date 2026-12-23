@@ -36,6 +36,7 @@
 .pb-box > div { position: absolute; inset: 0; }
 /* back to front: the view, birds crossing the sky, railing + boards, birds on the railing, the porch frame
    (posts, beam, eave). Each is its own stacking layer; items (z 10-50), spots and porch birds go above. */
+.pb-box > .pb-sfx { z-index: 1; }   /* the season drifting past (snow, petals, leaves, rain): in front of the view, behind the porch */
 .pb-box > .pb-sky { z-index: 1; }
 .pb-box > .pb-porch { z-index: 2; }
 .pb-box > .pb-yard { z-index: 3; }
@@ -46,7 +47,7 @@
    the birds), and let taps through to the piece a bird sits on */
 .arranging .pb-birds { z-index: 100; }
 .arranging .pb-bird { pointer-events: none; }
-.pb-backdrop svg, .pb-porch svg, .pb-frame svg { width: 100%; height: 100%; display: block; }
+.pb-backdrop svg, .pb-porch svg, .pb-frame svg, .pb-sfx svg { width: 100%; height: 100%; display: block; }
 .porch .pb-arrange {
   flex: 0 0 auto; min-height: 44px; min-width: 88px; white-space: nowrap; margin-bottom: 2px;
   transform: rotate(2deg); box-shadow: 0 3px 0 rgba(59,47,42,.3), var(--shadow-paper);
@@ -309,7 +310,7 @@
 .pb-card-look { font-size: 1.1rem; line-height: 1.25; margin-top: 4px; }
 .has-photo .pb-card-look { display: none; }
 .pb-blurb { margin: 12px 0 6px; font-size: 1.02rem; line-height: 1.3; padding: 6px 10px; border-left: 3px solid var(--tape-pink); background: rgba(255,255,255,.35); }
-.pb-card-stay { font-size: 1.15rem; min-height: 1.3em; }
+.pb-card-stay { font-size: 1.15rem; min-height: 1.3em; margin-top: 6px; }
 .pb-shoot { margin-top: 10px; display: flex; flex-direction: column; align-items: stretch; gap: 6px; }
 .pb-snap { min-height: 56px !important; font-size: 1.65rem !important; }
 .pb-snap svg { width: 28px; height: 28px; }
@@ -530,3 +531,37 @@
 .nt-sil i { position: absolute; left: 50%; top: 50%; translate: -50% -50%; font: 700 1.4rem/1 var(--font-hand); font-style: normal; color: var(--berry); }
 .nt-hidden .nt-name { font-style: italic; color: var(--plum, var(--ink-soft)); }
 .nt-xbirds .nt-again { display: block; margin-top: 1px; font-size: .68rem; line-height: 1; color: var(--pencil); white-space: nowrap; }
+
+/* ---------- rare plumages (v12) ---------- */
+/* a rare-look visitor (leucistic, pied, yellow, blue) has a soft glow and a slow twinkle beside it, so a player notices it */
+.pb-bird.rare .pb-bird-bob { position: relative; }
+.pb-bird.rare .pb-bird-art { filter: drop-shadow(0 0 2px #fff6d8) drop-shadow(0 0 4px rgba(232, 176, 42, 1)) drop-shadow(0 0 10px rgba(240, 190, 60, .8)); }
+/* a warm halo that breathes behind it, so it stands out from the other birds even when it is pale on a pale night */
+.pb-bird.rare .pb-bird-move::before {
+  content: ''; position: absolute; left: 50%; top: 50%; width: 150%; aspect-ratio: 1; border-radius: 50%; pointer-events: none; z-index: -1;
+  background: radial-gradient(circle, rgba(255, 214, 110, .55) 0%, rgba(255, 200, 80, .25) 40%, rgba(255, 200, 80, 0) 70%);
+  transform: translate(-50%, -50%); animation: pb-halo 3s ease-in-out infinite;
+}
+@keyframes pb-halo { 0%, 100% { opacity: .65; transform: translate(-50%, -50%) scale(.92); } 50% { opacity: 1; transform: translate(-50%, -50%) scale(1.08); } }   /* the golden feather's gold, not a white selection halo */
+.pb-bird.rare .pb-bird-bob::before, .pb-bird.rare .pb-bird-bob::after {
+  content: '✦'; position: absolute; right: -4px; top: -8px; font-size: 18px; color: #f0bb2a;
+  text-shadow: 0 0 3px #fffaf0, 0 0 1px #8a6a1a; animation: pb-twinkle 2.4s ease-in-out infinite; pointer-events: none;
+}
+.pb-bird.rare .pb-bird-bob::before { content: '✧'; right: auto; left: -6px; top: 30%; font-size: 11px; animation-delay: -1.2s; }
+@keyframes pb-twinkle { 0%, 100% { opacity: .35; transform: scale(.8) rotate(0deg); } 50% { opacity: 1; transform: scale(1.15) rotate(20deg); } }
+/* the moment it lands: a ring of gold opens out once around it */
+.pb-bird.rare-new .pb-bird-move::after {
+  content: ''; position: absolute; left: 50%; top: 50%; width: 120%; aspect-ratio: 1; border-radius: 50%; pointer-events: none;
+  border: 3px solid #e8b52a; box-shadow: 0 0 12px rgba(232, 176, 42, .8); transform: translate(-50%, -50%) scale(.3); opacity: 0;
+  animation: pb-rare-ring 1.6s ease-out 2 forwards;
+}
+@keyframes pb-rare-ring { 0% { transform: translate(-50%, -50%) scale(.3); opacity: 1; } 100% { transform: translate(-50%, -50%) scale(1.6); opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .pb-bird.rare .pb-bird-move::before { animation: none; } .pb-bird.rare .pb-bird-bob::before, .pb-bird.rare .pb-bird-bob::after { animation: none; opacity: .9; } .pb-bird.rare-new .pb-bird-move::after { animation: none; } }
+.stamp.pb-rare-stamp { color: #b8860b; border-color: #b8860b; white-space: nowrap; }
+/* the first photo of a rare look: a gold-edged print */
+.pb-polaroid.pb-rare-photo .pb-photo-bird svg { filter: drop-shadow(0 0 1px #5a4418) drop-shadow(0 0 1px #5a4418) drop-shadow(0 0 6px rgba(232, 176, 42, .9)); }   /* a pale bird on a snowy print still stands out */
+.pb-polaroid.pb-rare-photo .pb-photo-bg { filter: brightness(.82) saturate(1.1) sepia(.15); }
+.pb-polaroid.pb-rare-photo { box-shadow: 0 0 0 3px #e8b52a, 0 0 14px rgba(232, 176, 42, .55), 0 3px 8px rgba(0, 0, 0, .25); }
+/* the away recap's rare-look line: the bird in its rare look beside the words */
+.nt-rare { display: flex; align-items: center; gap: 8px; }
+.nt-rare svg { flex: 0 0 auto; filter: drop-shadow(0 0 4px rgba(255, 238, 176, .95)); }
