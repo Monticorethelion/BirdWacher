@@ -105,10 +105,25 @@ Five tabs, plus onboarding and a Settings sheet behind the gear.
 - The first is the **Hokkaido Winter Marsh** (Japan, in winter): Red-crowned Crane, Whooper Swan, Steller's Sea Eagle,
   Crested Kingfisher, Ural Owl, and the legend, **Blakiston's Fish Owl**. It costs 500 coins and a golden feather and
   takes 8 hours. A guide (60 trinkets) makes it shorter and every bird likelier.
+- The second is the **Andean Antpitta Farm**, a cloud-forest journey along the Andes: the Paz family's farm near
+  Mindo in northwest Ecuador (Refugio Paz de las Aves, where Angel Paz taught wild antpittas to come out for worms and a
+  lek of cocks-of-the-rock shrieks at dawn), the bamboo slopes of Tapichalaca in the far south, where the Jocotoco
+  Antpitta is fed the same way, and over the border into northern Peru for the hummingbird feeders at Huembo. Andean
+  Cock-of-the-rock, Giant Antpitta (the farm's famous "Maria"), Sword-billed Hummingbird, Jocotoco Antpitta,
+  Plate-billed Mountain-Toucan, and the legend, the **Marvelous Spatuletail**, which lives in one valley of northern
+  Peru and nowhere else. It costs 650 coins and a golden feather and takes 9 hours; a guide costs 70 trinkets.
+  Its diary scraps: a map of the Utcubamba valley, a row of red Bomarea flowers it does the rounds of, a female
+  without the rackets, a buzzy call from the lek, a bare display twig, a drawing of the four-feathered tail, and a
+  flicker of blue discs at first light. It brings home a carved gourd (a Peruvian mate burilado) with a hummingbird
+  on it for the porch.
 - Expeditions use the same travel slot as trips: one trip or one expedition at a time. Birds waiting for an
   invitation never hold an expedition back.
 - Each bird has its own odds. The right camera gear helps with some (the trail cam for the fish owl, the zoom lens
-  for the sea eagle, the tripod for the kingfisher, the parabolic mic for the Ural owl).
+  for the sea eagle, the tripod for the kingfisher, the parabolic mic for the Ural owl; in the Andes the tripod for
+  the spatuletail at the feeder, the trail cam on the passionflowers for the swordbill, the parabolic mic for the
+  Jocotoco and the zoom lens for the mountain-toucan up in the canopy).
+- Each place's records are its own: its finds, clues, keepsakes and souvenir. Still one trip or one expedition at a
+  time, wherever it goes.
 - **Every expedition brings home a new bird** while any of the five commoner birds is still missing, and you always
   find at least one bird. So the five come in five expeditions at most.
 - Expedition birds stay where they live: they never come to the porch, the feeder cam or the home list. Your first
@@ -125,7 +140,7 @@ Five tabs, plus onboarding and a Settings sheet behind the gear.
 - **On screen.** The travel desk has an Expeditions section after the regions. Before the 5th trip it is one sealed,
   frosted postcard that says how many trips are left and teases the place without naming its birds. After that, each
   expedition is a card: its name and tagline, its six birds (found ones in colour; the rest as silhouettes with a
-  one-word hint that tells them apart without naming them: tall, heavy, fierce, quick, pale, and "legend"; never their
+  one-word hint that tells them apart without naming them: tall, heavy, fierce, quick, pale (in the Andes: showy, round, nimble, shy, bold), and "legend"; never their
   call), the legend's clue meter (pips only, the sure pip marked) with one line under it: the chance next time in words
   and when it is sure ("Next time a very long shot, a long shot with a guide. Each miss adds a clue, sure at 6 (trail
   cam)."; while an expedition is out there: "I'm out there now. This one might be it..."), a "Field kit and notes" fold
@@ -164,17 +179,23 @@ Five tabs, plus onboarding and a Settings sheet behind the gear.
   scraps found so far (empty slots for the rest) and its souvenir. Expedition birds stay out of the porch
   catalog, its counts, the visiting list and the keepsake shelf.
 - **On the porch:** once found, the carved fish owl stands at the far left of the railing, clear of the corner post
-  (tap it for a line about it). The first time the porch shows it, it glows and hops and a note says where it came
-  from. Railing birds keep clear of it.
+  (tap it for a line about it), and the Andes' carved gourd has its own place just to its right, so the two never
+  overlap and neither moves when the other arrives. The first time the porch shows a souvenir, it glows and hops and
+  a note says where it came from. Railing birds keep clear of them.
 - The expedition birds, keepsakes, scenes and the carved owl are placeholder drawings until the art step
-  (`js/art/expedition.js`).
+  (`js/art/expedition.js`). The Andean Antpitta Farm has no art yet: its birds, keepsakes, scenes and the gourd show
+  the dashed "?" placeholder.
+- The screens' words for a legend still in the dark (where it shows up, the reveal, the revisit's promise) are each
+  place's own: "something at the stream" for the fish owl, "something at the feeders" for the spatuletail
+  (`legendWords` in `js/screens/xwords.js`).
 - A finished expedition can be **revisited** for half the coins and no feather: no new birds, but footage fees, the
   chance of the fish owl again, and the joy of watching cranes dance. On average a revisit costs more than it brings
   home; a lucky one can come out ahead.
 - Odds: with no gear and no guide the fish owl comes on the 7th expedition (median; 8th at worst), and so does the
   whole set, since the other five come in five expeditions at most. With the trail cam, the 6th (7th at worst); with
   every camera and a guide, the 4th (7th at worst). About 1 in 25 players find it on their very first expedition. No
-  expedition ever comes home with nothing: a new bird or a clue every time.
+  expedition ever comes home with nothing: a new bird or a clue every time. The Andes measure the same (the legend's
+  odds and the pity rule are the same; the tripod plays the trail cam's part).
 
 ## The livestream (feeder cam)
 

@@ -10,7 +10,7 @@ import { expeditionBirdSVG, expeditionSceneSVG, expeditionKeepsakeSVG, souvenirS
 import { itemSVG } from '../art/items.js';
 import { backdropSVG } from '../art/scenery.js';
 import { ICONS } from '../art/icons.js';
-import { chanceWord, hintWord, hintLine, beforeNotes } from './xwords.js';
+import { chanceWord, hintWord, hintLine, beforeNotes, shortName, legendWords } from './xwords.js';
 import { h, esc, openSheet, fmtNum, fmtDuration, hash01 } from '../ui.js';
 
 // ───────────────────────── shared bits ─────────────────────────
@@ -612,7 +612,7 @@ function expBirdSlotHTML(state, o, id, chances) {
   const label = found ? `${b.name}, found` : b.legend ? `The legend, not found yet: ${xHint(id)}` : `A bird not found yet: ${xHint(id)}`;
   return `<button class="tv-x-slot ${found ? 'found' : 'missing'} ${b.legend ? 'legend' : ''}" data-xbird="${id}" aria-label="${esc(label)}">
     <span class="tv-x-slot-art">${xBird(id, 52, found)}${found ? '' : '<i>?</i>'}</span>${gear}
-    <span class="tv-x-slot-cap ${found || b.legend ? '' : 'hint'}">${found ? esc(b.name.replace(/^(Blakiston's|Steller's|Red-crowned|Whooper|Crested) /, '')) : esc(hintWord(b))}</span>
+    <span class="tv-x-slot-cap ${found || b.legend ? '' : 'hint'}">${found ? esc(shortName(b)) : esc(hintWord(b))}</span>
   </button>`;
 }
 
@@ -628,7 +628,7 @@ function expLegendHTML(state, o, out) {
       <div class="tv-x-legend-text">
         <span class="tv-hook-k">The legend &middot; found ${esc(shortDate(at))}</span>
         <b class="tv-hook-who">${esc(L.name)}</b>
-        <span class="tv-x-small">The carved owl keeps watch on your porch rail. Seeing it again pays ${ICONS.coin}${fmtNum(lr.footage?.coins || 0)} ${ICONS.feather}${lr.footage?.feathers || 0}.</span>
+        <span class="tv-x-small">The ${esc((L.souvenir ? L.souvenir.name : 'souvenir').toLowerCase())} keeps watch on your porch rail. Seeing it again pays ${ICONS.coin}${fmtNum(lr.footage?.coins || 0)} ${ICONS.feather}${lr.footage?.feathers || 0}.</span>
       </div></div>`;
   }
   // when it is sure, in words, so the pips never read like the "2/6 found" count: "sure at 6 (trail cam)", "sure at 7, 6 with a trail cam"
@@ -641,7 +641,7 @@ function expLegendHTML(state, o, out) {
     <span class="tv-x-legend-art sil">${xBird(o.legend, 58, false)}<i>?</i></span>
     <div class="tv-x-legend-text">
       <span class="tv-hook-k">The legend &middot; extremely rare</span>
-      <b class="tv-hook-who">Something huge, out after dark</b>
+      <b class="tv-hook-who">Something ${esc(hintLine(L))}</b>
       <div class="tv-x-meter">${cluePips(o.clues, o.pityAt)}</div>
       <span class="tv-x-small">${line}</span>
     </div></div>`;
@@ -736,7 +736,7 @@ function expTripHTML(state, now, freshFrom, notes) {
     </figure>`
     : xb(id).legend
     ? `<figure class="tv-seen secret ${i >= freshFrom ? 'fresh' : ''}" style="--tilt:${tilt(id, 7)}deg">
-      <span class="tv-q glow">?</span><figcaption>something at the stream</figcaption>
+      <span class="tv-q glow">?</span><figcaption>${esc(legendWords(t.expeditionId).spot)}</figcaption>
     </figure>`
     : `<figure class="tv-seen hidden ${i >= freshFrom ? 'fresh' : ''} is-new" style="--tilt:${tilt(id, 7)}deg" aria-label="A new bird: ${esc(hintLine(xb(id)))}">
       <span class="tv-x-hid">${xBird(id, 58, false)}<i>?</i></span>
@@ -777,7 +777,7 @@ function expPermitHTML(state, o, guide) {
   const chances = E.expeditionChances(state, o.expeditionId, guide) || [];
   const legendRow = o.legendFound ? null : chances.find(c => c.legend);
   const left = Math.floor(state.coins) - o.cost.coins;
-  const promise = o.complete ? 'A revisit: no new birds, but footage fees for every bird you film, and the cranes still dance.'
+  const promise = o.complete ? `A revisit: no new birds, but footage fees for every bird you film, ${esc(legendWords(o.expeditionId).revisit)}.`
     : o.missing.some(id => id !== o.legend) ? 'At least one bird you haven\u2019t found yet. If the legend stays hidden, a clue for the diary.'
     : o.clues >= o.pityAt ? 'Enough clues: this time the legend shows itself.' : 'The legend, or a clue for the diary. Never home empty-handed.';
   return `
@@ -815,6 +815,7 @@ function expPermitHTML(state, o, guide) {
 /** Coming home from an expedition: new finds with their keepsakes, the clue and its diary note, footage, the legend. */
 function expResultHTML(state, res, prev = {}) {
   const ex = EXPEDITION_BY_ID[res.expeditionId];
+  const words = legendWords(ex.id, ex.name);
   const legendNew = res.newFinds.includes(ex.legend);
   const others = res.newFinds.filter(id => id !== ex.legend);
   const heroId = legendNew ? ex.legend : others[0] || null;
@@ -837,13 +838,13 @@ function expResultHTML(state, res, prev = {}) {
         <div class="tv-lift tv-xlift"><div class="tv-pop">${xBird(heroId, 200)}</div>
           <span class="tv-call">&ldquo;${esc(hero.call)}&rdquo;</span></div>
       </div>
-      ${legendNew ? '<p class="tv-x-veilnote">Something huge is wading into the water...</p>' : ''}`;
+      ${legendNew ? `<p class="tv-x-veilnote">${esc(words.veil)}</p>` : ''}`;
     name = legendNew ? `
       <div class="tv-reveal-name">
         <span class="stamp tv-x-legendstamp">The legend!</span>
         <h2 class="tv-x-legendname">${esc(hero.name)}</h2>
         <p class="tv-sci">${esc(hero.sci)}</p>
-        <p class="tv-x-legendline">${rec.trips > 1 ? `${plural(rec.trips, 'expedition', 'expeditions')}${prev.clues ? ` and ${plural(prev.clues, 'clue', 'clues')} in the diary` : ''}, and` : 'On my very first expedition,'} there it was: wading into the stream for its supper.</p>
+        <p class="tv-x-legendline">${rec.trips > 1 ? `${plural(rec.trips, 'expedition', 'expeditions')}${prev.clues ? ` and ${plural(prev.clues, 'clue', 'clues')} in the diary` : ''}, and` : 'On my very first expedition,'} there it was: ${esc(words.there)}.</p>
       </div>` : `
       <div class="tv-reveal-name">
         <h2>${esc(hero.name)}</h2>
@@ -854,7 +855,7 @@ function expResultHTML(state, res, prev = {}) {
     stage = res.clueGained
       ? `<div class="tv-x-cluehero"><span class="tv-x-legend-art sil">${xBird(ex.legend, 120, false)}<i>?</i></span></div>`
       : `<div class="tv-x-cluehero day"><img alt="" src="${expeditionImage(res.expeditionId)}"></div>`;
-    name = `<div class="tv-reveal-name"><h2>${res.clueGained ? 'Not tonight...' : 'Old friends'}</h2>
+    name = `<div class="tv-reveal-name"><h2>${res.clueGained ? esc(words.missed) : 'Old friends'}</h2>
       <p class="tv-sci">${res.clueGained ? 'but it was here. I found a clue.' : 'Every bird here is already in the journal.'}</p></div>`;
   }
   const parts = [];
@@ -877,7 +878,7 @@ function expResultHTML(state, res, prev = {}) {
   return `
   <div class="tv-reveal tv-xreveal ${legendNew ? 'legend veiled' : ''}" style="--accent:${ex.palette.accent}">
     <div class="tv-reveal-scroll">
-      ${legendNew ? `<p class="tv-kicker tv-x-veilonly">The last night at the ${esc(ex.name)}, down by the stream...</p>` : ''}
+      ${legendNew ? `<p class="tv-kicker tv-x-veilonly">${esc(words.kicker)}</p>` : ''}
       <p class="tv-kicker tv-x-afteronly">Back from the ${esc(ex.name)}${legendNew ? ', and my hands are still shaking...' : hero ? ', with a new page...' : '...'}</p>
       ${stage}${name}
       <div class="tv-reveal-text">${parts.join('')}${totalLine}</div>
