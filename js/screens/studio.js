@@ -112,7 +112,7 @@ let sel = { kind: 'seed', id: 'mixed_seed' };   // what a tap on a nook puts the
 let mode = 'food';           // the setup panel: 'food' | 'vessel' | 'decor'
 let selSlot = -1;            // the slot being crafted (-1: the first front slot)
 let selDecor = 0;            // the decor spot being decorated
-let chat = { id: null, seen: 0, recent: [], nextIdle: 0, mood: null, layoutAt: 0 };
+let chat = { id: null, seen: 0, late: [], recent: [], nextIdle: 0, mood: null, layoutAt: 0 };
 let lastFc = null;          // the forecast numbers before the last change: a readout that moved gets a green/red wiggle
 let justUnlocked = null;    // a setup that was just unlocked: a stamp on the scene instead of a toast
 let confirmLive = false;    // the go-live button was tapped on a risky layout: show the "go live anyway?" card
@@ -789,8 +789,14 @@ function clipLine(clip, seed) {
   if (clip.kind === 'flock') return fresh([`FLOCK INCOMING. ${clip.count} ${plural(b)}`, `the ${b} family reunion is here`], seed);
   return fresh([`first time we've seen a ${b} on here!`, `new guest alert: ${b}`, `${b} debut!! welcome`], seed);
 }
+/** Place and mood lines that are true right now: one that names a kind of bird waits until such a bird is in shot. */
+const KIND_WORD = /\b(dove|woodpecker)s?\b/i;
+const trueNow = (pool, shown) => pool.filter(line => {
+  const kind = KIND_WORD.exec(line);
+  return !kind || shown.some(b => birdName(b.speciesId).toLowerCase().includes(kind[1].toLowerCase()));
+});
 /** Chat about the setup itself: the centrepiece, dishes running low, how busy it is, where we are. */
-function layoutLine(si, seed) {
+function layoutLine(si, seed, shown) {
   const pool = [];
   const st = si.stage, live = si.spots.filter(s => s && s.left > 0);
   const keyOf = s => cellKey(s.cell);
@@ -804,7 +810,7 @@ function layoutLine(si, seed) {
   if (vs.length) { const v = vs[Math.floor(hash01(seed + 'v') * vs.length)]; pool.push(`where did you get the ${v.name.toLowerCase()}?? i need one`, `the ${v.name.toLowerCase()} is adorable`); }
   if (si.decor.some(Boolean)) pool.push('the little decorations!! so much care in this', 'love the details on the set');
   if (si.sign) pool.push(`"${si.sign}" lol the sign`, `reading the sign: "${si.sign}". yes.`);
-  pool.push(...(LOC_LINE[si.location] || []));
+  pool.push(...trueNow(LOC_LINE[si.location] || [], shown));
   if (si.wrapAt) pool.push('last dish standing, this was a lovely stream', 'wrapping up soon? thanks for the stream!!', 'only crumbs left, see you next stream');
   const low = live.find(s => s.pct < 0.2);
   if (low) pool.push(`the ${keyName(keyOf(low))} is nearly gone`, `someone top up the ${keyName(keyOf(low))} please`);
@@ -828,13 +834,28 @@ function logLine(state, si, e, seed) {
   return fresh(guestPool(bird, keyName(e.food), e.n || 1, hash01(seed + 'v') < 0.3 ? vessel : null, loc && loc.known && loc.known.includes(bird.id) ? loc.name : ''), seed);
 }
 const critArt = e => critterSVG(e.crit, { size: 26, pose: 'sit' });
-function seedChat(state, si, log, now) {
+/** The guests a viewer can see: drawn on the cam (camCast leaves some out) and inside the running shot. */
+function guestsInShot(si) {
+  const shot = dir.shots[dir.cur], wide = !shot || !!shot.wide;
+  const x0 = wide ? 0 : shot.x0 + 12, x1 = wide ? 400 : shot.x0 + 400 / shot.z - 12;   // 12: a close shot drifts a little
+  return [...camCast(si, wide).values()]
+    .filter(({ b, i, perch }) => { const x = birdBox(si.stage, si.vessels, b, i, perch).left * 4; return x >= x0 && x <= x1; })
+    .map(({ b }) => b);
+}
+/** Are all the birds that a line about this event would name in shot? (Critter and full-house lines name none.) */
+function namesInShot(e, shown) {
+  if (e.k === 'critter' || e.clip === 'crowd') return true;
+  return [e.sp, e.clip === 'squabble' ? e.other : e.sp].every(id => shown.some(b => b.speciesId === id));
+}
+const LATE_MS = 20000;   // how long the chat waits for the cam to show a bird before it lets the moment pass
+function seedChat(state, si, log, now, shown) {
   const mood = E.streamForecast(state, { stageId: si.stageId, spots: si.spots.map(s => s && s.cell), rig: { vessels: si.vessels, roofs: si.roofs }, location: si.location }).mood;
-  chat = { id: si.id, seen: 0, recent: [], nextIdle: 0, mood, layoutAt: now + 20000 };
-  chatAdd(log, pick(HANDLES, si.id + 'h'), fresh(si.guestCount ? MOOD_LINE[mood] || IDLE_LINE : OPEN_LINE, si.id), null, '', si.elapsedMs > 120000 ? ago(si.elapsedMs) + ' ago' : '');
+  chat = { id: si.id, seen: 0, late: [], recent: [], nextIdle: 0, mood, layoutAt: now + 20000 };
+  chatAdd(log, pick(HANDLES, si.id + 'h'), fresh(si.guestCount ? trueNow(MOOD_LINE[mood] || IDLE_LINE, shown) : OPEN_LINE, si.id), null, '', si.elapsedMs > 120000 ? ago(si.elapsedMs) + ' ago' : '');
   // catch up on what happened while I was away: the last few things at the buffet, oldest first
   const past = si.log.slice(-9);
   for (const e of past) {
+    if (now - e.t <= 90000 && !namesInShot(e, shown)) continue;   // older lines say how long ago it was
     const k = `${e.t}:${e.k}:${e.sp}`;
     const line = e.k === 'hop' ? '' : logLine(state, si, e, k);
     if (line) chatAdd(log, pick(HANDLES, k + 'w'), line, e.k === 'critter' ? null : e.sp, e.k === 'clip' || e.k === 'critter' ? 'clip' : '', now - e.t > 90000 ? ago(now - e.t) + ' ago' : '', e.k === 'critter' ? critArt(e) : '');
@@ -982,7 +1003,7 @@ function camDirect(body, si, now) {
     dir.until = now + (dir.shots[want].wide ? 7000 : 12000) + Math.floor(hash01(`${si.id}h${dir.cuts}`) * (dir.shots[want].wide ? 3000 : 6000));
   } else if (want >= 0) dir.until = now + 6000;
 }
-function tickLive(body, state, now) {
+export function tickLive(body, state, now) {
   const si = E.streamInfo(state, now);
   if (!si) return;
   const set = (k, v) => { const n = body.querySelector(`[data-t="${k}"]`); if (n && n.textContent !== v) n.textContent = v; };
@@ -1011,14 +1032,19 @@ function tickLive(body, state, now) {
   camBirdsTick(body, si, now);
   camMomentTick(body, si, now);
   // chat reacts to what is on screen
-  const log = body.querySelector('.st-chatlog');
-  if (log && chat.id !== si.id) { log.innerHTML = ''; seedChat(state, si, log, now); }
+  const log = body.querySelector('.st-chatlog'), shown = guestsInShot(si);
+  if (log && chat.id !== si.id) { log.innerHTML = ''; seedChat(state, si, log, now, shown); }
   const fresh_ = si.log.filter(e => e.t > chat.seen);
-  if (fresh_.length) {
-    chat.seen = fresh_[fresh_.length - 1].t;
+  if (fresh_.length) chat.seen = fresh_[fresh_.length - 1].t;
+  const due = chat.late.concat(fresh_.slice(-6));
+  chat.late = [];
+  if (due.length) {
     let said = 0;
-    for (const e of fresh_.slice(-6)) {
+    for (const e of due) {
       if (said >= 3) break;
+      // a scuffle: the cam cuts to it (once)
+      if (e.clip === 'squabble' && fresh_.includes(e) && now - e.t < 60000) dir.tussle = { sp: e.sp, other: e.other, until: now + 3400 };
+      if (!namesInShot(e, shown)) { if (now - e.t < LATE_MS) chat.late.push(e); continue; }
       const k = `${e.t}:${e.k}:${e.sp}`;
       if (e.k === 'critter') {
         // the chat explodes: a burst of lines at once, and a banner over the cam
@@ -1029,10 +1055,9 @@ function tickLive(body, state, now) {
       }
       const line = logLine(state, si, e, k);
       if (!line) continue;
-      chatAdd(log, pick(HANDLES, k + 'w'), line, e.sp, e.k === 'clip' ? 'clip' : '');
+      chatAdd(log, pick(HANDLES, k + 'w'), line, shown.some(b => b.speciesId === e.sp) ? e.sp : null, e.k === 'clip' ? 'clip' : '');
       said++;
       if (e.k === 'clip') {
-        if (e.clip === 'squabble' && now - e.t < 60000) dir.tussle = { sp: e.sp, other: e.other, until: now + 3400 };
         const fl = body.querySelector('[data-t="clipflash"]');
         if (fl) { fl.textContent = e.clip === 'first' ? 'new guest!' : e.clip === 'flock' ? 'flock!' : e.clip === 'squabble' ? 'squabble!' : e.clip === 'crowd' ? 'full house!' : 'clip!'; fl.classList.remove('go'); void fl.offsetWidth; fl.classList.add('go'); }
       }
@@ -1042,16 +1067,16 @@ function tickLive(body, state, now) {
     const slot = Math.floor(now / 6000);
     if (chat.nextIdle) {
       const r = hash01(slot + 'k');
-      const on = si.birds[slot % Math.max(1, si.birds.length)];
+      const on = shown[slot % Math.max(1, shown.length)];
       let text = '', sp = null;
-      if (now >= chat.layoutAt && r < 0.3) { text = layoutLine(si, slot); chat.layoutAt = now + 25000; }
-      if (!text && r >= 0.3 && r < 0.42) text = fresh(LOC_LINE[si.location] || [], slot + 'p');
+      if (now >= chat.layoutAt && r < 0.3) { text = layoutLine(si, slot, shown); chat.layoutAt = now + 25000; }
+      if (!text && r >= 0.3 && r < 0.42) text = fresh(trueNow(LOC_LINE[si.location] || [], shown), slot + 'p');
       if (!text && si.critter && r < 0.7) text = fresh(critterLines({ crit: si.critter.kind, n: 0 }), slot + 'c');
       if (!text && on && r < 0.65) {
         const c = si.spots[on.spot] ? si.spots[on.spot].cell : null;
         text = fresh(guestPool(BIRD_BY_ID[on.speciesId], keyName(cellKey(c)), 1, null), slot); sp = text ? on.speciesId : null;
       }
-      if (!text) text = fresh(si.birds.length ? (r < 0.6 ? MOOD_LINE[chat.mood] || IDLE_LINE : IDLE_LINE) : si.guestCount ? EMPTY_LINE.concat(IDLE_LINE) : OPEN_LINE.concat(IDLE_LINE), slot + 'i') || fresh(IDLE_LINE, slot + 'j');
+      if (!text) text = fresh(si.birds.length ? (r < 0.6 ? trueNow(MOOD_LINE[chat.mood] || IDLE_LINE, shown) : IDLE_LINE) : si.guestCount ? EMPTY_LINE.concat(IDLE_LINE) : OPEN_LINE.concat(IDLE_LINE), slot + 'i') || fresh(IDLE_LINE, slot + 'j');
       if (text) chatAdd(log, pick(HANDLES, slot + 'i'), text, sp);
     }
     chat.nextIdle = now + 5000 + Math.floor(hash01(String(slot) + 'g') * 6000);
