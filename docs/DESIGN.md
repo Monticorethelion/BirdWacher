@@ -41,13 +41,16 @@ explains that currency: where it comes from and what it buys (`js/help.js`).
 ## Regions and birds
 
 - Six regions: Eastern Backyard, Pacific Coast, Desert Canyon, English Hedgerow, Rainforest Lodge, Outback Station.
-- 73 real species: 12 per region, plus a 13th in the Eastern Backyard (the Carolina wren). 24 of them were added in
-  1.6.0 (four per region; see [DECISIONS.md](DECISIONS.md), 2026-12-22). Rarity per region: four 1s, three 2s, two 3s,
-  two 4s and one 5.
+- 79 real species: 12 per region, plus a 13th in the Eastern Backyard (the Carolina wren), plus the start of the second
+  wave of backlog birds: American Robin, Red-bellied Woodpecker and Indigo Bunting in the Eastern Backyard (16 birds),
+  Northern Flicker (the red-shafted western form), Rufous Hummingbird and California Scrub-Jay on the Pacific Coast (15).
+  24 were added in 1.6.0 (four per region; see [DECISIONS.md](DECISIONS.md), 2026-12-22). Rarity per region: four 1s,
+  three 2s, two 3s, two 4s and one 5; the second wave adds a 1, a 2 and a 3 to each of its regions.
 - Each bird has a rarity from 1 (common) to 5 (very rare), favourite foods, favourite furniture or toys, a shyness,
   a keepsake, a journal note, a fun fact and a call.
-- **Look-alike pairs (1.6.1):** the other 47 species carry an `alikeNote`: once the bird has visited home, its journal page shows a "Male & female · look alike" section with a diary line on how the pair really differ (size, song, a small mark) or that they don't.
-- **Male and female (1.6.0):** 26 species (19 of the first 49, 7 of the new birds) whose female looks clearly different (`female: true` in the bird data) visit
+- **Look-alike pairs (1.6.1):** the other 49 species carry an `alikeNote`: once the bird has visited home, its journal page shows a "Male & female · look alike" section with a diary line on how the pair really differ (size, song, a small mark) or that they don't.
+- **Male and female (1.6.0):** 30 species (19 of the first 49, 7 of the 1.6.0 birds, 4 of the second wave: Red-bellied
+  Woodpecker, Indigo Bunting, Northern Flicker, Rufous Hummingbird) whose female looks clearly different (`female: true` in the bird data) visit
   as male or female, about half each. She is drawn in her own plumage on the porch, the bird card, photos and the
   feeder cam. Both share one journal page, which has a "Male & female" section (tap a look to show it big), a diary
   line about her, and a "pair seen" stamp once both have visited home. The journal grid marks ♂ and ♀ after the name.
@@ -117,12 +120,32 @@ explains that currency: where it comes from and what it buys (`js/help.js`).
   without the rackets, a buzzy call from the lek, a bare display twig, a drawing of the four-feathered tail, and a
   flicker of blue discs at first light. It brings home a carved gourd (a Peruvian mate burilado) with a hummingbird
   on it for the porch.
+- The third is **New Zealand Sanctuary Island**, sanctuary to sanctuary down the length of New Zealand, where the rarest
+  birds thrive where the predators are gone: the ferry to Tiritiri Matangi in the Hauraki Gulf (bags checked for
+  seeds and stowaway mice at the wharf; takahē grazing by the lighthouse, hihi at the sugar-water feeders), a kiwi
+  night walk at Tāwharanui north of Auckland, the wet road over Arthur's Pass for kea, the water taxi to Ulva Island
+  off Stewart Island / Rakiura for kākā, and last a volunteer stint with the Kākāpō Recovery team on Whenua Hou /
+  Codfish Island, an island nobody may land on without a permit (Ngāi Tahu and DOC have looked after the kākāpō
+  together since 1995, and the first clue says so). Takahē, Hihi, Kākā, Kea, North Island Brown Kiwi, and the legend, the
+  **Kākāpō**, the world's only flightless parrot, which lives on a few predator-free islands and is out at night. The
+  names are the ones New Zealanders use, with macrons. It costs 800 coins and a golden feather and takes 10 hours; a
+  guide costs 80 trinkets. Its diary scraps: the island map and the roster (every bird has a name and a transmitter),
+  chewed fern "chews" hanging off the fronds, a swept bowl on a ridge with tracks running out of it, a sweet musty
+  smell on the track, a green feather barred with black and yellow (drawn and left where it lay), the boom and the
+  "ching" from the ridge in a rimu year, and a night on the nest-minder roster. Its keepsakes are paper and odds and
+  ends (a checked ferry ticket, a hihi sketch, a pencil a kākā chewed, a kea-chewed wiper rubber, the red cellophane
+  from a kiwi walk, a page of the nest-minder's log), never a native bird's feather, which in New Zealand needs a
+  permit to keep. It brings home a little kākāpō a volunteer whittled from an old rimu floorboard: rimu is the tree
+  whose fruit tells the kākāpō when to breed, and a volunteer's carving keeps clear of pounamu and of Māori designs,
+  which are not ours to make into trinkets.
 - Expeditions use the same travel slot as trips: one trip or one expedition at a time. Birds waiting for an
   invitation never hold an expedition back.
 - Each bird has its own odds. The right camera gear helps with some (the trail cam for the fish owl, the zoom lens
   for the sea eagle, the tripod for the kingfisher, the parabolic mic for the Ural owl; in the Andes the tripod for
   the spatuletail at the feeder, the trail cam on the passionflowers for the swordbill, the parabolic mic for the
-  Jocotoco and the zoom lens for the mountain-toucan up in the canopy).
+  Jocotoco and the zoom lens for the mountain-toucan up in the canopy; in New Zealand the parabolic mic for the
+  kākāpō's boom, the zoom lens for the kākā in the canopy, the tripod for the kea (which tries to take it apart) and
+  the trail cam for the kiwi at night).
 - Each place's records are its own: its finds, clues, keepsakes and souvenir. Still one trip or one expedition at a
   time, wherever it goes.
 - **Every expedition brings home a new bird** while any of the five commoner birds is still missing, and you always
@@ -141,7 +164,7 @@ explains that currency: where it comes from and what it buys (`js/help.js`).
 - **On screen.** The travel desk has an Expeditions section after the regions. Before the 5th trip it is one sealed,
   frosted postcard that says how many trips are left and teases the place without naming its birds. After that, each
   expedition is a card: its name and tagline, its six birds (found ones in colour; the rest as silhouettes with a
-  one-word hint that tells them apart without naming them: tall, heavy, fierce, quick, pale (in the Andes: showy, round, nimble, shy, bold), and "legend"; never their
+  one-word hint that tells them apart without naming them: tall, heavy, fierce, quick, pale (in the Andes: showy, round, nimble, shy, bold; in New Zealand: stout, busy, noisy, cheeky, snuffly), and "legend"; never their
   call), the legend's clue meter (pips only, the sure pip marked) with one line under it: the chance next time in words
   and when it is sure ("Next time a very long shot, a long shot with a guide. Each miss adds a clue, sure at 6 (trail
   cam)."; while an expedition is out there: "I'm out there now. This one might be it..."), a "Field kit and notes" fold
@@ -180,13 +203,16 @@ explains that currency: where it comes from and what it buys (`js/help.js`).
   scraps found so far (empty slots for the rest) and its souvenir. Expedition birds stay out of the porch
   catalog, its counts, the visiting list and the keepsake shelf.
 - **On the porch:** once found, the carved fish owl stands at the far left of the railing, clear of the corner post
-  (tap it for a line about it), and the Andes' carved gourd has its own place just to its right, so the two never
-  overlap and neither moves when the other arrives. The first time the porch shows a souvenir, it glows and hops and
+  (tap it for a line about it), and the Andes' carved gourd and New Zealand's rimu kākāpō each have their own place to
+  its right, in that order, so they never overlap and none moves when another arrives; all three stay well left of
+  the feeder. The first time the porch shows a souvenir, it glows and hops and
   a note says where it came from. Railing birds keep clear of them.
 - Every expedition bird, keepsake, scene and souvenir has its own drawing in `js/art/expedition.js` (Hokkaido in
-  1.7.0, the Andean Antpitta Farm in 1.8.0). An unknown id draws a dashed "?" placeholder.
+  1.7.0, the Andean Antpitta Farm in 1.8.0, New Zealand Sanctuary Island in 1.9.0). An unknown id draws a dashed "?" placeholder: New Zealand Sanctuary
+  Island has no art yet.
 - The screens' words for a legend still in the dark (where it shows up, the reveal, the revisit's promise) are each
-  place's own: "something at the stream" for the fish owl, "something at the feeders" for the spatuletail
+  place's own: "something at the stream" for the fish owl, "something at the feeders" for the spatuletail,
+  "something on the night track" for the kākāpō
   (`legendWords` in `js/screens/xwords.js`).
 - A finished expedition can be **revisited** for half the coins and no feather: no new birds, but footage fees, the
   chance of the fish owl again, and the joy of watching cranes dance. On average a revisit costs more than it brings
@@ -195,7 +221,8 @@ explains that currency: where it comes from and what it buys (`js/help.js`).
   whole set, since the other five come in five expeditions at most. With the trail cam, the 6th (7th at worst); with
   every camera and a guide, the 4th (7th at worst). About 1 in 25 players find it on their very first expedition. No
   expedition ever comes home with nothing: a new bird or a clue every time. The Andes measure the same (the legend's
-  odds and the pity rule are the same; the tripod plays the trail cam's part).
+  odds and the pity rule are the same; the tripod plays the trail cam's part), and so does New Zealand (the parabolic
+  mic plays it there).
 
 ## The livestream (feeder cam)
 

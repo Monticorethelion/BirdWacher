@@ -37,10 +37,10 @@ Ideas, open questions and unbuilt plans. Nothing here is decided. When Monti app
 - **Second wave of new birds** (from the 2026-12-22 research, not approved): the 36 candidates left after the first
   wave of 24 (see [DECISIONS.md](DECISIONS.md), 2026-12-22, and the
   [research doc](https://claude.ai/artifact/QhU59okv1FS6Dnic7J1yVy)), maybe as seasonal visitors:
-  - Eastern Backyard: Red-bellied Woodpecker, American Robin, Rose-breasted Grosbeak, Indigo Bunting, Red-winged
-    Blackbird, White-throated Sparrow
-  - Pacific Coast: Northern Flicker, Rufous Hummingbird, Band-tailed Pigeon, Golden-crowned Sparrow, California
-    Scrub-Jay, Townsend's Warbler
+  - Eastern Backyard: Rose-breasted Grosbeak, Red-winged Blackbird, White-throated Sparrow (Red-bellied Woodpecker,
+    American Robin and Indigo Bunting were added 2026-12-23)
+  - Pacific Coast: Band-tailed Pigeon, Golden-crowned Sparrow, Townsend's Warbler (Northern Flicker, Rufous
+    Hummingbird and California Scrub-Jay were added 2026-12-23)
   - Desert Canyon: Inca Dove, Hooded Oriole, Gilded Flicker, Black-throated Sparrow, Abert's Towhee, Elf Owl
   - English Hedgerow: Coal Tit, Song Thrush, Dunnock, House Sparrow, Eurasian Nuthatch, Eurasian Jay
   - Rainforest Lodge: Rufous-tailed Hummingbird, Collared Aracari, Bananaquit, Hoffmann's Woodpecker, Golden-hooded
@@ -102,8 +102,27 @@ What the critics still want:
   - The cock-of-the-rock's crest was reworked in the polish pass after the critic's last look (a rounded dome with
     the bill tip showing); a fresh critic hasn't scored that change yet.
   - The locked "sealed postcard" teaser only shows the first expedition.
+- **New Zealand Sanctuary Island, critic leftovers** (1.9.0, 2026-12-23). Facts critic 8/10 accuracy, 8/10 charm.
+  Final art critic after 3 loops: 8/10 polish, 8.5/10 accuracy ("close, not wowed"). A polish pass then softened the
+  takahē wing (the critic's biggest leftover), the kākāpō barring and the wiper keepsake; not re-scored.
+  - The night scene (Whenua Hou) still uses the day scene's layout: sea at left, hill at right, the same tree spot.
+  - The kea's scallops are still regular rows; vary them and fade them on the breast and nape.
+  - The takahē wing blend uses an SVG blur mask, checked in Chromium only, not yet on an Android WebView.
+  - Kākāpō Recovery volunteers apply; the game's framing ("on the roster") is a simplification.
+
+- **Second wave of new birds, part 1, critic leftovers** (1.10.0, 2026-12-23). Final birder critic after 3 loops:
+  8.5/10 polish, 8.5/10 accuracy ("close, not wowed").
+  - Northern Flicker: in the dust bath and sleep the black bib wraps round the neck like a collar; in sleep and sing
+    the male's red moustache runs off the gape and reads a little like a mouth.
+  - Indigo Bunting female: the buff wing bars are long slashes; two short faint bars on the shoulder would be truer.
+    The male shows no wing in flight.
+  - Rufous Hummingbird female: at journal size the orange throat spot sits like a lip under the bill.
+  - California Scrub-Jay: the flying tail is a flat paddle. Red-bellied female: the red nasal tuft reads like a
+    nose dot.
 
 ## Known bugs
 
 - The shop's stream-treat note still says "One per stage spot. On a ★ spot a treat is a centrepiece". It should
   say one per nook, and a centrepiece on the ★ pedestal (`js/screens/shop.js:261`).
+- A bird on a back-row trellis seat (spot 3) can stand in front of the expedition souvenirs on the railing (seen
+  2026-12-23 with the carved owl and the gourd; the trellis's second seat could also cover the third souvenir).

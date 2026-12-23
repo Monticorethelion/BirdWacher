@@ -25,6 +25,12 @@ const HINTS = {
   sword_billed_hummingbird: ['nimble', 'nimble, at the long pink flowers'],
   jocotoco_antpitta: ['shy', 'shy, in the bamboo down south'],
   plate_billed_mountain_toucan: ['bold', 'bold, high in the fruiting trees'],
+  kakapo: ['legend', 'heavy, on an island you need a permit for'],
+  takahe: ['stout', 'stout, in the grass by the lighthouse'],
+  hihi: ['busy', 'busy, at the sugar-water feeders'],
+  kaka: ['noisy', 'noisy, in the island treetops'],
+  kea: ['cheeky', 'cheeky, up on the mountain pass'],
+  north_island_brown_kiwi: ['snuffly', 'snuffly, in the leaf litter at night'],
 };
 const SIZE = { s: 'small', m: 'mid-sized', l: 'big', xl: 'big' };
 
@@ -45,6 +51,7 @@ const SHORT = {
   crested_kingfisher: 'Kingfisher', ural_owl: 'Ural Owl',
   marvelous_spatuletail: 'Spatuletail', andean_cock_of_the_rock: 'Cock-of-the-rock', giant_antpitta: 'Giant Antpitta',
   sword_billed_hummingbird: 'Swordbill', jocotoco_antpitta: 'Jocotoco', plate_billed_mountain_toucan: 'Mountain-Toucan',
+  kakapo: 'Kākāpō', takahe: 'Takahē', hihi: 'Hihi', kaka: 'Kākā', kea: 'Kea', north_island_brown_kiwi: 'Brown Kiwi',
 };
 /** A found expedition bird's short name: "Sea Eagle", "Swordbill". */
 export function shortName(bird) {
@@ -82,6 +89,20 @@ const LEGEND_WORDS = {
     rumour: 'Everyone at the lodges talks about it, and everyone hopes for a photo. Something tiny that lives in one valley and nowhere else.',
     hidden: 'Every morning it stays hidden, I find a clue.',
     souvenir: 'the day I find it',
+  },
+  nz_sanctuary_island: {
+    spot: 'something on the night track',
+    news: 'Something happened on the island.',
+    sighting: 'something big and green came walking up the track last night...',
+    kicker: 'The last night at the {name}, out on the island track...',
+    veil: 'Something heavy is walking up the track...',
+    there: 'waddling up the track in the dark, smelling sweet and musty',
+    missed: 'Not tonight...',
+    pieced: 'after the night on the island track',
+    revisit: 'and the takahē still graze by the lighthouse',
+    rumour: 'Everyone on the volunteer roster talks about it, and you can\'t just go and see one. Something heavy that walks the island tracks after dark.',
+    hidden: 'Every night it stays hidden, I find a clue.',
+    souvenir: 'the night I find it',
   },
 };
 const LEGEND_DEFAULT = {
