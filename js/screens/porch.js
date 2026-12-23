@@ -2,7 +2,7 @@
 // mount(el, ctx) builds the scene once, then a 1 s store subscription diffs visitors / gifts / panel
 // in place (by visitorId and giftId), so animations and taps survive the tick.
 import * as E from '../engine.js';
-import { count, withA } from '../ui.js';
+import { count, withA, withThe } from '../ui.js';
 import { ITEM_BY_ID } from '../data/items.js';
 import { BIRD_BY_ID, REGIONS } from '../data/birds.js';
 import { EXPEDITIONS, EXPEDITION_BIRD_BY_ID } from '../data/expeditions.js';
@@ -287,7 +287,7 @@ export function mount(el, ctx) {
       const w = SOUV_W, hh = w * W / H;
       const sv = h(`<button class="pb-souvenir" data-souvenir="${x.souvenir.id}" aria-label="${esc(x.souvenir.name)}"
         style="left:${(x.x - w / 2) * 100}%;top:${(PORCH_ANCHORS.railTop - hh * 0.94 + 0.002) * 100}%;width:${w * 100}%;height:${hh * 100}%">${souvenirSVG(x.souvenir.id, { size: 64 })}</button>`);
-      sv.onclick = e => { e.stopPropagation(); if (arranging) return; sv.classList.remove('hop'); void sv.offsetWidth; sv.classList.add('hop'); note(`The ${x.souvenir.name.toLowerCase()} from the ${x.expedition.name} keeps an eye on the feeder for me.`); };
+      sv.onclick = e => { e.stopPropagation(); if (arranging) return; sv.classList.remove('hop'); void sv.offsetWidth; sv.classList.add('hop'); note(`The ${x.souvenir.name.toLowerCase()} from ${withThe(x.expedition.name)} keeps an eye on the feeder for me.`); };
       porchEl.appendChild(sv);
     }
     placements = {};
@@ -643,7 +643,7 @@ export function mount(el, ctx) {
       if (!sv) return;
       try { localStorage.setItem(SOUV_SEEN_KEY, JSON.stringify([...seen, x.souvenir.id])); } catch {}
       sv.classList.remove('welcome'); void sv.offsetWidth; sv.classList.add('welcome');
-      note(`The ${x.souvenir.name.toLowerCase()} from the ${x.expedition.name} has found its place on the porch rail.`);
+      note(`The ${x.souvenir.name.toLowerCase()} from ${withThe(x.expedition.name)} has found its place on the porch rail.`);
     };
     setTimeout(go, 900);
   }

@@ -2,10 +2,11 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { BIRDS } from '../js/data/birds.js';
-import { EXPEDITION_BIRDS } from '../js/data/expeditions.js';
+import { EXPEDITIONS, EXPEDITION_BIRDS } from '../js/data/expeditions.js';
 import { STAGE_BY_ID } from '../js/data/items.js';
-import { count, withA } from '../js/ui.js';
+import { count, withA, withThe } from '../js/ui.js';
 import { aBird } from '../js/screens/porch.js';
+import { legendWords } from '../js/screens/xwords.js';
 import { guestPool, clipLine, clipCaption, layoutLine, grantTask } from '../js/screens/studio.js';
 
 // names that start with a vowel letter but not with a vowel sound: "a European Robin", "a Ural Owl"
@@ -44,6 +45,11 @@ test('text: a flock of titmice, and regions with "the"', () => {
   assert.equal(clipCaption({ kind: 'flock', speciesId: 'tufted_titmouse', count: 3 }), 'A flock of 3 Tufted Titmice drops in');
   assert.equal(clipCaption({ kind: 'flock', speciesId: 'house_finch', count: 3 }), 'A flock of 3 House Finches drops in');
   assert.match(grantTask({ type: 'photo_group', goal: 3, params: { group: { kind: 'region', value: 'pacific_coast' } } }), /^Photograph 3 different birds from the Pacific Coast\./);
+  for (const ex of EXPEDITIONS) {
+    const place = withThe(ex.name);
+    assert.equal(place, ex.id === 'nz_sanctuary_island' ? ex.name : `the ${ex.name}`);
+    assert.ok(legendWords(ex.id, ex.name).kicker.includes(` at ${place}`), legendWords(ex.id, ex.name).kicker);
+  }
 });
 
 test('live chat: "every dish has a customer" only when every dish has one', () => {

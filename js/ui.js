@@ -105,3 +105,5 @@ export function hash01(str) { let x = 2166136261; for (let i = 0; i < str.length
 export const count = (n, word, many = word + 's') => { const t = fmtNum(n); return `${t} ${t === '1' ? word : many}`; };
 /** The word with "a" or "an" in front, by sound: an American Goldfinch, but a European Robin and a Ural Owl. */
 export const withA = word => (/^(?!eu|ural)[aeiou]/i.test(word) ? 'an ' : 'a ') + word;
+/** A place with "the" in front, where its name takes one: the Hokkaido Winter Marsh, but New Zealand Sanctuary Island. */
+export const withThe = place => (/^New Zealand /.test(place) ? '' : 'the ') + place;

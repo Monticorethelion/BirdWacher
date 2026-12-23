@@ -2,7 +2,7 @@
 // filled pages folded away), the boarding pass, the trip postcard with live suitcase odds, the bring-home
 // reveal, and the habitat reserves. Owned by the travel part.
 import * as E from '../engine.js';
-import { count, withA } from '../ui.js';
+import { count, withA, withThe } from '../ui.js';
 import { REGIONS, BIRDS, BIRDS_BY_REGION, BIRD_BY_ID } from '../data/birds.js';
 import { EXPEDITIONS, EXPEDITION_BY_ID, EXPEDITION_BIRD_BY_ID } from '../data/expeditions.js';
 import { ITEM_BY_ID } from '../data/items.js';
@@ -873,14 +873,14 @@ function expResultHTML(state, res, prev = {}) {
   if (res.footage.length) parts.push(`<div class="tv-x-sec"><p class="label">Footage fees</p>
     <p class="tv-x-small">Filmed again, and the nature channel pays by rarity.</p>
     ${res.footage.map(f => `<div class="tv-x-fee"><span class="sticker">${xBird(f.speciesId, 36)}</span><span>${esc(xName(f.speciesId))}</span><span class="tv-x-fee-chips">${priceChips({ coins: f.coins, feathers: f.feathers })}</span></div>`).join('')}</div>`);
-  if (res.completed) parts.push(`<div class="tv-filled"><span class="stamp">Page complete!</span><span>Every bird of the ${esc(ex.name)} found: ${completeFeathers} golden feathers ${ICONS.feather}</span></div>`);
+  if (res.completed) parts.push(`<div class="tv-filled"><span class="stamp">Page complete!</span><span>Every bird of ${esc(withThe(ex.name))} found: ${completeFeathers} golden feathers ${ICONS.feather}</span></div>`);
   const total = { coins: res.coins, feathers: res.feathers };
   const totalLine = res.coins || res.feathers ? `<div class="tv-x-total"><span class="tv-pass-k">brought home</span>${priceChips(total)}${legendFeathers ? `<small>(${legendFeathers} feathers for the legend${completeFeathers ? `, ${completeFeathers} for the full page` : ''})</small>` : completeFeathers ? `<small>(${completeFeathers} for the full page)</small>` : ''}</div>` : '';
   return `
   <div class="tv-reveal tv-xreveal ${legendNew ? 'legend veiled' : ''}" style="--accent:${ex.palette.accent}">
     <div class="tv-reveal-scroll">
       ${legendNew ? `<p class="tv-kicker tv-x-veilonly">${esc(words.kicker)}</p>` : ''}
-      <p class="tv-kicker tv-x-afteronly">Back from the ${esc(ex.name)}${legendNew ? ', and my hands are still shaking...' : hero ? ', with a new page...' : '...'}</p>
+      <p class="tv-kicker tv-x-afteronly">Back from ${esc(withThe(ex.name))}${legendNew ? ', and my hands are still shaking...' : hero ? ', with a new page...' : '...'}</p>
       ${stage}${name}
       <div class="tv-reveal-text">${parts.join('')}${totalLine}</div>
     </div>
