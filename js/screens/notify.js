@@ -21,6 +21,8 @@ function seasonLine(regionId, season) {
     fall: `Autumn on the ${where}: some birds are getting ready to leave.`, dry: `The dry season has come to the ${where}.`, green: `The rains have come: it is the green season at the ${where}.` };
   return said[season] || `${SEASON_NAMES[season] || 'A new season'} at the ${where}.`;
 }
+/** The note for a bird's first visit in its seasonal plumage (v12). */
+export const seasonLookLine = id => `${cap(aBird(id))} in ${SEASON_LOOKS[id].label} plumage! A new look for the journal.`;
 const birdName = id => (BIRD_BY_ID[id] && BIRD_BY_ID[id].name) || 'a bird';
 const regionName = id => (REGIONS.find(r => r.id === id) || {}).name || 'far away';
 const xBirdName = id => (EXPEDITION_BIRD_BY_ID[id] && EXPEDITION_BIRD_BY_ID[id].name) || 'a rare bird';
@@ -407,7 +409,7 @@ export function install(ctx) {
       case 'newLook': {
         // the first female of a species whose female looks different: worth a note, it fills the other half of its journal page
         const st = store.get(), e = st && st.journal[ev.speciesId], sl = SEASON_LOOKS[ev.speciesId];
-        if (sl && ev.look === sl.variant) say(`A ${birdName(ev.speciesId)} in ${sl.label} plumage! A new look for the journal.`, { key: 'look:' + ev.speciesId + ev.look, prio: 2 });
+        if (sl && ev.look === sl.variant) say(seasonLookLine(ev.speciesId), { key: 'look:' + ev.speciesId + ev.look, prio: 2 });
         else say(`A female ${birdName(ev.speciesId)} is on the porch!${e && e.looks && e.looks.m ? ' Now you have seen the pair.' : ''}`, { key: 'look:' + ev.speciesId, prio: 2 });
         break;
       }

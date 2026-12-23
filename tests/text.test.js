@@ -6,6 +6,8 @@ import { EXPEDITIONS, EXPEDITION_BIRDS } from '../js/data/expeditions.js';
 import { STAGE_BY_ID } from '../js/data/items.js';
 import { count, withA, withThe } from '../js/ui.js';
 import { aBird, starsHTML } from '../js/screens/porch.js';
+import { seasonLookLine } from '../js/screens/notify.js';
+import { RARE_LOOK_NAMES, SEASON_LOOKS } from '../js/data/seasons.js';
 import { legendWords } from '../js/screens/xwords.js';
 import { guestPool, clipLine, clipCaption, layoutLine, grantTask } from '../js/screens/studio.js';
 
@@ -69,4 +71,11 @@ test('live chat: "every dish has a customer" only when every dish has one', () =
   assert.ok(crowded.length === 5 && !said(crowded).has('every dish has a customer'));
   const one = stage.slots.map((_, k) => stage.slotSpots[k][0]);   // a bird at each vessel
   assert.ok(said(one).has('every dish has a customer'));
+});
+
+test('text: birds in a seasonal plumage or a rare look', () => {
+  assert.equal(seasonLookLine('american_goldfinch'), 'An American Goldfinch in winter plumage! A new look for the journal.');
+  for (const id of Object.keys(SEASON_LOOKS)) checkArticles(seasonLookLine(id), BIRDS.find(b => b.id === id).name);
+  // the lines about rare looks ("a leucistic Blue Jay") have a fixed "a": a new look that needs "an" has to change them
+  for (const name of Object.values(RARE_LOOK_NAMES)) assert.equal(withA(name.toLowerCase()), `a ${name.toLowerCase()}`);
 });
