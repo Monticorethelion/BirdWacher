@@ -1540,6 +1540,7 @@ const BIRD_CM = {
   american_robin: 25, red_bellied_woodpecker: 24, indigo_bunting: 13, northern_flicker: 30, rufous_hummingbird: 8, california_scrub_jay: 29,
   inca_dove: 20, hooded_oriole: 19, gilded_flicker: 28, house_sparrow: 15, song_thrush: 23, eurasian_jay: 34,
   rufous_tailed_hummingbird: 10, bananaquit: 11, collared_aracari: 40, cockatiel: 32, spinifex_pigeon: 21, crimson_chat: 12,
+  white_throated_sparrow: 17, red_winged_blackbird: 22, rose_breasted_grosbeak: 20, golden_crowned_sparrow: 18, band_tailed_pigeon: 37, townsends_warbler: 12,
 };
 const ART_FILL = {
   black_capped_chickadee: 0.72, mourning_dove: 0.91, american_goldfinch: 0.62, northern_cardinal: 0.86, blue_jay: 0.98, carolina_wren: 0.68, baltimore_oriole: 0.84,
@@ -1557,6 +1558,7 @@ const ART_FILL = {
   american_robin: 0.89, red_bellied_woodpecker: 0.66, indigo_bunting: 0.6, northern_flicker: 0.97, rufous_hummingbird: 0.74, california_scrub_jay: 0.82,
   inca_dove: 0.91, hooded_oriole: 0.78, gilded_flicker: 0.8, house_sparrow: 0.7, song_thrush: 0.78, eurasian_jay: 0.88,
   rufous_tailed_hummingbird: 0.82, bananaquit: 0.56, collared_aracari: 0.83, cockatiel: 0.85, spinifex_pigeon: 0.8, crimson_chat: 0.62,
+  white_throated_sparrow: 0.74, red_winged_blackbird: 0.79, rose_breasted_grosbeak: 0.74, golden_crowned_sparrow: 0.76, band_tailed_pigeon: 0.96, townsends_warbler: 0.6,
 };
 const SIZE_CM = { s: 13, m: 24, l: 40 };
 /** Scene units per real cm on a layer of scale 1 (the 4-heap canoe, 154 units, is about 38 cm: a cosy, bird-sized vessel). */

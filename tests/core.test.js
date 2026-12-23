@@ -44,17 +44,19 @@ test('items: every fixed id exists once with the right category and a sane defin
   assert.ok(ITEM_BY_ID.tray_feeder.accepts.includes('mixed_seed'));
 });
 
-test('roster: 15 birds per region and 16 in the Eastern Backyard (12 each before the second wave), 91 in all, with the rarity spread', () => {
-  assert.equal(BIRDS.length, 91);
+test('roster: 15 birds per region, 18 on the Pacific Coast and 19 in the Eastern Backyard (12 each before the second wave), 97 in all, with the rarity spread', () => {
+  assert.equal(BIRDS.length, 97);
   assert.equal(new Set(BIRDS.map(b => b.id)).size, BIRDS.length);
   // every region: four 1s, three 2s, two 3s, two 4s, one 5 (the 2026-12-22 wave added a 1, 2, 3 and 4 to each);
   // Eastern Backyard has one extra friendly regular (rarity 2, the Carolina wren); the second wave (2026-12-23) added a
   // 1, 2 and 3 to the Eastern Backyard (robin, red-bellied woodpecker, indigo bunting) and the Pacific Coast (scrub-jay,
   // flicker, rufous hummingbird), then to the Desert Canyon (Inca dove, hooded oriole, gilded flicker) and the English
   // Hedgerow (house sparrow, song thrush, Eurasian jay), then to the Rainforest Lodge (rufous-tailed hummingbird,
-  // bananaquit, collared aracari) and the Outback Station (cockatiel, spinifex pigeon, crimson chat)
+  // bananaquit, collared aracari) and the Outback Station (cockatiel, spinifex pigeon, crimson chat), then a second 1, 2 and 3
+  // to the Eastern Backyard (white-throated sparrow, red-winged blackbird, rose-breasted grosbeak) and the Pacific Coast
+  // (golden-crowned sparrow, band-tailed pigeon, Townsend's warbler)
   const THREE = [1, 1, 1, 1, 1, 2, 2, 2, 2, 3, 3, 3, 4, 4, 5];
-  const SPREAD = { eastern_backyard: [1, 1, 1, 1, 1, 2, 2, 2, 2, 2, 3, 3, 3, 4, 4, 5], pacific_coast: THREE, desert_canyon: THREE, english_hedgerow: THREE, rainforest_lodge: THREE, outback_station: THREE };
+  const SPREAD = { eastern_backyard: [1, 1, 1, 1, 1, 1, 2, 2, 2, 2, 2, 2, 3, 3, 3, 3, 4, 4, 5], pacific_coast: [1, 1, 1, 1, 1, 1, 2, 2, 2, 2, 2, 3, 3, 3, 3, 4, 4, 5], desert_canyon: THREE, english_hedgerow: THREE, rainforest_lodge: THREE, outback_station: THREE };
   for (const r of REGIONS) {
     const rar = BIRDS.filter(b => b.region === r.id).map(b => b.rarity).sort();
     assert.deepEqual(rar, SPREAD[r.id] || [1, 1, 1, 1, 2, 2, 2, 3, 3, 4, 4, 5], r.id);
@@ -83,7 +85,7 @@ test('createInitialState: no home yet, starter kit, nothing happens until a home
   assert.deepEqual(E.tripOptions(s), []);
 });
 
-test('chooseHome: sets the region, its home birds (15; 16 in the Eastern Backyard), the starter feeder with seed; rejects bad input', () => {
+test('chooseHome: sets the region, its home birds (15; 18 on the Pacific Coast, 19 in the Eastern Backyard), the starter feeder with seed; rejects bad input', () => {
   for (const r of REGIONS) {
     const s = E.createInitialState(T0, 3);
     assert.equal(E.actions.chooseHome(s, { regionId: 'atlantis' }, T0).error, 'unknown_region');
@@ -92,7 +94,7 @@ test('chooseHome: sets the region, its home birds (15; 16 in the Eastern Backyar
     assert.equal(res.ok, true);
     assert.equal(res.events[0].type, 'homeChosen');
     assert.equal(s.homeRegion, r.id);
-    assert.equal(s.homeList.length, { eastern_backyard: 16 }[r.id] || 15);
+    assert.equal(s.homeList.length, { eastern_backyard: 19, pacific_coast: 18 }[r.id] || 15);
     assert.ok(s.homeList.every(id => BIRD_BY_ID[id].region === r.id));
     assert.equal(s.porch.feeder.itemId, 'tray_feeder');
     assert.equal(s.porch.feeder.seedId, 'mixed_seed');

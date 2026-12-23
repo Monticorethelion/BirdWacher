@@ -197,6 +197,7 @@ export const STREAM_STYLE_OF = Object.assign(Object.create(null), {
   diamond_dove: 'ground', willie_wagtail: 'ground', apostlebird: 'ground',
   american_robin: 'ground', northern_flicker: 'ground', inca_dove: 'ground', gilded_flicker: 'ground', song_thrush: 'ground',
   cockatiel: 'ground', spinifex_pigeon: 'ground', crimson_chat: 'ground',
+  white_throated_sparrow: 'ground', red_winged_blackbird: 'ground', golden_crowned_sparrow: 'ground',
   black_capped_chickadee: 'cling', chestnut_backed_chickadee: 'cling', blue_tit: 'cling', long_tailed_tit: 'cling',
   pileated_woodpecker: 'cling', acorn_woodpecker: 'cling', gila_woodpecker: 'cling', great_spotted_woodpecker: 'cling',
   ruby_throated_hummingbird: 'cling', annas_hummingbird: 'cling', costas_hummingbird: 'cling', white_necked_jacobin: 'cling', green_honeycreeper: 'cling',
@@ -204,6 +205,7 @@ export const STREAM_STYLE_OF = Object.assign(Object.create(null), {
   verdin: 'cling', great_tit: 'cling', red_legged_honeycreeper: 'cling',
   red_bellied_woodpecker: 'cling', rufous_hummingbird: 'cling',
   rufous_tailed_hummingbird: 'cling', bananaquit: 'cling',
+  townsends_warbler: 'cling',
 });
 export const STYLE_WORD = { ground: 'ground-feeder', perch: 'percher', cling: 'clinger' };
 // The two editable layers: FRONT is low and close to the lens (the ground-feeders' favourite), BACK is a shelf or
@@ -296,7 +298,8 @@ export const STREAM_LOCATIONS = [
       'vermilion_flycatcher', 'european_goldfinch', 'eurasian_bullfinch', 'bohemian_waxwing', 'blue_gray_tanager', 'green_honeycreeper', 'white_necked_jacobin',
       'budgerigar', 'splendid_fairywren', 'zebra_finch', 'eastern_bluebird', 'spotted_towhee', 'black_headed_grosbeak',
       'pyrrhuloxia', 'phainopepla', 'eurasian_blackbird', 'passerinis_tanager', 'great_kiskadee', 'red_legged_honeycreeper', 'willie_wagtail',
-      'indigo_bunting', 'rufous_hummingbird', 'northern_flicker', 'hooded_oriole', 'song_thrush', 'rufous_tailed_hummingbird', 'bananaquit', 'crimson_chat'],
+      'indigo_bunting', 'rufous_hummingbird', 'northern_flicker', 'hooded_oriole', 'song_thrush', 'rufous_tailed_hummingbird', 'bananaquit', 'crimson_chat',
+      'white_throated_sparrow', 'red_winged_blackbird', 'rose_breasted_grosbeak'],
     shun: ['pileated_woodpecker', 'varied_thrush', 'resplendent_quetzal'],
     desc: 'A sunny meadow where the garden gives up: tall grass, a hedge full of berries and the trees beyond. Bright birds and flowers.' },
   { id: 'deep_forest', name: 'Deep Forest', subs: 600, price: { coins: 1400, trinkets: 20 }, style: { ground: 0.85, perch: 1.1, cling: 1.4 }, rare: 1.7, viewers: 1.25,
@@ -304,11 +307,13 @@ export const STREAM_LOCATIONS = [
     known: ['pileated_woodpecker', 'blue_jay', 'carolina_wren', 'black_capped_chickadee', 'stellers_jay', 'acorn_woodpecker', 'varied_thrush', 'chestnut_backed_chickadee',
       'gila_woodpecker', 'cactus_wren', 'greater_roadrunner', 'great_spotted_woodpecker', 'long_tailed_tit', 'blue_tit', 'lessons_motmot', 'keel_billed_toucan',
       'resplendent_quetzal', 'laughing_kookaburra', 'australian_magpie', 'pink_cockatoo', 'white_breasted_nuthatch', 'red_breasted_nuthatch',
-      'great_tit', 'eurasian_wren', 'montezuma_oropendola', 'apostlebird', 'australian_ringneck', 'eurasian_jay', 'gilded_flicker', 'collared_aracari'],
+      'great_tit', 'eurasian_wren', 'montezuma_oropendola', 'apostlebird', 'australian_ringneck', 'eurasian_jay', 'gilded_flicker', 'collared_aracari',
+      'band_tailed_pigeon', 'townsends_warbler'],
     shun: ['mourning_dove', 'american_goldfinch', 'house_finch', 'gambels_quail', 'white_winged_dove', 'lesser_goldfinch', 'budgerigar', 'zebra_finch', 'galah',
       'crested_pigeon', 'rufous_collared_sparrow', 'ruby_throated_hummingbird', 'annas_hummingbird', 'costas_hummingbird', 'eastern_bluebird', 'bushtit',
       'curve_billed_thrasher', 'verdin', 'common_starling', 'diamond_dove', 'willie_wagtail', 'american_robin', 'indigo_bunting', 'rufous_hummingbird',
-      'california_scrub_jay', 'inca_dove', 'house_sparrow', 'cockatiel', 'spinifex_pigeon', 'crimson_chat'],
+      'california_scrub_jay', 'inca_dove', 'house_sparrow', 'cockatiel', 'spinifex_pigeon', 'crimson_chat',
+      'red_winged_blackbird', 'golden_crowned_sparrow'],
     desc: 'A dim, mossy clearing a long walk in. Tall trunks, ferns, shafts of light; woodpeckers, jays and the shy ones.' },
 ];
 export const LOCATION_BY_ID = Object.assign(Object.create(null), Object.fromEntries(STREAM_LOCATIONS.map(l => [l.id, l])));
