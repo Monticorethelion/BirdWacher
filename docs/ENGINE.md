@@ -806,6 +806,36 @@ Returned by `advance` and inside action results; delivered to `store.onEvent(fn)
 Tab badges: `state.gifts.length` (porch), finished grants + an unseen stream recap (studio),
 `state.trip && state.lastTick >= state.trip.endsAt` or `state.expedition && state.lastTick >= state.expedition.endsAt` (travel).
 
+## Seasons and rare looks (v12, 1.11.0)
+
+Data in `js/data/seasons.js`: `REGION_CLIMATE` (north / south / tropic), `SEASON_BY_MONTH`, `SEASON_NAMES`,
+`MIGRANT_MONTHS` (12 weights per migrant, January first), `SEASON_LOOKS` (`{variant, fVariant?, label, who, months}`),
+`SEASON_NOTES`, `RARE_LOOKS` (species whose rare look is not leucistic), `RARE_LOOK_DEFAULT`, `RARE_LOOK_NAMES`,
+`RARE_LOOK_NOTES`. Months are UTC calendar months.
+
+- **Season:** `seasonOf(regionId, t)`, `seasonInfo(regionId, t)` → `{id, name, climate, month, next: {id, name, at}}`.
+  `nextEvent` wakes at each month boundary ('month'); if a migrant's weight changes, the next arrival is redrawn, so
+  results do not depend on step size. `seasonTurned {regionId, season, from}` fires when the home season turns.
+- **Migrants:** a migrant's rate is multiplied by `max(TUNING.season.straggler, weight)` (0.1) in the home pool, the
+  stream pool, trip odds (`startTrip`, at the trip's start) and grant offers (only birds at 0.5 or more).
+  `presenceOf(id, t)`, `seasonMultOf(id, t)`, `migrantInfo(id, t)` → `{here, away, months, from, to, back, leaves}`.
+  `migrantBack {speciesId}` fires when a migrant lands in its months after more than `backAfterDays` (60) unseen.
+- **Seasonal looks:** `lookOf(id, poseSeed, t)` returns the seasonal variant (`'w'`, `'e'`, the female's `'wf'`) in its
+  months by a hash of the poseSeed (no RNG used); without `t` there is none (old callers). `visitorLook(v)` uses
+  `v.arrivedAt`. `femaleLook(look)` is true for `'f'` and a female's seasonal look; the journal files `'wf'` as `f`
+  (and as `wf`). Photos keep `look` and `season`.
+- **Rare looks:** `rareOf(id, poseSeed)` rolls `TUNING.rare.chance[rarity - 1]` (1/2100, 1/1050, 1/470, 1/210, 1/100) by a
+  hash of the poseSeed, never during the scripted opening; `rareLookOf(id)`. A rare visitor carries `morph`, stays
+  `stayMult` (1.5) times longer and gives at least one feather. Events: `rareArrived {speciesId, visitorId, morph,
+  first, leaveAt}`; `birdArrived` carries `morph`; `rarePhoto {speciesId, morph, reward}` on the first photo of the
+  look (by hand or the trail cam): `photoCoins` (60) × the rarity coin and `photoFeathers` (2). `takePhoto` returns
+  `rareFirst`. The journal entry's `rare` keeps the best photo of the look.
+- **Recap:** the away recap adds `rareVisits [{speciesId, morph}]`, `migrantsBack [speciesId]` and `season` (counts as
+  news). `birdStatus` adds `looks` (with the seasonal ones), `seasonLook`, `migrant`, `rareLook`, `rare`;
+  `journalCompletion` adds `rare`, `rarePhotos`, `seasonLooks`, `seasonLookTotal`.
+- **Pacing** (casual sim, 30 days): about 7 to 14 rare visits a month (2 to 3 a week, many while away), the first
+  in days 1 to 10.
+
 ## Expeditions
 
 Monti, 2026-12-22: "destinations that aren't tied to regional start locations but you can try to find extremely rare
@@ -1333,6 +1363,13 @@ still comes about 0.07 times an hour and the porch earns about a tenth of what i
   `cost {coins: 1e15, feathers: 9999, trinkets: 9999}` refunds 500 / 1 / 60). `guide` is read as `!!guide` (like
   trips). Clues are clamped to the new `pityClues` (7).
   Screens loop 3 (same v11, the field was simply added; VERSION stays 11): every save gets `expeditionNotes` (null when absent).
+- v11 -> v12 (seasons and rare plumages, 1.11.0): no new top-level fields. Journal entries keep a seasonal look
+  (`looks.w`, `looks.e`, `looks.wf`) only for a species in `SEASON_LOOKS` (`wf`, the winter female, only with `f`).
+  `e.rare` (`{look, firstAt, seen, photo}`) is repaired: `look` is always `rareLookOf(id)`, `firstAt` must be a finite
+  number (else the slot is dropped) and is clamped to `lastTick`, `seen` is at least 1, and `photo` must be this
+  species' photo (quality clamped to 1..5, `morph` set to the species' look) or null. Photos and visitors keep a
+  `morph` only when it is the species' own rare look. An unread away recap gets `rareVisits`, `migrantsBack` (unique)
+  and `season` repaired. Stable under `migrate(migrate(x))`. Tested in `tests/seasons.test.js`.
   Saved notes are repaired from the record and the rules, never trusted (they only tell, so nothing can be minted
   through them): an unknown expedition, a non-object or notes with no sighting the record holds give `null`; ids are
   de-duplicated and kept to that expedition's birds; a first find the record does not hold is dropped; every sighting
