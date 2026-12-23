@@ -535,3 +535,13 @@
 .jr-xsheet .jr-stat b small { display: inline-flex; align-items: center; gap: 1px; margin-left: 3px; white-space: nowrap; }
 .jr-xsheet .jr-stat b small svg { width: 15px; height: 15px; }
 .jr-xgo { display: block; min-height: 44px; margin: 16px auto 4px; }
+
+/* ---------- seasons and rare plumages (v12) ---------- */
+.jr-chip.jr-migrant { background: #e9f0de; }
+.jr-rare { display: flex; gap: 12px; align-items: center; padding: 6px 4px; }
+.jr-rare-art { flex: 0 0 auto; }
+.jr-rare.has .jr-rare-art { filter: drop-shadow(0 0 5px rgba(255, 238, 176, .95)); }
+.jr-rare-art.empty { opacity: .6; }
+.stamp.jr-rare-stamp { color: #b8860b; border-color: #b8860b; }
+.jr-shot { position: relative; }
+.jr-rare-mark { position: absolute; right: 4px; top: 2px; color: #e8b52a; text-shadow: 0 0 3px #fffaf0; font-size: 14px; z-index: 2; }

@@ -16,13 +16,14 @@ import { h, esc, openSheet, fmtNum, fmtDuration, hash01 } from '../ui.js';
 // ───────────────────────── shared bits ─────────────────────────
 const IMG = new Map();
 /** A region's scenery (no porch) as a cached image URL, cheap to show many times. */
-export function postcardImage(regionId) {
-  if (IMG.has(regionId)) return IMG.get(regionId);
-  const svg = backdropSVG(regionId, { timeOfDay: 'day', porch: false });
+export function postcardImage(regionId, season) {
+  const key = regionId + '|' + (season || '');
+  if (IMG.has(key)) return IMG.get(key);
+  const svg = backdropSVG(regionId, { timeOfDay: 'day', season, porch: false });
   let url;
   try { url = URL.createObjectURL(new Blob([svg], { type: 'image/svg+xml' })); }
   catch { url = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg); }
-  IMG.set(regionId, url);
+  IMG.set(key, url);
   return url;
 }
 
@@ -78,12 +79,13 @@ export function bringHomeOdds(state, regionId, guide = false, observed = []) {
   const listed = new Set(state.homeList);
   const missing = birds.filter(b => !listed.has(b.id));
   if (!missing.length) return null;
-  const key = `${regionId}|${guide ? 1 : 0}|${missing.map(b => b.id).join(',')}|${[...observed].sort().join(',')}`;
+  const at = state.trip && state.trip.regionId === regionId ? state.trip.startedAt : state.lastTick;   // migrants are mostly away out of season
+  const key = `${regionId}|${guide ? 1 : 0}|${missing.map(b => b.id).join(',')}|${[...observed].sort().join(',')}|${E.monthOf(at)}`;
   if (ODDS.has(key)) return ODDS.get(key);
   const W = T.tripPickWeight || [10, 7, 4, 2.5, 1.5];
   const boost = (T.guide && T.guide.rareBoost) || 2;
   const n = Math.min(T.tripSightings || 4, birds.length);
-  const w = b => W[b.rarity - 1] * (guide && b.rarity >= 3 ? boost : 1);
+  const w = b => W[b.rarity - 1] * (guide && b.rarity >= 3 ? boost : 1) * E.seasonMultOf(b.id, at);
   const obs = [...new Set(observed)];
   const out = {}; let total = 0;
   const seq = [];
@@ -272,6 +274,13 @@ function hookHTML(state, o) {
   </div>`;
 }
 
+/** "Winter there now" and, when some of its birds are migrants away for the season, who (v12). */
+function seasonLineHTML(state, regionId) {
+  const si = E.seasonInfo(regionId, state.lastTick);
+  const away = (BIRDS_BY_REGION[regionId] || []).filter(b => E.presenceOf(b.id, state.lastTick) === 0 && !state.homeList.includes(b.id));
+  const seen = away.filter(b => seenAway(state, b.id));
+  return `<p class="tv-season note">${esc(si.name)} there now${away.length ? ` &middot; ${seen.length === away.length ? `the ${seen.map(b => esc(b.name)).join(' and the ')} ${away.length === 1 ? 'is' : 'are'}` : `${away.length} of its birds ${away.length === 1 ? 'is' : 'are'}`} mostly away for the season` : ''}</p>`;
+}
 function destCardHTML(state, o, i) {
   const r = o.region;
   const ownedSet = new Set(o.owned);
@@ -281,8 +290,9 @@ function destCardHTML(state, o, i) {
   const f = featured(state, o);
   const slots = birds.map((b, i) => {
     const has = ownedSet.has(b.id), seen = !has && seenAway(state, b.id);
-    const cls = `tv-slot ${has ? 'home' : 'missing'} ${seen ? 'seen' : ''} ${!has && b.rarity >= 4 ? 'prize' : ''} ${f && f.b.id === b.id ? 'picked' : ''}`;
-    const label = has ? `${b.name}, home` : seen ? `${b.name}, spotted, not home yet` : `${anA(RARITY[b.rarity])} bird, not seen yet`;
+    const cls = `tv-slot ${has ? 'home' : 'missing'} ${seen ? 'seen' : ''} ${!has && E.presenceOf(b.id, state.lastTick) === 0 ? 'away' : ''} ${!has && b.rarity >= 4 ? 'prize' : ''} ${f && f.b.id === b.id ? 'picked' : ''}`;
+    const away = !has && E.presenceOf(b.id, state.lastTick) === 0;   // a migrant away for the season: rarely seen there now
+    const label = (has ? `${b.name}, home` : seen ? `${b.name}, spotted, not home yet` : `${anA(RARITY[b.rarity])} bird, not seen yet`) + (away ? ', mostly away for the season' : '');
     return has
       ? `<span class="${cls}" title="${esc(label)}">${bird(b.id, 40, 'perch')}${rarityDots(b.rarity)}</span>`
       : `<button class="${cls}" data-want="${o.regionId}|${b.id}" aria-label="Want this one: ${esc(label)}, ${esc(o.region.name)}, no. ${i + 1}" aria-pressed="${!!(f && f.wanted && f.b.id === b.id)}">${bird(b.id, 40, 'perch')}${rarityDots(b.rarity)}</button>`;
@@ -300,11 +310,12 @@ function destCardHTML(state, o, i) {
   <article class="tv-dest" style="--tilt:${tilt(o.regionId)}deg;--accent:${r.palette.accent}">
     <i class="tape ${TAPES[i % 4]}"></i>
     <div class="tv-dest-photo">
-      <img alt="" src="${postcardImage(o.regionId)}" loading="lazy">
+      <img alt="" src="${postcardImage(o.regionId, E.seasonOf(o.regionId, state.lastTick))}" loading="lazy">
       <span class="tv-dest-name">${esc(r.name)}</span>
       <span class="tv-post">${o.owned.length}/${o.total} home</span>
     </div>
     <p class="tv-dest-tag">${esc(r.tagline)}</p>
+    ${seasonLineHTML(state, o.regionId)}
     ${hookHTML(state, o)}
     <div class="tv-slots">${slots}</div>
     <p class="tv-slots-note">${o.owned.length ? `${o.owned.length} home` : 'none home yet'}${seenCount ? ` &middot; ${seenCount} spotted, not home yet` : ''} &middot; ${plural(o.missing.length - seenCount, 'never seen', 'never seen')}</p>

@@ -831,6 +831,8 @@ function seasonMult(bird, t) {
   const m = MIGRANT_MONTHS[bird.id];
   return m ? Math.max(T.season.straggler, m[monthOf(t)]) : 1;
 }
+/** seasonMult for screens (by species id): what the season does to a bird's rate and its trip odds at t. */
+export function seasonMultOf(speciesId, t) { return BIRD_BY_ID[speciesId] ? seasonMult(BIRD_BY_ID[speciesId], t) : 1; }
 /**
  * A migrant's calendar for screens, or null for a bird that is here all year:
  * {here: 0..1 now, away: true when out of its months, months: [12 weights], from, to (first and last month it is
@@ -3058,7 +3060,7 @@ export function journalCompletion(state) {
       if (e?.photoCount) o.photographed++;
       if (e?.keepsakeAt) o.keepsakes++;
       if (e?.bestQuality >= 5) o.fiveStar++;
-      if (b.female) { o.pairTotal++; if (e?.looks?.m && e?.looks?.f) o.pairs++; }
+      if (b.female) { o.pairTotal++; const sl = SEASON_LOOKS[b.id]; if ((e?.looks?.m || (sl && sl.who === 'm' && e?.looks?.[sl.variant])) && e?.looks?.f) o.pairs++; }
       if (e?.rare) { o.rare++; if (e.rare.photo) o.rarePhotos++; }
       if (SEASON_LOOKS[b.id]) { o.seasonLookTotal++; if (e?.looks?.[SEASON_LOOKS[b.id].variant]) o.seasonLooks++; }
     }
