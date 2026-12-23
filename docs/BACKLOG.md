@@ -52,8 +52,8 @@ Ideas, open questions and unbuilt plans. Nothing here is decided. When Monti app
     Red-winged Blackbird and White-throated Sparrow were added 2026-12-23)
   - Pacific Coast: none left (Northern Flicker, Rufous Hummingbird, California Scrub-Jay, Band-tailed Pigeon,
     Golden-crowned Sparrow and Townsend's Warbler were added 2026-12-23)
-  - Desert Canyon: Elf Owl (Inca Dove, Hooded Oriole, Gilded Flicker, Black-throated Sparrow and Abert's Towhee were
-    added 2026-12-23)
+  - Desert Canyon: none left (Inca Dove, Hooded Oriole, Gilded Flicker, Black-throated Sparrow and Abert's Towhee were
+    added 2026-12-23; the Elf Owl came as the desert's owl in 1.15.0)
   - English Hedgerow: none left (House Sparrow, Song Thrush, Eurasian Jay, Dunnock, Coal Tit and Eurasian Nuthatch were
     added 2026-12-23)
   - Rainforest Lodge: Hoffmann's Woodpecker, Golden-hooded Tanager, Buff-throated Saltator (Rufous-tailed
@@ -153,6 +153,21 @@ What the critics still want:
   - The takahē wing blend uses an SVG blur mask, checked in Chromium only, not yet on an Android WebView.
   - Kākāpō Recovery volunteers apply; the game's framing ("on the roster") is a simplification.
 
+- **Second wave of new birds, part 5, critic leftovers** (1.17.0, 2026-12-23). Final birder critic after 3 loops:
+  6.8/10 polish, 7/10 accuracy (Dunnock 7.5/8, Eurasian Nuthatch 7.5/8, Black-throated Sparrow 7/7, Abert's Towhee
+  6.5/6, Coal Tit 6/6.5). A polish pass then reshaped the coal tit's cheek (it kept reading as a grinning mouth), nape
+  and wing bars, gave the towhee a crisp black face, pale pink bill and a real rust undertail, gave the nuthatch legs on
+  the bark, moved the towhee's song marks off its face, and fixed the sparrow's face, bib and tail, the dunnock's back
+  and ear patch and the beech trunk (its hole read as an eye); not re-scored.
+  - Abert's Towhee: the black chin carried below the head shows as a small tab at journal size.
+  - Coal Tit: the two rows of wing dots can blur into faint streaks at 64 px.
+  - Black-throated Sparrow: the squeezed dust-bath eye next to the black lores can look like an "X" (house style).
+  - Dunnock: under the lifted wing in the flick pose the back is plain brown; it keeps the round-head sleep tufts.
+- **Shared bird-art style, idea for Monti** (2026-12-23, from the part 5 critic): the critic marked the same
+  template faults on every bird, old ones too: head circles with an outline ring, outlined "sticker" wings,
+  parallel-tick feather detail, flat plank tails, and ear-like tufts on round sleep heads. Fixing them would change
+  every existing bird, so it needs Monti's go-ahead. Also: in the Desert Canyon, the Curve-billed Thrasher lying flat
+  in the dust bath with its eyes shut reads as dead at a glance.
 - **Second wave of new birds, part 4, critic leftovers** (1.14.0, 2026-12-23). Final birder critic after 3 loops:
   7/10 polish, 7.5/10 accuracy (Grosbeak 7.5/7.5, Townsend's Warbler 7/7.5, White-throated Sparrow 7/6.5,
   Golden-crowned Sparrow 6.5/7, Band-tailed Pigeon 6.5/7, Red-winged Blackbird 6.5/7.5). A polish pass then gave the
@@ -168,7 +183,12 @@ What the critics still want:
   against the test's ceiling of 7, so more birds there may need a tuning decision on the arrival cap. With 97 birds and the seasons, 2 of 8 sixty-day
   Rainforest Lodge test games (seeds 1 and 6) end 2 keepsakes short of the full set (95/97); the test's own game (seed
   4) still completes it. With 11 more birds to come, a stronger keepsake catch-up for long-seen birds may be needed.
-  Not decided; for Monti.
+  Not decided; for Monti. Update with part 5 (1.17.0, 102 day birds): the test's own game (seed 4) now ends 100/102
+  at day 60 (the last two keepsakes come on days 68 and 72; before part 5 it finished on day 58), so the long-tail
+  keepsake test fails until Monti picks between letting collection run longer and a stronger catch-up (card in the
+  build thread, 2026-12-23). Arrival margins that moved with part 5: the Desert Canyon starter porch now averages
+  6.94 visits an hour against the ceiling of 7, and the roadrunner's honest chase on a cosy porch is 3.27 against the
+  test's limit of 3.50.
 - **Second wave of new birds, part 3, critic leftovers** (1.13.0, 2026-12-23). Final birder critic after 3 loops:
   6.9/10 polish, 7.4/10 accuracy (Bananaquit 7.5/8, Hummingbird 7/8, Cockatiel 7/7.5, Crimson Chat 7/7.5, Aracari
   6.5/7.5, Spinifex Pigeon 6/6.5). A polish pass then fixed the pigeon's wing bars, breast bands, face stripe and crest,

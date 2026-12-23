@@ -120,7 +120,7 @@ export const BIRD_BY_ID; export const BIRDS_BY_REGION; // lookups
 `birdSVG(speciesId, { pose = 'perch', size = 96, flip = false } = {})` -> SVG string.
 Poses: `perch`, `peck`, `sing`, `fluff`, `fly`, `sleep`. Each species must be recognisable and
 distinct (colour blocks, markings, silhouette) in a cut-paper / sticker style consistent with the
-scrapbook look. Also `keepsakeSVG(keepsakeId, {size})` for the 102 keepsakes (one per species).
+scrapbook look. Also `keepsakeSVG(keepsakeId, {size})` for the 108 keepsakes (one per species, owls included).
 
 ## Owls (1.15.0, `js/art/owl.js`)
 

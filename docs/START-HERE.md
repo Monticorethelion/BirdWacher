@@ -2,10 +2,17 @@
 
 **What it is:** a cozy idle birdwatching game for Android phones, in a scrapbook style. Put out a feeder on your
 porch, wait for birds, photograph them, run a bird-feeder livestream, and travel to bring new birds home.
-103 real species across 6 regions (6 of them owls that come at night), plus 18 rare birds on 3 expeditions. Plain web code (no build step) wrapped as a signed Android app.
+108 real species across 6 regions (6 of them owls that come at night), plus 18 rare birds on 3 expeditions. Plain web code (no build step) wrapped as a signed Android app.
 
 ## Status (2026-12-23)
 
+- **Version 1.17.0** (2026-12-23): the second wave of new birds, part 5 of 6: two more for the Desert Canyon
+  (Black-throated Sparrow, Abert's Towhee) and three more for the English Hedgerow (Dunnock, Coal Tit, Eurasian
+  Nuthatch), 102 day birds and 108 in all. No female looks and no migrants in this set. New signature poses: the towhee
+  scratch-kicks in leaf litter, the dunnock flicks a wing, the coal tit hangs under a spruce twig and the nuthatch climbs
+  head-down a beech trunk by its mud-collared nest hole. No save change. Birder critic over 3 loops: 6 → 6 → 6.8/10
+  polish and 6.5 → 6.5 → 7/10 accuracy, then a polish pass on its must-fix points (not re-scored). Leftovers and a
+  shared art-style note are in [BACKLOG.md](BACKLOG.md).
 - **Version 1.16.1** (2026-12-23): Remorce's PR 31. Fixes the 1.15.0 crash at "Who comes home with you?" when a
   trip spotted an owl and another new bird (it blocked all travel; a stuck save recovers with this version), owl
   cards after a trip, two open tabs undoing progress, the Refill price, "Go live again" with coins in the tip jar,
