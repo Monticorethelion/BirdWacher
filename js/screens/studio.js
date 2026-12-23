@@ -624,15 +624,18 @@ const canUndo = state => undo && undo.length === state.channel.layout.length;
 function readyHTML(state) {
   return `<div class="st-ready"><button class="btn secondary" data-act="readymade">Fill it for me<small>from my pantry, nothing to buy</small></button>${canUndo(state) ? '<button class="btn small sun" data-act="undo">Undo</button>' : ''}</div>`;
 }
+/** The food out now can go on air: some bird eats it, and it is in the pantry or I can pay for it. */
+const canAir = (state, f) => !f.reason && (f.ready || E.canAfford(state, f.buyPrice));
 /**
  * A ready-made spread from what is in the pantry: each food in turn over as many nooks as the stock covers, the rest free
- * mixed seed, all weighed by the same forecast and score as its own advice. Null when what is out does as well or better.
+ * mixed seed, all weighed by the same forecast and score as its own advice. Null when what is out does as well or better,
+ * or when nothing can be laid out.
  */
 export function readyMade(state) {
   const st = E.setupInfo(state).stage, open = E.setupInfo(state).slots.flatMap(sl => (sl.vessel ? sl.spots : []));
   const score = f => (f.reason ? -Infinity : f.net + 0.3 * f.fans);
   const now = E.streamForecast(state);
-  let best = null, top = now.ready || (!now.reason && E.canAfford(state, now.buyPrice)) ? score(now) : -Infinity;
+  let best = null, top = canAir(state, now) ? score(now) : -Infinity;
   for (const it of ITEMS.filter(i => i.category === 'seed')) {
     for (const scoops of [2, E.TUNING.stream.maxScoops]) {
       const nooks = it.free ? open.length : Math.min(open.length, Math.floor((state.pantry[it.id] || 0) / (scoops * st.scoop)));
@@ -1806,8 +1809,9 @@ export function mount(el, ctx) {
     }
     if (act === 'readymade') {
       const s = ctx.store.get(), spots = readyMade(s);
-      if (!spots) { ctx.toast('What is out now does better'); return; }
-      const f0 = E.streamForecast(s); lastFc = f0.reason ? null : fcNums(f0);
+      const f0 = E.streamForecast(s);
+      if (!spots) { ctx.toast(canAir(s, f0) ? 'What is out now does better' : f0.rig.open.some(Boolean) ? 'Not enough in my pantry that my birds eat' : 'Put a vessel on the stage first'); return; }
+      lastFc = f0.reason ? null : fcNums(f0);
       confirmLive = false; undo = s.channel.layout.some(Boolean) ? s.channel.layout.slice() : null;
       editing = true; ctx.store.dispatch('setStreamLayout', { spots }); editing = false;
       refreshSetup(); return;

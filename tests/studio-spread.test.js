@@ -61,3 +61,22 @@ test('"Try it" can be undone, one step at a time', t => {
   assert.deepEqual(p.layout(), second);
   assert.deepEqual(p.notes, []);
 });
+
+test('"Fill it for me" says why when it lays nothing out', async t => {
+  const says = (name, note, prepare, taps = 1) => t.test(name, t => {
+    const p = studio(t, prepare);
+    for (let k = 1; k < taps; k++) p.tap('readymade');
+    const before = p.layout();
+    p.tap('readymade');
+    assert.deepEqual(p.layout(), before);
+    assert.deepEqual(p.notes, [note]);
+  });
+  await says('no vessels', 'Put a vessel on the stage first', (s, run) => assert.ok(run('setStreamRig', { vessels: E.setupInfo(s).rig.vessels.map(() => null) }).ok));
+  await says('only birds that eat none of the seed I have', 'Not enough in my pantry that my birds eat', s => {
+    const have = ['mixed_seed', ...Object.keys(s.pantry).filter(k => s.pantry[k] > 0)];
+    const left = s.homeList.filter(id => !BIRD_BY_ID[id].diet.some(d => have.includes(d)));
+    assert.ok(left.length);
+    s.hidden = Object.fromEntries(s.homeList.filter(id => !left.includes(id)).map(id => [id, true]));
+  });
+  await says('the best spread is out already', 'What is out now does better', undefined, 2);
+});
