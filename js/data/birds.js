@@ -1854,7 +1854,7 @@ export const BIRDS = [
     keepsake: {
       id: 'turks_cap_flower',
       name: "Nibbled turk's-cap flower",
-      note: "A red turk's-cap flower off the hedge by the steps, the kind that never quite opens, with a neat crescent bitten out of one side. I did not know birds ate flowers until I watched the saltator do it.",
+      note: "A red turk's-cap flower off the hedge by the steps, the kind that never quite opens, with a ragged bite taken out of one side. I did not know birds ate flowers until I watched the saltator do it.",
     },
     blurb: 'A big, solid, olive-green bird with a grey face under an olive crown, a short white eyebrow and a heavy black bill. Under the bill a white chin, then a patch of warm buff on the throat, framed by a black stripe down each side. It sat on the fruit table working through a slice of papaya with great seriousness.',
     funFact: 'Saltators are fond of flowers as well as fruit: they bite off petals and whole blossoms and eat them, and they take nectar too. A pair keeps together all year round.',
@@ -2223,7 +2223,7 @@ export const BIRDS = [
       name: 'Gum blossom',
       note: 'A eucalyptus flower that fell off the coolabah by the tank: a little green cup crowned with a pom-pom of creamy stamens, still sticky. The miners had been squabbling over that branch all morning.',
     },
-    blurb: 'A pale grey honeyeater with a black mask curving under the eye and back over the ear, a bright yellow bill and legs, a patch of yellow skin behind the eye and a yellow wash on the forehead and down the sides of the throat. When it flew off there was a clean white rump. There were a dozen of them, piping at once, chasing every other bird out of the yard.',
+    blurb: 'A pale grey honeyeater with a black mask from the bill through the eye, curving down and back over the ear, a bright yellow bill and legs, a patch of yellow skin behind the eye and a yellow wash on the forehead and down the sides of the throat. When it flew off there was a clean white rump. There were a dozen of them, piping at once, chasing every other bird out of the yard.',
     funFact: 'Miners live in colonies and gang up on anything they think is a danger, from hawks and snakes to the station cat. "Miner" is an old spelling of "myna", though they are honeyeaters and no relation to mynas.',
     call: 'pwee-pwee-pwee! ... chur-chur-chur (a whole colony at once)',
   },
