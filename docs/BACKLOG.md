@@ -35,7 +35,7 @@ Ideas, open questions and unbuilt plans. Nothing here is decided. When Monti app
 - **Seasonal and time-of-day birds:** rare birds that only come in certain seasons or at certain times of day.
   Suggested by Claude on 2026-11-28, never approved.
 - **Night birds and the porch light** (Monti's idea, 2026-12-23: "We should consider some night birds too. Owls
-  showing up at night might be a nice addition to the more boring night scenes."). Claude's plan, not approved:
+  showing up at night might be a nice addition to the more boring night scenes."). **Approved 2026-12-23 ("Two parts, owls first"), see [DECISIONS.md](DECISIONS.md).** Claude's plan:
   [Night birds and the porch light](https://claude.ai/artifact/Ry3Xc6FU2MkKVMStZax6pU). Day birds mostly roost from
   8 PM to 5 AM (the seed lasts the night); the porch light comes on at dusk with moths round it; the Porch Lantern draws
   moth hunters; a new Owl Box draws box-nesting owls (now and then one dozes in its doorway by day); night birds are
