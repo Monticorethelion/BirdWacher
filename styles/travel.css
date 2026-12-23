@@ -188,16 +188,15 @@
 .tv-trip:empty { display: none; }
 .tv-trip { padding: 10px 16px 0; }
 .tv-card { position: relative; }
-.tv-front { position: relative; height: 150px; overflow: hidden; border: 7px solid var(--cream); border-bottom-width: 0; box-shadow: var(--shadow-paper); transform: rotate(-1deg); background: var(--paper-dark); }
-.tv-front img { width: 100%; height: 100%; object-fit: cover; object-position: 50% 24%; display: block; }
-.tv-greet { position: absolute; left: 0; right: 0; top: 0; padding: 8px 10px 22px; background: linear-gradient(rgba(59,47,42,.62), rgba(59,47,42,.5) 60%, transparent); font-family: var(--font-hand); font-size: 1.15rem; color: var(--cream); line-height: .95; text-shadow: 0 1px 1px rgba(0,0,0,.55), 0 0 6px rgba(59,47,42,.8), 0 0 14px rgba(59,47,42,.5); }
+.tv-front { position: relative; min-height: 150px; overflow: hidden; border: 7px solid var(--cream); border-bottom-width: 0; box-shadow: var(--shadow-paper); transform: rotate(-1deg); background: var(--paper-dark); }
+.tv-front img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: 50% 24%; display: block; }
+.tv-greet { position: relative; display: block; padding: 8px 10px 2em; background: linear-gradient(rgba(59,47,42,.62), rgba(59,47,42,.5) 60%, transparent); font-family: var(--font-hand); font-size: 1.15rem; color: var(--cream); line-height: .95; text-shadow: 0 1px 1px rgba(0,0,0,.55), 0 0 6px rgba(59,47,42,.8), 0 0 14px rgba(59,47,42,.5); }
 .tv-greet b { font-size: 2.1rem; }
 .tv-guide-tag { position: absolute; right: 8px; bottom: 8px; background: var(--tape-mint); padding: 2px 8px; font-family: var(--font-hand); font-size: 1.05rem; transform: rotate(-2deg); }
 .tv-done { position: absolute; right: 10px; bottom: 10px; font-size: 1.5rem; background: rgba(255,250,240,.88); }
 .tv-card.ready .tv-guide-tag { right: auto; left: 8px; }
-.tv-card.ready .tv-front { height: auto; min-height: 128px; display: flex; flex-direction: column; justify-content: space-between; }   /* the stamp sits under the name, however large the text */
-.tv-card.ready .tv-front img { position: absolute; inset: 0; }
-.tv-card.ready .tv-greet { position: relative; }
+.tv-card.ready .tv-front { min-height: 128px; display: flex; flex-direction: column; justify-content: space-between; }   /* the stamp sits under the name, however large the text */
+.tv-card.ready .tv-greet { padding-bottom: 22px; }
 .tv-card.ready .tv-done { position: relative; right: auto; bottom: auto; align-self: flex-end; margin: 0 10px 10px 0; }
 .tv-back { margin-top: -4px; padding: 14px 14px 12px; transform: rotate(.6deg); background-image: var(--grain), repeating-linear-gradient(transparent 0 27px, rgba(110,150,190,.22) 27px 28px); }
 .tv-wish { font-family: var(--font-hand); font-size: 1.9rem; font-weight: 700; margin: 0; color: var(--accent); filter: brightness(.8); }
@@ -600,7 +599,7 @@ button.tv-slot:active { background: rgba(59,47,42,.08); }
 /* permit */
 .tv-xpass .tv-pass-grid > div { justify-content: space-between; }
 /* three columns sized to their contents, spread across: the fare's two prices and the expedition's number never touch */
-.tv-xpass .tv-pass-grid { grid-template-columns: auto auto auto; justify-content: space-between; column-gap: 12px; }
+.tv-xpass .tv-pass-grid { display: flex; flex-wrap: wrap; justify-content: space-between; column-gap: 12px; }
 .tv-x-fare { gap: 10px !important; }
 .tv-x-fare > span { display: inline-flex; align-items: center; gap: 2px; }
 .tv-x-nobox { align-items: flex-end; }

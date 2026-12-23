@@ -479,7 +479,8 @@
 .jr-jump-lbl { flex: 0 0 auto; align-self: center; font-family: var(--font-hand); font-size: 1.05rem; color: var(--pencil); }
 
 /* ---------- expeditions (v11): travel-only places, their birds kept apart from the porch catalog ---------- */
-.jr-tabs .jr-tab { font-size: 1.12rem; padding: 4px 3px; }
+.jr-tabs { flex-wrap: wrap; }   /* with very large text the last tab moves to a second row */
+.jr-tabs .jr-tab { flex-basis: min-content; font-size: 1.12rem; padding: 4px 3px; }
 @media (max-width: 370px) { .jr-tabs .jr-tab { font-size: 1rem; padding: 4px 2px; } .jr-tabs { gap: 4px; padding-inline: 8px; } }
 .jr-xintro { margin: 0 6px 8px; font-size: 1.05rem; line-height: 1.15; }
 .jr-xpage { padding-top: 20px; }
