@@ -4,6 +4,7 @@ import android.app.Activity;
 import android.content.ActivityNotFoundException;
 import android.content.Intent;
 import android.net.Uri;
+import android.os.Bundle;
 import androidx.activity.result.ActivityResult;
 import com.getcapacitor.JSObject;
 import com.getcapacitor.Plugin;
@@ -52,5 +53,11 @@ public class SaveFilePlugin extends Plugin {
             return;
         }
         call.resolve(new JSObject().put("saved", true));
+    }
+
+    /** Android closes an app that hands it too much state, and Capacitor would hand it the whole save. So keep none. */
+    @Override
+    protected Bundle saveInstanceState() {
+        return null;
     }
 }
