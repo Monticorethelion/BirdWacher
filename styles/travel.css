@@ -244,6 +244,9 @@
 .tv-res .btn.small { min-height: 44px; }
 .tv-res .tv-short { font-size: 1.05rem; }
 .tv-max { font-size: 1rem; }
+.tv-move-wrap { padding: 14px 16px 26px; }
+.tv-move-birds { display: flex; flex-wrap: wrap; gap: 2px; margin: 2px 0 6px; }
+.tv-move-birds svg { width: 44px; height: 44px; }
 
 /* ===================================================================
    Sheets: boarding pass & bring-home reveal

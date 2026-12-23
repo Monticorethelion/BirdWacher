@@ -6,6 +6,10 @@ porch, wait for birds, photograph them, run a bird-feeder livestream, and travel
 
 ## Status (2026-12-23)
 
+- **Version 1.16.0** (2026-12-23): **moving house**. A "Move house" panel at the bottom of the Travel screen makes
+  another region home, for coins (300 + 60 per new local). The new region's birds (and its owl) join as locals; old
+  locals you've seen at the porch stay (Monti's choice), unseen ones go back to being trip finds; the old home
+  becomes a trip. See [DESIGN.md](DESIGN.md), "Travel".
 - **Version 1.15.0** (2026-12-23): **night and owls**, part 1 of Monti's night birds. The porch keeps the phone's
   hours: from 8 PM to 5 AM most day birds roost, the porch light draws moths, and an owl comes to the railing (one per
   region: Eastern and Western Screech-Owls, Elf Owl, Tawny Owl, Black-and-white Owl, Australian Boobook). A new Owl

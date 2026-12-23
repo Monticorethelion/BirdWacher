@@ -189,3 +189,20 @@ test('save upgrade v12 -> v13: no clock yet (null), no owl visitors, then the fi
   E.setTimeZone(m, 0);
   assert.equal(m.tzOffset, 0);
 });
+
+test('moving house (1.16.0): the new region\'s owl comes along as a local and visits at night; the old owl stays only if seen', () => {
+  const s = home('english_hedgerow', 7, 0, JULY);
+  run(s, 3);
+  const tawnySeen = !!s.journal.tawny_owl?.seenHome;
+  const t = Math.ceil(s.lastTick / DAY) * DAY + 22 * HOUR;   // move at 10 PM
+  E.advance(s, t);
+  const r = E.actions.moveHome(s, { regionId: 'eastern_backyard' }, t);
+  assert.equal(r.ok, true);
+  assert.ok(s.homeList.includes('eastern_screech_owl'));
+  assert.equal(s.homeList.includes('tawny_owl'), tawnySeen);
+  assert.ok(s.nextNightAt !== null, 'the night draw is booked for the new porch');
+  const log = run(s, 4);
+  assert.ok(log.some(x => x.id === 'eastern_screech_owl' && x.spot === 'night'), 'the new owl visits');
+  for (const x of log) assert.ok(s.homeList.includes(x.id), x.id);
+  for (const x of log) if (BIRD_BY_ID[x.id].night) assert.equal(x.spot, 'night');
+});
