@@ -125,10 +125,12 @@ svg { display: block; }
   transform: translateY(5px); transition: transform .18s cubic-bezier(.3,1.6,.5,1), background-color .18s;
   position: relative;
 }
+.tabs.tight .tab { font-size: .84rem; }
+.tabs.tight .tab .badge { font-size: 9px; padding: 0 3px; }
 .tab svg { width: 26px; height: 26px; flex: none; }   /* large text grows the tab, it does not squash the icon */
 .tab[aria-current] { background-color: var(--paper-light); color: var(--ink); transform: translateY(0); }
 .tab .badge {
-  position: absolute; top: 1px; right: 2px; min-width: 18px; padding: 0 5px;
+  position: absolute; top: -5px; right: 0; min-width: 18px; padding: 0 5px;
   border-radius: 9px; background: var(--berry-fill); color: #fff; font: 13px/1.4 var(--font-body);
 }
 .tab .badge:empty { display: none; }
@@ -203,6 +205,8 @@ p, li, .note, figcaption { text-wrap: pretty; }
 
 /* ---------- overlay / modal sheet ---------- */
 .overlay-root:empty { display: none; }
+/* a card is up: the page behind it holds still instead of redrawing for nobody */
+.screen[inert], .screen[inert] *, .screen[inert] *::before, .screen[inert] *::after { animation-play-state: paused !important; }
 .overlay-root { position: absolute; inset: 0; z-index: 20; display: flex; align-items: flex-end; justify-content: center; background: rgba(59,47,42,.5); animation: fade .2s; }
 .sheet {
   --pad-t: 22px; width: 100%; max-height: 88%; overflow-y: auto; padding: var(--pad-t) 16px calc(18px + var(--safe-b));
