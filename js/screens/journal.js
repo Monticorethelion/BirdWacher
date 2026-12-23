@@ -706,7 +706,7 @@ export function mount(el, ctx) {
   function sectionHTML(state, rid) {
     const r = REGION_BY_ID[rid];
     const folded = isFolded(state, rid);
-    const style = `--sky:${r.palette.sky};--accent:${r.palette.accent};--accent-ink:${inkier(r.palette.accent)};--sil:url(#jr-sil-${rid})`;
+    const style = `--sky:${r.palette.sky};--accent:${r.palette.accent};--accent-ink:${inkier(r.palette.accent, 0.6)};--sil:url(#jr-sil-${rid})`;
     if (folded) return `<section class="jr-page jr-fold paper" data-region="${rid}" data-folded="1" style="${style}">${foldedHTML(state, rid)}</section>`;
     return `<section class="jr-page paper" data-region="${rid}" style="${style}">
         <header class="jr-rhead">${regionHeadHTML(state, rid)}</header>
@@ -729,7 +729,7 @@ export function mount(el, ctx) {
     const c = filterCounts(state);
     return `<div class="jr-tools">
       <div class="jr-filters" role="radiogroup" aria-label="Show">${FILTERS.map(([k, w]) =>
-        `<button class="jr-fchip" role="radio" data-filter="${k}" aria-checked="${filter === k}"><span>${w}</span><b>${c[k]}</b></button>`).join('')}</div>
+        `<button class="jr-fchip" role="radio" data-filter="${k}" aria-checked="${filter === k}" aria-label="${w}, ${c[k]}"><span>${w}</span><b>${c[k]}</b></button>`).join('')}</div>
       <div class="jr-jump" role="group" aria-label="Jump to a region"><span class="jr-jump-lbl">jump to</span>${regionOrder(state).map(rid => {
         const r = REGION_BY_ID[rid];
         return `<button class="jr-jchip" data-jump="${rid}" style="--accent:${r.palette.accent}"><i></i><span>${esc(r.name.split(' ')[0])}</span><b>${foundIn(state, rid)}/${BIRDS_BY_REGION[rid].length}</b></button>`;
@@ -1232,7 +1232,7 @@ export function mount(el, ctx) {
     }
 
     return `<div class="jr-sheet" data-id="${id}">
-      <button class="jr-close" aria-label="Close">${ICONS.close}</button>
+      <button class="sheet-x jr-x" aria-label="Close">${ICONS.close}</button>
       <div class="jr-hero" style="--sky:${r.palette.sky};--ground:${r.palette.ground};--sil:url(#jr-sil-${b.region})">${hero}</div>
       <h2 class="jr-name">${title}</h2>${nick ? `<p class="jr-nick big">known on the porch as "${esc(nick)}"</p>` : ''}${sci}
       ${tagRow}
@@ -1267,7 +1267,7 @@ export function mount(el, ctx) {
     wireSheet(sheet.el);
   }
   function wireSheet(sel) {
-    sel.querySelector('.jr-close').onclick = () => closeSheet();
+    sel.querySelector('.jr-x').onclick = () => closeSheet();
     const go = sel.querySelector('[data-go]');
     if (go) go.onclick = () => { closeSheet(); ctx.go(go.dataset.go); };
     const tg = sel.querySelector('[data-toggle]');
@@ -1288,7 +1288,15 @@ export function mount(el, ctx) {
   // A full-screen look at one photo, laid over the open sheet (inside the shared overlay, so
   // closing the sheet or leaving the screen removes it too). Swipe or use the arrows.
   let viewer = null;
-  function closeViewer() { if (viewer) { viewer.el.remove(); if (viewer.onKey) document.removeEventListener('keydown', viewer.onKey); viewer = null; } }
+  function closeViewer() {
+    if (!viewer) return;
+    const v = viewer; viewer = null;
+    if (v.onKey) document.removeEventListener('keydown', v.onKey);
+    if (v.under) v.under.inert = false;
+    const had = v.el.contains(document.activeElement);
+    v.el.remove();
+    if (had && v.under && v.under.isConnected) (v.under.querySelector(`[data-photo="${v.i}"]`) || v.under).focus({ preventScroll: true });
+  }
   function viewerHTML(state, id, i) {
     const b = BIRD_BY_ID[id];
     const st = E.birdStatus(state, id);
@@ -1320,8 +1328,8 @@ export function mount(el, ctx) {
     const host = document.getElementById('overlay');
     if (!host || !BIRD_BY_ID[id]) return;
     closeViewer();
-    const node = h(`<div class="jr-viewer" role="dialog" aria-modal="true" aria-label="Photo"></div>`);
-    viewer = { el: node, id, i };
+    const node = h(`<div class="jr-viewer" role="dialog" aria-modal="true" aria-label="Photo of the ${esc(BIRD_BY_ID[id].name)}" tabindex="-1"></div>`);
+    viewer = { el: node, id, i, under: host.querySelector('.sheet') };
     const draw = () => {
       const html = viewerHTML(store.get(), id, viewer.i);
       if (!html) { closeViewer(); return; }
@@ -1349,6 +1357,8 @@ export function mount(el, ctx) {
     document.addEventListener('keydown', viewer.onKey);
     draw();
     host.appendChild(node);
+    if (viewer && viewer.under) viewer.under.inert = true;   // only the photo is in reach until it is put away
+    node.focus({ preventScroll: true });
   }
 
   // ---------------- keepsake close-up ----------------
@@ -1360,7 +1370,7 @@ export function mount(el, ctx) {
     const seen = st.seenHome || st.seenAway;
     if (st.hasKeepsake) {
       return `<div class="jr-kview has">
-        <button class="jr-close" aria-label="Close">${ICONS.close}</button>
+        <button class="sheet-x jr-x" aria-label="Close">${ICONS.close}</button>
         <div class="jr-kbox"><span class="jr-kart">${keepsakeSVG(b.keepsake.id, { size: 150 })}</span></div>
         <h2 class="jr-kname">${esc(b.keepsake.name)}</h2>
         <p class="jr-knote">${esc(b.keepsake.note)}</p>
@@ -1382,7 +1392,7 @@ export function mount(el, ctx) {
     else if (seen) hint = `You've seen it on a trip. Bring it home from the ${r.name} and let it visit for a while.`;
     else hint = `It belongs to a bird from the ${r.name} you haven't met yet.`;
     return `<div class="jr-kview">
-      <button class="jr-close" aria-label="Close">${ICONS.close}</button>
+      <button class="sheet-x jr-x" aria-label="Close">${ICONS.close}</button>
       <div class="jr-kbox empty"><span class="jr-ghost">${keepsakeSVG(b.keepsake.id, { size: 130 })}</span><b>?</b></div>
       <h2 class="jr-kname">${known ? `The ${esc(b.name)}'s keepsake` : 'An empty slot'}</h2>
       <p class="jr-knote">${esc(hint)}</p>
@@ -1396,7 +1406,7 @@ export function mount(el, ctx) {
     markViewed(state, [id]);
     const s = openSheet(keepsakeViewHTML(state, id), { center: true });
     s.el.classList.add('jr-kview-wrap');
-    s.el.querySelector('.jr-close').onclick = () => closeSheet();
+    s.el.querySelector('.jr-x').onclick = () => closeSheet();
     const op = s.el.querySelector('[data-open]');
     if (op) op.onclick = () => openDetail(op.dataset.open);
     refreshNow(true);

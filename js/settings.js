@@ -1,5 +1,6 @@
 // Settings sheet (gear in the HUD): back up, move or restore a save, and see the game version.
 import { openSheet, esc, fmtNum, toast } from './ui.js';
+import { ICONS } from './art/icons.js';
 import * as engine from './engine.js';
 import { REGIONS } from './data/birds.js';
 import { BACKUP_KEY, CORRUPT_KEY, GAME_VERSION, exportSave, readImport, summarize } from './save.js';
@@ -9,11 +10,12 @@ export const GEAR_SVG = `<svg viewBox="0 0 32 32" aria-hidden="true" fill="none"
 function storageGet(key) { try { return localStorage.getItem(key); } catch { return null; } }
 function regionName(id) { return REGIONS.find(r => r.id === id)?.name || 'no porch yet'; }
 function fmtWhen(t) { try { return new Date(t).toLocaleString([], { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }); } catch { return ''; } }
+const n = (count, word) => (Math.floor(count) === 1 ? word : word + 's');
 function summaryHTML(sum) {
   return `<ul class="set-sum">
     <li><b>${esc(regionName(sum.homeRegion))}</b> porch</li>
-    <li><b>${sum.birds}</b> birds on the list · <b>${sum.photos}</b> photos · <b>${sum.keepsakes}</b> keepsakes</li>
-    <li><b>${fmtNum(sum.coins)}</b> coins · <b>${fmtNum(sum.trinkets)}</b> trinkets · <b>${fmtNum(sum.feathers)}</b> feathers</li>
+    <li><b>${sum.birds}</b> ${n(sum.birds, 'bird')} on the list · <b>${sum.photos}</b> ${n(sum.photos, 'photo')} · <b>${sum.keepsakes}</b> ${n(sum.keepsakes, 'keepsake')}</li>
+    <li><b>${fmtNum(sum.coins)}</b> ${n(sum.coins, 'coin')} · <b>${fmtNum(sum.trinkets)}</b> ${n(sum.trinkets, 'trinket')} · <b>${fmtNum(sum.feathers)}</b> ${n(sum.feathers, 'feather')}</li>
     <li class="note">last played ${esc(fmtWhen(sum.lastTick))}</li>
   </ul>`;
 }
@@ -38,7 +40,7 @@ export function openSettings(ctx) {
   const corrupt = storageGet(CORRUPT_KEY);
   const backupCheck = backup ? readImport(backup) : null;
   const sheet = openSheet(`
-    <button class="set-x" data-act="close" aria-label="Close">×</button>
+    <button class="sheet-x" data-act="close" aria-label="Close">${ICONS.close}</button>
     <h2 class="set-h">Settings</h2>
     ${store.readOnly ? `<p class="set-warn">Your save could not be read, so nothing is being saved right now to keep it safe. Copy the damaged save below before closing the game.</p>` : ''}
     <section class="paper set-card">
@@ -80,6 +82,7 @@ export function openSettings(ctx) {
   const inp = el.querySelector('[data-ta="in"]');
   const checkOut = el.querySelector('[data-out="check"]');
   const fileInput = el.querySelector('[data-file]');
+  checkOut.setAttribute('role', 'status');
   let pending = null;
 
   function check(text) {

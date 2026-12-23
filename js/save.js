@@ -77,8 +77,8 @@ function cleanExtras(x) {
  */
 export function readImport(text) {
   let parsed;
-  try { parsed = JSON.parse(String(text || '').trim()); } catch { return { ok: false, error: 'That text is not a save (it does not parse).' }; }
-  if (!looksLikeSave(parsed)) return { ok: false, error: 'That text parses, but it is not a Porchlight save.' };
+  try { parsed = JSON.parse(String(text || '').trim()); } catch { return { ok: false, error: 'That is not a complete save. Copy the whole text again, from the first { to the last }, and paste it here.' }; }
+  if (!looksLikeSave(parsed)) return { ok: false, error: 'That text is not from Porchlight Birds. Use "Copy save" on the other phone and paste that here.' };
   const extras = cleanExtras(parsed[EXTRAS_FIELD]);
   delete parsed[EXTRAS_FIELD];
   let state;
