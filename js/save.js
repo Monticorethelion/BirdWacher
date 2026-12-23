@@ -3,13 +3,15 @@
 //
 // Rules:
 //  - The save lives under SAVE_KEY forever. The key never changes; engine.migrate upgrades old shapes.
-//  - Before an older-version save is rewritten in the new shape, the original text is copied to BACKUP_KEY.
+//  - Before an older-version save is rewritten in the new shape, the original text is copied to BACKUP_KEY,
+//    or to UPDATE_KEY while BACKUP_KEY keeps another game (one that an import replaced).
 //  - A save that cannot be read is never silently overwritten: its text is kept under CORRUPT_KEY first.
 //    If even that copy cannot be written, the store goes read-only for this session.
 import * as engine from './engine.js';
 
 export const SAVE_KEY = 'porchlight.save.v1';
 export const BACKUP_KEY = 'porchlight.save.backup';
+export const UPDATE_KEY = 'porchlight.save.before-update';
 export const CORRUPT_KEY = 'porchlight.save.corrupt';
 export const GAME_VERSION = '1.16.1';
 /**
@@ -30,6 +32,10 @@ export function looksLikeSave(v) {
     && ('homeRegion' in v || 'coins' in v || 'journal' in v);
 }
 
+/** True when the copy under BACKUP_KEY is of another game than this save. */
+function keepsOther(storage, save) {
+  try { const kept = JSON.parse(get(storage, BACKUP_KEY)); return looksLikeSave(kept) && kept.createdAt !== save.createdAt; } catch { return false; }
+}
 /**
  * Read the save from storage.
  * Returns {state, notice, readOnly}:
@@ -48,7 +54,7 @@ export function loadSave(storage, nowMs) {
   const oldVersion = typeof parsed.version === 'number' ? parsed.version : 0;
   let notice = null;
   if (oldVersion < engine.VERSION) {
-    put(storage, BACKUP_KEY, raw);
+    put(storage, keepsOther(storage, parsed) ? UPDATE_KEY : BACKUP_KEY, raw);
     notice = 'upgraded';
   }
   try { return { state: engine.migrate(parsed), notice, readOnly: false }; }
@@ -103,12 +109,12 @@ export function summarize(state) {
 }
 
 /**
- * Swap in an imported save (and its per-save notes, if it carried any). The save it replaces is kept under BACKUP_KEY, with its own notes.
+ * Swap in an imported save (and its per-save notes, if it carried any). The save it replaces is kept under `slot`, with its own notes.
  * All or nothing: false means something did not fit, and storage is as it was.
  */
-export function writeImport(storage, state, extras) {
+export function writeImport(storage, state, extras, slot = BACKUP_KEY) {
   const current = get(storage, SAVE_KEY);
-  const next = { ...(current && { [BACKUP_KEY]: withExtras(current, storage) }), ...cleanExtras(extras), [SAVE_KEY]: JSON.stringify(state) };   // the save itself last
+  const next = { ...(current && { [slot]: withExtras(current, storage) }), ...cleanExtras(extras), [SAVE_KEY]: JSON.stringify(state) };   // the save itself last
   const before = [];
   for (const [k, v] of Object.entries(next)) {
     const old = get(storage, k);

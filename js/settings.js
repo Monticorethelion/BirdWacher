@@ -3,7 +3,7 @@ import { openSheet, esc, fmtNum, toast } from './ui.js';
 import { ICONS } from './art/icons.js';
 import * as engine from './engine.js';
 import { REGIONS } from './data/birds.js';
-import { BACKUP_KEY, CORRUPT_KEY, GAME_VERSION, exportSave, readImport, summarize } from './save.js';
+import { BACKUP_KEY, UPDATE_KEY, CORRUPT_KEY, GAME_VERSION, exportSave, readImport, summarize } from './save.js';
 import { openHelp } from './help.js';
 
 export const GEAR_SVG = `<svg viewBox="0 0 32 32" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="16" cy="16" r="4.2"/><path d="M16 3.5v4M16 24.5v4M3.5 16h4M24.5 16h4M7.2 7.2l2.8 2.8M22 22l2.8 2.8M7.2 24.8 10 22M22 10l2.8-2.8"/><circle cx="16" cy="16" r="8.6"/></svg>`;
@@ -42,9 +42,8 @@ async function download(text) {
 export function openSettings(ctx) {
   const { store } = ctx;
   const state = store.get();
-  const backup = storageGet(BACKUP_KEY);
   const corrupt = storageGet(CORRUPT_KEY);
-  const backupCheck = backup ? readImport(backup) : null;
+  const kept = [BACKUP_KEY, UPDATE_KEY].map(slot => ({ slot, ...readImport(storageGet(slot)) })).filter(k => k.ok);
   const sheet = openSheet(`
     <button class="sheet-x" data-act="close" aria-label="Close">${ICONS.close}</button>
     <h2 class="set-h">Settings</h2>
@@ -73,11 +72,11 @@ export function openSettings(ctx) {
       <input type="file" accept="application/json,.json,text/plain" data-file hidden>
       <div data-out="check"></div>
     </section>
-    ${backupCheck?.ok || corrupt ? `<section class="paper set-card">
+    ${kept.length || corrupt ? `<section class="paper set-card">
       <span class="tape mint"></span>
       <div class="label">Kept copies</div>
-      ${backupCheck?.ok ? `<p class="note">An earlier save was set aside (before an update or an import).</p>${summaryHTML(backupCheck.summary)}
-        <div class="set-btns"><button class="btn secondary" data-act="restore">Put this one back</button></div>` : ''}
+      ${kept.map((k, i) => `<p class="note">An earlier save was set aside (before an update or an import).</p>${summaryHTML(k.summary)}
+        <div class="set-btns"><button class="btn secondary" data-act="restore" data-kept="${i}">Put this one back</button></div>`).join('')}
       ${corrupt ? `<p class="note">A save that could not be read is kept here, untouched.</p>
         <div class="set-btns"><button class="btn secondary" data-act="copy-corrupt">Copy damaged save</button></div>` : ''}
     </section>` : ''}
@@ -105,7 +104,7 @@ export function openSettings(ctx) {
   function swapIn(next, btn) {
     if (!next || !next.state) return;
     flush();
-    if (!store.replace(next.state, next.extras)) btn.parentElement.outerHTML = `<p class="set-warn" role="alert">There is no room to save that here, so nothing was changed. Download your current save first to be safe, then free some space and try again.</p>`;
+    if (!store.replace(next.state, next.extras, next.slot)) btn.parentElement.outerHTML = `<p class="set-warn" role="alert">There is no room to save that here, so nothing was changed. Download your current save first to be safe, then free some space and try again.</p>`;
   }
 
   fileInput.onchange = async () => {
@@ -126,7 +125,7 @@ export function openSettings(ctx) {
     else if (act === 'cancel') { pending = null; checkOut.innerHTML = ''; }
     else if (act === 'apply') swapIn(pending, b);
     else if (act === 'restore') {
-      if (b.dataset.sure) swapIn(backupCheck, b);
+      if (b.dataset.sure) swapIn(kept[b.dataset.kept], b);   // the two trade places
       else { b.dataset.sure = '1'; b.textContent = 'Tap again to swap them'; b.classList.replace('secondary', 'berry'); }
     }
     else if (act === 'copy-corrupt') toast(await copyText(corrupt, out) ? 'Damaged save copied.' : 'Could not copy it.');
