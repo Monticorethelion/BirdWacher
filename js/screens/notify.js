@@ -10,8 +10,16 @@ import { openSheet, esc, fmtNum, fmtDuration, setToastHandler } from '../ui.js';
 import { ICONS } from '../art/icons.js';
 import { starsHTML, aBird, porchHooks, flyToHud, showKeepsakeReveal } from './porch.js';
 import { hintWord, hintLine, legendWords } from './xwords.js';
+import { RARE_LOOK_NAMES, SEASON_LOOKS, SEASON_NAMES } from '../data/seasons.js';
 
 const cap = t => t.charAt(0).toUpperCase() + t.slice(1);
+/** "Spring has come to the Eastern Backyard." and the like (v12): one line for a season turning at home. */
+function seasonLine(regionId, season) {
+  const where = (REGIONS.find(r => r.id === regionId) || {}).name || 'the porch';
+  const said = { winter: `Winter has come to the ${where}.`, spring: `Spring has come to the ${where}. Watch for birds coming back!`, summer: `Summer on the ${where}.`,
+    fall: `Autumn on the ${where}: some birds are getting ready to leave.`, dry: `The dry season has come to the ${where}.`, green: `The rains have come: it is the green season at the ${where}.` };
+  return said[season] || `${SEASON_NAMES[season] || 'A new season'} at the ${where}.`;
+}
 const birdName = id => (BIRD_BY_ID[id] && BIRD_BY_ID[id].name) || 'a bird';
 const regionName = id => (REGIONS.find(r => r.id === id) || {}).name || 'far away';
 const xBirdName = id => (EXPEDITION_BIRD_BY_ID[id] && EXPEDITION_BIRD_BY_ID[id].name) || 'a rare bird';
@@ -235,10 +243,12 @@ export function install(ctx) {
       if (typeof y === 'number') out[k] = (x || 0) + y;
       else if (typeof y === 'boolean') out[k] = !!x || y;
       else if (Array.isArray(y)) out[k] = [...(Array.isArray(x) ? x : []), ...y];
+      else if (typeof y === 'string') out[k] = y;                 // the season the porch turned to (v12): the newest one
       else if (y && typeof y === 'object') { const o = { ...(x || {}) }; for (const [kk, v] of Object.entries(y)) o[kk] = typeof v === 'number' ? (o[kk] || 0) + v : v; out[k] = o; }
     }
     out.newSpecies = [...new Set(out.newSpecies || [])];
     out.keepsakes = [...new Set(out.keepsakes || [])];
+    out.migrantsBack = [...new Set(out.migrantsBack || [])];
     if (out.streamClips) { out.streamClips.sort((p, q) => (q.score || 0) - (p.score || 0) || p.at - q.at); out.streamClips.length = Math.min(3, out.streamClips.length); }
     return out;
   }
@@ -276,6 +286,15 @@ export function install(ctx) {
     const guests = [...isNew].filter(id => BIRD_BY_ID[id] && BIRD_BY_ID[id].region !== home), locals = [...isNew].filter(id => !guests.includes(id));
     if (guests.length) lines.push(`Invitation accepted: the ${guests.map(birdName).join(' and the ')} found your porch!`);
     if (locals.length) lines.push(`First visit${locals.length > 1 ? 's' : ''} ever: ${locals.map(birdName).join(', ')}!`);
+    // seasons and rare plumages (v12): a new season, migrants back for it, and any rare-look visitors
+    if (recap.season) lines.push(seasonLine(home, recap.season));
+    if (recap.migrantsBack && recap.migrantsBack.length) lines.push(`Back for the season: the ${recap.migrantsBack.map(birdName).join(' and the ')}!`);
+    const rares = recap.rareVisits || [];
+    if (rares.length) {
+      const st1 = store.get(), r1 = rares[0];
+      const photo = st1.journal[r1.speciesId] && st1.journal[r1.speciesId].rare && st1.journal[r1.speciesId].rare.photo;
+      lines.push(`<span class="nt-rare">${birdSVG(r1.speciesId, { size: 44, morph: r1.morph, props: false })}<span>A <b>${esc(RARE_LOOK_NAMES[r1.morph].toLowerCase())} ${esc(birdName(r1.speciesId))}</b> came by while you were out${rares.length > 1 ? `, and ${rares.length - 1} more rare look${rares.length > 2 ? 's' : ''}` : ''}!${photo ? ' The trail cam got its picture.' : ''}${store.get().visitors.some(v => v.morph) ? ' One is still on the porch.' : ''}</span></span>`);
+    }
     if (kept.size) lines.push(`Something special is waiting on the boards: a keepsake from the ${[...kept].map(birdName).join(' and the ')}.`);
     if (recap.tripReady) lines.push(`Your trip is over. ${holiday ? 'The suitcase is full of souvenirs.' : 'Come and see who is coming home with you.'}${currentScreen() !== 'travel' ? ' <button class="btn small secondary" data-go="travel">See the trip</button>' : ''}`);
     if (recap.grantsCompleted && recap.grantsCompleted.length) lines.push(`${recap.grantsCompleted.length} grant${recap.grantsCompleted.length > 1 ? 's' : ''} finished: claim ${recap.grantsCompleted.length > 1 ? 'them' : 'it'} in the studio.`);
@@ -386,10 +405,16 @@ export function install(ctx) {
       }
       case 'newLook': {
         // the first female of a species whose female looks different: worth a note, it fills the other half of its journal page
-        const st = store.get(), e = st && st.journal[ev.speciesId];
-        say(`A female ${birdName(ev.speciesId)} is on the porch!${e && e.looks && e.looks.m ? ' Now you have seen the pair.' : ''}`, { key: 'look:' + ev.speciesId, prio: 2 });
+        const st = store.get(), e = st && st.journal[ev.speciesId], sl = SEASON_LOOKS[ev.speciesId];
+        if (sl && ev.look === sl.variant) say(`A ${birdName(ev.speciesId)} in ${sl.label} plumage! A new look for the journal.`, { key: 'look:' + ev.speciesId + ev.look, prio: 2 });
+        else say(`A female ${birdName(ev.speciesId)} is on the porch!${e && e.looks && e.looks.m ? ' Now you have seen the pair.' : ''}`, { key: 'look:' + ev.speciesId, prio: 2 });
         break;
       }
+      // seasons and rare plumages (v12)
+      case 'rareArrived': say(`✦ Something unusual is at the feeder: a ${RARE_LOOK_NAMES[ev.morph].toLowerCase()} ${birdName(ev.speciesId)}!${ev.first ? ' Quick, get its picture!' : ''}`, { key: 'rare:' + ev.visitorId, prio: 3, cooldown: 0 }); break;
+      case 'rarePhoto': if (scr !== 'porch') say(`The trail cam caught the ${RARE_LOOK_NAMES[ev.morph].toLowerCase()} ${birdName(ev.speciesId)}! +${priceText(ev.reward)}`, { key: 'rarep:' + ev.speciesId, prio: 3 }); break;
+      case 'migrantBack': say(`The ${birdName(ev.speciesId)} is back for the season!`, { key: 'back:' + ev.speciesId, prio: 3 }); break;
+      case 'seasonTurned': say(seasonLine(ev.regionId, ev.season).replace(/<[^>]+>/g, ''), { key: 'season:' + ev.season, prio: 2, cooldown: 0 }); break;
       case 'birdArrived': {
         const b = BIRD_BY_ID[ev.speciesId];
         if (!ev.first && b && b.rarity >= 3) noteArrival('rare', ev.speciesId);

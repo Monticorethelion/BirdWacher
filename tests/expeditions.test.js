@@ -426,7 +426,7 @@ test('save upgrade v10 -> v11: an old save gets empty expedition records; garbag
   if (old.away) { delete old.away.expeditionSightings; delete old.away.expeditionReady; }
   const m = E.migrate(old);
   assert.equal(m.version, E.VERSION);
-  assert.equal(E.VERSION, 11);
+  assert.ok(E.VERSION >= 11);
   assert.equal(m.expedition, null);
   assert.deepEqual(m.expeditionLog, []);
   assert.deepEqual(m.expeditions[X], { trips: 0, clues: 0, found: {}, keepsakes: {}, souvenir: null, completedAt: null });
