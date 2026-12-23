@@ -30,7 +30,7 @@
   .keeps figure { margin: 0; text-align: center; background: var(--cream); padding: 6px 8px 2px; box-shadow: var(--shadow-paper); }
   .keeps figcaption { font-family: var(--font-hand); font-size: .95rem; }
   .boxcell { border-radius: 6px; padding: 2px 4px 0; }
-  .boxcell.day { background: linear-gradient(#bfdcea, #eadfc6); } .boxcell.night { background: linear-gradient(#1d2444, #3a3550); }
+  .boxcell.day { background: linear-gradient(#bfdcea, #eadfc6); } .boxcell.dusk { background: linear-gradient(#c47a6a, #6e5878); } .boxcell.night { background: linear-gradient(#1d2444, #3a3550); }
 </style>
 </head>
 <body>
@@ -72,6 +72,7 @@ OWL_IDS.filter((id) => !want || want.includes(id)).forEach((id, i) => {
       ['perch', 'fly'].map((p) => `<figure><div class="sticker">${birdSVG(id, { pose: p, size: 120, morph: 'leucistic', props: false })}</div><figcaption>leucistic ${p}</figcaption></figure>`).join('') +
       `<figure><div class="sticker">${birdSVG(id, { pose: 'perch', size: 120, morph: 'pied', props: false })}</div><figcaption>pied</figcaption></figure>` +
       `<figure><div class="sticker">${birdSVG(id, { size: 120, gift: true, flip: true })}</div><figcaption>bringing a keepsake</figcaption></figure>` +
+      `<figure><div class="sticker">${birdSVG(id, { pose: 'fly', size: 120, gift: true })}</div><figcaption>flying one in</figcaption></figure>` +
       `</div>`;
   }
   html += `</article>`;
@@ -83,8 +84,9 @@ if (!part || part === 'keeps') {
 if (!part || part === 'box') { // the porch owl box: empty, and with each owl that roosts in it dozing by day / looking out at night
   const occ = [[null], ...OWL_BOX_OWLS.flatMap((id) => [[id], ...birdVariants(id).map((v) => [id, v.id])])];
   const cell = (tod, o, v, pose, sz) => `<figure><div class="boxcell ${tod}">${itemSVG('owl_box', { size: sz, placed: true, timeOfDay: tod, occupant: o, variant: v, pose })}</div><figcaption>${o ? (BIRD_BY_ID[o]?.name || o) + (v ? ' (' + v + ')' : '') : 'empty'}</figcaption></figure>`;
-  html += `<article class="card paper" id="owl_box"><div class="head"><span class="label">Owl Box</span><span class="sci">dozing in the door by day · looking out at night · porch size and 160px</span></div>` +
-    `<div class="row">${occ.map(([o, v]) => cell('day', o, v, 'sleep', 96)).join('')}</div><div class="row">${occ.map(([o, v]) => cell('night', o, v, 'perch', 96)).join('')}</div>` +
+  html += `<article class="card paper" id="owl_box"><div class="head"><span class="label">Owl Box</span><span class="sci">dozing in the door by day · eyes shining out at dusk and night · asleep after dark · porch size and 160px</span></div>` +
+    `<div class="row">${occ.map(([o, v]) => cell('day', o, v, 'sleep', 96)).join('')}</div><div class="row">${occ.map(([o, v]) => cell('dusk', o, v, 'perch', 96)).join('')}</div>` +
+    `<div class="row">${occ.map(([o, v]) => cell('night', o, v, 'perch', 96)).join('')}</div><div class="row">${occ.map(([o, v]) => cell('night', o, v, 'sleep', 96)).join('')}</div>` +
     `<div class="row">${occ.slice(1).map(([o, v]) => cell('day', o, v, 'sleep', 160)).join('')}</div></article>`;
 }
 document.getElementById('sheet').innerHTML = html;

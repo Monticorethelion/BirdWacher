@@ -824,7 +824,8 @@ DRAW.owl_box = (k, opt = {}) => {
   const { x, y, r } = DOOR;
   k.E(x, y, r + 1.6, r + 1.6, cedarL, { sh: false, st: cedarD });
   k.raw(`<circle cx="${x}" cy="${y}" r="${r}" fill="#2a1a12"/>`);
-  if (opt.occupant) k.raw(owlDoorwaySVG(opt.occupant, { pose: opt.pose === 'perch' ? 'perch' : 'sleep', variant: opt.variant, r, cx: x, cy: y, px: opt.px ?? 24 }));
+  const owl = opt.occupant && { pose: opt.pose === 'perch' ? 'perch' : 'sleep', variant: opt.variant, r, cx: x, cy: y, px: opt.px ?? 24 };
+  if (owl) k.raw(owlDoorwaySVG(opt.occupant, owl));
   else { // a bed of pale shavings curling up at the sill
     const sy = y + r * 0.42;
     k.raw(`<path d="M${x - r} ${sy}L${x - r * 0.7} ${sy - 1.2}L${x - r * 0.45} ${sy - 0.2}L${x - r * 0.2} ${sy - 1.8}L${x + r * 0.1} ${sy - 0.6}L${x + r * 0.38} ${sy - 1.5}L${x + r * 0.7} ${sy - 0.3}L${x + r} ${sy}A${r} ${r} 0 0 1 ${x - r} ${sy}Z" fill="#d9b680"/>`);
@@ -832,6 +833,9 @@ DRAW.owl_box = (k, opt = {}) => {
   }
   k.raw(`<path d="M${x - r} ${y}A${r} ${r} 0 0 1 ${x + r} ${y}A${r} ${r * 0.72} 0 0 0 ${x - r} ${y}Z" fill="#1a100b" opacity=".45"/>`); // the top of the hole in shadow
   k.raw(`<circle cx="${x}" cy="${y}" r="${r + 0.2}" fill="none" stroke="${cedarD}" stroke-width="1"/>`);
+  // at dusk and night (the owl hour) the owl's eyes are laid over unstained: awake they shine out of the dark door,
+  // asleep the shut eyes stay crisp
+  if (owl && k.lit) k.light(owlDoorwaySVG(opt.occupant, { ...owl, layer: 'eyes' }));
   // the slanted roof: a cedar slab overhanging the front and the door side
   k.P([[17, 36.5], [91, 23.5], [104, 15.5], [31, 27.5]], '#a7643e');
   k.P([[17, 36.5], [91, 23.5], [91, 29], [17, 42]], cedarD);

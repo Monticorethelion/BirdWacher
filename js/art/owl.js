@@ -4,8 +4,9 @@
 //   owlAnchor(id, { flip })   -> feet anchor as fractions of the box
 //   owlSignaturePose(id)      -> the pose that shows the owl at its most itself
 //   OWL_IDS, OWL_VARIANTS ({ eastern_screech_owl: { r: { label: 'red' } } }), OWL_KEEPSAKES (64x64 keepsake bodies)
-//   owlDoorwaySVG(id, { pose: 'sleep'|'perch', variant, r, cx, cy, px }) -> an owl's face filling a round door (the
-//                             porch owl box draws it: itemSVG('owl_box', { occupant, pose, variant })); OWL_BOX_OWLS
+//   owlDoorwaySVG(id, { pose: 'sleep'|'perch', variant, r, cx, cy, px, layer }) -> an owl's face filling a round door
+//                             (the porch owl box draws it: itemSVG('owl_box', { occupant, pose, variant })); layer
+//                             'eyes' = the eyes alone, laid unstained over a dusk / night box so they shine; OWL_BOX_OWLS
 //
 // bird.js delegates to this module for these ids, so screens never call it directly. Same paper language as bird.js and
 // expedition.js: flat layered paper with slightly wobbly hand-cut edges, a thin shadow under each layer, darker cut
@@ -19,24 +20,31 @@
 // are cut separately and tucked behind the main piece; the tail hangs from under the body to a rounded end. Owls look
 // at you: the face is turned to the viewer while the body faces right. Peering down (peck) only the head drops and cocks
 // forward, the face low in it; calling (sing) the head lifts and the breast swells. A fluffed or sleeping owl's outline
-// lifts into irregular soft tufts, mostly on the flanks and crown. In flight the wings are broad and round-ended, the
-// outer primaries separated into fingers and every flight feather barred (wingGeom/openWing).
+// lifts into irregular soft tufts, mostly on the flanks and crown. In flight (three-quarters from the front, on a slow
+// downstroke) the body leans into the flight with the head leading and the face to the viewer; the wings spring from
+// the shoulders, broad and round-ended, the outer primaries separated into fingers and every flight feather barred
+// (flightWing); a short fanned tail is faired into the rump (fanTail). Every owl flies at one scale, so sizes compare.
 //
 // Field marks (checked against Sibley, Collins, Pizzey & Knight, Garrigues & Dean):
 //   eastern_screech_owl  stocky, ear tufts, yellow eyes, PALE greenish-horn bill, dark-rimmed disc, bark pattern of fine
 //                        streaks with crossbars as bold as the streaks, a row of white scapular spots; variant 'r' = the
 //                        red (rufous) morph with the same pattern
-//   western_screech_owl  browner grey than the eastern, a bigger BLACKISH bill, a plainer, less contrasty face (thin
-//                        rim), finer and denser streaks with fine crossbars below (the eastern: bold streaks, bold bars)
+//   western_screech_owl  browner, sootier grey than the eastern, a bigger BLACKISH bill, a plainer, less contrasty face
+//                        (thin rim), close-set fine dark streaks with hairline crossbars below (the eastern: bold
+//                        streaks, bold bars)
 //   elf_owl              sparrow-sized, round head with no tufts, yellow eyes under bold white brows, grey-brown with buff
-//                        spots, a white line along the scapulars, short tail, soft buff-streaked underparts, bare-ish legs
-//   tawny_owl            big round head, no tufts, big black-brown eyes, plain disc with a thin broken dark rim with a pale V between the
-//                        eyes, rich rufous-brown with dark streaks, white scapular spots
-//   black_and_white_owl  sooty-black face and upperparts (paler feather edges show the rows of coverts), white-speckled
-//                        brows and rim round the face, white underparts densely barred black, dark brown eyes, yellow-orange bill and toes, black tail with narrow white bars
+//                        spots, a white scapular line along the folded wing's edge, short tail, short round wings, soft
+//                        blurry cinnamon-buff streaks on whitish underparts, bare-ish legs
+//   tawny_owl            big round head, no tufts, big black-brown eyes, plain disc with a broken dark rim, pale brows in a
+//                        V down into the bill, a darker central crown stripe, warm brown upperparts mottled with dark shaft
+//                        streaks and pale flecks, white scapular spots, streaked buff breast
+//   black_and_white_owl  sooty-black face and upperparts (paler feather edges show the rows of coverts), fine white ticks
+//                        on the brows, the face rim and the back of the crown, white underparts finely and straightly
+//                        barred black, brown eyes in a thin warm ring, yellow-orange bill and toes, black tail with
+//                        narrow white bars
 //   australian_boobook   hawk-owl shape (smaller round head, no disc rim, no tufts, longer tail), dark chocolate upperparts
-//                        with white spots on the wings, dark goggles round greenish-yellow eyes with pale brows and lores,
-//                        pale underparts heavily blotched rufous-brown, grey bill
+//                        with white spots on the wings, dark goggles round greenish-yellow eyes (kept when asleep) with
+//                        pale brows and lores, pale underparts heavily blotched rufous-brown, grey bill
 
 import { BIRD_BY_ID } from '../data/birds.js';
 
@@ -161,7 +169,7 @@ const OWLS = {
   eastern_screech_owl: {
     name: 'Eastern Screech-Owl', k: 0.88, best: 'perch', prop: 'box', call: 'whinny',
     dim: { bw: 17, bh: 20, hw: 16.6, hh: 14.6, tail: 8, tw: 8.5 },
-    tuft: { len: 0.6, w: 0.34 }, tuftPose: { perch: 0.5, peck: 0.35, sing: 0.45, fluff: 0.12, sleep: 1, fly: 0.15 },
+    tuft: { len: 0.6, w: 0.34, sleepLen: 0.42, sleepW: 1.45 }, tuftPose: { perch: 0.5, peck: 0.35, sing: 0.45, fluff: 0.12, sleep: 1, fly: 0.15 },
     eye: { iris: '#f5c429', r: 0.25 }, bill: '#c2c48e', face: 'disc', lobe: 0.85, rimW: 1.05,
     pal: { up: '#8d8b85', under: '#d6d2c8', wing: '#85827b', tail: '#7e7b74', disc: '#bdb9af', rim: '#2b2624', mark: '#2f2b28', bar: '#3d3833', spot: '#f7f3ea', brow: '#e3ded2', leg: '#cdc8bc', toe: '#b9b48e' },
     under: 'bark', back: 'fine', wingM: 'bark', scap: 'spots', tailM: 'bars',
@@ -169,38 +177,38 @@ const OWLS = {
   western_screech_owl: {
     name: 'Western Screech-Owl', k: 0.9, best: 'sleep', prop: 'trunk', call: 'bounce',
     dim: { bw: 17.4, bh: 20.6, hw: 16.6, hh: 14.6, tail: 8.5, tw: 8.5 },
-    tuft: { len: 0.56, w: 0.33 }, tuftPose: { perch: 0.45, peck: 0.3, sing: 0.4, fluff: 0.12, sleep: 1, fly: 0.15 },
+    tuft: { len: 0.56, w: 0.33, sleepLen: 0.8, sleepW: 1.12 }, tuftPose: { perch: 0.45, peck: 0.3, sing: 0.4, fluff: 0.12, sleep: 1, fly: 0.15 },
     eye: { iris: '#f2c12a', r: 0.24 }, bill: '#1f1b19', billK: 1.42, face: 'disc', lobe: 0.85, rimW: 0.8,
-    pal: { up: '#7a6e60', under: '#c4b9a8', wing: '#736759', tail: '#6e6255', disc: '#9c8f7f', rim: '#4a3f35', mark: '#2e2620', bar: '#4a3f35', spot: '#ece3d2', brow: '#bfb3a2', leg: '#bdb2a1', toe: '#a39a7a' },
+    pal: { up: '#6e6152', under: '#bdb09d', wing: '#685b4d', tail: '#625649', disc: '#94877a', rim: '#463a30', mark: '#211913', bar: '#3a2f27', spot: '#e9dfcc', brow: '#b8ab98', leg: '#b8ab98', toe: '#a39a7a' },
     under: 'fine', back: 'fine', wingM: 'bark', scap: 'spots', tailM: 'bars',
   },
   elf_owl: {
     name: 'Elf Owl', k: 0.86, best: 'perch', prop: 'saguaro', call: 'yip',
     dim: { bw: 15.6, bh: 18, hw: 16.4, hh: 14.8, tail: 5.5, tw: 7.5 },
-    tuft: null, wing: { span: 0.8, chord: 1.06, slot: 0.1 },
+    tuft: null, wing: { span: 0.8, chord: 1.08, slot: 0.13 },
     eye: { iris: '#f4c832', r: 0.25 }, bill: '#c9c2a4', face: 'disc', lobe: 0.7, rimW: 0,
-    pal: { up: '#8a7a68', under: '#ece0cc', wing: '#857463', tail: '#7d6c5c', disc: '#c99a6c', rim: '#8a6a4c', mark: '#b98a5c', bar: '#9a7a5c', spot: '#ddc08e', brow: '#fbf7ee', leg: '#d8c3a6', toe: '#c9b49a' },
+    pal: { up: '#8a7a68', under: '#f3ece0', wing: '#857463', tail: '#7d6c5c', disc: '#c99a6c', rim: '#8a6a4c', mark: '#d3a372', bar: '#9a7a5c', spot: '#ddc08e', brow: '#fbf7ee', leg: '#d8c3a6', toe: '#c9b49a' },
     under: 'soft', back: 'buffspots', wingM: 'buffspots', scap: 'line', tailM: 'spots', bareLegs: 1, brows: 'white',
   },
   tawny_owl: {
     name: 'Tawny Owl', k: 1, best: 'sing', prop: 'oak', call: 'hoot',
     dim: { bw: 18.4, bh: 23.5, hw: 18.2, hh: 16.2, tail: 6.5, tw: 10 },
     tuft: null,
-    eye: { iris: null, r: 0.22 }, bill: '#d8cb9c', face: 'disc', lobe: 0.35, rimW: 0.75, rimBroken: 1,
-    pal: { up: '#8b5530', under: '#c8955f', wing: '#82502e', tail: '#7a4b2b', disc: '#b0825a', rim: '#5a3820', mark: '#3a2416', bar: '#6e4426', spot: '#f5ead6', brow: '#efe2c6', leg: '#d9c3a0', toe: '#d9c3a0' },
+    eye: { iris: null, r: 0.22 }, bill: '#d8cb9c', face: 'disc', lobe: 0.35, rimW: 1.2, rimBroken: 1,
+    pal: { up: '#82583a', under: '#c79b6c', wing: '#7a5337', tail: '#714d34', disc: '#b38a64', rim: '#3a2314', mark: '#33200f', bar: '#5e3c24', spot: '#f5ead6', brow: '#f1e5cb', leg: '#d9c3a0', toe: '#d9c3a0' },
     under: 'tawny', back: 'tawny', wingM: 'tawny', scap: 'spots', tailM: 'faint', brows: 'vee', featherToes: 1,
   },
   black_and_white_owl: {
     name: 'Black-and-white Owl', k: 1, best: 'perch', prop: 'cecropia', call: 'hoot',
     dim: { bw: 18, bh: 23.5, hw: 17.6, hh: 15.8, tail: 9, tw: 9.5 },
     tuft: null,
-    eye: { iris: '#6b4428', r: 0.22, ring: '#615a55' }, bill: '#f0a530', face: 'black', lobe: 0.45,
+    eye: { iris: '#9a5e2e', r: 0.22, ring: '#c88a48' }, bill: '#f0a530', face: 'black', lobe: 0.45,
     pal: { up: '#2b2725', under: '#f6f2ea', wing: '#38322f', tail: '#262220', disc: '#211d1b', rim: '#f6f2ea', mark: '#262220', bar: '#262220', spot: '#f6f2ea', brow: '#f6f2ea', leg: '#e8e2d6', toe: '#f0a530' },
     under: 'barred', back: 'none', wingM: 'sooty', scap: 'none', tailM: 'whitebars', toesBare: 1,
   },
   australian_boobook: {
     name: 'Australian Boobook', k: 0.94, best: 'sing', prop: 'gum', call: 'boobook',
-    dim: { bw: 15.6, bh: 24.5, hw: 15.4, hh: 13.6, tail: 13.5, tw: 8.6 },
+    dim: { bw: 16.8, bh: 22.6, hw: 15.6, hh: 13.8, tail: 13, tw: 8.8 },
     tuft: null, wing: { span: 1.04, chord: 0.94, slot: 0.22 },
     eye: { iris: '#d6d64a', r: 0.23 }, bill: '#8f949a', face: 'goggle', lobe: 0.6,
     pal: { up: '#5a3d2a', under: '#efe3cc', wing: '#553826', tail: '#4f3423', disc: '#e9dcc2', rim: '#33231a', mark: '#8a4a28', bar: '#6e3c22', spot: '#f4ecdc', brow: '#f4ecdc', leg: '#d9c7a6', toe: '#c9b870' },
@@ -249,7 +257,7 @@ function poseSpec(pose, c) {
   }
   if (pose === 'fluff') Object.assign(P, { tilt: 0, bw: d.bw * 1.24, bh: d.bh * 0.92, hw: d.hw * 1.07, hh: d.hh * 1.02, hdy: d.hh * 0.3, eye: 'half', tufts: fluffTufts(0.11), headRot: 4 });
   if (pose === 'sleep') {
-    if (scr) Object.assign(P, { tilt: 1, bw: d.bw * 0.9, bh: d.bh * 1.06, hw: d.hw * 0.94, eye: 'slit', headRot: 0, yaw: 0.04 }); // a roosting screech-owl: drawn up thin, tufts up, eyes slits
+    if (scr) Object.assign(P, { tilt: 1, bw: d.bw * 0.9, bh: d.bh * 1.06, hw: d.hw * 0.94, eye: 'slit', headRot: 0, yaw: 0.04, sleepTuft: 1 }); // a roosting screech-owl: drawn up thin, tufts up, eyes slits
     else Object.assign(P, { tilt: 2, bw: d.bw * 1.1, bh: d.bh * 0.97, hdy: d.hh * 0.24, eye: 'closed', tufts: fluffTufts(0.05, { crown: 0 }), headRot: 9 });
   }
   return P;
@@ -261,12 +269,26 @@ function underMarks(c, bw, bh, pal) {
   const kind = c.under, L = LOD;
   let s = '';
   const grid = (sx, sy, fn) => { let i = 0; for (let x = -0.7 * bw; x < 1.15 * bw; x += sx, i++) for (let y = -1.05 * bh + (i % 2) * sy * 0.5; y < 1.05 * bh; y += sy) fn(x + J(sx * 0.08), y + J(sy * 0.08)); };
-  if (kind === 'bark' || kind === 'fine') {
-    // screech-owls: columns of dark shaft streaks, each crossed by thin bars (a herringbone, like bark). Eastern: bold
-    // streaks with bars as bold; Western: finer, denser streaks with fine crossbars.
-    const fine = kind === 'fine';
-    const sx = bw * (L ? (fine ? 0.34 : 0.4) : (fine ? 0.2 : 0.26)), sy = bh * (L ? 0.17 : (fine ? 0.085 : 0.095));
-    const sw0 = fine ? (L ? 1.1 : 0.6) : (L ? 1.55 : 0.95), bw0 = fine ? (L ? 0.65 : 0.36) : (L ? 0.95 : 0.6);
+  if (kind === 'fine') {
+    // the western screech-owl: close-set, fine, dark vertical shaft streaks, each crossed by hairline bars (the
+    // eastern's are bolder, wider-spaced, with crossbars as bold as the streaks)
+    const sx = bw * (L ? 0.27 : 0.15), sy = bh * (L ? 0.15 : 0.075);
+    for (let x = -0.8 * bw; x < 1.15 * bw; x += sx) {
+      let y = -1.05 * bh + RND() * sy * 2;
+      while (y < 1.05 * bh) {
+        const segN = 4 + Math.floor(RND() * 4), x0 = x + J(sx * 0.1), lean = J(0.35), y1 = y + segN * sy;
+        s += streak(x0, y, y1 - y, L ? 0.95 : 0.5, pal.mark, lean);
+        if (!L) {
+          let cb = '';
+          for (let k = 0; k < segN; k++) { const yy = y + (k + 0.6) * sy, hl = sx * 0.3 * (0.8 + RND() * 0.4), xm = x0 + lean * ((yy - y) / (y1 - y)); cb += `M${f(xm - hl)} ${f(yy + 0.25)}L${f(xm + hl)} ${f(yy - 0.15)}`; }
+          s += line(cb, pal.mark, 0.26, 0.7);
+        }
+        y = y1 + sy * (0.25 + RND() * 0.4);
+      }
+    }
+  } else if (kind === 'bark') {
+    // the eastern screech-owl: columns of dark shaft streaks, each crossed by bars as bold (a herringbone, like bark)
+    const sx = bw * (L ? 0.4 : 0.26), sy = bh * (L ? 0.17 : 0.095), sw0 = L ? 1.55 : 0.95, bw0 = L ? 0.95 : 0.6;
     let col = 0;
     for (let x = -0.75 * bw; x < 1.15 * bw; x += sx, col++) {
       let y = -1.05 * bh + RND() * sy * 2;
@@ -276,9 +298,9 @@ function underMarks(c, bw, bh, pal) {
         // the shaft streak, a little wavy and tapered at both ends
         s += streak(x0, y, y1 - y, sw0, pal.mark, lean);
         for (let k = 0; k < segN; k++) { // crossbars, drooping slightly from the shaft like a fishbone
-          const yy = y + (k + 0.6) * sy, hl = sx * (fine ? 0.26 : 0.3) * (0.8 + RND() * 0.4), xm = x0 + lean * ((yy - y) / (y1 - y));
+          const yy = y + (k + 0.6) * sy, hl = sx * 0.3 * (0.8 + RND() * 0.4), xm = x0 + lean * ((yy - y) / (y1 - y));
           const wv = J(0.35);
-          s += line(`M${f(xm - hl)} ${f(yy + wv)}Q${f(xm - hl * 0.5)} ${f(yy - 0.45)} ${f(xm)} ${f(yy)}T${f(xm + hl)} ${f(yy - wv)}`, pal.bar, bw0, fine ? 0.75 : 0.95);
+          s += line(`M${f(xm - hl)} ${f(yy + wv)}Q${f(xm - hl * 0.5)} ${f(yy - 0.45)} ${f(xm)} ${f(yy)}T${f(xm + hl)} ${f(yy - wv)}`, pal.bar, bw0, 0.95);
         }
         y = y1 + sy * (0.3 + RND() * 0.6);
       }
@@ -291,11 +313,10 @@ function underMarks(c, bw, bh, pal) {
     });
     s += ell(0.55 * bw, -0.55 * bh, 0.5 * bw, 0.3 * bh, shade(pal.under, 0.25), -20, 0.6);
   } else if (kind === 'barred') { // the black-and-white owl: white, densely and finely barred black right up to the face
-    const gap = L ? 2.6 : 1.65, w = L ? 1.05 : 0.6;
-    for (let y = -1.1 * bh, i = 0; y < 1.1 * bh; y += gap, i++) {
-      const ph = (i % 2) * 1.4;
-      s += line(`M${f(-bw * 1.1)} ${f(y)}q1.4 -.55 2.8 0t2.8 0t2.8 0t2.8 0t2.8 0t2.8 0t2.8 0t2.8 0t2.8 0t2.8 0t2.8 0t2.8 0t2.8 0t2.8 0t2.8 0`.replace(/^M([-\d.]+)/, (m, x) => 'M' + f(+x + ph)), pal.bar, w);
-    }
+    const gap = L ? 2.45 : 1.45, w = L ? 1 : 0.62;
+    let d = '';
+    for (let y = -1.1 * bh; y < 1.1 * bh; y += gap) { const t = J(0.25); d += `M${f(-bw * 1.1)} ${f(y - t - 0.35)}L${f(bw * 1.2)} ${f(y + t + 0.35)}`; }
+    s += `<path d="${d}" fill="none" stroke="${pal.bar}" stroke-width="${f(w)}" stroke-linecap="butt"/>`;
   } else if (kind === 'blotch') { // boobook: pale, heavily blotched and streaked rufous-brown, merging into mottling on the breast
     const sx = bw * (L ? 0.4 : 0.27), sy = bh * (L ? 0.24 : 0.16);
     const dark = shade(pal.mark, -0.22);
@@ -309,9 +330,8 @@ function underMarks(c, bw, bh, pal) {
     });
     if (!L) grid(sx * 1.2, sy * 1.3, (x, y) => { if (RND() < 0.5) s += dot(x + J(sx * 0.4), y + J(sy * 0.4), 0.45 + RND() * 0.4, pal.mark, 0.85); }); // fine mottling between
   } else if (kind === 'soft') { // elf owl: soft broad buff-cinnamon streaks, a few grey vermiculations
-    const sx = bw * (L ? 0.45 : 0.3), sy = bh * (L ? 0.4 : 0.27);
-    grid(sx, sy, (x, y) => { s += streak(x, y, sy * 0.9, L ? 1.7 : 1.25, pal.mark, J(0.3)); });
-    if (!L) grid(sx * 1.3, sy * 1.4, (x, y) => { s += line(`M${f(x - 1.2)} ${f(y + 3)}q.6 -.5 1.2 0t1.2 0`, '#8a7a6a', 0.4, 0.6); });
+    const sx = bw * (L ? 0.45 : 0.3), sy = bh * (L ? 0.4 : 0.27), halo = shade(pal.mark, 0.4);
+    grid(sx, sy, (x, y) => { const ln2 = J(0.3); s += `<g opacity="${L ? 0.85 : 0.75}">${streak(x, y - 0.6, sy * 1.0, L ? 2.1 : 1.7, halo, ln2)}${streak(x, y + 0.3, sy * 0.78, L ? 1.15 : 0.8, pal.mark, ln2)}</g>`; });
   }
   return s;
 }
@@ -322,10 +342,17 @@ function crownMarks(c, hw, hh, pal) {
   if (c.back === 'fine' || c.back === 'tawny') {
     const pts = L ? [[-0.4, -0.78], [0.05, -0.86], [0.48, -0.72], [-0.7, -0.45], [0.75, -0.42]] : [[-0.5, -0.8], [-0.2, -0.9], [0.1, -0.92], [0.4, -0.82], [-0.7, -0.6], [-0.35, -0.66], [0.62, -0.6], [-0.85, -0.3], [0.85, -0.28], [0.22, -0.66]];
     for (const [x, y] of pts) s += streak(x * hw, y * hh, hh * (L ? 0.24 : 0.18), L ? 0.95 : 0.55, c.back === 'tawny' ? pal.mark : shade(pal.mark, 0.1));
-    if (c.back === 'tawny' && !L) for (const [x, y] of [[-0.55, -0.72], [0.3, -0.75], [0.7, -0.5]]) s += ell(x * hw, y * hh, 0.9, 0.6, shade(pal.up, 0.35), 0, 0.8);
+    if (c.back === 'tawny') for (const [x, y] of L ? [[-0.6, -0.62], [0.55, -0.6]] : [[-0.55, -0.72], [0.3, -0.75], [0.7, -0.5], [-0.78, -0.45], [-0.25, -0.82], [0.55, -0.82], [0.84, -0.18], [-0.88, -0.1]]) s += ell(x * hw, y * hh, L ? 1.1 : 0.9, L ? 0.75 : 0.6, shade(pal.up, 0.38), 0, 0.85);
   } else if (c.back === 'buffspots') {
     const pts = L ? [[-0.35, -0.72], [0.15, -0.82], [0.55, -0.6], [-0.7, -0.4]] : [[-0.45, -0.78], [-0.1, -0.88], [0.22, -0.84], [0.5, -0.7], [-0.72, -0.5], [0.72, -0.45], [-0.25, -0.62], [0.12, -0.6], [-0.88, -0.2]];
     for (const [x, y] of pts) s += dot(x * hw, y * hh, L ? 1.05 : 0.7, pal.spot);
+  } else if (c.face === 'black') { // the black-and-white owl: fine white bars round the back of the crown and the nape
+    let d = '';
+    for (const [rk, n, a0, a1] of L ? [[0.9, 7, -165, -15]] : [[0.92, 13, -170, -10], [0.8, 9, -158, -22]]) for (let i = 0; i < n; i++) {
+      const a = (a0 + ((a1 - a0) * (i + 0.5)) / n + J(3)) * D2R, x = Math.cos(a) * hw * rk, y = Math.sin(a) * hh * rk, l = L ? 1.1 : 0.8;
+      d += `M${f(x - l)} ${f(y + 0.1)}L${f(x + l)} ${f(y - 0.1)}`;
+    }
+    s += line(d, pal.spot, L ? 0.75 : 0.42, 0.9);
   }
   return s;
 }
@@ -345,10 +372,13 @@ function wingMarks(c, bw, bh, pal, scale = 1) {
     for (const v of L ? [0.55, 0.9] : [0.42, 0.6, 0.78, 0.96]) s += band(v, shade(pal.wing, 0.35), L ? 1.3 : 0.85, 0.85);
     const pts = L ? [[-0.6, -0.3], [-0.3, 0.0], [-0.7, 0.2]] : [[-0.65, -0.4], [-0.4, -0.2], [-0.2, 0.05], [-0.75, 0.0], [-0.5, 0.15], [-0.85, 0.3], [-0.1, -0.4]];
     for (const [u, v] of pts) { const [x, y] = U(u, v); s += streak(x, y, bh * 0.16, L ? 0.9 : 0.55, pal.mark); }
-  } else if (kind === 'tawny') {
+  } else if (kind === 'tawny') { // mottled: dark shaft streaks, darker blotches and pale buff flecks on the coverts
     for (const v of L ? [0.55, 0.9] : [0.45, 0.63, 0.81, 0.99]) s += band(v, pal.bar, L ? 1.4 : 1, 0.8);
-    const pts = L ? [[-0.6, -0.3], [-0.3, 0.0], [-0.75, 0.2]] : [[-0.65, -0.42], [-0.4, -0.22], [-0.2, 0.05], [-0.78, -0.02], [-0.5, 0.15], [-0.88, 0.3]];
-    for (const [u, v] of pts) { const [x, y] = U(u, v); s += streak(x, y, bh * 0.15, L ? 1.1 : 0.75, pal.mark); }
+    if (!L) for (const [u, v, r] of [[-0.55, -0.3, 2.2], [-0.25, -0.05, 1.9], [-0.8, 0.12, 2], [-0.45, 0.25, 1.7], [-0.7, -0.5, 1.6]]) { const [x, y] = U(u, v); s += ell(x, y, r, r * 0.7, shade(pal.wing, -0.22), J(30), 0.75); }
+    const pts = L ? [[-0.6, -0.3], [-0.3, 0.0], [-0.75, 0.2]] : [[-0.65, -0.42], [-0.4, -0.22], [-0.2, 0.05], [-0.78, -0.02], [-0.5, 0.15], [-0.88, 0.3], [-0.32, -0.5], [-0.6, 0.0], [-0.25, 0.28]];
+    for (const [u, v] of pts) { const [x, y] = U(u, v); s += streak(x, y, bh * 0.15, L ? 1.1 : 0.62, pal.mark); }
+    const fl = L ? [[-0.45, -0.15], [-0.8, -0.1]] : [[-0.52, -0.18], [-0.3, -0.34], [-0.72, -0.2], [-0.15, -0.1], [-0.42, 0.06], [-0.66, 0.2], [-0.86, 0.06], [-0.3, 0.16]];
+    for (const [u, v] of fl) { const [x, y] = U(u, v); s += ell(x + 1, y + 0.6, L ? 1.2 : 0.85, L ? 0.8 : 0.55, shade(pal.wing, 0.42), -30, 0.9); }
   } else if (kind === 'buffspots') {
     for (const v of L ? [0.6] : [0.5, 0.72, 0.94]) s += band(v, pal.spot, L ? 1.2 : 0.8, 0.8);
     const pts = L ? [[-0.55, -0.25], [-0.25, 0.05], [-0.75, 0.15]] : [[-0.6, -0.35], [-0.35, -0.15], [-0.15, 0.08], [-0.75, 0.05], [-0.48, 0.22], [-0.85, 0.32]];
@@ -373,9 +403,11 @@ function wingMarks(c, bw, bh, pal, scale = 1) {
     const n = L ? 3 : 5;
     for (let i = 0; i < n; i++) { const t = i / (n - 1), [x, y] = U(-0.62 + t * 0.48, -0.36 + t * 0.5); s += ell(x, y, L ? 1.7 : 1.3, L ? 1.2 : 0.9, pal.spot, -55); }
   } else if (c.scap === 'line') {
-    // the elf owl's white scapular line: white-edged scapulars making a broken white line down the front of the folded wing
-    const n = L ? 3 : 5;
-    for (let i = 0; i < n; i++) { const t = i / (n - 1), [x, y] = U(-0.5 + t * 0.36, -0.42 + t * 0.62); s += ell(x, y, L ? 1.1 : 0.75, L ? 2.2 : 1.7, pal.brow, -28); }
+    // the elf owl's white scapular line: the scapulars' white outer webs make a bright line just inside the folded
+    // wing's front edge, from the shoulder down to the bend of the wing
+    const q = [U(-0.2, -0.44), U(-0.1, -0.22), U(-0.08, 0.06), U(-0.13, 0.34), U(-0.22, 0.56)];
+    s += `<path d="${pathD(q, false)}" fill="none" stroke="${pal.brow}" stroke-width="${L ? 2 : 1.45}" stroke-linecap="round" stroke-dasharray="${L ? '4.6 1.3' : '3.4 1'}"/>`;
+    if (!L) s += line(pathD([U(-0.27, -0.3), U(-0.19, -0.08), U(-0.2, 0.2)], false), pal.brow, 0.6, 0.55);
   }
   return s;
 }
@@ -416,28 +448,35 @@ function faceSVG(c, P, hw, hh, pal, open = 'open') {
     }
     if (dm) s += inside('d', line(dm, shade(pal.disc, -0.18), 0.45, 0.8));
     const rw = c.rimW ?? 1.25;
-    if (c.face === 'black') { // white-speckled spectacles: rows of white specks round the black face and over the eyes
-      const n = LOD ? 16 : 30;
-      for (let i = 0; i < n; i++) { const p = discPts[Math.floor((i / n) * discPts.length)]; s += dot(p[0] + (Fx - p[0]) * 0.05, p[1] + (Fy - p[1]) * 0.05, LOD ? 0.85 : 0.6, pal.rim); }
-      for (const [x, y] of E) for (let i = 0; i < (LOD ? 4 : 7); i++) { const a = (205 + i * (LOD ? 40 : 22)) * D2R; s += dot(x + Math.cos(a) * er * 1.75, y + Math.sin(a) * er * 1.75, LOD ? 0.8 : 0.55, pal.rim); }
+    if (c.face === 'black') { // white-speckled spectacles: rows of fine white ticks round the black face and over the eyes
+      const tick = (d, w, dash, op = 1) => `<path d="${d}" fill="none" stroke="${pal.rim}" stroke-width="${f(w)}" stroke-dasharray="${dash}"${op < 1 ? ` opacity="${op}"` : ''}/>`;
+      s += `<use href="#${CU}d" fill="none" stroke="${pal.rim}" stroke-width="${LOD ? 1.5 : 1.25}" stroke-dasharray="${LOD ? '.75 .8' : '.42 .62'}"/>`;
+      if (!LOD) s += `<use href="#${CU}d" fill="none" stroke="${pal.rim}" stroke-width=".7" stroke-dasharray=".3 1.1" transform="translate(${f(Fx * 0.08)} ${f(Fy * 0.08 + 0.2)}) scale(.92)" opacity=".75"/>`;
+      for (const [i, [x, y]] of E.entries()) { // the speckled brows: two arcs of ticks over each eye, meeting over the bill
+        const sx = i ? 1 : -1, r1 = er * 1.55, r2 = er * 2.05;
+        const arc = (r) => `M${f(Fx + sx * 0.04 * hw)} ${f(y - er * 0.2)}Q${f(x - sx * r * 0.35)} ${f(y - r * 1.05)} ${f(x + sx * r * 0.95)} ${f(y - r * 0.35)}`;
+        s += tick(arc(r1), LOD ? 1.4 : 1.1, LOD ? '.7 .75' : '.38 .55');
+        if (!LOD) s += tick(arc(r2), 0.8, '.32 .8', 0.8);
+      }
     } else if (rw) { // the dark rim runs round the outside of the face and under the chin, fading out between the eyes
       const top = -2 * hh, gap = `M${f(Fx - 3 * hw)} ${f(top)}H${f(Fx + 3 * hw)}V${f(2 * hh)}H${f(Fx - 3 * hw)}ZM${f(Fx - 0.62 * hw)} ${f(top)}L${f(Fx + 0.62 * hw)} ${f(top)}L${f(Fx + 0.1 * hw)} ${f(ey - er * 0.3)}L${f(Fx - 0.1 * hw)} ${f(ey - er * 0.3)}Z`;
-      s += `<clipPath id="${CU}rc"><path d="${gap}" clip-rule="evenodd"/></clipPath><use href="#${CU}d" clip-path="url(#${CU}rc)" fill="none" stroke="${pal.rim}" stroke-width="${f(rw * (LOD ? 1.3 : 1))}" stroke-linejoin="round" stroke-linecap="round"${c.rimBroken ? ` stroke-dasharray="${LOD ? '7 1.6 4 1.4 9 2' : '5 1.4 2.6 1.1 7 1.8 3.4 1.2'}" opacity=".85"` : ''}/>`;
+      s += `<clipPath id="${CU}rc"><path d="${gap}" clip-rule="evenodd"/></clipPath><use href="#${CU}d" clip-path="url(#${CU}rc)" fill="none" stroke="${pal.rim}" stroke-width="${f(rw * (LOD ? 1.3 : 1))}" stroke-linejoin="round" stroke-linecap="round"${c.rimBroken ? ` stroke-dasharray="${LOD ? '8 1.3 5 1.1 10 1.6' : '6 1.1 3 .9 8 1.4 4 1'}" opacity=".9"` : ''}/>`;
     }
   } else if (c.face === 'goggle') { // boobook: a pale face, dark goggles round the eyes, pale brows and lores
     s += cut(discPts, pal.disc, { sh: 0, j: 0.12, w: 0.5 });
+    // the dark goggle patches round the eyes, awake or asleep (asleep, the shut eyes are pale lines inside them)
     const shut = open === 'closed' || open === 'slit';
-    // asleep, the goggles are just soft dark smudges round the shut eyes (not a pair of sunglasses)
-    for (const [x, y] of E) {
-      if (shut) { const rx = er * 1.5, ry = er * 1.2, y0 = y + er * 0.05; s += `<path d="M${f(x - rx)} ${f(y0)}Q${f(x)} ${f(y0 - er * 0.4)} ${f(x + rx)} ${f(y0)}A${f(rx)} ${f(ry)} 0 0 1 ${f(x - rx)} ${f(y0)}Z" fill="${shade(pal.rim, 0.34)}" opacity=".85"/>`; }
-      else s += cut(ellPts(x, y + er * 0.15, er * 1.9, er * 1.75, 0, 12), pal.rim, { sh: 0, j: 0.15 });
-    }
+    for (const [x, y] of E) s += cut(ellPts(x, y + er * 0.15, er * 1.9, er * (shut ? 1.6 : 1.75), 0, 12), pal.rim, { sh: 0, j: 0.15 });
+  }
+  if (c.brows === 'vee') { // the tawny's darker central crown stripe, running down the forehead between the pale brows
+    s += flat([[Fx - 0.17 * hw, -1.05 * hh], [Fx + 0.17 * hw, -1.05 * hh], [Fx + 0.1 * hw, ey - er * 1.2], [Fx + 0.03 * hw, ey - er * 0.2], [Fx - 0.03 * hw, ey - er * 0.2], [Fx - 0.1 * hw, ey - er * 1.2]], shade(pal.up, -0.28), 0.9);
+    if (!LOD) s += line(`M${f(Fx)} ${f(-0.98 * hh)}L${f(Fx)} ${f(ey - er * 1.1)}`, pal.mark, 0.6, 0.8);
   }
   // brows
   if (c.brows === 'white') { // the elf owl's bold white eyebrows, running down to white lores at the bill
     for (const [i, [x, y]] of E.entries()) { const sx = i ? 1 : -1; s += line(`M${f(Fx + sx * 0.06 * hw)} ${f(y + er * 0.9)}C${f(Fx + sx * 0.04 * hw)} ${f(y - er * 1.2)} ${f(x - sx * er * 0.3)} ${f(y - er * 1.9)} ${f(x + sx * er * 1.5)} ${f(y - er * 0.9)}`, pal.brow, LOD ? 2.4 : 1.9); }
-  } else if (c.brows === 'vee') { // the tawny's pale V between the eyes
-    for (const [i, [x, y]] of E.entries()) { const sx = i ? 1 : -1; s += line(`M${f(Fx + sx * 0.04 * hw)} ${f(y + er * 0.5)}Q${f(Fx + sx * 0.16 * hw)} ${f(y - er * 1.3)} ${f(x + sx * er * 0.6)} ${f(y - er * 1.55)}`, pal.brow, LOD ? 2.2 : 1.7); }
+  } else if (c.brows === 'vee') { // the tawny's pale brows: a V over the eyes running down into the bill
+    for (const [i, [x, y]] of E.entries()) { const sx = i ? 1 : -1; s += line(`M${f(Fx + sx * 0.035 * hw)} ${f(Fy + 0.08 * hh)}Q${f(Fx + sx * 0.12 * hw)} ${f(y - er * 1.15)} ${f(x + sx * er * 0.15)} ${f(y - er * 1.45)}T${f(x + sx * er * 1.35)} ${f(y - er * 1.05)}`, pal.brow, LOD ? 2.1 : 1.6); }
   } else if (c.brows === 'boobook') {
     for (const [i, [x, y]] of E.entries()) { const sx = i ? 1 : -1; s += line(`M${f(Fx + sx * 0.05 * hw)} ${f(y + er * 0.4)}Q${f(Fx + sx * 0.2 * hw)} ${f(y - er * 1.9)} ${f(x + sx * er * 1.5)} ${f(y - er * 1.5)}`, pal.brow, LOD ? 2 : 1.5); }
   } else if (c.tuft) { // screech-owls: pale inner edges of the tufts, a soft pale brow
@@ -446,7 +485,7 @@ function faceSVG(c, P, hw, hh, pal, open = 'open') {
   if (c.face === 'goggle') s += flat(ellPts(Fx, Fy + 0.1 * hh, 0.14 * hw, 0.16 * hh, 0, 8), pal.brow); // pale lores
   // eyes
   const darkFace = c.face === 'black' || c.face === 'goggle';
-  E.forEach(([x, y], i) => { const r = er * (yaw > 0.2 && i === 0 ? 0.93 : 1); s += eyeSVG(x, y, r, c.eye.iris, open, c.face === 'goggle' ? pal.rim : pal.disc, c.face === 'goggle' && open === 'closed' ? false : darkFace, P.look, c.eye.ring); });
+  E.forEach(([x, y], i) => { const r = er * (yaw > 0.2 && i === 0 ? 0.93 : 1); s += eyeSVG(x, y, r, c.eye.iris, open, c.face === 'goggle' ? pal.rim : pal.disc, darkFace, P.look, c.eye.ring); });
   // bill: a small hooked bill between and below the eyes, half hidden in the bristles
   const bk = c.billK || 1, bw = 0.11 * hw * bk, bl = 0.32 * hh * bk, bx = Fx, by = Fy + 0.06 * hh;
   const bc = c.bill;
@@ -463,7 +502,7 @@ function eyeSVG(x, y, r, iris, mode, lidC, darkFace, look, ring) {
     return `<path d="M${f(x - r)} ${f(y - 0.1 * r)}Q${f(x)} ${f(y + 1.0 * r)} ${f(x + r)} ${f(y - 0.1 * r)}" fill="none" stroke="${darkFace ? '#e9dcc4' : INK}" stroke-width="${f(Math.max(1.1, r * (darkFace ? 0.24 : 0.3)))}" stroke-linecap="round"${darkFace ? ' opacity=".85"' : ''}/>`;
   }
   let s = '';
-  if (ring && mode === 'open') s += dot(x, y, r * (LOD ? 1.5 : 1.42), ring); // a faint grey surround, so a dark eye reads on a black face
+  if (ring && mode === 'open') s += dot(x, y, r * (LOD ? 1.36 : 1.27), ring); // a thin warm ring, so a dark eye reads on a black face
   if (iris) {
     s += dot(x, y, r * 1.12, '#1d1714');
     s += `<circle cx="${f(x)}" cy="${f(y)}" r="${f(r)}" fill="${iris}"/>` + dot(x, y + (look ? r * 0.3 : 0), r * 0.5, '#15100d');
@@ -482,7 +521,8 @@ function eyeSVG(x, y, r, iris, mode, lidC, darkFace, look, ring) {
 // ear tufts (head frame), drawn behind the head piece
 function tuftsSVG(c, P, hw, hh, pal) {
   if (!c.tuft) return '';
-  const up = P.tuft, len = hh * c.tuft.len * (0.45 + 0.6 * up), w = hw * c.tuft.w;
+  const sl = P.sleepTuft ? c.tuft.sleepLen || 1 : 1, swk = P.sleepTuft ? c.tuft.sleepW || 1 : 1; // asleep: short broad triangles
+  const up = P.tuft, len = hh * c.tuft.len * (0.45 + 0.6 * up) * sl, w = hw * c.tuft.w * swk;
   let s = '';
   for (const sx of [-1, 1]) {
     const a = (-90 + sx * (40 - 17 * up) + P.yaw * 22) * D2R, b = [Math.cos(a) * hw * 0.7, Math.sin(a) * hh * 0.7]; // short tufts set on the crown's corners
@@ -659,31 +699,39 @@ export const OWL_KEEPSAKES = {
       `<g clip-path="url(#${u}c)"><path d="${st}" ${ln('#16140e', 0.9)} stroke-dasharray="1.2 1"/><path d="M39 9V58" ${ln('#0f0d09', 2)}/></g>` +
       `${shine('M22.6 20C23.4 15 25.6 11.6 29 10.6', 1.8, 0.8)}${shine('M21.4 30C21.6 38 24 45 28 50', 1, 0.35)}${shine('M33.6 15.4C34.4 19 34.6 23 34.2 27', 1.2, 0.45)}`;
   },
-  // an owl pellet: a felted grey capsule of fur, a vole's tiny lower jaw (curved orange incisor, row of cheek teeth)
-  // poking out of one end and a little leg bone out of the other
+  // an owl pellet: a felted grey capsule of fur, irregular and a little tapered at one end, with small bones caught in
+  // it (a vole's tiny jaw with its row of teeth, a vertebra, bits of leg bone) showing through the felt
   tawny_pellet: (u) => {
     const R = rngFrom('tawny_pellet');
     const pts = [];
-    for (let i = 0; i < 24; i++) {
-      const a = (i / 24) * 6.283, c = Math.cos(a), sn = Math.sin(a), r = 1 + (R() - 0.5) * 0.1;
-      pts.push([32 + Math.sign(c) * Math.pow(Math.abs(c), 0.7) * 20 * r, 39 + Math.sign(sn) * Math.pow(Math.abs(sn), 0.8) * (9.6 - c * 1.6) * r]);
+    for (let i = 0; i < 26; i++) {
+      const a = (i / 26) * 6.283, c = Math.cos(a), sn = Math.sin(a), r = 1 + (R() - 0.5) * 0.09;
+      pts.push([32.5 + Math.sign(c) * Math.pow(Math.abs(c), 0.75) * 21 * r, 39 + Math.sign(sn) * Math.pow(Math.abs(sn), 0.85) * (9.4 - c * 2) * r]);
     }
     const body = pathD(pts);
-    let fur = '';
-    for (let i = 0; i < 30; i++) { const x = 15 + R() * 34, y = 33 + R() * 12, a = (R() - 0.5) * 0.8; fur += `M${f(x)} ${f(y)}q${f(1.6 + a)} ${f(-1 - R())} ${f(3.4)} ${f(a)}`; }
-    const boneC = '#f6f0e4', boneE = '#857a6a';
-    const leg = 'M21 36L8.6 29.4';
-    return `${ground(32, 46)}` +
-      // the leg bone, its knobbed end out of the left end
-      `<path d="${leg}" ${ln(boneE, 4)}/><path d="${leg}" ${ln(boneC, 2.4)}/><circle cx="8" cy="28.2" r="2.1" fill="${boneC}" stroke="${boneE}" stroke-width=".9"/><circle cx="9.6" cy="31" r="1.8" fill="${boneC}" stroke="${boneE}" stroke-width=".9"/>` +
-      // the jaw, out of the right end: a curved jawbone, the coronoid tip up at the back, an orange incisor curling forward
-      `<path d="M41 43C44 39 48 37.4 50 38.6L52 36.6C53.2 36 54 37 53.4 38.2L52.6 39.8C55 40 57 41 57.6 42.6C55.6 44.8 51 46.6 46 47.4C43.4 47.6 41.6 46 41 43Z" ${o(boneC, boneE, 1)}/>` +
-      `<path d="M57.4 42.4C59.6 41.2 61.2 41.8 61.4 43.6" ${ln('#7a5a2a', 2.6)}/><path d="M57.4 42.4C59.6 41.2 61.2 41.8 61.4 43.6" ${ln('#e3a24a', 1.5)}/>` +
-      `<path d="M47.6 40.6v-1.4M50 40.2v-1.5M52.4 40.4v-1.4M54.6 41v-1.3" ${ln('#a89c88', 1.3)}/>` +
-      `<path d="${body}" ${o('#a39b90', '#655d55', 1.4)}/><clipPath id="${u}p"><path d="${body}"/></clipPath>` +
-      `<g clip-path="url(#${u}p)"><path d="M8 42Q32 51 58 41V56H8Z" fill="#7f776d" opacity=".55"/><path d="M15 34Q30 29 49 33" ${ln('#c8c0b4', 2.8)} opacity=".6"/>` +
-      `<path d="M27 41.5l4 -1.2M36 44l3.4 .4" ${ln(boneC, 1.5)} opacity=".9"/><circle cx="23" cy="44" r="1.1" fill="${boneC}" opacity=".85"/></g>` +
-      `<path d="${fur}" ${ln('#776f65', 0.9)}/>${shine('M20 33.4C26 31 33 30.6 39 31.4', 1.2, 0.35)}`;
+    let furD = '', furL = '', wisp = '';
+    for (let i = 0; i < 70; i++) { // felted fur: short curved hairs every which way, darker and lighter
+      const x = 12 + R() * 41, y = 30 + R() * 18, a = R() * 6.283, l = 1.6 + R() * 1.8, dx = Math.cos(a) * l, dy = Math.sin(a) * l * 0.7;
+      const seg = `M${f(x)} ${f(y)}q${f(dx * 0.5 - dy * 0.3)} ${f(dy * 0.5 + dx * 0.3)} ${f(dx)} ${f(dy)}`;
+      if (i % 3) furD += seg; else furL += seg;
+    }
+    for (let i = 1; i < 26; i += 3) { // a few stray hairs lying off the felt at the edge
+      const [x, y] = pts[i], nx = x - 32.5, ny = (y - 39) * 1.8, L = Math.hypot(nx, ny), k = 0.9 + R() * 0.7;
+      wisp += `M${f(x)} ${f(y)}q${f((nx / L) * k * 0.5 + (R() - 0.5))} ${f((ny / L) * k * 0.5)} ${f((nx / L) * k)} ${f((ny / L) * k + (R() - 0.5) * 0.8)}`;
+    }
+    const boneC = '#efe7d6', boneE = '#8c8270';
+    return `${ground(32, 46)}<path d="${wisp}" ${ln('#8a8278', 0.5)} opacity=".7"/>` +
+      `<path d="${body}" ${o('#9c958b', '#5f5850', 1.3)}/><clipPath id="${u}p"><path d="${body}"/></clipPath>` +
+      `<g clip-path="url(#${u}p)"><path d="M8 41Q32 52 58 40V58H8Z" fill="#7b746a" opacity=".5"/><path d="M14 33.6Q31 28.6 50 32.6" ${ln('#c2bbb0', 3)} opacity=".45"/>` +
+      `<path d="${furD}" ${ln('#6c655c', 0.65)} opacity=".85"/><path d="${furL}" ${ln('#cdc6bb', 0.6)} opacity=".8"/>` +
+      // the little jaw: a curved bone with a row of tiny teeth, half sunk in the felt
+      `<path d="M34 41.6C37.5 39.6 42 39.2 45.6 40.2L46.4 42.2C42.6 41.6 38.6 42.2 35.2 43.8Z" ${o(boneC, boneE, 0.6)}/><path d="M37 41.2v-1.2M39 40.6v-1.2M41 40.3v-1.2M43 40.3v-1.1" ${ln(boneC, 0.9)}/><path d="M37 41.2v-1.2M39 40.6v-1.2M41 40.3v-1.2M43 40.3v-1.1" ${ln(boneE, 0.3)}/>` +
+      // a leg bone and a rib, a vertebra, a chip
+      `<path d="M17.4 37.6L26.6 34.4" ${ln(boneE, 2.4)}/><path d="M17.4 37.6L26.6 34.4" ${ln(boneC, 1.5)}/><circle cx="17.2" cy="37.8" r="1.25" fill="${boneC}" stroke="${boneE}" stroke-width=".5"/><circle cx="26.8" cy="34.3" r="1.1" fill="${boneC}" stroke="${boneE}" stroke-width=".5"/>` +
+      `<path d="M24 44.6q4 -2.6 8 -1.6" ${ln(boneE, 1.5)}/><path d="M24 44.6q4 -2.6 8 -1.6" ${ln(boneC, 0.8)}/>` +
+      `<path d="M47.6 34.2l2.2 -.6l.9 1.6l-1.2 1.6l-2.2 .2l-.6 -1.6Z" ${o(boneC, boneE, 0.5)}/>` +
+      `<path d="M29.6 37.4l1.8 -.4" ${ln(boneC, 1)}/></g>` +
+      `<path d="${body}" fill="none" stroke="#5f5850" stroke-width="1.3" stroke-linejoin="round"/>${shine('M20 32.6C26 30.6 33 30.2 39 31', 1, 0.25)}`;
   },
   // a white breast feather with fine black bars (the black-and-white owl's underparts)
   barred_feather: (u) => {
@@ -693,23 +741,31 @@ export const OWL_KEEPSAKES = {
       `<g clip-path="url(#${u}c)"><path d="${bars}" ${ln('#24201e', 1.2)}/><path d="M8 60L16 46L26 52L20 64Z" fill="#fffdf8"/></g>` +
       `<path d="M10 61L47 13.6" ${ln('#c9c3b8', 1.4)}/><path d="M16.4 50.6l-5 1.4M15 46.4l-4.4 -.6M17.6 54.4l-2.6 3.4" ${ln('#e8e2d8', 1.1)}/>`;
   },
-  // a Bogong moth's forewing: a long dusty-brown triangle, veins from the base, a dark dagger streak, a pale round spot
-  // and a pale kidney mark, and a soft fringe of scales along the outer edge
+  // a Bogong moth's forewing: a long narrow dusty-brown triangle (straight front edge, a narrow base, a broad squared
+  // outer edge with a fringe of scales), a black dagger streak from the base, the pale round and kidney marks with a
+  // dark patch between them, wavy cross-lines and fine veins
   bogong_wing: (u) => {
-    const d = 'M8.6 41.4C14 35 29 22.4 55 12.6C56.8 20 55.8 30.4 51.6 40.2C40 44.4 22 45.4 8.6 41.4Z';
-    let fringe = '';
-    for (let i = 0; i <= 10; i++) { const t = i / 10, x = 55 + (51.6 - 55) * t + Math.sin(t * 3.1) * 1.6, y = 12.6 + (40.2 - 12.6) * t; fringe += `M${f(x)} ${f(y)}l${f(2.6 - t * 0.8)} ${f(0.4 + t * 0.8)}`; }
+    const d = 'M8 45C20 35.8 38 23.6 55.6 15.2C57.4 14.4 58.4 15.6 58.6 17.4C59.2 24.4 57.6 31.6 53.4 38.2C40 42.4 22 45.8 8 45Z';
+    let fringe = '', fringeL = '';
+    for (let i = 0; i <= 30; i++) { // a soft fringe of fine scales along the outer edge, pointing outward
+      const t = i / 30, m = 1 - t, x = m * m * m * 57 + 3 * m * m * t * 59 + 3 * m * t * t * 57.8 + t * t * t * 53.4, y = m * m * m * 15 + 3 * m * m * t * 23 + 3 * m * t * t * 31.4 + t * t * t * 38.2;
+      const seg = `M${f(x - 0.6)} ${f(y)}l${f(1.9 - t * 0.5)} ${f(0.25 + t * 0.9)}`;
+      if (i % 3) fringeL += seg; else fringe += seg;
+    }
     let veins = '';
-    for (const [x, y] of [[54, 19], [53.6, 26], [52.6, 33], [49, 39.6], [38, 42.4]]) veins += `M12 40.6Q${f((12 + x) / 2)} ${f((40.6 + y) / 2 + 1.4)} ${f(x)} ${f(y)}`;
+    for (const [x, y] of [[56.6, 20], [56.4, 26.5], [55.2, 32.5], [50, 39], [40, 41.6]]) veins += `M14 42Q${f((14 + x) / 2)} ${f((42 + y) / 2 + 1.2)} ${f(x)} ${f(y)}`;
     return `${ground(32, 46)}<clipPath id="${u}c"><path d="${d}"/></clipPath>` +
-      `<path d="${fringe}" ${ln('#9c8466', 1.4)}/>` +
-      `<path d="${d}" ${o('#806349', '#45321f', 1.3)}/>` +
-      `<g clip-path="url(#${u}c)"><path d="M6 45C24 42 42 38 58 33V50H6Z" fill="#9a7d5e" opacity=".55"/><path d="${veins}" ${ln('#5c4430', 0.6)} opacity=".75"/>` +
-      `<path d="M15 39.4C22 36.4 30 34 38.4 31.6C31 35.4 23 38.6 15 39.4Z" fill="#2c1f14" stroke="#2c1f14" stroke-width="1.4" stroke-linejoin="round"/>` +
-      `<ellipse cx="31" cy="29" rx="2.2" ry="1.7" fill="#cdb48e" stroke="#3a2a1c" stroke-width=".7"/>` +
-      `<path d="M39 25.4C41.6 22.6 46 23 46.4 25.6C46.6 28.4 42.6 29.4 40 28C41.8 27.6 42.6 26.6 42 25.6C41.2 24.8 40 25 39 25.4Z" fill="#dcc6a0" stroke="#3a2a1c" stroke-width=".7"/>` +
-      `<path d="M10 40C24 30 40 21 55 13.4" ${ln('#4e3a28', 1.4)} opacity=".6"/></g>` +
-      `<path d="M8.6 41.4l-3.2 1.4" ${ln('#45321f', 1.6)}/>${shine('M17 33.6C26 27 36 21.6 47 17.4', 1, 0.3)}`;
+      `<path d="${fringeL}" ${ln('#a8927a', 0.7)}/><path d="${fringe}" ${ln('#6a5541', 0.7)}/>` +
+      `<path d="${d}" ${o('#7c624a', '#3f2e1f', 1.2)}/>` +
+      `<g clip-path="url(#${u}c)"><path d="M4 22C24 20 44 12 60 8V24C44 26 24 34 4 38Z" fill="#5f4834" opacity=".35"/><path d="M6 46C24 43 42 38.6 60 34V50H6Z" fill="#9a8064" opacity=".5"/>` +
+      `<path d="${veins}" ${ln('#4e3a28', 0.5)} opacity=".6"/>` +
+      `<path d="M23 39.6Q24 33.6 26.4 30.6M44.6 21.4q-1.4 3 0 5.4t-.4 5.4t.6 5.4t-.8 4" ${ln('#b39c7e', 0.7)} opacity=".75"/>` +
+      `<path d="M53.2 18.4l-1.4 2.4l1.2 2.4l-1.4 2.6l1 2.6l-1.6 2.6l.8 2.4" ${ln('#c1aa8a', 0.75)} opacity=".8"/>` +
+      `<path d="M11.4 43.4C17 40.8 24 38.2 31.4 35.6C24.4 39.4 17.6 42.6 11.4 43.4Z" fill="#20160e" stroke="#20160e" stroke-width="1.2" stroke-linejoin="round"/>` +
+      `<path d="M31 31.6C33.4 29.6 36.6 28 38.4 28.4C38 31 35.4 33 32.4 34Z" fill="#3a2a1c" opacity=".85"/>` +
+      `<ellipse cx="29.4" cy="32.8" rx="2.3" ry="1.3" transform="rotate(-28 29.4 32.8)" fill="#c4ab86" stroke="#3a2a1c" stroke-width=".55"/>` +
+      `<path d="M39.6 24.6C41.6 23.4 44 24.2 43.8 26.2C43.6 27.6 42.4 28 42.6 29.2C42.8 30.6 41.4 31.6 39.8 31C38.4 30.4 38.6 29 39.4 28C40 27.2 38.6 25.6 39.6 24.6Z" fill="#cdb592" stroke="#3a2a1c" stroke-width=".55"/></g>` +
+      `<path d="M8 45l-3 1.6" ${ln('#3f2e1f', 1.6)}/>${shine('M16 38.6C25 32.4 36 26 47.6 20.6', 0.9, 0.22)}`;
   },
 };
 const KEEP_OF = { eastern_screech_owl: 'screech_tuft', western_screech_owl: 'fringed_feather', elf_owl: 'beetle_shell', tawny_owl: 'tawny_pellet', black_and_white_owl: 'barred_feather', australian_boobook: 'bogong_wing' };
@@ -740,8 +796,8 @@ function giftSVG(id, at, scale, rotDeg, grip) {
 }
 // where each keepsake is gripped (64x64 keepsake coords) and how it hangs from the bill (degrees)
 // (standing: crosswise in the bill, sticking out forward past the face; flying: hanging from the feet)
-const GRIP = { screech_tuft: [[11, 60], 60], fringed_feather: [[11, 60], 60], barred_feather: [[11, 60], 60], beetle_shell: [[30, 10], -78], tawny_pellet: [[11, 38], 4], bogong_wing: [[9, 41], 22] };
-const GRIP_FEET = { screech_tuft: [[11, 60], 150], fringed_feather: [[11, 60], 150], barred_feather: [[11, 60], 150], beetle_shell: [[30, 10], 0], tawny_pellet: [[30, 31], 0], bogong_wing: [[30, 24], 0] };
+const GRIP = { screech_tuft: [[11, 60], 60], fringed_feather: [[11, 60], 60], barred_feather: [[11, 60], 60], beetle_shell: [[30, 10], -78], tawny_pellet: [[12, 39], 50], bogong_wing: [[9, 44], 56] };
+const GRIP_FEET = { screech_tuft: [[11, 60], 150], fringed_feather: [[11, 60], 150], barred_feather: [[11, 60], 150], beetle_shell: [[30, 10], 0], tawny_pellet: [[32, 31], 0], bogong_wing: [[32, 29], 0] };
 
 // ───────────────────────── the standing owl ─────────────────────────
 function standing(id, c, pose, pal, opts) {
@@ -773,7 +829,8 @@ function standing(id, c, pose, pal, opts) {
   m += bodyF(cut(ellPts(U.x, U.y, U.rx, U.ry, -6, 14), pal.under, { sh: 0, j: 0.25, id: 'u' }) + inside('u', underMarks(c, bw, bh, pal)));
   // the wing, folded on the near side, its tip reaching the tail
   const wpts = WING_FOLD.map(([u, v, k]) => [u * bw, v * bh, k]);
-  m += bodyF(cut(WING_FAR.map(([u, v, k]) => [u * bw, v * bh, k]), shade(pal.wing, -0.06), { id: 'wf' }) + inside('wf', c.scap === 'spots' && !LOD ? ell(0.8 * bw, -0.1 * bh, 0.9, 1.2, pal.spot) + ell(0.86 * bw, 0.18 * bh, 0.8, 1.1, pal.spot) : ''));
+  m += bodyF(cut(WING_FAR.map(([u, v, k]) => [u * bw, v * bh, k]), shade(pal.wing, -0.06), { id: 'wf' }) + inside('wf', (c.scap === 'spots' && !LOD ? ell(0.8 * bw, -0.1 * bh, 0.9, 1.2, pal.spot) + ell(0.86 * bw, 0.18 * bh, 0.8, 1.1, pal.spot) : '') +
+    (c.wingM === 'tawny' && !LOD ? streak(0.84 * bw, -0.42 * bh, bh * 0.14, 0.6, pal.mark) + streak(0.9 * bw, 0.3 * bh, bh * 0.14, 0.6, pal.mark) + ell(0.88 * bw, 0.04 * bh, 0.8, 0.55, shade(pal.wing, 0.42), -30, 0.9) : '')));
   m += bodyF(cut(wpts, pal.wing, { id: 'w' }) + inside('w', wingMarks(c, bw, bh, pal)) + rim('w', pal.wing));
   if (opts.morph === 'pied') m += piedPatches(id, bw, bh, hw, hh, bodyF, headF);
   s += cut(mainPts, pal.up, { id: 'b' }) + inside('b', m) + rim('b', pal.up);
@@ -801,122 +858,172 @@ function piedPatches(id, bw, bh, hw, hh, bodyF, headF) {
 }
 
 // ───────────────────────── the flying owl ─────────────────────────
-// A 3/4 view: body slanting up to the right, both broad rounded wings raised (the near one spread back over the body,
-// the far one up behind it), the face turned toward us, feathered feet tucked under the rounded tail.
-// An owl's wing: broad and round-ended, the outer primaries separated into fingers, every flight feather barred, the
-// bars running round the hand parallel to its edge; coverts over the base in the species' own pattern.
+// Three-quarters from the front, gliding in on a slow downstroke: the body (pale underparts toward us) leans forward
+// into the flight, the big head leads at its front top with the face turned to the viewer, and both broad rounded
+// wings spring from the shoulders: the near wing spread out wide to the side, its hand bending down; the far wing
+// shorter (foreshortened), reaching out past the breast behind the body. A short fanned tail is faired into the
+// rump; the feathered feet are tucked up under the belly.
+// An owl's wing: broad and round-ended, the outer primaries separated into fingers, every flight feather barred (the
+// bars curving round the hand, running along the arm's trailing edge); coverts over the base in the species' pattern.
 const FLIGHT_BAR = {
-  bark: (p) => [shade(p.wing, 0.42), 1.5], tawny: (p) => [shade(p.mark, 0.08), 1.4], buffspots: (p) => [p.spot, 1.4],
-  sooty: () => ['#6c6560', 0.8], whitespots: (p) => [shade(p.wing, 0.36), 1.4],
+  bark: (p) => [shade(p.wing, 0.42), 1.25], tawny: (p) => [shade(p.wing, 0.34), 1.2], buffspots: (p) => [p.spot, 1.15],
+  sooty: () => ['#7a726c', 0.75], whitespots: (p) => [shade(p.wing, 0.38), 1.2],
 };
-function wingGeom(c, S, Cd) {
-  const W = c.wing || {}, nF = W.fingers || 5, slotK = W.slot ?? 0.2;
-  const O = [0.42 * S, 0.06 * Cd], Rx = 0.58 * S, Ry = 0.6 * Cd, hwf = (W.fw || 0.072) * S;
+/**
+ * One open wing. root: the shoulder; ang: the direction the arm points (deg); S: span; Cd: chord; bend: how far the
+ * hand bends about the wrist (deg, the downstroke). Wing frame: u along the span from the shoulder, v across it, the
+ * leading edge at v < 0 (always the upper edge on screen).
+ */
+function flightWing(c, pal, root, ang, S, Cd, near, bend) {
+  const W = c.wing || {}, nF = W.fingers || 5, slotK = W.slot ?? 0.3, hwf = (W.fw || 0.066) * S;
+  const D = [Math.cos(ang * D2R), Math.sin(ang * D2R)];
+  let N = [-D[1], D[0]];
+  if (N[1] < 0) N = [-N[0], -N[1]];
+  const wr = [root[0] + D[0] * 0.4 * S, root[1] + D[1] * 0.4 * S];
+  const M = ([u, v, k]) => {
+    let x = root[0] + D[0] * u + N[0] * v, y = root[1] + D[1] * u + N[1] * v;
+    const t = Math.max(0, Math.min(1, (u - 0.28 * S) / (0.5 * S))), a = bend * t * t * (3 - 2 * t);
+    if (a) { const [X, Y] = rot(x - wr[0], y - wr[1], a); x = wr[0] + X; y = wr[1] + Y; }
+    return [x, y, k];
+  };
+  // the hand: finger tips on a rounded arc about O, the outermost shortest (an owl's wing is round, not pointed)
+  const O = [0.56 * S, 0.08 * Cd], Rx = 0.44 * S, Ry = 0.6 * Cd;
   const fan = [];
   for (let i = 0; i < nF; i++) {
-    const th = (-46 + (106 * i) / (nF - 1)) * D2R, k = i === 0 ? 0.86 : i === 1 ? 0.97 : 1;
+    const th = (-44 + (110 * i) / (nF - 1)) * D2R, k = i === 0 ? 0.86 : i === 1 ? 0.96 : 1;
     const T = [O[0] + Rx * Math.cos(th) * k, O[1] + Ry * Math.sin(th) * k], L = Math.hypot(T[0] - O[0], T[1] - O[1]);
-    const d = [(T[0] - O[0]) / L, (T[1] - O[1]) / L], n = [d[1], -d[0]];
-    fan.push({ T, L, d, n, slot: L * slotK * Math.pow(1 - i / (nF - 1), 0.8) });
+    const d = [(T[0] - O[0]) / L, (T[1] - O[1]) / L];
+    fan.push({ T, L, d, n: [d[1], -d[0]], th, slot: L * slotK * Math.pow(1 - i / (nF - 1), 0.7) });
   }
   const at = (F, along, side) => [F.T[0] - F.d[0] * along + F.n[0] * side, F.T[1] - F.d[1] * along + F.n[1] * side];
-  const pts = [[0, -0.34 * Cd], [0.2 * S, -0.5 * Cd], [0.42 * S, -0.55 * Cd]];
+  const pts = [[-0.04 * S, -0.3 * Cd], [0.18 * S, -0.43 * Cd], [0.4 * S, -0.5 * Cd]];
   fan.forEach((F, i) => {
-    if (i === 0) pts.push([0.62 * S, -0.52 * Cd], at(F, F.L * 0.3, hwf));
-    pts.push(at(F, Math.max(F.slot, F.L * 0.1), hwf * 0.95), at(F, hwf * 0.3, hwf * 0.62), [...F.T, 0], at(F, hwf * 0.3, -hwf * 0.62), at(F, Math.max(F.slot * 0.6, F.L * 0.08), -hwf * 0.95));
+    if (i === 0) pts.push([0.6 * S, -0.5 * Cd]);
+    pts.push(at(F, Math.max(F.slot, F.L * 0.12), hwf), at(F, hwf * 0.45, hwf * 0.7), [...F.T, 0], at(F, hwf * 0.45, -hwf * 0.7), at(F, Math.max(F.slot * 0.7, F.L * 0.1), -hwf * 0.95));
     const G = fan[i + 1];
-    if (G) { const a = at(F, F.slot, -hwf), b = at(G, F.slot, hwf); pts.push([(a[0] + b[0]) / 2, (a[1] + b[1]) / 2, F.slot > 0.5 ? 1 : 0]); }
+    if (G) { const a = at(F, F.slot, -hwf), b = at(G, F.slot, hwf); pts.push([(a[0] + b[0]) / 2, (a[1] + b[1]) / 2, F.slot > 0.6 ? 1 : 0]); }
   });
   // the secondaries' trailing edge: soft scallops back to the body
-  const last = fan[nF - 1].T, nS = LOD ? 3 : 5, notches = [];
+  const last = fan[nF - 1].T, nS = LOD ? 3 : 5, notches = [], x0 = last[0] - 0.02 * S, x1 = 0.02 * S;
+  const tv = (t) => last[1] - 0.03 * Cd - (last[1] - 0.46 * Cd) * t;
   for (let j = 1; j <= nS; j++) {
-    const t0 = (j - 0.5) / nS, t1 = j / nS, x = (t) => last[0] - 1 + (0.04 * S - last[0] + 1) * t;
-    const bul = (t) => 0.6 - 0.16 * t * t; // the trailing edge bows out, narrowing to the body
-    pts.push([x(t0), bul(t0) * Cd]);
-    if (j < nS) { pts.push([x(t1), (bul(t1) - 0.055) * Cd, 1]); notches.push([x(t1), (bul(t1) - 0.055) * Cd]); }
+    const t0 = (j - 0.5) / nS, t1 = j / nS, x = (t) => x0 + (x1 - x0) * t;
+    pts.push([x(t0), tv(t0) + 0.035 * Cd]);
+    if (j < nS) { pts.push([x(t1), tv(t1) - 0.02 * Cd, 1]); notches.push([x(t1), tv(t1) - 0.02 * Cd]); }
   }
-  pts.push([0, 0.36 * Cd]);
-  // the coverts: a second layer over the arm and the base of the hand, its lower edge a row of rounded feather ends
-  const cov = [[-0.5, -0.3 * Cd], [0.2 * S, -0.47 * Cd], [0.42 * S, -0.52 * Cd], [0.58 * S, -0.48 * Cd]];
-  const nC = LOD ? 4 : 6;
-  for (let j = 0; j <= nC; j++) { const t = j / nC, x = 0.58 * S * (1 - t), y = (-0.36 + 0.3 * t) * Cd; cov.push([x + 0.02 * S, y + 0.08 * Cd]); if (j < nC) cov.push([x - 0.045 * S, y + 0.01 * Cd, 1]); }
-  cov.push([-0.5, -0.02 * Cd]);
-  return { pts, cov, fan, O, Rx, Ry, notches, hwf };
-}
-function openWing(c, pal, root, ang, S, Cd, near) {
-  const M = ([u, v, k]) => { const [X, Y] = rot(u, -v, ang); return [root[0] + X, root[1] + Y, k]; }; // mirrored: leading edge forward
-  const G = wingGeom(c, S, Cd);
-  const fill = near ? pal.wing : shade(pal.wing, -0.14), flight = shade(fill, c.wingM === 'sooty' ? 0.05 : -0.1);
+  pts.push([-0.04 * S, 0.42 * Cd]);
+  const fill = near ? pal.wing : shade(pal.wing, -0.16), flight = shade(fill, c.wingM === 'sooty' ? 0.06 : -0.08);
   const id = near ? 'wn' : 'wx', cid = near ? 'vn' : 'vx';
-  const P = (x, y) => M([x, y]);
-  let m = '';
-  // bars across the flight feathers: arcs round the hand following its rounded edge, straight bands across the arm
-  const [barC, barW0] = (FLIGHT_BAR[c.wingM] || FLIGHT_BAR.bark)(pal), barW = LOD ? barW0 * 1.35 : barW0;
-  const arcs = LOD ? [0.6, 0.84] : [0.46, 0.6, 0.74, 0.88];
+  const P = (u, v) => M([u, v]);
+  const PD = (q) => pathD(q.map(([u, v]) => P(u, v)), false);
+  // bars across the flight feathers: arcs round the hand, bands along the arm parallel to its trailing edge
+  const [barC, barW0] = (FLIGHT_BAR[c.wingM] || FLIGHT_BAR.bark)(pal), barW = LOD ? barW0 * 1.4 : barW0;
   let bd = '';
-  for (const t of arcs) {
+  for (const t of LOD ? [0.62, 0.86] : [0.5, 0.63, 0.76, 0.89]) {
     const q = [];
-    for (let th = -56; th <= 74; th += 8) q.push(P(G.O[0] + G.Rx * t * Math.cos(th * D2R), G.O[1] + G.Ry * t * Math.sin(th * D2R)));
-    bd += pathD(q, false);
+    for (let th = -48; th <= 76; th += 8) q.push([O[0] + Rx * t * Math.cos(th * D2R), O[1] + Ry * t * Math.sin(th * D2R)]);
+    bd += PD(q);
   }
-  for (const t of LOD ? [0.18, 0.42] : [0.1, 0.26, 0.42]) { const a = P(0, t * Cd), b = P(G.O[0] - 0.02 * S, (t + 0.03) * Cd); bd += `M${f(a[0])} ${f(a[1])}L${f(b[0])} ${f(b[1])}`; }
-  m += line(bd, barC, barW, c.wingM === 'sooty' ? 0.85 : 0.9);
+  for (const v of LOD ? [0.3] : [0.2, 0.33]) bd += PD([[0.02 * S, v * Cd], [0.25 * S, (v + 0.02) * Cd], [O[0] - 0.06 * S, (v + 0.05) * Cd]]);
+  let m = line(bd, barC, barW, c.wingM === 'sooty' ? 0.85 : 0.9);
   if (!LOD) { // the edges between the feathers: each primary separate, the secondaries' shafts up from the notches
     let fe = '';
-    G.fan.forEach((F, i) => { if (i === G.fan.length - 1) return; const H = G.fan[i + 1], a = [(F.T[0] + H.T[0]) / 2 - (F.d[0] + H.d[0]) * F.slot * 0.5, (F.T[1] + H.T[1]) / 2 - (F.d[1] + H.d[1]) * F.slot * 0.5], b = [G.O[0] + (a[0] - G.O[0]) * 0.35, G.O[1] + (a[1] - G.O[1]) * 0.35]; const A = P(...a), B = P(...b); fe += `M${f(A[0])} ${f(A[1])}L${f(B[0])} ${f(B[1])}`; });
-    for (const [x, y] of G.notches) { const A = P(x, y), B = P(x + 0.02 * S, 0.1 * Cd); fe += `M${f(A[0])} ${f(A[1])}L${f(B[0])} ${f(B[1])}`; }
-    m += line(fe, shade(flight, -0.32), 0.55, 0.8);
+    fan.forEach((F, i) => {
+      if (i === nF - 1) return;
+      const H = fan[i + 1], a = [(F.T[0] + H.T[0]) / 2 - (F.d[0] + H.d[0]) * F.slot * 0.5, (F.T[1] + H.T[1]) / 2 - (F.d[1] + H.d[1]) * F.slot * 0.5];
+      fe += PD([a, [O[0] + (a[0] - O[0]) * 0.3, O[1] + (a[1] - O[1]) * 0.3]]);
+    });
+    for (const [x, y] of notches) fe += PD([[x, y], [x + 0.015 * S, 0.06 * Cd]]);
+    m += line(fe, shade(flight, -0.3), 0.5, 0.75);
   }
-  let s = cut(G.pts.map(M), flight, { id }) + inside(id, m) + rim(id, flight);
-  // coverts with the species' pattern
+  let s = cut(pts.map(M), flight, { id, sh: near ? 1 : 0 }) + inside(id, m) + rim(id, flight);
+  // the coverts: a second layer over the arm and the base of the hand, its lower edge a row of rounded feather ends
+  const cov = [[-0.06 * S, -0.31 * Cd], [0.18 * S, -0.44 * Cd], [0.4 * S, -0.51 * Cd], [0.58 * S, -0.47 * Cd], [0.66 * S, -0.3 * Cd, 1]];
+  const nC = LOD ? 3 : 5;
+  for (let j = 0; j <= nC; j++) {
+    const t = j / nC, x = 0.62 * S * (1 - t) - 0.02 * S, y = (-0.14 + 0.24 * t) * Cd;
+    cov.push([x, y + 0.06 * Cd]);
+    if (j < nC) cov.push([x - 0.062 * S, y + 0.0 * Cd, 1]);
+  }
+  cov.push([-0.06 * S, 0.12 * Cd]);
   let cm = '';
-  const spots = LOD ? [[0.18, -0.3], [0.34, -0.16], [0.5, -0.3]] : [[0.1, -0.32], [0.22, -0.18], [0.34, -0.34], [0.44, -0.18], [0.56, -0.3], [0.3, -0.02], [0.14, 0.0], [0.5, -0.06]];
+  const spots = LOD ? [[0.14, -0.26], [0.32, -0.3], [0.46, -0.2], [0.24, -0.06]] : [[0.08, -0.26], [0.2, -0.32], [0.32, -0.36], [0.44, -0.3], [0.54, -0.2], [0.14, -0.1], [0.28, -0.14], [0.42, -0.06], [0.06, 0.02]];
   for (const [u, v] of spots) {
     const [x, y] = P(u * S, v * Cd);
-    if (c.wingM === 'bark' || c.wingM === 'tawny') cm += streak(x, y - 1.6, 3.4, LOD ? 1 : 0.65, pal.mark, 0.6);
-    else if (c.wingM === 'buffspots' || c.wingM === 'whitespots') cm += ell(x, y, LOD ? 1.3 : 1, LOD ? 1 : 0.75, pal.spot);
+    if (c.wingM === 'bark' || c.wingM === 'tawny') cm += streak(x, y - 1.4, LOD ? 3.6 : 3, LOD ? 0.95 : 0.6, pal.mark, 0.4);
+    else if (c.wingM === 'buffspots' || c.wingM === 'whitespots') cm += ell(x, y, LOD ? 1.3 : 0.95, LOD ? 1 : 0.72, pal.spot);
   }
-  if (c.wingM === 'sooty') { let sc = ''; for (const [u, v] of spots) { const [x, y] = P(u * S, v * Cd); sc += `M${f(x - 2.2)} ${f(y)}q2.2 2 4.4 0`; } cm += line(sc, '#5a5350', LOD ? 1 : 0.6, 0.9); }
-  if (near && (c.scap === 'spots' || c.scap === 'line')) for (const [u, v] of [[0.04, -0.3], [0.12, -0.36], [0.2, -0.4]].slice(0, LOD ? 2 : 3)) { const [x, y] = P(u * S, v * Cd); cm += ell(x, y, 1.4, 1, pal.spot, ang); }
-  s += cut(G.cov.map(M), fill, { id: cid, sh: near ? 1 : 0 }) + inside(cid, cm) + rim(cid, fill);
-  return { s, ext: G.pts.map(M) };
+  if (c.wingM === 'tawny' && !LOD) for (const [u, v] of [[0.14, -0.2], [0.36, -0.24], [0.5, -0.1], [0.24, 0.0]]) { const [x, y] = P(u * S, v * Cd); cm += ell(x, y, 1.2, 0.8, shade(fill, 0.32), ang, 0.8); }
+  if (c.wingM === 'sooty') { let sc = ''; for (const [u, v] of spots) { const [x, y] = P(u * S, v * Cd); sc += `M${f(x - 2)} ${f(y)}q2 1.6 4 0`; } cm += line(sc, '#615955', LOD ? 1 : 0.6, 0.9); }
+  if (near && c.scap === 'spots') for (const u of (LOD ? [0.06, 0.2] : [0.04, 0.14, 0.24])) { const [x, y] = P(u * S, -0.2 * Cd); cm += ell(x, y, LOD ? 1.5 : 1.2, LOD ? 1.1 : 0.85, pal.spot, ang); }
+  if (near && c.scap === 'line') cm += line(PD([[0.0, -0.17 * Cd], [0.14 * S, -0.22 * Cd], [0.28 * S, -0.24 * Cd]]), pal.brow, LOD ? 1.7 : 1.2, 0.95);
+  s += cut(cov.map(M), fill, { id: cid, sh: 0 }) + inside(cid, cm) + rim(cid, fill);
+  return { s, ext: pts.map(M) };
+}
+/** A short tail fanned out in flight: a wedge from under the rump to a broad, gently rounded end of feather tips. */
+function fanTail(c, pal, root, ang, len, w0, A) {
+  const T = (u, v) => { const [X, Y] = rot(u, v, ang); return [root[0] + X, root[1] + Y]; };
+  const n = LOD ? 6 : 10, pts = [T(0, -w0)];
+  for (let i = 0; i <= n; i++) { // feather tips: a rounded scallop each, a small notch between
+    const a = (-A + (2 * A * i) / n) * D2R, r = len * (1 - 0.06 * Math.pow(i / n * 2 - 1, 2)) * (i % 2 ? 0.965 : 1);
+    pts.push([...T(Math.cos(a) * r, w0 * Math.sin(a) * 0.4 + Math.sin(a) * r), i % 2 ? 1 : 0]);
+  }
+  pts.push(T(0, w0));
+  const L = LOD;
+  let m = '';
+  const arc = (t, col, wd, op) => { const q = []; for (let i = 0; i <= 8; i++) { const a = (-A * 0.98 + (2 * A * 0.98 * i) / 8) * D2R; q.push(T(Math.cos(a) * len * t, w0 * Math.sin(a) * 0.4 + Math.sin(a) * len * t)); } return line(pathD(q, false), col, wd, op); };
+  if (c.tailM === 'bars') for (const t of L ? [0.62, 0.86] : [0.55, 0.7, 0.85]) m += arc(t, shade(pal.tail, 0.32), L ? 1.3 : 0.85, 0.85);
+  else if (c.tailM === 'faint') for (const t of L ? [0.7] : [0.6, 0.78, 0.93]) m += arc(t, pal.bar, L ? 1.3 : 0.9, 0.7);
+  else if (c.tailM === 'whitebars') for (const t of L ? [0.66, 0.9] : [0.6, 0.76, 0.91]) m += arc(t, '#dcd6cc', L ? 1 : 0.6);
+  else if (c.tailM === 'palebars') for (const t of L ? [0.55, 0.82] : [0.5, 0.64, 0.78, 0.92]) m += arc(t, shade(pal.tail, 0.42), L ? 1.3 : 0.85);
+  else if (c.tailM === 'spots') m += dot(...T(len * 0.7, 0), 0.8, pal.spot);
+  if (!L) { let fe = ''; for (let i = 1; i < n; i += 2) { const a = (-A + (2 * A * i) / n) * D2R, p = T(Math.cos(a) * len * 0.96, w0 * Math.sin(a) * 0.4 + Math.sin(a) * len * 0.96), q = T(Math.cos(a) * len * 0.5, w0 * Math.sin(a) * 0.4 + Math.sin(a) * len * 0.5); fe += `M${f(p[0])} ${f(p[1])}L${f(q[0])} ${f(q[1])}`; } m += line(fe, shade(pal.tail, -0.3), 0.45, 0.6); }
+  return { s: cut(pts, pal.tail, { id: 'tl' }) + inside('tl', m) + rim('tl', pal.tail), ext: pts };
 }
 function flying(id, c, pal, opts) {
-  const d = c.dim, bw = d.bw * 0.92, bh = d.bh * 1.02, hw = d.hw, hh = d.hh, tilt = 56;
-  const P = { yaw: 0.12, eye: 'open', bill: 'shut', tuft: (c.tuftPose && c.tuftPose.fly) ?? 0.2, headRot: -4 };
+  const d = c.dim, bw = d.bw * 0.98, bh = d.bh * (d.bh > 22 ? 0.9 : 0.96), hw = d.hw, hh = d.hh, tilt = 34;
+  const P = { yaw: 0.16, eye: 'open', bill: 'shut', tuft: (c.tuftPose && c.tuftPose.fly) ?? 0.2, headRot: 5 };
   const bx = 0, by = 0;
-  const [ox, oy] = rot(0, -bh + 0.42 * hh, tilt);
-  const hx = bx + ox + 2, hy = by + oy - 3;
-  const W = c.wing || {}, span = (40 + bw * 1.1) * (W.span || 1), chord = span * 0.42 * (W.chord || 1);
+  const [ox, oy] = rot(0, -bh * 0.84, tilt);
+  const hx = bx + ox + 1.5, hy = by + oy + 0.6;
+  const BF = (u, v) => { const [X, Y] = rot(u * bw, v * bh, tilt); return [bx + X, by + Y]; }; // body frame -> drawing
+  const W = c.wing || {}, S = (44 + bw * 0.5) * (W.span || 1), Cd = S * 0.5 * (W.chord || 1);
   let s = '', feet = null;
   const ext = [];
-  // far wing, raised up behind the body
-  const far = openWing(c, pal, [bx + 6, by - 10], -112, span * 0.86, chord * 0.92, false);
+  // far wing: from the far shoulder behind the head, reaching out past the breast, foreshortened
+  const far = flightWing(c, pal, BF(0.5, -0.42), -2, S * 0.62, Cd * 0.84, false, 30);
   s += far.s; ext.push(...far.ext);
-  // tail: fanned a little, faired into the body under the rump, with a rounded end
+  // near wing: from the near shoulder, spread wide to the side, the hand bending down in the downstroke
+  const near = flightWing(c, pal, BF(-0.74, -0.32), 194, S, Cd, true, -40);
+  s += near.s; ext.push(...near.ext);
+  // tail: short, fanned, its root deep under the rump
   {
-    const a = 180 + tilt - 90 + 4, [rx0, ry0] = rot(0, bh * 0.5, tilt), len = d.tail + bh * 0.42 + 2;
-    const tp = tailPiece(c, pal, [bx + rx0, by + ry0], a, len, d.tw * 0.78, d.tw * 0.86);
-    s += tp.s;
-    ext.push(tp.T(len, 0), tp.T(len * 0.8, d.tw * 0.8), tp.T(len * 0.8, -d.tw * 0.8));
-    // feathered feet tucked up under the tail
-    const [fx, fy] = tp.T(len * 0.22, d.tw * 0.55 + 1.5);
-    s += cut(ellPts(fx, fy, 3.6, 2.6, a, 10), pal.leg, { sh: 0 }) + line(`M${f(fx + 1.5)} ${f(fy + 1.8)}l-1.2 1.5M${f(fx - 0.5)} ${f(fy + 2.2)}l-1.2 1.4`, '#231c18', LOD ? 1.3 : 0.9);
-    if (opts.gift) feet = [fx, fy + 2];
+    const root = BF(-0.1, 0.55), ang = 90 + tilt + 4, len = bh * 0.46 + d.tail * 0.7 + 3;
+    const tp = fanTail(c, pal, root, ang, len, bw * 0.42, 24);
+    s += tp.s; ext.push(...tp.ext);
   }
   s += `<g transform="${tr(hx, hy, P.headRot)}">${tuftsSVG(c, P, hw, hh, pal)}</g>`;
   const ells = [{ x: bx, y: by, rx: bw, ry: bh, r: tilt }, { x: hx, y: hy, rx: hw, ry: hh, r: P.headRot }];
-  const mainPts = hull(ells, [bx + (hx - bx) * 0.55, by + (hy - by) * 0.55], 42);
+  const mainPts = hull(ells, [bx + (hx - bx) * 0.55, by + (hy - by) * 0.55], 44);
   const bodyF = (q) => `<g transform="${tr(bx, by, tilt)}">${q}</g>`;
-  let m = `<g transform="${tr(hx, hy, P.headRot)}">${crownMarks(c, hw, hh, pal)}</g>`;
-  m += bodyF(cut(ellPts(0.35 * bw, 0.1 * bh, 0.8 * bw, 1.0 * bh, 0, 14), pal.under, { sh: 0, id: 'u' }) + inside('u', underMarks(c, bw, bh, pal)));
-  if (opts.morph === 'pied') m += piedPatches(id, bw, bh, hw, hh, bodyF, (q) => `<g transform="${tr(hx, hy, P.headRot)}">${q}</g>`);
+  const headF = (q) => `<g transform="${tr(hx, hy, P.headRot)}">${q}</g>`;
+  let m = headF(crownMarks(c, hw, hh, pal));
+  m += bodyF(cut(ellPts(0.02 * bw, 0.14 * bh, 0.84 * bw, 0.98 * bh, 0, 14), pal.under, { sh: 0, id: 'u' }) + inside('u', underMarks(c, bw, bh, pal)));
+  if (opts.morph === 'pied') m += piedPatches(id, bw, bh, hw, hh, bodyF, headF);
   s += cut(mainPts, pal.up, { id: 'b' }) + inside('b', m) + rim('b', pal.up);
   const face = faceSVG(c, P, hw, hh, pal, 'open');
-  s += inside('b', `<g transform="${tr(hx, hy, P.headRot)}">${face.s}</g>`);
-  // near wing, spread up and back over the body
-  const near = openWing(c, pal, [bx - 2, by - 5], -166, span, chord, true);
-  s += near.s; ext.push(...near.ext, ...mainPts);
+  s += inside('b', headF(`<clipPath id="${CU}hc"><ellipse cx="0" cy="0" rx="${f(hw * 0.985)}" ry="${f(hh * 0.985)}"/></clipPath><g clip-path="url(#${CU}hc)">${face.s}</g>`));
+  // feathered feet tucked up under the belly, the talons curled
+  for (const [u, k] of [[0.18, 0], [0.5, 1]]) {
+    const [fx, fy] = BF(u, 0.93 - 0.06 * k), a = tilt + 10;
+    if (c.bareLegs) s += line(`M${f(fx)} ${f(fy - 2)}l${f(-0.6)} 3`, pal.toe, LOD ? 2.2 : 1.6);
+    else s += cut(ellPts(fx, fy, 3.2, 2.4, a, 10), pal.leg, { sh: 0, j: 0.15 });
+    const tc = c.featherToes ? pal.leg : pal.toe;
+    s += line(`M${f(fx - 1.6)} ${f(fy + 1.2)}q.4 1.6 1.8 1.6M${f(fx + 0.6)} ${f(fy + 1.4)}q.4 1.5 1.8 1.4`, shade(tc, -0.2), LOD ? 1.7 : 1.3);
+    s += line(`M${f(fx - 0.1)} ${f(fy + 2.9)}l.5 .2M${f(fx + 2.3)} ${f(fy + 2.9)}l.5 .1`, '#231c18', LOD ? 1.2 : 0.8);
+    if (k && opts.gift) feet = [fx + 0.5, fy + 2.5];
+  }
+  ext.push(...mainPts);
   if (feet) { const [grip, a] = GRIP_FEET[keepId(id)] || [[32, 20], 0]; s += giftSVG(id, feet, 0.42, a, grip); } // carried in the feet
   const toL = (x, y) => { const [X, Y] = rot(x, y, P.headRot); return [hx + X, hy + Y]; };
   return { s, ext, head: [hx, hy], tip: toL(face.tip[0], face.tip[1]), hw, hh };
@@ -953,7 +1060,8 @@ export function owlSVG(id, { pose = 'perch', size = 96, flip = false, gift = fal
       const F = flying(id, c, pal, { gift, morph });
       const xs = F.ext.map((p) => p[0]), ys = F.ext.map((p) => p[1]);
       const x0 = Math.min(...xs), x1 = Math.max(...xs), y0 = Math.min(...ys), y1 = Math.max(...ys);
-      const s = Math.min(BASE * c.k * 1.08, 110 / (x1 - x0), 104 / (y1 - y0));
+      // the same scale for every owl (so an elf owl flies small and a tawny big), shrunk only if the wings would not fit
+      const s = Math.min(BASE * c.k * 0.775, 112 / (x1 - x0), 104 / (y1 - y0));
       const tx = 60 - s * (x0 + x1) / 2, ty = 57 - s * (y0 + y1) / 2;
       inner = flipT(`<g transform="translate(${f(tx)} ${f(ty)}) scale(${f(s)})">${F.s}</g>`);
       const toB = ([x, y]) => [flip ? VB - (tx + s * x) : tx + s * x, ty + s * y];
@@ -972,7 +1080,7 @@ export function owlSVG(id, { pose = 'perch', size = 96, flip = false, gift = fal
       headB = toB(B.head); tipB = toB(B.tip); R = B.hw * S;
     }
     // call marks and Zs (never mirrored)
-    if (pose === 'sing') { const nx = Math.max(sx > 0 ? 10 : 30, Math.min(sx > 0 ? 90 : 110, headB[0] + sx * (R * 0.92 + 3))); inner += callSVG(c.call, nx, Math.max(22, tipB[1] - 3), sx); }
+    if (pose === 'sing') { const nx = Math.max(sx > 0 ? 10 : 30, Math.min(sx > 0 ? 90 : 110, headB[0] + sx * (R * 0.92 + (c.call === 'bounce' ? 7.5 : 3)))); inner += callSVG(c.call, nx, Math.max(22, tipB[1] - 3), sx); }
     if (pose === 'sleep') {
       const nx = Math.max(12, Math.min(104, headB[0] + sx * R * 0.85)), ny = Math.max(20, headB[1] - R * 1.0 - (c.tuft ? 11 : 0));
       inner += ZED(nx - 2, ny - 4, 1) + ZED(Math.max(8, Math.min(108, nx + sx * 7)), ny - 14, 0.75);
@@ -996,9 +1104,11 @@ export const OWL_BOX_OWLS = ['eastern_screech_owl', 'western_screech_owl', 'elf_
  * door circle so the crown and tufts tuck behind its edge. Returns bare SVG markup (no <svg>) drawn in the caller's
  * coordinates: door centre (cx, cy), radius r. pose 'sleep' = eyes shut (a screech-owl's slits), dozing by day;
  * 'perch' = awake, looking out. px is the door's diameter on screen (bolder, simpler marks when small).
+ * layer 'eyes' returns only the eyes (with a soft eyeshine when awake) in the same place, for the box to lay over its
+ * dusk / night stain so the owl's eyes stay bright in the dark door.
  */
 const DOOR_K = { eastern_screech_owl: 1, western_screech_owl: 1.02, elf_owl: 0.72, tawny_owl: 1.22, australian_boobook: 0.98, black_and_white_owl: 1.18 }; // head size against a screech-owl's
-export function owlDoorwaySVG(id, { pose = 'sleep', variant, r = 12, cx = 0, cy = 0, px = 24 } = {}) {
+export function owlDoorwaySVG(id, { pose = 'sleep', variant, r = 12, cx = 0, cy = 0, px = 24, layer = 'face' } = {}) {
   const c = OWLS[id];
   if (!c) return '';
   const vn = variant && OWL_VARIANTS[id] && OWL_VARIANTS[id][variant] ? variant : '';
@@ -1012,6 +1122,17 @@ export function owlDoorwaySVG(id, { pose = 'sleep', variant, r = 12, cx = 0, cy 
     // the face is drawn at the bird's own size against the door: an elf owl's face sits small in it, a tawny's fills it
     const hw = c.dim.hw, hh = c.dim.hh, sc = (r * 0.98 * (DOOR_K[id] || 1)) / hw;
     const hy = Math.max(0, r / sc - hh * 1.04); // a small owl sits low in the door, its chin on the sill
+    const clip = `<clipPath id="${uid}dc"><circle cx="${f(cx)}" cy="${f(cy)}" r="${f(r)}"/></clipPath>`;
+    const place = (q) => `${clip}<g clip-path="url(#${uid}dc)"><g transform="translate(${f(cx)} ${f(cy)}) scale(${f(sc)})"><g transform="translate(0 ${f(hy)}) rotate(${f(P.headRot)})">${q}</g></g></g>`;
+    if (layer === 'eyes') { // the eyes alone, to lay unstained over a dusk / night box: awake, they catch the light
+      const { E, er } = faceSVG(c, P, hw, hh, pal, P.eye), dark = c.face === 'black' || c.face === 'goggle', lid = c.face === 'goggle' ? pal.rim : pal.disc;
+      let q = '';
+      for (const [x, y] of E) {
+        if (!sleep) q += dot(x, y, er * 2.1, c.eye.iris || '#f0a45a', 0.16) + dot(x, y, er * 1.55, c.eye.iris || '#f0a45a', 0.3);
+        q += eyeSVG(x, y, er, c.eye.iris, P.eye, lid, dark, 0, c.eye.ring);
+      }
+      return place(q);
+    }
     let body = `<ellipse cx="0" cy="${f(hy + hh * 1.3)}" rx="${f(hw * 1.15)}" ry="${f(hh * 0.9)}" fill="${pal.under}"/>`; // its breast below the face
     body += `<g transform="translate(0 ${f(hy)}) rotate(${f(P.headRot)})">${tuftsSVG(c, P, hw, hh, pal)}</g>`;
     const hid = 'h';
@@ -1019,7 +1140,6 @@ export function owlDoorwaySVG(id, { pose = 'sleep', variant, r = 12, cx = 0, cy 
     body += cut(ellPts(0, hy, hw, hh, P.headRot, 18), pal.up, { id: hid, sh: 0 }) + inside(hid, m);
     const face = faceSVG(c, P, hw, hh, pal, P.eye);
     body += inside(hid, `<g transform="translate(0 ${f(hy)}) rotate(${f(P.headRot)})">${face.s}</g>`) + rim(hid, pal.up);
-    const clip = `<clipPath id="${uid}dc"><circle cx="${f(cx)}" cy="${f(cy)}" r="${f(r)}"/></clipPath>`;
     return `${clip}<g clip-path="url(#${uid}dc)"><g transform="translate(${f(cx)} ${f(cy)}) scale(${f(sc)})">${body}</g></g>`;
   } finally { LOD = prevLOD; }
 }
