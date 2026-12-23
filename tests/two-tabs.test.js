@@ -3,7 +3,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as E from '../js/engine.js';
-import { SAVE_KEY } from '../js/save.js';
+import { SAVE_KEY, NEWER_KEY } from '../js/save.js';
 import { ITEMS } from '../js/data/items.js';
 
 const T0 = Date.UTC(2027, 0, 15, 12);
@@ -15,7 +15,7 @@ const onDisk = () => JSON.parse(disk.get(SAVE_KEY));
 
 /** Run fn as this tab. The page's globals are there only meanwhile: other tests bring their own. */
 function as(tab, fn) {
-  const page = { localStorage, window: tab.window, document: tab.document, location: { reload() { tab.reloads++; } },
+  const page = { localStorage, sessionStorage: tab.session, window: tab.window, document: tab.document, location: { reload() { tab.reloads++; } },
     setInterval(f) { tab.beat = f; }, setTimeout(f) { tab.later.set(++tab.ids, f); return tab.ids; }, clearTimeout(id) { tab.later.delete(id); } };
   const before = Object.keys(page).map(k => [k, Object.getOwnPropertyDescriptor(globalThis, k)]), realNow = Date.now;
   for (const k of Object.keys(page)) Object.defineProperty(globalThis, k, { value: page[k], configurable: true, writable: true });
@@ -28,10 +28,11 @@ function as(tab, fn) {
   return out;
 }
 /** Open the game in a new tab. `path` is the store it runs; a query gives the tab a copy of its own. */
-async function open(path = `../js/store.js?tab=${++opened}`) {
+async function open(path = `../js/store.js?tab=${++opened}`, session) {
   const listeners = [];
   const target = { addEventListener(type, fn) { listeners.push([type, fn]); } };
-  const tab = { window: { ...target, localStorage }, document: { ...target, hidden: false }, later: new Map(), ids: 0, reloads: 0, beat: null };
+  const kept = new Map(); session ??= { getItem: k => kept.get(k) ?? null, setItem: (k, v) => { kept.set(k, v); }, removeItem: k => { kept.delete(k); } };
+  const tab = { session, window: { ...target, localStorage }, document: { ...target, hidden: false }, later: new Map(), ids: 0, reloads: 0, beat: null };
   tab.fire = (type, ev = {}) => as(tab, () => { for (const [t, fn] of listeners) if (t === type) fn(ev); });
   tab.hide = hidden => { tab.document.hidden = hidden; tab.fire('visibilitychange'); };
   tab.store = (await import(path)).store;
@@ -159,4 +160,21 @@ test('what was looked at or wished for in the newer tab stays', async () => {
     leave?.();
   });
   assert.deepEqual(JSON.parse(disk.get('pb-travel-wanted')), { pacific_coast: 'stellers_jay', english_hedgerow: 'european_robin' });
+});
+
+test('a tab from before an update never writes the newer save back without its new birds', async () => {
+  newGame();
+  const old = await open(); seconds(2);
+  // the updated game, in another tab, meets a bird that this version doesn't know
+  const meet = () => { const s = onDisk(); s.lastTick = time; s.journal.moon_owl = { seenHome: true, visits: (s.journal.moon_owl?.visits || 0) + 1, photos: [], photoCount: 0 }; disk.set(SAVE_KEY, JSON.stringify(s)); };
+  meet(); seconds(3); old.do('renameChannel', { name: 'Old tab' }); old.fire('pagehide');
+  assert.equal(onDisk().journal.moon_owl?.visits, 1);
+  assert.equal(old.reloads, 1, 'it reloads to get the update');
+  // the reload still brings the old files: the tab stays as it is, and leaves the save alone
+  const again = await open(undefined, old.session); tabs = [again];
+  assert.equal(as(again, () => again.store.takeNotice()), 'outdated');
+  meet(); seconds(5); again.do('renameChannel', { name: 'Old tab' }); again.fire('pagehide');
+  assert.equal(onDisk().journal.moon_owl.visits, 2);
+  assert.equal(again.reloads, 0, 'no going round in circles');
+  assert.equal(disk.has(NEWER_KEY), false, 'nothing was dropped, so no copy either');
 });

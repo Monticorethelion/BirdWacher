@@ -47,7 +47,7 @@ export function openSettings(ctx) {
   const sheet = openSheet(`
     <button class="sheet-x" data-act="close" aria-label="Close">${ICONS.close}</button>
     <h2 class="set-h">Settings</h2>
-    ${store.readOnly ? `<p class="set-warn">Your save could not be read, so nothing is being saved right now to keep it safe. Copy the damaged save below before closing the game.</p>` : ''}
+    ${store.outdated ? `<p class="set-warn">${esc(noticeText('outdated'))}</p>` : store.readOnly ? `<p class="set-warn">Your save could not be read, so nothing is being saved right now to keep it safe. Copy the damaged save below before closing the game.</p>` : ''}
     ${store.failing ? `<p class="set-warn">Nothing is being saved right now, because storage is full or blocked here. Download your save below before closing the game.</p>` : ''}
     <button class="btn secondary help-open" data-act="help">How the porch works</button>
     <section class="paper set-card">
@@ -152,6 +152,7 @@ export function openNotSaving(ctx) {
 
 /** The one-off toast after loading, if the save needed care. */
 export function noticeText(notice) {
+  if (notice === 'outdated') return 'The game was updated in another tab, but this one still has the old version. Nothing is saved here, so carry on in the other tab.';
   if (notice === 'newer') return 'Your save is from a newer version of the game, and this one doesn\'t know everything in it. The whole save is set aside safely, behind the gear button up top.';
   if (notice === 'corrupt') return 'Your old save could not be read, so a fresh porch was started. The old one is set aside safely, behind the gear button up top.';
   if (notice === 'corrupt-unsaved') return 'Your save could not be read. Nothing will be saved this visit, so it stays safe. See Settings.';
