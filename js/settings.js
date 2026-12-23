@@ -3,7 +3,7 @@ import { openSheet, esc, fmtNum, toast } from './ui.js';
 import { ICONS } from './art/icons.js';
 import * as engine from './engine.js';
 import { REGIONS } from './data/birds.js';
-import { BACKUP_KEY, UPDATE_KEY, CORRUPT_KEY, GAME_VERSION, exportSave, readImport, summarize } from './save.js';
+import { BACKUP_KEY, UPDATE_KEY, NEWER_KEY, CORRUPT_KEY, GAME_VERSION, exportSave, readImport, summarize } from './save.js';
 import { openHelp } from './help.js';
 
 export const GEAR_SVG = `<svg viewBox="0 0 32 32" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="16" cy="16" r="4.2"/><path d="M16 3.5v4M16 24.5v4M3.5 16h4M24.5 16h4M7.2 7.2l2.8 2.8M22 22l2.8 2.8M7.2 24.8 10 22M22 10l2.8-2.8"/><circle cx="16" cy="16" r="8.6"/></svg>`;
@@ -43,7 +43,7 @@ export function openSettings(ctx) {
   const { store } = ctx;
   const state = store.get();
   const corrupt = storageGet(CORRUPT_KEY);
-  const kept = [BACKUP_KEY, UPDATE_KEY].map(slot => ({ slot, ...readImport(storageGet(slot)) })).filter(k => k.ok);
+  const kept = [BACKUP_KEY, UPDATE_KEY, NEWER_KEY].map(slot => ({ slot, ...readImport(storageGet(slot)) })).filter(k => k.ok);
   const sheet = openSheet(`
     <button class="sheet-x" data-act="close" aria-label="Close">${ICONS.close}</button>
     <h2 class="set-h">Settings</h2>
@@ -77,7 +77,7 @@ export function openSettings(ctx) {
       <span class="tape mint"></span>
       <div class="label">Kept copies</div>
       ${kept.map((k, i) => `<p class="note">An earlier save was set aside (before an update or an import).</p>${summaryHTML(k.summary)}
-        <div class="set-btns"><button class="btn secondary" data-act="restore" data-kept="${i}">Put this one back</button></div>`).join('')}
+        ${k.newer ? '<p class="note">It is from a newer version of the game. Update the game to put it back.</p>' : `<div class="set-btns"><button class="btn secondary" data-act="restore" data-kept="${i}">Put this one back</button></div>`}`).join('')}
       ${corrupt ? `<p class="note">A save that could not be read is kept here, untouched.</p>
         <div class="set-btns"><button class="btn secondary" data-act="copy-corrupt">Copy damaged save</button></div>` : ''}
     </section>` : ''}
@@ -152,6 +152,7 @@ export function openNotSaving(ctx) {
 
 /** The one-off toast after loading, if the save needed care. */
 export function noticeText(notice) {
+  if (notice === 'newer') return 'Your save is from a newer version of the game, and this one doesn\'t know everything in it. The whole save is set aside safely, behind the gear button up top.';
   if (notice === 'corrupt') return 'Your old save could not be read, so a fresh porch was started. The old one is set aside safely, behind the gear button up top.';
   if (notice === 'corrupt-unsaved') return 'Your save could not be read. Nothing will be saved this visit, so it stays safe. See Settings.';
   return '';

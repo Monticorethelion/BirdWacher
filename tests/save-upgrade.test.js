@@ -5,7 +5,8 @@ import assert from 'node:assert/strict';
 import * as E from '../js/engine.js';
 import { BIRD_BY_ID } from '../js/data/birds.js';
 import { STAGE_BY_ID, VESSEL_BY_ID } from '../js/data/items.js';
-import { SAVE_KEY, BACKUP_KEY, UPDATE_KEY, CORRUPT_KEY, loadSave, readImport, writeImport, exportSave, summarize } from '../js/save.js';
+import { SAVE_KEY, BACKUP_KEY, UPDATE_KEY, NEWER_KEY, CORRUPT_KEY, loadSave, readImport, writeImport, exportSave, summarize } from '../js/save.js';
+import { noticeText } from '../js/settings.js';
 
 const T0 = 1_790_000_000_000;
 const MIN = 60000, HOUR = 3600000, DAY = 24 * HOUR;
@@ -252,6 +253,41 @@ test('a game that an import replaced stays kept when the game is updated', () =>
   const back = readImport(old);
   assert.equal(writeImport(st, back.state, back.extras, UPDATE_KEY), true);
   assert.equal(readImport(st.getItem(BACKUP_KEY)).state.createdAt, mine.createdAt);
+});
+
+test('a save from a newer version is set aside whole before this version drops what it does not know', () => {
+  const s = E.migrate(fixtureV3());
+  const met = (birds, version = E.VERSION) => JSON.stringify({ ...s, version, journal: { ...s.journal, ...Object.fromEntries(birds.map(id => [id, { seenHome: true, visits: 9, photos: [], photoCount: 0 }])) } });
+  // new birds usually come without a new save version
+  for (const text of [met(['moon_owl']), met(['moon_owl'], E.VERSION + 1), JSON.stringify({ ...s, version: E.VERSION + 1 }), JSON.stringify({ ...s, homeList: [...s.homeList, 'moon_owl'] })]) {
+    const st = memoryStorage({ [SAVE_KEY]: text });
+    const r = loadSave(st, T0 + 20 * DAY);
+    assert.equal(r.notice, 'newer');
+    assert.match(noticeText(r.notice), /set aside/);
+    assert.equal(st.getItem(NEWER_KEY), text);
+    assert.equal(readImport(text).newer, true);
+    // what is left of it plays on without another word, and the next update comes: the whole save is still there
+    st.setItem(SAVE_KEY, JSON.stringify(r.state));
+    assert.equal(loadSave(st, T0 + 21 * DAY).notice, null);
+    st.setItem(SAVE_KEY, JSON.stringify({ ...r.state, version: E.VERSION - 1 }));
+    assert.equal(loadSave(st, T0 + 22 * DAY).notice, 'upgraded');
+    assert.equal(st.getItem(NEWER_KEY), text);
+  }
+  // a second one, without the first one's bird, does not take its place either
+  const st = memoryStorage({ [SAVE_KEY]: met(['moon_owl']) });
+  loadSave(st, T0);
+  st.setItem(SAVE_KEY, met(['sun_owl'])); loadSave(st, T0);
+  assert.equal(st.getItem(NEWER_KEY), met(['moon_owl']));
+  assert.equal(st.getItem(BACKUP_KEY), met(['sun_owl']));
+});
+
+test('a damaged journal entry or list does not pass for a newer version', () => {
+  const s = E.migrate(fixtureV3());
+  for (const damage of [{ journal: { ...s.journal, x1: { visits: 2 }, '': { visits: 1 }, undefined: null, junk: 'text' } }, { homeList: [...s.homeList, null, 7, 'NaN', {}] }, { journal: null }, { homeList: null }]) {
+    const st = memoryStorage({ [SAVE_KEY]: JSON.stringify({ ...s, ...damage }) });
+    assert.equal(loadSave(st, T0 + 20 * DAY).notice, null);
+    assert.equal(st.getItem(NEWER_KEY), null);
+  }
 });
 
 test('save upgrade: owned furniture, its spot and the feeder setup carry over', () => {

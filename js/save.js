@@ -5,13 +5,17 @@
 //  - The save lives under SAVE_KEY forever. The key never changes; engine.migrate upgrades old shapes.
 //  - Before an older-version save is rewritten in the new shape, the original text is copied to BACKUP_KEY,
 //    or to UPDATE_KEY while BACKUP_KEY keeps another game (one that an import replaced).
+//  - A save from a newer version is copied to NEWER_KEY before this version drops what it doesn't know. That copy stays
+//    for as long as this version doesn't know everything in it; updates never touch it.
 //  - A save that cannot be read is never silently overwritten: its text is kept under CORRUPT_KEY first.
 //    If even that copy cannot be written, the store goes read-only for this session.
 import * as engine from './engine.js';
+import { BIRD_BY_ID } from './data/birds.js';
 
 export const SAVE_KEY = 'porchlight.save.v1';
 export const BACKUP_KEY = 'porchlight.save.backup';
 export const UPDATE_KEY = 'porchlight.save.before-update';
+export const NEWER_KEY = 'porchlight.save.newer';
 export const CORRUPT_KEY = 'porchlight.save.corrupt';
 export const GAME_VERSION = '1.18.1';
 /**
@@ -32,6 +36,16 @@ export function looksLikeSave(v) {
     && ('homeRegion' in v || 'coins' in v || 'journal' in v);
 }
 
+/**
+ * True when a newer version of the game wrote this save text: a higher save version, or birds this version doesn't know
+ * (new birds come without a new save version). A damaged journal entry is no bird.
+ */
+export function isNewer(text) {
+  let s; try { s = JSON.parse(text); } catch { return false; }
+  if (!looksLikeSave(s)) return false;
+  const met = Object.keys(s.journal || {}).filter(id => typeof s.journal[id]?.visits === 'number'), home = Array.isArray(s.homeList) ? s.homeList : [];
+  return s.version > engine.VERSION || [...met, ...home].some(id => typeof id === 'string' && /^[a-z]+(_[a-z]+)*$/.test(id) && !BIRD_BY_ID[id]);
+}
 /** True when the copy under BACKUP_KEY is of another game than this save. */
 function keepsOther(storage, save) {
   try { const kept = JSON.parse(get(storage, BACKUP_KEY)); return looksLikeSave(kept) && kept.createdAt !== save.createdAt; } catch { return false; }
@@ -39,7 +53,7 @@ function keepsOther(storage, save) {
 /**
  * Read the save from storage.
  * Returns {state, notice, readOnly}:
- *   notice: null | 'upgraded' | 'corrupt' | 'corrupt-unsaved'
+ *   notice: null | 'upgraded' | 'newer' | 'corrupt' | 'corrupt-unsaved'
  *   readOnly: true when the unreadable save could not be set aside (the caller must not overwrite it).
  */
 export function loadSave(storage, nowMs) {
@@ -53,9 +67,11 @@ export function loadSave(storage, nowMs) {
   }
   const oldVersion = typeof parsed.version === 'number' ? parsed.version : 0;
   let notice = null;
-  if (oldVersion < engine.VERSION) {
-    put(storage, keepsOther(storage, parsed) ? UPDATE_KEY : BACKUP_KEY, raw);
-    notice = 'upgraded';
+  const newer = isNewer(raw);
+  if (newer || oldVersion < engine.VERSION) {
+    const slot = newer && !isNewer(get(storage, NEWER_KEY)) ? NEWER_KEY : keepsOther(storage, parsed) ? UPDATE_KEY : BACKUP_KEY;
+    const kept = put(storage, slot, raw);
+    notice = !newer ? 'upgraded' : kept ? 'newer' : null;
   }
   try { return { state: engine.migrate(parsed), notice, readOnly: false }; }
   catch (e) {
@@ -83,18 +99,18 @@ function cleanExtras(x) {
 
 /**
  * Check pasted text before importing it. Never touches storage.
- * Returns {ok:true, state, summary} or {ok:false, error}.
+ * Returns {ok:true, state, extras, newer (from a newer version than this one), summary} or {ok:false, error}.
  */
 export function readImport(text) {
   let parsed;
   try { parsed = JSON.parse(String(text || '').trim()); } catch { return { ok: false, error: 'That is not a complete save. Copy the whole text again, from the first { to the last }, and paste it here.' }; }
   if (!looksLikeSave(parsed)) return { ok: false, error: 'That text is not from Porchlight Birds. Use "Copy save" on the other phone and paste that here.' };
-  const extras = cleanExtras(parsed[EXTRAS_FIELD]);
+  const extras = cleanExtras(parsed[EXTRAS_FIELD]), newer = isNewer(text);
   delete parsed[EXTRAS_FIELD];
   let state;
   try { state = engine.migrate(parsed); } catch { return { ok: false, error: 'That save is damaged and cannot be loaded.' }; }
   if (!state.homeRegion) return { ok: false, error: 'That save never chose a home porch, so there is nothing to bring over.' };
-  return { ok: true, state, extras, summary: summarize(state) };
+  return { ok: true, state, extras, newer, summary: summarize(state) };
 }
 
 /** A few numbers that let the player recognise a save before they swap to it. */

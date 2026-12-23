@@ -126,7 +126,8 @@ async function start() {
   // the first page is up; the other tabs load behind it, and each brings its badge
   const loaded = Promise.all(TABS.map(t => loadModule(t.id))).then(refreshBadges);
   const msg = noticeText(store.takeNotice());
-  if (msg) setTimeout(() => toast(msg), 600);
+  const tell = () => (store.get().away || document.getElementById('overlay').children.length ? setTimeout(tell, 600) : toast(msg));   // after the away recap, which would sweep it off
+  if (msg) setTimeout(tell, 600);
   // Debug hooks for testing: window.game.skip(ms), window.game.store, window.game.go('shop')
   window.game = { store, go, now, skip: ms => { skip(ms); store.tick(); return now(); } };
   if ('serviceWorker' in navigator && location.protocol === 'https:') keepOffline(loaded);
