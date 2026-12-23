@@ -37,3 +37,14 @@ test('after one visit the game opens without a connection', async () => {
   net.answer = offline;
   for (const url of [HOME, HOME + 'index.html', ...FILES]) assert.equal(await (await get(url))?.text(), 'now ' + url);
 });
+
+test('an error answer from the server does not replace a kept file', async () => {
+  const { net, get } = browser(), [file] = FILES;
+  await get(file);
+  for (const status of [404, 500]) {
+    net.answer = () => new Response('sorry', { status });
+    assert.equal((await get(file)).status, status, 'online, the page sees what the server says');
+    net.answer = offline;
+    assert.equal(await (await get(file)).text(), 'now ' + file, `after a ${status}`);
+  }
+});
