@@ -2,7 +2,7 @@
 
 **What it is:** a cozy idle birdwatching game for Android phones, in a scrapbook style. Put out a feeder on your
 porch, wait for birds, photograph them, run a bird-feeder livestream, and travel to bring new birds home.
-85 real species across 6 regions, plus 18 rare birds on 3 expeditions. Plain web code (no build step) wrapped as a signed Android app.
+91 real species across 6 regions, plus 18 rare birds on 3 expeditions. Plain web code (no build step) wrapped as a signed Android app.
 
 ## Status (2026-12-23)
 

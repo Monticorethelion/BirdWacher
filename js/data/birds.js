@@ -1,12 +1,12 @@
 // Porchlight Birds — bird roster.
 // Schema is fixed by docs/ARCHITECTURE.md. Ids here are final: art, rules and saves key off them.
 // 6 regions x 12 real species, plus the Carolina wren as a 13th Eastern Backyard bird (73), plus the second wave
-// (2026-12-23): three more each for the Eastern Backyard, the Pacific Coast, the Desert Canyon and the English
-// Hedgerow, 85 in all. Each region's newcomers are appended after its original birds.
+// (2026-12-23): three more each for every region (Eastern Backyard, Pacific Coast, Desert Canyon, English Hedgerow,
+// Rainforest Lodge, Outback Station), 91 in all. Each region's newcomers are appended after its original birds.
 // `female: true` marks the species whose female looks clearly different (Monti, 2026-12-22).
 // Every other species carries `alikeNote` instead: a journal line on how its look-alike pair can still be told apart.
 // Rarity spread per region: 1,1,1,1,2,2,2,3,3,4,4,5 (Eastern Backyard has the extra 2 from the wren); the second wave
-// added a 1, 2 and 3 to each of those four regions.
+// added a 1, 2 and 3 to each region.
 
 export const REGIONS = [
   {
@@ -1554,6 +1554,66 @@ export const BIRDS = [
     funFact: 'Males weigh about twice as much as females, and a single colony tree can hang dozens of woven bag nests, some more than a metre long.',
     call: 'tik-tik... glug-glug-GLOOOOP!',
   },
+  {
+    id: 'rufous_tailed_hummingbird',
+    name: 'Rufous-tailed Hummingbird',
+    sci: 'Amazilia tzacatl',
+    region: 'rainforest_lodge',
+    rarity: 1,
+    size: 's',
+    alikeNote: 'Very nearly twins. Her throat looks more scaly, each green feather edged pale, and her belly is a paler grey. He is the one guarding the feeder; she is the one building a little lichen cup on a twig over the path.',
+    diet: ['nectar'],
+    likes: ['flower_box', 'trellis'],
+    shy: 0.2,
+    keepsake: {
+      id: 'lichen_nest_cup',
+      name: 'Tiny lichen nest',
+      note: 'An old nest no bigger than half a walnut shell, felted soft inside and patched with grey-green lichen outside. It came down off its twig in the rain, long after the two chicks had flown.',
+    },
+    blurb: 'Glittering green from bill to belly, with a grey patch low on the front, a red bill tipped black and a tail the colour of cinnamon. It has decided the sugar-water feeder on the deck is its own, and it sits on the rail beside it ready to chase off anything, including a bumblebee.',
+    funFact: 'It is one of the commonest hummingbirds in Costa Rica\'s gardens and coffee farms, and one of the bossiest: it guards flower patches and feeders against other hummingbirds and even big insects.',
+    call: 'tsik ... chi-chi-chirrr',
+  },
+  {
+    id: 'bananaquit',
+    name: 'Bananaquit',
+    sci: 'Coereba flaveola',
+    region: 'rainforest_lodge',
+    rarity: 2,
+    size: 's',
+    alikeNote: 'I cannot tell them apart at all: the same dark cap, the white eyebrow, the yellow front. They share the sugar bowl with perfect manners, which is more than I can say for the hummingbirds.',
+    diet: ['nectar', 'orange_halves'],
+    likes: ['flower_box', 'nest_box'],
+    shy: 0.15,
+    keepsake: {
+      id: 'sugar_packet',
+      name: 'Torn sugar packet',
+      note: 'A paper sugar sachet from the breakfast table, torn open at one corner and picked perfectly clean. I did not open it. I know who did.',
+    },
+    blurb: 'A tiny, busy bird: sooty grey above, a bold white eyebrow, a pale grey throat and a bright yellow breast, with a little yellow rump showing when it flits. It came straight to the breakfast table, sat on the rim of the sugar bowl and helped itself.',
+    funFact: 'Its curved bill is too short for many flowers, so it often pierces the base of the flower to steal the nectar from the side. It also builds round nests just for sleeping in.',
+    call: 'tsee-tsee-tsiwee-tsizzzz',
+  },
+  {
+    id: 'collared_aracari',
+    name: 'Collared Aracari',
+    sci: 'Pteroglossus torquatus',
+    region: 'rainforest_lodge',
+    rarity: 3,
+    size: 'l',
+    alikeNote: 'The same black hood, red belly band and ivory-and-black bill on both. Hers is a little shorter, but they hop about so much I only noticed when two sat bill to bill on the feeder plank.',
+    diet: ['orange_halves', 'mealworms'],
+    likes: ['rope_perch', 'nest_box'],
+    shy: 0.55,
+    keepsake: {
+      id: 'wild_nutmeg',
+      name: 'Wild nutmeg seed',
+      note: 'A glossy brown seed still half wrapped in its red lace. It swallowed the fruit whole, kept the lace and brought the seed back up onto the deck rail. Charming.',
+    },
+    blurb: 'A slim little toucan with a long tail: a black hood, a pale yellow eye in bare red skin, a long ivory bill with a black lower half, and a yellow front crossed by a red-and-black band. A whole gang of them came bouncing along the branch, one after another, like a family on an outing.',
+    funFact: 'A group of collared aracaris sleeps together in an old woodpecker hole, as many as six or seven to a hole, each folding its long tail up over its back so they all fit.',
+    call: 'pseek! pseek! ... purrr',
+  },
 
   // ───────────────────────── outback_station ─────────────────────────
   {
@@ -1797,6 +1857,68 @@ export const BIRDS = [
     blurb: 'A long-tailed parrot in a dark hood, with a sunshine-yellow collar round the back of its neck like a scarf done up properly. Green from collar to tail, with a little red brow over the bill. It drinks at the bird bath, looks both ways, and leaves in a flash of green.',
     funFact: 'This green-bellied, red-browed bird is the south-west form, the "Twenty-eight Parrot", named for its call: it really does seem to shout "twenty-EIGHT!"',
     call: 'kwink-kwink! twen-ty-EIGHT!',
+  },
+  {
+    id: 'cockatiel',
+    name: 'Cockatiel',
+    sci: 'Nymphicus hollandicus',
+    region: 'outback_station',
+    rarity: 1,
+    size: 'm',
+    female: true,             // the female looks clearly different: visits are male or female (engine lookOf)
+    femaleNote: 'She has a grey face with only a yellow wash, a duller orange cheek, and the underside of her tail barred yellow and grey. When she flies there are rows of little yellow spots under her wings.',
+    diet: ['mixed_seed', 'sunflower'],
+    likes: ['rain_barrel', 'mirror_bell'],
+    shy: 0.25,
+    keepsake: {
+      id: 'curled_crest_feather',
+      name: 'Curled crest feather',
+      note: 'A long thin feather from the top of its head, lemon-yellow at the base and grey at the tip, with a curl at the end like a question mark.',
+    },
+    blurb: 'A slim grey parrot with a long pointed tail, a bright yellow face, a round orange cheek and a wispy crest that goes up and down with its mood. A whole flock came whirling in to the tank calling "queel, queel", then sat in a row on the dead gum, white wing patches showing.',
+    funFact: 'Cockatiels are the smallest of the cockatoos. Out in the wild they follow the rain across inland Australia to wherever the grass is seeding.',
+    call: 'queel-queel! ... weero?',
+  },
+  {
+    id: 'spinifex_pigeon',
+    name: 'Spinifex Pigeon',
+    sci: 'Geophaps plumifera',
+    region: 'outback_station',
+    rarity: 2,
+    size: 'm',
+    alikeNote: 'Alike in every feather, red mask and all. He is a touch bigger, and he is the one bowing to her with his tail fanned over his back.',
+    diet: ['mixed_seed'],
+    likes: ['dust_bath', 'rain_barrel'],
+    shy: 0.4,
+    keepsake: {
+      id: 'spinifex_tuft',
+      name: 'Tuft of spinifex',
+      note: 'A prickly tussock tip of spinifex grass, sharp as knitting needles, with a dab of sticky resin at the base. The pigeons run straight into it when anything frightens them.',
+    },
+    blurb: 'A small, round, cinnamon-coloured pigeon with a tall pointed crest and a bright red mask edged in black and white. Fine black bars cross its wings, and a white and black band crosses its grey breast. It came pattering across the red dirt to the tank, drank, and ran rather than flew when the dog yawned.',
+    funFact: 'Spinifex pigeons live in some of the hottest country in Australia, round Marble Bar, but never far from water. They run from danger more often than they fly.',
+    call: 'coo-loo-coo ... coo-rrr',
+  },
+  {
+    id: 'crimson_chat',
+    name: 'Crimson Chat',
+    sci: 'Epthianura tricolor',
+    region: 'outback_station',
+    rarity: 3,
+    size: 's',
+    female: true,             // the female looks clearly different: visits are male or female (engine lookOf)
+    femaleNote: 'She is soft brown above with a clean white throat and only a pink wash across her breast, and a pinkish rump. No crimson cap, no black mask.',
+    diet: ['mealworms', 'nectar'],
+    likes: ['flower_box', 'welcome_mat'],
+    shy: 0.5,
+    keepsake: {
+      id: 'saltbush_sprig',
+      name: 'Sprig of saltbush',
+      note: 'Silvery-grey leaves that taste salty if you are brave enough to try, and a pinkish winged fruit on top. People out here call the chat the saltbush canary.',
+    },
+    blurb: 'A little brown-backed bird with a crimson cap and a crimson front, a black mask through a pale eye and a snow-white throat between. It walked, never hopped, across the red ground under the saltbush, then flew up showing a red rump and a dark tail tipped white.',
+    funFact: 'Crimson chats are nomads: they turn up in big numbers after rain, nest, and are gone. Their tongues are brush-tipped like a honeyeater\'s, for a sip of nectar between the insects.',
+    call: 'see! ... dik-it, dik-it',
   },
 ];
 

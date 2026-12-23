@@ -45,10 +45,10 @@ Ideas, open questions and unbuilt plans. Nothing here is decided. When Monti app
     added 2026-12-23)
   - English Hedgerow: Coal Tit, Dunnock, Eurasian Nuthatch (House Sparrow, Song Thrush and Eurasian Jay were added
     2026-12-23)
-  - Rainforest Lodge: Rufous-tailed Hummingbird, Collared Aracari, Bananaquit, Hoffmann's Woodpecker, Golden-hooded
-    Tanager, Buff-throated Saltator
-  - Outback Station: Yellow-throated Miner, Spiny-cheeked Honeyeater, Mulga Parrot, Cockatiel, Spinifex Pigeon,
-    Crimson Chat
+  - Rainforest Lodge: Hoffmann's Woodpecker, Golden-hooded Tanager, Buff-throated Saltator (Rufous-tailed
+    Hummingbird, Collared Aracari and Bananaquit were added 2026-12-23)
+  - Outback Station: Yellow-throated Miner, Spiny-cheeked Honeyeater, Mulga Parrot (Cockatiel, Spinifex Pigeon and
+    Crimson Chat were added 2026-12-23)
 - **New birds, critic leftovers** (2026-12-22, each batch ended at 7.5 vs Neko Atsume 8.5): the Black-headed Grosbeak
   still reads close to the Baltimore Oriole at porch size; the two nuthatches share one template; dark birds (Willie
   Wagtail, Passerini's Tanager, Phainopepla, Blackbird) lose shape in the fly and fluff poses; the Pyrrhuloxia is drawn

@@ -1535,6 +1535,7 @@ const BIRD_CM = {
   passerinis_tanager: 16, great_kiskadee: 23, red_legged_honeycreeper: 12, montezuma_oropendola: 48, diamond_dove: 20, willie_wagtail: 20, apostlebird: 31, australian_ringneck: 36,
   american_robin: 25, red_bellied_woodpecker: 24, indigo_bunting: 13, northern_flicker: 30, rufous_hummingbird: 8, california_scrub_jay: 29,
   inca_dove: 20, hooded_oriole: 19, gilded_flicker: 28, house_sparrow: 15, song_thrush: 23, eurasian_jay: 34,
+  rufous_tailed_hummingbird: 10, bananaquit: 11, collared_aracari: 40, cockatiel: 32, spinifex_pigeon: 21, crimson_chat: 12,
 };
 const ART_FILL = {
   black_capped_chickadee: 0.72, mourning_dove: 0.91, american_goldfinch: 0.62, northern_cardinal: 0.86, blue_jay: 0.98, carolina_wren: 0.68, baltimore_oriole: 0.84,
@@ -1551,6 +1552,7 @@ const ART_FILL = {
   passerinis_tanager: 0.72, great_kiskadee: 0.85, red_legged_honeycreeper: 0.62, montezuma_oropendola: 0.9, diamond_dove: 0.77, willie_wagtail: 0.8, apostlebird: 0.87, australian_ringneck: 0.86,
   american_robin: 0.89, red_bellied_woodpecker: 0.66, indigo_bunting: 0.6, northern_flicker: 0.97, rufous_hummingbird: 0.74, california_scrub_jay: 0.82,
   inca_dove: 0.91, hooded_oriole: 0.78, gilded_flicker: 0.8, house_sparrow: 0.7, song_thrush: 0.78, eurasian_jay: 0.88,
+  rufous_tailed_hummingbird: 0.82, bananaquit: 0.56, collared_aracari: 0.83, cockatiel: 0.85, spinifex_pigeon: 0.8, crimson_chat: 0.62,
 };
 const SIZE_CM = { s: 13, m: 24, l: 40 };
 /** Scene units per real cm on a layer of scale 1 (the 4-heap canoe, 154 units, is about 38 cm: a cosy, bird-sized vessel). */

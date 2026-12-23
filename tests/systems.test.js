@@ -487,7 +487,7 @@ test('trips: home keeps running, sightings appear during the trip and are marked
   assert.equal(E.birdStatus(s, r.speciesId).enabled, true);
 });
 
-test('trips never repeat: one trip per bird completes a region, then the roster (69 to 73 trips), then souvenirs', () => {
+test('trips never repeat: one trip per bird completes a region, then the roster (75 or 76 trips), then souvenirs', () => {
   for (const seed of [1, 2, 3]) for (const home of [REGIONS[seed % 6].id, REGIONS[(seed + 3) % 6].id]) {
     const s = start(seed, home);
     let t = T0, trips = 0;
@@ -516,7 +516,7 @@ test('trips never repeat: one trip per bird completes a region, then the roster 
       trips++;
       assert.ok(trips < 400);
     }
-    const away = BIRDS.filter(b => b.region !== home).length;   // 85 less the home region's 12, 15 or 16 birds
+    const away = BIRDS.filter(b => b.region !== home).length;   // 91 less the home region's 15 or 16 birds
     assert.equal(s.stats.trips, away, `exactly one bird per trip: ${away} trips for ${away} birds`);
     assert.equal(new Set(s.homeList).size, BIRDS.length);
     const done = E.journalCompletion(s);
