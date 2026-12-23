@@ -152,9 +152,10 @@ What the critics still want:
     bill in song doesn't read as a black mouth.
 - **Busier porches and keepsake luck, open question** (2026-12-23, found while adding the part 4 birds): with seven
   mixed-seed regulars, the Eastern Backyard and Pacific Coast starter porches now average about 6.8-6.9 visits an hour
-  against the test's ceiling of 7, so more birds there may need a tuning decision on the arrival cap. One 60-day
-  Rainforest Lodge test game (seed 4) had a Great Tit visit 99 times without leaving its keepsake; the test now uses
-  seed 6, and a stronger keepsake catch-up for long-seen birds is an option. Not decided; for Monti.
+  against the test's ceiling of 7, so more birds there may need a tuning decision on the arrival cap. With 97 birds and the seasons, 2 of 8 sixty-day
+  Rainforest Lodge test games (seeds 1 and 6) end 2 keepsakes short of the full set (95/97); the test's own game (seed
+  4) still completes it. With 11 more birds to come, a stronger keepsake catch-up for long-seen birds may be needed.
+  Not decided; for Monti.
 - **Second wave of new birds, part 3, critic leftovers** (1.13.0, 2026-12-23). Final birder critic after 3 loops:
   6.9/10 polish, 7.4/10 accuracy (Bananaquit 7.5/8, Hummingbird 7/8, Cockatiel 7/7.5, Crimson Chat 7/7.5, Aracari
   6.5/7.5, Spinifex Pigeon 6/6.5). A polish pass then fixed the pigeon's wing bars, breast bands, face stripe and crest,

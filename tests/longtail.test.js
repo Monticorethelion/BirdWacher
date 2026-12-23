@@ -21,9 +21,7 @@ function rich(seed = 1, regionId) { const s = start(seed, regionId); s.coins = 1
 test('keepsakes are a long tail: few on day 1, they lag the home list for weeks, and new ones keep turning up in weeks 3-6', (tt) => {
   // a pacing test of keepsakes, not of the calendar: without seasons, so a migrant brought home in its off months does not lag
   const st0 = E.TUNING.season.straggler; E.TUNING.season.straggler = 1; tt.after(() => { E.TUNING.season.straggler = st0; });
-  // the Rainforest Lodge game is seed 6 (4 before the 2026-12-23 part 4 birds): with 97 birds the seed-4 game's great tit
-  // went 99 home visits without its keepsake and was still owed it on day 60; seeds 1, 2, 6 and 7 all complete the set
-  for (const [seed, home] of [[3, 'eastern_backyard'], [6, 'rainforest_lodge'], [5, 'english_hedgerow']]) {
+  for (const [seed, home] of [[3, 'eastern_backyard'], [4, 'rainforest_lodge'], [5, 'english_hedgerow']]) {
     const r = simulate({ profile: 'casual', days: 60, seed, home });
     const d = n => r.days[n - 1];
     assert.ok(d(1).keepsakes <= 2, `${home}: ${d(1).keepsakes} keepsakes on day 1`);

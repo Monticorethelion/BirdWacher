@@ -10,8 +10,9 @@ porch, wait for birds, photograph them, run a bird-feeder livestream, and travel
   Backyard (White-throated Sparrow, Red-winged Blackbird, Rose-breasted Grosbeak) and the Pacific Coast
   (Golden-crowned Sparrow, Band-tailed Pigeon, Townsend's Warbler), 97 in all; the blackbird, grosbeak and warbler have
   female looks. A cattail perch for the blackbird. No save change. Birder critic over 3 loops: 7 → 7 → 7/10 polish
-  and 7 → 7 → 7.5/10 accuracy, then a polish pass on its main points (not re-scored). Three busy-porch and keepsake
-  tests now run more games or another seed; see [BACKLOG.md](BACKLOG.md).
+  and 7 → 7 → 7.5/10 accuracy, then a polish pass on its main points (not re-scored). Four of them are migrants
+  (the grosbeak in summer; the two sparrows and the warbler in winter). Two busy-porch tests now run more games; see
+  [BACKLOG.md](BACKLOG.md).
 - **Version 1.13.0** (2026-12-23): the second wave of new birds, part 3 of 6: three each for the Rainforest Lodge
   (Rufous-tailed Hummingbird, Collared Aracari, Bananaquit) and the Outback Station (Cockatiel, Crimson Chat,
   Spinifex Pigeon), 91 in all; the Cockatiel and Crimson Chat have female looks. The dust bath lost its sign post for
