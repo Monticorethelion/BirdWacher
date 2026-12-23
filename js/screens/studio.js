@@ -209,7 +209,7 @@ function camSceneHTML(state, o, now) {
 }
 // ----- the recap -----
 const END_WORD = { stopped: 'wrapped early', tired: 'the light went', quiet: 'the viewers drifted off', eaten: 'every crumb eaten', scraps: 'only scraps left' };
-function recapHTML(state, r) {
+export function recapHTML(state, r) {
   const st = STAGE_BY_ID[r.stage];
   const loc = LOCATION_BY_ID[r.loc] || LOCATION_BY_ID.backyard;
   const guests = Object.entries(r.guests).sort((a, b) => b[1] - a[1]);
