@@ -292,7 +292,7 @@ test('gift pile: one unattended fill of any feeder can never overflow it', () =>
 });
 
 test('grants are only offered for birds the player can bring in with what they own', () => {
-  const canReach = (s, b) => b.diet.includes('mixed_seed')
+  const canReach = (s, b) => b.night || b.diet.includes('mixed_seed')   // owls come after dark whatever is out
     || ITEMS.some(it => s.owned[it.id] && it.category === 'feeder' && it.accepts.some(x => b.diet.includes(x)))
     || ITEMS.some(it => s.owned[it.id] && (it.category === 'furniture' || it.category === 'toy') && b.likes.includes(it.id));
   let offers = 0, quality = 0;
@@ -356,7 +356,7 @@ test('sponsorReserve: an escalating long-term sink that nudges that region\'s bi
   const opts = E.reserveOptions(s);
   assert.equal(opts.length, 6);
   assert.deepEqual(opts.map(o => o.reason), ['cannot_afford', 'no_birds', 'no_birds', 'no_birds', 'no_birds', 'no_birds']);
-  assert.deepEqual([opts[0].level, opts[0].maxLevel, opts[0].bonus, opts[0].nextBonus, opts[0].listed], [0, T.reserve.maxLevel, 0, T.reserve.bonus, 16]);
+  assert.deepEqual([opts[0].level, opts[0].maxLevel, opts[0].bonus, opts[0].nextBonus, opts[0].listed], [0, T.reserve.maxLevel, 0, T.reserve.bonus, 17]);
   s.coins = 1e7; s.trinkets = 1e5; s.feathers = 1e4;
   const rateBefore = E.visitChances(s).find(r => r.speciesId === 'mourning_dove').rate;
   let spent = 0, last = 0;
@@ -410,7 +410,7 @@ test('locals: a home bird with nothing out for it still looks in now and then; t
   let t = T0;
   for (let i = 0; i < 20 * 24; i++) { t += HOUR; E.advance(s, t); E.actions.refillSeed(s, { seedId: 'mixed_seed' }, t); if (s.away) E.actions.dismissAway(s, {}, t); }
   // twenty days of plain mixed seed: every home bird has turned up, the toucan (orange halves only) never
-  for (const b of BIRDS.filter(b => b.region === 'eastern_backyard')) assert.ok(s.journal[b.id]?.seenHome, `${b.id} looked in`);
+  for (const b of BIRDS.filter(b => b.region === 'eastern_backyard' && !b.night)) assert.ok(s.journal[b.id]?.seenHome, `${b.id} looked in`);   // (no clock: no owls)
   assert.equal(s.journal.keel_billed_toucan, undefined);
   const row = E.visitChances(s).find(r => r.speciesId === 'pileated_woodpecker');
   assert.equal(row.why, 'local');

@@ -85,7 +85,7 @@ Items (`js/data/items.js` owns names, prices, effects; ids and categories are fi
 
 - `feeder`: `tray_feeder` (starter), `tube_feeder`, `hopper_feeder`, `suet_cage`, `nectar_feeder`, `fruit_spike`
 - `seed` (consumable): `mixed_seed` (starter), `sunflower`, `nyjer`, `suet_cake`, `nectar`, `mealworms`, `orange_halves`
-- `furniture`: `rocking_chair`, `porch_swing`, `flower_box`, `bird_bath`, `lantern`, `wind_chime`, `rain_barrel`, `potted_fern`, `trellis`, `welcome_mat`
+- `furniture`: `rocking_chair`, `porch_swing`, `flower_box`, `bird_bath`, `lantern`, `wind_chime`, `rain_barrel`, `potted_fern`, `trellis`, `welcome_mat`, `owl_box` (1.13.0)
 - `toy`: `mirror_bell`, `rope_perch`, `pinecone_puzzle`, `mini_swing`, `pinwheel`, `dust_bath`, `nest_box`, `wool_ball`
 - `camera` (gear, owned not placed): `phone_cam` (starter), `point_shoot`, `zoom_lens`, `tripod`, `trail_cam`, `streaming_kit`, `parabolic_mic`
 

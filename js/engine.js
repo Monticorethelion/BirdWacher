@@ -3193,7 +3193,7 @@ export function birdStatus(state, speciesId) {
   const onHomeList = state.homeList.includes(speciesId);
   return { speciesId, bird, onHomeList, enabled: onHomeList && isEnabled(state, speciesId), known: e.seenHome || e.seenAway || onHomeList,
     seenHome: e.seenHome, seenAway: e.seenAway, visits: e.visits, firstSeenAt: e.firstSeenAt, firstSeenAwayAt: e.firstSeenAwayAt, lastSeenAt: e.lastSeenAt,
-    looks: { m: !!e.looks?.m, f: !!e.looks?.f, ...(SEASON_LOOKS[speciesId] ? { [SEASON_LOOKS[speciesId].variant]: !!e.looks?.[SEASON_LOOKS[speciesId].variant] } : {}), ...(SEASON_LOOKS[speciesId]?.fVariant ? { [SEASON_LOOKS[speciesId].fVariant]: !!e.looks?.[SEASON_LOOKS[speciesId].fVariant] } : {}) }, female: !!bird.female,
+    looks: { m: !!e.looks?.m, f: !!e.looks?.f, ...(SEASON_LOOKS[speciesId] ? { [SEASON_LOOKS[speciesId].variant]: !!e.looks?.[SEASON_LOOKS[speciesId].variant] } : {}), ...(SEASON_LOOKS[speciesId]?.fVariant ? { [SEASON_LOOKS[speciesId].fVariant]: !!e.looks?.[SEASON_LOOKS[speciesId].fVariant] } : {}), ...(bird.forms ? { [bird.forms.variant]: !!e.looks?.[bird.forms.variant] } : {}) }, female: !!bird.female,
     seasonLook: SEASON_LOOKS[speciesId] ? { variant: SEASON_LOOKS[speciesId].variant, label: SEASON_LOOKS[speciesId].label, who: SEASON_LOOKS[speciesId].who, fVariant: SEASON_LOOKS[speciesId].fVariant || null, months: SEASON_LOOKS[speciesId].months.slice() } : null,
     migrant: migrantInfo(speciesId, state.lastTick),
     rareLook: rareLookOf(speciesId), rare: e.rare ? { look: e.rare.look, firstAt: e.rare.firstAt, seen: e.rare.seen, photo: e.rare.photo || null } : null,
@@ -3250,7 +3250,7 @@ export function openInvites(state) {
 }
 /** One row per open invitation: what would lure it, and whether the porch already does. */
 export function inviteInfo(state, now = state.lastTick) {
-  const rows = poolRates(state, now).rows;
+  const rows = poolRates(state, now).rows.concat(nightPool(state, now).rows);   // an owl brought home comes by night
   return openInvites(state).map(id => {
     const row = rows.find(r => r.bird.id === id);
     const log = state.tripLog.slice().reverse().find(x => x.speciesId === id);
@@ -3851,7 +3851,7 @@ export function describeGrant(grant) {
   const p = grant.params || {};
   if (grant.type === 'log_visits') {
     const b = BIRD_BY_ID[p.speciesId];
-    return { sponsor: 'County Bird Count', title: `${b.name} tally`, text: `Log ${grant.goal} visits from the ${b.name} at your feeder.` };
+    return { sponsor: 'County Bird Count', title: `${b.name} tally`, text: `Log ${grant.goal} visits from the ${b.name} ${b.night ? 'on your porch after dark' : 'at your feeder'}.` };
   }
   if (grant.type === 'photo_group') {
     const g = p.group || { kind: 'any' };

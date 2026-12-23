@@ -8,7 +8,7 @@ import { RARE_LOOK_NAMES, RARE_LOOK_NOTES, SEASON_LOOKS, SEASON_NOTES } from '..
 import { EXPEDITIONS, EXPEDITION_BIRD_BY_ID } from '../data/expeditions.js';
 import { souvenirSVG } from '../art/expedition.js';
 import { backdropSVG, porchLayersSVG, porchPlacement, PORCH_ANCHORS, seasonFxSVG } from '../art/scenery.js';
-import { itemSVG, ITEM_PERCH, ITEM_PERCH2, camBirdW } from '../art/items.js';
+import { itemSVG, ITEM_PERCH, ITEM_PERCH2, camBirdW, OWL_BOX_DOOR } from '../art/items.js';
 import { birdSVG, birdAnchor, birdHeldReach, keepsakeSVG } from '../art/bird.js';
 import { h, esc, openSheet, fmtNum, fmtDuration, hash01 } from '../ui.js';
 import { ICONS } from '../art/icons.js';
@@ -28,6 +28,12 @@ const SEAT_GAP = 0.15;                           // two birds sharing a two-seat
 const TRAY_END = { hopper_feeder: 0.12, tray_feeder: 0.16 };  // with 3+ perches, birds spread out to these ends of the tray
 const SEAT2_DX = 0.13;                           // how far the second bird on a two-seat piece sits from the first                           // the feeder hangs a little larger than the default: it is the stage
 const RARITY_WORD = ['', 'common', 'uncommon', 'scarce', 'rare', 'very rare'];
+// v13: where the owls sit at night (design-box fractions, feet): 0 the top of the railing at the left, 1 the arm of the
+// feeder bracket on the corner post, close to the porch light
+const NIGHT_PERCH = [{ x: 0.17, y: PORCH_ANCHORS.railTop + 0.003, flip: false }, { x: 0.83, y: PORCH_ANCHORS.railTop + 0.003, flip: true }];
+// a moth: two pale paper wings, drawn once
+const MOTH_SVG = '<svg viewBox="0 0 20 14" width="100%" height="100%"><path d="M10 7C6 0 0 1 1 6C2 10 7 10 10 7Z" fill="#efe3c4" stroke="#8a7a5c" stroke-width=".8"/><path d="M10 7C14 0 20 1 19 6C18 10 13 10 10 7Z" fill="#e6d6b0" stroke="#8a7a5c" stroke-width=".8"/><path d="M10 3.500V11" stroke="#6b5a3e" stroke-width="1.600" stroke-linecap="round"/></svg>';
+const isRoost = v => v && v.why === 'roost';   // an owl dozing in the owl box doorway by day: drawn by the box itself
 const TOD_WORD = { dawn: 'early morning', day: 'daytime', dusk: 'evening', night: 'night' };
 /** "winter", "spring", ... "dry-season", "rainy-season": the season in front of the time of day ("· winter evening"). */
 /** A tag for a bird in its seasonal plumage ("winter plumage", "eclipse plumage"), or ''. */
@@ -79,6 +85,8 @@ function whyWords(v) {
   if (v.why === 'food') return `came for the ${itemName(v.seedId).toLowerCase()}`;
   if (v.why === 'scatter') return 'pecking at the spilled mix';
   if (v.why === 'decor') return `came for the ${itemName(v.itemId).toLowerCase()}`;
+  if (v.why === 'night') return 'watching for moths under the light';
+  if (v.why === 'roost') return 'sleeping the day away in the owl box';
   return 'just passing by';
 }
 
@@ -240,7 +248,7 @@ export function mount(el, ctx) {
     </div>
     <div class="porch-scene">
       <div class="pb-box">
-        <div class="pb-backdrop"></div><div class="pb-sfx"></div><div class="pb-sky"></div><div class="pb-porch"></div><div class="pb-yard"></div><div class="pb-frame"></div><div class="pb-items"></div><div class="pb-spots"></div><div class="pb-birds"></div><div class="pb-gifts"></div>
+        <div class="pb-backdrop"></div><div class="pb-sfx"></div><div class="pb-sky"></div><div class="pb-porch"></div><div class="pb-yard"></div><div class="pb-frame"></div><div class="pb-items"></div><div class="pb-moths" aria-hidden="true"></div><div class="pb-spots"></div><div class="pb-birds"></div><div class="pb-gifts"></div>
         <span class="pb-empty-note" hidden><b>empty!</b><small>fill me up below</small></span>
       </div>
       <button class="pb-guests" hidden aria-label="Invited birds you are expecting"></button>
@@ -279,7 +287,8 @@ export function mount(el, ctx) {
     const s = st(), tod = E.timeOfDay(now()), empty = E.feederInfo(s, now()).empty;
     const season = E.seasonOf(home, now());
     const souv = porchSouvenirs(s);
-    const key = JSON.stringify([tod, season, s.porch.feeder.itemId, s.porch.spots, s.upgrades, arranging, E.nextSpotPrice(s), empty, souv.map(x => x.souvenir.id)]);
+    const roost = s.visitors.find(isRoost);
+    const key = JSON.stringify([tod, season, s.porch.feeder.itemId, s.porch.spots, s.upgrades, arranging, E.nextSpotPrice(s), empty, souv.map(x => x.souvenir.id), roost ? [roost.id, E.visitorLook(roost)] : null]);
     if (key === porchKey && !force) return false;
     porchKey = key;
     root.dataset.time = tod;
@@ -312,13 +321,25 @@ export function mount(el, ctx) {
       if (p.id === 'lantern') lanterns.push(pl.anchor);
     }
     const dark = tod === 'dusk' || tod === 'night';
+    // v13: after dark moths flutter round the porch light (the string of bulbs under the eave) and round every lantern
+    const mothsEl = $('.pb-moths');
+    mothsEl.innerHTML = '';
+    if (dark) {
+      const spots = [[0.3, 0.07], [0.58, 0.06], [0.82, 0.075]];
+      for (const p of list) if (p.id === 'lantern') { const pl = placements[p.spot]; spots.push([pl.left + pl.width * 0.5, pl.top + pl.height * 0.42], [pl.left + pl.width * 0.5, pl.top + pl.height * 0.42]); }
+      spots.slice(0, tod === 'night' ? 7 : 4).forEach(([x, y], i) => {
+        const r = hash01('moth' + i + x);
+        mothsEl.appendChild(h(`<span class="pb-moth" style="left:${(x * 100).toFixed(1)}%;top:${(y * 100).toFixed(1)}%;--md:${(3.2 + r * 2.6).toFixed(2)}s;--mdel:-${(r * 5).toFixed(2)}s;--mx:${(10 + r * 14).toFixed(0)}px;--my:${(6 + r * 8).toFixed(0)}px">${MOTH_SVG}</span>`));
+      });
+    }
     itemsEl.innerHTML = '';
     for (const p of list) {
       const pl = placements[p.spot];
       let warm = 0;
       if (dark) for (const a of lanterns) { const d = Math.hypot(a.x - pl.anchor.x, (a.y - pl.anchor.y) * H / W); warm = Math.max(warm, 1 - d / 0.35); }
       const tier = p.spot === 'feeder' ? 0 : (s.upgrades[p.id] || 0);
-      let art = itemSVG(p.id, { size: Math.round(pl.width * W), placed: true, timeOfDay: tod, warm: Math.max(0, warm) });
+      const occ = p.id === 'owl_box' && roost && roost.spot === p.spot ? { occupant: roost.speciesId, pose: 'sleep', variant: E.visitorLook(roost) || undefined } : {};
+      let art = itemSVG(p.id, { size: Math.round(pl.width * W), placed: true, timeOfDay: tod, warm: Math.max(0, warm), ...occ });
       if (p.spot === 'feeder' && empty) art = emptyFeederArt(art);
       const b = h(`<button class="pb-item ${p.spot === 'feeder' ? 'is-feeder' : ''}" data-spot="${p.spot}" data-item="${p.id}" aria-label="${esc(itemName(p.id))}"
         style="left:${pl.left * 100}%;top:${pl.top * 100}%;width:${pl.width * 100}%;height:${pl.height * 100}%;z-index:${pl.z * 10}">
@@ -360,8 +381,10 @@ export function mount(el, ctx) {
   }
   // ── birds ──
   function perchPoint(v, mirror = false) {
+    if (v.spot === 'night') { const p = NIGHT_PERCH[(v.perch || 0) % NIGHT_PERCH.length]; return { x: p.x, y: p.y, flip: mirror ? !p.flip : p.flip, row: 1 }; }
     const pl = placements[v.spot];
     if (!pl) return null;
+    if (isRoost(v)) return { x: pl.left + OWL_BOX_DOOR.x * pl.width, y: pl.top + (OWL_BOX_DOOR.y + OWL_BOX_DOOR.r * 1.6) * pl.height, flip: false, row: pl.row };
     const perch = ITEM_PERCH[v.itemId] || { x: 0.5, y: 0.3 };
     let px = mirror ? 1 - perch.x : perch.x, flip = false;
     if (v.spot === 'feeder') {
@@ -519,6 +542,7 @@ export function mount(el, ctx) {
   function drawPose(b, v, pose) {
     if (b.pose === pose && b.drawnFlip === b.flip) return;
     b.pose = pose; b.drawnFlip = b.flip;
+    if (isRoost(v)) { b.art.innerHTML = ''; b.el.dataset.pose = pose; b.el.classList.add('roost'); return; }   // the owl box draws the face in its door
     b.art.innerHTML = birdSVG(v.speciesId, { pose, size: 64, flip: b.flip, props: false, bath: bathAt(v.itemId), variant: b.look || undefined, morph: b.morph });
     b.el.dataset.pose = pose;
   }
@@ -1116,7 +1140,8 @@ export function mount(el, ctx) {
     const rows = inv.map(x => {
       const b = BIRD_BY_ID[x.speciesId], n = x.needs;
       let how;
-      if (x.lured) how = `Your porch tempts it. About one visit every ${fmtDuration(x.everyMs).replace(/ \d+s$/, '')}.`;
+      if (n.night) how = x.lured ? `It knows your porch now. Look for it after dark.` : `It hunts at night. It may come once the sun is down.`;
+      else if (x.lured) how = `Your porch tempts it. About one visit every ${fmtDuration(x.everyMs).replace(/ \d+s$/, '')}.`;
       else {
         const food = n.foods.find(f => f.feederOwned) || n.foods[0];
         const like = n.likes.find(l => l.owned) || n.likes[0];

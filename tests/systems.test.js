@@ -38,12 +38,13 @@ function invariants(s) {
   const feederBirds = s.visitors.filter(v => v.spot === 'feeder');
   assert.ok(feederBirds.length <= feeder.perches);
   assert.equal(new Set(s.visitors.map(v => v.spot === 'feeder' ? 'f' + v.perch : v.spot + ':' + v.perch)).size, s.visitors.length);
-  for (const v of s.visitors) if (v.spot !== 'feeder') assert.ok(v.perch >= 0 && v.perch < (ITEM_BY_ID[s.porch.spots[v.spot]].seats || 1), 'a seat the item has');
+  for (const v of s.visitors) if (v.spot !== 'feeder') assert.ok(v.perch >= 0 && v.perch < (v.spot === 'night' ? E.TUNING.night.perches : ITEM_BY_ID[s.porch.spots[v.spot]].seats || 1), 'a seat the item has');
+  for (const v of s.visitors) assert.equal(v.spot === 'night' || v.why === 'roost', !!BIRD_BY_ID[v.speciesId].night, 'owls on the night perches or roosting in the owl box, day birds never');
   assert.equal(new Set(s.visitors.map(v => v.speciesId)).size, s.visitors.length);
   for (const v of s.visitors) {
     assert.ok(s.homeList.includes(v.speciesId));
     assert.ok(v.leaveAt >= s.lastTick, 'no overdue visitors');
-    if (v.spot !== 'feeder') assert.ok(s.porch.spots[v.spot]);
+    if (v.spot !== 'feeder' && v.spot !== 'night') assert.ok(s.porch.spots[v.spot]);
   }
   assert.ok(s.gifts.length <= E.TUNING.giftPileCap);
   for (const g of s.gifts) assert.ok(g.coins >= 0 && g.trinkets >= 0 && g.feathers >= 0);
@@ -194,8 +195,8 @@ test('trail cam: automatic photos of unphotographed visitors, never better than 
 test('journal: visits, first seen, completion counters and bird status', () => {
   const s = start(2);
   const before = E.journalCompletion(s);
-  assert.deepEqual([before.total, before.listed, before.seenHome, before.homeComplete, before.rosterComplete], [BIRDS.length, 16, 0, false, false]);
-  assert.equal(before.byRegion.eastern_backyard.listed, 16); assert.equal(before.byRegion.outback_station.listed, 0);
+  assert.deepEqual([before.total, before.listed, before.seenHome, before.homeComplete, before.rosterComplete], [BIRDS.length, 17, 0, false, false]);
+  assert.equal(before.byRegion.eastern_backyard.listed, 17);   // 16 day birds + the screech-owl assert.equal(before.byRegion.outback_station.listed, 0);
   const t = until(s, st => st.stats.visits >= 4);
   const c = E.journalCompletion(s);
   assert.ok(c.seenHome >= 1 && c.seenHome <= 4);
@@ -215,6 +216,7 @@ test('journal: visits, first seen, completion counters and bird status', () => {
 test('keepsakes: every species eventually gives its one keepsake, exactly once, never early', () => {
   for (const region of REGIONS) {
     const s = rich(7, region.id);
+    E.setTimeZone(s, 0);   // the phone's clock: nights fall, so the region's owl comes too
     for (const id of ITEMS.filter(i => i.category === 'feeder' && !i.starter)) E.actions.buyItem(s, { itemId: id.id }, T0);
     let t = T0; const got = {}; const n = BIRDS.filter(b => b.region === region.id).length;
     const plans = [['tray_feeder', 'mixed_seed'], ['tray_feeder', 'mealworms'], ['tube_feeder', 'nyjer'], ['tube_feeder', 'sunflower'], ['suet_cage', 'suet_cake'], ['nectar_feeder', 'nectar'], ['fruit_spike', 'orange_halves']];
@@ -480,7 +482,7 @@ test('trips: home keeps running, sightings appear during the trip and are marked
   const r = E.actions.finishTrip(s, {}, s.lastTick);
   assert.equal(r.ok, true);
   assert.ok(sightings.some(e => e.speciesId === r.speciesId), 'the bird brought home was sighted on this trip');
-  assert.equal(s.homeList.length, 17); assert.equal(s.homeList[16], r.speciesId);   // 16 Eastern Backyard birds + the new one
+  assert.equal(s.homeList.length, 18); assert.equal(s.homeList[17], r.speciesId);   // 16 Eastern Backyard birds + the owl + the new one
   assert.equal(r.souvenir, null); assert.equal(s.trip, null);
   assert.deepEqual(s.tripLog.at(-1), { regionId: 'rainforest_lodge', startedAt: T0, finishedAt: s.lastTick, speciesId: r.speciesId, sightings: sightings.map(e => e.speciesId), guide: false });
   assert.equal(r.events.at(-1).type, 'tripFinished');
@@ -610,7 +612,7 @@ test('helpers: canAfford, attractionPreview, visitChances, refillOptions, shopCa
   // nobody is on the porch yet, so "right now" equals the formula: the home birds that eat mixed seed at their rate,
   // plus the local regulars (rarity 1-2) looking in, gently crowded, plus the rare locals (3+) at their own rate
   const V = E.TUNING.visitsPerHour, L = E.TUNING.localDraw;
-  const home = BIRDS.filter(b => b.region === 'eastern_backyard' && b.id !== 'blue_jay');   // blue jay is hidden
+  const home = BIRDS.filter(b => b.region === 'eastern_backyard' && b.id !== 'blue_jay' && !b.night);   // blue jay is hidden; the owl keeps its own draw
   const eaters = home.filter(b => b.diet.includes('mixed_seed')), locals = home.filter(b => !b.diet.includes('mixed_seed'));
   assert.deepEqual(eaters.map(b => b.rarity).sort(), [1, 1, 1, 1, 2]);   // chickadee, dove, goldfinch, titmouse; the wren
   const raw = eaters.reduce((a, b) => a + V[b.rarity - 1], 0) + locals.filter(b => b.rarity <= 2).reduce((a, b) => a + V[b.rarity - 1] * L, 0);

@@ -84,7 +84,7 @@ test('birdNeeds: foods with their feeders, liked items, and whether it comes now
   for (const b of BIRDS) {
     const n = E.birdNeeds(s, b.id);
     assert.deepEqual(n.foods.map(f => f.seedId), b.diet);
-    assert.equal(n.foods[0].favourite, true);
+    if (b.night) assert.equal(n.night, true); else assert.equal(n.foods[0].favourite, true);   // owls eat no seed
     for (const f of n.foods) { assert.ok(f.feeders.length >= 1); for (const id of f.feeders) assert.ok(ITEM_BY_ID[id].accepts.includes(f.seedId)); }
     assert.deepEqual(n.likes.map(l => l.itemId), b.likes);
     assert.equal(n.eatsFreeSeed, b.diet.includes('mixed_seed'));

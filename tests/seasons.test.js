@@ -227,7 +227,7 @@ test('save upgrade v11 -> v12: journal rare records and seasonal looks are kept 
   old.visitors = (old.visitors || []).map(v => ({ ...v, morph: 'nonsense' }));
   old.away = { visits: {}, rareVisits: [{ speciesId: 'blue_jay', morph: 'x' }, { speciesId: 'nope' }], migrantsBack: ['blue_jay', 'baltimore_oriole'], season: 'monsoon' };
   const m = E.migrate(JSON.parse(JSON.stringify(old)));
-  assert.equal(m.version, 12);
+  assert.equal(m.version, E.VERSION);
   assert.deepEqual(m.journal.blue_jay.rare, { look: 'leucistic', firstAt: JAN + HOUR, seen: 1, photo: { speciesId: 'blue_jay', quality: 5, morph: 'leucistic' } });
   assert.equal(m.journal.american_goldfinch.looks.w, true);
   assert.equal(m.journal.mourning_dove.rare, undefined);
