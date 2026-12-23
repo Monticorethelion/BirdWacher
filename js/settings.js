@@ -121,7 +121,7 @@ export function openSettings(ctx) {
     else if (act === 'copy') toast(await copyText(text(), out) ? 'Save copied. Paste it somewhere safe.' : 'Could not copy. Use "Show text" and copy it by hand.');
     else if (act === 'download') { try { if (await download(text())) toast('Save downloaded.'); } catch { toast('Download is blocked here. Try "Copy save".'); } }
     else if (act === 'show') { out.hidden = !out.hidden; if (!out.hidden) { out.value = text(); out.focus(); out.select(); } }
-    else if (act === 'file') fileInput.click();
+    else if (act === 'file') { fileInput.value = ''; fileInput.click(); }   // emptied, so that the same file counts as a new choice
     else if (act === 'check') check(inp.value);
     else if (act === 'cancel') { pending = null; checkOut.innerHTML = ''; }
     else if (act === 'apply') swapIn(pending, b);
