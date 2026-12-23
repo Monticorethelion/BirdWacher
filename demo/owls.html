@@ -29,6 +29,8 @@
   .keeps { display: flex; flex-wrap: wrap; gap: 14px; }
   .keeps figure { margin: 0; text-align: center; background: var(--cream); padding: 6px 8px 2px; box-shadow: var(--shadow-paper); }
   .keeps figcaption { font-family: var(--font-hand); font-size: .95rem; }
+  .boxcell { border-radius: 6px; padding: 2px 4px 0; }
+  .boxcell.day { background: linear-gradient(#bfdcea, #eadfc6); } .boxcell.night { background: linear-gradient(#1d2444, #3a3550); }
 </style>
 </head>
 <body>
@@ -42,17 +44,19 @@
 </div>
 <script type="module">
 import { BIRD_POSES, birdSVG, keepsakeSVG, signaturePose, birdVariants, checkBirdArt } from '../js/art/bird.js';
-import { OWL_IDS, OWL_KEEPSAKES } from '../js/art/owl.js';
+import { OWL_IDS, OWL_KEEPSAKES, OWL_BOX_OWLS } from '../js/art/owl.js';
+import { itemSVG } from '../js/art/items.js';
 import { BIRD_BY_ID } from '../js/data/birds.js';
 
 const q = new URLSearchParams(location.search);
 const want = q.get('only') ? q.get('only').split(',') : null;   // ?only=elf_owl,tawny_owl
-const part = q.get('part');                                    // ?part=big | small | keeps (for screenshots)
+const part = q.get('part');                                    // ?part=big | small | keeps | box (for screenshots)
 const NAMES = { eastern_screech_owl: ['Eastern Screech-Owl', 'Megascops asio'], western_screech_owl: ['Western Screech-Owl', 'Megascops kennicottii'], elf_owl: ['Elf Owl', 'Micrathene whitneyi'],
   tawny_owl: ['Tawny Owl', 'Strix aluco'], black_and_white_owl: ['Black-and-white Owl', 'Strix nigrolineata'], australian_boobook: ['Australian Boobook', 'Ninox boobook'] };
 const tapes = ['', 'pink', 'mint', 'blue'];
 let html = '';
 OWL_IDS.filter((id) => !want || want.includes(id)).forEach((id, i) => {
+  if (part === 'box') return;
   const [name, sci] = BIRD_BY_ID[id] ? [BIRD_BY_ID[id].name, BIRD_BY_ID[id].sci] : NAMES[id];
   html += `<article class="card paper" id="${id}"><i class="tape ${tapes[i % 4]}"></i><div class="head"><span class="label">${name}</span><span class="sci">${sci}</span></div>`;
   if (part !== 'small' && part !== 'keeps') html += `<div class="row big">${BIRD_POSES.map((p) => `<figure><div class="sticker">${birdSVG(id, { pose: p, size: 160, props: false })}</div><figcaption>${p}</figcaption></figure>`).join('')}</div>`;
@@ -75,6 +79,13 @@ OWL_IDS.filter((id) => !want || want.includes(id)).forEach((id, i) => {
 if (!part || part === 'keeps') {
   html += `<article class="card paper"><div class="head"><span class="label">Keepsakes</span></div><div class="keeps">${Object.keys(OWL_KEEPSAKES).filter((k) => k !== 'owl_pellet').map((k) => `<figure><div class="sticker">${keepsakeSVG(k, { size: 110 })}</div><figcaption>${k}</figcaption></figure>`).join('')}</div>` +
     `<div class="keeps" style="margin-top:10px">${Object.keys(OWL_KEEPSAKES).filter((k) => k !== 'owl_pellet').map((k) => `<figure><div class="sticker">${keepsakeSVG(k, { size: 40 })}</div></figure>`).join('')}</div></article>`;
+}
+if (!part || part === 'box') { // the porch owl box: empty, and with each owl that roosts in it dozing by day / looking out at night
+  const occ = [[null], ...OWL_BOX_OWLS.flatMap((id) => [[id], ...birdVariants(id).map((v) => [id, v.id])])];
+  const cell = (tod, o, v, pose, sz) => `<figure><div class="boxcell ${tod}">${itemSVG('owl_box', { size: sz, placed: true, timeOfDay: tod, occupant: o, variant: v, pose })}</div><figcaption>${o ? (BIRD_BY_ID[o]?.name || o) + (v ? ' (' + v + ')' : '') : 'empty'}</figcaption></figure>`;
+  html += `<article class="card paper" id="owl_box"><div class="head"><span class="label">Owl Box</span><span class="sci">dozing in the door by day · looking out at night · porch size and 160px</span></div>` +
+    `<div class="row">${occ.map(([o, v]) => cell('day', o, v, 'sleep', 96)).join('')}</div><div class="row">${occ.map(([o, v]) => cell('night', o, v, 'perch', 96)).join('')}</div>` +
+    `<div class="row">${occ.slice(1).map(([o, v]) => cell('day', o, v, 'sleep', 160)).join('')}</div></article>`;
 }
 document.getElementById('sheet').innerHTML = html;
 

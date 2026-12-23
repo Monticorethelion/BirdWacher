@@ -3,7 +3,7 @@
 // slightly wobbly scissor-cut edges, a soft offset shadow under every layer, the odd piece of
 // patterned paper (gingham, dots, stripes), stitched and pencil details, hand-lettered labels.
 //
-//   itemSVG(itemId, { size = 96, timeOfDay, placed, outline, shadow, warm, lit })
+//   itemSVG(itemId, { size = 96, timeOfDay, placed, outline, shadow, warm, lit, occupant, pose, variant })
 //       -> SVG string (transparent background, 120x120 viewBox). With only { size } it is the plain
 //          daylight icon for shops and lists (wrap it in `.sticker` from base.css for the die-cut rim).
 //          For an item PLACED IN THE PORCH SCENE pass { placed: true, timeOfDay } and do NOT add
@@ -17,6 +17,10 @@
 //            warm       0..1, how much lamplight falls on the item at dusk / night (near a lantern)
 //            lit        light sources (the lantern) glow; default: on at dusk and night. A lit lantern
 //                       throws a warm paper halo and a pool of light on the boards around itself.
+//            occupant   owl_box only: an owl id (OWL_BOX_OWLS in owl.js) whose face fills the round door;
+//                       pose 'sleep' (eyes shut, dozing by day; default) or 'perch' (awake, looking out);
+//                       variant e.g. 'r' for the red Eastern Screech-Owl. OWL_BOX_DOOR = the door { x, y, r }
+//                       as fractions of the box (for a tap target).
 //   ITEM_IDS            -> every id this module can draw
 //   ITEM_MOUNT[itemId]  -> 'hang' (hangs from a hook: all feeders, chime, swing, hanging toys) or
 //                          'floor' (stands on the boards); undefined for seed and camera gear
@@ -30,6 +34,8 @@
 //
 // Wobble is seeded by the item id, so an item always looks the same. Ids inside the SVG are unique
 // per call.
+
+import { owlDoorwaySVG } from './owl.js';
 
 const VB = 120;
 let UID = 0;
@@ -788,6 +794,51 @@ DRAW.wool_ball = (k) => {
   k.L([[cx + 26, cy + 54], [cx + 31, cy + 52], [cx + 30, cy + 47]], C.pink, 2.6, { edge: true });
 };
 
+// ───────────────────────── the owl box ─────────────────────────
+// A deep cedar box on a short post, a round door high on the front, a slanted shed roof, a bed of wood shavings.
+// itemSVG('owl_box', { occupant: '<owl id>', pose: 'sleep' | 'perch', variant }) puts that owl's face in the door
+// (eyes shut, dozing by day; or awake, looking out). The door: OWL_BOX_DOOR, as fractions of the box.
+const DOOR = { x: 55, y: 55, r: 13 };
+export const OWL_BOX_DOOR = { x: DOOR.x / VB, y: DOOR.y / VB, r: DOOR.r / VB };
+DRAW.owl_box = (k, opt = {}) => {
+  const cedar = '#b9764a', cedarD = '#8e5434', cedarL = '#d39a6c', side = '#97593a';
+  // the post, its foot block on the boards
+  k.R(53.5, 92, 13, 20, cedarD);
+  k.L([[57, 95], [57.6, 110]], shade(cedarD, -0.25), 0.7, { o: 0.6 });
+  k.R(48, 108.5, 24, 5.4, side, { r: 1.2 });
+  // the box: the front, the shaded right side going back
+  k.P([[86, 31.5], [96, 25], [96, 89], [86, 96.5]], side);
+  k.P([[26, 39], [86, 30.5], [86, 96.5], [26, 96.5]], cedar);
+  // cedar boards and grain on the front
+  k.L([[45.5, 37], [45.5, 96]], cedarD, 0.8, { smooth: false, o: 0.75 });
+  k.L([[66, 34], [66, 96]], cedarD, 0.8, { smooth: false, o: 0.75 });
+  for (const [x, y, w] of [[30, 76, 10], [70, 82, 11], [33, 88, 8], [72, 46, 9], [49, 86, 11]]) k.L([[x, y], [x + w * 0.5, y - 1.4], [x + w, y]], cedarD, 0.6, { o: 0.55 });
+  k.L([[89, 36], [89.4, 88]], shade(side, -0.25), 0.7, { o: 0.6 }); k.L([[92.6, 33], [93, 86]], shade(side, -0.25), 0.7, { o: 0.6 });
+  // a hinge and a hook on the side (the clean-out door), a stitched seam round the front
+  k.R(87.5, 44, 3.4, 7, C.iron, { sh: false, r: 0.8 }); k.R(87.5, 74, 3.4, 7, C.iron, { sh: false, r: 0.8 });
+  k.stitch([[29, 93], [83, 93]], C.cream, 0.8);
+  // a painted crescent moon and a star on the front, low down
+  k.S([[39, 74, 1], [35.6, 78.6], [36.8, 84], [41.6, 86, 1], [38.4, 82.6], [38, 77.8]], C.cream, { sh: false, sw: 0.5 });
+  k.S([[76, 76, 1], [77.2, 79], [80.4, 79.2, 1], [77.9, 81.1], [78.8, 84.2, 1], [76, 82.4], [73.2, 84.2, 1], [74.1, 81.1], [71.6, 79.2, 1], [74.8, 79]], C.sun, { sh: false, sw: 0.5 });
+  // the door: dark inside, the shavings or an owl's face, a worn pale rim and the box's thickness at the top
+  const { x, y, r } = DOOR;
+  k.E(x, y, r + 1.6, r + 1.6, cedarL, { sh: false, st: cedarD });
+  k.raw(`<circle cx="${x}" cy="${y}" r="${r}" fill="#2a1a12"/>`);
+  if (opt.occupant) k.raw(owlDoorwaySVG(opt.occupant, { pose: opt.pose === 'perch' ? 'perch' : 'sleep', variant: opt.variant, r, cx: x, cy: y, px: opt.px ?? 24 }));
+  else { // a bed of pale shavings curling up at the sill
+    const sy = y + r * 0.42;
+    k.raw(`<path d="M${x - r} ${sy}L${x - r * 0.7} ${sy - 1.2}L${x - r * 0.45} ${sy - 0.2}L${x - r * 0.2} ${sy - 1.8}L${x + r * 0.1} ${sy - 0.6}L${x + r * 0.38} ${sy - 1.5}L${x + r * 0.7} ${sy - 0.3}L${x + r} ${sy}A${r} ${r} 0 0 1 ${x - r} ${sy}Z" fill="#d9b680"/>`);
+    for (const [dx, dy, s2] of [[-8, 2.4, 1], [-2.4, 3.6, -1], [3.4, 1.8, 1], [7.6, 4, -1], [0.6, 7, 1]]) k.L([[x + dx, sy + dy], [x + dx + 1.4 * s2, sy + dy - 1.3], [x + dx + 2.6 * s2, sy + dy - 0.2]], '#f3dcae', 0.9, { o: 0.9 });
+  }
+  k.raw(`<path d="M${x - r} ${y}A${r} ${r} 0 0 1 ${x + r} ${y}A${r} ${r * 0.72} 0 0 0 ${x - r} ${y}Z" fill="#1a100b" opacity=".45"/>`); // the top of the hole in shadow
+  k.raw(`<circle cx="${x}" cy="${y}" r="${r + 0.2}" fill="none" stroke="${cedarD}" stroke-width="1"/>`);
+  // the slanted roof: a cedar slab overhanging the front and the door side
+  k.P([[17, 36.5], [91, 23.5], [104, 15.5], [31, 27.5]], '#a7643e');
+  k.P([[17, 36.5], [91, 23.5], [91, 29], [17, 42]], cedarD);
+  k.P([[91, 23.5], [104, 15.5], [104, 21], [91, 29]], shade(cedarD, -0.2));
+  k.L([[24, 33.5], [96, 20.5]], cedarL, 0.8, { smooth: false, o: 0.7 });
+};
+
 // ───────────────────────── camera gear ─────────────────────────
 DRAW.phone_cam = (k) => {
   k.G('rotate(-7 60 60)', () => {
@@ -926,7 +977,7 @@ export const ITEM_PERCH = Object.fromEntries(Object.entries({
   rocking_chair: [42, 9], porch_swing: [52, 38], flower_box: [104, 70], bird_bath: [20, 37], lantern: [60, 3], wind_chime: [62, 57],
   rain_barrel: [86, 21], potted_fern: [86, 63], trellis: [36, 13], welcome_mat: [40, 72],
   mirror_bell: [34, 74], rope_perch: [44, 76], pinecone_puzzle: [24, 80], mini_swing: [60, 83], pinwheel: [60, 6], dust_bath: [60, 68],
-  nest_box: [60, 10], wool_ball: [60, 52],
+  nest_box: [60, 10], wool_ball: [60, 52], owl_box: [62, 26],
 }).map(([id, [x, y]]) => [id, { x: x / VB, y: y / VB }]));
 
 /** Two-seat pieces: where the second bird stands (same box fractions), facing the first one. */
@@ -939,13 +990,13 @@ export const ITEM_MOUNT = Object.fromEntries([
   ...['tray_feeder', 'tube_feeder', 'hopper_feeder', 'suet_cage', 'nectar_feeder', 'fruit_spike',
     'wind_chime', 'porch_swing', 'mirror_bell', 'rope_perch', 'pinecone_puzzle', 'mini_swing', 'wool_ball'].map((id) => [id, 'hang']),
   ...['rocking_chair', 'flower_box', 'bird_bath', 'lantern', 'rain_barrel', 'potted_fern', 'trellis', 'welcome_mat',
-    'pinwheel', 'dust_bath', 'nest_box'].map((id) => [id, 'floor']),
+    'pinwheel', 'dust_bath', 'nest_box', 'owl_box'].map((id) => [id, 'floor']),
 ]);
 
 // floor items: [centre x, base y, half-width of the footprint] in box units
 const FOOT = {
   rocking_chair: [58, 109, 52], flower_box: [60, 107, 50], bird_bath: [60, 108.5, 34], lantern: [60, 99.5, 30], rain_barrel: [60, 105.5, 42],
-  potted_fern: [60, 107.5, 24], trellis: [60, 112, 46], welcome_mat: [60, 99, 58], pinwheel: [62, 114, 9], dust_bath: [60, 104, 46], nest_box: [60, 113.5, 13],
+  potted_fern: [60, 107.5, 24], trellis: [60, 112, 46], welcome_mat: [60, 99, 58], pinwheel: [62, 114, 9], dust_bath: [60, 104, 46], nest_box: [60, 113.5, 13], owl_box: [60, 113.9, 14],
 };
 const RING_Y = { porch_swing: 3.6 };
 
@@ -994,12 +1045,12 @@ function rimColour(tod, warm) {
   return '#' + base.map((v, i) => Math.round(Math.min(255, v * p.sc + p.off[i] * 255)).toString(16).padStart(2, '0')).join('');
 }
 
-export function itemSVG(itemId, { size = 96, timeOfDay = 'day', placed = false, outline = placed, shadow = placed, warm = 0, lit } = {}) {
+export function itemSVG(itemId, { size = 96, timeOfDay = 'day', placed = false, outline = placed, shadow = placed, warm = 0, lit, occupant, pose, variant } = {}) {
   const id = String(itemId);
   const tod = ITEM_TIMES.includes(timeOfDay) ? timeOfDay : 'day';
   const dark = tod === 'dusk' || tod === 'night';
   const k = kit(id, lit ?? dark);
-  (DRAW[itemId] || unknownItem)(k);
+  (DRAW[itemId] || unknownItem)(k, { occupant, pose, variant, px: size * DOOR.r * 2 / VB });
   const { defs, body, under, over } = k.out();
   const mat = stainMatrix(tod, warm);
   let extra = '', pre = '', inner = body;

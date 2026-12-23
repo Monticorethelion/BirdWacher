@@ -43,6 +43,7 @@ export const MIGRANT_MONTHS = {
   rufous_hummingbird:        [0, 0.3, 0.8, 1, 1, 1, 1, 0.5, 0.3, 0, 0, 0],    // (1.10.0 bird) first hummer back in early spring, heads south from late summer
   white_winged_dove:         [0.3, 0.3, 0.6, 1, 1, 1, 1, 1, 0.8, 0.5, 0.3, 0.3], // pours into the Sonoran desert for the saguaro bloom and fruit; a few now stay the winter in town
   bohemian_waxwing:          [1, 1, 0.5, 0, 0, 0, 0, 0, 0, 0.2, 1, 1],      // a winter irruption from Scandinavia, late October to March
+  elf_owl:                   [0, 0, 0.5, 1, 1, 1, 1, 1, 0.6, 0.2, 0, 0],    // (1.13.0 night bird) back from Mexico in March, gone by October as the insects fade
 };
 
 /**
