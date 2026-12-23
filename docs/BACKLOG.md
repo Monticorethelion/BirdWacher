@@ -41,8 +41,10 @@ Ideas, open questions and unbuilt plans. Nothing here is decided. When Monti app
     American Robin and Indigo Bunting were added 2026-12-23)
   - Pacific Coast: Band-tailed Pigeon, Golden-crowned Sparrow, Townsend's Warbler (Northern Flicker, Rufous
     Hummingbird and California Scrub-Jay were added 2026-12-23)
-  - Desert Canyon: Inca Dove, Hooded Oriole, Gilded Flicker, Black-throated Sparrow, Abert's Towhee, Elf Owl
-  - English Hedgerow: Coal Tit, Song Thrush, Dunnock, House Sparrow, Eurasian Nuthatch, Eurasian Jay
+  - Desert Canyon: Black-throated Sparrow, Abert's Towhee, Elf Owl (Inca Dove, Hooded Oriole and Gilded Flicker were
+    added 2026-12-23)
+  - English Hedgerow: Coal Tit, Dunnock, Eurasian Nuthatch (House Sparrow, Song Thrush and Eurasian Jay were added
+    2026-12-23)
   - Rainforest Lodge: Rufous-tailed Hummingbird, Collared Aracari, Bananaquit, Hoffmann's Woodpecker, Golden-hooded
     Tanager, Buff-throated Saltator
   - Outback Station: Yellow-throated Miner, Spiny-cheeked Honeyeater, Mulga Parrot, Cockatiel, Spinifex Pigeon,
@@ -127,6 +129,16 @@ What the critics still want:
   - The takahē wing blend uses an SVG blur mask, checked in Chromium only, not yet on an Android WebView.
   - Kākāpō Recovery volunteers apply; the game's framing ("on the roster") is a simplification.
 
+- **Second wave of new birds, part 2, critic leftovers** (1.12.0, 2026-12-23). Final birder critic after 3 loops:
+  7.5/10 polish, 8/10 accuracy (Song Thrush 8.5/9, Inca Dove 8/8.5, Jay, Oriole and Sparrow 7.5/8, Gilded Flicker
+  6.5/7.5). A polish pass then redrew the Gilded Flicker's moustache as a straight bar, gave it round spots, and fixed
+  the sparrow's wing bar and the gold feather keepsake; not re-scored.
+  - Eurasian Jay in flight: the head sinks into the round body; push it forward so the neck shows.
+  - Inca Dove sunning: the tail is still a straight grey plank; taper it and show the white edges.
+  - Dust-bathers: the flung puff above the back reads a little like a thought bubble; a few low puffs behind the
+    tail would be better. On the porch the bather sits on the dust bowl's rim rather than in the dust.
+  - Hooded and Baltimore Orioles, fluff pose: the back patch reads like a bandage.
+  - The Elf Owl is no longer in this list: Monti chose to build it as a night bird (2026-12-23).
 - **Second wave of new birds, part 1, critic leftovers** (1.10.0, 2026-12-23). Final birder critic after 3 loops:
   8.5/10 polish, 8.5/10 accuracy ("close, not wowed").
   - Northern Flicker: in the dust bath and sleep the black bib wraps round the neck like a collar; in sleep and sing

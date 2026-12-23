@@ -1,12 +1,12 @@
 // Porchlight Birds — bird roster.
 // Schema is fixed by docs/ARCHITECTURE.md. Ids here are final: art, rules and saves key off them.
 // 6 regions x 12 real species, plus the Carolina wren as a 13th Eastern Backyard bird (73), plus the second wave
-// (2026-12-23): three more each for the Eastern Backyard and the Pacific Coast, 79 in all. Each region's newcomers are
-// appended after its original birds.
+// (2026-12-23): three more each for the Eastern Backyard, the Pacific Coast, the Desert Canyon and the English
+// Hedgerow, 85 in all. Each region's newcomers are appended after its original birds.
 // `female: true` marks the species whose female looks clearly different (Monti, 2026-12-22).
 // Every other species carries `alikeNote` instead: a journal line on how its look-alike pair can still be told apart.
 // Rarity spread per region: 1,1,1,1,2,2,2,3,3,4,4,5 (Eastern Backyard has the extra 2 from the wren); the second wave
-// added a 1, 2 and 3 to the Eastern Backyard and the Pacific Coast.
+// added a 1, 2 and 3 to each of those four regions.
 
 export const REGIONS = [
   {
@@ -939,6 +939,68 @@ export const BIRDS = [
     funFact: 'A phainopepla can eat more than a thousand desert mistletoe berries in a day, and spreads the sticky seeds from tree to tree as it goes.',
     call: 'wurp? ... wurp?',
   },
+  {
+    id: 'inca_dove',
+    name: 'Inca Dove',
+    sci: 'Columbina inca',
+    region: 'desert_canyon',
+    rarity: 1,
+    size: 's',
+    alikeNote: 'Nearly twins. He is a shade pinker on the breast and bluer on the crown, and he is the one bowing on the porch rail with his tail fanned out to show her the white edges.',
+    diet: ['mixed_seed'],
+    likes: ['welcome_mat', 'rain_barrel'],
+    shy: 0.2,
+    keepsake: {
+      id: 'rusty_dove_feather',
+      name: 'Rusty wing feather',
+      note: 'Grey-brown on one side and a deep rusty red on the other, smaller than my little finger. That red only shows when one of them flies up.',
+    },
+    blurb: 'A tiny dove in a coat of chain mail: every grey-brown feather edged darker, so it looks scaly all over, with a red eye and a long tail. It patters across the patio nodding at every step, and when I opened the door it went up with a dry rattle and a flash of rusty wings.',
+    funFact: 'On cold desert nights Inca doves roost huddled together, sometimes stacked into a little pyramid of ten or more birds, sharing their warmth.',
+    call: 'no-hope ... no-hope',
+  },
+  {
+    id: 'hooded_oriole',
+    name: 'Hooded Oriole',
+    sci: 'Icterus cucullatus',
+    region: 'desert_canyon',
+    rarity: 2,
+    size: 'm',
+    female: true,             // the female looks clearly different: visits are male or female (engine lookOf)
+    femaleNote: 'She is soft yellow-olive, greyer on the back, with two white wing bars and no black on her face or throat at all. Just as fond of the sugar water.',
+    diet: ['nectar', 'orange_halves', 'mealworms'],
+    likes: ['trellis', 'wind_chime'],
+    shy: 0.45,
+    keepsake: {
+      id: 'palm_fiber_strand',
+      name: 'Strand of palm fibre',
+      note: 'A long, wiry thread pulled from the edge of a palm leaf, kinked where it had been half sewn into a nest. Someone was stitching all morning.',
+    },
+    blurb: 'A slim golden bird with a black face and throat, black wings barred white and a long black tail. He drank at the hummingbird feeder by leaning right over it, then went chattering up into the neighbour\'s palm, where a little woven bag hangs under one of the leaves.',
+    funFact: 'Hooded orioles sew their hanging nests to the underside of palm leaves, poking holes with the bill and pushing fibres through, and their range spread north as people planted palm trees.',
+    call: 'wheet! ... chatter-chatter-weet',
+  },
+  {
+    id: 'gilded_flicker',
+    name: 'Gilded Flicker',
+    sci: 'Colaptes chrysoides',
+    region: 'desert_canyon',
+    rarity: 3,
+    size: 'm',
+    female: true,             // the female looks clearly different: visits are male or female (engine lookOf)
+    femaleNote: 'She has his cinnamon cap, black crescent and gold under the wings, but no red moustache: her grey face is plain.',
+    diet: ['mealworms', 'suet_cake'],
+    likes: ['dust_bath', 'lantern'],
+    shy: 0.6,
+    keepsake: {
+      id: 'gilded_feather',
+      name: 'Gilded flight feather',
+      note: 'A long wing feather, plain brown on top and bright yellow underneath right down the shaft, as if someone had painted it gold. Found at the foot of the big saguaro.',
+    },
+    blurb: 'A big spotted woodpecker with a cinnamon cap, a grey face and a black crescent on its chest, shouting from its hole high in the old saguaro. When it dropped down to the ants by the path, the undersides of its wings flashed gold. No bold zebra-striped back, so not the Gila.',
+    funFact: 'Gilded flickers were once counted as the same species as the Northern Flicker. They are a little smaller, and they live almost only where giant saguaro and cardón cactus grow, nesting in holes they dig in them.',
+    call: 'woika-woika ... kee-kee-kee',
+  },
 
   // ───────────────────────── english_hedgerow ─────────────────────────
   {
@@ -1183,6 +1245,67 @@ export const BIRDS = [
     blurb: 'A brown ping-pong ball with its tail stuck straight up, creeping through the ivy like a mouse. Then it hopped onto the log pile and sang so loudly I put my tea down. How does something that small make that much noise?',
     funFact: 'The male wren builds several domed nests of moss and leaves, and the female looks them all over before choosing one to line with feathers.',
     call: 'tic-tic-tic! (then a song far too loud for its size)',
+  },
+  {
+    id: 'house_sparrow',
+    name: 'House Sparrow',
+    sci: 'Passer domesticus',
+    region: 'english_hedgerow',
+    rarity: 1,
+    size: 's',
+    female: true,             // the female looks clearly different: visits are male or female (engine lookOf)
+    femaleNote: 'She is plain brown, buff underneath, with a pale stripe back from her eye and a streaky back: no grey cap and no black bib. Easy to overlook, which I suspect suits her.',
+    diet: ['mixed_seed', 'sunflower'],
+    likes: ['dust_bath', 'nest_box'],
+    shy: 0.1,
+    keepsake: {
+      id: 'toast_crust',
+      name: 'Corner of toast crust',
+      note: 'Off the bird table, nibbled all round the edges by a whole committee at once. They left the corner. Nobody wanted the corner.',
+    },
+    blurb: 'A cheeky little brown bird with a grey cap, chestnut sides to his head and a black bib, chirping from the gutter with all his friends. They took a dust bath in the flower bed together, wriggling and flicking dry soil everywhere, then argued about it on the fence.',
+    funFact: 'House sparrows have declined so much in Britain since the 1970s that they are on the Red List of birds of conservation concern, though they are still among the most widespread birds in the country.',
+    call: 'chirp! chirp! chirrup!',
+  },
+  {
+    id: 'song_thrush',
+    name: 'Song Thrush',
+    sci: 'Turdus philomelos',
+    region: 'english_hedgerow',
+    rarity: 2,
+    size: 'm',
+    alikeNote: 'No difference I can see: both are warm brown with the same neat spots. He is the one singing from the top of the ash at dusk, every phrase over and over.',
+    diet: ['mealworms', 'suet_cake'],
+    likes: ['bird_bath', 'potted_fern'],
+    shy: 0.4,
+    keepsake: {
+      id: 'anvil_snail_shell',
+      name: 'Snail shell from the anvil',
+      note: 'A stripy garden-snail shell, cracked open, from the pile beside the flat stone by the path. That stone is the thrush\'s anvil, and the pile grows every week.',
+    },
+    blurb: 'Warm brown above, cream below, with neat dark spots down its front like little upside-down hearts. It hops across the lawn, stops, tilts its head to listen, and pulls up a worm. Later I heard it at the stone by the path, knock-knock-knocking a snail open.',
+    funFact: 'A song thrush sings each phrase of its song two to four times before moving on to the next. Robert Browning noticed: "That\'s the wise thrush; he sings each song twice over." Its old country names are throstle and mavis.',
+    call: 'cherry-dew, cherry-dew, cherry-dew!',
+  },
+  {
+    id: 'eurasian_jay',
+    name: 'Eurasian Jay',
+    sci: 'Garrulus glandarius',
+    region: 'english_hedgerow',
+    rarity: 3,
+    size: 'm',
+    alikeNote: 'Alike in every feather, blue wing patch and all. The only giveaway is in spring, when he brings her food and she begs for it like a fledgling.',
+    diet: ['sunflower', 'suet_cake'],
+    likes: ['bird_bath', 'pinecone_puzzle'],
+    shy: 0.6,
+    keepsake: {
+      id: 'blue_covert_feather',
+      name: 'Little blue wing feather',
+      note: 'Electric blue, barred with black and white, no longer than my thumb. My grandad always wore one in his hatband. Now I see why.',
+    },
+    blurb: 'A pinky-brown crow with a thick black moustache, a streaky crown it raises when cross, and a patch of electric blue barred with black on each wing. It screamed at me from the oak, then flew off over the lawn, white rump flashing, with an acorn in its beak to bury.',
+    funFact: 'A single jay can hide thousands of acorns in autumn and remember where most of them are; the ones it never comes back for can grow into new oak trees.',
+    call: 'SKRAAK! ... skaak!',
   },
 
   // ───────────────────────── rainforest_lodge ─────────────────────────
