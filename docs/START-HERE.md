@@ -6,6 +6,11 @@ porch, wait for birds, photograph them, run a bird-feeder livestream, and travel
 
 ## Status (2026-12-23)
 
+- **Version 1.11.0** (2026-12-23): the second wave of new birds, part 2 of 6: three each for the Desert Canyon
+  (Inca Dove, Hooded Oriole, Gilded Flicker) and the English Hedgerow (House Sparrow, Song Thrush, Eurasian Jay),
+  85 in all; three of them have female looks. Dust-bathers now lie belly-down in the dust, and big birds holding an
+  acorn or snail get more room on the feeder tray. No save change. Birder critic after 3 loops and a polish pass:
+  7.5/10 polish, 8/10 accuracy (the Gilded Flicker's moustache was redrawn after that score).
 - **Version 1.10.0** (2026-12-23): the second wave of new birds, part 1 of 6: three each for the Eastern Backyard
   (American Robin, Red-bellied Woodpecker, Indigo Bunting) and the Pacific Coast (Northern Flicker, Rufous
   Hummingbird, California Scrub-Jay), 79 in all; four of them have female looks. Bathing birds now fluff up dry when

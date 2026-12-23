@@ -112,6 +112,16 @@ What the critics still want:
   - The takahē wing blend uses an SVG blur mask, checked in Chromium only, not yet on an Android WebView.
   - Kākāpō Recovery volunteers apply; the game's framing ("on the roster") is a simplification.
 
+- **Second wave of new birds, part 2, critic leftovers** (1.11.0, 2026-12-23). Final birder critic after 3 loops:
+  7.5/10 polish, 8/10 accuracy (Song Thrush 8.5/9, Inca Dove 8/8.5, Jay, Oriole and Sparrow 7.5/8, Gilded Flicker
+  6.5/7.5). A polish pass then redrew the Gilded Flicker's moustache as a straight bar, gave it round spots, and fixed
+  the sparrow's wing bar and the gold feather keepsake; not re-scored.
+  - Eurasian Jay in flight: the head sinks into the round body; push it forward so the neck shows.
+  - Inca Dove sunning: the tail is still a straight grey plank; taper it and show the white edges.
+  - Dust-bathers: the flung puff above the back reads a little like a thought bubble; a few low puffs behind the
+    tail would be better. On the porch the bather sits on the dust bowl's rim rather than in the dust.
+  - Hooded and Baltimore Orioles, fluff pose: the back patch reads like a bandage.
+  - The Elf Owl is no longer in this list: Monti chose to build it as a night bird (2026-12-23).
 - **Second wave of new birds, part 1, critic leftovers** (1.10.0, 2026-12-23). Final birder critic after 3 loops:
   8.5/10 polish, 8.5/10 accuracy ("close, not wowed").
   - Northern Flicker: in the dust bath and sleep the black bib wraps round the neck like a collar; in sleep and sing
