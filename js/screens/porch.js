@@ -1190,7 +1190,7 @@ export function mount(el, ctx) {
       const rareEv = (res.events || []).find(e => e.type === 'rarePhoto');
       if (rareEv) { stamps.push(`<span class="stamp pb-rare-stamp">rare look! +${priceHTML(rareEv.reward)}</span>`); lines.push(`<b>My first photo of a ${esc(RARE_LOOK_NAMES[rareEv.morph].toLowerCase())} ${esc(birdName(p.speciesId))}!</b> ${priceHTML(rareEv.reward)}, and it gets a gold-edged slot in the journal.`); }
       if (!res.first && !res.isBest && res.kept) lines.push('Tucked into the journal.');
-      if (!res.kept && !res.first) lines.push('Not your best of this bird. Try a singing or fluffed-up moment.');
+      if (!res.kept && !res.first && !rareEv) lines.push('Not your best of this bird. Try a singing or fluffed-up moment.');
       if (res.spooked) lines.push('<b>Click!</b> That startled it. It is off in a flutter.');
       const photoTod = p.timeOfDay || E.timeOfDay(now());
       q('.pb-result').innerHTML = `<div class="pb-photo-row">

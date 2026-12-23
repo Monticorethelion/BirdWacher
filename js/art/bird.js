@@ -730,7 +730,7 @@ const SPECIES = {
   common_starling: { // glossy black shot with green and purple, freckled with pale stars, a sharp yellow bill, short square tail
     bw: 25, bh: 18, hr: 13.5, tilt: 22, leg: 10, legC: '#c9877c', hx: 0.86, hy: 0.6,
     // the sheen is a wash, not patches: big soft-edged fields of bottle-green and violet that run off the edges into the black
-    body: '#24222a', marks: [['#283a36', 0.5, -0.35, 1.0, 0.8, -20], ['#2c4a3e', 0.7, -0.2, 0.5, 0.45, -20], ['#33293e', 0.15, 0.85, 1.1, 0.45], ...spots('#fff4d6', 0.15, 0.25, 0.85, 0.75, 20, 0.095, 0.08)],
+    body: '#24222a', marks: [['#283a36', 0.5, -0.35, 1.0, 0.8, -20], ['#2c4a3e', 0.7, -0.2, 0.5, 0.45, -20], ['#33293e', 0.15, 0.85, 1.1, 0.45], ...spots('#f2e6c4', -0.2, 0.45, 0.6, 0.45, 7, 0.07, 0.06)], // spring and summer: glossy, only a few worn pale tips left (winter brings the stars)
     hc: '#24222a', dark: 1, hm: [['#2e2a3c', 0.5, 0.85, 1.0, 0.6], ['#29342f', -0.7, -0.5, 0.95, 0.95], ['#2c4a3e', -0.85, -0.35, 0.4, 0.5], ...spots('#fff4d6', -0.5, -0.2, 0.3, 0.3, 3, 0.07, 0.07)],
     bill: { L: 1.08, D: 0.2, c: '#f2c62a' },
     wing: { c: '#2a2629', marks: [['#2c3632', 0.1, -0.4, 0.7, 0.55], ...bars('#d0aa72', 0.2, 0.95, 5, 0.42, 0.1, 0.04, 15)] },

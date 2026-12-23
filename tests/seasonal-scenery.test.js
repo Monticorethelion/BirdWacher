@@ -1,5 +1,5 @@
-// The porch view follows the real season: every region x season x time of day renders cleanly, and no season
-// (or summer / the dry season) still looks exactly like the porch always did.
+// The porch view follows the real season: every region x season x time of day renders cleanly, no season still
+// looks exactly like the porch always did, and every season of every region has a look of its own.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
@@ -44,7 +44,7 @@ test('seasons: every region x season x time of day renders cleanly (backdrop, po
   }
 });
 
-test('seasons: no season draws the porch exactly as before; summer and the dry season stay that look', () => {
+test('seasons: no season draws the porch exactly as before', () => {
   for (const r of SCENERY_REGIONS) for (const timeOfDay of TIMES_OF_DAY) {
     const plain = norm(backdropSVG(r, { timeOfDay }));
     assert.equal(norm(backdropSVG(r, { timeOfDay, season: undefined })), plain, `${r}/${timeOfDay}: season undefined`);
@@ -53,17 +53,18 @@ test('seasons: no season draws the porch exactly as before; summer and the dry s
     const L0 = porchLayersSVG({ regionId: r, timeOfDay }), L1 = porchLayersSVG({ regionId: r, timeOfDay, season: undefined });
     assert.equal(norm(L1.floor + L1.frame), norm(L0.floor + L0.frame));
   }
-  // the default look is the summer (or dry season) look
+  // a season with no recipe (an English summer) is still the default look
   const strip = (s) => norm(s).replace(/ data-season="[^"]*"/, '');
-  assert.equal(strip(backdropSVG('eastern_backyard', { season: 'summer' })), norm(backdropSVG('eastern_backyard')));
-  assert.equal(strip(backdropSVG('rainforest_lodge', { timeOfDay: 'dusk', season: 'dry' })), norm(backdropSVG('rainforest_lodge', { timeOfDay: 'dusk' })));
+  assert.equal(strip(backdropSVG('english_hedgerow', { season: 'summer' })), norm(backdropSVG('english_hedgerow')));
 });
 
 test('seasons: the seasons really look different', () => {
   const look = (r, season, timeOfDay = 'day') => norm(backdropSVG(r, { timeOfDay, season }));
   for (const r of SCENERY_REGIONS) {
-    const seen = new Set(seasonsFor(r).filter((s) => !(r === 'outback_station' && s === 'fall')).map((s) => look(r, s)));
-    assert.equal(seen.size, seasonsFor(r).filter((s) => !(r === 'outback_station' && s === 'fall')).length, `${r}: each season has its own look`);
+    for (const timeOfDay of ['day', 'night']) {
+      const seen = new Set(seasonsFor(r).map((s) => look(r, s, timeOfDay)));
+      assert.equal(seen.size, seasonsFor(r).length, `${r}/${timeOfDay}: each season has its own look`);
+    }
   }
   assert.notEqual(look('eastern_backyard', 'winter'), look('eastern_backyard', 'summer'));
   assert.notEqual(look('eastern_backyard', 'winter', 'night'), look('eastern_backyard', 'summer', 'night'));
@@ -101,4 +102,20 @@ test('seasons: the falling-things overlay is transparent, light and CSS-animated
   assert.ok(!seasonFxSVG('eastern_backyard').includes('sfx-fall'), 'nothing without a season');
   assert.ok(!seasonFxSVG('eastern_backyard', { season: 'winter', style: false }).includes('<style'));
   assert.match(SEASON_FX_CSS, /prefers-reduced-motion/);
+});
+
+test('seasons: the naturalist details', () => {
+  const look = (r, season, timeOfDay = 'day') => norm(backdropSVG(r, { timeOfDay, season }));
+  const svgLen = (r, season) => look(r, season).length;
+  // apples ripen red only in the fall: summer keeps small green fruit
+  assert.ok(look('eastern_backyard').includes('#c8402f'), 'the default scene has its red apples');
+  assert.ok(!look('eastern_backyard', 'summer').includes('#c8402f'), 'no ripe red apples in summer');
+  // the summer/dry-season looks of the regions that used to stand still now differ from the default scene
+  for (const [r, s] of [['eastern_backyard', 'summer'], ['pacific_coast', 'summer'], ['outback_station', 'summer'], ['rainforest_lodge', 'dry']]) {
+    assert.notEqual(look(r, s).replace(/ data-season="[^"]*"/, ''), look(r), `${r}/${s} has its own look`);
+  }
+  // the outback's summer thunderhead and the Pacific's winter surf are drawn by day, and left out (or dimmed) at night
+  assert.ok(svgLen('outback_station', 'summer') > svgLen('outback_station', 'fall'));
+  assert.ok(look('outback_station', 'summer', 'night').length < look('outback_station', 'summer').length, 'no storm tower or haze at night');
+  assert.ok(svgLen('pacific_coast', 'winter') > svgLen('pacific_coast', 'fall'));
 });
