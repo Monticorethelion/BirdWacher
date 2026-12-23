@@ -732,8 +732,9 @@ DRAW.pinwheel = (k) => {
 };
 
 DRAW.dust_bath = (k) => {
-  // a shallow clay dish heaped with fine sand, a hand-lettered stake, a feather where a bird rolled,
-  // and a spray of sand grains kicked up over the rim
+  // a shallow clay dish heaped with fine sand, a hand-lettered tag tied on its front, a feather where a bird rolled,
+  // and a spray of sand grains kicked up over the rim. Nothing stands up out of the sand: a bather sits anywhere along
+  // the dish (two seats), so a stake there would run up into its belly or peek out behind its back.
   for (const [x, y, r] of [[30, 58, 1.8], [24, 50, 1.4], [36, 48, 1.2], [20, 42, 1], [86, 56, 1.8], [94, 48, 1.4], [82, 46, 1.2], [100, 40, 1], [62, 50, 1.3], [56, 44, 1]]) k.dot(x, y, r, '#c9ad6d');
   k.S([[8, 78, 1], [112, 78, 1], [100, 100], [60, 107], [20, 100]], C.terra);
   k.stitch([[24, 93], [44, 99], [60, 100.5], [76, 99], [96, 93]], C.terraL, 1);
@@ -741,10 +742,10 @@ DRAW.dust_bath = (k) => {
   k.E(60, 76.5, 46, 7, C.sand, { sh: false, st: '#c9ad6d' });
   k.S([[26, 76, 1], [42, 64], [60, 60], [80, 65], [94, 76, 1], [60, 80]], C.sand, { st: '#c9ad6d', sh: false });
   k.dots(34, 64, 52, 12, 22, ['#c9ad6d', C.W, '#b39558'], 0.9);
-  // the stake sign
-  k.R(41, 40, 3.4, 30, C.woodD, { sh: true });
-  k.R(26, 24, 34, 19, C.kraft, { r: 2, tf: 'rotate(-6 43 33)' });
-  k.T(43, 38, 'dust', 14, C.ink, { rot: -6 });
+  // the hand-lettered tag, tied on the front of the dish below the sand
+  k.L([[45, 84], [40, 80.5]], C.kraftD, 1.1); k.L([[75, 83], [80, 80]], C.kraftD, 1.1);
+  k.R(43, 83, 34, 13, C.kraft, { r: 2, tf: 'rotate(-4 60 89.5)' });
+  k.T(60, 93.6, 'dust', 11, C.ink, { rot: -4 });
   // a dropped feather
   k.S([[66, 70, 1], [76, 64], [90, 63], [80, 69]], C.W, { st: C.stoneD, sw: 0.6, sh: false, tf: 'rotate(-8 78 66)' });
   k.L([[64, 71], [88, 64]], C.stoneD, 0.8, { smooth: false });
