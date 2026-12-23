@@ -326,7 +326,7 @@ const SPECIES = {
   },
   american_robin: { // a big upright thrush: grey-brown back, near-black head, white broken eye-ring, white throat streaked black, brick-orange breast, white vent, yellow bill
     bw: 28, bh: 20, hr: 14.5, tilt: 32, leg: 12, legW: 1.8, legC: '#8a6e60', hx: 0.84, hy: 0.6, fit: [0.92, 6],
-    body: '#5f5853', marks: [under('#c95a2a', 1.2), ['#d8703a', 0.5, 0.5, 0.5, 0.34, -16], [W, -0.62, 0.9, 0.42, 0.22, -6]],
+    body: '#6f655c', marks: [under('#c95a2a', 1.2), ['#d8703a', 0.5, 0.5, 0.5, 0.34, -16], [W, -0.62, 0.9, 0.42, 0.22, -6]],
     hc: '#2f2a29', dark: 1, hm: [
       { c: W, p: [[0.12, -0.3, 1], [0.38, -0.44], [0.64, -0.3, 1], [0.38, -0.37]] }, // the broken white eye-ring: a crescent above the eye...
       { c: W, p: [[0.14, 0.04, 1], [0.38, 0.2], [0.62, 0.04, 1], [0.38, 0.12]] }, // ...and one below
@@ -334,7 +334,7 @@ const SPECIES = {
       ['#c95a2a', 0.2, 1.16, 0.62, 0.26]], // the orange breast runs up under the chin
     eye: { shut: '#2f2a29' },
     bill: { L: 0.64, D: 0.3, c: '#f0b429', c2: '#e09e1c', mu: [['#5a4a30', 1.48, 0.04, 0.13, 0.12]] },
-    wing: { c: '#4f4844', marks: [['#6c645e', 0.3, 0.28, 0.035, 0.45, 15], ['#6c645e', 0.5, 0.4, 0.03, 0.4, 15], ['#3c3633', 0.86, 0.1, 0.24, 0.55]] },
+    wing: { c: '#625850', marks: [['#7a7068', 0.3, 0.28, 0.035, 0.45, 15], ['#7a7068', 0.5, 0.4, 0.03, 0.4, 15], ['#463e39', 0.86, 0.1, 0.24, 0.55]] },
     tail: { c: '#2f2a29', len: 28, w0: 5, w1: 5.4, end: 'round', droop: 4, marks: [[W, 0.97, 0.82, 0.1, 0.22], [W, 0.97, -0.82, 0.1, 0.22]] },
   },
   red_bellied_woodpecker: { // zebra-barred back, pale grey-buff face and breast, red from the bill over the crown to the nape (male), a faint pink belly, long chisel bill
@@ -350,8 +350,8 @@ const SPECIES = {
   },
   indigo_bunting: { // a small finch-shaped bird blue all over, deeper indigo on the head, blackish wings and tail edged blue, a silver conical bill
     bw: 21, bh: 17.5, hr: 14.2, tilt: 28, leg: 8, legC: '#4a4440', hx: 0.78, hy: 0.56,
-    body: '#2f62d2', marks: [['#3a70dc', 0.45, 0.62, 0.7, 0.4, -12]],
-    hc: '#2c52c8', hm: [['#3048bc', 0, -1.3, 1.4, 1.02]], dark: 1, noBlush: 1, // a deeper indigo crown
+    body: '#2747b8', marks: [['#3158c6', 0.45, 0.62, 0.7, 0.4, -12]],
+    hc: '#2540ae', hm: [['#22309a', 0, -1.3, 1.4, 1.02]], dark: 1, noBlush: 1, // a deeper indigo crown
     bill: { L: 0.5, D: 0.48, c: '#8f99a6', c2: '#bcc4ce', arch: 0.03 },
     wing: { c: '#24357a', marks: [['#3666d4', 0.15, -0.25, 0.4, 0.42], ...bars('#3c68cc', 0.4, 0.9, 4, 0.2, 0.42, 0.025, 12)], fm: [['#3666d4', 0.25, -0.1, 0.4, 0.5], ...bars('#3c68cc', 0.5, 0.95, 4, 0.2, 0.5, 0.03, 8)] },
     tail: { c: '#24357a', len: 19, w0: 4.6, w1: 4.6, end: 'notch', marks: [['#3c68cc', 0.5, 0.7, 0.6, 0.2], ['#3c68cc', 0.5, -0.7, 0.6, 0.2]] },
@@ -474,19 +474,26 @@ const SPECIES = {
   },
   northern_flicker: { // red-shafted (western) form: a big brown ground woodpecker, black-barred back, buff breast with round black spots, black crescent bib, grey face, brown crown, red moustache (male), white rump, salmon under the wings and tail
     bw: 30, bh: 18.5, hr: 14, tilt: 24, leg: 8, legW: 1.8, legC: '#7a7270', hx: 0.88, hy: 0.5, fit: [0.98, 2],
-    body: '#a8896e', marks: [under('#efe2cf', 1.1), ...spots(K, 0.12, 0.7, 0.6, 0.26, 13, 0.065, 0.06), ...bars(K, -0.9, 0.55, 8, -0.72, 0.3, 0.04, 10), [W, -0.98, -0.12, 0.17, 0.32]], // spotted breast, a barred back, the white rump
-    band: { c: K, w: 4.6, gap: 0.6, gc: '#efe2cf', a: [46, 128] }, // the black crescent bib, cut round just below the head (see c.band)
+    body: '#a8896e', marks: [under('#efe2cf', 1.1), ...spots(K, 0.14, 0.56, 0.62, 0.34, 14, 0.065, 0.06), ...bars(K, -0.9, 0.55, 8, -0.72, 0.3, 0.04, 10), [W, -0.98, -0.12, 0.17, 0.32]], // spotted breast, a barred back, the white rump
+    band: { c: K, w: 5.5, gap: 1.3, gc: '#efe2cf', a: [40, 140] }, // the black crescent bib, cut round just below the head (see c.band)
     hc: '#a9a5a0', hm: [cap('#a8805e', -0.42, -4), ['#bdb8b2', 0.6, 0.86, 0.5, 0.36],
-      { c: '#cf2e22', p: [[1.02, 0.2], [0.55, 0.28], [0.1, 0.42], [-0.22, 0.62, 1], [0.12, 0.62], [0.58, 0.5], [1.02, 0.42, 1]] }], // the red moustache
+      { c: '#cf2e22', p: [[1.02, 0.2], [0.6, 0.23], [0.22, 0.27, 1], [0.2, 0.35, 1], [0.6, 0.37], [1.02, 0.36, 1]] }], // the red moustache: short, back from the bill
     bill: { L: 1.08, D: 0.3, c: '#2f2b2a', c2: '#4a4644', droop: 0.1, arch: 0.04 },
     lining: '#e88a70', face: { pupil: 0.85 },
-    wing: { c: '#a8896e', marks: [...bars(K, 0.15, 0.95, 8, 0.1, 0.55, 0.03, 10), ['#3a3230', 0.9, 0.2, 0.18, 0.5]], fm: [['#e88a70', 0.62, 0.1, 0.62, 1.0], ...bars(K, 0.02, 0.3, 4, -0.2, 0.4, 0.03, 0), ['#7a5e50', 1.0, 0.1, 0.12, 0.7], ...[[0.88, 0.14], [0.72, 0.33], [0.53, 0.5], [0.32, 0.64]].map(([x, y]) => ['#c9563c', x - 0.08, y - 0.18, 0.02, 0.22, -28])] }, // flight: the salmon underwing flashing, red shafts running in from the trailing edge, dusky tips
+    wing: { c: '#a8896e', marks: [...bars(K, 0.15, 0.95, 8, 0.1, 0.55, 0.03, 10), ['#3a3230', 0.9, 0.2, 0.18, 0.5]],
+      // flight, near wing: the barred brown upperside, the salmon showing only as the shafts of the primaries and a thin trailing fringe
+      fm: [['#6e5646', 0.92, 0.12, 0.24, 0.8], ...[-0.3, -0.13, 0.04, 0.21, 0.38].map((y) => [K, 0.3 + y * 0.2, y, 0.36, 0.034, 0]),
+        { c: '#e88a70', p: [[1.2, -0.05], [1.15, 0.4], [0.85, 0.62], [0.55, 0.82], [0.3, 0.95], [0.05, 0.95], [-0.15, 0.6], [-0.04, 0.45, 1], [0.18, 0.73], [0.32, 0.585, 1], [0.42, 0.655], [0.53, 0.445, 1], [0.62, 0.515], [0.72, 0.275, 1], [0.8, 0.335], [0.88, 0.085, 1], [0.95, 0.135], [1.0, -0.04, 1]] },
+        ...[[0.88, 0.14], [0.72, 0.33], [0.53, 0.5], [0.32, 0.64]].map(([x, y]) => ['#ee9478', x - 0.08, y - 0.2, 0.022, 0.24, -28])],
+      nl: '#a8896e',
+      // far, raised wing: the salmon underside flashing, red shafts, dusky tips
+      ffm: [['#e88a70', 0.55, 0.1, 0.75, 1.0], ['#7a5e50', 1.0, 0.1, 0.12, 0.7], ...[[0.88, 0.14], [0.72, 0.33], [0.53, 0.5], [0.32, 0.64]].map(([x, y]) => ['#c9563c', x - 0.08, y - 0.18, 0.02, 0.22, -28])] },
     tail: { c: K, len: 24, w0: 6, w1: 3, end: 'point', droop: 4, marks: [['#e2795c', 0.45, 0, 0.55, 0.07], ['#e2795c', 0.98, 0, 0.12, 0.2]] }, // the red shaft down the black tail
   },
   rufous_hummingbird: { // male: copper-orange back, belly and tail, a flame orange-red gorget, a white breast patch under it
     ...HUMMER, bw: 16.5, bh: 13, hr: 12.2,
     body: '#d4702e', marks: [under('#e8a26a')], band: { c: W, w: 6.5, a: [76, 170] }, // the white bib under the gorget (see c.band)
-    hc: '#c4672c', hm: [['#e2301a', 0.48, 0.74, 1.0, 0.68, -10], ['#ff9a3c', 0.62, 0.58, 0.32, 0.13, -10], [W, 0.1, -0.1, 0.07, 0.07]],
+    hc: '#c4672c', hm: [['#e2301a', 0.48, 0.74, 1.0, 0.68, -10], { c: '#ff7a3a', p: [[0.12, 0.5, 1], [0.42, 0.68], [0.76, 0.58, 1], [0.42, 0.6]] }, [W, 0.1, -0.1, 0.07, 0.07]], // a thin glint across the middle of the gorget
     hback: [{ c: '#e2301a', p: [[0.5, 0.7], [0.0, 0.95], [-0.3, 1.14, 1], [0.15, 1.1], [0.6, 0.94]] }], // the gorget's flared corners
     bill: { L: 1.25, D: 0.16 },
     wing: { c: '#4a4744', len: 1.05, w: 0.7, span: 1.2, chord: 0.7 },
@@ -494,16 +501,17 @@ const SPECIES = {
   },
   california_scrub_jay: { // no crest: blue head, wings and tail, a grey-brown back patch, a dark ear mask under a thin white brow, white throat in a blue streaked necklace, pale grey below
     bw: 27, bh: 18, hr: 15, tilt: 24, leg: 10, legC: K, hx: 0.8, hy: 0.56, fit: [0.9, 8],
-    body: '#d6d4cf', marks: [['#8f877c', -0.15, -0.86, 0.95, 0.42, -4]],
-    band: { c: '#3d6fc4', w: 3.4, gap: 1.8, gc: '#f3f0ea', a: [22, 116] }, // the white throat edged below by the blue necklace (see c.band)
+    body: '#d6d4cf', marks: [['#8a7b6a', -0.1, -0.72, 1.0, 0.6, -4]],
+    band: { c: '#3d6fc4', w: 4.2, gap: 1.8, gc: '#f3f0ea', a: [22, 116] }, // the white throat edged below by the blue necklace (see c.band)
     hc: '#3d6fc4', hm: [
       ['#f3f0ea', 0.62, 0.86, 0.52, 0.42],
       { c: '#3a4054', p: [[0.62, -0.08], [0.3, -0.22], [-0.2, -0.16], [-0.55, 0.02], [-0.4, 0.42], [0.05, 0.46], [0.45, 0.28], [0.7, 0.12]] }, // the dark ear mask back from the eye
       { c: W, p: [[0.72, -0.34, 1], [0.3, -0.42], [-0.25, -0.36], [-0.55, -0.24, 1], [-0.2, -0.28], [0.3, -0.32]] }, // a thin white brow
-      ...spots('#3d6fc4', 0.46, 1.08, 0.42, 0.12, 6, 0.05, 0.08, 20)], // the streaked necklace
-    eye: { shut: '#3a4054' },
+      ...spots('#2a4f96', 0.5, 0.94, 0.4, 0.1, 7, 0.045, 0.1, 20)], // the streaked necklace
+    eye: { shut: '#3a4054', shutInk: '#eef0f4' }, noBlush: 1, // the shut eye a pale line across the dark mask
     bill: { L: 0.64, D: 0.36, c: '#2a2626', arch: 0.06, hook: 0 },
-    wing: { c: '#3d6fc4', marks: [['#2f58a6', 0.86, 0.12, 0.28, 0.55]], fm: [['#2f58a6', 0.75, 0.2, 0.4, 0.7]] },
+    lining: '#3d6fc4', // in flight the blue wings run right into the body
+    wing: { c: '#3d6fc4', dy: 0.14, marks: [['#2f58a6', 0.86, 0.12, 0.28, 0.55]], fm: [['#2f58a6', 0.75, 0.2, 0.4, 0.7]] },
     tail: { c: '#3a6abd', len: 33, w0: 5.2, w1: 5.6, end: 'round', droop: 4 },
   },
 
@@ -1018,9 +1026,9 @@ const VARIANTS = {
   red_bellied_woodpecker: { f: { label: 'female', o: (b) => ({ hm: [['#b9b4ac', 0, -1.25, 1.45, 0.78, -6], // grey crown
     { c: '#d6281e', p: [[-0.3, -1.04], [-0.76, -0.78], [-1.04, -0.3], [-1.0, 0.34, 1], [-0.74, 0.2], [-0.6, -0.2], [-0.3, -0.5], [0.0, -0.62, 1]] }, // red nape only
     ['#d6281e', 0.96, -0.2, 0.12, 0.1]] }) } }, // and a small red tuft over the bill
-  indigo_bunting: { f: { label: 'female', o: (b) => ({ body: '#9a7a5c', marks: [under('#dcc8a8'), ...spots('#8c6c50', 0.42, 0.6, 0.42, 0.28, 8, 0.13, 0.026, -10)], hc: '#9a7a5c', hm: [['#efe5d2', 0.64, 0.86, 0.48, 0.36], ['#a8896a', 0.0, -0.95, 0.8, 0.3]], dark: 0, noBlush: 0, bill: { ...b.bill, c: '#8a8680', c2: '#b4aea4' }, lining: '#9a7a5c', wing: { c: '#7a5e46', marks: [['#d6bf98', 0.3, 0.3, 0.035, 0.45, 15], ['#d6bf98', 0.46, 0.4, 0.03, 0.4, 15], ['#5a78b8', 0.86, 0.1, 0.2, 0.5]], fm: [['#5a6e9e', 0.75, 0.2, 0.35, 0.6], ['#d6bf98', 0.3, -0.1, 0.035, 0.45, 8]] }, tail: { ...b.tail, c: '#6a6a8c', marks: [['#5a78b8', 0.5, 0.7, 0.6, 0.2], ['#5a78b8', 0.5, -0.7, 0.6, 0.2]] } }) } }, // brown, faintly streaked, a pale throat, buff wing bars and a blue wash in the wings and tail
+  indigo_bunting: { f: { label: 'female', o: (b) => ({ body: '#9a7a5c', marks: [under('#dcc8a8'), ...spots('#8c6c50', 0.42, 0.6, 0.42, 0.28, 8, 0.13, 0.026, -10)], hc: '#9a7a5c', hm: [['#efe5d2', 0.64, 0.86, 0.48, 0.36], ['#a8896a', 0.0, -0.95, 0.8, 0.3]], dark: 0, noBlush: 0, bill: { ...b.bill, c: '#8a8680', c2: '#b4aea4' }, lining: '#9a7a5c', wing: { c: '#7a5e46', marks: [['#dcc49c', 0.3, 0.3, 0.05, 0.45, 15], ['#dcc49c', 0.48, 0.4, 0.045, 0.4, 15], ['#7182a8', 0.86, 0.1, 0.2, 0.5]], fm: [['#6a7898', 0.75, 0.2, 0.35, 0.6], ['#dcc49c', 0.3, -0.1, 0.05, 0.45, 8], ['#dcc49c', 0.46, 0.0, 0.045, 0.42, 8]] }, tail: { ...b.tail, c: '#7a6c60', marks: [['#7182a8', 0.5, 0.78, 0.6, 0.12], ['#7182a8', 0.5, -0.78, 0.6, 0.12]] } }) } }, // brown, faintly streaked, a pale throat, buff wing bars and a blue wash in the wings and tail
   northern_flicker: { f: { label: 'female', o: (b) => ({ hm: b.hm.slice(0, 2) }) } }, // no red moustache: a plain grey face
-  rufous_hummingbird: { f: { label: 'female', o: () => ({ band: null, body: '#5f9e62', marks: [under('#f1ebe0'), ['#e3955a', -0.1, 0.58, 0.62, 0.3, -10], ['#e3955a', 0.5, 0.4, 0.25, 0.25]], hc: '#5f9e62', hm: [['#f2eee4', 0.55, 0.8, 0.6, 0.45], ...spots('#6a9a6a', 0.55, 0.78, 0.36, 0.26, 6, 0.05, 0.05), ['#e0561e', 0.64, 0.84, 0.15, 0.12], [W, 0.1, -0.1, 0.07, 0.07]], hback: [], tail: { c: '#d47a3c', t: 'fan', n: 5, off: 3, len: 14, w0: 4, w1: 4.6, tip: 0.13, otip: 0.2, ou: 0.2, ftip: [W, '#2d4a34'], sub: K, end: 'round', droop: 0 } }) } }, // green back, rufous flanks, a speckled white throat with one orange spot, a rufous tail tipped black and white
+  rufous_hummingbird: { f: { label: 'female', o: () => ({ band: null, body: '#5f9e62', marks: [under('#f1ebe0'), ['#e3955a', -0.1, 0.58, 0.62, 0.3, -10], ['#e3955a', 0.5, 0.4, 0.25, 0.25]], hc: '#5f9e62', hm: [['#f2eee4', 0.55, 0.8, 0.6, 0.45], ...spots('#6a9a6a', 0.55, 0.78, 0.36, 0.26, 6, 0.05, 0.05), ['#e0561e', 0.57, 0.8, 0.21, 0.16], [W, 0.1, -0.1, 0.07, 0.07]], hback: [], tail: { c: '#d47a3c', t: 'fan', n: 5, off: 3, len: 14, w0: 4, w1: 4.6, tip: 0.13, otip: 0.2, ou: 0.2, ftip: [W, '#2d4a34'], sub: K, end: 'round', droop: 0 } }) } }, // green back, rufous flanks, a speckled white throat with one orange spot, a rufous tail tipped black and white
   budgerigar: { blue: { label: 'blue morph', o: (b) => ({ body: '#5aa6e8', hc: '#f6f4ea', wing: { ...b.wing, c: '#eef0ee' }, tail: { ...b.tail, c: '#2a3a8a' } }) } },
 };
 /** The extra looks a species can show: [{ id: 'f' | 'juv' | 'blue', label }]. Empty for species with one look. */
@@ -1198,7 +1206,7 @@ function eyeSVG(e0, R, mode, dark, face = {}) {
     const lidC = typeof dark === 'string' ? dark : K;
     if (dark) s += `<circle cx="${f(x)}" cy="${f(y)}" r="${f(r * 1.45)}" fill="${lidC}"/>`;
     else if (e.shut) s += `<ellipse cx="${f(x)}" cy="${f(y)}" rx="${f(r * 1.5)}" ry="${f(r * 1.38)}" fill="${e.shut}"/>`; // a pale eye patch keeps a shut eye readable on a dark face mark
-    const col = dark ? '#f6efe0' : INK;
+    const col = dark ? '#f6efe0' : e.shutInk || INK; // shutInk: a pale closed-eye line where the shut patch is a dark mask (scrub-jay) (default ink)
     const up = mode === 'happy';
     if (mode === 'squeeze') return s + `<path d="M${f(x - r * 0.9)} ${f(y - r * 0.85)}L${f(x + r * 0.7)} ${f(y)}L${f(x - r * 0.9)} ${f(y + r * 0.85)}" fill="none" stroke="${col}" stroke-width="${f(Math.max(1.3, 0.11 * R))}" stroke-linecap="round" stroke-linejoin="round"/>`;
     const y0 = y + (up ? 0.35 : -0.15) * r, yq = y + (up ? -1.1 : 1.05) * r;
@@ -1259,7 +1267,7 @@ const SIG = {
   downy_woodpecker: { face: { big: 1.08 }, fl: 'swoop', best: 'peck', kind: 'cling', post: 'maple', call: 'squeak', sig: { peck: { propOnly: 1, headRot: 6, hdx: -1.5, fx: ['suet'], raise: 1 } } }, // peck = in profile, chiselling at a suet cake hung on the trunk
   white_breasted_nuthatch: { face: { big: 1.06 }, fl: 'bound', best: 'perch', kind: 'cling', post: 'oak', call: 'yank', sig: { perch: { down: 1 }, peck: { hold: 'seed', fx: ['chips'] } } }, // perch = head-first down the trunk, head lifted to look about; peck = hacking a wedged seed
   eastern_bluebird: { face: { big: 1.1 }, ff: 'sun', zz: 'ball', fl: 'down', best: 'perch', call: 'whistle', sig: { perch: { headRot: -8, tailDroop: 4 }, peck: { hold: 'grub' } } },
-  american_robin: { face: { big: 1.04 }, ff: 'bath', zz: 'loaf', fl: 'down', best: 'peck', call: 'aria', sig: { perch: { tilt: 40, headRot: -14, raise: 1 }, peck: { tilt: 12, headRot: 30, hdx: 3, hdy: 4, hold: 'worm', fx: ['tug'], legs: 'stride', tailDroop: -12 } } }, // perch = upright on the lawn, bill tilted up; peck = leaning back on a worm
+  american_robin: { face: { big: 1.04 }, ff: 'bath', zz: 'loaf', fl: 'down', best: 'peck', call: 'aria', sig: { perch: { tilt: 40, headRot: -14, raise: 1 }, peck: { tilt: 12, headRot: 30, hdx: 3, hdy: 4, hold: 'worm', fx: ['tug'], legs: 'stride', tailDroop: -12 }, fly: { tailFan: 1.45, tailShape: { len: 33, w0: 4.2, w1: 4.6, end: 'notch', marks: [['#3e3836', 0.55, 0, 0.5, 0.06], [W, 0.99, 0.86, 0.045, 0.1], [W, 0.99, -0.86, 0.045, 0.1]] } } } }, // fly: a longer, slimmer tail with a centre shaft line and tiny white corners, not a black mitten // perch = upright on the lawn, bill tilted up; peck = leaning back on a worm
   red_bellied_woodpecker: { fl: 'swoop', best: 'peck', kind: 'cling', post: 'oak', call: 'churr', face: { pupil: 0.9 }, sig: { peck: { hold: 'almond', fx: ['chips'] } } }, // peck = hammering a nut it wedged in the bark
   indigo_bunting: { face: { big: 1.06 }, ff: 'bath', zz: 'ball', fl: 'bound', best: 'sing', call: 'twice', k: 0.86, sig: { sing: { tilt: 34, headRot: -32, raise: 1 }, perch: { fx: ['wag'], headRot: -6 } } }, // sing = every phrase twice, from the top of the hedge; perch = the tail swished side to side
   // pacific_coast
@@ -1275,9 +1283,9 @@ const SIG = {
   bushtit: { face: { big: 1.14 }, ff: 'shake', zz: 'ball', fl: 'flutter', best: 'peck', k: 0.8, call: 'squeak', sig: { peck: { mode: 'hang', wire: 'fir', tilt: 26, headRot: -30, hdx: 0, hdy: 0, tailDroop: 4, spin: -8, hold: 'grub' } } },
   red_breasted_nuthatch: { face: { big: 1.06 }, fl: 'bound', best: 'perch', kind: 'cling', post: 'fir', call: 'ank', k: 0.86, sig: { perch: { down: 1 }, peck: { hold: 'seed', fx: ['chips'] } } },
   black_headed_grosbeak: { ff: 'shake', zz: 'loaf', fl: 'up', best: 'sing', call: 'aria', face: { lid: [0.2, K] }, sig: { sing: { headRot: -30, tilt: 34 }, peck: { hold: 'seed', fx: ['crack'] } } },
-  northern_flicker: { ff: 'dust', zz: 'loaf', fl: 'swoop', best: 'peck', call: 'wicka', face: { pupil: 0.85 }, sig: { peck: { tilt: -24, headRot: 40, hdx: 2, hdy: 4, tailDroop: -6, dx: -8, fx: ['ants'] }, sing: { tilt: 40, headRot: -40, raise: 1 } } }, // peck = on the lawn, bill in an ant hill
-  rufous_hummingbird: { face: { brow: [24, '#7a2a10', 1.5, -1.4] }, best: 'sing', kind: 'hover', call: 'buzz', k: 0.86, sig: { sing: { mode: 'hover', tilt: 54, wing: 'blur', legs: 'tucked', tailFan: 1.6, tailDroop: -10, headRot: -6, flare: 1.4, eye: 'open', fx: ['speed'] } } }, // sing = the feisty one, gorget flared, tail fanned, chasing everyone off the feeder
-  california_scrub_jay: { ff: 'bath', zz: 'loaf', fl: 'glide', best: 'peck', call: 'shout', face: { pupil: 0.85 }, sig: { peck: { hold: 'acorn', fx: ['dustLite'] }, perch: { tilt: 30, headRot: -10 } } }, // peck = burying an acorn
+  northern_flicker: { ff: 'dust', zz: 'loaf', fl: 'swoop', best: 'peck', call: 'wicka', face: { pupil: 0.85 }, sig: { fluff: { wing: 'droop', wingUp: 0.34, bandW: 0.5 }, sleep: { bandW: 0.62 }, peck: { tilt: -24, headRot: 40, hdx: 2, hdy: 4, tailDroop: -6, dx: -8, fx: ['ants'] }, sing: { tilt: 40, headRot: -40, raise: 1 } } }, // peck = on the lawn, bill in an ant hill
+  rufous_hummingbird: { best: 'sing', kind: 'hover', call: 'buzz', k: 0.86, sig: { sing: { mode: 'hover', tilt: 54, wing: 'blur', legs: 'tucked', tailFan: 1.6, tailDroop: -10, headRot: -6, flare: 1.4, eye: 'open', fx: ['speed'] } } }, // sing = the feisty one, gorget flared, tail fanned, chasing everyone off the feeder
+  california_scrub_jay: { ff: 'bath', zz: 'loaf', fl: 'glide', best: 'peck', call: 'shout', face: { pupil: 0.85 }, sig: { fluff: { gape: 0 },  peck: { hold: 'acorn', fx: ['dustLite'] }, perch: { tilt: 30, headRot: -10 } } }, // peck = burying an acorn
   // desert_canyon
   gambels_quail: { face: { wide: 1 }, ff: 'dust', zz: 'loaf', fl: 'down', best: 'perch', sig: { perch: { legs: 'stride', fx: ['bob'], raise: 0.45 }, peck: { fx: ['bob'] } } },
   white_winged_dove: { ff: 'preen', zz: 'loaf', fl: 'up', best: 'sing', call: 'coo', face: { lid: [0.2, '#3f9ee0'] } },
@@ -1682,7 +1690,8 @@ function build(id, c0, pose, uid, flip, opts = {}) {
   if (mode === 'hover' && P.tailAbs == null) tailD = (P.dart ? 0 : -8) + P.tailDroop;
   const sSpan = (rx * 1.5 + 17) * wc.span, sChord = (ry * 0.75 + 9) * wc.chord;
   const lining = c.lining || c.body;
-  const flyWc = { ...wc, marks: [...(wc.fm || wc.marks || []), [lining, 0.02, 0.05, 0.3, 0.75]] };
+  const flyWc = { ...wc, marks: [...(wc.fm || wc.marks || []), [wc.nl || lining, 0.02, 0.05, 0.3, 0.75]] };
+  const farWc = wc.ffm ? { ...wc, marks: [...wc.ffm, [lining, 0.02, 0.05, 0.3, 0.75]] } : flyWc; // wing.ffm: the far, raised wing shows its underside (a flicker's salmon lining) while the near wing shows the barred upperside (fm, its root in nl) (default: both wings alike)
   const F = P.flight;
   const flyShape = F && F.round ? WING_OPEN : wc.fs === 'pt' ? WING_PT : wc.fs === 'rd' ? WING_OPEN : WING_FLY;
   const flySp = (w) => mkSpace(rx * w[0], ry * w[1], sSpan * w[3], sChord * w[4] * (w[2] < 0 ? -1 : 1), w[2]);
@@ -1690,7 +1699,7 @@ function build(id, c0, pose, uid, flip, opts = {}) {
   const extWing = (sp) => { for (const [u, v] of [[1.05, 0], [0.9, 0.3], [0.45, -0.6], [0.3, 0.85], [0.62, 0.62], [0.85, -0.42]]) { const q = sp.map(u, v); ext.push(B2G(q[0], q[1])); } };
   if (P.wing === 'open') {
     const fsp = flySp(F.far);
-    A += wingSVG(flyWc, fsp, flyShape, uid, 'wf', -tilt, lum(wc.c) < 0.27 ? 0.16 : -0.2);
+    A += wingSVG(farWc, fsp, flyShape, uid, 'wf', -tilt, wc.ffm ? -0.06 : lum(wc.c) < 0.27 ? 0.16 : -0.2);
     extWing(fsp);
     if (F.round) for (const da of [-16, 14]) { const g = flySp([F.far[0], F.far[1], F.far[2] + da, F.far[3] * 0.96, F.far[4]]); A = `<path d="${pathD(mapPts(g, flyShape))}" fill="${wc.c}" opacity=".2"/>` + A; extWing(g); }
   }
@@ -1839,9 +1848,11 @@ function build(id, c0, pose, uid, flip, opts = {}) {
   if (P.tuck) hold = null;
   const gape = Math.max(P.gape, hold ? (bill0.L > 1.5 ? 0.12 : 0.34) : 0);
   let bill = billSVG(c.bill || {}, R, gape, uid);
+  let holdG = null; // where the held thing sits (global), for marks drawn round it
   if (hold) {
     const hook = bill0.hook || 0, u = hook ? 0.5 : (bill0.L > 1 ? 0.86 : 0.74);
     const px_ = (0.92 + bill0.L * u) * R, py_ = ((bill0.y ?? 0.12) + (bill0.droop || 0) * u + (hook ? hook * 0.5 : 0.03)) * R;
+    { const [gx, gy] = rot(P.flipHead ? -px_ : px_, py_, headRot); holdG = [hx + gx, hy + gy]; }
     const inner = hold === 'gift' ? heldSVG('gift:' + keepsakeBody(meta.keepsake.id, uid + 'k'), 1) : heldSVG(hold, Math.max(0.8, R / 16));
     bill = `<g transform="translate(${f(px_)} ${f(py_)})">${inner}</g>` + bill;
   }
@@ -1935,7 +1946,10 @@ function build(id, c0, pose, uid, flip, opts = {}) {
         `<path d="M25 -15l4 -3M26 -10h5M25 -5l4 2" fill="none" stroke="#c8553d" stroke-width="1.400" stroke-linecap="round"/></g>`;
       back = `<g transform="translate(${2 * (FEET_X + 35)} 0) scale(-1 1)">${pal(FEET_X + 35, GROUND - 8.5, 0.56, 1)}</g>` + back; fxS += pal(FEET_X - 37, GROUND - 7.5, 0.5, 1); // one answering back from behind, one shouting along in front
     }
-    else if (fx === 'tug' && tipG) fxS += arcsAt(hx, hy, R * 1.25, headRot + 150, headRot + 190, 2, 3.2);
+    else if (fx === 'tug' && holdG) { // the tug of war: little shake marks either side of what it is pulling (a hanging worm, a straw along the bill)
+      const k = Math.max(0.8, R / 16), dn = String(P.hold).startsWith('worm'), a = dn ? 90 : headRot - 24, [ox, oy] = dn ? [0, 5.5 * k] : rot(4 * k, 0, a), r = (dn ? 5.5 : 6) * k, sp = dn ? [28, 62] : [72, 108];
+      fxS += arcsAt(holdG[0] + ox, holdG[1] + oy, r, a - sp[1], a - sp[0], 2, 2.6) + arcsAt(holdG[0] + ox, holdG[1] + oy, r, a + sp[0], a + sp[1], 2, 2.6);
+    }
     else if (fx === 'kick') { // the towhee's double-footed scratch: leaf litter flung out behind it
       for (const [dx, dy, r, col] of [[-16, -6, -30, '#b07a3a'], [-23, -14, 40, '#8a5a2c'], [-12, -15, 110, '#c99a4e'], [-27, -3, -70, '#9a6a34']]) fxS += `<path d="M0 -3.200C2.600 -2 2.600 2 0 3.200C-2.600 2 -2.600 -2 0 -3.200Z" transform="translate(${f(FEET_X + dx)} ${f(GROUND + dy)}) rotate(${r})" fill="${col}" stroke="${shade(col, -0.45)}" stroke-width=".6"/>`;
       fxS += `<path d="M${FEET_X - 6} ${GROUND - 2}q-5 -2 -8 -7M${FEET_X - 8} ${GROUND}q-7 0 -12 -4" ${MO}/>`;

@@ -412,6 +412,12 @@ export function mount(el, ctx) {
       const pt2 = perchPoint(v, true), box2 = birdBox(v, pt2);
       if (out(box2) < out(box)) { pt = pt2; box = box2; }
     }
+    if (v.spot !== 'feeder' && out(box) > 0) {
+      // still poking out of the print (a big bird on a piece near the edge, like a robin on the bird bath, whose
+      // fluttering pose fills its whole box): slide it along the piece just far enough to stay in the picture
+      const dx = Math.max(0, 0.01 - box.left) - Math.max(0, box.left + box.bw - 0.99);
+      pt = { ...pt, x: pt.x + dx }; box = birdBox(v, pt);
+    }
     let { bw } = box;
     const { an } = box;
     bw *= b.scale || 1;   // a crowded seat: drawn a little smaller, feet still on the perch (see declutter)

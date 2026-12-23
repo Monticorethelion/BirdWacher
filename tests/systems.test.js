@@ -587,7 +587,7 @@ test('helpers: canAfford, attractionPreview, visitChances, refillOptions, shopCa
   E.actions.setBirdVisible(s, { speciesId: 'blue_jay', enabled: false }, T0);
   const again = E.attractionPreview(s, 'suet_cake');
   assert.deepEqual(again.hidden, ['blue_jay']); assert.equal(again.listed.length, suetHome.length - 1);
-  assert.deepEqual(E.attractionPreview(s, 'flower_box').listed.sort(), ['american_goldfinch', 'carolina_wren', 'ruby_throated_hummingbird']);
+  assert.deepEqual(E.attractionPreview(s, 'flower_box').listed.sort(), ['american_goldfinch', 'carolina_wren', 'indigo_bunting', 'ruby_throated_hummingbird']);
   assert.ok(E.attractionPreview(s, 'nectar_feeder').listed.includes('ruby_throated_hummingbird'));
   assert.equal(E.attractionPreview(s, 'nope'), null);
   for (const it of ITEMS) if (it.category !== 'camera') assert.ok(E.attractionPreview(s, it.id).total > 0, `${it.id} attracts somebody`);
