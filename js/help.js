@@ -6,7 +6,7 @@ const PURSE = {
   coins: {
     name: 'Coins', icon: 'coin', line: 'Everyday money, for seed and trips.',
     from: ['Birds leave them on the porch', 'Every new kind of bird you meet', 'Livestream tips and Studio grants'],
-    buys: ['Feeders and seed', 'Trips to find new birds', 'More porch spots, and bigger Studio setups'],
+    buys: ['Feeders and seed', 'Trips and expeditions to find new birds', 'More porch spots, and bigger Studio setups'],
   },
   trinkets: {
     name: 'Trinkets', icon: 'trinket', line: 'Little finds the birds carry in.',
@@ -16,7 +16,7 @@ const PURSE = {
   feathers: {
     name: 'Golden feathers', icon: 'feather', line: 'Hard to come by, so save them for something good.',
     from: ['Rare birds leave them most often', 'Some Studio grants and fan milestones', 'Now and then, a great livestream clip'],
-    buys: ['Cameras, lenses and other gear', 'The last porch spot', 'Habitat reserves, late in the game'],
+    buys: ['Cameras, lenses and other gear', 'The last porch spot', 'An expedition: one feather each, with coins', 'Habitat reserves, late in the game'],
   },
 };
 const STEPS = [
