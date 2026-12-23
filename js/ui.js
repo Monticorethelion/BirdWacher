@@ -101,3 +101,7 @@ export function fmtDuration(ms) {
 }
 /** Small deterministic hash -> [0,1) for stable per-thing jitter (tilts, tape colours). */
 export function hash01(str) { let x = 2166136261; for (let i = 0; i < str.length; i++) { x ^= str.charCodeAt(i); x = Math.imul(x, 16777619); } return ((x >>> 0) % 10000) / 10000; }
+/** "1 coin", "12.5k coins": a number with its word. */
+export const count = (n, word, many = word + 's') => { const t = fmtNum(n); return `${t} ${t === '1' ? word : many}`; };
+/** The word with "a" or "an" in front, by sound: an American Goldfinch, but a European Robin and a Ural Owl. */
+export const withA = word => (/^(?!eu|ural)[aeiou]/i.test(word) ? 'an ' : 'a ') + word;

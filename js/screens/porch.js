@@ -2,6 +2,7 @@
 // mount(el, ctx) builds the scene once, then a 1 s store subscription diffs visitors / gifts / panel
 // in place (by visitorId and giftId), so animations and taps survive the tick.
 import * as E from '../engine.js';
+import { count, withA } from '../ui.js';
 import { ITEM_BY_ID } from '../data/items.js';
 import { BIRD_BY_ID, REGIONS } from '../data/birds.js';
 import { EXPEDITIONS, EXPEDITION_BIRD_BY_ID } from '../data/expeditions.js';
@@ -53,7 +54,7 @@ export function starsHTML(n, max = 5) {
 const cap = t => t.charAt(0).toUpperCase() + t.slice(1);
 const birdName = id => (BIRD_BY_ID[id] && BIRD_BY_ID[id].name) || 'a bird';
 /** 'a Chickadee' / 'an American Goldfinch' */
-export const aBird = id => { const n = birdName(id); return (/^[aeiou]/i.test(n) ? 'an ' : 'a ') + n; };
+export const aBird = id => withA(birdName(id));
 const itemName = id => (ITEM_BY_ID[id] && ITEM_BY_ID[id].name) || id;
 // what a bather has under it on this piece: it splashes only in the bird bath and dusts only in the dust bath (anywhere else it fluffs up dry)
 const bathAt = itemId => (itemId === 'bird_bath' ? 'water' : itemId === 'dust_bath' ? 'dust' : undefined);
@@ -863,7 +864,7 @@ export function mount(el, ctx) {
       pileEl.querySelector('.pb-pile-art').innerHTML = pileSVG(t);
       pileEl.querySelector('.pb-pile-n').textContent = t.count > 99 ? '99+' : String(t.count);
       pileEl.classList.toggle('keepsake', !!t.keepsakes);
-      const what = [`${fmtNum(t.coins)} coins`, t.trinkets ? `${t.trinkets} trinkets` : '', t.feathers ? `${t.feathers} golden feather${t.feathers === 1 ? '' : 's'}` : '', t.keepsakes ? 'a keepsake!' : ''].filter(Boolean).join(', ');
+      const what = [count(t.coins, 'coin'), t.trinkets ? count(t.trinkets, 'trinket') : '', t.feathers ? `${t.feathers} golden feather${t.feathers === 1 ? '' : 's'}` : '', t.keepsakes ? 'a keepsake!' : ''].filter(Boolean).join(', ');
       pileEl.setAttribute('aria-label', `${t.count} gift${t.count === 1 ? '' : 's'} waiting (${what}): tap to gather`);
       if (grew && animate && !reduceMotion()) { pileEl.classList.remove('bump'); void pileEl.offsetWidth; pileEl.classList.add('bump'); }
     }
@@ -919,7 +920,7 @@ export function mount(el, ctx) {
     }
     setTimeout(() => { for (const gel of els) gel.remove(); }, 420);
     giftEls.clear(); pileEl = null; pileKey = '';
-    const bits = [`${fmtNum(res.coins)} coins`];
+    const bits = [count(res.coins, 'coin')];
     if (res.trinkets) bits.push(`${res.trinkets} trinket${res.trinkets === 1 ? '' : 's'}`);
     if (res.feathers) bits.push(`${res.feathers} golden feather${res.feathers === 1 ? '' : 's'}`);
     note(`Gathered ${res.count} gift${res.count === 1 ? '' : 's'}: ${bits.join(', ')}`);
@@ -1206,7 +1207,7 @@ export function mount(el, ctx) {
         else if (!bags && o.canRefill) label = 'Load';
         else label = `Load · ${priceHTML({ coins: cost || o.buyCost })}`;
         act = o.canRefill ? '' : 'disabled';
-        const stock = o.seed.free ? 'free, never runs out' : (o.stock ? `${o.stock} scoops in the pantry` : `${o.seed.price.coins} coins a bag`) + (bags && o.need >= 1 ? ` · buys ${bags} bag${bags === 1 ? '' : 's'}` : '');
+        const stock = o.seed.free ? 'free, never runs out' : (o.stock ? `${count(o.stock, 'scoop')} in the pantry` : `${o.seed.price.coins} coins a bag`) + (bags && o.need >= 1 ? ` · buys ${bags} bag${bags === 1 ? '' : 's'}` : '');
         return `<div class="pb-row ${o.loaded ? 'is-loaded' : ''}">
           <span class="pb-row-icon sticker">${itemSVG(o.seedId, { size: 44 })}</span>
           <div class="pb-row-text"><b>${esc(o.seed.name)}</b>${o.loaded ? ' <span class="pb-tag">loaded</span>' : ''}<div class="note">${stock}</div>
@@ -1305,7 +1306,7 @@ export function mount(el, ctx) {
       sh.el.querySelector('.pb-itemcard').innerHTML = `
         <div class="pb-feeder-top"><span class="sticker pb-itemcard-art">${itemSVG(id, { size: 84 })}</span>
           <div><h2>${esc(it.name)}</h2><div class="note">spot ${spot + 1} · ${tierLine}</div><p class="pb-small">${esc(it.desc || '')}</p></div></div>
-        ${sitter ? `<p class="pb-small note">A ${esc(birdName(sitter.speciesId))} is sitting on it. Moving it will send the bird off early.</p>` : ''}
+        ${sitter ? `<p class="pb-small note">${esc(cap(aBird(sitter.speciesId)))} is sitting on it. Moving it will send the bird off early.</p>` : ''}
         <h3 class="pb-h">Who likes it</h3>
         <div class="pb-minis">${prev.listed.length ? miniBirds(prev.listed, 7) : '<span class="note">none of your birds yet</span>'}</div>
         ${prev.elsewhere ? `<div class="note pb-small">and ${prev.elsewhere} bird${prev.elsewhere > 1 ? 's' : ''} from far away</div>` : ''}

@@ -2,6 +2,7 @@
 // filled pages folded away), the boarding pass, the trip postcard with live suitcase odds, the bring-home
 // reveal, and the habitat reserves. Owned by the travel part.
 import * as E from '../engine.js';
+import { count, withA } from '../ui.js';
 import { REGIONS, BIRDS, BIRDS_BY_REGION, BIRD_BY_ID } from '../data/birds.js';
 import { EXPEDITIONS, EXPEDITION_BY_ID, EXPEDITION_BIRD_BY_ID } from '../data/expeditions.js';
 import { ITEM_BY_ID } from '../data/items.js';
@@ -51,7 +52,6 @@ const bird = (id, size, pose) => birdSVG(id, { size, pose: pose || signaturePose
 const UPSIDE_DOWN_SING = new Set(['galah']);
 const revealPose = id => (UPSIDE_DOWN_SING.has(id) ? 'perch' : 'sing');
 const RARITY = ['', 'common', 'uncommon', 'scarce', 'rare', 'very rare'];
-const anA = w => (/^[aeiou]/.test(w) ? 'an ' : 'a ') + w;
 const T = E.TUNING || {};
 const round5 = n => Math.round(n / 5) * 5;
 /** Why a fare is what it is: every bird brought home (from anywhere) adds the same small step to every fare. */
@@ -258,7 +258,7 @@ function hookHTML(state, o) {
   const plain = bringHomeOdds(state, o.regionId, false) || {};
   const guided = bringHomeOdds(state, o.regionId, true) || {};
   const kicker = f.wanted ? 'Your wanted bird' : seen ? 'Spotted here, not home yet' : f.likeliest ? 'Likeliest to be spotted' : 'Still out there';
-  const who = seen ? esc(b.name) : `${anA(RARITY[b.rarity])} ${{ s: 'little', m: 'mid-sized', l: 'big' }[b.size] || ''} bird`;
+  const who = seen ? esc(b.name) : `${withA(RARITY[b.rarity])} ${{ s: 'little', m: 'mid-sized', l: 'big' }[b.size] || ''} bird`;
   const gBetter = Math.round((guided[b.id] || 0) * 100) > Math.round((plain[b.id] || 0) * 100);
   return `
   <div class="tv-hook ${f.wanted ? 'wanted' : ''}">
@@ -282,7 +282,7 @@ function destCardHTML(state, o, i) {
   const slots = birds.map((b, i) => {
     const has = ownedSet.has(b.id), seen = !has && seenAway(state, b.id);
     const cls = `tv-slot ${has ? 'home' : 'missing'} ${seen ? 'seen' : ''} ${!has && b.rarity >= 4 ? 'prize' : ''} ${f && f.b.id === b.id ? 'picked' : ''}`;
-    const label = has ? `${b.name}, home` : seen ? `${b.name}, spotted, not home yet` : `${anA(RARITY[b.rarity])} bird, not seen yet`;
+    const label = has ? `${b.name}, home` : seen ? `${b.name}, spotted, not home yet` : `${withA(RARITY[b.rarity])} bird, not seen yet`;
     return has
       ? `<span class="${cls}" title="${esc(label)}">${bird(b.id, 40, 'perch')}${rarityDots(b.rarity)}</span>`
       : `<button class="${cls}" data-want="${o.regionId}|${b.id}" aria-label="Want this one: ${esc(label)}, ${esc(o.region.name)}, no. ${i + 1}" aria-pressed="${!!(f && f.wanted && f.b.id === b.id)}">${bird(b.id, 40, 'perch')}${rarityDots(b.rarity)}</button>`;
@@ -392,7 +392,7 @@ function passOddsHTML(state, o, guide) {
   return `<div class="tv-pass-odds" aria-label="chance each bird comes home">
     ${birds.map(b => {
       const seen = seenAway(state, b.id);
-      return `<span class="tv-po ${seen ? 'seen' : 'sil'} ${b.id === want ? 'wanted' : ''}" title="${esc(seen ? b.name : `${anA(RARITY[b.rarity])} bird`)}">${bird(b.id, 34, 'perch')}<b>${pct(odds[b.id])}</b></span>`;
+      return `<span class="tv-po ${seen ? 'seen' : 'sil'} ${b.id === want ? 'wanted' : ''}" title="${esc(seen ? b.name : `${withA(RARITY[b.rarity])} bird`)}">${bird(b.id, 34, 'perch')}<b>${pct(odds[b.id])}</b></span>`;
     }).join('')}
   </div>`;
 }
@@ -492,7 +492,7 @@ function revealHTML(state, res, want) {
     return `
     <div class="tv-reveal" style="--accent:${r.palette.accent}">
       <div class="tv-reveal-scroll">
-        <p class="tv-kicker">Back from ${esc(r.name)}, and the suitcase is wriggling...</p>
+        <p class="tv-kicker">Back from the ${esc(r.name)}, and the suitcase is wriggling...</p>
         <div class="tv-stage">
           ${backdrop}
           ${burstHTML()}
@@ -505,7 +505,7 @@ function revealHTML(state, res, want) {
         <div class="tv-reveal-name">
           <h2>${esc(b.name)}</h2>
           <p class="tv-sci">${esc(b.sci)} &middot; ${RARITY[b.rarity] || ''}</p>
-          ${left ? '' : `<div class="tv-filled"><span class="stamp">Page filled!</span><span>All ${(BIRDS_BY_REGION[res.regionId] || []).length} birds of ${esc(r.name)} live with you now.</span></div>`}
+          ${left ? '' : `<div class="tv-filled"><span class="stamp">Page filled!</span><span>All ${(BIRDS_BY_REGION[res.regionId] || []).length} birds of the ${esc(r.name)} live with you now.</span></div>`}
           <div class="tv-joined"><span class="stamp ${granted ? 'granted' : ''}">${granted ? 'Wish granted!' : 'Invited home'}</span><span>It still has to find your porch${b.rarity >= 4 ? ', and rare birds take their time' : ''}.</span></div>
         </div>
         <div class="tv-reveal-text">
@@ -525,7 +525,7 @@ function revealHTML(state, res, want) {
   return `
   <div class="tv-reveal" style="--accent:${r.palette.accent}">
     <div class="tv-reveal-scroll">
-      <p class="tv-kicker">Back from a holiday in ${esc(r.name)}...</p>
+      <p class="tv-kicker">Back from a holiday in the ${esc(r.name)}...</p>
       <div class="tv-stage souv">
         ${burstHTML()}
         ${suitcaseHTML()}
@@ -552,7 +552,7 @@ function sponsorHTML(state, o) {
     <p class="label">Sponsor ${esc(o.region.name)}</p>
     <p>Level ${o.level} &rarr; <b>${o.level + 1}</b>: its birds visit your porch <b>+${next}%</b> as often${o.level ? ` (now +${Math.round(o.bonus * 100)}%)` : ''}.</p>
     <p class="tv-spon-cost">This costs ${priceChips(o.price)}</p>
-    <p class="tv-spon-have note" role="status">You have ${fmtNum(state.coins)} coins, ${fmtNum(state.trinkets)} trinkets, ${fmtNum(state.feathers)} feathers.</p>
+    <p class="tv-spon-have note" role="status">You have ${count(state.coins, 'coin')}, ${count(state.trinkets, 'trinket')}, ${count(state.feathers, 'feather')}.</p>
     <div class="tv-pass-foot">
       <button class="btn secondary" data-act="cancel">Not now</button>
       <button class="btn berry" data-act="sponsor">Sponsor</button>
@@ -1069,7 +1069,7 @@ export function mount(el, ctx) {
       const s = store.get();
       sheet.el.innerHTML = `
       <div class="tv-choose" style="--accent:${r.palette.accent}">
-        <p class="tv-kicker">Back from ${esc(r.name)}</p>
+        <p class="tv-kicker">Back from the ${esc(r.name)}</p>
         <h2>Who comes home with you?</h2>
         <p class="note">Room for one invitation. Rarer birds are slower to accept.</p>
         <div class="tv-choices">

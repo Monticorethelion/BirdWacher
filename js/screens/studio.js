@@ -1,5 +1,6 @@
 // Studio screen: the feeder-cam livestream channel, science grants and camera gear. Owned by the shop part.
 import * as E from '../engine.js';
+import { count, withA } from '../ui.js';
 import { ITEM_BY_ID, ITEMS, STAGE_BY_ID, TREAT_BY_ID, STREAM_TREATS, STREAM_STYLES, STYLE_WORD, STREAM_LAYERS, VESSEL_BY_ID, LOCATION_BY_ID } from '../data/items.js';
 import { BIRD_BY_ID, REGIONS } from '../data/birds.js';
 import { itemSVG, treatSVG, camFoodSVG, camFoodInner, vesselSVG, decorSVG, camSpotPoint, camLayerSVG, critterSVG, camSlotBox, camSlotPos, camDecorPos, camBirdW, camBirdLen, camCritterW, camPerchPoints, camMomentSVG } from '../art/items.js';
@@ -124,7 +125,7 @@ const cellName = cell => (cell.treatId ? TREAT_BY_ID[cell.treatId].name : ITEM_B
 const keyName = key => (!key ? 'seed' : key.startsWith('t:') ? TREAT_BY_ID[key.slice(2)]?.name.toLowerCase() || 'treat' : FOOD_WORD[key] || 'seed');
 const cellKey = c => (c ? (c.treatId ? 't:' + c.treatId : c.seedId) : null);
 const bucket = p => Math.ceil(Math.max(0, Math.min(1, p)) * 8) / 8;
-const plural = name => (/(ch|sh|s|x)$/.test(name) ? name + 'es' : name + 's');
+const plural = name => (/mouse$/.test(name) ? name.replace(/ouse$/, 'ice') : /(ch|sh|s|x)$/.test(name) ? name + 'es' : name + 's');
 const heapFill = cell => (cell.treatId ? 1 : 0.45 + 0.18 * (cell.scoops || 1));
 const roofArt = id => (id && BIRD_BY_ID[id] ? birdSVG(id, { pose: 'perch', size: 72, props: false }) : null);
 const LAYER_WORD = { front: 'front', back: 'back shelf' };
@@ -142,17 +143,18 @@ function hoursShort(ms) {
   const h = Math.floor(m / 60), r = m % 60;
   return r >= 5 ? `${h}h ${r}m` : `${h}h`;
 }
-function clipCaption(clip) {
+export function clipCaption(clip) {
   if (!clip) return '';
   const b = birdName(clip.speciesId);
   if (clip.kind === 'first') return `First time on camera: the ${b}!`;
-  if (clip.kind === 'rare') return `A ${b} on the cam! Chat lost it.`;
+  if (clip.kind === 'rare') return `${cap(withA(b))} on the cam! Chat lost it.`;
   if (clip.kind === 'squabble') return `${b} vs ${birdName(clip.other)}: a squabble over the best perch`;
   if (clip.kind === 'crowd') return `Full house: ${clip.count || 'so many'} birds at once`;
   if (clip.kind === 'flock') return `A flock of ${clip.count || 'several'} ${plural(b)} drops in`;
   if (clip.kind === 'critter') return `A ${CRITTER_WORD[clip.critter] || 'squirrel'} crashes the buffet${clip.count ? ` and ${clip.count} bird${clip.count === 1 ? '' : 's'} scatter` : ''}!`;
   return 'A lovely moment';
 }
+const cap = t => t.charAt(0).toUpperCase() + t.slice(1);
 const clipArt = (clip, size) => (clip.kind === 'critter' ? critterSVG(clip.critter, { size, pose: 'sit' }) : birdSVG(clip.speciesId, { size, pose: clip.kind === 'squabble' ? 'fluff' : 'sing' }));
 
 function channelHeadHTML(state, info) {
@@ -212,10 +214,10 @@ function recapHTML(state, r) {
   const guests = Object.entries(r.guests).sort((a, b) => b[1] - a[1]);
   const f = E.streamForecast(state);
   const again = f.reason ? '' : f.ready ? 'Go live again (same setup)' : `Go live again · buy food ${fmtNum(f.buyPrice.coins)}`;
-  const short = f.reason || f.ready ? [] : Object.entries(f.missing).map(([id, n]) => `${n} scoops of ${FOOD_WORD[id]}`).concat(Object.entries(f.missingTreats).map(([id, n]) => `${n > 1 ? n + ' ' : 'a '}${TREAT_BY_ID[id].name.toLowerCase()}${n > 1 ? 's' : ''}`));
+  const short = f.reason || f.ready ? [] : Object.entries(f.missing).map(([id, n]) => `${count(n, 'scoop')} of ${FOOD_WORD[id]}`).concat(Object.entries(f.missingTreats).map(([id, n]) => `${n > 1 ? n + ' ' : 'a '}${TREAT_BY_ID[id].name.toLowerCase()}${n > 1 ? 's' : ''}`));
   const can = !f.reason && (f.ready || E.canAfford(state, f.buyPrice));
   const clip = r.bestClip;
-  const back = [...Object.entries(r.returned || {}).map(([id, n]) => `${n} scoops of ${esc(FOOD_WORD[id] || id)}`),
+  const back = [...Object.entries(r.returned || {}).map(([id, n]) => `${count(n, 'scoop')} of ${esc(FOOD_WORD[id] || id)}`),
     ...Object.entries(r.treatsBack || {}).map(([id, n]) => `${n > 1 ? n + ' ' : 'the '}${esc(TREAT_BY_ID[id]?.name.toLowerCase() || id)}${n > 1 ? 's' : ''} (barely touched)`)];
   // the moments: the best of each kind first (a stream full of squirrels still shows its squabbles and first-timers)
   const caps = new Set(clip ? [clipCaption(clip)] : []);
@@ -558,7 +560,7 @@ function forecastHTML(state, f) {
 }
 /** What going live will buy, in plain words: seed comes in paper bags at full price; a treat costs its shop price. */
 function shortWords(f) {
-  const seeds = Object.entries(f.missing).map(([id, n]) => `${n} scoops of ${FOOD_WORD[id]}`);
+  const seeds = Object.entries(f.missing).map(([id, n]) => `${count(n, 'scoop')} of ${FOOD_WORD[id]}`);
   const treats = Object.entries(f.missingTreats).map(([id, n]) => `${n > 1 ? n + ' ' : 'a '}${TREAT_BY_ID[id].name.toLowerCase()}${n > 1 ? 's' : ''}`);
   const all = seeds.concat(treats);
   const list = all.length > 1 ? `${all.slice(0, -1).join(', ')} and ${all[all.length - 1]}` : all[0] || '';
@@ -739,7 +741,7 @@ function chatAdd(log, who, text, speciesId, cls = '', ago = '', art = '') {
 }
 /** Pick a line from a pool that has not been said recently (deterministic for a given seed). Lines are compared by
  *  their shape (names and numbers blanked), so "welcome back Blue Jay" and "welcome back Mourning Dove" count as a repeat. */
-const shapeOf = line => line.replace(/[A-Z][A-Za-z'-]+(?: [A-Z][A-Za-z'-]+)*/g, 'N').replace(/\d+/g, '#');
+const shapeOf = line => line.replace(/[A-Z][A-Za-z'-]+(?: [A-Z][A-Za-z'-]+)*/g, 'N').replace(/\ban N/g, 'a N').replace(/\d+/g, '#');
 function fresh(pool, seed) {
   if (!pool.length) return '';
   const start = Math.floor(hash01(String(seed)) * pool.length);
@@ -754,19 +756,19 @@ const STYLE_LINES = {
   perch: [nm => `${nm} on the rim, surveying the kingdom`, nm => `look at the ${nm} posing for us`, nm => `${nm} doing the head tilt. i'm gone`],
   cling: [nm => `${nm} hanging upside down for no reason at all`, nm => `tiny acrobat ${nm} on the side of it`, nm => `the ${nm} clinging on like a little climber`],
 };
-function guestPool(bird, food, n, vessel, locName = '') {
+export function guestPool(bird, food, n, vessel, locName = '') {
   const nm = bird.name, many = plural(nm), style = E.streamStyle(bird.id);
   const pool = n >= 2
     ? [`here come ${n} ${many}!!`, `${nm} gang x${n} on the ${food}`, `a whole little flock of ${many}`, `${n} ${many} at once, i can't cope`, `the ${many} brought friends`, `${many} everywhere, love it`,
       `${many} arriving in formation`, `incoming: ${n} ${many} and zero manners`]
     : [`${nm} on the ${food}!! hi friend`, `look at that little ${nm} go`, `"${bird.call}" turn the volume UP`, `${nm} going straight for the ${food}`, `welcome back ${nm}`,
       `the ${nm} picked the ${food}, respect`, `${nm} spotted, chat behave`, `oh hello ${nm}`, `${nm}!! my favourite`, `is that the same ${nm} as yesterday?`, `the ${nm} has entered the chat`,
-      `${nm} with the ${food}, a classic pairing`, `we love a ${nm} on a weekday`];
+      `${nm} with the ${food}, a classic pairing`, `we love ${withA(nm)} on a weekday`];
   pool.push(...STYLE_LINES[style].map(fn => fn(nm)));
   if (bird.funFact && bird.funFact.length < 130) pool.push(`fun fact: ${bird.funFact.charAt(0).toLowerCase()}${bird.funFact.slice(1)}`);
   if (vessel) pool.push(`the ${nm} on the ${vessel.name.toLowerCase()}, so cute`, `${nm} + ${vessel.name.toLowerCase()} = perfect`, `the ${vessel.name.toLowerCase()} has a customer`);
-  if (bird.rarity >= 3) pool.push(`WAIT. a ${nm}?? clipping this`, `chat be quiet the ${nm} is shy`, `I have waited WEEKS for a ${nm}`, `rare guest alert: ${nm}`);
-  if (locName) pool.push(`a ${nm}! the ${locName} locals are out`, `this is why we came to the ${locName}`, `${nm} only ever shows up out here`);
+  if (bird.rarity >= 3) pool.push(`WAIT. ${withA(nm)}?? clipping this`, `chat be quiet the ${nm} is shy`, `I have waited WEEKS for ${withA(nm)}`, `rare guest alert: ${nm}`);
+  if (locName) pool.push(`${withA(nm)}! the ${locName} locals are out`, `this is why we came to the ${locName}`, `${nm} only ever shows up out here`);
   if (food === 'mealworms') pool.push(`the ${nm} found the worms, chaos incoming`, `worm acquired by ${nm}`);
   if (food === 'nyjer') pool.push(`tiny ${nm} nibbles. so calm`, `${nm} on the nyjer, peak finch hours`);
   if (food === 'nectar') pool.push(`sipping!! the ${nm} is SIPPING`);
@@ -788,10 +790,10 @@ function clipLine(clip, seed) {
   const b = birdName(clip.speciesId);
   if (clip.kind === 'critter') return fresh(critterLines({ crit: clip.critter, n: clip.count }), seed);
   if (clip.kind === 'squabble') return fresh([`FIGHT FIGHT FIGHT (politely). ${b} vs ${birdName(clip.other)}`, `the ${b} said MINE. clipped.`, `${b} and ${birdName(clip.other)} squaring up over a seed`], seed);
-  if (clip.kind === 'rare') return fresh([`CLIP IT. ${b} on stream!!`, `screenshotting the ${b} for my mum`, `a ${b}!!! I'm shaking`], seed);
+  if (clip.kind === 'rare') return fresh([`CLIP IT. ${b} on stream!!`, `screenshotting the ${b} for my mum`, `${withA(b)}!!! I'm shaking`], seed);
   if (clip.kind === 'crowd') return fresh([`full house!! every dish taken`, `${clip.count || 'so many'} birds at once, new record?`], seed);
   if (clip.kind === 'flock') return fresh([`FLOCK INCOMING. ${clip.count} ${plural(b)}`, `the ${b} family reunion is here`], seed);
-  return fresh([`first time we've seen a ${b} on here!`, `new guest alert: ${b}`, `${b} debut!! welcome`], seed);
+  return fresh([`first time we've seen ${withA(b)} on here!`, `new guest alert: ${b}`, `${b} debut!! welcome`], seed);
 }
 /** Place and mood lines that are true right now: one that names a kind of bird waits until such a bird is in shot. */
 const KIND_WORD = /\b(dove|woodpecker)s?\b/i;
@@ -823,7 +825,7 @@ function layoutLine(si, seed, shown) {
   const n = si.birds.length;
   if (n >= 5) pool.push(`${n} birds on screen right now!!`, 'it is RUSH HOUR at the buffet', 'every dish has a customer');
   else if (n === 0 && !si.critter) pool.push(...EMPTY_LINE);
-  return fresh(pool, seed);
+  return fresh(everyDishBusy(si) ? pool : pool.filter(line => line !== 'every dish has a customer'), seed);
 }
 function logLine(state, si, e, seed) {
   if (e.k === 'critter') return fresh(critterLines(e), seed);
@@ -1301,7 +1303,7 @@ export function grantTask(g) {
 }
 function groupWords(gp) {
   if (!gp || gp.kind === 'any') return 'kinds of bird';
-  if (gp.kind === 'region') return `birds from ${REGIONS.find(r => r.id === gp.value)?.name || 'that region'}`;
+  if (gp.kind === 'region') return `birds from ${gp.value && REGIONS.some(r => r.id === gp.value) ? `the ${REGIONS.find(r => r.id === gp.value).name}` : 'that region'}`;
   if (gp.kind === 'size') return `${SIZE_WORD[gp.value] || ''} birds`;
   if (gp.kind === 'diet') return `birds that eat ${(ITEM_BY_ID[gp.value]?.name || gp.value).toLowerCase()}`;
   return 'birds';
@@ -1333,10 +1335,10 @@ export function grantHelp(state, g, now, comes = comingNow(state)) {
       .sort((a, b) => (b.done - a.done) || (b.comes - a.comes) || (BIRD_BY_ID[a.id].rarity - BIRD_BY_ID[b.id].rarity));
     const left = Math.max(0, g.goal - done.size);
     const avail = out.birds.filter(x => x.comes && !x.done).length;
-    if (left && avail >= left) out.lines.push(`${avail} of these already visit: snap ${left} more and it's done.`);
+    if (left && avail >= left) out.lines.push(`${avail} of these already ${avail === 1 ? 'visits' : 'visit'}: snap ${left} more and it's done.`);
     else if (left) {
       out.ready = false;
-      out.lines.push(avail ? `Only ${avail} of these visit now; you need ${left}.` : 'None of these visit your porch yet.');
+      out.lines.push(avail ? `Only ${avail} of these ${avail === 1 ? 'visits' : 'visit'} now; you need ${left}.` : 'None of these visit your porch yet.');
       const tid = easiestTarget(state, out.birds.filter(x => !x.comes && !x.done).map(x => x.id));
       if (tid) { out.lines.push(`Easiest to add: the ${birdName(tid)}. It eats ${dietWords(BIRD_BY_ID[tid])}.`); out.steps = attractSteps(state, tid).slice(0, 2); }
     }
@@ -1735,7 +1737,7 @@ export function mount(el, ctx) {
     }
     if (act === 'roof') {
       const roofs = curRig().roofs.slice(); roofs[selSlot] = id || null;
-      rig({ roofs }, id ? `Carved ${/^[aeiou]/i.test(birdName(id)) ? 'an' : 'a'} ${birdName(id)} for the hopper roof` : ''); return;
+      rig({ roofs }, id ? `Carved ${withA(birdName(id))} for the hopper roof` : ''); return;
     }
     if (act === 'dspot') { selDecor = Number(b.dataset.dspot); refreshSetup(); return; }
     if (act === 'decor') {
@@ -1885,7 +1887,7 @@ export function mount(el, ctx) {
       const res = ctx.store.dispatch('claimChannel');
       if (!res.ok) { ctx.toast('Nothing in the jar yet'); return; }
       burst(at, res.coins, `+${res.coins}`);
-      ctx.toast(`${fmtNum(res.coins)} coins from the tip jar`);
+      ctx.toast(`${count(res.coins, 'coin')} from the tip jar`);
       render(false); return;
     }
     if (act === 'accept') {
@@ -1951,3 +1953,9 @@ function burst(r, coins, label) {
     setTimeout(() => t.remove(), 1600);
   }
 }
+/** Does every vessel with food left in it have a bird? */
+export function everyDishBusy(si) {
+  const dish = spot => si.stage.spotSlot[spot], busy = new Set(si.birds.map(b => dish(b.spot)));
+  return si.spots.every(s => !s || s.left <= 0 || busy.has(dish(s.index)));
+}
+export { clipLine, layoutLine };

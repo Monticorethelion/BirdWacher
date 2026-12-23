@@ -2,6 +2,7 @@
 // install(ctx) is called once at startup by main.js. It shows friendly toasts for the important
 // moments (throttled, de-duplicated, never a flood) and the "While you were away" scrapbook page.
 import * as E from '../engine.js';
+import { count } from '../ui.js';
 import { BIRDS, BIRD_BY_ID, REGIONS } from '../data/birds.js';
 import { EXPEDITION_BY_ID, EXPEDITION_BIRD_BY_ID } from '../data/expeditions.js';
 import { birdSVG } from '../art/bird.js';
@@ -21,7 +22,7 @@ function xNewFinds(state, ids) {
   return [...new Set(ids || [])].filter(id => { const b = EXPEDITION_BIRD_BY_ID[id]; const r = b && state && state.expeditions && state.expeditions[b.expedition]; return b && !(r && r.found && r.found[id] !== undefined); });
 }
 const currentScreen = () => (document.getElementById('screen') || {}).dataset?.screen || '';
-const priceText = (p = {}) => [p.coins && `${fmtNum(p.coins)} coins`, p.trinkets && `${p.trinkets} trinkets`, p.feathers && `${p.feathers} feather${p.feathers > 1 ? 's' : ''}`].filter(Boolean).join(', ');
+const priceText = (p = {}) => [p.coins && count(p.coins, 'coin'), p.trinkets && count(p.trinkets, 'trinket'), p.feathers && `${p.feathers} feather${p.feathers > 1 ? 's' : ''}`].filter(Boolean).join(', ');
 
 let installed = false;
 let lastRecap = null;
@@ -300,11 +301,11 @@ export function install(ctx) {
     else if (xLegend) lines.push(`<b>${esc(xWords.news)}</b> The field notes will tell, once the expedition is home.`);
     if (recap.streams && recap.streams.length) {
       const g = recap.streams.reduce((a, x) => a + (x.guestCount || 0), 0), c = recap.streams.reduce((a, x) => a + (x.total || 0), 0);
-      small.push(`The livestream ran out of seed: ${fmtNum(g)} guest${g === 1 ? '' : 's'} on camera${recap.streamGuests && recap.streamGuests < g ? ` in all (${fmtNum(recap.streamGuests)} while you were out)` : ''}, ${fmtNum(c)} coins in the tip jar. The recap is in the studio.`);
+      small.push(`The livestream ran out of seed: ${fmtNum(g)} guest${g === 1 ? '' : 's'} on camera${recap.streamGuests && recap.streamGuests < g ? ` in all (${fmtNum(recap.streamGuests)} while you were out)` : ''}, ${count(c, 'coin')} in the tip jar. The recap is in the studio.`);
     }
     const ll = liveLine(recap);
     if (ll) small.push(`<span data-nt="live">${esc(ll)}</span>`);
-    else if (recap.streamGuests && !(recap.streams && recap.streams.length)) small.push(`${fmtNum(recap.streamGuests)} guests dropped in on the livestream.`);
+    else if (recap.streamGuests && !(recap.streams && recap.streams.length)) small.push(`${count(recap.streamGuests, 'guest')} dropped in on the livestream.`);
     const list = (a, cls = '') => (a.length ? `<ul class="nt-lines ${cls}">${a.map(l => `<li>${l}</li>`).join('')}</ul>` : '');
     const gifts = (store.get().gifts || []).length;
     // an expedition is back: its field notes are the news, so they get the bright button and "Lovely" steps back
@@ -409,7 +410,7 @@ export function install(ctx) {
       }
       case 'grantComplete': say(`Grant finished! Claim it in the studio.`, { key: 'grant:' + ev.grantId, prio: 2 }); break;
       case 'milestone': if (scr !== 'studio') say(`The channel reached ${fmtNum(ev.subscribers)} fans!${ev.reward ? ' +' + priceText(ev.reward) : ''}`, { key: 'ms:' + ev.subscribers, prio: 2 }); break;
-      case 'streamEnded': if (scr !== 'studio') say(`Stream over! ${fmtNum(ev.recap.guestCount)} guests, peak ${fmtNum(ev.recap.peak)} viewers. The recap is in the studio.`, { key: 'stream:' + ev.recap.id, prio: 2 }); break;
+      case 'streamEnded': if (scr !== 'studio') say(`Stream over! ${count(ev.recap.guestCount, 'guest')}, peak ${count(ev.recap.peak, 'viewer')}. The recap is in the studio.`, { key: 'stream:' + ev.recap.id, prio: 2 }); break;
       case 'giftPileFull': say('The gift pile is full. Collect a few so birds can leave more.', { key: 'full', prio: 2, cooldown: 300000 }); break;
       case 'autoPhoto': if (ev.first) say(`The trail cam caught your first photo of ${aBird(ev.speciesId)}.`, { key: 'auto:' + ev.speciesId }); break;
       default: break;
