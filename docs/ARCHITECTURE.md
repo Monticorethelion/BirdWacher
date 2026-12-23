@@ -134,6 +134,19 @@ pool with soft ends inside x ~4-96, see `pool()`). The scene's far figures (`far
 box scaled per figure. The carved owl souvenir is Ainu work: unpainted wood, knife-cut light and dark planes, incised
 aiushi (thorn) and moreu (spiral) patterns, an inaw (shaved willow wand) beside it.
 
+The Andean Antpitta Farm's birds: the spatuletail hovers at a red bottle feeder (the legend's "hovering at the feeder"),
+its two bare tail wires crossing once to two violet-blue rackets; the cock-of-the-rock bows on a mossy branch (the crest
+a half-disc from the nape out over the hidden bill); the Giant Antpitta stands on the muddy trail with a worm; the
+Jocotoco strides through Chusquea bamboo (its white face fan is a separate piece that pokes a little past the cheek, so
+its silhouette differs from the Giant's); the swordbill hovers under a hanging pink passionflower with its bill up the
+tube; the mountain-toucan perches with a palm fruit. Branches there are `bough()`s (a rounded snapped stub at one end, a
+tapered tip at the other, optional moss) and hovering wings are `whirr()` (a wing and two paler ghosts; one flat wing in
+a silhouette). The scene: steep ridges in valley mist, tree ferns, a big mossy tree with bromeliads (a toucan and a
+cock-of-the-rock on it by day), Maria at the worm dish by the bench, a feeder shed with hummingbirds; at night (misty
+pre-dawn) a lamp under the shed lights a tiny dark hummingbird trailing two discs. The day scene never shows the legend.
+The carved gourd souvenir is a mate burilado: a golden gourd toned by burning, a lid cut round the stalk, incised
+zig-zag bands, a spatuletail at a trumpet flower on the front, on a coiled straw ring.
+
 - `expeditionBirdSVG(speciesId, { size = 96, found = true, flip = false })`: the bird in a 100x100 box facing right,
   transparent background, feet (or the swan's waterline) near the bottom at y ~88-94 (like `birdSVG`'s perch).
   `found: false` is a flat ink silhouette of the bird alone (no prop, no colours, no markings: one ink colour), so its
@@ -144,7 +157,7 @@ aiushi (thorn) and moreu (spiral) patterns, an inaw (shaved willow wand) beside 
   at 400x120). Night is the legend's time (the fish owl's dark shape sits on the elm over the stream).
 - `expeditionKeepsakeSVG(keepsakeId, { size = 64 })`: a 64x64 keepsake for an expedition bird, in `keepsakeSVG`'s
   look (bird.js's `keepsakeSVG` does not know these ids).
-- `souvenirSVG(souvenirId, { size = 64 })`: a porch souvenir (the carved fish owl), 64x64, its base's bottom at
+- `souvenirSVG(souvenirId, { size = 64 })`: a porch souvenir (the carved fish owl, the carved gourd), 64x64, its base's bottom at
   y ~60: the porch stands it on the railing.
 
 A new expedition adds its birds to `BIRD_ART`, its place to `SCENES` and its keepsakes and souvenir to `KEEP` / `SOUV`
