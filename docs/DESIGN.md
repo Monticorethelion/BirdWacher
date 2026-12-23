@@ -205,7 +205,7 @@ explains that currency: where it comes from and what it buys (`js/help.js`).
   the feeder. The first time the porch shows a souvenir, it glows and hops and
   a note says where it came from. Railing birds keep clear of them.
 - Every expedition bird, keepsake, scene and souvenir has its own drawing in `js/art/expedition.js` (Hokkaido in
-  1.7.0, the Andean Antpitta Farm in 1.8.0). An unknown id draws a dashed "?" placeholder: New Zealand Sanctuary
+  1.7.0, the Andean Antpitta Farm in 1.8.0, New Zealand Sanctuary Island in 1.9.0). An unknown id draws a dashed "?" placeholder: New Zealand Sanctuary
   Island has no art yet.
 - The screens' words for a legend still in the dark (where it shows up, the reveal, the revisit's promise) are each
   place's own: "something at the stream" for the fish owl, "something at the feeders" for the spatuletail,

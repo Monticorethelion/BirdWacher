@@ -102,6 +102,13 @@ What the critics still want:
   - The cock-of-the-rock's crest was reworked in the polish pass after the critic's last look (a rounded dome with
     the bill tip showing); a fresh critic hasn't scored that change yet.
   - The locked "sealed postcard" teaser only shows the first expedition.
+- **New Zealand Sanctuary Island, critic leftovers** (1.9.0, 2026-12-23). Facts critic 8/10 accuracy, 8/10 charm.
+  Final art critic after 3 loops: 8/10 polish, 8.5/10 accuracy ("close, not wowed"). A polish pass then softened the
+  takahē wing (the critic's biggest leftover), the kākāpō barring and the wiper keepsake; not re-scored.
+  - The night scene (Whenua Hou) still uses the day scene's layout: sea at left, hill at right, the same tree spot.
+  - The kea's scallops are still regular rows; vary them and fade them on the breast and nape.
+  - The takahē wing blend uses an SVG blur mask, checked in Chromium only, not yet on an Android WebView.
+  - Kākāpō Recovery volunteers apply; the game's framing ("on the roster") is a simplification.
 
 ## Known bugs
 
