@@ -1,9 +1,11 @@
-// The porch's drawing order: placed pieces and swing chains stay behind the birds, in Arrange mode too.
+// The porch's drawing order: placed pieces and swing chains stay behind the birds, in Arrange mode too, and the swing,
+// which hangs in front of the railing, does not cut off the birds that wait there.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { ITEMS } from '../js/data/items.js';
 import { porchPlacement } from '../js/art/scenery.js';
+import { railSpot } from '../js/screens/porch.js';
 
 const css = readFileSync(new URL('../styles/porch.css', import.meta.url), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
 /** Everything the stylesheet says about exactly this selector (outside @media blocks the porch does not need one). */
@@ -21,4 +23,31 @@ test('porch layers: birds are drawn over every placed piece and the swing chains
   assert.match(faded, /opacity/);
   assert.ok(zOf(faded) > top, `the faded birds' layer (z-index ${zOf(faded)}) is above the pieces (${top})`);
   assert.match(rule('.arranging .pb-bird'), /pointer-events:\s*none/, 'a tap while arranging reaches the piece under a bird');
+});
+
+/** Fill the railing until nobody else fits: where the birds stand. */
+function fill(isFree, swing) {
+  const at = [];
+  for (;;) {
+    const x = railSpot(v => isFree(v) && at.every(o => Math.abs(o - v) >= 0.15), { others: at, swing });
+    if (x == null) return at;
+    at.push(x);
+  }
+}
+
+test('the porch swing cuts off no railing bird, and as many birds fit as before', () => {
+  const half = 0.32 * 0.17 / 0.235 / 2;   // half the widest railing bird (porch.js: BIRD_W_MAX at the railing's scale)
+  for (const [spot, fits] of [[0, 3], [2, 3], [5, 2]]) {   // one spot for each of the swing's three hanging places
+    const pl = porchPlacement('porch_swing', spot), swing = pl.anchor.x, post = pl.width * 0.36;   // its posts are this far from its middle
+    const at = fill(x => x >= 0.11 && x <= 0.81 && Math.abs(x - swing) >= post + 0.065, swing);
+    assert.equal(at.length, fits, `swing in spot ${spot + 1}: birds at ${at}`);
+    for (const x of at) assert.ok(Math.abs(x - swing) >= post + half, `swing in spot ${spot + 1}: the bird at ${x} is clear of the swing at ${swing.toFixed(2)}`);
+  }
+});
+
+test('on a crowded porch the swing makes no railing bird go missing', () => {
+  const [left, middle] = [0, 2].map(spot => porchPlacement('porch_swing', spot).anchor.x);
+  assert.equal(fill(x => x >= 0.42 && x <= 0.6, left).length, 2, 'a short stretch beside the swing');
+  assert.equal(fill(x => (x >= 0.42 && x <= 0.6) || (x >= 0.74 && x <= 0.76), left).length, 3, 'the same with a gap further along');
+  assert.equal(fill(x => x <= 0.12 || (x >= 0.58 && x <= 0.81), middle).length, 3, 'only the very end is free on the left');
 });

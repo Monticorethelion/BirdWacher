@@ -201,6 +201,43 @@ function floorShifts(s) {
   return out;
 }
 
+/** How far from the middle of the porch swing a railing bird has to stand for the swing, which hangs in front of the
+ *  railing, not to cut off its tail or bill: the swing's posts (0.13) and half the widest railing bird (0.12). */
+const SWING_CLEAR = 0.25;
+const RAIL_GAP = 0.15;   // railing birds stand at least this far apart
+/** Where the next bird stands on the railing (x as a fraction of the design box), or null when there is no room.
+ *  isFree(x) says whether a place is free, others is where birds stand already. With a swing (its middle at `swing`)
+ *  a bird goes where the most birds fit, then where the most of them are clear of the swing, then as far from the
+ *  swing and the others as it can.
+ *  Without a swing: as near to `near` as possible, or the nicest free one. */
+export function railSpot(isFree, { near = null, others = [], swing = null } = {}) {
+  let best = null, bd = Infinity;
+  if (swing != null) {
+    const open = (from, to) => {        // free places, the furthest from the swing first
+      const xs = [];
+      for (let i = from; i <= to; i++) if (isFree(i / 100)) xs.push(i / 100);
+      return xs.sort((a, b) => Math.abs(b - swing) - Math.abs(a - swing));
+    };
+    const room = xs => { const at = []; for (const x of xs) if (at.every(o => Math.abs(o - x) >= RAIL_GAP)) at.push(x); return at.length; };
+    let xs = open(swing > 0.5 ? 16 : 13, 79);                       // tails clear of the wall and the corner post too
+    if (!xs.length || room(xs) + others.length < 2) xs = open(9, 81);
+    const clear = x => Math.abs(x - swing) >= SWING_CLEAR;
+    for (const x of xs) {
+      const rest = xs.filter(v => Math.abs(v - x) >= RAIL_GAP);
+      const space = Math.min(Math.abs(x - swing) - 0.1, ...others.map(o => Math.abs(o - x)));   // 0.1: the swing is wider than a bird
+      const d = -100 * room(rest) - 10 * (room(rest.filter(clear)) + clear(x)) - space;
+      if (d < bd) { bd = d; best = x; }
+    }
+    return best;
+  }
+  for (let x = 0.09; x <= 0.83; x += 0.02) {
+    if (!isFree(x)) continue;
+    const d = near == null ? hash01('ys' + Math.round(x * 50) + others.length) : Math.abs(x - near);
+    if (d < bd) { bd = d; best = x; }
+  }
+  return best;
+}
+
 // ───────────────────────── the screen ─────────────────────────
 // Expedition souvenirs (v11): purely decorative porch keepsakes, one per legend found (js/data/expeditions.js).
 const SOUV_X = 40 / 390, SOUV_W = 0.13;   // on the railing at the far left, clear of the corner post, the back-row seats and the feeder (fractions of the design box)
@@ -615,7 +652,7 @@ export function mount(el, ctx) {
   const yard = new Map();        // speciesId -> {el, art, x, until, pose}
   const yardReserve = new Map(); // speciesId -> x, a porch bird on its way up to the railing
   const yardGone = new Map();    // speciesId -> when it last flew off the railing (no instant comebacks)
-  let held = [], yardRefresh = false, yardPause = 0, yardFilled = false, yardLastAdd = 0, yardLastDrop = 0;
+  let held = [], yardRefresh = false, yardPause = 0, yardFilled = false, yardLastAdd = 0, yardLastDrop = 0, yardSwing = null;
   const RAIL = PORCH_ANCHORS.railTop;
   const YARD_K = 0.17 / BIRD_W_REF;   // railing birds stand further back: the same real sizes, a little smaller
   const holding = () => !!(st().away || document.querySelector('.nt-recap'));
@@ -657,20 +694,16 @@ export function mount(el, ctx) {
     }
     for (const b of birdEls.values()) if (b.box && b.box.top < RAIL && b.box.top + b.box.h > RAIL - 0.13) blocks.push([b.box.left + b.box.w * 0.1, b.box.left + b.box.w * 0.9]);
     if (!blocks.every(([a, c]) => x + half <= a || x - half >= c)) return false;
-    for (const [id, y] of yard) if (id !== ignore && Math.abs(y.x - x) < 0.15) return false;
-    for (const [id, rx] of yardReserve) if (id !== ignore && Math.abs(rx - x) < 0.15) return false;
+    for (const [id, y] of yard) if (id !== ignore && Math.abs(y.x - x) < RAIL_GAP) return false;
+    for (const [id, rx] of yardReserve) if (id !== ignore && Math.abs(rx - x) < RAIL_GAP) return false;
     return true;
   }
-  /** A free railing position, as near to `near` as possible (or the nicest free one). */
-  function yardSpot(near) {
-    let best = null, bd = Infinity;
-    for (let x = 0.09; x <= 0.83; x += 0.02) {
-      if (!railFree(x)) continue;
-      const d = near == null ? hash01('ys' + Math.round(x * 50) + yard.size) : Math.abs(x - near);
-      if (d < bd) { bd = d; best = x; }
-    }
-    return best;
+  /** The middle of the porch swing, or null when there is none. */
+  function swingX() {
+    const pl = placements[st().porch.spots.indexOf('porch_swing')];
+    return pl ? pl.anchor.x : null;
   }
+  const yardSpot = near => railSpot(x => railFree(x), { near, others: [...yard.values()].map(y => y.x), swing: swingX() });
   function yardTarget(s, t, fi) {
     const waiting = E.waitingBirds(s, t).length;
     return Math.min(5, waiting + (fi.empty ? 0 : 1));
@@ -741,7 +774,9 @@ export function mount(el, ctx) {
     if (rt < yardPause) return;
     const fi = E.feederInfo(s, t);
     const cands = yardCandidates(s, t, fi), target = yardTarget(s, t, fi);
-    for (const [id, y] of [...yard]) if (!cands.has(id) || !railFree(y.x, id)) yardLeave(id);
+    const swing = swingX(), beside = x => swing != null && swing !== yardSwing && Math.abs(x - swing) < SWING_CLEAR;   // a swing just hung next to a bird sends it off
+    for (const [id, y] of [...yard]) if (!cands.has(id) || !railFree(y.x, id) || beside(y.x)) yardLeave(id);
+    yardSwing = swing;
     for (const [id, y] of yard) drawYardPose(id, y, t);
     const expired = [...yard].filter(([, y]) => t > y.until).sort((a, b) => a[1].until - b[1].until);
     if (yardRefresh) {             // back from a long absence: the old crowd moves on, the recap's birds come by
