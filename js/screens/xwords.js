@@ -94,7 +94,7 @@ const LEGEND_WORDS = {
     spot: 'something on the night track',
     news: 'Something happened on the island.',
     sighting: 'something big and green came walking up the track last night...',
-    kicker: 'The last night at the {name}, out on the island track...',
+    kicker: 'The last night at {name}, out on the island track...',
     veil: 'Something heavy is walking up the track...',
     there: 'waddling up the track in the dark, smelling sweet and musty',
     missed: 'Not tonight...',

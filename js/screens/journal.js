@@ -1,6 +1,7 @@
 // Journal screen: the birding scrapbook. Catalog by region, entry detail sheets, the show/hide
 // visiting list and the keepsake shadow boxes. Owned by the journal part.
 import * as E from '../engine.js';
+import { count } from '../ui.js';
 import { REGIONS, BIRDS, BIRD_BY_ID, BIRDS_BY_REGION } from '../data/birds.js';
 import { EXPEDITIONS, EXPEDITION_BY_ID, EXPEDITION_BIRD_BY_ID } from '../data/expeditions.js';
 import { ITEM_BY_ID } from '../data/items.js';
@@ -478,7 +479,7 @@ function porchNotes(state, id) {
   }
   // 10. Visits nobody watched.
   const unseen = Math.max(0, (e.visits || 0) - n);
-  if (e.seenHome && unseen > 0 && unseen >= n) add(n ? `It came by ${unseen} more time${unseen === 1 ? '' : 's'} while I was out.` : `All ${unseen} of its visit${unseen === 1 ? '' : 's'} so far came while I was out. Next time I'll take notes.`, 'away');
+  if (e.seenHome && unseen > 0 && unseen >= n) add(n ? `It came by ${unseen} more time${unseen === 1 ? '' : 's'} while I was out.` : `${unseen === 1 ? 'Its only visit' : `All ${unseen} of its visits`} so far came while I was out. Next time I'll take notes.`, 'away');
   // 11. The name I gave it, and the keepsake.
   if ((e.visits || 0) >= NICK_AT) add(`After ${NICK_AT} visits I started calling it ${NICK_BY_ID[id]}.`, 'nick');
   if (e.keepsakeAt) add(`Left me its ${lc(b.keepsake.name)} on ${fmtDate(e.keepsakeAt)}. It's on the shelf.`, 'keep');
@@ -651,7 +652,7 @@ export function mount(el, ctx) {
     const pm = b.female && e && e.seenHome ? `<span class="jr-pairmark" title="${mSeen && e.looks?.f ? 'pair seen' : 'one of the pair still to see'}"><i class="${mSeen ? 'on' : ''}">♂</i><i class="${e.looks?.f ? 'on' : ''}">♀</i></span>` : '';
     if (kind === 'photo') {
       const p = e.photos[0];
-      return `<button class="jr-entry jr-photo" ${data} style="--t:${t}deg" aria-label="${esc(b.name)}, photographed, ${p.quality} stars">
+      return `<button class="jr-entry jr-photo" ${data} style="--t:${t}deg" aria-label="${esc(b.name)}, photographed, ${count(p.quality, 'star')}">
         <i class="tape ${tapeFor(id)}"></i>
         <span class="jr-pol polaroid">
           ${shotHTML(id, p, 132)}
@@ -1132,7 +1133,7 @@ export function mount(el, ctx) {
 
   // ---------------- detail sheet ----------------
   function polaroidHTML(id, p, i) {
-    return `<button class="jr-mini polaroid" data-photo="${i}" style="--t:${tilt(p.id, 4)}deg" aria-label="Photo ${i + 1}: ${p.quality} stars, ${esc(POSE_WORD[p.pose] || 'perched')}. Tap to enlarge">
+    return `<button class="jr-mini polaroid" data-photo="${i}" style="--t:${tilt(p.id, 4)}deg" aria-label="Photo ${i + 1}: ${count(p.quality, 'star')}, ${esc(POSE_WORD[p.pose] || 'perched')}. Tap to enlarge">
       ${i === 0 ? `<i class="tape ${tapeFor(p.id)}"></i>` : ''}
       ${shotHTML(id, p, 104)}
       ${stars(p.quality)}

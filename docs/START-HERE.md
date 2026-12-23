@@ -53,12 +53,11 @@ porch, wait for birds, photograph them, run a bird-feeder livestream, and travel
   cams 8). See [BACKLOG.md](BACKLOG.md).
 - Work now lands as pull requests into `main`, the default branch.
 
-## Next 3 steps
+## Next steps
 
-1. Fix the out-of-date stream-treat wording in the shop (see [BACKLOG.md](BACKLOG.md), known bugs).
-2. Monti: pick the next build loop from [BACKLOG.md](BACKLOG.md). The top candidate is a livestream setup that
+1. Monti: pick the next build loop from [BACKLOG.md](BACKLOG.md). The top candidate is a livestream setup that
    fills the frame with one big log or stump.
-3. Monti: answer the open questions in [BACKLOG.md](BACKLOG.md) (hanging poses, syncing on unlock).
+2. Monti: answer the open questions in [BACKLOG.md](BACKLOG.md) (hanging poses, syncing on unlock).
 
 ## How we work
 

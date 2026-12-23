@@ -1,5 +1,6 @@
 // Studio screen: the feeder-cam livestream channel, science grants and camera gear. Owned by the shop part.
 import * as E from '../engine.js';
+import { count, withA } from '../ui.js';
 import { ITEM_BY_ID, ITEMS, STAGE_BY_ID, TREAT_BY_ID, STREAM_TREATS, STREAM_STYLES, STYLE_WORD, STREAM_LAYERS, VESSEL_BY_ID, LOCATION_BY_ID } from '../data/items.js';
 import { BIRD_BY_ID, REGIONS } from '../data/birds.js';
 import { itemSVG, treatSVG, camFoodSVG, camFoodInner, vesselSVG, decorSVG, camSpotPoint, camLayerSVG, critterSVG, camSlotBox, camSlotPos, camDecorPos, camBirdW, camBirdLen, camCritterW, camPerchPoints, camMomentSVG } from '../art/items.js';
@@ -124,7 +125,7 @@ const cellName = cell => (cell.treatId ? TREAT_BY_ID[cell.treatId].name : ITEM_B
 const keyName = key => (!key ? 'seed' : key.startsWith('t:') ? TREAT_BY_ID[key.slice(2)]?.name.toLowerCase() || 'treat' : FOOD_WORD[key] || 'seed');
 const cellKey = c => (c ? (c.treatId ? 't:' + c.treatId : c.seedId) : null);
 const bucket = p => Math.ceil(Math.max(0, Math.min(1, p)) * 8) / 8;
-const plural = name => (/(ch|sh|s|x)$/.test(name) ? name + 'es' : name + 's');
+const plural = name => (/mouse$/.test(name) ? name.replace(/ouse$/, 'ice') : /(ch|sh|s|x)$/.test(name) ? name + 'es' : name + 's');
 const heapFill = cell => (cell.treatId ? 1 : 0.45 + 0.18 * (cell.scoops || 1));
 const roofArt = id => (id && BIRD_BY_ID[id] ? birdSVG(id, { pose: 'perch', size: 72, props: false }) : null);
 const LAYER_WORD = { front: 'front', back: 'back shelf' };
@@ -142,17 +143,18 @@ function hoursShort(ms) {
   const h = Math.floor(m / 60), r = m % 60;
   return r >= 5 ? `${h}h ${r}m` : `${h}h`;
 }
-function clipCaption(clip) {
+export function clipCaption(clip) {
   if (!clip) return '';
   const b = birdName(clip.speciesId);
   if (clip.kind === 'first') return `First time on camera: the ${b}!`;
-  if (clip.kind === 'rare') return `A ${b} on the cam! Chat lost it.`;
+  if (clip.kind === 'rare') return `${cap(withA(b))} on the cam! Chat lost it.`;
   if (clip.kind === 'squabble') return `${b} vs ${birdName(clip.other)}: a squabble over the best perch`;
   if (clip.kind === 'crowd') return `Full house: ${clip.count || 'so many'} birds at once`;
   if (clip.kind === 'flock') return `A flock of ${clip.count || 'several'} ${plural(b)} drops in`;
   if (clip.kind === 'critter') return `A ${CRITTER_WORD[clip.critter] || 'squirrel'} crashes the buffet${clip.count ? ` and ${clip.count} bird${clip.count === 1 ? '' : 's'} scatter` : ''}!`;
   return 'A lovely moment';
 }
+const cap = t => t.charAt(0).toUpperCase() + t.slice(1);
 const clipArt = (clip, size) => (clip.kind === 'critter' ? critterSVG(clip.critter, { size, pose: 'sit' }) : birdSVG(clip.speciesId, { size, pose: clip.kind === 'squabble' ? 'fluff' : 'sing' }));
 
 function channelHeadHTML(state, info) {
@@ -212,10 +214,10 @@ function recapHTML(state, r) {
   const guests = Object.entries(r.guests).sort((a, b) => b[1] - a[1]);
   const f = E.streamForecast(state);
   const again = f.reason ? '' : f.ready ? 'Go live again (same setup)' : `Go live again · buy food ${fmtNum(f.buyPrice.coins)}`;
-  const short = f.reason || f.ready ? [] : Object.entries(f.missing).map(([id, n]) => `${n} scoops of ${FOOD_WORD[id]}`).concat(Object.entries(f.missingTreats).map(([id, n]) => `${n > 1 ? n + ' ' : 'a '}${TREAT_BY_ID[id].name.toLowerCase()}${n > 1 ? 's' : ''}`));
+  const short = f.reason || f.ready ? [] : Object.entries(f.missing).map(([id, n]) => `${count(n, 'scoop')} of ${FOOD_WORD[id]}`).concat(Object.entries(f.missingTreats).map(([id, n]) => `${n > 1 ? n + ' ' : 'a '}${TREAT_BY_ID[id].name.toLowerCase()}${n > 1 ? 's' : ''}`));
   const can = !f.reason && (f.ready || E.canAfford(state, f.buyPrice));
   const clip = r.bestClip;
-  const back = [...Object.entries(r.returned || {}).map(([id, n]) => `${n} scoops of ${esc(FOOD_WORD[id] || id)}`),
+  const back = [...Object.entries(r.returned || {}).map(([id, n]) => `${count(n, 'scoop')} of ${esc(FOOD_WORD[id] || id)}`),
     ...Object.entries(r.treatsBack || {}).map(([id, n]) => `${n > 1 ? n + ' ' : 'the '}${esc(TREAT_BY_ID[id]?.name.toLowerCase() || id)}${n > 1 ? 's' : ''} (barely touched)`)];
   // the moments: the best of each kind first (a stream full of squirrels still shows its squabbles and first-timers)
   const caps = new Set(clip ? [clipCaption(clip)] : []);
@@ -290,7 +292,7 @@ function clipFrameHTML(state, r, clip) {
 function recapMoneyHTML(r) {
   const snack = r.snack || 0, ads = r.ads || 0;
   const tips = Math.max(0, r.coins - snack - ads);
-  const rows = [['tips', tips], ['snack fund' + (r.fed ? ` (${fmtNum(r.fed)} scoops eaten)` : ''), snack], ['ad money', ads], ['clip bonus', r.bonus.coins]].filter(([, v]) => v >= 1);
+  const rows = [['tips', tips], ['snack fund' + (r.fed ? ` (${count(r.fed, 'scoop')} eaten)` : ''), snack], ['ad money', ads], ['clip bonus', r.bonus.coins]].filter(([, v]) => v >= 1);
   if (r.snack === undefined) rows.splice(0, rows.length, ['tips & ads', r.coins], ['clip bonus', r.bonus.coins]);
   const used = r.used ?? null;
   const net = used === null ? null : r.total - used;
@@ -418,7 +420,7 @@ function paletteHTML(state, forecast) {
     const have = state.pantry[it.id] || 0, need = used[it.id] || 0;
     return chip('seed', it.id, camFoodSVG({ seedId: it.id, scoops: 3 }, { size: 40, fill: have ? 1 : 0.4 }), FOOD_WORD[it.id],
       need ? (need > have ? `short ${need - have}` : `${fmtNum(need)} of ${fmtNum(have)}`) : `${fmtNum(have)} in stock`, need > have,
-      need ? `${need} scoops out, ${have} in the pantry` : '');
+      need ? `${count(need, 'scoop')} out, ${have} in the pantry` : '');
   });
   for (const t of STREAM_TREATS) {
     const have = state.treats[t.id] || 0, need = forecast.treats[t.id] || 0;
@@ -499,7 +501,7 @@ function betHTML(f) {
 }
 /** The foods out, each with its price and pay per scoop (the details behind the bet). */
 function foodsUsedHTML(state, f) {
-  const rows = Object.entries(f.units).map(([id, n]) => { const p = foodProfile(state, 'seed', id); return `<li><b>${esc(FOOD_WORD[id])}</b> ${fmtNum(n)} scoops · ${p.cost ? `${cents(p.cost)}c a scoop` : 'free'}, earns ${cents(p.pay)}c a scoop eaten</li>`; })
+  const rows = Object.entries(f.units).map(([id, n]) => { const p = foodProfile(state, 'seed', id); return `<li><b>${esc(FOOD_WORD[id])}</b> ${count(n, 'scoop')} · ${p.cost ? `${cents(p.cost)}c a scoop` : 'free'}, earns ${cents(p.pay)}c a scoop eaten</li>`; })
     .concat(Object.entries(f.treats).map(([id, n]) => { const t = TREAT_BY_ID[id]; return `<li><b>${esc(t.name.toLowerCase())}</b> ×${n} · ${t.price.coins}c each</li>`; }));
   return rows.length ? `<ul class="st-fused">${rows.join('')}</ul>` : '';
 }
@@ -507,7 +509,7 @@ function foodsUsedHTML(state, f) {
 function adviceHTML(f) {
   if (!f.advice || !f.advice.length) return '';
   return `<div class="st-advice">${f.advice.slice(0, 2).map((a, i) => {
-    const g = a.gain, bits = [g.coins ? `${signed(g.coins)} coins` : '', g.fans ? `${signed(g.fans)} fans` : '', Math.abs(g.birds) >= 0.5 ? `${signed(g.birds)} birds/h` : ''].filter(Boolean);
+    const g = a.gain, bits = [g.coins ? `${signed(g.coins)} coin${Math.abs(Math.round(g.coins)) === 1 ? '' : 's'}` : '', g.fans ? `${signed(g.fans)} fan${Math.abs(Math.round(g.fans)) === 1 ? '' : 's'}` : '', Math.abs(g.birds) >= 0.5 ? `${signed(g.birds)} birds/h` : ''].filter(Boolean);
     return `<div class="st-adv"><span class="grow">${icon('star')} ${esc(a.text)}<small>${bits.join(' · ')}</small></span><button class="btn small sun" data-act="advice" data-i="${i}">Try it</button></div>`;
   }).join('')}</div>`;
 }
@@ -558,7 +560,7 @@ function forecastHTML(state, f) {
 }
 /** What going live will buy, in plain words: seed comes in paper bags at full price; a treat costs its shop price. */
 function shortWords(f) {
-  const seeds = Object.entries(f.missing).map(([id, n]) => `${n} scoops of ${FOOD_WORD[id]}`);
+  const seeds = Object.entries(f.missing).map(([id, n]) => `${count(n, 'scoop')} of ${FOOD_WORD[id]}`);
   const treats = Object.entries(f.missingTreats).map(([id, n]) => `${n > 1 ? n + ' ' : 'a '}${TREAT_BY_ID[id].name.toLowerCase()}${n > 1 ? 's' : ''}`);
   const all = seeds.concat(treats);
   const list = all.length > 1 ? `${all.slice(0, -1).join(', ')} and ${all[all.length - 1]}` : all[0] || '';
@@ -580,7 +582,7 @@ function goLiveHTML(state, f) {
     </div>`;
   const w = shortWords(f);
   return `<div class="st-gobar"><button class="btn berry st-golive ${risky.length ? 'risky' : ''}" data-act="golive" ${risky.length ? 'data-risky="1"' : ''} ${can ? '' : 'disabled'}>${icon('studio')} Go live${f.ready ? '' : ` · buy for ${fmtNum(f.buyPrice.coins)}`}</button></div>
-    <p class="note center st-uses">${f.ready ? `Uses ${fmtNum(f.totalUnits)} scoops${free ? ' of free mixed seed' : ' from the pantry'}${Object.keys(f.treats).length ? ' and the treats' : ''}. Leftovers come back.` : can ? `Short of ${esc(w.list)}: bought as you go live.${buyNote(f)}` : `Short of ${esc(w.list)} and not enough coins: use what is in the pantry.`}</p>`;
+    <p class="note center st-uses">${f.ready ? `Uses ${count(f.totalUnits, 'scoop')}${free ? ' of free mixed seed' : ' from the pantry'}${Object.keys(f.treats).length ? ' and the treats' : ''}. Leftovers come back.` : can ? `Short of ${esc(w.list)}: bought as you go live.${buyNote(f)}` : `Short of ${esc(w.list)} and not enough coins: use what is in the pantry.`}</p>`;
 }
 function fixSel(info) {
   if (selSlot < 0 || selSlot >= info.slots.length) {
@@ -619,7 +621,7 @@ function pantryHTML(state) {
     <i class="tape"></i>
     <div class="row"><h3 class="st-mtitle grow">Pantry <small>${esc(p.name)}</small></h3><button class="btn small secondary" data-go="shop" data-cat="seed">Buy seed</button></div>
     <div class="st-pbar ${p.over ? 'over' : ''}"><i style="width:${pct.toFixed(1)}%"></i><span>${p.over ? `full · ${fmtNum(p.capacity)} scoops + ${fmtNum(p.over)} squeezed in` : `${fmtNum(p.used)} / ${fmtNum(p.capacity)} scoops`}</span></div>
-    ${p.over ? `<p class="note st-pover">Stream leftovers always come home, so ${fmtNum(p.over)} scoops are stacked on top of a full pantry. Nothing is lost: use them up first, or get more room, before buying more seed.</p>` : ''}
+    ${p.over ? `<p class="note st-pover">Stream leftovers always come home, so ${count(p.over, 'scoop is', 'scoops are')} stacked on top of a full pantry. Nothing is lost: use them up first, or get more room, before buying more seed.</p>` : ''}
     <div class="st-jars">${jars}</div>
     <div class="st-jars treats">${treats}</div>
     ${p.next ? `<div class="st-pnext"><span class="grow"><b>${esc(p.next.name)}</b>: room for ${fmtNum(p.next.capacity)} scoops${p.next.level === 2 ? ' and bulk crates' : ''}</span><button class="btn small ${p.next.affordable ? 'sun' : 'secondary'}" data-act="pantryup" ${p.next.affordable ? '' : 'disabled'}>Build · ${rewardHTML(p.next.price)}</button></div>` : '<p class="note">The seed barn: room for everything.</p>'}
@@ -741,7 +743,7 @@ function chatAdd(log, who, text, bird, cls = '', ago = '', art = '') {
 }
 /** Pick a line from a pool that has not been said recently (deterministic for a given seed). Lines are compared by
  *  their shape (names and numbers blanked), so "welcome back Blue Jay" and "welcome back Mourning Dove" count as a repeat. */
-const shapeOf = line => line.replace(/[A-Z][A-Za-z'-]+(?: [A-Z][A-Za-z'-]+)*/g, 'N').replace(/\d+/g, '#');
+const shapeOf = line => line.replace(/[A-Z][A-Za-z'-]+(?: [A-Z][A-Za-z'-]+)*/g, 'N').replace(/\ban N/g, 'a N').replace(/\d+/g, '#');
 function fresh(pool, seed) {
   if (!pool.length) return '';
   const start = Math.floor(hash01(String(seed)) * pool.length);
@@ -756,19 +758,19 @@ const STYLE_LINES = {
   perch: [nm => `${nm} on the rim, surveying the kingdom`, nm => `look at the ${nm} posing for us`, nm => `${nm} doing the head tilt. i'm gone`],
   cling: [nm => `${nm} hanging upside down for no reason at all`, nm => `tiny acrobat ${nm} on the side of it`, nm => `the ${nm} clinging on like a little climber`],
 };
-function guestPool(bird, food, n, vessel, locName = '') {
+export function guestPool(bird, food, n, vessel, locName = '') {
   const nm = bird.name, many = plural(nm), style = E.streamStyle(bird.id);
   const pool = n >= 2
     ? [`here come ${n} ${many}!!`, `${nm} gang x${n} on the ${food}`, `a whole little flock of ${many}`, `${n} ${many} at once, i can't cope`, `the ${many} brought friends`, `${many} everywhere, love it`,
       `${many} arriving in formation`, `incoming: ${n} ${many} and zero manners`]
     : [`${nm} on the ${food}!! hi friend`, `look at that little ${nm} go`, `"${bird.call}" turn the volume UP`, `${nm} going straight for the ${food}`, `welcome back ${nm}`,
       `the ${nm} picked the ${food}, respect`, `${nm} spotted, chat behave`, `oh hello ${nm}`, `${nm}!! my favourite`, `is that the same ${nm} as yesterday?`, `the ${nm} has entered the chat`,
-      `${nm} with the ${food}, a classic pairing`, `we love a ${nm} on a weekday`];
+      `${nm} with the ${food}, a classic pairing`, `we love ${withA(nm)} on a weekday`];
   pool.push(...STYLE_LINES[style].map(fn => fn(nm)));
   if (bird.funFact && bird.funFact.length < 130) pool.push(`fun fact: ${bird.funFact.charAt(0).toLowerCase()}${bird.funFact.slice(1)}`);
   if (vessel) pool.push(`the ${nm} on the ${vessel.name.toLowerCase()}, so cute`, `${nm} + ${vessel.name.toLowerCase()} = perfect`, `the ${vessel.name.toLowerCase()} has a customer`);
-  if (bird.rarity >= 3) pool.push(`WAIT. a ${nm}?? clipping this`, `chat be quiet the ${nm} is shy`, `I have waited WEEKS for a ${nm}`, `rare guest alert: ${nm}`);
-  if (locName) pool.push(`a ${nm}! the ${locName} locals are out`, `this is why we came to the ${locName}`, `${nm} only ever shows up out here`);
+  if (bird.rarity >= 3) pool.push(`WAIT. ${withA(nm)}?? clipping this`, `chat be quiet the ${nm} is shy`, `I have waited WEEKS for ${withA(nm)}`, `rare guest alert: ${nm}`);
+  if (locName) pool.push(`${withA(nm)}! the ${locName} locals are out`, `this is why we came to the ${locName}`, `${nm} only ever shows up out here`);
   if (food === 'mealworms') pool.push(`the ${nm} found the worms, chaos incoming`, `worm acquired by ${nm}`);
   if (food === 'nyjer') pool.push(`tiny ${nm} nibbles. so calm`, `${nm} on the nyjer, peak finch hours`);
   if (food === 'nectar') pool.push(`sipping!! the ${nm} is SIPPING`);
@@ -790,10 +792,10 @@ function clipLine(clip, seed) {
   const b = birdName(clip.speciesId);
   if (clip.kind === 'critter') return fresh(critterLines({ crit: clip.critter, n: clip.count }), seed);
   if (clip.kind === 'squabble') return fresh([`FIGHT FIGHT FIGHT (politely). ${b} vs ${birdName(clip.other)}`, `the ${b} said MINE. clipped.`, `${b} and ${birdName(clip.other)} squaring up over a seed`], seed);
-  if (clip.kind === 'rare') return fresh([`CLIP IT. ${b} on stream!!`, `screenshotting the ${b} for my mum`, `a ${b}!!! I'm shaking`], seed);
+  if (clip.kind === 'rare') return fresh([`CLIP IT. ${b} on stream!!`, `screenshotting the ${b} for my mum`, `${withA(b)}!!! I'm shaking`], seed);
   if (clip.kind === 'crowd') return fresh([`full house!! every dish taken`, `${clip.count || 'so many'} birds at once, new record?`], seed);
   if (clip.kind === 'flock') return fresh([...(clip.count >= 2 ? [`FLOCK INCOMING. ${clip.count} ${plural(b)}`] : []), `the ${b} family reunion is here`], seed);
-  return fresh([`first time we've seen a ${b} on here!`, `new guest alert: ${b}`, `${b} debut!! welcome`], seed);
+  return fresh([`first time we've seen ${withA(b)} on here!`, `new guest alert: ${b}`, `${b} debut!! welcome`], seed);
 }
 /** Place and mood lines that are true right now: one that names a kind of bird waits until such a bird is in shot. */
 const KIND_WORD = /\b(dove|woodpecker)s?\b/i;
@@ -826,7 +828,7 @@ function layoutLine(si, seed, shown, inShot) {
   if (inShot >= 5) pool.push(`${inShot} birds on screen right now!!`);
   if (n >= 5) pool.push('it is RUSH HOUR at the buffet', 'every dish has a customer');
   else if (n === 0 && !si.critter) pool.push(...EMPTY_LINE);
-  return fresh(pool, seed);
+  return fresh(everyDishBusy(si) ? pool : pool.filter(line => line !== 'every dish has a customer'), seed);
 }
 function logLine(state, si, e, seed, count = e.n) {
   if (e.k === 'critter') return fresh(critterLines({ ...e, n: count }), seed);
@@ -1320,7 +1322,7 @@ export function grantTask(g) {
 }
 function groupWords(gp) {
   if (!gp || gp.kind === 'any') return 'kinds of bird';
-  if (gp.kind === 'region') return `birds from ${REGIONS.find(r => r.id === gp.value)?.name || 'that region'}`;
+  if (gp.kind === 'region') return `birds from ${gp.value && REGIONS.some(r => r.id === gp.value) ? `the ${REGIONS.find(r => r.id === gp.value).name}` : 'that region'}`;
   if (gp.kind === 'size') return `${SIZE_WORD[gp.value] || ''} birds`;
   if (gp.kind === 'diet') return `birds that eat ${(ITEM_BY_ID[gp.value]?.name || gp.value).toLowerCase()}`;
   return 'birds';
@@ -1352,10 +1354,10 @@ export function grantHelp(state, g, now, comes = comingNow(state)) {
       .sort((a, b) => (b.done - a.done) || (b.comes - a.comes) || (BIRD_BY_ID[a.id].rarity - BIRD_BY_ID[b.id].rarity));
     const left = Math.max(0, g.goal - done.size);
     const avail = out.birds.filter(x => x.comes && !x.done).length;
-    if (left && avail >= left) out.lines.push(`${avail} of these already visit: snap ${left} more and it's done.`);
+    if (left && avail >= left) out.lines.push(`${avail} of these already ${avail === 1 ? 'visits' : 'visit'}: snap ${left} more and it's done.`);
     else if (left) {
       out.ready = false;
-      out.lines.push(avail ? `Only ${avail} of these visit now; you need ${left}.` : 'None of these visit your porch yet.');
+      out.lines.push(avail ? `Only ${avail} of these ${avail === 1 ? 'visits' : 'visit'} now; you need ${left}.` : 'None of these visit your porch yet.');
       const tid = easiestTarget(state, out.birds.filter(x => !x.comes && !x.done).map(x => x.id));
       if (tid) { out.lines.push(`Easiest to add: the ${birdName(tid)}. It eats ${dietWords(BIRD_BY_ID[tid])}.`); out.steps = attractSteps(state, tid).slice(0, 2); }
     }
@@ -1371,7 +1373,7 @@ export function grantHelp(state, g, now, comes = comingNow(state)) {
       out.lines.push(tid ? `None of these visit yet. Easiest: the ${birdName(tid)}, which eats ${dietWords(BIRD_BY_ID[tid])}.` : 'No bird that rare is on your list yet.');
       if (tid) out.steps = attractSteps(state, tid).slice(0, 2);
     }
-    out.lines.push(`My camera's best shot: ${cam.best} stars${cam.best < p.minQuality ? ` (it needs ${p.minQuality})` : ''}. A singing or fluffed-up bird scores higher.`);
+    out.lines.push(`My camera's best shot: ${count(cam.best, 'star')}${cam.best < p.minQuality ? ` (it needs ${p.minQuality})` : ''}. A singing or fluffed-up bird scores higher.`);
     if (cam.best < p.minQuality) {
       out.ready = false;
       const gear = ['point_shoot', 'tripod', 'zoom_lens'].find(id => !state.owned[id]);
@@ -1754,7 +1756,7 @@ export function mount(el, ctx) {
     }
     if (act === 'roof') {
       const roofs = curRig().roofs.slice(); roofs[selSlot] = id || null;
-      rig({ roofs }, id ? `Carved ${/^[aeiou]/i.test(birdName(id)) ? 'an' : 'a'} ${birdName(id)} for the hopper roof` : ''); return;
+      rig({ roofs }, id ? `Carved ${withA(birdName(id))} for the hopper roof` : ''); return;
     }
     if (act === 'dspot') { selDecor = Number(b.dataset.dspot); refreshSetup(); return; }
     if (act === 'decor') {
@@ -1904,7 +1906,7 @@ export function mount(el, ctx) {
       const res = ctx.store.dispatch('claimChannel');
       if (!res.ok) { ctx.toast('Nothing in the jar yet'); return; }
       burst(at, res.coins, `+${res.coins}`);
-      ctx.toast(`${fmtNum(res.coins)} coins from the tip jar`);
+      ctx.toast(`${count(res.coins, 'coin')} from the tip jar`);
       render(false); return;
     }
     if (act === 'accept') {
@@ -1936,7 +1938,7 @@ export function mount(el, ctx) {
   // off air a short note. (notify.js leaves milestones to this screen while it is open.)
   const unEvent = ctx.store.onEvent(ev => {
     if (ev.type !== 'milestone' || !body.isConnected) return;
-    const r = ev.reward || {}, pay = [r.coins ? `${fmtNum(r.coins)} coins` : '', r.trinkets ? `${fmtNum(r.trinkets)} trinkets` : '', r.feathers ? `${r.feathers} feather${r.feathers > 1 ? 's' : ''}` : ''].filter(Boolean).join(', ');
+    const r = ev.reward || {}, pay = [r.coins ? count(r.coins, 'coin') : '', r.trinkets ? count(r.trinkets, 'trinket') : '', r.feathers ? `${r.feathers} feather${r.feathers > 1 ? 's' : ''}` : ''].filter(Boolean).join(', ');
     const fl = body.querySelector('.st-live [data-t="clipflash"]');
     if (fl) {
       fl.textContent = `${subsLabel(ev.subscribers)} fans!`;
@@ -1970,3 +1972,9 @@ function burst(r, coins, label) {
     setTimeout(() => t.remove(), 1600);
   }
 }
+/** Does every vessel with food left in it have a bird? */
+export function everyDishBusy(si) {
+  const dish = spot => si.stage.spotSlot[spot], busy = new Set(si.birds.map(b => dish(b.spot)));
+  return si.spots.every(s => !s || s.left <= 0 || busy.has(dish(s.index)));
+}
+export { clipLine, layoutLine };

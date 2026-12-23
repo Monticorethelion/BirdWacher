@@ -1,5 +1,6 @@
 // Shop screen: the "Seed & Sundry" general store, a scrapbook catalogue. Owned by the shop part.
 import * as E from '../engine.js';
+import { count } from '../ui.js';
 import { ITEM_BY_ID, ITEMS, STREAM_TREATS, STREAM_TREAT_MAX, SIZE_BY_ID } from '../data/items.js';
 import { BIRD_BY_ID } from '../data/birds.js';
 import { itemSVG, seedPileSVG, treatSVG } from '../art/items.js';
@@ -377,7 +378,7 @@ function openDetail(ctx, itemId) {
       const ok = E.canAfford(state, total) && fits && !(sz && sz.locked);
       // only advice that can be followed: there is nothing smaller than one bag
       const pantry = isSeed ? E.pantryInfo(state) : null;
-      const tooBig = fits ? '' : `The pantry has room for ${fmtNum(Math.max(0, room))} more scoops. ${qty > 1 && sz.units <= room ? 'Take fewer' : sizes.some(x => x.units < sz.units) ? 'Pick a smaller size' : 'Use some up first'}${pantry.next ? `, or build the ${esc(pantry.next.name.toLowerCase())} on the Seed &amp; treats shelf` : ''}.`;
+      const tooBig = fits ? '' : `The pantry has room for ${count(Math.max(0, room), 'more scoop')}. ${qty > 1 && sz.units <= room ? 'Take fewer' : sizes.some(x => x.units < sz.units) ? 'Pick a smaller size' : 'Use some up first'}${pantry.next ? `, or build the ${esc(pantry.next.name.toLowerCase())} on the Seed &amp; treats shelf` : ''}.`;
       const word = sz ? sz.size.name.toLowerCase().replace('paper ', '').replace('burlap ', '').replace('bulk ', '') : '';
       action = `${isSeed ? `<div class="sh-sizes" role="radiogroup">${sizes.map(x => `<button class="sh-size ${x.sizeId === sz.sizeId ? 'on' : ''}" data-act="size" data-id="${x.sizeId}" role="radio" aria-checked="${x.sizeId === sz.sizeId}" ${x.locked ? 'disabled' : ''}>
           <b>${esc(x.size.name)}</b><small>${x.units} scoops</small><small>${x.locked ? 'needs the shed' : x.discount ? `${Math.round(x.discount * 100)}% off` : (x.price.coins / x.units * 100).toFixed(0) + 'c / 100'}</small></button>`).join('')}</div>
