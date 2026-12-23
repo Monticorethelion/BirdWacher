@@ -257,6 +257,7 @@
 .jr-tags { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 6px; margin-bottom: 14px; }
 .jr-chip { display: inline-block; padding: 1px 10px; border-radius: 999px; background: var(--paper-dark); font-family: var(--font-hand); font-size: 1.1rem; border-left: 5px solid var(--c, var(--kraft)); }
 .jr-now { font-size: .95rem; border-color: var(--moss); color: var(--moss-ink); }
+.jr-now.jr-now-rare { border-color: #b8860b; color: #8a6408; }
 .jr-blurb { margin: 18px 4px 14px; padding: 16px 14px 10px; font-family: var(--font-hand); font-size: 1.3rem; line-height: 28px; }
 .jr-blurb p { margin: 0; }
 .jr-pencil { color: var(--pencil); }
@@ -281,6 +282,8 @@
 .jr-sec { margin: 18px 0 8px; font-size: 1.45rem; display: flex; align-items: baseline; gap: 8px; }
 .jr-sec small { font-family: var(--font-body); font-size: .9rem; color: var(--pencil); font-weight: 400; }
 .jr-looks { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; padding: 4px; }
+.jr-looks:has(> :nth-child(3)) { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }   /* winter goldfinch: summer, winter male, winter female */
+.jr-looks:has(> :nth-child(3)) svg { max-width: 100%; height: auto; }
 .jr-look { display: flex; flex-direction: column; align-items: center; padding: 6px 4px 8px; background: var(--cream); border: 1.5px dashed rgba(59,47,42,.25); border-radius: 4px; }
 .jr-look.seen { border-style: solid; border-color: rgba(59,47,42,.18); }
 .jr-look > svg { width: 104px; height: 104px; }
@@ -535,3 +538,15 @@
 .jr-xsheet .jr-stat b small { display: inline-flex; align-items: center; gap: 1px; margin-left: 3px; white-space: nowrap; }
 .jr-xsheet .jr-stat b small svg { width: 15px; height: 15px; }
 .jr-xgo { display: block; min-height: 44px; margin: 16px auto 4px; }
+
+/* ---------- seasons and rare plumages (v12) ---------- */
+.jr-chip.jr-migrant { background: #e9f0de; }
+.jr-rare { display: flex; gap: 12px; align-items: center; padding: 6px 4px; }
+.jr-rare-art { flex: 0 0 auto; }
+.jr-rare.has { border: 2px solid #e8b52a; border-radius: 6px; background: linear-gradient(135deg, rgba(255, 236, 170, .35), rgba(255, 250, 235, 0)); }
+.jr-rare.has .jr-rare-art svg { filter: drop-shadow(0 0 1px #6a5020) drop-shadow(0 0 4px rgba(232, 176, 42, .9)); }
+.jr-rare.has .jr-rare-art { filter: drop-shadow(0 0 2px #fff6d8) drop-shadow(0 0 5px rgba(232, 176, 42, .8)); }
+.jr-rare-art.empty { opacity: .6; }
+.stamp.jr-rare-stamp { color: #b8860b; border-color: #b8860b; }
+.jr-shot { position: relative; }
+.jr-rare-mark { position: absolute; right: 4px; top: 2px; color: #e8b52a; text-shadow: 0 0 3px #fffaf0; font-size: 14px; z-index: 2; }
