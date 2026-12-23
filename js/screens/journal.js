@@ -128,9 +128,9 @@ function seasonMonths(months) {
   const from = on.findIndex((x, i) => x && !on[(i + 11) % 12]), to = on.findIndex((x, i) => x && !on[(i + 1) % 12]);
   return from >= 0 ? `Mostly from ${MONTH_NAMES[from]} to ${MONTH_NAMES[to]}.` : '';
 }
-function silhouette(id, size, flip) {
+function silhouette(id, size, flip, props) {
   // The species' own shape, drawn as a dotted outline (filter + dot mask in CSS) with a "?" on top.
-  return `<span class="jr-sil" style="width:${size}px;height:${size}px">${birdSVG(id, { pose: 'perch', size, flip, edge: false })}<b>?</b></span>`;
+  return `<span class="jr-sil" style="width:${size}px;height:${size}px">${birdSVG(id, { pose: 'perch', size, flip, edge: false, ...(props === false ? { props } : {}) })}<b>?</b></span>`;
 }
 function hintFor(state, id) {
   const b = BIRD_BY_ID[id];
@@ -1228,7 +1228,7 @@ export function mount(el, ctx) {
     const fm = b.forms;
     const formsBlock = fm && st.seenHome ? `<h3 class="jr-sec">${esc(fm.base[0].toUpperCase() + fm.base.slice(1))} &amp; ${esc(fm.label)} ${st.looks.m && st.looks[fm.variant] ? '<small class="stamp jr-pair">both seen</small>' : ''}</h3>
       <div class="jr-looks">${[['m', fm.base, undefined], [fm.variant, fm.label, fm.variant]].map(([k, label, variant]) => `<div class="jr-look ${st.looks[k] ? 'seen' : ''} ${k === 'm' ? 'picked' : ''}" data-look="${variant || ''}"${st.looks[k] ? ` role="button" tabindex="0" aria-label="Show the ${esc(label)} one"` : ''}>
-        ${st.looks[k] ? birdSVG(id, { pose: 'perch', size: 104, variant, props: false }) : silhouette(id, 104, false)}
+        ${st.looks[k] ? birdSVG(id, { pose: 'perch', size: 104, variant, props: false }) : silhouette(id, 104, false, false)}
         <span class="jr-look-cap">${esc(label)}${st.looks[k] ? '' : ' · not yet'}</span></div>`).join('')}</div>
       <p class="jr-look-note note">${esc(fm.note)}</p>` : '';
     // the species' rare look (v12): a slot that fills when one turns up, with its best photo

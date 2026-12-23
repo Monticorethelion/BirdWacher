@@ -167,6 +167,9 @@ test('colour forms: about a third of eastern screech-owls are red, kept in the j
   const st = E.birdStatus(s, 'eastern_screech_owl');
   assert.ok(st.seenHome);
   assert.ok('r' in st.looks, 'the red form has a slot in the journal');
+  // a red one seen stays seen through a save and load
+  s.journal.eastern_screech_owl.looks.r = true;
+  assert.equal(E.birdStatus(E.migrate(JSON.parse(JSON.stringify(s))), 'eastern_screech_owl').looks.r, true);
 });
 
 test('save upgrade v12 -> v13: no clock yet (null), no owl visitors, then the first tick sets the clock', () => {

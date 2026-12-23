@@ -121,6 +121,13 @@ Poses: `perch`, `peck`, `sing`, `fluff`, `fly`, `sleep`. Each species must be re
 distinct (colour blocks, markings, silhouette) in a cut-paper / sticker style consistent with the
 scrapbook look. Also `keepsakeSVG(keepsakeId, {size})` for the 85 keepsakes (one per species).
 
+## Owls (1.14.0, `js/art/owl.js`)
+
+The six owls' art lives in `js/art/owl.js` (`owlSVG`, `owlAnchor`, `owlSignaturePose`, `OWL_KEEPSAKES`,
+`OWL_VARIANTS`, `owlDoorwaySVG`); `bird.js` hands every owl id to it, so screens keep calling `birdSVG` /
+`keepsakeSVG` as before. `itemSVG('owl_box', { occupant, pose, variant })` draws a sleeping owl's face in the box's
+doorway (`OWL_BOX_DOOR` gives the door's place in the item's box, for the porch). Review page: `demo/owls.html`.
+
 ## Seasons and rare looks (1.11.0)
 
 - `js/data/seasons.js`: climates, season names, migrant months, seasonal looks, rare looks (see ENGINE.md, "Seasons

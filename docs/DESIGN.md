@@ -46,6 +46,7 @@ explains that currency: where it comes from and what it buys (`js/help.js`).
   Northern Flicker (the red-shafted western form), Rufous Hummingbird and California Scrub-Jay on the Pacific Coast (15),
   Inca Dove, Hooded Oriole and Gilded Flicker in the Desert Canyon (15), House Sparrow, Song Thrush and Eurasian Jay in
   the English Hedgerow (15).
+- Plus six night birds, one owl per region (1.14.0, see "Night and owls"), 91 in all.
   24 were added in 1.6.0 (four per region; see [DECISIONS.md](DECISIONS.md), 2026-12-22). Rarity per region: four 1s,
   three 2s, two 3s, two 4s and one 5; the second wave adds a 1, a 2 and a 3 to each of its regions.
 - Each bird has a rarity from 1 (common) to 5 (very rare), favourite foods, favourite furniture or toys, a shyness,
@@ -297,6 +298,28 @@ twinkles, a gold ring opens when it lands, and a note says "Something unusual is
 long again, leaves at least one golden feather, and its first photo pays a bonus (60 coins times the bird's rarity
 coin, plus 2 golden feathers) on a gold-edged print. Each species has a "Rare look" slot in its journal page with
 the best photo, the first date and the number of visits; the journal header counts rare looks.
+
+## Night and owls
+
+Added in 1.14.0 (Monti, 2026-12-23: "We should consider some night birds too. Owls showing up at night might be a
+nice addition to the more boring night scenes." Monti chose "Two parts, owls first"; this is part 1).
+
+- **The porch keeps the phone's hours.** From 8 PM to 5 AM local time the day birds mostly roost: about a tenth as
+  many come. Dawn (5-8) and dusk (5-8 PM) are still busy. The seed on the feeder lasts the night.
+- **The porch light** comes on at dusk. Moths flutter round the string lights, and round any Porch Lantern.
+- **Owls**, one per region, on your home list from the start: Eastern Screech-Owl (Eastern Backyard), Western
+  Screech-Owl (Pacific Coast), Elf Owl (Desert Canyon, mostly April to August), Tawny Owl (English Hedgerow),
+  Black-and-white Owl (Rainforest Lodge) and Australian Boobook (Outback Station). They come at dusk, at night and at
+  dawn, sit on the railing ends (at most two at once), want no seed and take no feeder seat. Owls of other regions can
+  be brought home from trips like any bird. They leave gifts and keepsakes and can be photographed.
+- **The Owl Box** (furniture, 70 trinkets): by day an owl that likes it may sleep in it, and you see its face in the
+  doorway.
+- **Grey and red:** about a third of Eastern Screech-Owls are the red (rufous) form. The journal page has a slot for
+  each, like the male and female pages.
+- **Journal:** owls show an "After dark" chip instead of foods, and their hints say "comes after dark".
+- **Without the phone's clock** (an old save before its first tick) there is no night: the porch plays as before.
+- **Part 2, still to build:** the other six night birds (nighthawks, pauraque, frogmouth, saw-whet, barn owl),
+  "heard" journal pages, and the trail cam's night look.
 
 ## Long game
 

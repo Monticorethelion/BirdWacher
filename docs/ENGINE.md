@@ -58,7 +58,9 @@ Treat the state as read-only outside the engine. It is plain JSON (safe to `JSON
 
 ```js
 {
-  version: 11,                    // migrate() upgrades any older save; the storage key never changes (see "Saves")
+  version: 13,                    // migrate() upgrades any older save; the storage key never changes (see "Saves")
+  tzOffset: null | minutes,       // v13: the phone's Date#getTimezoneOffset, set by the store each tick; null = no clock, no night rules
+  nextNightAt: null | ms,         // v13: the next owl arrival (its own memoryless process beside the day birds')
   createdAt, lastTick,            // ms
   rng,                            // uint32 PRNG state
   nextId,                         // counter behind every generated id
@@ -836,6 +838,37 @@ Data in `js/data/seasons.js`: `REGION_CLIMATE` (north / south / tropic), `SEASON
 - **Pacing** (casual sim, 30 days): about 7 to 14 rare visits a month (2 to 3 a week, many while away), the first
   in days 1 to 10.
 
+## Night and owls (v13, 1.14.0)
+
+Monti, 2026-12-23: "Owls showing up at night might be a nice addition to the more boring night scenes."
+
+- **The porch's clock:** `setTimeZone(state, offset)` (not an action; the store calls it at load and on every tick with
+  `new Date(now).getTimezoneOffset()`) stores `tzOffset` and redraws the arrivals when it changes. `porchTime(state, t)`
+  is the local band: `dawn` 5-8, `day` 8-17, `dusk` 17-20, `night` 20-5, or `null` with no clock. With no clock
+  (`tzOffset` null: old saves before their first tick, and tests that never set it) the night rules are off and the
+  game plays exactly as before. `nextEvent` wakes at each band change ('band') and redraws arrivals (memoryless, so
+  the step size never changes results).
+- **Day birds at night:** every day bird's rate is multiplied by `TUNING.night.dayShare` (0.1) in the `night` band.
+  Seed still spoils and the gift pile still fills, so a casual player earns about 11% less by day 30 (see Pacing).
+- **Night birds** (`bird.night: true`, `diet: []`): the six owls, one per region. They are not in `poolRates` but in
+  `nightPool(state, t)`: rate = `visitsPerHour[rarity - 1] × night.draw (0.4) × share × (1 + likeBonus × liked) ×
+  invite × reserve × fame (rarity 3+) × season`, where share is 1 at night, `night.twilight` (0.35) at dusk and dawn
+  and 0 by day. They land on their own spot `'night'`, perches 0 and 1 (`night.perches`, the two railing ends), stay
+  `night.stayMs` (15-35 min), take no seed and use no feeder seat; gifts, photos, keepsakes, grants and the journal
+  treat them like any home bird. An owl is always `why: 'night'`.
+- **The Owl Box** (`owl_box`, furniture, 70 trinkets): by day an owl that likes it may roost in it (`why: 'roost'`,
+  share `night.roost` 0.15, stay `night.roostStayMs` 1-2.5 h, spot = the box's porch spot). `visitorPose` keeps a
+  roosting owl mostly `sleep`; the porch draws only its face in the box's doorway (`OWL_BOX_DOOR`).
+- **Colour forms:** `bird.forms` (`{variant, share, label, base, note}`, only the Eastern Screech-Owl: red, 0.35)
+  makes `lookOf` return the variant for that share of visitors by a hash of the poseSeed (no RNG). The journal keeps
+  `looks.r`; `birdStatus().looks` has the slot.
+- **Helpers:** `birdNeeds` adds `night` (and `comesNow` follows the hour); `visitChances` gives owls `reason`
+  `'daytime'` (wrong hour) or `'no_clock'`, `share` 0, and `perHour` from the night stay; `keepsakeOdds` counts an
+  owl's visits per day over the night and twilight hours (`nightVisitsPerDay`) and gives it no food tip; `inviteInfo`
+  reads owls from the night pool.
+- **Pacing:** with tz 0 and the sim's 07:00 start, an Eastern Screech-Owl comes about 6 to 10 times a night and sits
+  for about 25 minutes, so most nights have an owl on the railing for a few hours.
+
 ## Expeditions
 
 Monti, 2026-12-22: "destinations that aren't tied to regional start locations but you can try to find extremely rare
@@ -1138,6 +1171,7 @@ Porch spots: 3 to start; the 4th costs 120 coins + 15 trinkets, the 5th 450 coin
 | `startSpots` / `spotPrices` | 3 / see Items | porch spots |
 | `giftPileCap` | 360 | gifts that can wait (>= biggest feeder capacity / smallest bite) |
 | `spoilPerHour` | 1 | seed units lost per hour |
+| `night` | dayShare 0.1, draw 0.4, twilight 0.35, roost 0.15, perches 2, stayMs 15-35 min, roostStayMs 1-2.5 h | night and owls (v13), see "Night and owls" |
 | `biteBySize` | s 1, m 2, l 3 | seed units per visit |
 | `flurryMs`, `flurryMult`, `flurryCooldownMs`, `flurryBelow` | 4 min, x4 (regulars only), 20 min, 0.5 | fresh-seed flurry |
 | `firstArrivalMs` | 30-42 s | the very first bird |
@@ -1200,6 +1234,11 @@ that region's fare only (`fareStep`). All 40 trips cost about 16,000 coins. The 
 less, so the first trip is affordable inside the first session or two.
 
 ## Pacing (measured with `tools/sim.mjs`)
+
+**Night and owls, 91 birds** (`node tools/sim.mjs casual 40 1 eastern_backyard`, the sim now sets tz 0, 2026-12-23):
+home region complete day 5.4 (was 4.6 with 85 birds and no night); all 91 on the home list day 33.0 (85 birds: day
+28.0); coins earned by day 30 64,556 (72,474), visits 8,386 (10,001), stream subscribers 18,307 (15,015). Six more
+birds add about five days of trips; the quiet nights cost about 11% of the coins. No tuning was changed.
 
 **79 birds, second wave part 1** (same command, 2026-12-23): home region complete day 5.0 casual / 3.3 obsessive /
 6.5 neglectful; all 79 on the home list day 26.6 casual (25.2 .. 27.6), 23.2 obsessive (22.2 .. 24.3), not reached
@@ -1363,6 +1402,11 @@ still comes about 0.07 times an hour and the porch earns about a tenth of what i
   `cost {coins: 1e15, feathers: 9999, trinkets: 9999}` refunds 500 / 1 / 60). `guide` is read as `!!guide` (like
   trips). Clues are clamped to the new `pityClues` (7).
   Screens loop 3 (same v11, the field was simply added; VERSION stays 11): every save gets `expeditionNotes` (null when absent).
+- v12 -> v13 (night and owls, 1.14.0): `tzOffset` (a finite offset within ±16 h, else null) and `nextNightAt` (finite
+  or null) are added; the store sets the clock on the first tick. Each home region's owl joins the home list of a save
+  whose region has one (old home lists are just region birds plus trip birds). Visitors: an owl is kept only on spot
+  `'night'` (perch 0 or 1, `why: 'night'`) or roosting in a placed Owl Box (`why: 'roost'`), else dropped; no owl is
+  left in `waiting`. Tested in `tests/night.test.js` and `tests/save-upgrade.test.js`.
 - v11 -> v12 (seasons and rare plumages, 1.11.0): no new top-level fields. Journal entries keep a seasonal look
   (`looks.w`, `looks.e`, `looks.wf`) only for a species in `SEASON_LOOKS` (`wf`, the winter female, only with `f`).
   `e.rare` (`{look, firstAt, seen, photo}`) is repaired: `look` is always `rareLookOf(id)`, `firstAt` must be a finite
@@ -1393,8 +1437,8 @@ still comes about 0.07 times an hour and the porch earns about a tenth of what i
 - `store.dispatch` calls `engine.advance` itself and drops those events before running the action;
   actions also catch up internally, so nothing is lost in the state, but a toast for something that
   happened in the last second before a tap can be missed.
-- `timeOfDay` uses the device's local clock; it only labels photos and picks backdrops, it never
-  changes the simulation.
+- `timeOfDay` uses the device's local clock; it only labels photos and picks backdrops. Since v13 the simulation's
+  own clock is `porchTime(state, t)`, from the saved `tzOffset` (see "Night and owls").
 - Keepsakes are now rare and slow (weeks, not hours). The journal should make the hunt visible:
   `birdStatus().keepsakeMood` / `keepsakeOdds()` give a warm word per bird and `tips` say what would
   help (its favourite food, a favourite seat, upgrading that seat). The `keepsake` event deserves a

@@ -378,6 +378,8 @@ export function migrate(saved) {
     const sl = SEASON_LOOKS[id];                   // v12: a seasonal look (winter, eclipse) once it has visited in it
     if (sl && lk && lk[sl.variant]) ne.looks[sl.variant] = true;
     if (sl && sl.fVariant && lk && lk[sl.fVariant] && ne.looks.f) ne.looks[sl.fVariant] = true;
+    const fm = BIRD_BY_ID[id].forms;   // v13: a colour form seen (the red screech-owl)
+    if (fm && lk && lk[fm.variant]) ne.looks[fm.variant] = true;
     // v12: the species' rare look, once one has visited: {look, firstAt, seen, photo (its best photo, or null)}
     const r = e.rare;
     if (r && typeof r === 'object' && typeof r.firstAt === 'number' && isFinite(r.firstAt)) {

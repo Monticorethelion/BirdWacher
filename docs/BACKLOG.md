@@ -35,7 +35,7 @@ Ideas, open questions and unbuilt plans. Nothing here is decided. When Monti app
 - **Seasonal and time-of-day birds:** rare birds that only come in certain seasons or at certain times of day.
   Suggested by Claude on 2026-11-28, never approved.
 - **Night birds and the porch light** (Monti's idea, 2026-12-23: "We should consider some night birds too. Owls
-  showing up at night might be a nice addition to the more boring night scenes."). **Approved 2026-12-23 ("Two parts, owls first"), see [DECISIONS.md](DECISIONS.md).** Claude's plan:
+  showing up at night might be a nice addition to the more boring night scenes."). **Approved 2026-12-23 ("Two parts, owls first"), see [DECISIONS.md](DECISIONS.md). Part 1 (night rules, porch light and moths, Owl Box, six owls) built in 1.14.0; part 2 still to build.** Claude's plan:
   [Night birds and the porch light](https://claude.ai/artifact/Ry3Xc6FU2MkKVMStZax6pU). Day birds mostly roost from
   8 PM to 5 AM (the seed lasts the night); the porch light comes on at dusk with moths round it; the Porch Lantern draws
   moth hunters; a new Owl Box draws box-nesting owls (now and then one dozes in its doorway by day); night birds are
@@ -108,6 +108,17 @@ What the critics still want:
 - **Whole game:** common birds crowd the porch, the feeder runs dry if you neglect the game, and the porch is
   always dark for evening players. The whole game hasn't been rescored since the 2026-11-30 fixes.
 
+- **Owls, critic leftovers** (1.14.0, 2026-12-23). Final birder critic after 3 loops: 8/10 polish, 8.5/10 accuracy
+  ("nearly, not fully" wowed). Boobook 9/9, Black-and-white 9/8.5, Eastern Screech 9/8.5, Western Screech 8.5/8.5,
+  Tawny 8/8, Elf 7.5/8. Still wanted:
+  - Peck pose: the three-quarter head lets an ear tuft stick out like a horn and squashes the face.
+  - Fly pose: the shared template gives a cape look; the Black-and-white Owl's tail reads like a comb; the Elf Owl's
+    head is too big and its wings too long in flight.
+  - Tawny Owl: a crisper facial-disc rim and finer mottling. Black-and-white Owl: barring on the nape, a darker iris.
+    Elf Owl: the white throat strip; its face sits deep in the Owl Box hole.
+  - Gift pose: a pellet should not be carried in the bill, and the gift halo covers the bill.
+  - Owl Box at night: the face in the doorway could be dimmed to match the night porch.
+  - Not done by the critics: the night porch with an owl was checked by Claude on screenshots only.
 - **Expeditions, critic leftovers** (1.7.0, 2026-12-22). Final scores: rules 8.5/10 safety and 6.5/10 feel; screens
   7/10 vs Neko Atsume 8.5; Hokkaido art 8.5/10 polish and 8.5/10 accuracy (birder critic, "mostly wowed").
   - A finished place has little pull to go back: a revisit returns less than its fare and the legend is caught once.
