@@ -898,7 +898,7 @@ function camBirdsTick(body, si, now) {
       o.spot = pk;
       Object.assign(o.el.style, { left: `${box.left.toFixed(2)}%`, top: `${box.top.toFixed(2)}%`, width: `${box.w.toFixed(2)}%`, zIndex: String(Math.round(box.top * 10) - i * 40) });
     }
-    if (o.pose !== pose || o.flip !== box.flip) { o.pose = pose; o.flip = box.flip; o.el.classList.toggle('flip', box.flip); o.el.innerHTML = birdSVG(b.speciesId, { pose, size: 96, flip: box.flip, props: false, variant: E.lookOf(b.speciesId, b.poseSeed) || undefined }); }
+    if (o.pose !== pose || o.flip !== box.flip) { o.pose = pose; o.flip = box.flip; o.el.classList.toggle('flip', box.flip); o.el.innerHTML = birdSVG(b.speciesId, { pose, size: 96, flip: box.flip, props: false, variant: E.lookOf(b.speciesId, b.poseSeed, b.at) || undefined }); }
     o.el.classList.toggle('tussle', !!(tus && (b.speciesId === tus.sp || b.speciesId === tus.other)));
   }
   // the critter crashing the buffet
