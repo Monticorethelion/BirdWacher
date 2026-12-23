@@ -2,8 +2,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as E from '../js/engine.js';
-import { BIRDS, BIRD_BY_ID } from '../js/data/birds.js';
-import { choiceHTML } from '../js/screens/travel.js';
+import { BIRDS } from '../js/data/birds.js';
+import { choiceHTML, needsHTML } from '../js/screens/travel.js';
 
 const T0 = Date.UTC(2026, 5, 1, 12);
 
@@ -16,4 +16,13 @@ test('every bird a trip can spot is drawn as a choice for the way home, owls too
     assert.doesNotMatch(html, /undefined|null/, b.id);
   }
   assert.match(choiceHTML(s, 'western_screech_owl'), /hunts moths and mice after dark/);
+});
+
+test('the card of an owl brought home does not ask for food it never eats', () => {
+  const s = E.createInitialState(T0, 7);
+  for (const b of BIRDS) {
+    const html = needsHTML(s, b.id);
+    if (b.night) { assert.doesNotMatch(html, /likes to eat|Put out its food|<ul>/, b.id); assert.match(html, /after dark/, b.id); }
+    else assert.match(html, /likes to eat.*<li>/, b.id);
+  }
 });

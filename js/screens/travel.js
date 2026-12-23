@@ -499,7 +499,8 @@ export function choiceHTML(state, id, { picked = false, wanted = false } = {}) {
             </button>`;
 }
 
-function needsHTML(state, id) {
+/** What the bird you brought home wants from the porch. Exported for the tests. */
+export function needsHTML(state, id) {
   const n = E.birdNeeds(state, id);
   if (!n) return '';
   const foods = n.foods.map(f => {
@@ -507,6 +508,7 @@ function needsHTML(state, id) {
     return `<li><span class="tv-food sticker">${itemSVG(f.seedId, { size: 40 })}</span><span><b>${esc(iName(f.seedId))}</b>${f.favourite ? ' <span class="tv-fav">favourite</span>' : ''}<br><small>${f.seedId === 'mixed_seed' ? 'free, always out' : fits}</small></span></li>`;
   }).join('');
   const likes = n.likes.length ? `<p class="tv-likes">Also fond of: ${n.likes.map(l => `<b>${esc(iName(l.itemId))}</b>`).join(', ')}</p>` : '';
+  if (n.night) return `<div class="tv-needs"><p class="label">A night bird</p><p class="tv-when">It hunts moths and mice and wants no seed. Look for it on the porch after dark.</p>${likes}</div>`;
   const when = n.comesNow
     ? 'Your porch already tempts it. Keep the feeder full and watch for it.'
     : 'Put out its food or a favourite thing to lure it to the porch.';
