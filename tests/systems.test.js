@@ -487,7 +487,7 @@ test('trips: home keeps running, sightings appear during the trip and are marked
   assert.equal(E.birdStatus(s, r.speciesId).enabled, true);
 });
 
-test('trips never repeat: one trip per bird completes a region, then the roster (63 to 67 trips), then souvenirs', () => {
+test('trips never repeat: one trip per bird completes a region, then the roster (69 to 73 trips), then souvenirs', () => {
   for (const seed of [1, 2, 3]) for (const home of [REGIONS[seed % 6].id, REGIONS[(seed + 3) % 6].id]) {
     const s = start(seed, home);
     let t = T0, trips = 0;
@@ -516,7 +516,7 @@ test('trips never repeat: one trip per bird completes a region, then the roster 
       trips++;
       assert.ok(trips < 400);
     }
-    const away = BIRDS.filter(b => b.region !== home).length;   // 79 less the home region's 12, 15 or 16 birds
+    const away = BIRDS.filter(b => b.region !== home).length;   // 85 less the home region's 12, 15 or 16 birds
     assert.equal(s.stats.trips, away, `exactly one bird per trip: ${away} trips for ${away} birds`);
     assert.equal(new Set(s.homeList).size, BIRDS.length);
     const done = E.journalCompletion(s);
@@ -546,8 +546,9 @@ test('trips: rarer birds are less likely to be the one that comes home first', (
     const r = E.actions.finishTrip(s, {}, s.trip.endsAt);
     firstPick[BIRD_BY_ID[r.speciesId].rarity]++;
   }
-  // per bird: three rarity-1 birds, two rarity-2, one each of 3, 4, 5
-  const per = { 1: firstPick[1] / 3, 2: firstPick[2] / 2, 3: firstPick[3], 4: firstPick[4], 5: firstPick[5] };
+  // per bird: divide by how many English Hedgerow birds have each rarity (five 1s, four 2s, three 3s, two 4s, one 5 since the second wave)
+  const n = r => BIRDS.filter(b => b.region === 'english_hedgerow' && b.rarity === r).length;
+  const per = { 1: firstPick[1] / n(1), 2: firstPick[2] / n(2), 3: firstPick[3] / n(3), 4: firstPick[4] / n(4), 5: firstPick[5] / n(5) };
   assert.ok(per[1] > per[3] && per[3] > per[5], JSON.stringify(per));
   assert.ok(per[1] > 2.5 * per[5], JSON.stringify(per));
   assert.ok(firstPick[5] > 0 && firstPick[4] > 0, 'but every bird can turn up');
