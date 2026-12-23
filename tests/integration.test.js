@@ -112,6 +112,59 @@ test('railing: a bird that finds every seat taken waits for the next free one in
   assert.deepEqual(s.waiting, []);
 });
 
+test('railing: seats the player makes go to the birds already waiting, longest wait first', () => {
+  // a full porch (a bath in spot 0) with somebody on the railing
+  const full = seed => {
+    const s = start(seed);
+    s.coins = 5000; s.trinkets = 500;
+    for (const itemId of ['bird_bath', 'welcome_mat', 'tube_feeder', 'suet_cage']) assert.equal(E.actions.buyItem(s, { itemId }, T0).ok, true);
+    E.actions.placeItem(s, { itemId: 'bird_bath', spot: 0 }, T0);
+    for (let t = T0; t < T0 + 2 * DAY; t += 20000) {
+      E.advance(s, t);
+      if ((t - T0) % HOUR === 0) E.actions.refillSeed(s, { seedId: 'mixed_seed' }, t);
+      if (E.waitingBirds(s, t).length && E.availableSpots(s).freeSeats === 0) return s;
+    }
+    return null;
+  };
+  const act = (s, name, payload) => { const r = E.actions[name](s, payload, s.lastTick); assert.equal(r.ok, true, `${name}: ${r.error}`); return r; };
+  const ways = {
+    'a new piece': s => act(s, 'placeItem', { itemId: 'welcome_mat', spot: 1 }),
+    'a moved piece': s => act(s, 'placeItem', { itemId: 'bird_bath', spot: 1 }),
+    'another feeder': s => act(s, 'placeItem', { itemId: 'tube_feeder' }),
+    'a feeder that needs other seed, then a refill': s => {
+      const swap = act(s, 'placeItem', { itemId: 'suet_cage' });
+      assert.ok(!swap.events.some(ev => ev.type === 'birdArrived'), 'nobody sits down to an empty feeder');
+      s.pantry.suet_cake = 100;
+      return act(s, 'refillSeed', { seedId: 'suet_cake' });
+    },
+  };
+  for (const [way, make] of Object.entries(ways)) {
+    let porches = 0;
+    for (let seed = 1; seed <= 12; seed++) {
+      const s = full(seed);
+      if (!s) continue;
+      porches++;
+      const t = s.lastTick, queue = E.waitingBirds(s, t).map(w => w.speciesId);
+      const events = make(s).events, landed = events.filter(ev => ev.type === 'birdArrived');
+      assert.ok(landed.length > 0, `${way}, seed ${seed}: ${queue[0]} stays on the railing`);
+      assert.deepEqual(landed.map(ev => ev.speciesId), queue.slice(0, landed.length), way);
+      assert.ok(landed.every(ev => ev.at === t && s.visitors.some(v => v.id === ev.visitorId)));
+      assert.ok(events.findIndex(ev => ev.type === 'itemPlaced' || ev.type === 'seedRefilled') < events.indexOf(landed[0]), 'the seat is there before the bird');
+      assert.ok(!E.waitingBirds(s, t).length || E.availableSpots(s).freeSeats === 0, `${way}, seed ${seed}: a bird waits beside a free seat`);
+      // one big step from here is the same as many small ones
+      const small = structuredClone(s), end = t + T.awayMs - 1;
+      E.advance(s, end);
+      for (let u = t; u < end;) E.advance(small, u = Math.min(end, u + 7000));
+      for (const k of ['visitors', 'waiting', 'nextArrivalAt', 'rng', 'gifts', 'cooldowns']) assert.deepEqual(small[k], s[k], `${way}: ${k}`);
+    }
+    assert.ok(porches > 0, way);
+  }
+  // putting a piece away takes its seats along: the bird keeps waiting
+  const s = full(1), before = structuredClone(s.waiting);
+  act(s, 'removeItem', { spot: 0 });
+  assert.deepEqual(s.waiting, before);
+});
+
 test('a new porch: the rarest birds take a few days to find it, then come at their full rate', () => {
   const s = start(6);
   assert.equal(E.porchFame(s, T0), T.newPorchShare);

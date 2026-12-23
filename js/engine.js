@@ -1856,18 +1856,17 @@ function dropStaleWaiting(state, t) {
   state.stats.missed += state.waiting.length - keep.length;
   state.waiting = keep;
 }
-/** A seat just came free: the longest-waiting bird on the railing takes it. */
+/** Birds on the railing take the free seats, the longest-waiting first. Runs after a bird leaves and after every player action. */
 function seatWaiting(state, t, events) {
   dropStaleWaiting(state, t);
-  if (!state.waiting.length || seedAmount(state, t) <= 0) return;
-  for (const w of state.waiting) {
+  for (const w of state.waiting.slice()) {
+    if (seedAmount(state, t) <= 0) return;
     const bird = BIRD_BY_ID[w.speciesId];
     if (isPresent(state, bird.id) || !isEnabled(state, bird.id) || !state.homeList.includes(bird.id)) continue;
     const place = pickSpot(state, bird, w.why);
     if (!place) return;
     state.waiting.splice(state.waiting.indexOf(w), 1);
     land(state, bird, w.why, place, openingPhase(state, poolRates(state, t), t), t, events);
-    return;
   }
 }
 function land(state, bird, why, place, phase, t, events) {
@@ -2209,13 +2208,14 @@ export function advance(state, now) {
 }
 
 // ───────────────────────────── actions ─────────────────────────────
-/** Wraps an action: catches the clock up first, keeps caches fresh, merges events. */
+/** Wraps an action: catches the clock up first, seats waiting birds if it made room, keeps caches fresh, merges events. */
 function action(fn) {
   return (state, payload, now) => {
     now = Math.max(Math.floor(now ?? state.lastTick), state.lastTick);
     const pre = now > state.lastTick ? advance(state, now) : [];
     const events = [];
     const res = fn(state, payload || {}, now, events) || {};
+    if (res.ok !== false) seatWaiting(state, now, events);
     sync(state, now);
     if (res.ok === false) return pre.length ? { ...res, events: pre } : res;
     return { ok: true, ...res, events: [...pre, ...events] };
