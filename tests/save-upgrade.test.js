@@ -226,6 +226,20 @@ test('import and "Put this one back": the first game returns with its porch note
   assert.equal(readImport(st.getItem(BACKUP_KEY)).extras[LEDGER], notes(other, 'blue_jay'));
 });
 
+test('an import that does not fit is refused, and nothing is changed', () => {
+  const LEDGER = 'porchlight.journal.ledger';
+  const mine = E.migrate(fixtureV3()), other = E.migrate({ ...fixtureV3(), createdAt: T0 + HOUR, coins: 5 });
+  const slots = { [SAVE_KEY]: JSON.stringify(mine), [LEDGER]: 'my notes', [BACKUP_KEY]: JSON.stringify(E.migrate(fixtureV2())) };
+  for (const full of [BACKUP_KEY, LEDGER, SAVE_KEY]) for (const kept of [true, false]) {
+    const st = memoryStorage(slots);
+    if (!kept) st.removeItem(BACKUP_KEY);
+    const before = [...st.map].sort(), put = st.setItem;
+    st.setItem = (k, v) => { if (k === full && v !== slots[k]) throw new Error('quota'); put(k, v); };   // the new text does not fit, the old one does
+    assert.equal(writeImport(st, other, { [LEDGER]: 'their notes' }), false, `no room for ${full}`);
+    assert.deepEqual([...st.map].sort(), before, `no room for ${full}`);
+  }
+});
+
 test('save upgrade: owned furniture, its spot and the feeder setup carry over', () => {
   const s = E.migrate(fixtureV1());
   assert.equal(s.owned.flower_box, 1);

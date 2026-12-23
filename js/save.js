@@ -102,11 +102,20 @@ export function summarize(state) {
   };
 }
 
-/** Swap in an imported save (and its per-save notes, if it carried any). The save it replaces is kept under BACKUP_KEY, with its own notes. */
+/**
+ * Swap in an imported save (and its per-save notes, if it carried any). The save it replaces is kept under BACKUP_KEY, with its own notes.
+ * All or nothing: false means something did not fit, and storage is as it was.
+ */
 export function writeImport(storage, state, extras) {
   const current = get(storage, SAVE_KEY);
-  if (current) put(storage, BACKUP_KEY, withExtras(current, storage));
-  const ok = put(storage, SAVE_KEY, JSON.stringify(state));
-  if (ok) for (const [k, v] of Object.entries(cleanExtras(extras))) put(storage, k, v);
-  return ok;
+  const next = { ...(current && { [BACKUP_KEY]: withExtras(current, storage) }), ...cleanExtras(extras), [SAVE_KEY]: JSON.stringify(state) };   // the save itself last
+  const before = [];
+  for (const [k, v] of Object.entries(next)) {
+    const old = get(storage, k);
+    if (put(storage, k, v)) { before.push([k, old]); continue; }
+    for (const [b] of before) storage.removeItem(b);   // all out first, so that the old texts fit again
+    for (const [b, text] of before) if (text !== null) put(storage, b, text);
+    return false;
+  }
+  return true;
 }

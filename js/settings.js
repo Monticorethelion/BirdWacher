@@ -102,10 +102,10 @@ export function openSettings(ctx) {
       : `<p class="set-warn">${esc(r.error)}</p>`;
   }
   const flush = () => { try { window.dispatchEvent(new Event('porchlight:flush')); } catch {} };   // the latest porch notes go into the copy
-  function swapIn(next) {
+  function swapIn(next, btn) {
     if (!next || !next.state) return;
     flush();
-    if (!store.replace(next.state, next.extras)) toast('Could not save that here (storage is full or blocked).');
+    if (!store.replace(next.state, next.extras)) btn.parentElement.outerHTML = `<p class="set-warn" role="alert">There is no room to save that here, so nothing was changed. Download your current save first to be safe, then free some space and try again.</p>`;
   }
 
   fileInput.onchange = async () => {
@@ -124,9 +124,9 @@ export function openSettings(ctx) {
     else if (act === 'file') fileInput.click();
     else if (act === 'check') check(inp.value);
     else if (act === 'cancel') { pending = null; checkOut.innerHTML = ''; }
-    else if (act === 'apply') swapIn(pending);
+    else if (act === 'apply') swapIn(pending, b);
     else if (act === 'restore') {
-      if (b.dataset.sure) swapIn(backupCheck);
+      if (b.dataset.sure) swapIn(backupCheck, b);
       else { b.dataset.sure = '1'; b.textContent = 'Tap again to swap them'; b.classList.replace('secondary', 'berry'); }
     }
     else if (act === 'copy-corrupt') toast(await copyText(corrupt, out) ? 'Damaged save copied.' : 'Could not copy it.');
