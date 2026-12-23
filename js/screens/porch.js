@@ -676,7 +676,7 @@ export function mount(el, ctx) {
     const t = now();
     const waitingIds = new Set(E.waitingBirds(st(), t).map(w => w.speciesId));
     const resting = [...yard.keys()].filter(id => !waitingIds.has(id)).length + yardReserve.size;
-    if (!b.el.classList.contains('startled') && E.timeOfDay(t) !== 'night' && !yard.has(b.speciesId) && hash01(vid + 'rail') < 0.6 && resting < 1 && yard.size < 5) {
+    if (!b.el.classList.contains('startled') && !BIRD_BY_ID[b.speciesId]?.night && E.timeOfDay(t) !== 'night' && !yard.has(b.speciesId) && hash01(vid + 'rail') < 0.6 && resting < 1 && yard.size < 5) {
       const x = yardSpot(b.box ? b.box.left + b.box.w / 2 : 0.5);
       if (x != null) {
         const box = yardBox(b.speciesId, x), br = boxEl.getBoundingClientRect(), from = b.el.getBoundingClientRect();
@@ -691,7 +691,7 @@ export function mount(el, ctx) {
           a.onfinish = () => {
             b.el.remove(); yardReserve.delete(b.speciesId);
             if (!mounted || yard.has(b.speciesId) || st().visitors.some(v => v.speciesId === b.speciesId)) return;
-            addYardBird(b.speciesId, x, false, Math.min(st().cooldowns[b.speciesId] || 0, now() + 150000), b.look);
+            addYardBird(b.speciesId, x, false, Math.min(st().cooldowns[b.speciesId] || 0, now() + 150000));
           };
           setTimeout(() => b.el.remove(), 1600);
           return;
@@ -800,6 +800,7 @@ export function mount(el, ctx) {
     for (const w of E.waitingBirds(s, t)) out.set(w.speciesId, { waiting: true, until: w.until, score: 10 });
     if (fi.empty) return out;
     for (const r of E.visitChances(s, t)) {
+      if (r.night) continue;   // an owl does not rest here: it flies off to hunt
       if (!r.enabled || r.present || yardReserve.has(r.speciesId) || out.has(r.speciesId)) continue;
       if (!(r.coolingUntil && r.coolingUntil > t)) continue;
       out.set(r.speciesId, { cooling: true, until: Math.min(r.coolingUntil, t + 150000), score: 1 + hash01(r.speciesId + Math.floor(t / 240000)) });
@@ -811,15 +812,15 @@ export function mount(el, ctx) {
     const k = Math.floor((t + hash01(id + 'p') * 12000) / 12000);
     return ['perch', 'sing', 'perch', 'fluff', 'peck', 'perch'][Math.floor(hash01(id + k) * 6)];
   }
-  function addYardBird(id, x, animate, until, look) {
-    const box = yardBox(id, x);
+  function addYardBird(id, x, animate, until) {
+    const box = yardBox(id, x), { look, morph } = E.restingLook(st(), id, now());
     const el = h(`<button class="pb-ybird" data-species="${id}" aria-label="${esc(birdName(id))} on the railing: tap to say hello"
       style="left:${box.left * 100}%;top:${box.top * 100}%;width:${box.w * 100}%;height:${box.h * 100}%">
       <span class="pb-bird-move"><span class="pb-bird-bob"><span class="pb-bird-art"></span></span></span></button>`);
     if (box.flip) el.classList.add('flip');
     const r = hash01(id + 'yb');
     el.querySelector('.pb-bird-bob').style.animationDelay = `-${(r * 3).toFixed(2)}s`;
-    const y = { el, art: el.querySelector('.pb-bird-art'), x, until, pose: null, flip: box.flip, look: look || '' };
+    const y = { el, art: el.querySelector('.pb-bird-art'), x, until, pose: null, flip: box.flip, look, morph };
     yard.set(id, y);
     drawYardPose(id, y, now());
     if (animate && !reduceMotion()) el.classList.add(x < 0.5 ? 'arrive-l' : 'arrive-r');
@@ -830,7 +831,7 @@ export function mount(el, ctx) {
     const pose = yardPose(id, y, t);
     if (pose === y.pose) return;
     y.pose = pose;
-    y.art.innerHTML = birdSVG(id, { pose, size: 56, flip: y.flip, props: false, variant: y.look || undefined });
+    y.art.innerHTML = birdSVG(id, { pose, size: 56, flip: y.flip, props: false, variant: y.look || undefined, morph: y.morph || undefined });
     y.el.dataset.pose = pose;
   }
   function yardLeave(id) {

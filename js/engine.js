@@ -1994,6 +1994,7 @@ function depart(state, v, t, events, reason = 'left') {
   const bird = BIRD_BY_ID[v.speciesId];
   state.cooldowns[bird.id] = t + T.revisitMs[bird.rarity - 1];
   const e = entry(state, bird.id);
+  e.wore = { look: visitorLook(v), morph: v.morph || '' };   // for the railing, where it may rest a while (restingLook)
   // trail cam: an automatic snap of anybody the player did not photograph
   if (state.owned.trail_cam && v.photos === 0 && rnd(state) < ITEM_BY_ID.trail_cam.autoPhoto) {
     const pose = visitorPose(v, Math.floor((v.arrivedAt + t) / 2));
@@ -3070,6 +3071,15 @@ export function birdNeeds(state, speciesId, now = state.lastTick) {
 /** Birds waiting on the railing for a seat right now: [{speciesId, why, since, until}] (real birds: one lands as soon as a seat frees). */
 export function waitingBirds(state, now = state.lastTick) {
   return state.waiting.filter(w => w.until > now && !isPresent(state, w.speciesId));
+}
+/**
+ * What a bird on the railing wears: {look, morph}. One that rests there wears what it wore on its last visit; one that
+ * waits for a seat (or whose last visit was not written down) has a look that fits its species and the month.
+ */
+export function restingLook(state, speciesId, now = state.lastTick) {
+  const e = state.journal[speciesId], wore = e?.wore;
+  if (wore && !isWaiting(state, speciesId, now) && (wore.look === '' || e.looks[wore.look] === true)) return { look: wore.look, morph: wore.morph ? rareLookOf(speciesId) : '' };
+  return { look: lookOf(speciesId, hashInt(e?.lastSeenAt || 0, e?.visits || 0), now), morph: '' };
 }
 /** Price of the next porch spot, or null when all are unlocked. */
 export function nextSpotPrice(state) {
