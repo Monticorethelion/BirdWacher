@@ -33,8 +33,8 @@ Five tabs, plus onboarding and a Settings sheet behind the gear.
 | Porch | Watch visitors, collect gifts, take photos, place items, refill the feeder |
 | Shop | Buy seed (bag, sack, crate), feeders, furniture, toys, camera gear, stream treats; upgrade decor |
 | Studio | The livestream: craft the setup, fill it with food, go live, read recaps; science grants |
-| Journal | Bird catalog with photos, keepsake shelf, show/hide list for home visitors |
-| Travel | Plan trips, see sightings, bring a new bird home |
+| Journal | Bird catalog with photos, keepsake shelf, show/hide list for home visitors, and an Expeditions tab (one page per expedition, kept apart from the porch catalog) |
+| Travel | Plan trips, see sightings, bring a new bird home; plan expeditions (after the 5th trip), follow one while out, and open the field notes when it comes home |
 | Settings | Export and import your save |
 
 ## Regions and birds
@@ -98,6 +98,83 @@ Five tabs, plus onboarding and a Settings sheet behind the gear.
   invitations are open, you can't start another trip.
 - Fares depend on distance and grow a little as you collect a region. A local guide (paid in trinkets) makes a trip
   shorter and rare birds likelier. A finished region pays back the fare as a souvenir.
+
+## Expeditions
+
+- Special trips to places that are nobody's home, to look for extremely rare birds. They open after your fifth trip.
+- The first is the **Hokkaido Winter Marsh** (Japan, in winter): Red-crowned Crane, Whooper Swan, Steller's Sea Eagle,
+  Crested Kingfisher, Ural Owl, and the legend, **Blakiston's Fish Owl**. It costs 500 coins and a golden feather and
+  takes 8 hours. A guide (60 trinkets) makes it shorter and every bird likelier.
+- Expeditions use the same travel slot as trips: one trip or one expedition at a time. Birds waiting for an
+  invitation never hold an expedition back.
+- Each bird has its own odds. The right camera gear helps with some (the trail cam for the fish owl, the zoom lens
+  for the sea eagle, the tripod for the kingfisher, the parabolic mic for the Ural owl).
+- **Every expedition brings home a new bird** while any of the five commoner birds is still missing, and you always
+  find at least one bird. So the five come in five expeditions at most.
+- Expedition birds stay where they live: they never come to the porch, the feeder cam or the home list. Your first
+  find of each brings home a keepsake for it. Seeing a bird you already found pays a **footage fee**, and the rarer
+  the bird the more its footage is worth: 15 coins for a crane, 20 for a swan, 25 for the sea eagle, 45 for the
+  kingfisher, 55 for the Ural owl, and 150 coins and a golden feather for the fish owl again.
+- The fish owl is **extremely rare**. Missing it gives you a **clue**, and each clue is a new page in the diary: big
+  trout scales on the snowy bank, prints with two toes forward and two back, a pellet full of fish bones, a char
+  dropped on the ice with talon holes in it, a huge stiff feather, a deep duet on the recorder, the old hollow tree
+  where a pair nested last spring. Each clue makes the owl a little likelier, and after seven clues the next
+  expedition finds it for sure; with the trail cam, after six. Once you find it, every page of the diary is there to
+  read, even the ones your luck skipped. It brings home a carved fish owl for the porch (the Ainu call the fish owl
+  Kotan kor kamuy, the god who protects the village) and 3 golden feathers; finding all six birds gives 5 more.
+- **On screen.** The travel desk has an Expeditions section after the regions. Before the 5th trip it is one sealed,
+  frosted postcard that says how many trips are left and teases the place without naming its birds. After that, each
+  expedition is a card: its name and tagline, its six birds (found ones in colour; the rest as silhouettes with a
+  one-word hint that tells them apart without naming them: tall, heavy, fierce, quick, pale, and "legend"; never their
+  call), the legend's clue meter (pips only, the sure pip marked) with one line under it: the chance next time in words
+  and when it is sure ("Next time a very long shot, a long shot with a guide. Each miss adds a clue, sure at 6 (trail
+  cam)."; while an expedition is out there: "I'm out there now. This one might be it..."), a "Field kit and notes" fold
+  with the latest diary scrap in full and which camera gear helps which bird (birds not found yet stay unnamed), the
+  fare and the time, and a Plan button (or why not: a trip is out, an expedition is out, not enough saved). Planning opens an
+  expedition permit (expedition no., time, fare, what is promised, and the legend's chance in words, with or without
+  the guide; the permit is where the guide is offered). Chances are always words, never numbers: "a very long shot", "a
+  long shot", "maybe", "likely", "sure this time". While out, the expedition is a postcard like a trip's, with the
+  finds revealed so far right under "Wish you were here!" (up to six on a row), then the route, the time left and the
+  letter.
+- **Every first find is a surprise until the field notes.** While an expedition is out (and until the field notes are
+  opened) a bird found for the first time is never named: a commoner is its silhouette and a hint ("a pale bird",
+  "something tall, out on the snowfield") on the postcard, in the notes and in the away recap; birds found before are
+  named and "filmed again". A fish owl found for the first time is not even drawn: the postcard shows a glowing "?"
+  ("something at the stream"), the note says "something huge came down to the stream last night...", and the away
+  recap says "Something happened at the stream". The field notes are kept in the save until they are opened, so
+  closing the app (even with the owl still in the dark) brings them back the next time the travel desk is opened (the
+  travel tab keeps its "!", and a note on any other screen says they are waiting). Until then nothing else gives the
+  finds away: the top bar, the journal (its badge and pages), the porch's carved owl and the desk's card all show the
+  game as it was before the notes; the coins and feathers land as the legend's stamp does (or when the notes are
+  closed). Coming home opens the field notes: the first find big, with its keepsake, then the other finds, the clue
+  and its diary scrap, the footage fees, the completion bonus and what it all came to. A new commoner's silhouette
+  develops into colour like a print, then its name and the "First find" stamp. The fish owl gets a two-step moment:
+  the lights go down on the night scene and a dark shape wades into the stream (its call in a bubble); a tap ("Look
+  closer") brings the lights up over about a second, the owl's colour with them, gold rays burst, the name comes in
+  and one stamp lands ("The legend!"), then its keepsake and the carved owl. Both steps share one frame, so the card
+  never jumps. The travel tab shows "!" when an expedition is back, a note says so on any screen but the travel desk
+  (the postcard says it there), and the away recap shows the expedition's finds as cards ("4 birds on the
+  expedition") and one closing line when it is over, with "Open the field notes" (a recap with only expedition news
+  is never an empty card;
+  its buttons stay in view however long it is).
+- **In the journal:** an Expeditions tab with one page per expedition (its birds, keepsakes and diary scraps). A
+  found bird's page has its picture, blurb, call, fun fact, first-found date, how many expeditions it was seen on, what
+  its footage pays, and its keepsake. Birds not found yet are silhouettes with a hint ("tall, out on the snowfield")
+  and their chance next time in words; their call is kept for when they are found. The legend's page lists the diary
+  scraps found so far (empty slots for the rest) and its souvenir. Expedition birds stay out of the porch
+  catalog, its counts, the visiting list and the keepsake shelf.
+- **On the porch:** once found, the carved fish owl stands at the far left of the railing, clear of the corner post
+  (tap it for a line about it). The first time the porch shows it, it glows and hops and a note says where it came
+  from. Railing birds keep clear of it.
+- The expedition birds, keepsakes, scenes and the carved owl are placeholder drawings until the art step
+  (`js/art/expedition.js`).
+- A finished expedition can be **revisited** for half the coins and no feather: no new birds, but footage fees, the
+  chance of the fish owl again, and the joy of watching cranes dance. On average a revisit costs more than it brings
+  home; a lucky one can come out ahead.
+- Odds: with no gear and no guide the fish owl comes on the 7th expedition (median; 8th at worst), and so does the
+  whole set, since the other five come in five expeditions at most. With the trail cam, the 6th (7th at worst); with
+  every camera and a guide, the 4th (7th at worst). About 1 in 25 players find it on their very first expedition. No
+  expedition ever comes home with nothing: a new bird or a clue every time.
 
 ## The livestream (feeder cam)
 

@@ -37,6 +37,7 @@ Target viewport: 390x844 portrait; must also work at 360x640. Tap targets at lea
 | --- | --- | --- |
 | `index.html`, `styles/base.css`, `js/main.js`, `js/store.js`, `js/clock.js`, `js/ui.js`, `js/save.js`, `js/settings.js`, `js/art/icons.js`, `sw.js`, `manifest.webmanifest` | foundation | shell. **Do not edit** from another part. |
 | `js/data/birds.js`, `js/art/bird.js`, `demo/birds.html` | birds | roster + bird illustrations |
+| `js/data/expeditions.js`, `js/art/expedition.js` | birds | expedition places and birds (v11) + their art (placeholders until the art step) |
 | `js/data/items.js`, `js/engine.js`, `tests/*.test.js`, `docs/ENGINE.md`, `tools/sim.mjs` | engine | rules, economy, simulation |
 | `js/art/items.js`, `js/art/scenery.js`, `demo/items.html` | item-art | item + backdrop illustrations |
 | `js/screens/porch.js`, `js/screens/notify.js`, `styles/porch.css` | porch | main porch scene; global event toasts / away recap / big moments (notify.js exports `install(ctx)`, called once at startup) |
@@ -114,6 +115,44 @@ export const BIRD_BY_ID; export const BIRDS_BY_REGION; // lookups
 Poses: `perch`, `peck`, `sing`, `fluff`, `fly`, `sleep`. Each species must be recognisable and
 distinct (colour blocks, markings, silhouette) in a cut-paper / sticker style consistent with the
 scrapbook look. Also `keepsakeSVG(keepsakeId, {size})` for the 49 keepsakes (one per species).
+
+## Expedition art (`js/art/expedition.js`)
+
+Expedition birds are not in `BIRDS` and have no `birdSVG` art. Every screen draws expedition things only through this
+module. Unknown ids draw a dashed "?" tag (`data-unknown="1"`), never throw.
+
+The drawings are dedicated cut-paper pictures in the paper language of `bird.js` (flat layered paper with wobbly
+hand-cut edges, a thin shadow under each layer, darker cut edges, eyes with bird.js's two highlights), not bird.js's
+parametric songbird rig: an owl the size of a fire hydrant, a crane, a swan and a sea eagle need their own shapes.
+`bird.js` is untouched. Each bird has one signature pose on its own little prop, chosen to show its field marks (the
+fish owl face-on on a stream rock, the crane standing and calling, the whooper swan swimming, the sea eagle hunched on
+drift ice, the kingfisher and the Ural owl on snowy branches). The paper wobble is seeded by the id, so a picture is the
+same on every call; ids inside an SVG are unique per call. Two drawing rules: a head is never a separately outlined
+ball on a neck (the crane's and swan's neck and head are one piece; the kingfisher's crest and head are one piece and
+its white throat runs on into the collar with no cut edge), and props never end in square cuts (water is a torn-paper
+pool with soft ends inside x ~4-96, see `pool()`). The scene's far figures (`farCrane`, `farSwan`) are drawn in a local
+box scaled per figure. The carved owl souvenir is Ainu work: unpainted wood, knife-cut light and dark planes, incised
+aiushi (thorn) and moreu (spiral) patterns, an inaw (shaved willow wand) beside it.
+
+- `expeditionBirdSVG(speciesId, { size = 96, found = true, flip = false })`: the bird in a 100x100 box facing right,
+  transparent background, feet (or the swan's waterline) near the bottom at y ~88-94 (like `birdSVG`'s perch).
+  `found: false` is a flat ink silhouette of the bird alone (no prop, no colours, no markings: one ink colour), so its
+  true outline is the hint; screens dim it and add their own "?". Up to 60 px a bird is drawn at low detail (no layer
+  shadows, bolder edges, fewer and bigger marks); up to 64 px a found bird gets bird.js's cream die-cut rim.
+- `expeditionSceneSVG(expeditionId, { w = 390, h = 150, time = 'day' | 'night' })`: a torn-paper landscape band for the
+  place (viewBox 400x150, `preserveAspectRatio="xMidYMid slice"`; keep the story inside y 15-135, the journal shows it
+  at 400x120). Night is the legend's time (the fish owl's dark shape sits on the elm over the stream).
+- `expeditionKeepsakeSVG(keepsakeId, { size = 64 })`: a 64x64 keepsake for an expedition bird, in `keepsakeSVG`'s
+  look (bird.js's `keepsakeSVG` does not know these ids).
+- `souvenirSVG(souvenirId, { size = 64 })`: a porch souvenir (the carved fish owl), 64x64, its base's bottom at
+  y ~60: the porch stands it on the railing.
+
+A new expedition adds its birds to `BIRD_ART`, its place to `SCENES` and its keepsakes and souvenir to `KEEP` / `SOUV`
+in `expedition.js`.
+
+Screen hooks for expeditions: `ctx.go('journal', { view: 'exp', expBird })` opens the journal's Expeditions tab (and
+that bird's page); `travel.js` exports `expeditionImage(expeditionId, time)` (the scene as a cached image URL). The
+porch shows owned souvenirs on the railing (`porch.js`, `porchSouvenirs`).
 
 ## Item art (`js/art/items.js`, `js/art/scenery.js`)
 

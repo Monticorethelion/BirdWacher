@@ -9,10 +9,11 @@
 // The simulation is event-driven: every random draw happens at a scheduled event time that is stored
 // on the state, so advancing in one big jump or in a thousand small steps gives the same result.
 import { BIRDS, BIRD_BY_ID, REGIONS } from './data/birds.js';
+import { EXPEDITIONS, EXPEDITION_BY_ID, EXPEDITION_BIRD_BY_ID } from './data/expeditions.js';
 import { ITEMS, ITEM_BY_ID, SEED_SIZES, SIZE_BY_ID, PANTRY_LEVELS, STREAM_TREATS, TREAT_BY_ID, STREAM_TREAT_MAX, STREAM_STAGES, STAGE_BY_ID,
   STREAM_VESSELS, VESSEL_BY_ID, VESSEL_MAX, STREAM_DECOR, DECOR_BY_ID, STREAM_LOCATIONS, LOCATION_BY_ID, CRITTER_BY_ID, STREAM_LAYERS, STREAM_STYLE_OF } from './data/items.js';
 
-export const VERSION = 10;
+export const VERSION = 11;
 const MIN = 60 * 1000, HOUR = 60 * MIN, DAY = 24 * HOUR;
 
 // ───────────────────────────── tuning ─────────────────────────────
@@ -148,6 +149,25 @@ export const TUNING = {
   souvenir: { coinShare: 1, trinkets: 20, feathers: 1 },   // the fare back, plus the trinkets and a feather
   // reserves (long-term sink): sponsor a region's habitat, its birds visit home a little more often
   reserve: { maxLevel: 10, coinBase: 780, coinGrowth: 1.55, trinketsPerLevel: 15, feathersPerLevel: 2, bonus: 0.05 },
+  // expeditions (v11): travel-only places with extremely rare birds of their own (js/data/expeditions.js). They share the
+  // one trip slot with regular trips. Fares, durations and guide prices live in the data; these are the rules.
+  expedition: {
+    unlockTrips: 5,                      // finished regular trips (stats.trips) before expeditions open
+    gearMult: 1.4,                       // a bird's find chance x this when its camera gear is owned
+    guide: { durationMult: 0.6, findMult: 1.6 },   // a local guide: shorter, and every bird likelier
+    maxChance: 0.95,                     // no bird is ever certain (except the legend at pityClues)
+    clueBonus: 0.02,                     // added to the legend's base chance per clue held (small: the legend stays a surprise)
+    pityClues: 7,                        // holding this many clues makes the legend certain on the next expedition there
+    gearPity: 1,                         // owning the legend's gear makes it certain this many clues sooner
+    // footage fees, paid at the finish for each repeat sighting (a bird found on an earlier expedition): round5(footageK /
+    // find) coins, so the rarer the bird the better the footage (crane 15, Ural owl 55); the legend pays legendFootage.
+    // On average a revisit never pays back its fare (tested for every gear and guide setup).
+    footageK: 14,
+    legendFootage: { coins: 150, feathers: 1 },
+    revisitCoinShare: 0.5,               // a completed expedition can be revisited for this share of the coin fare and no feather
+    legendFeathers: 3, completeFeathers: 5,
+    logMax: 60,                          // expeditionLog keeps the latest this many
+  },
   // away
   awayMs: 10 * MIN,
 };
@@ -215,6 +235,10 @@ export function createInitialState(now = 0, seed) {
     grants: { offers: [], active: [], nextOfferAt: null, completed: 0 },
     trip: null,
     tripLog: [],
+    expedition: null,                // the expedition under way (v11; shares the one trip slot with `trip`)
+    expeditions: blankExpeditions(), // per expedition: trips, clues, finds, keepsakes, souvenir, completedAt
+    expeditionLog: [],
+    expeditionNotes: null,           // the last expedition's field notes until they have been opened (v11; see "Expeditions")
     reserves: {},
     upgrades: {},
     away: null,
@@ -352,12 +376,137 @@ export function migrate(saved) {
       sightings: (Array.isArray(tr.sightings) ? tr.sightings : []).filter(id => BIRD_BY_ID[id]) };
   } else s.trip = null;
   s.tripLog = Array.isArray(saved.tripLog) ? saved.tripLog.filter(x => x && REGION_BY_ID[x.regionId]) : [];
+  migrateExpeditions(saved, s, num);
   s.away = saved.away && typeof saved.away === 'object' && saved.away.visits && typeof saved.away.visits === 'object' ? { ...blankRecap(0, 0), ...saved.away } : null;
+  if (s.away) {
+    s.away.expeditionSightings = Array.isArray(s.away.expeditionSightings) ? s.away.expeditionSightings.filter(id => EXPEDITION_BIRD_BY_ID[id]) : [];
+    s.away.expeditionReady = s.away.expeditionReady === true;
+  }
   s.stats = { ...base.stats };
   if (saved.stats && typeof saved.stats === 'object') for (const k of Object.keys(base.stats)) s.stats[k] = Math.max(0, num(saved.stats[k]));
   if (s.homeRegion && s.nextArrivalAt === null) scheduleArrival(s, s.lastTick);   // older saves, or a save caught between draws
   sync(s, s.lastTick);
   return s;
+}
+
+// ───────────── v10 -> v11: expeditions ─────────────
+function blankExpeditionRecord() { return { trips: 0, clues: 0, found: {}, keepsakes: {}, souvenir: null, completedAt: null }; }
+function blankExpeditions() {
+  const out = {};
+  for (const x of EXPEDITIONS) out[x.id] = blankExpeditionRecord();
+  return out;
+}
+/**
+ * Older saves get empty expedition records; anything corrupt is repaired so the records always agree with themselves.
+ * Times are never later than the save's lastTick. An expedition under way that cannot be kept (unknown place, no
+ * numeric endsAt, or a regular trip is out too: the one travel slot keeps the trip) is dropped and its fare refunded.
+ */
+function migrateExpeditions(saved, s, num) {
+  const time = v => (typeof v === 'number' && isFinite(v) ? Math.min(Math.floor(v), s.lastTick) : null);
+  const uniq = (id, i, a) => a.indexOf(id) === i;
+  const src = saved.expeditions && typeof saved.expeditions === 'object' && !Array.isArray(saved.expeditions) ? saved.expeditions : {};
+  s.expeditions = {};
+  for (const x of EXPEDITIONS) {
+    const r = src[x.id] && typeof src[x.id] === 'object' ? src[x.id] : {};
+    const rec = blankExpeditionRecord();
+    rec.trips = Math.max(0, Math.floor(num(r.trips)));
+    const found = r.found && typeof r.found === 'object' ? r.found : {};
+    for (const id of x.birds) { const at = time(found[id]); if (at !== null) rec.found[id] = at; }
+    const ks = r.keepsakes && typeof r.keepsakes === 'object' ? r.keepsakes : {};
+    for (const id of x.birds) {                   // a keepsake belongs to a find: kept only with it, and never missing from it
+      if (rec.found[id] === undefined) continue;
+      const kid = EXPEDITION_BIRD_BY_ID[id].keepsake.id;
+      rec.keepsakes[kid] = time(ks[kid]) ?? rec.found[id];
+    }
+    const legendAt = rec.found[x.legend];
+    rec.clues = legendAt === undefined ? Math.min(T.expedition.pityClues, Math.max(0, Math.floor(num(r.clues)))) : 0;
+    rec.souvenir = legendAt === undefined ? null : time(r.souvenir) ?? legendAt;
+    const all = x.birds.every(id => rec.found[id] !== undefined);
+    rec.completedAt = all ? time(r.completedAt) ?? Math.max(...x.birds.map(id => rec.found[id])) : null;
+    s.expeditions[x.id] = rec;
+  }
+  const ex = saved.expedition && typeof saved.expedition === 'object' && !Array.isArray(saved.expedition) ? saved.expedition : null;
+  const def = ex && typeof ex.expeditionId === 'string' ? EXPEDITION_BY_ID[ex.expeditionId] : null;
+  const guide = !!ex && !!ex.guide;
+  // what was paid: coins, feathers and (v11 loop 2) the guide's trinkets; an older v11 expedition with a guide paid its trinkets too.
+  // Never more than that expedition's fare plus its guide (an unknown one: the dearest fare and guide there are), so a
+  // refund can't mint money.
+  const sc = ex && ex.cost && typeof ex.cost === 'object' ? ex.cost : {};
+  const cap = expeditionCostCap(def);
+  const amount = (v, c) => Math.min(cap[c], Math.max(0, Math.floor(num(v))));
+  const cost = { coins: amount(sc.coins, 'coins'), feathers: amount(sc.feathers, 'feathers'),
+    trinkets: typeof sc.trinkets === 'number' ? amount(sc.trinkets, 'trinkets') : guide && def ? def.guide.trinkets || 0 : 0 };
+  const endsAt0 = ex && typeof ex.endsAt === 'number' && isFinite(ex.endsAt) ? Math.floor(ex.endsAt) : null;
+  if (def && endsAt0 !== null && !s.trip) {
+    const mine = id => typeof id === 'string' && def.birds.includes(id);
+    // never stuck: started no later than the save's clock and its own end, and no longer than its own duration
+    const duration = expeditionDuration(def.id, guide);
+    const startedAt = Math.min(time(ex.startedAt) ?? endsAt0 - duration, s.lastTick, endsAt0);
+    const endsAt = Math.min(endsAt0, startedAt + duration);
+    const ready = ex.ready === true && s.lastTick >= endsAt;
+    const sightings = (Array.isArray(ex.sightings) ? ex.sightings : []).filter(mine).filter(uniq);
+    let plan = (Array.isArray(ex.plan) ? ex.plan : []).filter(p => p && mine(p.speciesId) && typeof p.at === 'number' && isFinite(p.at) && !sightings.includes(p.speciesId))
+      .map(p => ({ at: Math.min(endsAt, Math.max(startedAt, Math.floor(p.at))), speciesId: p.speciesId }))
+      .filter((p, i, a) => a.findIndex(q => q.speciesId === p.speciesId) === i).sort((a, b) => a.at - b.at);
+    if (!plan.length && !sightings.length) {      // never home empty-handed: the first missing commoner bird, else the first commoner bird
+      const others = def.birds.filter(id => id !== def.legend), rec = s.expeditions[def.id];
+      plan = [{ at: startedAt + Math.floor((endsAt - startedAt) / 2), speciesId: others.find(id => rec.found[id] === undefined) ?? others[0] }];
+    }
+    if (ready) { sightings.push(...plan.map(p => p.speciesId)); plan = []; }   // over: everything planned has been revealed
+    s.expedition = { expeditionId: def.id, startedAt, endsAt, cost, guide, ready, plan, sightings,
+      clue: ex.clue === true && s.expeditions[def.id].found[def.legend] === undefined && !sightings.includes(def.legend) && !plan.some(p => p.speciesId === def.legend) };
+  } else {
+    s.expedition = null;
+    if (ex) for (const c of ['coins', 'feathers', 'trinkets']) s[c] += cost[c];   // dropped: the fare comes back
+  }
+  s.expeditionNotes = migrateExpeditionNotes(saved.expeditionNotes, s, num, time);
+  s.expeditionLog = (Array.isArray(saved.expeditionLog) ? saved.expeditionLog : [])
+    .filter(x => x && typeof x === 'object' && typeof x.expeditionId === 'string' && EXPEDITION_BY_ID[x.expeditionId]).slice(-T.expedition.logMax)
+    .map(x => {
+      const mine = id => EXPEDITION_BY_ID[x.expeditionId].birds.includes(id);
+      return { expeditionId: x.expeditionId, startedAt: Math.floor(num(x.startedAt)), finishedAt: Math.floor(num(x.finishedAt)),
+        sightings: (Array.isArray(x.sightings) ? x.sightings : []).filter(mine).filter(uniq),
+        newFinds: (Array.isArray(x.newFinds) ? x.newFinds : []).filter(mine).filter(uniq),
+        guide: !!x.guide, clueGained: x.clueGained === true };
+    });
+}
+/**
+ * Unopened field notes from a save. They only tell (nothing is given when they are opened), so everything but the
+ * finds and `prevClues` is worked out again from the record and the rules: a first find the record does not hold is
+ * dropped, footage fees and feathers follow the rules, and the clue, clue note, souvenir and completion must match the
+ * record. Anything unusable gives null.
+ */
+function migrateExpeditionNotes(n, s, num, time) {
+  if (!n || typeof n !== 'object' || Array.isArray(n)) return null;
+  const def = typeof n.expeditionId === 'string' ? EXPEDITION_BY_ID[n.expeditionId] : null;
+  const rec = def && s.expeditions[def.id];
+  if (!rec) return null;
+  const ids = v => (Array.isArray(v) ? v : []).filter((id, i, a) => typeof id === 'string' && def.birds.includes(id) && a.indexOf(id) === i);
+  const newFinds = ids(n.newFinds).filter(id => rec.found[id] !== undefined);
+  const sightings = ids(n.sightings).filter(id => rec.found[id] !== undefined);   // every sighting is found once home
+  for (const id of newFinds) if (!sightings.includes(id)) sightings.push(id);
+  if (!sightings.length) return null;
+  const repeats = sightings.filter(id => !newFinds.includes(id));
+  const footage = repeats.map(id => ({ speciesId: id, ...footageFee(EXPEDITION_BIRD_BY_ID[id]) }));
+  const legendNew = newFinds.includes(def.legend);
+  const completed = n.completed === true && rec.completedAt !== null;
+  const notes = EXPEDITION_BIRD_BY_ID[def.legend].clues || [];
+  const clueGained = n.clueGained === true && !legendNew && rec.found[def.legend] === undefined && rec.clues > 0;
+  const clueIndex = clueGained && notes.length ? Math.min(rec.clues, notes.length) - 1 : null;
+  return { expeditionId: def.id, sightings, newFinds, repeats, footage, coins: footage.reduce((a, f) => a + f.coins, 0),
+    keepsakes: newFinds.map(id => EXPEDITION_BIRD_BY_ID[id].keepsake.id).filter(k => rec.keepsakes[k] !== undefined),
+    clueGained, clueIndex, clueText: clueIndex === null ? null : notes[clueIndex], clues: rec.clues,
+    souvenir: legendNew && rec.souvenir !== null ? { ...EXPEDITION_BIRD_BY_ID[def.legend].souvenir } : null,
+    feathers: footage.reduce((a, f) => a + f.feathers, 0) + (legendNew ? T.expedition.legendFeathers : 0) + (completed ? T.expedition.completeFeathers : 0),
+    completed, finishedAt: time(n.finishedAt) ?? s.lastTick, trips: Math.max(1, rec.trips),
+    prevClues: Math.min(T.expedition.pityClues, Math.max(0, Math.floor(num(n.prevClues)))) };
+}
+/** The most an expedition can have cost: its fare plus its guide; for an unknown one, the dearest of each there is. */
+function expeditionCostCap(def) {
+  const one = d => ({ coins: d.fare.coins || 0, feathers: d.fare.feathers || 0, trinkets: d.guide.trinkets || 0 });
+  if (def) return one(def);
+  const all = EXPEDITIONS.map(one);
+  return { coins: Math.max(0, ...all.map(c => c.coins)), feathers: Math.max(0, ...all.map(c => c.feathers)), trinkets: Math.max(0, ...all.map(c => c.trinkets)) };
 }
 
 // ───────────── v8 -> v9: the setups got fewer, bigger vessels ─────────────
@@ -1624,6 +1773,11 @@ function nextEvent(state) {
     if (trip.plan.length) offer(trip.plan[0].at, 'sighting');
     offer(trip.endsAt, 'tripEnd');
   }
+  const exp = state.expedition;
+  if (exp && !exp.ready) {
+    if (exp.plan.length) offer(exp.plan[0].at, 'expSighting');
+    offer(exp.endsAt, 'expEnd');
+  }
   const need = footageNeed(state);
   if (need !== null) offer(state.lastTick + need, 'footage');
   offer(state.grants.nextOfferAt, 'grant');
@@ -1650,7 +1804,7 @@ function sync(state, t) {
   state.channel.unclaimed = channelUnclaimed(state);
 }
 function blankRecap(from, to) {
-  return { from, to, visitCount: 0, visits: {}, newSpecies: [], coins: 0, trinkets: 0, feathers: 0, keepsakes: [], autoPhotos: [], giftsLost: 0, seedEmpty: false, sightings: [], tripReady: false, milestones: [], grantsCompleted: [], subscribersGained: 0, streams: [],
+  return { from, to, visitCount: 0, visits: {}, newSpecies: [], coins: 0, trinkets: 0, feathers: 0, keepsakes: [], autoPhotos: [], giftsLost: 0, seedEmpty: false, sightings: [], tripReady: false, expeditionSightings: [], expeditionReady: false, milestones: [], grantsCompleted: [], subscribersGained: 0, streams: [],
     streamGuests: 0, streamSpecies: {}, streamClips: [], onAir: null };
 }
 function addToRecap(r, events) {
@@ -1665,6 +1819,8 @@ function addToRecap(r, events) {
       case 'seedEmpty': r.seedEmpty = true; break;
       case 'tripSighting': r.sightings.push(ev.speciesId); break;
       case 'tripReady': r.tripReady = true; break;
+      case 'expeditionSighting': (r.expeditionSightings ||= []).push(ev.speciesId); break;
+      case 'expeditionReady': r.expeditionReady = true; break;
       case 'milestone': r.milestones.push(ev.subscribers); break;
       case 'grantComplete': r.grantsCompleted.push(ev.grantId); break;
       case 'streamGuest': r.streamGuests = (r.streamGuests || 0) + 1; (r.streamSpecies ||= {})[ev.speciesId] = (r.streamSpecies[ev.speciesId] || 0) + 1; break;
@@ -1673,12 +1829,12 @@ function addToRecap(r, events) {
     }
   }
 }
-const recapHasNews = r => r.visitCount > 0 || r.coins > 0 || r.sightings.length > 0 || r.tripReady || r.seedEmpty || r.grantsCompleted.length > 0 || r.milestones.length > 0 || (r.streams || []).length > 0 || (r.streamGuests || 0) > 0;
+const recapHasNews = r => r.visitCount > 0 || r.coins > 0 || r.sightings.length > 0 || r.tripReady || (r.expeditionSightings || []).length > 0 || !!r.expeditionReady || r.seedEmpty || r.grantsCompleted.length > 0 || r.milestones.length > 0 || (r.streams || []).length > 0 || (r.streamGuests || 0) > 0;
 
 /**
  * Simulate everything from state.lastTick to `now`, mutating state. Returns the events that happened.
  * When the gap is TUNING.awayMs or longer the step counts as "away": the events are folded into
- * state.away (the "while you were away" recap) and only `tripReady` and one `awayRecap` event are returned.
+ * state.away (the "while you were away" recap) and only `tripReady` / `expeditionReady` and one `awayRecap` event are returned.
  */
 export function advance(state, now) {
   now = Math.floor(now);
@@ -1712,6 +1868,13 @@ export function advance(state, now) {
           break;
         }
         case 'tripEnd': state.trip.ready = true; events.push({ type: 'tripReady', at: t, regionId: state.trip.regionId }); break;
+        case 'expSighting': {
+          const x = state.expedition, p = x.plan.shift();
+          x.sightings.push(p.speciesId);
+          events.push({ type: 'expeditionSighting', at: t, expeditionId: x.expeditionId, speciesId: p.speciesId, isNew: state.expeditions[x.expeditionId].found[p.speciesId] === undefined });
+          break;
+        }
+        case 'expEnd': state.expedition.ready = true; events.push({ type: 'expeditionReady', at: t, expeditionId: state.expedition.expeditionId }); break;
         case 'footage': for (const g of state.grants.active) if (g.type === 'footage') grantDone(g, t, events); break;
         case 'grant': grantTick(state, t, events); break;
         case 'streamArrive': streamArrive(state, t, events); break;
@@ -1736,9 +1899,10 @@ export function advance(state, now) {
     const si = streamInfo(state, now);
     recap.onAir = si ? { id: si.id, stageId: si.stageId, startedAt: si.startedAt, guestCount: si.guestCount, species: si.species, viewers: si.viewers,
       birds: si.birds.length, remainingMs: si.remainingMs, coins: si.coins, bestClip: si.bestClip } : null;
-    if (!recapHasNews(recap)) return events.filter(ev => ev.type === 'tripReady');
+    const ready = events.filter(ev => ev.type === 'tripReady' || ev.type === 'expeditionReady');
+    if (!recapHasNews(recap)) return ready;
     state.away = recap;
-    return [...events.filter(ev => ev.type === 'tripReady'), { type: 'awayRecap', at: now, recap }];
+    return [...ready, { type: 'awayRecap', at: now, recap }];
   }
   return events;
 }
@@ -2300,6 +2464,7 @@ export const actions = {
     if (!REGION_BY_ID[regionId]) return fail('unknown_region');
     if (regionId === state.homeRegion) return fail('home_region');
     if (state.trip) return fail('trip_in_progress');
+    if (state.expedition) return fail('expedition_in_progress', { expeditionId: state.expedition.expeditionId });
     const invited = openInvites(state);
     if (invited.length >= T.invite.max) return fail('invites_waiting', { waiting: invited });
     guide = !!guide;
@@ -2356,6 +2521,112 @@ export const actions = {
     scheduleArrival(state, now);
     events.push({ type: 'tripFinished', at: now, regionId: trip.regionId, speciesId, sightings, souvenir, chosen: !!wanted });
     return { regionId: trip.regionId, speciesId, sightings, souvenir, chosen: !!wanted };
+  }),
+
+  /**
+   * Set off on an expedition (a travel-only place with very rare birds). Payload {expeditionId, guide?}. Shares the one
+   * trip slot with regular trips; open invitations do not block it. The whole outcome is rolled now (deterministic):
+   * every bird is found or not, and the finds are revealed at moments spread over the expedition. A completed place can
+   * be revisited for a lower fare (see expeditionPrice).
+   */
+  startExpedition: action((state, { expeditionId, guide = false }, now, events) => {
+    const ex = typeof expeditionId === 'string' ? EXPEDITION_BY_ID[expeditionId] : null;
+    if (!ex) return fail('unknown_expedition');
+    if (!expeditionsUnlocked(state)) return fail('expeditions_locked', { trips: state.stats.trips, need: T.expedition.unlockTrips });
+    if (state.expedition) return fail('expedition_in_progress', { expeditionId: state.expedition.expeditionId });
+    if (state.trip) return fail('trip_in_progress');
+    // unopened field notes would be overwritten by the next expedition's (and a legend reveal lost): open them first
+    if (state.expeditionNotes) return fail('notes_unopened', { expeditionId: state.expeditionNotes.expeditionId });
+    const rec = expeditionRecord(state, ex.id);
+    guide = !!guide;
+    const price = expeditionPrice(state, ex, guide);
+    if (!canAfford(state, price)) return fail('cannot_afford', { price });
+    pay(state, price);
+    const chances = expeditionChances(state, ex.id, guide);
+    const found = [];
+    for (const c of chances) if (rnd(state) < c.chance) found.push(c.speciesId);   // one draw per bird, in display order
+    // a new bird every time while any of the commoner ones is missing (the legend keeps its own clue path), and never
+    // home empty-handed: one of the commoner birds, weighted by find
+    const others = ex.birds.filter(id => id !== ex.legend);
+    const fresh = others.filter(id => rec.found[id] === undefined);
+    if (fresh.length && !found.some(id => fresh.includes(id))) found.push(pickWeighted(state, fresh, id => EXPEDITION_BIRD_BY_ID[id].find));
+    else if (!found.length) found.push(pickWeighted(state, others, id => EXPEDITION_BIRD_BY_ID[id].find));
+    for (let i = found.length - 1; i > 0; i--) { const j = Math.floor(rnd(state) * (i + 1)); [found[i], found[j]] = [found[j], found[i]]; }
+    const duration = expeditionDuration(ex.id, guide);
+    const plan = found.map((id, i) => ({ at: now + Math.round(duration * (i + 0.25 + rnd(state) * 0.5) / found.length), speciesId: id }));
+    const clue = !found.includes(ex.legend) && rec.found[ex.legend] === undefined;
+    state.expedition = { expeditionId: ex.id, startedAt: now, endsAt: now + duration,
+      cost: { coins: price.coins, feathers: price.feathers, trinkets: price.trinkets || 0 }, guide, ready: false, plan, sightings: [], clue };
+    events.push({ type: 'expeditionStarted', at: now, expeditionId: ex.id, price, guide, endsAt: now + duration });
+    return { expeditionId: ex.id, price, guide, endsAt: now + duration, durationMs: duration };
+  }),
+
+  /**
+   * Come home from a finished expedition. No payload. Records first finds (each with its keepsake), pays footage fees
+   * for repeat sightings (rarer birds pay more; the legend pays coins and a feather), gives a clue (with its diary note)
+   * when the legend stayed hidden, the legend's souvenir and feathers on its first find, and the completion feathers.
+   */
+  finishExpedition: action((state, payload, now, events) => {
+    const x = state.expedition;
+    if (!x) return fail('no_expedition');
+    if (now < x.endsAt) return fail('expedition_not_finished', { endsAt: x.endsAt });
+    const ex = EXPEDITION_BY_ID[x.expeditionId];
+    const rec = expeditionRecord(state, ex.id);
+    const prevClues = rec.clues;
+    // normally advance() has already revealed everything; be tolerant if it has not
+    for (const p of x.plan) if (!x.sightings.includes(p.speciesId)) x.sightings.push(p.speciesId);
+    x.plan = [];
+    const sightings = x.sightings.slice();
+    const newFinds = sightings.filter(id => rec.found[id] === undefined);
+    const repeats = sightings.filter(id => rec.found[id] !== undefined);   // found on an earlier expedition: footage fees
+    const footage = repeats.map(id => ({ speciesId: id, ...footageFee(EXPEDITION_BIRD_BY_ID[id]) }));
+    const coins = footage.reduce((n, f) => n + f.coins, 0);
+    const keepsakes = [];
+    for (const id of newFinds) {
+      rec.found[id] = now;
+      const k = EXPEDITION_BIRD_BY_ID[id].keepsake;
+      if (k && rec.keepsakes[k.id] === undefined) { rec.keepsakes[k.id] = now; keepsakes.push(k.id); }
+    }
+    let clueGained = false, clueIndex = null, clueText = null, souvenir = null, completed = false;
+    let feathers = footage.reduce((n, f) => n + f.feathers, 0);
+    if (rec.found[ex.legend] !== undefined) rec.clues = 0;
+    else if (x.clue) {
+      rec.clues = Math.min(T.expedition.pityClues, rec.clues + 1);
+      clueGained = true;
+      const notes = EXPEDITION_BIRD_BY_ID[ex.legend].clues || [];
+      if (notes.length) { clueIndex = Math.min(rec.clues, notes.length) - 1; clueText = notes[clueIndex]; }   // the nth clue: notes[n - 1]
+    }
+    if (newFinds.includes(ex.legend)) {
+      rec.souvenir = now;
+      souvenir = { ...EXPEDITION_BIRD_BY_ID[ex.legend].souvenir };
+      feathers += T.expedition.legendFeathers;
+    }
+    if (rec.completedAt === null && ex.birds.every(id => rec.found[id] !== undefined)) {
+      rec.completedAt = now;
+      completed = true;
+      feathers += T.expedition.completeFeathers;
+    }
+    gain(state, { coins, feathers });
+    rec.trips++;
+    state.expeditionLog.push({ expeditionId: ex.id, startedAt: x.startedAt, finishedAt: now, sightings, newFinds, guide: !!x.guide, clueGained });
+    if (state.expeditionLog.length > T.expedition.logMax) state.expeditionLog.splice(0, state.expeditionLog.length - T.expedition.logMax);
+    state.expedition = null;
+    const out = { expeditionId: ex.id, sightings, newFinds, repeats, footage, coins, keepsakes, clueGained, clueIndex, clueText, clues: rec.clues, souvenir, feathers, completed };
+    // the field notes wait in the save until they have been opened (seenExpeditionNotes), so the moment survives a kill
+    state.expeditionNotes = { ...JSON.parse(JSON.stringify(out)), finishedAt: now, trips: rec.trips, prevClues };
+    events.push({ type: 'expeditionFinished', at: now, ...out });
+    return out;
+  }),
+
+  /**
+   * The field notes of the last expedition have been opened (for a first-found legend: the reveal was tapped). No
+   * payload. Clears `expeditionNotes`; nothing else changes (everything was given by finishExpedition).
+   */
+  seenExpeditionNotes: action((state) => {
+    const n = state.expeditionNotes;
+    if (!n) return fail('no_notes');
+    state.expeditionNotes = null;
+    return { expeditionId: n.expeditionId };
   }),
 
   /** Sponsor a region's habitat reserve one level up: its birds visit home more often. Payload {regionId}. */
@@ -2698,7 +2969,7 @@ export function tripOptions(state) {
     const owned = birds.filter(b => state.homeList.includes(b.id)).map(b => b.id);
     const missing = birds.filter(b => !state.homeList.includes(b.id)).map(b => b.id);
     const cost = tripCost(state, r.id);
-    const reason = state.trip ? 'trip_in_progress' : invites >= T.invite.max ? 'invites_waiting' : state.coins < cost ? 'cannot_afford' : null;
+    const reason = state.trip ? 'trip_in_progress' : state.expedition ? 'expedition_in_progress' : invites >= T.invite.max ? 'invites_waiting' : state.coins < cost ? 'cannot_afford' : null;
     const gPrice = guidePrice(state, r.id);
     return { regionId: r.id, region: r, cost, durationMs: tripDuration(state, r.id), owned, missing,
       guidePrice: gPrice, guideDurationMs: tripDuration(state, r.id, true), guideAffordable: !reason && canAfford(state, { coins: cost, ...gPrice }),
@@ -2716,6 +2987,110 @@ export function tripStatus(state, now = state.lastTick) {
     progress: Math.min(1, Math.max(0, (now - t.startedAt) / total)), ready: now >= t.endsAt, guide: !!t.guide, sightings: t.sightings.slice(),
     newSightings: [...new Set(t.sightings)].filter(id => !state.homeList.includes(id)), sightingsToCome: t.plan.length };
 }
+// ───────────── expeditions (v11) ─────────────
+/** Expeditions open after TUNING.expedition.unlockTrips finished regular trips. */
+export function expeditionsUnlocked(state) {
+  return !!state.homeRegion && (state.stats.trips || 0) >= T.expedition.unlockTrips;
+}
+/** The save's record of one expedition (created if a save somehow lacks it). */
+function expeditionRecord(state, expeditionId) {
+  if (!state.expeditions || typeof state.expeditions !== 'object') state.expeditions = {};
+  return (state.expeditions[expeditionId] ||= blankExpeditionRecord());
+}
+const readRecord = (state, expeditionId) => (state.expeditions && state.expeditions[expeditionId]) || blankExpeditionRecord();
+const isComplete = rec => rec.completedAt !== null && rec.completedAt !== undefined;
+/**
+ * What the next expedition there costs: `{coins, feathers}` plus the guide's `trinkets` when one is hired. The full fare
+ * until the place is complete; then a revisit: `revisitCoinShare` of the coins and no feather.
+ */
+function expeditionPrice(state, ex, guide) {
+  const rec = readRecord(state, ex.id), TX = T.expedition;
+  const revisit = isComplete(rec);
+  const coins = revisit ? Math.round((ex.fare.coins || 0) * TX.revisitCoinShare) : ex.fare.coins || 0;
+  const feathers = revisit ? 0 : ex.fare.feathers || 0;
+  return { coins, feathers, ...(guide ? { trinkets: ex.guide.trinkets || 0 } : {}) };
+}
+/** What a repeat sighting of an expedition bird pays: `{coins, feathers}` (round5(footageK / find) coins; the legend: legendFootage). */
+function footageFee(bird) {
+  const TX = T.expedition;
+  return bird.legend ? { coins: TX.legendFootage.coins || 0, feathers: TX.legendFootage.feathers || 0 } : { coins: round5(TX.footageK / bird.find), feathers: 0 };
+}
+/** Clues needed before the legend is certain: pityClues, or gearPity fewer when the legend's gear is owned. */
+function pityAt(state, legend) {
+  const TX = T.expedition;
+  return Math.max(1, TX.pityClues - (legend.gear && state.owned[legend.gear] ? TX.gearPity : 0));
+}
+/** Real-time length of an expedition, in ms (a guide shortens it; rounded to 15 min like trips). */
+export function expeditionDuration(expeditionId, guide = false) {
+  const ex = EXPEDITION_BY_ID[expeditionId];
+  if (!ex) return 0;
+  return Math.round(ex.durationMs * (guide ? T.expedition.guide.durationMult : 1) / (15 * MIN)) * 15 * MIN;
+}
+/**
+ * The odds of finding each bird on the next expedition there: one row per bird in display order,
+ * `{speciesId, bird, legend, found, base, gear, gearOwned, gearMult, guide, guideMult, clues, clueBonus, pityAt, gearPity,
+ * pity, chance, footage}` (`footage`: `{coins, feathers}` a repeat sighting of it pays). `null` for an unknown expedition. `gear` is the camera item that helps (or null): show "the trail cam
+ * helps here". On the legend's row `pityAt` is the clue count that makes it certain (one fewer when its gear is owned:
+ * `gearPity`); null on the other rows. These are the rolled odds only: the new-bird guarantee comes on top.
+ */
+export function expeditionChances(state, expeditionId, guide = false) {
+  const ex = typeof expeditionId === 'string' ? EXPEDITION_BY_ID[expeditionId] : null;
+  if (!ex) return null;
+  const rec = readRecord(state, ex.id), TX = T.expedition;
+  guide = !!guide;
+  return ex.birds.map(id => {
+    const b = EXPEDITION_BIRD_BY_ID[id];
+    const gearOwned = !!(b.gear && state.owned[b.gear]);
+    const gearMult = gearOwned ? TX.gearMult : 1, guideMult = guide ? TX.guide.findMult : 1;
+    const clueBonus = b.legend ? rec.clues * TX.clueBonus : 0;
+    const need = b.legend ? pityAt(state, b) : null;
+    const pity = !!b.legend && rec.clues >= need;
+    const chance = pity ? 1 : Math.min(TX.maxChance, (b.find + clueBonus) * gearMult * guideMult);
+    return { speciesId: id, bird: b, legend: !!b.legend, found: rec.found[id] !== undefined, base: b.find, gear: b.gear || null, gearOwned, gearMult,
+      guide, guideMult, clues: b.legend ? rec.clues : 0, clueBonus, pityAt: need, gearPity: !!b.legend && gearOwned, pity, chance, footage: footageFee(b) };
+  });
+}
+/**
+ * One row per expedition: `{expeditionId, expedition, cost ({coins, feathers}: what the next one costs), fullFare
+ * ({coins, feathers}: the data fare), revisit (complete: the lower fare), durationMs, guidePrice ({trinkets}),
+ * guideDurationMs, found: [speciesId], missing: [speciesId], newBirdSure (a new bird is certain), clues, pityClues,
+ * pityAt (clues that make the legend certain, one fewer with its gear), gearPity, clueNotes ([text]: the diary notes of
+ * the clues held; every note once the legend is found), footage ([{speciesId, coins, feathers}]: what a repeat sighting
+ * of each bird pays, in display order), legend, legendFound, complete, trips, unlockTrips, available, reason, affordable,
+ * guideAffordable}`. `reason`: null, 'expeditions_locked', 'trip_in_progress', 'expedition_in_progress', 'notes_unopened' or 'cannot_afford'.
+ */
+export function expeditionOptions(state) {
+  const unlocked = expeditionsUnlocked(state);
+  const busy = state.trip ? 'trip_in_progress' : state.expedition ? 'expedition_in_progress' : state.expeditionNotes ? 'notes_unopened' : null;
+  return EXPEDITIONS.map(ex => {
+    const rec = readRecord(state, ex.id), legend = EXPEDITION_BIRD_BY_ID[ex.legend];
+    const cost = expeditionPrice(state, ex, false), withGuide = expeditionPrice(state, ex, true);
+    const found = ex.birds.filter(id => rec.found[id] !== undefined), missing = ex.birds.filter(id => rec.found[id] === undefined);
+    const complete = isComplete(rec);
+    const affordable = canAfford(state, cost);
+    const reason = !unlocked ? 'expeditions_locked' : busy || (!affordable ? 'cannot_afford' : null);
+    const need = pityAt(state, legend);
+    return { expeditionId: ex.id, expedition: ex, cost, fullFare: { coins: ex.fare.coins || 0, feathers: ex.fare.feathers || 0 },
+      revisit: complete, durationMs: expeditionDuration(ex.id), guidePrice: { trinkets: withGuide.trinkets },
+      guideDurationMs: expeditionDuration(ex.id, true), found, missing, newBirdSure: missing.some(id => id !== ex.legend) || (missing.includes(ex.legend) && rec.clues >= need),
+      clues: rec.clues, pityClues: T.expedition.pityClues, pityAt: need, gearPity: need < T.expedition.pityClues,
+      clueNotes: (legend.clues || []).slice(0, rec.found[ex.legend] !== undefined ? undefined : rec.clues),
+      footage: ex.birds.map(id => ({ speciesId: id, ...footageFee(EXPEDITION_BIRD_BY_ID[id]) })),
+      legend: ex.legend, legendFound: rec.found[ex.legend] !== undefined, complete, trips: rec.trips, unlockTrips: T.expedition.unlockTrips,
+      available: !reason, reason, affordable, guideAffordable: !reason && canAfford(state, withGuide) };
+  });
+}
+/** The expedition under way (or null): timing plus what has been found so far (the plan itself stays a secret). */
+export function expeditionStatus(state, now = state.lastTick) {
+  const x = state.expedition;
+  if (!x) return null;
+  const rec = readRecord(state, x.expeditionId);
+  const total = Math.max(1, x.endsAt - x.startedAt);
+  return { expeditionId: x.expeditionId, expedition: EXPEDITION_BY_ID[x.expeditionId], startedAt: x.startedAt, endsAt: x.endsAt,
+    remainingMs: Math.max(0, x.endsAt - now), progress: Math.min(1, Math.max(0, (now - x.startedAt) / total)), ready: now >= x.endsAt, guide: !!x.guide,
+    sightings: x.sightings.slice(), newSightings: x.sightings.filter(id => rec.found[id] === undefined) };
+}
+
 /** Channel numbers for display. */
 export function channelInfo(state, now = state.lastTick) {
   const c = state.channel;

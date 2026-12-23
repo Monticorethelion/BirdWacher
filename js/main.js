@@ -4,6 +4,7 @@ import { now, skip } from './clock.js';
 import { h, toast, fmtNum } from './ui.js';
 import { ICONS } from './art/icons.js';
 import { openSettings, noticeText, GEAR_SVG } from './settings.js';
+import { beforeNotes } from './screens/xwords.js';
 
 const TABS = [
   { id: 'porch', label: 'Porch', icon: 'porch' },
@@ -62,7 +63,7 @@ function renderTabs() {
 
 let lastHud = '';
 function renderHud() {
-  const s = store.get();
+  const s = beforeNotes(store.get());   // an expedition's rewards show once its field notes are opened
   const key = `${Math.floor(s.coins)}|${Math.floor(s.trinkets)}|${Math.floor(s.feathers)}`;
   if (key === lastHud) return;
   const prev = lastHud.split('|');

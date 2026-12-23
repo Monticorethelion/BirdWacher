@@ -79,6 +79,22 @@ What the critics still want:
 - **Whole game:** common birds crowd the porch, the feeder runs dry if you neglect the game, and the porch is
   always dark for evening players. The whole game hasn't been rescored since the 2026-11-30 fixes.
 
+- **Expeditions, critic leftovers** (1.7.0, 2026-12-22). Final scores: rules 8.5/10 safety and 6.5/10 feel; screens
+  7/10 vs Neko Atsume 8.5; Hokkaido art 8.5/10 polish and 8.5/10 accuracy (birder critic, "mostly wowed").
+  - A finished place has little pull to go back: a revisit returns less than its fare and the legend is caught once.
+    Ideas: a rare photo or variant on revisits, a seasonal visitor, or the fish owl's mate (the clues already hint
+    at "two of them").
+  - The fish owl hunt still leans on the guaranteed 7th clue; a steeper clue ramp would make more finds feel lucky.
+    Each hunt-only expedition also costs a scarce feather.
+  - Only the trail cam really changes the odds; the zoom lens, tripod and mic mostly raise footage fees.
+  - Unfound silhouettes: Steller's Sea Eagle still reads a bit like a parrot, the fish owl and Ural Owl shapes are
+    plain. The found eagle's bill looks large for its head; the found swan sits on a dome of water.
+  - The crane keepsake is a white feather with a black tip; real crane black is on the tertials (an all-black
+    tertial would be truer). The down keepsake reads a little like straw.
+  - While field notes are waiting, the top bar shows the pre-notes coins but the shop uses the real amount.
+  - The "notes waiting" card still shows the fare chips next to "Open the field notes".
+  - tools/sim.mjs bots don't play expeditions, so days-to-complete is not measured.
+
 ## Known bugs
 
 - The shop's stream-treat note still says "One per stage spot. On a ★ spot a treat is a centrepiece". It should
