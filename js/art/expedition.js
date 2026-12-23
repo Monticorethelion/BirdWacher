@@ -712,7 +712,7 @@ function jscallops(seed, x0, x1, y0, y1, dx, dy, col, w, cup = 1) {
 // a big pale grey bill, short legs and big grey feet, a worn tail dragging low on the ground. A ripe rimu fruit (a red cup, a black seed) lies on the track.
 function kakapo() {
   const GR = '#78993c', DK = '#5d7f2c', WG = '#6e9036', BE = '#b7c25c', DISC = '#b5b26a', BILL = '#cfcbc1', FOOT = '#8c8781', BAR = shade(GR, -0.3), YE = '#e8dc78';
-  const bw = LOD ? 0.8 : 0.42, bx = LOD ? 6.4 : 4.4, by = LOD ? 5 : 3.4; // soft, sparse vermiculation
+  const bw = LOD ? 0.8 : 0.5, bx = LOD ? 6.4 : 4.4, by = LOD ? 5 : 3.4; // soft, sparse vermiculation
   let s = '';
   if (!SIL) {
     s += frond(16, 92, 4, 62, 14, 40, 5.4, '#4f7a2e') + frond(24, 92, 20, 66, 34, 50, 4.4, '#5f8a3a');
@@ -742,7 +742,7 @@ function kakapo() {
   let m = flat([[80.6, 46], [78.4, 56], [74.4, 64.4], [66.4, 73], [56, 80], [47, 83.6], [53, 75], [60.6, 65], [67.6, 55], [73, 47]], BE); // the yellowish-green front
   m += LOD ? line('M64 64q4 1.4 7 -.4M56 73q4 1.4 7 -1', '#8f9a3e', 1.1) : line('M71 57q3 1 5.6 -.4M67.4 63q4 1 6.8 -.6M62.6 69q4 1 6.4 -1M57 74.4q4 1 6 -1.2M50.6 79q4 1 5.6 -1.2', '#909c40', 0.5, 0.8);
   m += flat([[50, 26], [64, 20], [74, 21], [66, 26.4], [60, 30], [52, 32.4], [42, 33.4], [32, 36.6]], DK, 0.45); // a darker crown and nape
-  m += `<g opacity="${LOD ? 0.5 : 0.4}">${mottle('kk-b', 9, 68, 25, 70, bx, by, BAR, 0, bw)}</g>` + flecks('kk-yb', 24, 58, 30, 46, 7, 0.5);
+  m += `<g opacity="${LOD ? 0.5 : 0.55}">${mottle('kk-b', 9, 68, 25, 70, bx, by, BAR, 0, bw)}</g>` + flecks('kk-yb', 24, 58, 30, 46, 14, 0.5);
   s += cut(body, GR, { id: 'b' }) + inside('b', m) + rim('b', GR);
   // the short rounded wing on its side, more closely barred than the body, its leading edge melting into the shoulder
   // and only its lower edge and the worn primary tips cut clean
@@ -754,7 +754,7 @@ function kakapo() {
     wm += line('M24 67.6l-6 3M29.6 66.6l-6 3.6M35.4 64.6l-6 4.2', shade(WG, -0.3), LOD ? 1.1 : 0.6, 0.7);
     s += `<defs><path id="${wid}" d="${wd}"/><clipPath id="${wid}c"><use href="#${wid}"/></clipPath></defs>`;
     s += inside('b', (LOD ? '' : `<use href="#${wid}" fill="${SHADOW}" opacity=".1" transform="translate(.4 1)"/>`) + `<use href="#${wid}" fill="${WG}"/>` + inside('w', wm) +
-      line('M16.4 70.4C20 69.8 23 69.4 26.4 68.6C31 67.4 34.4 65.6 38.4 63.4C43 60.8 46.6 59.4 50.4 56.4C54.4 53.4 57.6 51.4 59.4 48.4', shade(WG, -0.32), sw(), 0.75) +
+      line('M16.4 70.4C20 69.8 23 69.4 26.4 68.6C31 67.4 34.4 65.6 38.4 63.4C43 60.8 46.6 59.4 50.4 56.4C54.4 53.4 57.6 51.4 59.4 48.4', shade(WG, -0.32), sw(), 0.5) +
       line('M59.4 48.4C61.4 45 62.4 43 62.4 40.4C60 37 57.6 35 54.6 33.8C51 32.2 47 31.2 43.4 31.4C39 31.6 35.6 32.6 32.4 34.4C28.6 36.6 25.6 38.6 22.6 41.6', shade(WG, -0.2), sw() * 0.7, 0.3));
   }
   // the owl-like facial disc, facing forward: fine pale bristly feathers fanned out all round the bill
@@ -791,19 +791,36 @@ function takahe() {
   s += limb('M42.6 90.4l8 .8M42.6 90.4l5.4 2.8M42.6 90.4l-6 .8M59.6 90.2l8.4 .2M59.6 90.2l6 2.8M59.6 90.2l-5.6 1.2', LEG, LOD ? 2.4 : 2);
   // body, neck and head in one piece, the head lowered to the grass
   const body = [[17.6, 54], [25, 44.6], [36, 38.2], [50, 36.4], [61, 37.6], [68.6, 39.4], [74.4, 39.4], [79, 38.4], [83.4, 40.8], [85.8, 46.4], [85.8, 52.6], [83.6, 58], [79.4, 61.8], [75, 65.6], [70.4, 70.4], [63.4, 77.4], [53, 80.4], [41, 79.8], [30.4, 75.4], [21.6, 68.4], [16.8, 61]];
-  let m = flat([[2, 30], [36, 34], [52, 34], [64, 37], [66, 44], [58, 52], [44, 58], [28, 64], [2, 72]], OL); // the olive-green back
-  m += flat([[64, 36], [72, 40], [80, 44], [80, 54], [76, 64], [68, 72], [60, 66], [62, 56]], IN, 0.4); // the deeper indigo neck
+  // the olive-green back, turning teal over the shoulder and fading out into the indigo-blue of the neck (no edge)
+  if (!SIL) s += `<defs><linearGradient id="${CU}bk" gradientUnits="userSpaceOnUse" x1="30" y1="0" x2="69" y2="0"><stop offset=".5" stop-color="${OL}"/><stop offset=".76" stop-color="${TE}" stop-opacity=".85"/><stop offset="1" stop-color="${TE}" stop-opacity="0"/></linearGradient></defs>`;
+  let m = flat([[2, 30], [36, 34], [52, 34], [64, 37], [66, 44], [58, 52], [44, 58], [28, 64], [2, 72]], `url(#${CU}bk)`);
+  if (!SIL) s += `<defs><linearGradient id="${CU}nk" gradientUnits="userSpaceOnUse" x1="61" y1="0" x2="70" y2="0"><stop offset="0" stop-color="${IN}" stop-opacity="0"/><stop offset="1" stop-color="${IN}" stop-opacity=".4"/></linearGradient></defs>`;
+  m += flat([[64, 36], [72, 40], [80, 44], [80, 54], [76, 64], [68, 72], [60, 66], [62, 56]], `url(#${CU}nk)`); // the deeper indigo neck, shading in from the breast
   m += flat([[74, 38], [86, 40], [88, 56], [82, 60], [77, 58], [74.6, 50]], IN); // the dark face round the shield
   if (!LOD) m += line('M66 56q-2 6 -6 12M60 60q-2 6 -6 10M70 52q-1 6 -4 12', '#4d6cb8', 0.8, 0.8);
   m += line('M28 74q8 4 20 5', '#24346a', LOD ? 1.4 : 1, 0.7);
   s += cut(body, BL, { id: 'b' }) + inside('b', m) + rim('b', BL);
   // the folded wing: olive-green, the shoulder and coverts glossed teal-blue, darker flight feathers along the bottom
   const wing = [[62, 42.4], [50, 39.6], [37, 41.2], [26, 46.6], [18.6, 55], [17.6, 61.4, 1], [26, 64.2], [40, 65.6], [53, 61.6], [61.4, 53.4]];
-  let wm = flat([[66, 38], [54, 36.4], [42, 39], [36, 44], [42, 50], [52, 54], [62, 53]], TE, 0.28) + flat([[64, 40], [55, 38.6], [49, 41.4], [50.6, 46.6], [56, 50], [62, 49.4]], TE, 0.42) +
-    (LOD ? '' : `<g opacity=".45">${scallops(48, 62, 42.4, 49, 3.6, 3, '#2f5c58', 0.55)}</g>`); // the teal gloss on the shoulder, fading back into the olive
-  wm += flat([[18, 56], [30, 58], [44, 60], [56, 58], [50, 66], [30, 66], [16, 62]], '#4d6a30');
-  if (!LOD) wm += line('M46 47q-6 4 -14 6M52 51q-8 5 -18 6M24 58l-4 3M30 60l-5 3M36 61l-5 3M42 61l-5 3', '#46632c', 0.7);
-  s += cut(wing, OL, { id: 'w' }) + inside('w', wm) + rim('w', OL);
+  // its top and leading edges are not cut: they melt into the back and shoulder, olive through teal into the indigo-blue
+  // (a soft mask), and only the lower edge of the flight feathers is cut clean, with a dark line and a thin shadow under it
+  const wd = pathD(wob(wing, 0.3)), wid = CU + 'w', FF = '#4d6a30';
+  if (SIL) s += cut(wd, OL);
+  else {
+    const U = 'maskUnits="userSpaceOnUse" x="0" y="0" width="100" height="100"';
+    s += `<defs><path id="${wid}" d="${wd}"/><clipPath id="${wid}c"><use href="#${wid}"/></clipPath>` +
+      `<linearGradient id="${wid}g" gradientUnits="userSpaceOnUse" x1="66" y1="38" x2="30" y2="60"><stop offset="0" stop-color="#30508f"/><stop offset=".14" stop-color="#36648e"/><stop offset=".27" stop-color="${TE}"/><stop offset=".42" stop-color="#577e48"/><stop offset=".56" stop-color="${OL}"/></linearGradient>` +
+      `<linearGradient id="${wid}l" gradientUnits="userSpaceOnUse" x1="40.4" y1="53" x2="41.5" y2="58.4"><stop offset="0" stop-color="#fff" stop-opacity="0"/><stop offset="1" stop-color="#fff"/></linearGradient>` +
+      `<filter id="${wid}f" filterUnits="userSpaceOnUse" x="0" y="0" width="100" height="100"><feGaussianBlur stdDeviation="${LOD ? 1 : 1.3}"/></filter>` +
+      `<mask id="${wid}m" ${U}><use href="#${wid}" fill="#fff" stroke="#000" stroke-width="${LOD ? 2.4 : 3.4}" filter="url(#${wid}f)"/><use href="#${wid}" fill="url(#${wid}l)"/></mask>` +
+      `<mask id="${wid}k" ${U}><rect width="100" height="100" fill="url(#${wid}l)"/></mask></defs>`;
+    let wm = LOD ? '' : `<g opacity=".45">${scallops(48, 62, 42.4, 49, 3.6, 3, '#2f5c58', 0.55)}</g>`; // the scaly teal gloss on the shoulder
+    wm += flat([[18, 56], [30, 58], [44, 60], [56, 58], [50, 66], [30, 66], [16, 62]], FF); // the darker flight feathers
+    if (!LOD) wm += line('M46 47q-6 4 -14 6M52 51q-8 5 -18 6M24 58l-4 3M30 60l-5 3M36 61l-5 3M42 61l-5 3', '#46632c', 0.7);
+    if (!LOD) s += `<g mask="url(#${wid}k)"><use href="#${wid}" fill="${SHADOW}" opacity=".2" transform="translate(.5 1.3)"/></g>`;
+    s += `<g mask="url(#${wid}m)"><use href="#${wid}" fill="url(#${wid}g)"/>${inside('w', wm)}</g>`;
+    s += `<g mask="url(#${wid}k)"><use href="#${wid}" fill="none" stroke="${edge(FF)}" stroke-width="${sw()}" stroke-linejoin="round"/></g>`;
+  }
   // the massive red bill and frontal shield: a deep, stout cone, its ridge straight (a touch convex) from the shield to a
   // blunt tip, as deep at the base as the head; the shield runs back over the forehead to above the eye
   const bill = [[80.4, 40.8], [84.6, 40.6, 1], [88.4, 45], [91.9, 49.4], [94.6, 53.2], [95.4, 55.4, 1], [94.2, 57.2], [90.4, 58.6], [86.6, 59.6], [84.6, 59.8], [83.2, 55.2], [82.4, 50], [81, 45]];
@@ -875,7 +892,18 @@ function kaka() {
   const body = [[58.3, 14.9], [67.3, 14.9], [74.1, 19.3], [78.1, 25.7], [77.8, 32.5], [75.2, 38.3], [72.8, 45], [73.4, 54], [71.4, 63.4], [65.6, 71.6], [56.6, 77.4], [47.4, 77.6], [40.4, 72], [37.6, 62], [38.2, 50.4], [39.1, 38.9], [44.8, 28.4], [51.7, 19.3]];
   let m = flat([[73, 50], [73, 60], [70, 68], [62, 76], [54, 79], [52, 72], [60, 62], [66, 52]], '#8e3c32'); // the dull crimson-brown belly
   m += flat([[43.3, 25.1], [49.2, 28.4], [54.7, 31], [59.8, 34.7], [56.5, 38.5], [48.8, 38.3], [41.1, 37.2], [36.7, 35.8]], CR); // the crimson collar round the nape
-  m += flat([[44.4, 11.2], [66.4, 9], [77.4, 17.8], [73, 20.7], [64.2, 19.3], [56.9, 21.8], [51, 26.2], [44.4, 26.6]], GY); // the grey-white crown
+  // the grey-white crown, greying off into the brown of the nape and face through a fringe of short pale feather tips
+  if (!SIL) s += `<defs><linearGradient id="${CU}cr" gradientUnits="userSpaceOnUse" x1="8.5" y1="31.8" x2="10.2" y2="38.1"><stop offset="0" stop-color="${GY}"/><stop offset=".55" stop-color="${GY}" stop-opacity=".85"/><stop offset="1" stop-color="${GY}" stop-opacity=".3"/></linearGradient></defs>`;
+  m += flat([[44.4, 11.2], [66.4, 9], [77.4, 17.8], [73, 20.7], [64.2, 19.3], [56.9, 21.8], [51, 26.2], [44.4, 26.6]], `url(#${CU}cr)`);
+  if (!LOD) {
+    const R = rngFrom('kaka-crown');
+    let d = '';
+    for (const [x, y, k] of [[72.6, 18.8, 1], [69.4, 18.4, 0.8], [66.6, 18.6, 1.1], [63.2, 18.8, 0.9], [60.4, 19.6, 1], [57.6, 20.6, 0.8], [54.6, 22, 1.1], [52.2, 23.8, 0.9], [49.2, 25, 1], [67.8, 20.4, 0.6], [61.8, 21.2, 0.7], [55.8, 23.6, 0.6]]) {
+      const px = x + (R() - 0.5) * 1.2, py = y + (R() - 0.5) * 0.8, l = (1.2 + R() * 0.8) * k;
+      d += `M${f(px)} ${f(py)}q${f(-0.3 * l)} ${f(0.6 * l)} ${f(-0.8 * l - R() * 0.4)} ${f(1.1 * l)}`;
+    }
+    m += line(d, GY, 0.6, 0.45);
+  }
   m += flat([[59.4, 28.4], [66.4, 30.1], [72.6, 33.2], [72.3, 39.1], [65.3, 40.2], [59.8, 35.8]], '#b97a38'); // orange-brown cheeks
   m += scallops(40, 76, 42, 58, LOD ? 6 : 4.8, LOD ? 5 : 4, EDGE, LOD ? 1.1 : 0.65, 0, 1) + `<g opacity=".55">${scallops(40, 76, 62, 76, LOD ? 6 : 4.8, LOD ? 5 : 4, EDGE, LOD ? 1.1 : 0.65, 0, 1)}</g>`; // the edging fades on the belly
   m += line(LOD ? 'M42.4 30q7 3 13 5M39.6 34.4q7 2 13.6 2.6' : 'M44 29q6 2.6 11.6 4.8M40.6 32.4q7 2.6 14.2 3.6M38.6 35.6q6.4 1.6 12.6 1.6', '#e2545a', LOD ? 1.3 : 0.9, 0.65); // soft crimson feathering on the collar
@@ -1516,8 +1544,9 @@ function farTakahe(k, x, y, s, d = 1, head = 'down') {
   const g = `<path d="M-2 -3.6L-2.6 0M2 -3.6L2.6 0" stroke="#d9493e" stroke-width="1.2" stroke-linecap="round"/>` +
     `<path d="M-8.4 -8L-10 -9.6L-9.6 -6.4Z" fill="#f8f6f0"/>` +
     `<path d="M-8.8 -8C-8.6 -12.4 -4.4 -14.6 0 -14.6C4 -14.6 6.6 -12.6 7.4 -10.4C${head === 'down' ? '8.6 -8.4 9 -6.2 9.6 -4.6L8 -3.2C6.4 -3.8 5.2 -4 4.2 -3.6' : '8.2 -11.8 9.4 -13.2 10.8 -13.2C12.4 -13.2 12.8 -11.4 12.2 -10C11.2 -8 8.8 -6 5.4 -4.6'}C2 -2.6 -2 -2.4 -5 -3.4C-7.4 -4.2 -8.8 -5.8 -8.8 -8Z" fill="#33509c"/>` +
-    `<path d="M-8.8 -8C-8.6 -12.4 -4.4 -14.6 0 -14.6C3 -14.6 5.2 -13.4 6.2 -11.8C5.6 -9.4 4 -7.6 1.4 -6.8C-2 -5.8 -6 -6.2 -8.8 -8Z" fill="#5f7d3c"/>` +
-    `<path d="M1.6 -13.4Q4.4 -12 4.4 -9.4M-6.6 -8.4Q-2.6 -7.4 1.6 -8.2" fill="none" stroke="#3f7d78" stroke-width=".8"/>` +
+    // the olive-green back and folded wing: a saddle over the back, the blue showing on the neck, breast and lower flank
+    `<path d="M-8.6 -8.8C-8.2 -12.2 -5 -14 -1.4 -14.2C1 -14.3 2.8 -13.6 3.8 -12.4C3.4 -10.8 2.2 -9.6 .4 -9C-2.4 -8.2 -6 -7.8 -8.6 -8.8Z" fill="#5f7d3c"/>` +
+    `<path d="M1.4 -13.6Q3.6 -12.6 3.2 -10.8Q2 -9.4 .4 -9.1" fill="none" stroke="#3f7d78" stroke-width=".9" opacity=".9"/><path d="M-7 -8.5Q-3.4 -8 .4 -9.1" fill="none" stroke="#3f5a2a" stroke-width=".55"/>` +
     (head === 'down' ? `<path d="M8.4 -6.2L9.6 -6.6L13.4 -2L9.4 -1.2L7.6 -3Z" fill="#d8282e"/>` : `<path d="M11 -13.6L12.4 -13.8L15.8 -10.4L12.4 -9.2L11.4 -10.6Z" fill="#d8282e"/>`);
   k.raw(`<g transform="translate(${f(x)} ${f(y)}) scale(${f(s * d)} ${f(s)})">${g}</g>`);
 }
@@ -1543,9 +1572,9 @@ function nzIsland(k, night) {
   const gid = CU + 'sky';
   k.defs.push(`<linearGradient id="${gid}" x1="0" y1="0" x2="0" y2="1">${P.sky.map((c, i) => `<stop offset="${i / (P.sky.length - 1)}" stop-color="${c}"/>`).join('')}</linearGradient><radialGradient id="${gid}g"><stop offset="0" stop-color="${night ? '#ffe7a8' : '#fff8e0'}" stop-opacity="${night ? 0.55 : 0.8}"/><stop offset="1" stop-color="${night ? '#ffe7a8' : '#fff8e0'}" stop-opacity="0"/></radialGradient>`);
   k.raw(`<rect x="-4" y="-4" width="${SW + 8}" height="${SHH + 8}" fill="url(#${gid})"/>`);
-  if (night) { // stars, and the Southern Cross with its two Pointers low over the sea
+  if (night) { // stars, and the Southern Cross with its two Pointers low over the sea (Alpha Centauri, the farther and brighter)
     for (let i = 0; i < 40; i++) k.raw(dot(rnd() * SW, 3 + rnd() * 52, 0.3 + rnd() * 0.6, '#eef0fa', f(0.3 + rnd() * 0.5)));
-    for (const [x, y, r] of [[372, 12, 1.3], [369, 31, 1.4], [361.6, 20, 1.1], [380.6, 22, 1.2], [375.6, 26.4, 0.7], [347, 33, 1.4], [336, 37.6, 1.3]]) k.raw(dot(x, y, r * 1.9, '#e8eeff', 0.16) + dot(x, y, r, '#fbfaf2'));
+    for (const [x, y, r] of [[372, 12, 1.3], [369, 31, 1.4], [361.6, 20, 1.1], [380.6, 22, 1.2], [375.6, 26.4, 0.7], [347, 33, 1.2], [336, 37.6, 1.6]]) k.raw(dot(x, y, r * 1.9, '#e8eeff', 0.16) + dot(x, y, r, '#fbfaf2'));
   } else {
     k.raw(`<circle cx="86" cy="30" r="44" fill="url(#${gid}g)"/><circle cx="86" cy="30" r="8.4" fill="#fffaf0" opacity=".9"/>`);
     for (const [cx, cy, w] of [[180, 20, 40], [356, 14, 30]]) k.cut([[cx - w, cy + 3, 1], [cx - w * 0.6, cy - 2], [cx - w * 0.2, cy - 6], [cx + w * 0.3, cy - 4], [cx + w * 0.7, cy - 1], [cx + w, cy + 3, 1]], '#fbfbf8', { sh: 0.06, op: 0.85, j: 0.6 });
@@ -1623,15 +1652,25 @@ function nzIsland(k, night) {
     k.defs.push(`<filter id="${CU}rb" x="-20%" y="-40%" width="140%" height="180%"><feGaussianBlur stdDeviation="2.4"/></filter>`);
     k.raw(`<path d="M156 152L212 124.6L252 133.6L216 152Z" fill="#ff4a30" opacity=".15" filter="url(#${CU}rb)"/><ellipse cx="226" cy="130.4" rx="20" ry="5.6" fill="url(#${CU}rt)"/>`);
     const KG = '#2c3c22';
+    /** a stroke that swells and tapers: a filled strip along pts, half-width hw(t) for t from 0 to 1 along it */
+    const taper = (pts, hw, col, op) => {
+      const n = pts.length, L = [], R = [];
+      pts.forEach(([x, y], i) => {
+        const a = pts[Math.max(0, i - 1)], b = pts[Math.min(n - 1, i + 1)], dx = b[0] - a[0], dy = b[1] - a[1], l = Math.hypot(dx, dy) || 1, w = hw(i / (n - 1));
+        L.push([x - (dy / l) * w, y + (dx / l) * w]); R.push([x + (dy / l) * w, y - (dx / l) * w]);
+      });
+      return `<path d="${pathD([[...pts[0], 1], ...L.slice(1, -1), [...pts[n - 1], 1], ...R.slice(1, -1).reverse()])}" fill="${col}" opacity="${op}"/>`;
+    };
     k.raw(`<g transform="translate(198 131) scale(1.05)">` +
       `<path d="M-8.2 -4.4C-11 -2.8 -13.6 -.4 -16 1.8Q-16.4 2.6 -15.4 2.6C-12.4 2.4 -9.4 1.8 -6.6 1Z" fill="${KG}"/>` + // the short, broad, worn tail, dragging on the ground
-      `<path d="M-1.6 .4v2.2M3.4 -.2v2.4" stroke="${KG}" stroke-width="2" stroke-linecap="round"/>` +
-      `<path d="M-1.6 2.8h3.4M-1.6 2.8l2.6 1.2M-1.6 2.8l-1.8 .6M3.4 2.4h3.6M3.4 2.4l2.8 1.2M3.4 2.4l-1.8 .7" fill="none" stroke="#8a8682" stroke-width="1.1" stroke-linecap="round" opacity=".9"/>` + // two big pale grey feet
+      `<path d="M-1.6 .4l-.2 2.2M3.4 -.2l.2 2.4" stroke="${KG}" stroke-width="1.5" stroke-linecap="round"/>` +
+      `<path d="M-1.8 2.7l3.4 .1M-1.8 2.7l2.6 1.3M-1.8 2.7l-1.9 .5M3.6 2.3l3.6 0M3.6 2.3l2.8 1.3M3.6 2.3l-1.9 .6" fill="none" stroke="#8a8682" stroke-width=".55" stroke-linecap="round" opacity=".9"/>` + // two big pale grey feet, each toe on its own
       // a hunched dome of a body, the big round head raised at the front
       `<path d="M-10.2 -.6C-11.8 -6 -8.8 -12.6 -2.8 -14.6C.2 -15.6 2.2 -15.6 3.4 -15.4C4.6 -18.8 7.6 -20.4 10.4 -19.8C13.2 -19 14.2 -15.8 13.2 -13.2C12.6 -11.6 11.2 -10.6 10.2 -10.2C10.2 -6 8.2 -1.6 3 .4C-2 1.6 -7.4 1.4 -10.2 -.6Z" fill="${KG}"/>` +
       `<ellipse cx="11" cy="-15" rx="2.7" ry="3.5" fill="#56643a" stroke="#8a9a5c" stroke-width=".5" opacity=".7"/>` + // the paler face disc, its rim catching the light
       `<path d="M12.6 -15.8Q15.6 -15.2 15.4 -12.2Q15.2 -10.8 13.8 -10.6Q13.8 -12.4 12.4 -12.8Z" fill="#7a7260"/>` + // the big pale bill
-      `<path d="M-9.4 -4.2C-9.6 -9.6 -5.6 -13.6 -.6 -14.6C1.4 -14.8 2.8 -14.8 3.8 -14.6C4.8 -17.6 7.4 -19.2 10 -18.8" fill="none" stroke="#7a9a44" stroke-width=".9" stroke-linecap="round" opacity=".7"/>` + // moss-green where the starlight catches its back
+      taper([[-15.4, 1.5], [-13.4, -.2], [-11.2, -2.2], [-9.9, -4.8], [-9, -8.6], [-6.4, -11.8], [-2.6, -13.9], [1, -14.6], [3.6, -14.8], [5.2, -17.3], [7.4, -18.7], [10, -18.9]],
+        t => .08 + .46 * Math.min(1, t / .42) - .2 * Math.max(0, (t - .6) / .4), '#7a9a44', .7) + // moss-green where the starlight catches its back, running out along the tail
       `<path d="M15.4 -13.6Q15.6 -11.4 14.2 -10.8" fill="none" stroke="#d0583e" stroke-width=".6" stroke-linecap="round" opacity=".5"/>` + // red torchlight catching its bill
       dot(10.6, -16.2, 0.55, '#d8c890', 0.85) + '</g>');
   }
@@ -1946,27 +1985,34 @@ const KEEP = {
     `<path d="M14.4 30.6L10.6 29.4L12 31.4L7.4 31.2L10.4 33L6.4 34L10.2 35L7.6 37.6L11.6 36.6L12.2 38.6L14.4 37Z" ${o('#e9cfa2', '#9a7a50', 0.9)}/>` +
     `<path d="M14 31.6l-3 .6M14 34l-4.6 .2M14 36l-2.6 .8" ${ln('#b89668', 0.6)}/><path d="M17.6 30.6l-.6 1.6M21 30.6l-.4 1.4M18.4 37l-.4 -1.4" ${ln('#22442a', 0.8)}/></g>` +
     `<path d="M10 49l3.6 -1M14.6 52.4l2 -2.6M6.6 44.6l3.4 .4" ${ln('#d8b88a', 1.1)}/>${shine('M30.4 27C35 24 40 21 44 19', 1, 0.5)}`,
-  // a strip of black rubber off the hire car's windscreen wiper, pulled out of its metal channel and nibbled all along
-  // one edge, curling where it lies
+  // the wiper rubber off the hire car's windscreen, still in its slim steel frame: a straight blade with one bend where it
+  // was pulled loose, nibbled all along its top edge, the clip and a stub of the silver wiper arm still on one end
   kea_chewed_wiper: () => {
     const R = rngFrom('kea_chewed_wiper');
-    let nibble = 'M8 37.4';
     const pts = [];
-    for (let t = 0; t <= 1.0001; t += 0.05) { const x = 8 + t * 44, y = 40 - Math.sin(t * Math.PI * 1.6) * 11 - t * 4; pts.push([x, y]); }
+    for (let t = 0; t <= 1.0001; t += 0.05) { const x = 6 + t * 37, y = 48 - t * 8 - Math.pow(Math.max(0, 1 - t / 0.36), 2) * 3; pts.push([x, y]); }
+    let nibble = `M${f(pts[0][0])} ${f(pts[0][1] - 2.6)}`;
     pts.forEach(([x, y], i) => { if (i) nibble += `L${f(x)} ${f(y - 2.6 + (i % 3 === 1 ? R() * 1.6 : 0))}`; });
     const back = pts.slice().reverse().map(([x, y]) => `L${f(x)} ${f(y + 2.6)}`).join('');
     const edge = pts.map(([x, y], i) => `${i ? 'L' : 'M'}${f(x)} ${f(y + 1.2)}`).join('');
     const frame = pts.map(([x, y], i) => `${i ? 'L' : 'M'}${f(x)} ${f(y + 3.9)}`).join('');
+    const [ex, ey] = pts[20], ang = f((Math.atan2(pts[20][1] - pts[17][1], pts[20][0] - pts[17][0]) * 180) / Math.PI);
+    // the clip that holds the blade to the arm, and the arm itself snapped off a little way up: in the blade's own frame
+    const arm = 'M1.4 -1.6L13.6 -12.8L15.8 -10.6L4.2 1.4Z';
+    const clip = `<g transform="translate(${f(ex)} ${f(ey + 1)}) rotate(${ang})">` +
+      `<path d="${arm}" ${o('#c9ccd2', '#5e6066', 0.8)}/><path d="M3 -1.2L14.2 -11.6" ${ln('#eef0f3', 0.6)}/><path d="M13.6 -12.8L15.8 -10.6" ${ln('#8e9096', 0.9)}/>` +
+      `<path d="M-3.4 -4.4h8.2a1.2 1.2 0 0 1 1.2 1.2v7.4a1.2 1.2 0 0 1 -1.2 1.2h-8.2Z" ${o('#b9bcc2', '#5e6066', 0.9)}/><path d="M-2.4 -3.4h6.4" ${ln('#eef0f3', 0.7)}/>` +
+      `${dot(2.6, 0.6, 1.1, '#7c7e84')}${dot(2.3, 0.3, 0.4, '#eef0f3')}</g>`;
     return `${ground(24, 58)}<path d="${nibble}${back}Z" transform="translate(.8 1.4)" fill="#2a1f1a" opacity=".2"/><path d="${frame}" transform="translate(.8 1.4)" ${ln('#2a1f1a', 3.4)} opacity=".2"/>` +
-      // the slim steel frame the rubber is clipped into, along its back, with the little clips that hold it
+      `<g transform="translate(.8 1.4)" opacity=".2"><g transform="translate(${f(ex)} ${f(ey + 1)}) rotate(${ang})"><path d="${arm}" fill="#2a1f1a"/></g></g>` +
+      // the slim steel frame the rubber is clipped into, along its back, with the little claws that hold it
       `<path d="${frame}" ${ln('#5e6066', 3.4)}/><path d="${frame}" ${ln('#c9ccd2', 1.9)}/><path d="${frame}" transform="translate(0 -.5)" ${ln('#eef0f3', 0.6)}/>` +
-      [5, 11, 16].map(i => `<path d="M${f(pts[i][0] - 1.2)} ${f(pts[i][1] + 1.6)}h2.4v3.4h-2.4Z" ${o('#b9bcc2', '#6e7076', 0.6)}/>`).join('') +
+      [4, 10, 15].map(i => `<path d="M${f(pts[i][0] - 1.2)} ${f(pts[i][1] + 1.6)}h2.4v3.4h-2.4Z" ${o('#b9bcc2', '#6e7076', 0.6)}/>`).join('') +
       `<path d="${nibble}${back}Z" ${o('#2c2c2e', '#111112', 1.1)}/>` +
       `<path d="${edge}" ${ln('#4c4c50', 0.8)}/>` +
       // bite marks: little crescents out of the top edge, pale where the rubber is torn
       pts.filter((_, i) => i % 3 === 1).map(([x, y]) => `<path d="M${f(x - 1)} ${f(y - 2.4)}q1 1.4 2 0" ${ln('#77777c', 0.6)}/>`).join('') +
-      `<path d="M${f(pts[20][0] - 1)} ${f(pts[20][1] - 3.6)}l5.6 .4l-.2 6.2l-5.6 -.4Z" ${o('#b9bcc2', '#6e7076', 0.8)}/><path d="M${f(pts[20][0] + 1)} ${f(pts[20][1] - 2.4)}v4" ${ln('#e6e8ec', 0.7)}/>` + // a scrap of the metal channel still on the end
-      `${shine('M16 41C21 39 26 34 30 31', 1, 0.35)}`;
+      clip + shine(`M${f(pts[7][0])} ${f(pts[7][1] - 1)}L${f(pts[14][0])} ${f(pts[14][1] - 1)}`, 1, 0.35);
   },
   // the square of red cellophane the guide put over my torch: thin and crinkled, light coming through it, the rubber band
   // still round one corner
