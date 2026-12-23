@@ -1535,6 +1535,7 @@ const BIRD_CM = {
   passerinis_tanager: 16, great_kiskadee: 23, red_legged_honeycreeper: 12, montezuma_oropendola: 48, diamond_dove: 20, willie_wagtail: 20, apostlebird: 31, australian_ringneck: 36,
   american_robin: 25, red_bellied_woodpecker: 24, indigo_bunting: 13, northern_flicker: 30, rufous_hummingbird: 8, california_scrub_jay: 29,
   inca_dove: 20, hooded_oriole: 19, gilded_flicker: 28, house_sparrow: 15, song_thrush: 23, eurasian_jay: 34,
+  eastern_screech_owl: 21, western_screech_owl: 22, elf_owl: 14, tawny_owl: 38, black_and_white_owl: 38, australian_boobook: 30,
 };
 const ART_FILL = {
   black_capped_chickadee: 0.72, mourning_dove: 0.91, american_goldfinch: 0.62, northern_cardinal: 0.86, blue_jay: 0.98, carolina_wren: 0.68, baltimore_oriole: 0.84,
@@ -1551,6 +1552,8 @@ const ART_FILL = {
   passerinis_tanager: 0.72, great_kiskadee: 0.85, red_legged_honeycreeper: 0.62, montezuma_oropendola: 0.9, diamond_dove: 0.77, willie_wagtail: 0.8, apostlebird: 0.87, australian_ringneck: 0.86,
   american_robin: 0.89, red_bellied_woodpecker: 0.66, indigo_bunting: 0.6, northern_flicker: 0.97, rufous_hummingbird: 0.74, california_scrub_jay: 0.82,
   inca_dove: 0.91, hooded_oriole: 0.78, gilded_flicker: 0.8, house_sparrow: 0.7, song_thrush: 0.78, eurasian_jay: 0.88,
+  // owls stand upright, so their length is their height (crown to tail tip, ear tufts left out), measured from js/art/owl.js
+  eastern_screech_owl: 0.63, western_screech_owl: 0.64, elf_owl: 0.56, tawny_owl: 0.79, black_and_white_owl: 0.82, australian_boobook: 0.83,
 };
 const SIZE_CM = { s: 13, m: 24, l: 40 };
 /** Scene units per real cm on a layer of scale 1 (the 4-heap canoe, 154 units, is about 38 cm: a cosy, bird-sized vessel). */
