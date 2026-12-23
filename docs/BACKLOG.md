@@ -94,6 +94,15 @@ What the critics still want:
   - While field notes are waiting, the top bar shows the pre-notes coins but the shop uses the real amount.
   - The "notes waiting" card still shows the fare chips next to "Open the field notes".
   - tools/sim.mjs bots don't play expeditions, so days-to-complete is not measured.
+- **Andean Antpitta Farm, critic leftovers** (1.8.0, 2026-12-23). Final birder critic after 3 loops and a polish
+  pass: 8.5/10 polish, 8/10 accuracy ("pleased, not wowed"; the spatuletail reveal is the wow moment).
+  - Tree ferns still look a little like palms at scene size: a frond or two angled toward the viewer and a rough,
+    scaly trunk edge would help.
+  - The Jocotoco's white puff has stacked grey lines that read a little like a folded napkin: one or two soft
+    strokes and a more tufted edge.
+  - The cock-of-the-rock's crest was reworked in the polish pass after the critic's last look (a rounded dome with
+    the bill tip showing); a fresh critic hasn't scored that change yet.
+  - The locked "sealed postcard" teaser only shows the first expedition.
 
 ## Known bugs
 

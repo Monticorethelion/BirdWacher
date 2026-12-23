@@ -135,14 +135,19 @@ box scaled per figure. The carved owl souvenir is Ainu work: unpainted wood, kni
 aiushi (thorn) and moreu (spiral) patterns, an inaw (shaved willow wand) beside it.
 
 The Andean Antpitta Farm's birds: the spatuletail hovers at a red bottle feeder (the legend's "hovering at the feeder"),
-its two bare tail wires crossing once to two violet-blue rackets; the cock-of-the-rock bows on a mossy branch (the crest
-a half-disc from the nape out over the hidden bill); the Giant Antpitta stands on the muddy trail with a worm; the
-Jocotoco strides through Chusquea bamboo (its white face fan is a separate piece that pokes a little past the cheek, so
-its silhouette differs from the Giant's); the swordbill hovers under a hanging pink passionflower with its bill up the
-tube; the mountain-toucan perches with a palm fruit. Branches there are `bough()`s (a rounded snapped stub at one end, a
+its two bare tail wires (about twice its body) crossing once, then swinging apart to two flat violet-blue rackets; the
+cock-of-the-rock bows on a mossy branch (the crest a rounded dome from the nape down and forward over the bill, with a
+small yellow bill tip showing beneath it; in a silhouette the crest is drawn about 10% taller so it reads at 48 px);
+the Giant Antpitta is the big round one, standing on the muddy trail with a worm (drawn with `limb()` so it shows in
+the silhouette); the Jocotoco is the slimmer one striding through Chusquea bamboo, with a rounded white puff on the
+lores and cheek below the eye; the swordbill hovers under a hanging pink passionflower with its bill up the tube (the
+bill about as long as the whole bird, nearly straight with a slight upturn); the mountain-toucan perches with a palm
+fruit. Branches there are `bough()`s (a rounded snapped stub at one end, a
 tapered tip at the other, optional moss) and hovering wings are `whirr()` (a wing and two paler ghosts; one flat wing in
 a silhouette). The scene: steep ridges in valley mist, tree ferns, a big mossy tree with bromeliads (a toucan and a
-cock-of-the-rock on it by day), Maria at the worm dish by the bench, a feeder shed with hummingbirds; at night (misty
+cock-of-the-rock on it by day), Maria at the worm dish by the bench, a feeder shed with local hummingbirds (Sparkling
+Violetears and a Chestnut-breasted Coronet, never a North American look) and broad umbrella-crowned tree ferns with
+fiddleheads and a skirt of dead fronds; at night (misty
 pre-dawn) a lamp under the shed lights a tiny dark hummingbird trailing two discs. The day scene never shows the legend.
 The carved gourd souvenir is a mate burilado: a golden gourd toned by burning, a lid cut round the stalk, incised
 zig-zag bands, a spatuletail at a trumpet flower on the front, on a coiled straw ring.
