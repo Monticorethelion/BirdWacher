@@ -4,6 +4,7 @@ import { now, skip } from './clock.js';
 import { h, toast, fmtNum } from './ui.js';
 import { ICONS } from './art/icons.js';
 import { openSettings, noticeText, GEAR_SVG } from './settings.js';
+import { openPurse } from './help.js';
 
 const TABS = [
   { id: 'porch', label: 'Porch', icon: 'porch' },
@@ -69,7 +70,7 @@ function renderHud() {
   lastHud = key;
   const vals = [['coins', s.coins, 'coin'], ['trinkets', s.trinkets, 'trinket'], ['feathers', s.feathers, 'feather']];
   hudEl.innerHTML = vals.map(([k, v, icon], i) =>
-    `<span class="chip ${prev.length === 3 && prev[i] !== String(Math.floor(v)) ? 'bump' : ''}" data-currency="${k}" title="${k}">${ICONS[icon] || ''}<b>${fmtNum(v)}</b></span>`).join('')
+    `<button type="button" class="chip ${prev.length === 3 && prev[i] !== String(Math.floor(v)) ? 'bump' : ''}" data-currency="${k}" title="${k}" aria-label="${fmtNum(v)} ${k}: what are these?">${ICONS[icon] || ''}<b>${fmtNum(v)}</b></button>`).join('')
     + `<button class="hud-gear" type="button" data-act="settings" aria-label="Settings" title="Settings">${GEAR_SVG}</button>`;
 }
 
@@ -85,7 +86,11 @@ function refreshBadges() {
 async function start() {
   const s = store.init();
   store.subscribe(() => { renderHud(); refreshBadges(); });
-  hudEl.addEventListener('click', e => { if (e.target.closest('[data-act="settings"]')) openSettings(ctx); });
+  hudEl.addEventListener('click', e => {
+    if (e.target.closest('[data-act="settings"]')) return openSettings(ctx);
+    const key = e.target.closest('[data-currency]')?.dataset.currency;
+    if (key) openPurse(key, store.get(), () => hudEl.querySelector(`[data-currency="${key}"]`));
+  });
   renderHud();
   // Preload tab modules so badges work everywhere.
   await Promise.all(TABS.map(t => loadModule(t.id)));

@@ -3,6 +3,7 @@ import { openSheet, esc, fmtNum, toast } from './ui.js';
 import * as engine from './engine.js';
 import { REGIONS } from './data/birds.js';
 import { BACKUP_KEY, CORRUPT_KEY, GAME_VERSION, exportSave, readImport, summarize } from './save.js';
+import { openHelp } from './help.js';
 
 export const GEAR_SVG = `<svg viewBox="0 0 32 32" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="16" cy="16" r="4.2"/><path d="M16 3.5v4M16 24.5v4M3.5 16h4M24.5 16h4M7.2 7.2l2.8 2.8M22 22l2.8 2.8M7.2 24.8 10 22M22 10l2.8-2.8"/><circle cx="16" cy="16" r="8.6"/></svg>`;
 
@@ -41,6 +42,7 @@ export function openSettings(ctx) {
     <button class="set-x" data-act="close" aria-label="Close">×</button>
     <h2 class="set-h">Settings</h2>
     ${store.readOnly ? `<p class="set-warn">Your save could not be read, so nothing is being saved right now to keep it safe. Copy the damaged save below before closing the game.</p>` : ''}
+    <button class="btn secondary help-open" data-act="help">How the porch works</button>
     <section class="paper set-card">
       <span class="tape"></span>
       <div class="label">Your scrapbook</div>
@@ -105,6 +107,7 @@ export function openSettings(ctx) {
     const act = b.dataset.act;
     const text = () => { try { window.dispatchEvent(new Event('porchlight:flush')); } catch {} return exportSave(store.get()); };
     if (act === 'close') sheet.close();
+    else if (act === 'help') openHelp(() => document.querySelector('.hud-gear'));
     else if (act === 'copy') toast(await copyText(text(), out) ? 'Save copied. Paste it somewhere safe.' : 'Could not copy. Use "Show text" and copy it by hand.');
     else if (act === 'download') { try { download(text()); toast('Save downloaded.'); } catch { toast('Download is blocked here. Try "Copy save".'); } }
     else if (act === 'show') { out.hidden = !out.hidden; if (!out.hidden) { out.value = text(); out.focus(); out.select(); } }

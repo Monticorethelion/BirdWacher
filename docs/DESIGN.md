@@ -25,7 +25,8 @@ for trips to other regions, where you meet new birds and bring one home each tri
 
 ## Screens
 
-Five tabs, plus onboarding and a Settings sheet behind the gear.
+Five tabs, plus onboarding and a Settings sheet behind the gear. Tapping a count at the top of the screen
+explains that currency: where it comes from and what it buys (`js/help.js`).
 
 | Screen | What you do there |
 | --- | --- |
@@ -35,7 +36,7 @@ Five tabs, plus onboarding and a Settings sheet behind the gear.
 | Studio | The livestream: craft the setup, fill it with food, go live, read recaps; science grants |
 | Journal | Bird catalog with photos, keepsake shelf, show/hide list for home visitors |
 | Travel | Plan trips, see sightings, bring a new bird home |
-| Settings | Export and import your save |
+| Settings | Export and import your save; "How the porch works" |
 
 ## Regions and birds
 
