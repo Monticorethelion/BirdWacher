@@ -77,7 +77,7 @@ function liveStream(seed, stageId) {
 const unescape = s => s.replace(/&#39;/g, "'").replace(/&quot;/g, '"').replace(/&amp;/g, '&');
 /** What a chat line says, without its markup. A line about the past carries its time ("5m ago"). */
 const read = html => ({ pic: pictured(html), past: html.includes('st-ago'), text: unescape(html.replace(/<svg[\s\S]*?<\/svg>/g, '').replace(/<b>.*?<\/b>/, '').replace(/<[^>]+>/g, '')).trim() });
-const named = text => BIRDS.filter(b => text.includes(b.name));
+const named = text => BIRDS.filter(b => text.replace('Titmice', 'Titmouse').includes(b.name));
 
 /** Watch a few streams on a setup: every line of the chat that is about now, with the birds in the frame as it was said
  *  (`birds`, and just their species in `cam`), the bird pictured beside it (`pic`) and the number of birds in the frame a
