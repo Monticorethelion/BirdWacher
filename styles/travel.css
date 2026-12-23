@@ -570,18 +570,18 @@ button.tv-slot:active { background: rgba(59,47,42,.08); }
   font-family: var(--font-hand); font-size: 1.08rem; line-height: 1.15; color: var(--ink);
   clip-path: polygon(0 4%, 8% 0, 22% 3%, 38% 0, 55% 3%, 72% 0, 88% 2%, 100% 0, 100% 96%, 90% 100%, 74% 97%, 58% 100%, 40% 97%, 22% 100%, 6% 97%, 0 100%); }
 .tv-x-scrap.big { display: block; margin: 4px 2px 8px; font-size: 1.22rem; line-height: 1.2; text-align: left; transform: rotate(-.6deg); }
-.tv-x-scrap-k { display: block; font-family: var(--font-body); font-size: .74rem; letter-spacing: .08em; text-transform: uppercase; color: var(--pencil); }
+.tv-x-scrap-k { display: block; font-family: var(--font-body); font-size: .8125rem; letter-spacing: .08em; text-transform: uppercase; color: var(--pencil); }
 
 /* camera gear that helps */
 .tv-x-gearbox { margin: 6px 0 2px; padding: 6px 8px 4px; border: 1.5px dashed rgba(59,47,42,.22); border-radius: 6px; }
 .tv-x-gearrow { display: flex; align-items: center; gap: 8px; padding: 3px 0; font-size: .9rem; line-height: 1.15; }
 .tv-x-gearrow > span:nth-child(2) { flex: 1; min-width: 0; }
 .tv-x-gearrow b { font-weight: 400; color: var(--ink); }
-.tv-x-gearrow small { display: block; font-size: .8rem; color: var(--pencil); }
+.tv-x-gearrow small { display: block; font-size: .8125rem; color: var(--pencil); }
 .tv-x-gear-art svg { width: 30px; height: 30px; }
 .tv-x-gearrow:not(.owned) .tv-x-gear-art { opacity: .55; filter: grayscale(.6); }
 .tv-x-own { flex: none; font-family: var(--font-hand); font-size: 1.05rem; color: var(--pencil); }
-.tv-x-gearrow.owned .tv-x-own { color: var(--moss); font-weight: 700; }
+.tv-x-gearrow.owned .tv-x-own { color: var(--moss-ink); font-weight: 700; }
 .tv-x-revisit { margin-top: 6px; }
 
 /* locked: a sealed, frosted postcard */
@@ -592,7 +592,7 @@ button.tv-slot:active { background: rgba(59,47,42,.08); }
 .tv-x-kicker { margin: 8px 2px 2px; font: 700 1.5rem/1 var(--font-hand); }
 .tv-x-tease { margin: 0 2px 8px; font-size: .95rem; line-height: 1.25; color: var(--ink-soft); }
 .tv-x-lockrow { display: flex; align-items: center; gap: 10px; font-size: .95rem; line-height: 1.2; }
-.tv-x-lockrow b { font-weight: 400; color: var(--berry); }
+.tv-x-lockrow b { font-weight: 400; color: var(--berry-ink); }
 
 /* under way */
 .tv-xtrip .tv-front { background: #dce6ef; }
@@ -605,7 +605,7 @@ button.tv-slot:active { background: rgba(59,47,42,.08); }
 .tv-x-fare > span { display: inline-flex; align-items: center; gap: 2px; }
 .tv-x-nobox { align-items: flex-end; }
 .tv-x-no { align-self: flex-end; margin-top: 1px; padding: 0 7px 1px 5px; border: 2px solid var(--accent); border-radius: 4px; color: var(--accent); font-family: var(--font-hand); font-weight: 700 !important; line-height: 1.15; transform: rotate(-3deg); }
-.tv-x-no small { margin-right: 3px; font-size: .8rem; letter-spacing: .04em; }
+.tv-x-no small { margin-right: 3px; font-size: .8125rem; letter-spacing: .04em; }
 .tv-x-permit-legend { display: flex; align-items: baseline; gap: 8px; margin: 8px 0 0; padding: 4px 8px; border-radius: 4px; background: rgba(242,193,78,.2); }
 .tv-x-permit-legend b { font: 700 1.2rem/1.1 var(--font-hand); color: var(--ink); }
 
@@ -620,7 +620,7 @@ button.tv-slot:active { background: rgba(59,47,42,.08); }
 /* under way: up to six finds on one row, their tags under the name (never over it); a new legend is a glowing "?" */
 .tv-xtrip .tv-sightings { grid-template-columns: repeat(var(--cols, 4), minmax(0, 1fr)); gap: 4px 2px; }
 .tv-xtrip .tv-seen figcaption { font-size: .86rem; min-height: 0; overflow-wrap: normal; hyphens: none; text-wrap: balance; }
-.tv-xtrip .tv-seen .tv-new, .tv-xtrip .tv-seen .tv-old { position: static; margin-top: 3px; transform: rotate(-3deg); font-size: .8rem; white-space: nowrap; }
+.tv-xtrip .tv-seen .tv-new, .tv-xtrip .tv-seen .tv-old { position: static; margin-top: 3px; transform: rotate(-3deg); font-size: .8125rem; white-space: nowrap; }
 .tv-xtrip .tv-seen.empty .tv-q, .tv-seen.secret .tv-q { width: min(52px, 100%); height: auto; aspect-ratio: 1; }
 .tv-seen.secret .tv-q { display: grid; place-items: center; margin: 4px 0; font: 700 1.7rem var(--font-hand); }
 .tv-seen.secret .tv-q.glow { border: 0; color: #fff7dc; background: radial-gradient(circle, #2b3a55 52%, rgba(43,58,85,0) 72%); box-shadow: 0 0 0 3px var(--sun), 0 0 16px rgba(242,193,78,.85); border-radius: 50%; text-shadow: 0 0 8px var(--sun); animation: tvx-glow 2.4s ease-in-out infinite; }
@@ -634,7 +634,7 @@ button.tv-slot:active { background: rgba(59,47,42,.08); }
 .tv-xstage.legend { --bird: 210px; }
 .tv-xlift { bottom: 4px; }
 .tv-xstage { --body: 30px; }
-.tv-x-legendstamp { display: inline-block; margin: 2px 0 4px; border-color: var(--sun); color: #b07d12; background: rgba(255,250,240,.85); font-size: 1.5rem; transform: rotate(-6deg); animation: tv-stamp-thud .45s 1.1s cubic-bezier(.2,1.6,.4,1) backwards; }
+.tv-x-legendstamp { display: inline-block; margin: 2px 0 4px; border-color: var(--sun); color: var(--tier-ink); background: rgba(255,250,240,.85); font-size: 1.5rem; transform: rotate(-6deg); animation: tv-stamp-thud .45s 1.1s cubic-bezier(.2,1.6,.4,1) backwards; }
 .tv-x-legendname { text-wrap: balance; }
 /* the legend, step one: lights off, a dark shape by the stream, centred in the sheet; a tap turns the lights on. The
    night is a layer over the paper; when the lamp is lit it warms from the owl outwards (navy, then lamplight gold and

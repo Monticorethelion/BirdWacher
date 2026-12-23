@@ -8,7 +8,7 @@ import { birdSVG, keepsakeSVG, signaturePose } from '../art/bird.js';
 import { expeditionBirdSVG, expeditionSceneSVG, expeditionKeepsakeSVG, souvenirSVG } from '../art/expedition.js';
 import { itemSVG } from '../art/items.js';
 import { ICONS } from '../art/icons.js';
-import { h, esc, openSheet, closeSheet, hash01 } from '../ui.js';
+import { h, esc, openSheet, closeSheet, hash01, glide } from '../ui.js';
 import { store as STORE } from '../store.js';
 import { chanceWord, hintLine, beforeNotes, legendWords } from './xwords.js';
 
@@ -772,7 +772,7 @@ export function mount(el, ctx) {
     if (!sec || sec.hidden) return;
     const tabsH = (root.querySelector('.jr-tabs') || {}).offsetHeight || 0;
     const top = sec.getBoundingClientRect().top - el.getBoundingClientRect().top + el.scrollTop - tabsH - 22;
-    try { el.scrollTo({ top, behavior: 'smooth' }); } catch { el.scrollTop = top; }
+    try { el.scrollTo({ top, behavior: glide() }); } catch { el.scrollTop = top; }
   }
   function renderCatalog(state) {
     const parts = [];

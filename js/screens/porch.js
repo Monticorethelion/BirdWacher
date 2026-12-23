@@ -9,7 +9,7 @@ import { souvenirSVG } from '../art/expedition.js';
 import { backdropSVG, porchLayersSVG, porchPlacement, PORCH_ANCHORS } from '../art/scenery.js';
 import { itemSVG, ITEM_PERCH, ITEM_PERCH2, camBirdW } from '../art/items.js';
 import { birdSVG, birdAnchor, keepsakeSVG } from '../art/bird.js';
-import { h, esc, openSheet, fmtNum, fmtDuration, hash01 } from '../ui.js';
+import { h, esc, openSheet, fmtNum, fmtDuration, hash01, shortfall, reduceMotion } from '../ui.js';
 import { ICONS } from '../art/icons.js';
 import { note, recentRecap } from './notify.js';
 import { beforeNotes } from './xwords.js';
@@ -30,7 +30,6 @@ const RARITY_WORD = ['', 'common', 'uncommon', 'scarce', 'rare', 'very rare'];
 const TOD_WORD = { dawn: 'early morning', day: 'daytime', dusk: 'evening', night: 'night' };
 /** Set while the porch is on screen, so the away recap can gather gifts with the porch's own animation. */
 export const porchHooks = { collectAll: null };
-const reduceMotion = () => { try { return matchMedia('(prefers-reduced-motion: reduce)').matches; } catch { return false; } };
 
 export function badge(state) {
   const n = (state && state.gifts && state.gifts.length) || 0;
@@ -473,7 +472,7 @@ export function mount(el, ctx) {
   }
   function addBird(v, t, animate) {
     const bird = BIRD_BY_ID[v.speciesId];
-    const el = h(`<button class="pb-bird" data-vid="${v.id}" aria-label="${esc(birdName(v.speciesId))}: tap to look closer">
+    const el = h(`<button class="pb-bird" data-vid="${v.id}" aria-label="${esc(birdName(v.speciesId))}${(BIRD_BY_ID[v.speciesId] || {}).rarity >= 4 ? ', a rare visitor' : ''}: tap to look closer">
       <span class="pb-bird-move"><span class="pb-bird-bob"><span class="pb-bird-art"></span></span></span></button>`);
     const bob = el.querySelector('.pb-bird-bob');
     const r = hash01(v.id + 'b');
@@ -481,7 +480,7 @@ export function mount(el, ctx) {
     bob.style.animationDuration = `${(2.6 + r * 1.4).toFixed(2)}s`;
     el.querySelector('.pb-bird-art').style.animationDelay = `${(2 + hash01(v.id + 'h') * 7).toFixed(2)}s`;
     const b = { el, art: el.querySelector('.pb-bird-art'), pose: null, size: bird && bird.size, speciesId: v.speciesId, look: E.lookOf(v.speciesId, v.poseSeed) };
-    if (b.look === 'f') el.setAttribute('aria-label', `${birdName(v.speciesId)} (female): tap to look closer`);
+    if (b.look === 'f') el.setAttribute('aria-label', `${birdName(v.speciesId)} (female)${(BIRD_BY_ID[v.speciesId] || {}).rarity >= 4 ? ', a rare visitor' : ''}: tap to look closer`);
     birdEls.set(v.id, b);
     if (firstVisit.has(v.id)) markNew(b, animate);
     positionBird(b, v);
@@ -1068,7 +1067,7 @@ export function mount(el, ctx) {
       else {
         const food = n.foods.find(f => f.feederOwned) || n.foods[0];
         const like = n.likes.find(l => l.owned) || n.likes[0];
-        how = `Not tempted yet. Try ${food ? `${itemName(food.seedId).toLowerCase()}${food.feederOwned || food.seedId === 'mixed_seed' ? '' : ` (needs a ${itemName(food.feeders[0]).toLowerCase()})`}` : ''}${like ? ` or ${like.owned ? 'putting out your' : 'a'} ${itemName(like.itemId).toLowerCase()}` : ''}.`;
+        how = `Not tempted yet. Try ${food ? `${itemName(food.seedId).toLowerCase()}${food.seedId === 'mixed_seed' || food.feeders.includes(s.porch.feeder.itemId) ? '' : food.feederOwned ? ` (hang up my ${itemName(food.feeders.find(id => s.owned[id])).toLowerCase()})` : ` (needs a ${itemName(food.feeders[0]).toLowerCase()})`}` : ''}${like ? ` or ${like.owned ? 'putting out your' : 'a'} ${itemName(like.itemId).toLowerCase()}` : ''}.`;
       }
       return `<div class="pb-guest-row"><span class="pb-guest-art">${birdSVG(x.speciesId, { size: 52 })}</span><div><b>${esc(b.name)}</b><p class="note">${esc(how)}</p></div></div>`;
     }).join('');
@@ -1311,7 +1310,7 @@ export function mount(el, ctx) {
       const ub = q('[data-act="upgrade"]');
       if (ub) ub.onclick = () => {
         const r = store.dispatch('upgradeItem', { itemId: id });
-        if (!r.ok) { note(r.error === 'cannot_afford' ? 'Not enough trinkets yet.' : 'Cannot upgrade that.'); return; }
+        if (!r.ok) { note(r.error === 'cannot_afford' ? `Not quite: ${shortfall(st(), E.upgradeInfo(st(), id).nextPrice)}.` : 'Cannot upgrade that.'); return; }
         note(`${it.name}: ${r.tierName}!`);
         lastKey = ''; update(); render();
       };
@@ -1403,7 +1402,6 @@ export function mount(el, ctx) {
     tag.style.left = (best.x * 100) + '%';
   }
   function sceneLife(s, t) {
-    if (reduceMotion()) return;
     // the rarest bird here (rarity 4-5) turns heads: the others face it, a soft light falls on it
     let rare = null;
     for (const v of s.visitors) { const b = BIRD_BY_ID[v.speciesId]; if (b && b.rarity >= 4 && E.visitorPose(v, t) !== 'fly' && (!rare || b.rarity > BIRD_BY_ID[rare.speciesId].rarity)) rare = v; }
@@ -1432,6 +1430,7 @@ export function mount(el, ctx) {
         for (const b of birdEls.values()) b.el.classList.remove('watching');
       }
     }
+    if (reduceMotion()) return;
     // neighbours: two birds close together trade a note now and then (more often when they share a seat)
     const pn = performance.now();
     if (pn < nextChat || holding() || arranging) return;
@@ -1469,6 +1468,11 @@ export function mount(el, ctx) {
     declutter(st());
   }) : null;
   if (ro) ro.observe(scene);
+  // Very large text leaves little room between the title and the panel. Rather than shrink the picture until nothing
+  // in it can be tapped, give it a real size and let the page scroll (styles/porch.css, .porch.tall).
+  const fit = () => { root.classList.remove('tall'); root.classList.toggle('tall', scene.clientHeight < 270); };
+  const fitter = typeof ResizeObserver === 'function' ? new ResizeObserver(fit) : null;
+  if (fitter) for (const n of [el, $('.porch-head'), $('.porch-panel')]) fitter.observe(n);   // these change size when our fonts arrive, too
   // pre-open a sheet when asked (e.g. go('porch', {open: 'feeder'}))
   if (ctx.params && ctx.params.open === 'feeder') openFeederSheet();
 
@@ -1476,6 +1480,7 @@ export function mount(el, ctx) {
     mounted = false;
     unsub(); offEvent();
     if (ro) ro.disconnect();
+    if (fitter) fitter.disconnect();
     document.removeEventListener('keydown', onKey);
     clearTimeout(skyTimer); clearTimeout(hushTagTimer);
     if (porchHooks.collectAll === collectAll) porchHooks.collectAll = null;

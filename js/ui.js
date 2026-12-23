@@ -94,6 +94,16 @@ export function fmtNum(n) {
   if (n >= 1e4) return (n / 1e3).toFixed(n >= 1e5 ? 0 : 1).replace(/\.0$/, '') + 'k';
   return String(n);
 }
+export const CUR_WORD = { coins: ['coin', 'coins'], trinkets: ['trinket', 'trinkets'], feathers: ['golden feather', 'golden feathers'] };
+/** What is still missing for a price, in words: "need 210 coins more" ('' when there is enough). */
+export function shortfall(state, price) {
+  const out = [];
+  for (const k in CUR_WORD) { const need = ((price && price[k]) || 0) - Math.floor(state[k] || 0); if (need > 0) out.push(`${fmtNum(need)} ${CUR_WORD[k][need === 1 ? 0 : 1]}`); }
+  return out.length ? `need ${out.join(' + ')} more` : '';
+}
+export const reduceMotion = () => { try { return matchMedia('(prefers-reduced-motion: reduce)').matches; } catch { return false; } };
+/** scrollTo/scrollIntoView behavior: glides, or jumps for players who asked for less motion. */
+export const glide = () => (reduceMotion() ? 'auto' : 'smooth');
 export function fmtDuration(ms) {
   let s = Math.max(0, Math.ceil(ms / 1000));
   const hh = Math.floor(s / 3600); s -= hh * 3600; const m = Math.floor(s / 60); s -= m * 60;

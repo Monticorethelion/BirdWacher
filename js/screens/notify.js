@@ -20,6 +20,8 @@ const expeditionName = id => (EXPEDITION_BY_ID[id] && EXPEDITION_BY_ID[id].name)
 function xNewFinds(state, ids) {
   return [...new Set(ids || [])].filter(id => { const b = EXPEDITION_BIRD_BY_ID[id]; const r = b && state && state.expeditions && state.expeditions[b.expedition]; return b && !(r && r.found && r.found[id] !== undefined); });
 }
+/** Every bird from there is home already, so a trip there brings souvenirs instead of a bird. */
+const allHome = (s, regionId) => !BIRDS.some(b => b.region === regionId && !s.homeList.includes(b.id));
 const currentScreen = () => (document.getElementById('screen') || {}).dataset?.screen || '';
 const priceText = (p = {}) => [p.coins && `${fmtNum(p.coins)} coins`, p.trinkets && `${p.trinkets} trinkets`, p.feathers && `${p.feathers} feather${p.feathers > 1 ? 's' : ''}`].filter(Boolean).join(', ');
 
@@ -35,6 +37,7 @@ export function recentRecap() { return lastRecap; }
 // open, and a note for something the player just did sits in the dim space above the sheet (or, with
 // no room there, tucked into the top of the sheet's own content). Every ctx.toast goes through here.
 const SHOW_MS = 2900, GAP_MS = 500, STALE_MS = 30000;
+const readMs = (text, ms) => Math.max(ms, text.length * 60);   // a long note stays up long enough to read
 const queue = [];
 const lastByKey = new Map();
 let slotEl = null, hideTimer = null, pumpTimer = null, showingUntil = 0, getState = () => null;
@@ -132,8 +135,9 @@ function pump() {
   if (wait > 0) { pumpTimer = setTimeout(pump, wait + 20); return; }
   if (!calm()) { pumpTimer = setTimeout(pump, 700); return; }
   const next = queue.shift();
-  showNote(next.text);
-  if (queue.length) pumpTimer = setTimeout(pump, SHOW_MS + GAP_MS + 20);
+  const ms = readMs(next.text, SHOW_MS);
+  showNote(next.text, { ms });
+  if (queue.length) pumpTimer = setTimeout(pump, ms + GAP_MS + 20);
 }
 /** Queue a note about something that happened (engine events). De-duplicated, never more than 3 waiting. */
 function say(text, { key = text, prio = 1, cooldown = 20000, notOn = null } = {}) {
@@ -152,8 +156,9 @@ function say(text, { key = text, prio = 1, cooldown = 20000, notOn = null } = {}
  */
 export function note(text) {
   if (!text) return;
-  showNote(text, { overSheet: true, ms: 2400 });
-  if (queue.length) { clearTimeout(pumpTimer); pumpTimer = setTimeout(pump, 2400 + GAP_MS); }
+  const ms = readMs(text, 2400);
+  showNote(text, { overSheet: true, ms });
+  if (queue.length) { clearTimeout(pumpTimer); pumpTimer = setTimeout(pump, ms + GAP_MS); }
 }
 
 function listNames(names) {
@@ -176,6 +181,9 @@ export function install(ctx) {
     if (slotEl && !slotEl.hidden && !ov.children.length && slotEl.classList.contains('over-sheet')) clearNote();
     if (!ov.children.length && queue.length) { clearTimeout(pumpTimer); pumpTimer = setTimeout(pump, 400); }
   }).observe(ov, { childList: true });
+  // another tab opened under a note: it moves to that screen's own calm place
+  const scrEl = document.getElementById('screen');
+  if (scrEl && 'MutationObserver' in window) new MutationObserver(() => { if (slotEl && !slotEl.hidden && !overlayOpen()) placeSlot(slotEl, false); }).observe(scrEl, { attributes: true, attributeFilter: ['data-screen'] });
   document.addEventListener('pointerdown', () => { lastTouch = performance.now(); }, true);
 
   // arrivals close together become one note ("3 new visitors on the porch: ...")
@@ -255,7 +263,7 @@ export function install(ctx) {
     const isNew = new Set(recap.newSpecies || []);
     const kept = new Set(recap.keepsakes || []);
     const trip = store.get().trip;
-    const holiday = !!trip && !BIRDS.some(b => b.region === trip.regionId && !store.get().homeList.includes(b.id));   // every bird from there is home already
+    const holiday = !!trip && allHome(store.get(), trip.regionId);
     const tile = ([id, n]) => `<div class="nt-bird">${isNew.has(id) ? '<span class="stamp">new</span>' : kept.has(id) ? '<span class="stamp">gift</span>' : ''}
         ${birdSVG(id, { size: 60 })}<div class="nt-n">x${n}</div><span class="nt-name">${esc(birdName(id))}</span></div>`;
     // the news first: birds never seen before, then birds that left a keepsake. The regulars fold into one line.
@@ -397,7 +405,7 @@ export function install(ctx) {
       }
       case 'keepsake': if (scr !== 'porch') say(`The ${birdName(ev.speciesId)} left something precious on the porch...`, { key: 'ks:' + ev.speciesId, prio: 3 }); break;
       case 'seedEmpty': if (scr !== 'porch') say('The feeder on the porch has run empty.', { key: 'empty', prio: 2, cooldown: 600000 }); break;   // the porch shows it on the feeder
-      case 'tripReady': say(`Your trip to ${regionName(ev.regionId)} is over. Who is coming home?`, { key: 'trip', prio: 3, cooldown: 60000 }); break;
+      case 'tripReady': say(`Your trip to ${regionName(ev.regionId)} is over. ${allHome(store.get(), ev.regionId) ? 'The suitcase is full of souvenirs.' : 'Who is coming home?'}`, { key: 'trip', prio: 3, cooldown: 60000 }); break;
       case 'tripSighting': if (ev.isNew && scr !== 'travel') say(`Trip note: spotted ${aBird(ev.speciesId)}!`, { key: 'sight:' + ev.speciesId, prio: 1 }); break;
       case 'expeditionReady': if (scr !== 'travel') say(`Your expedition to the ${expeditionName(ev.expeditionId)} is over. Open the field notes!`, { key: 'xready', prio: 3, cooldown: 60000, notOn: 'travel' }); break;   // the travel desk shows it on the postcard
       case 'expeditionSighting': {

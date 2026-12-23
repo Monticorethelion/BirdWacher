@@ -5,7 +5,7 @@ import { BIRD_BY_ID } from '../data/birds.js';
 import { itemSVG, seedPileSVG, treatSVG } from '../art/items.js';
 import { birdSVG } from '../art/bird.js';
 import { ICONS } from '../art/icons.js';
-import { h, esc, openSheet, closeSheet, fmtNum, hash01 } from '../ui.js';
+import { h, esc, openSheet, closeSheet, fmtNum, hash01, shortfall, CUR_WORD } from '../ui.js';
 import { grantWants, cameraStars, channelOutlook, fmtEta } from './studio.js';
 
 const CATS = [
@@ -17,7 +17,6 @@ const CATS = [
   { id: 'porch', label: 'Upgrades', tape: 'mint' },
 ];
 const CUR = [['coins', 'coin'], ['trinkets', 'trinket'], ['feathers', 'feather']];
-const CUR_WORD = { coins: ['coin', 'coins'], trinkets: ['trinket', 'trinkets'], feathers: ['golden feather', 'golden feathers'] };
 const TIER_NAMES = ['Spruced up', 'Hand-painted', 'Heirloom'];
 
 let category = 'feeder';
@@ -70,11 +69,6 @@ function priceHTML(price, cls = '') {
   return `<span class="sh-price ${cls}">${parts.map(p => `<span class="sh-amt">${icon(p.ic)}<b>${fmtNum(p.n)}</b><span class="sr-only"> ${CUR_WORD[p.k][p.n === 1 ? 0 : 1]}</span></span>`).join('')}</span>`;
 }
 function scalePrice(price, q) { const o = {}; for (const [k] of CUR) if (price[k]) o[k] = price[k] * q; return o; }
-function shortfall(state, price) {
-  const out = [];
-  for (const [k] of CUR) { const need = (price[k] || 0) - Math.floor(state[k] || 0); if (need > 0) out.push(`${fmtNum(need)} ${CUR_WORD[k][need === 1 ? 0 : 1]}`); }
-  return out.length ? `need ${out.join(' + ')} more` : '';
-}
 const met = (state, id) => { const j = state.journal[id]; return !!(j && (j.seenHome || j.seenAway)); };
 /**
  * Who an item would bring, honestly: for each listed bird, 'new' (would start visiting), 'more' (comes more often),
@@ -149,6 +143,8 @@ function attractRow(state, bi, max = 4, tags = true) {
 function tierStars(tier) {
   return `<span class="sh-tier" role="img" aria-label="${tier ? TIER_NAMES[tier - 1] : 'not upgraded'}">${'✦'.repeat(tier)}<i>${'✦'.repeat(3 - tier)}</i></span>`;
 }
+/** "Tube or Tray feeder", "Suet cage", "Nectar feeder" */
+function listFeeders(ids) { const last = ITEM_BY_ID[ids[ids.length - 1]]; return ids.map(feederShort).join(' or ') + (last && / Feeder$/.test(last.name) ? ' feeder' : ''); }
 function feederShort(id) { return (ITEM_BY_ID[id]?.name || id).replace(/ Feeder$/, '').replace(/^Suet Cage$/, 'Suet cage'); }
 
 function statusOf(state, row) {
@@ -180,7 +176,7 @@ function cardHTML(state, row, wants) {
   if (it.category === 'seed' && !it.free) {
     const fits = row.feeders || [];
     const ownedFit = fits.some(f => state.owned[f]);
-    if (!ownedFit) extra = `<div class="sh-fits warn">needs: ${fits.map(feederShort).join(' or ')}</div>`;
+    if (!ownedFit) extra = `<div class="sh-fits warn">needs: ${listFeeders(fits)}</div>`;
   }
   if (it.category === 'camera') extra = `<div class="sh-fits">${esc(gearShort(state, it))}</div>`;
   if ((it.category === 'furniture' || it.category === 'toy') && row.owned) extra += `<div class="sh-fits">${tierStars(row.tier)}</div>`;

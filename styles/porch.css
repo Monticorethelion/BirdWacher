@@ -150,10 +150,10 @@
 }
 .pb-gift svg { width: 36px; height: 36px; }
 .pb-gift.drop { animation: pb-giftdrop .7s cubic-bezier(.3,1.5,.5,1) both; }
-.pb-gift.keepsake svg { width: 42px; height: 42px; animation: pb-glint 2.4s ease-in-out infinite; }
+.pb-gift.keepsake svg { width: 42px; height: 42px; filter: drop-shadow(0 0 5px #ffe48a); animation: pb-glint 2.4s ease-in-out infinite; }
 .pb-gift.picked { animation: pb-picked .38s ease-in forwards; pointer-events: none; }
 @keyframes pb-giftdrop { 0% { transform: translateY(-120%) rotate(-20deg); opacity: 0; } 60% { opacity: 1; } }
-@keyframes pb-glint { 50% { transform: scale(1.08) rotate(-4deg); filter: drop-shadow(0 0 6px #ffe48a); } }
+@keyframes pb-glint { 50% { transform: scale(1.08) rotate(-4deg); } }   /* only movement: an animated glow repaints the porch all day */
 @keyframes pb-picked { to { transform: translateY(-60%) scale(1.4); opacity: 0; } }
 
 .pb-flyer { position: fixed; z-index: 60; width: 24px; height: 24px; pointer-events: none; filter: drop-shadow(0 2px 2px rgba(59,47,42,.35)); }
@@ -416,7 +416,11 @@
   .pb-seed { flex-direction: row; flex-wrap: wrap; align-items: baseline; gap: 2px 6px; }   /* name and status share a line while they fit */
   .pb-seed-sub { flex: 1 1 auto; }
 }
-/* a window too short for the whole porch (a phone on its side, a split screen): the picture keeps a real size and the page scrolls */
+/* no room for the whole porch (very large text, a phone on its side, a split screen): the picture keeps a real size and the page scrolls */
+.screen[data-screen="porch"]:has(> .porch.tall) { overflow-y: auto; }
+.porch.tall { height: auto; min-height: 100%; }
+.porch.tall .porch-scene { flex: none; height: 300px; }
+.porch.tall .pb-refill { white-space: normal; }
 @media (max-height: 460px) {
   .screen[data-screen="porch"] { overflow-y: auto; }
   .porch { height: auto; min-height: 100%; }
@@ -456,10 +460,10 @@
 .pb-pile .pb-pile-art svg { width: 100%; height: 100%; display: block; overflow: visible; }
 .pb-pile-n { position: absolute; top: -4px; right: -8px; min-width: 24px; padding: 0 6px; border-radius: 12px;
   background: var(--berry-fill); color: #fff; font: 700 15px/1.6 var(--font-body); text-align: center; box-shadow: 0 1px 0 rgba(59,47,42,.35); }
-.pb-gift.pb-pile.keepsake .pb-pile-art { animation: pb-glint 2.4s ease-in-out infinite; }
+.pb-gift.pb-pile.keepsake .pb-pile-art { filter: drop-shadow(0 0 5px #ffe48a); animation: pb-glint 2.4s ease-in-out infinite; }
 .pb-gift.pb-pile.bump .pb-pile-art { animation: pb-pilebump .45s cubic-bezier(.3,1.6,.5,1); }
 @keyframes pb-pilebump { 40% { transform: scale(1.15) translateY(-4px); } }
-@media (prefers-reduced-motion: reduce) { .pb-gift.pb-pile .pb-pile-art { animation: none !important; } }
+@media (prefers-reduced-motion: reduce) { .pb-gift.pb-pile .pb-pile-art, .pb-hush.on { animation: none !important; } }
 .nt-note.in-sheet { position: relative; left: auto; top: auto; bottom: auto; display: block; margin: 0 auto 10px; transform: rotate(var(--tilt, -1deg)); }
 .nt-note.in-sheet.in { animation: none; }
 
@@ -519,8 +523,8 @@
 .nt-xfinds .nt-bird { background: color-mix(in srgb, #dce6ef 55%, var(--cream)); }
 .nt-xbirds { grid-template-columns: repeat(auto-fill, minmax(62px, 1fr)); gap: 8px 4px; }
 .nt-xbirds .nt-bird svg { width: 44px; height: 44px; }
-.nt-xbirds .nt-bird .nt-name { font-size: .78rem; overflow-wrap: normal; hyphens: none; }
-.nt-xbirds .nt-bird .stamp { font-size: .72rem; top: -7px; right: -4px; }
+.nt-xbirds .nt-bird .nt-name { font-size: .8125rem; overflow-wrap: normal; hyphens: none; }
+.nt-xbirds .nt-bird .stamp { font-size: .8125rem; top: -7px; right: -4px; }
 .nt-bird.nt-secret { background: #1d2a44; }
 .nt-secret .nt-q { display: grid; place-items: center; width: 44px; height: 44px; margin: 0 auto; border-radius: 50%; font: 700 1.7rem/1 var(--font-hand); color: #fff7dc; box-shadow: 0 0 0 2.5px var(--sun), 0 0 14px rgba(242,193,78,.85); text-shadow: 0 0 8px var(--sun); }
 .nt-secret .nt-name { color: #dfe5f4; font-style: italic; }
@@ -529,4 +533,4 @@
 .nt-sil svg { opacity: .3; }
 .nt-sil i { position: absolute; left: 50%; top: 50%; translate: -50% -50%; font: 700 1.4rem/1 var(--font-hand); font-style: normal; color: var(--berry); }
 .nt-hidden .nt-name { font-style: italic; color: var(--plum, var(--ink-soft)); }
-.nt-xbirds .nt-again { display: block; margin-top: 1px; font-size: .68rem; line-height: 1; color: var(--pencil); white-space: nowrap; }
+.nt-xbirds .nt-again { display: block; margin-top: 1px; font-size: .8125rem; line-height: 1; color: var(--pencil); }
