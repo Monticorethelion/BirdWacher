@@ -157,21 +157,21 @@ zig-zag bands, a spatuletail at a trumpet flower on the front, on a coiled straw
 
 The New Zealand Sanctuary Island's birds: the kākāpō walks along a forest-floor track out of the ferns (a rimu fruit on
 the track), tipped well forward and squat (a broad dome of a back, the big round head pushed out in front, the belly
-slung low, short legs), moss-green with soft, fine dark olive vermiculation and faint yellow flecks (`mottle()`: seeded
-broken bars), a soft pale disc of bristly feathers round the face drawn inside the body piece (never a cut-out mask, so
+slung low, short legs), moss-green with sparse, soft dark olive vermiculation and a few yellow flecks (`mottle()`: seeded
+broken bars, faint on the body, closer on the wing, whose leading edge melts into the shoulder), a soft pale disc of bristly feathers round the face drawn inside the body piece (never a cut-out mask, so
 it is not an owl), a big pale hooked bill with whiskers, big grey feet and a worn tail dragging low on the ground; the
 takahē grazes on the lawn with a beakful of grass (indigo head, neck and breast, olive-and-teal back and wings, the red
 bill a deep, blunt cone with a straight ridge and the frontal shield running back over the forehead, the eye in the
 blue just behind it, stout red legs, one short rounded tail cocked up with the white undertail along its underside);
 the male hihi stands at a sugar-water feeder (an upturned bottle over a dish on a shelf) with his tail cocked, a fine
-short bill and his white ear tufts raised back and up from behind and below the eye, never above the crown (cut as
-part of the outline, so they show in a silhouette); the kākā perches in the canopy, its big head and bill holding a
+short bill and his white ear tufts, a few fine feathery plumes, raised back and up from behind and below the eye, never
+above the crown (part of the outline, so they show in a silhouette); the kākā perches in the canopy, its big head and bill holding a
 wide, flat, ragged strip of torn bark (its pale fibrous inner face showing, the brown outer bark rolled along one
-edge), a short square-ended tail (grey-white crown, orange-brown cheeks, a crimson collar on the nape with warm pale
-feather edges, a crimson-brown belly and rump, every feather edged darker with `scallops()`); the kea stands on a wet
+edge), a short square-ended tail (grey-white crown, orange-brown cheeks, a crimson collar on the nape with a few soft
+crimson strokes, a crimson-brown belly and rump, every feather edged darker with `scallops()`, fainter on the belly); the kea stands on a wet
 alpine rock with its long down-curved bill on my tripod leg's lock and one wing half raised to show the orange-red
-lining and the yellow-barred flight feathers, its plainer olive-brown head unscalloped and the rest edged dark green
-with `jscallops()` (seeded, a little uneven); the kiwi probes the leaf litter with its long ivory bill, whiskers fanned
+lining and the yellow-barred flight feathers, a flat, broad tail fanned to a notched end, its plainer olive-brown head
+unscalloped and the rest edged dark green with `jscallops()` (seeded, a little uneven, fading over the lower body); the kiwi probes the leaf litter with its long ivory bill, whiskers fanned
 at its base, a dark-brown pear with the rump its highest point, shaggy hair-like streaks lying lengthwise front to back
 and a fringe at its back, no wings or tail. `frond()` draws a fern frond. The day scene is Tiritiri Matangi: a gnarled
 pōhutukawa in crimson flower framing the left (kinked, tapering limbs cut with `gnarl()`, a few aerial roots; the crown
@@ -179,13 +179,16 @@ pōhutukawa in crimson flower framing the left (kinked, tapering limbs cut with 
 lantern roof over pale glass) on the island's grassy top with two chunky takahē grazing (`farTakahe`), nīkau palms
 (`nikau()`: a bulging crownshaft, a stiff shuttlecock of rising fronds, pink flowers under it) and tree ferns over the
 bush, a track past the hihi feeder, harakeke flax with its flower stalks in front (`harakeke()`). The night scene is
-Whenua Hou, the kākāpō's island: no lighthouse, no lawn and no feeder, forest to the top of the island with dark rimu
-(`rimu()`: weeping tassels) standing out of the canopy and in place of the nīkau, the long low hills of Rakiura across
+Whenua Hou, the kākāpō's island: no lighthouse, no lawn and no feeder, forest to the top of the island and down to the
+shore on the left, dark rimu (`rimu()`: weeping tassels) standing out of the canopy and in place of the nīkau and the
+cliff-edge pōhutukawa, a southern rātā with a smaller, more open crown in place of the big pōhutukawa, the long low hills of Rakiura across
 the water with one tiny light on a headland, the Southern Cross and its Pointers up, and a dim red torch beam lighting
-the ground just ahead of something heavy and moss-green, a hunched dome with its head raised and a pale hooked bill.
+the ground just ahead of something heavy and moss-green, a hunched dome with its head raised, a pale face disc and
+hooked bill, big pale grey feet and a short broad tail dragging on the ground.
 The carved rimu kākāpō souvenir is reddish-brown rimu with a dark streaky grain and knife facets (no pounamu, no Māori
 designs): squat, wider than tall, leaning forward with a dome of a back, the short tail flat on the base, a big round
-head with its facial disc carved as a ring of radiating grooves, a rounded bulbous bill, standing on an offcut of the
+head with its facial disc carved as a ring of radiating grooves (left out at 64 px and under, where the tail sticks out
+further and the feet are bigger, so it reads as a parrot), a rounded bulbous bill, standing on an offcut of the
 floorboard it came from, its tongue-and-groove ends and an old nail hole showing.
 
 - `expeditionBirdSVG(speciesId, { size = 96, found = true, flip = false })`: the bird in a 100x100 box facing right,

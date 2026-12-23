@@ -711,8 +711,8 @@ function jscallops(seed, x0, x1, y0, y1, dx, dy, col, w, cup = 1) {
 // head pushed out in front with an owl-like disc of fine pale bristly feathers round the face and whiskers at the bill,
 // a big pale grey bill, short legs and big grey feet, a worn tail dragging low on the ground. A ripe rimu fruit (a red cup, a black seed) lies on the track.
 function kakapo() {
-  const GR = '#78993c', DK = '#5d7f2c', WG = '#698c34', BE = '#b7c25c', DISC = '#b5b26a', BILL = '#cfcbc1', FOOT = '#8c8781', BAR = '#3e4a22', YE = '#e8dc78';
-  const bw = LOD ? 0.8 : 0.4, bx = LOD ? 5 : 3, by = LOD ? 4 : 2.3; // fine, soft vermiculation
+  const GR = '#78993c', DK = '#5d7f2c', WG = '#6e9036', BE = '#b7c25c', DISC = '#b5b26a', BILL = '#cfcbc1', FOOT = '#8c8781', BAR = shade(GR, -0.3), YE = '#e8dc78';
+  const bw = LOD ? 0.8 : 0.42, bx = LOD ? 6.4 : 4.4, by = LOD ? 5 : 3.4; // soft, sparse vermiculation
   let s = '';
   if (!SIL) {
     s += frond(16, 92, 4, 62, 14, 40, 5.4, '#4f7a2e') + frond(24, 92, 20, 66, 34, 50, 4.4, '#5f8a3a');
@@ -720,27 +720,43 @@ function kakapo() {
     for (const [x, y, r, c] of [[12, 93.6, -14, '#9a6a3a'], [34, 96.4, 10, '#b98a4a'], [70, 95.8, -8, '#8a5a32'], [88, 92.6, 16, '#a8743e'], [58, 98, 4, '#c49a5a']]) s += ell(x, y, LOD ? 4 : 3.4, LOD ? 1.4 : 1.1, c, r);
     s += dot(91.6, 95, LOD ? 1.9 : 1.6, '#d43a2a') + dot(92.8, 93.4, LOD ? 1.3 : 1.1, '#2a1e1a'); // a fallen rimu fruit
   }
+  /** a few short pale yellow shaft flecks, scattered thinly (seeded) */
+  const flecks = (seed, x0, x1, y0, y1, n, op) => {
+    if (LOD) return '';
+    const R = rngFrom(seed);
+    let d = '';
+    for (let i = 0; i < n; i++) { const x = x0 + R() * (x1 - x0), y = y0 + R() * (y1 - y0), l = 0.9 + R() * 0.9; d += `M${f(x)} ${f(y)}l${f(l)} ${f(-l * 0.28 + (R() - 0.5) * 0.4)}`; }
+    return line(d, YE, 0.55, op);
+  };
   // the tail: short, broad and worn, dragged low along the ground behind
   const tail = [[22, 70], [13, 76], [6.4, 82.6], [2, 89], [3, 92.4, 1], [7, 90.6], [8, 94, 1], [13, 90.6], [21, 86], [30, 80]];
-  s += cut(tail, DK, { id: 't' }) + inside('t', mottle('kk-t', 0, 30, 70, 94, bx, by, BAR, LOD ? 0 : YE, bw, 0.5)) + rim('t', DK);
+  s += cut(tail, DK, { id: 't' }) + inside('t', `<g opacity=".55">${mottle('kk-t', 0, 30, 70, 94, bx, by, BAR, 0, bw)}</g>` + (LOD ? '' : line('M20 75.6L7 88.4M24 77.6L11 90.6', shade(DK, -0.25), 0.55, 0.6))) + rim('t', DK);
   // short thick legs and big grey feet, two toes forward and one back on each, mid-stride
   const lw = LOD ? 3.6 : 3.1;
-  s += limb('M47.4 83L45.6 89.8M58.4 78.6L63.6 88.6', FOOT, lw + 0.6);
-  s += limb('M45.6 89.8l7.6 .4M45.6 89.8l6 3M45.6 89.8l-6 1.4M63.6 88.6l7.8 0M63.6 88.6l6.4 3M63.6 88.6l-5.4 1.8', FOOT, LOD ? 2.8 : 2.4);
-  s += line('M53.2 90.2l1.1 .7M51.6 92.8l1 .9M39.6 91.2l-1 .7M71.4 88.6l1.1 .7M70 91.6l1 .9M58.2 90.4l-1 .7', '#3a3430', 1);
+  s += limb('M47.4 83L45.6 89.8', FOOT, lw + 0.6) + limb('M57 79L60.6 87.4', FOOT, lw + 1.2);
+  s += limb('M45.6 89.8l7.6 .4M45.6 89.8l6 3M45.6 89.8l-6 1.4M60.6 87.4l7.8 0M60.6 87.4l6.4 3M60.6 87.4l-5.4 1.8', FOOT, LOD ? 2.8 : 2.4);
+  s += line('M53.2 90.2l1.1 .7M51.6 92.8l1 .9M39.6 91.2l-1 .7M68.4 87.4l1.1 .7M67 90.4l1 .9M55.2 89.2l-1 .7', '#3a3430', 1);
   // the body and the big round head in one piece, tipped well forward as it walks: a broad dome of a back, the head
   // pushed out in front, the belly slung low to the ground
   const body = [[46, 29.2], [52, 28.6], [57.4, 28], [61.4, 23.4], [68.4, 21.2], [76.4, 22.2], [82.4, 27], [85, 34.6], [82.6, 42.4], [79.6, 47.4], [78.2, 53.2], [75.8, 59.8], [71.4, 67.4], [64, 74.6], [55, 79.8], [45, 83.4], [35.4, 84.6], [25.6, 83.2], [17, 78.6], [11.4, 70.4], [10.8, 60], [14, 50.4], [18.8, 42.6], [25.4, 36.6], [32.4, 32.4], [39.4, 29.8]];
   let m = flat([[80.6, 46], [78.4, 56], [74.4, 64.4], [66.4, 73], [56, 80], [47, 83.6], [53, 75], [60.6, 65], [67.6, 55], [73, 47]], BE); // the yellowish-green front
-  m += LOD ? line('M64 64q4 1.4 7 -.4M56 73q4 1.4 7 -1', '#8f9a3e', 1.1) : line('M71 57q3 1 5.6 -.4M67.4 63q4 1 6.8 -.6M62.6 69q4 1 6.4 -1M57 74.4q4 1 6 -1.2M50.6 79q4 1 5.6 -1.2', '#909c40', 0.5);
-  m += flat([[50, 26], [64, 20], [74, 21], [66, 26.4], [60, 30], [52, 32.4], [42, 33.4], [32, 36.6]], DK, 0.55); // a darker crown and nape
-  m += `<g opacity=".8">${mottle('kk-b', 9, 68, 25, 70, bx, by, BAR, LOD ? 0 : YE, bw, 0.5)}</g>`;
+  m += LOD ? line('M64 64q4 1.4 7 -.4M56 73q4 1.4 7 -1', '#8f9a3e', 1.1) : line('M71 57q3 1 5.6 -.4M67.4 63q4 1 6.8 -.6M62.6 69q4 1 6.4 -1M57 74.4q4 1 6 -1.2M50.6 79q4 1 5.6 -1.2', '#909c40', 0.5, 0.8);
+  m += flat([[50, 26], [64, 20], [74, 21], [66, 26.4], [60, 30], [52, 32.4], [42, 33.4], [32, 36.6]], DK, 0.45); // a darker crown and nape
+  m += `<g opacity="${LOD ? 0.5 : 0.4}">${mottle('kk-b', 9, 68, 25, 70, bx, by, BAR, 0, bw)}</g>` + flecks('kk-yb', 24, 58, 30, 46, 7, 0.5);
   s += cut(body, GR, { id: 'b' }) + inside('b', m) + rim('b', GR);
-  // the short rounded wing on its side, finely barred
+  // the short rounded wing on its side, more closely barred than the body, its leading edge melting into the shoulder
+  // and only its lower edge and the worn primary tips cut clean
   const wing = [[62.4, 40.4], [54.6, 33.8], [43.4, 31.4], [32.4, 34.4], [22.6, 41.6], [16.2, 51.4], [14.6, 62], [16.4, 70.4, 1], [26.4, 68.6], [38.4, 63.4], [50.4, 56.4], [59.4, 48.4]];
-  let wm = mottle('kk-w', 12, 64, 32, 71, bx, by, BAR, LOD ? 0 : YE, bw + 0.05, 0.5);
-  wm += line('M24 67.6l-6 3M29.6 66.6l-6 3.6M35.4 64.6l-6 4.2', shade(WG, -0.3), LOD ? 1.1 : 0.6, 0.7);
-  s += cut(wing, WG, { id: 'w' }) + inside('w', wm) + rim('w', WG);
+  if (!SIL) {
+    const wid = CU + 'w', wd = pathD(wob(wing, 0.3));
+    let wm = `<g opacity="${LOD ? 0.85 : 0.72}">${mottle('kk-w', 12, 64, 32, 71, LOD ? 5 : 3.2, LOD ? 4 : 2.5, BAR, 0, bw + 0.05)}</g>`;
+    wm += flecks('kk-yw', 18, 56, 36, 64, 11, 0.6);
+    wm += line('M24 67.6l-6 3M29.6 66.6l-6 3.6M35.4 64.6l-6 4.2', shade(WG, -0.3), LOD ? 1.1 : 0.6, 0.7);
+    s += `<defs><path id="${wid}" d="${wd}"/><clipPath id="${wid}c"><use href="#${wid}"/></clipPath></defs>`;
+    s += inside('b', (LOD ? '' : `<use href="#${wid}" fill="${SHADOW}" opacity=".1" transform="translate(.4 1)"/>`) + `<use href="#${wid}" fill="${WG}"/>` + inside('w', wm) +
+      line('M16.4 70.4C20 69.8 23 69.4 26.4 68.6C31 67.4 34.4 65.6 38.4 63.4C43 60.8 46.6 59.4 50.4 56.4C54.4 53.4 57.6 51.4 59.4 48.4', shade(WG, -0.32), sw(), 0.75) +
+      line('M59.4 48.4C61.4 45 62.4 43 62.4 40.4C60 37 57.6 35 54.6 33.8C51 32.2 47 31.2 43.4 31.4C39 31.6 35.6 32.6 32.4 34.4C28.6 36.6 25.6 38.6 22.6 41.6', shade(WG, -0.2), sw() * 0.7, 0.3));
+  }
   // the owl-like facial disc, facing forward: fine pale bristly feathers fanned out all round the bill
   const disc = [[68, 24.8], [76, 24.4], [81.6, 28.6], [84.6, 35], [83.8, 42.4], [80.2, 48], [74, 49.4], [68.8, 46], [65.8, 39.4], [65.8, 31.4]];
   let dm = '';
@@ -774,7 +790,7 @@ function takahe() {
   s += limb('M45 76L42.6 90.4M57.4 77L59.6 90.2', LEG, lw);
   s += limb('M42.6 90.4l8 .8M42.6 90.4l5.4 2.8M42.6 90.4l-6 .8M59.6 90.2l8.4 .2M59.6 90.2l6 2.8M59.6 90.2l-5.6 1.2', LEG, LOD ? 2.4 : 2);
   // body, neck and head in one piece, the head lowered to the grass
-  const body = [[17.6, 54], [25, 44.6], [36, 38.2], [50, 36.4], [61, 38], [68.6, 40.6], [74.2, 41.2], [79, 39.6], [83.4, 41.4], [85.8, 46.4], [85.8, 52.6], [83.2, 57.4], [78.6, 60.4], [74.4, 64.4], [70.4, 70.4], [63.4, 77.4], [53, 80.4], [41, 79.8], [30.4, 75.4], [21.6, 68.4], [16.8, 61]];
+  const body = [[17.6, 54], [25, 44.6], [36, 38.2], [50, 36.4], [61, 37.6], [68.6, 39.4], [74.4, 39.4], [79, 38.4], [83.4, 40.8], [85.8, 46.4], [85.8, 52.6], [83.6, 58], [79.4, 61.8], [75, 65.6], [70.4, 70.4], [63.4, 77.4], [53, 80.4], [41, 79.8], [30.4, 75.4], [21.6, 68.4], [16.8, 61]];
   let m = flat([[2, 30], [36, 34], [52, 34], [64, 37], [66, 44], [58, 52], [44, 58], [28, 64], [2, 72]], OL); // the olive-green back
   m += flat([[64, 36], [72, 40], [80, 44], [80, 54], [76, 64], [68, 72], [60, 66], [62, 56]], IN, 0.4); // the deeper indigo neck
   m += flat([[74, 38], [86, 40], [88, 56], [82, 60], [77, 58], [74.6, 50]], IN); // the dark face round the shield
@@ -783,7 +799,8 @@ function takahe() {
   s += cut(body, BL, { id: 'b' }) + inside('b', m) + rim('b', BL);
   // the folded wing: olive-green, the shoulder and coverts glossed teal-blue, darker flight feathers along the bottom
   const wing = [[62, 42.4], [50, 39.6], [37, 41.2], [26, 46.6], [18.6, 55], [17.6, 61.4, 1], [26, 64.2], [40, 65.6], [53, 61.6], [61.4, 53.4]];
-  let wm = flat([[64, 40], [54, 38.6], [48, 41], [50, 47], [56, 51], [62, 50]], TE, 0.8) + (LOD ? '' : scallops(46, 62, 42, 50, 3.4, 2.8, '#2f5c58', 0.6));
+  let wm = flat([[66, 38], [54, 36.4], [42, 39], [36, 44], [42, 50], [52, 54], [62, 53]], TE, 0.28) + flat([[64, 40], [55, 38.6], [49, 41.4], [50.6, 46.6], [56, 50], [62, 49.4]], TE, 0.42) +
+    (LOD ? '' : `<g opacity=".45">${scallops(48, 62, 42.4, 49, 3.6, 3, '#2f5c58', 0.55)}</g>`); // the teal gloss on the shoulder, fading back into the olive
   wm += flat([[18, 56], [30, 58], [44, 60], [56, 58], [50, 66], [30, 66], [16, 62]], '#4d6a30');
   if (!LOD) wm += line('M46 47q-6 4 -14 6M52 51q-8 5 -18 6M24 58l-4 3M30 60l-5 3M36 61l-5 3M42 61l-5 3', '#46632c', 0.7);
   s += cut(wing, OL, { id: 'w' }) + inside('w', wm) + rim('w', OL);
@@ -826,7 +843,11 @@ function hihi() {
   s += cut(wing, WG, { id: 'w' }) + inside('w', flat([[56.6, 56.4], [54.6, 55.2], [43, 64.8], [40.8, 68], [43.6, 66.8]], WH) + (LOD ? '' : line('M44 72l-5 3M48 70l-5 3.4', '#352f26', 0.7))) + rim('w', WG);
   // the white ear tufts: from the side of the head behind and below the eye, raised back and up, sticking out past the
   // back of the head but no higher than the crown (part of the outline)
-  s += cut([[69.4, 46.6], [65, 44.8], [60.6, 42], [57.2, 41, 1], [60, 39.8], [58.4, 37.8, 1], [61.8, 38.6], [61.2, 36.8, 1], [64.2, 39], [67.2, 41.6], [70.2, 43.6]], WH, { id: 'e', sh: 0, j: 0.1 }) + inside('e', LOD ? '' : line('M68.6 45L58.6 40.8M68.6 44L59.8 38.6M68.8 43.2L61.8 37.8', '#d6d2c6', 0.5));
+  {
+    const plume = (x0, y0, cx, cy, x1, y1, w) => { const dx = x1 - x0, dy = y1 - y0, L = Math.hypot(dx, dy), nx = (-dy / L) * w, ny = (dx / L) * w; return `M${f(x0 + nx)} ${f(y0 + ny)}Q${f(cx + nx * 0.6)} ${f(cy + ny * 0.6)} ${f(x1)} ${f(y1)}Q${f(cx - nx * 0.6)} ${f(cy - ny * 0.6)} ${f(x0 - nx)} ${f(y0 - ny)}Z`; };
+    const d = plume(69.6, 46, 63, 45.6, 56.8, 42.6, 1.5) + plume(69.4, 44.8, 63.4, 42.8, 57.8, 39, 1.35) + plume(69.2, 43.8, 64.4, 40.8, 60.4, 36.8, 1.2) + plume(69.6, 43.2, 66.6, 40.4, 63.6, 37.8, 0.95) + (LOD ? '' : plume(69.8, 46.6, 65, 47, 60, 45.4, 0.8));
+    s += SIL ? `<path d="${d}" fill="${INK}"/>` : `<path d="${d}" fill="${WH}" stroke="#cfcabd" stroke-width=".25" stroke-linejoin="round"/>` + ell(68.8, 44.8, 1.9, 1.6, WH) + (LOD ? '' : line('M68 45.2L59.4 42.4M68 44.4L60.6 39.8M68.2 43.8L62.6 38.4', '#dedad0', 0.3, 0.8));
+  }
   // the fine, short, slightly curved black bill
   s += cut([[75.6, 42.4], [79.2, 43.2], [82.6, 45.2, 1], [79.2, 44.8], [75.6, 45]], '#1a1718', { sh: 0, j: 0.06 });
   s += eye(71, 41.6, LOD ? 1.8 : 1.55, null);
@@ -856,8 +877,8 @@ function kaka() {
   m += flat([[43.3, 25.1], [49.2, 28.4], [54.7, 31], [59.8, 34.7], [56.5, 38.5], [48.8, 38.3], [41.1, 37.2], [36.7, 35.8]], CR); // the crimson collar round the nape
   m += flat([[44.4, 11.2], [66.4, 9], [77.4, 17.8], [73, 20.7], [64.2, 19.3], [56.9, 21.8], [51, 26.2], [44.4, 26.6]], GY); // the grey-white crown
   m += flat([[59.4, 28.4], [66.4, 30.1], [72.6, 33.2], [72.3, 39.1], [65.3, 40.2], [59.8, 35.8]], '#b97a38'); // orange-brown cheeks
-  m += scallops(40, 76, 42, 76, LOD ? 6 : 4.2, LOD ? 5 : 3.6, EDGE, LOD ? 1.1 : 0.65, 0, 1);
-  m += scallops(36, 60, 27.6, 37, LOD ? 5 : 3.4, LOD ? 4 : 2.8, '#e8704c', LOD ? 1 : 0.6);
+  m += scallops(40, 76, 42, 58, LOD ? 6 : 4.8, LOD ? 5 : 4, EDGE, LOD ? 1.1 : 0.65, 0, 1) + `<g opacity=".55">${scallops(40, 76, 62, 76, LOD ? 6 : 4.8, LOD ? 5 : 4, EDGE, LOD ? 1.1 : 0.65, 0, 1)}</g>`; // the edging fades on the belly
+  m += line(LOD ? 'M42.4 30q7 3 13 5M39.6 34.4q7 2 13.6 2.6' : 'M44 29q6 2.6 11.6 4.8M40.6 32.4q7 2.6 14.2 3.6M38.6 35.6q6.4 1.6 12.6 1.6', '#e2545a', LOD ? 1.3 : 0.9, 0.65); // soft crimson feathering on the collar
   s += cut(body, BR, { id: 'b' }) + inside('b', m) + rim('b', BR);
   // the folded wing, darker, every feather edged; the crimson rump just showing below it
   s += flat([[42, 66], [46.6, 70], [44.6, 75.4], [40.8, 72]], CR);
@@ -884,14 +905,17 @@ function kea() {
     s += cut([[4, 99], [8, 91.4], [20, 87.4], [44, 86], [68, 86.4], [86, 87.4], [96, 92], [97.6, 99]], '#8a8a86', { id: 'rk' }) + inside('rk', flat([[50, 90], [90, 89], [97, 99], [56, 99]], '#74746f') + flat([[18, 89], [28, 88], [30, 91], [20, 92]], '#c9c26a', 0.8) + dot(62, 89.4, 1.2, '#c9c26a', 0.8) + line('M30 94q8 -2 14 1M66 95q6 -2 12 0', '#9c9c96', 1));
     s += line('M8 90q-2 -8 -6 -12M10 89.6q0 -9 2 -14M12 90q3 -6 8 -8M6 90q-4 -4 -6 -4', '#b9a35a', LOD ? 1.4 : 1);
   }
-  // the tail: short and broad, a dark band near its tip
-  s += cut([[35, 65], [25, 69.4], [16.4, 73], [13.4, 78, 1], [19.6, 79.6], [28, 77], [37.4, 73]], '#4f6e3a', { id: 't' }) + inside('t', flat([[12, 74], [19, 72], [21.4, 80], [13, 81]], '#26301c') + flat([[11, 76.4], [14.4, 75.6], [15.6, 80.4], [11, 80.6]], '#c9b85a', 0.8)) + rim('t', '#4f6e3a');
+  // the tail: short, flat and broad, fanned out a little to a square, notched end, a dark band near the tip
+  s += cut([[36.4, 63], [28, 65.4], [20, 67.6], [11.6, 68.8, 1], [13.2, 71.6], [10.8, 73.6, 1], [12.8, 76.4], [10.8, 78.8, 1], [13.2, 81], [12.8, 83.6, 1], [21, 81], [29, 77.6], [38, 73.4]], '#4f6e3a', { id: 't' }) +
+    inside('t', flat([[17, 64], [21.4, 64], [23.4, 86], [18.4, 86]], '#26301c', 0.75) + flat([[6, 64], [14.6, 64], [15.6, 86], [6, 86]], '#7f8a3e', 0.85) +
+      (LOD ? '' : line('M36 68.4L12.4 72.6M36 68.6L12.4 77.6M36 68.8L13.4 82.2', '#3a5228', 0.55, 0.7))) + rim('t', '#4f6e3a');
   // grey feet on the rock
   s += limb('M48 76.4l-1.4 8.6M58 76l1.6 9', FOOT, LOD ? 2.8 : 2.3) + limb('M46.6 85l4.2 1.2M46.6 85l-3.6 1.2M59.6 85l4.4 .6M59.6 85l-3.4 1.4', FOOT, LOD ? 1.8 : 1.4);
   // body and head in one piece, stretched forward to the tripod leg
   const body = [[61, 33.4], [68.4, 32.6], [74.4, 35.4], [77.8, 40.6], [78, 46.6], [75.4, 52], [71, 57], [67.4, 64.4], [61, 71.8], [52, 77], [42, 77.4], [34.4, 73.4], [30.4, 66], [31.6, 58], [37.4, 50.6], [46, 44.6], [53.6, 39.4]];
   let m = flat([[30, 64], [34, 72], [40, 76], [36, 78], [28, 72]], OR); // the orange-red rump, low on the back
-  m += jscallops('kea-b', 30, 76, 48, 77, LOD ? 6.4 : 4.4, LOD ? 5.2 : 3.6, EDGE, LOD ? 1.3 : 0.85); // every feather edged black, from the neck down
+  // every feather edged black, from the neck down, the edging fading out over the lower flank and belly
+  m += jscallops('kea-b', 30, 76, 48, 62, LOD ? 7.4 : 5.2, LOD ? 6 : 4.3, EDGE, LOD ? 1.3 : 0.85) + `<g opacity=".5">${jscallops('kea-c', 30, 76, 64.6, 77, LOD ? 7.4 : 5.2, LOD ? 6 : 4.3, EDGE, LOD ? 1.3 : 0.85)}</g>`;
   m += flat([[57, 31], [72, 30], [80, 37], [79.4, 46], [73, 49.6], [64, 48.4], [57.4, 43]], '#7b7a40', 0.6); // the plainer, olive-brown head
   m += flat([[62, 32], [72, 32], [78, 38], [74, 40], [66, 38]], '#8a9a50', 0.6);
   if (!LOD) m += line('M62 36.4q3 -1 6 -.4M60 40q3 -1 6 -.2M64.4 34q3 -.8 5.6 0M66 44.4q2.4 -.6 4.6 0', '#4c5228', 0.5, 0.5);
@@ -936,12 +960,12 @@ function kiwi() {
   // dark one, following the curve of the back down over the rump
   const R = rngFrom('kiwi-streaks');
   let dkS = '', ltS = '';
-  for (let i = 0; i < (LOD ? 26 : 96); i++) {
+  for (let i = 0; i < (LOD ? 40 : 96); i++) {
     const x = 18 + R() * 56, y = 33 + R() * 44, l = LOD ? 7.4 : 6 + R() * 4, a = Math.PI + 0.12 + (40 - x) * 0.012 + (y - 52) * 0.006 + (R() - 0.5) * 0.24;
     const c = `M${f(x)} ${f(y)}q${f(Math.cos(a) * l * 0.5 + 0.6)} ${f(Math.sin(a) * l * 0.5)} ${f(Math.cos(a) * l)} ${f(Math.sin(a) * l)}`;
     if (i % 3) dkS += c; else ltS += c;
   }
-  m += line(dkS, DK, LOD ? 1.1 : 0.6, 0.75) + line(ltS, LT, LOD ? 1.1 : 0.6, 0.85);
+  m += line(dkS, DK, LOD ? 1.3 : 0.6, 0.75) + line(ltS, LT, LOD ? 1.3 : 0.6, 0.85);
   m += flat([[60, 44], [70, 48], [74, 54], [68, 52], [62, 50]], '#56402a', 0.6);
   // a shaggy fringe of hair-like feathers hanging off the back and belly (behind the body piece, so only the tips show)
   if (!SIL) {
@@ -951,7 +975,7 @@ function kiwi() {
   }
   s += cut(body, BR, { id: 'b' }) + inside('b', m) + rim('b', BR);
   // the long pale bill, slightly down-curved, its tip pushed into the litter
-  s += cut([[72.4, 54.4], [75.4, 55.6], [79.4, 61], [83.6, 69], [87.2, 78], [89.6, 86.4], [88.6, 88.4, 1], [86, 87.2], [83.2, 79], [79.4, 70.4], [74.8, 63], [71.6, 59.4]], BILL, { id: 'bi', sh: 0 }) + inside('bi', line('M74 57.6Q81 64 85.4 76', '#c2b69c', 0.6) + flat([[87, 84], [90, 84], [90, 89], [87, 89]], '#5a4632', 0.6));
+  s += cut([[72.4, 54.4], [75.4, 55.6], [79.4, 61], [83.6, 69], [87.2, 78], [89.6, 86.4], [88.6, 88.4, 1], [86, 87.2], [83.2, 79], [79.4, 70.4], [74.8, 63], [71.6, 59.4]], BILL, { id: 'bi', sh: 0 }) + inside('bi', line('M74 57.6Q81 64 85.4 76', '#c2b69c', 0.6) + flat([[87, 84], [90, 84], [90, 89], [87, 89]], '#5a4632', 0.6)) + (LOD && !SIL ? `<use href="#${CU}bi" fill="none" stroke="#4a3626" stroke-width="1.3" stroke-linejoin="round"/>` : '');
   // whiskers fanned out at the base of the bill
   if (!SIL) s += line('M74.4 55.2l9 -5.6M74.8 56l9.6 -2.4M75.4 57.4l9 .8M74 58l6.6 4.6M73.2 54.8l5.6 -7', '#2e2218', LOD ? 0.7 : 0.45, 0.9);
   s += eye(69.2, 53.2, LOD ? 1.4 : 1.15, null);
@@ -1491,10 +1515,10 @@ function pohutukawa(k, lumps, leaf, light, flower, nFlowers) {
 function farTakahe(k, x, y, s, d = 1, head = 'down') {
   const g = `<path d="M-2 -3.6L-2.6 0M2 -3.6L2.6 0" stroke="#d9493e" stroke-width="1.2" stroke-linecap="round"/>` +
     `<path d="M-8.4 -8L-10 -9.6L-9.6 -6.4Z" fill="#f8f6f0"/>` +
-    `<path d="M-8.8 -8C-8.6 -12.4 -4.4 -14.6 0 -14.6C4 -14.6 6.6 -12.6 7.4 -10.4C${head === 'down' ? '8.6 -8.4 9 -6.2 9.6 -4.6L8 -3.2C6.4 -3.8 5.2 -4 4.2 -3.6' : '8.4 -12.6 9.4 -14.6 10.4 -15L11 -12.6C10 -10.4 8 -7.6 5.4 -5'}C2 -2.6 -2 -2.4 -5 -3.4C-7.4 -4.2 -8.8 -5.8 -8.8 -8Z" fill="#33509c"/>` +
+    `<path d="M-8.8 -8C-8.6 -12.4 -4.4 -14.6 0 -14.6C4 -14.6 6.6 -12.6 7.4 -10.4C${head === 'down' ? '8.6 -8.4 9 -6.2 9.6 -4.6L8 -3.2C6.4 -3.8 5.2 -4 4.2 -3.6' : '8.2 -11.8 9.4 -13.2 10.8 -13.2C12.4 -13.2 12.8 -11.4 12.2 -10C11.2 -8 8.8 -6 5.4 -4.6'}C2 -2.6 -2 -2.4 -5 -3.4C-7.4 -4.2 -8.8 -5.8 -8.8 -8Z" fill="#33509c"/>` +
     `<path d="M-8.8 -8C-8.6 -12.4 -4.4 -14.6 0 -14.6C3 -14.6 5.2 -13.4 6.2 -11.8C5.6 -9.4 4 -7.6 1.4 -6.8C-2 -5.8 -6 -6.2 -8.8 -8Z" fill="#5f7d3c"/>` +
     `<path d="M1.6 -13.4Q4.4 -12 4.4 -9.4M-6.6 -8.4Q-2.6 -7.4 1.6 -8.2" fill="none" stroke="#3f7d78" stroke-width=".8"/>` +
-    (head === 'down' ? `<path d="M8.4 -6.2L9.6 -6.6L13.4 -2L9.4 -1.2L7.6 -3Z" fill="#d8282e"/>` : `<path d="M9.4 -15.6L10.6 -15.8L14.6 -13L10.8 -11.6L9.8 -12.6Z" fill="#d8282e"/>`);
+    (head === 'down' ? `<path d="M8.4 -6.2L9.6 -6.6L13.4 -2L9.4 -1.2L7.6 -3Z" fill="#d8282e"/>` : `<path d="M11 -13.6L12.4 -13.8L15.8 -10.4L12.4 -9.2L11.4 -10.6Z" fill="#d8282e"/>`);
   k.raw(`<g transform="translate(${f(x)} ${f(y)}) scale(${f(s * d)} ${f(s)})">${g}</g>`);
 }
 /** a gnarled limb: a cut-paper strip along a kinked line, tapering from w0 to w1 and swelling a little at each bend */
@@ -1553,6 +1577,8 @@ function nzIsland(k, night) {
   if (night) { // Whenua Hou: no lawn and no lighthouse, forest to the top, rimu standing up out of the canopy
     for (const [x, s] of [[266, 0.9], [298, 1.05], [322, 0.86], [350, 0.96], [380, 0.8]]) rimu(k, x, iY(x) + 6, iY(x) - 9 * s, s, '#141c18', '#22342a');
     k.torn(x => (x < 150 ? 160 : iY(x) + 2.6 - Math.abs(Math.sin(x / 5.4 + Math.sin(x / 17) * 2)) * 2.6), P.bush2, { rimC: P.bush2L, so: 0.1, jag: 0.3, step: 2.5, rim: 1 });
+    k.torn(x => (x > 156 ? 160 : 84 - Math.abs(Math.sin(x / 7 + Math.sin(x / 23) * 2)) * 4 - Math.sin(x / 40) * 2 + Math.max(0, x - 136) * 0.5), P.bush2, { rimC: P.bush2L, so: 0.1, jag: 0.4, step: 2.5, rim: 1.2 });
+    for (let i = 0; i < 12; i++) { const x = rnd() * 150, y = 84 + rnd() * 12, r = 2.6 + rnd() * 2.6; k.cut([[x - r, y + 1], [x - r * 0.6, y - r * 0.7], [x + r * 0.4, y - r * 0.8], [x + r, y + 0.6]], i % 2 ? P.bushL : P.bush2L, { sh: 0.08, j: 0.3 }); }
   } else for (let i = 0; i < 26; i++) { const x = 230 + rnd() * 168, y = iY(x) + 3 + rnd() * 18; k.line(`M${f(x)} ${f(y)}l-.8 -2.4M${f(x + 1)} ${f(y)}l.6 -2.6`, shade(P.grass, -0.18), 0.6, 0.8); }
   // the lighthouse (by day): a white tower, a black lantern roof over pale glass
   const LX = 306, LB = 50;
@@ -1572,7 +1598,8 @@ function nzIsland(k, night) {
   else for (const [x, y1, s, lean] of [[236, 68, 0.9, -2], [252, 74, 0.76, 2], [354, 70, 0.8, -1]]) nikau(k, x, 96, y1, s, P.palm, P.shaft, P.frond, lean, '#c86a8a');
   crowns(88, 5, P.bush, P.bushL, 150);
   // the pōhutukawa along the island's cliff edge, out over the water
-  pohutukawa(k, [[172, 82, 9], [186, 78, 10], [200, 82, 8]], P.poh, P.pohL, P.red, 22);
+  if (night) for (const [x, y1, s] of [[176, 66, 0.95], [194, 71, 0.8]]) rimu(k, x, 92, y1, s, '#141c18', '#22342a');
+  else pohutukawa(k, [[172, 82, 9], [186, 78, 10], [200, 82, 8]], P.poh, P.pohL, P.red, 22);
   crowns(100, 6, P.bush2, P.bush2L, 120);
   for (let i = 0; i < 16; i++) { const x = 130 + rnd() * 270, y = 92 + rnd() * 8, r = 2.4 + rnd() * 2.4; k.cut([[x - r, y + 1], [x - r * 0.6, y - r * 0.7], [x + r * 0.4, y - r * 0.8], [x + r, y + 0.6]], i % 2 ? P.bushL : P.bush2L, { sh: 0.08, j: 0.3 }); } // lighter crowns in the canopy
   // the near slope: a track up through the bush, the hihi feeder on its post beside it
@@ -1594,14 +1621,15 @@ function nzIsland(k, night) {
   if (night) { // a dim red torch beam on the ground ahead, and something heavy and moss-green walking into it
     k.defs.push(`<radialGradient id="${CU}rt"><stop offset="0" stop-color="#ff4a30" stop-opacity=".46"/><stop offset=".5" stop-color="#e2321e" stop-opacity=".18"/><stop offset="1" stop-color="#e2321e" stop-opacity="0"/></radialGradient>`);
     k.defs.push(`<filter id="${CU}rb" x="-20%" y="-40%" width="140%" height="180%"><feGaussianBlur stdDeviation="2.4"/></filter>`);
-    k.raw(`<path d="M168 152L216 127L246 133L200 152Z" fill="#ff4a30" opacity=".09" filter="url(#${CU}rb)"/><ellipse cx="226" cy="130.4" rx="20" ry="5.6" fill="url(#${CU}rt)"/>`);
+    k.raw(`<path d="M156 152L212 124.6L252 133.6L216 152Z" fill="#ff4a30" opacity=".15" filter="url(#${CU}rb)"/><ellipse cx="226" cy="130.4" rx="20" ry="5.6" fill="url(#${CU}rt)"/>`);
     const KG = '#2c3c22';
     k.raw(`<g transform="translate(198 131) scale(1.05)">` +
-      `<path d="M-8.6 -2.6L-17.6 1.2L-17 2.6L-7 .8Z" fill="${KG}"/>` + // the worn tail, dragging along the ground
-      `<path d="M-1.6 .6v2.2M3.4 0v2.4" stroke="${KG}" stroke-width="1.7" stroke-linecap="round"/>` +
+      `<path d="M-8.2 -4.4C-11 -2.8 -13.6 -.4 -16 1.8Q-16.4 2.6 -15.4 2.6C-12.4 2.4 -9.4 1.8 -6.6 1Z" fill="${KG}"/>` + // the short, broad, worn tail, dragging on the ground
+      `<path d="M-1.6 .4v2.2M3.4 -.2v2.4" stroke="${KG}" stroke-width="2" stroke-linecap="round"/>` +
+      `<path d="M-1.6 2.8h3.4M-1.6 2.8l2.6 1.2M-1.6 2.8l-1.8 .6M3.4 2.4h3.6M3.4 2.4l2.8 1.2M3.4 2.4l-1.8 .7" fill="none" stroke="#8a8682" stroke-width="1.1" stroke-linecap="round" opacity=".9"/>` + // two big pale grey feet
       // a hunched dome of a body, the big round head raised at the front
       `<path d="M-10.2 -.6C-11.8 -6 -8.8 -12.6 -2.8 -14.6C.2 -15.6 2.2 -15.6 3.4 -15.4C4.6 -18.8 7.6 -20.4 10.4 -19.8C13.2 -19 14.2 -15.8 13.2 -13.2C12.6 -11.6 11.2 -10.6 10.2 -10.2C10.2 -6 8.2 -1.6 3 .4C-2 1.6 -7.4 1.4 -10.2 -.6Z" fill="${KG}"/>` +
-      `<ellipse cx="11" cy="-15" rx="2.6" ry="3.4" fill="#4a5632" opacity=".55"/>` + // the paler face
+      `<ellipse cx="11" cy="-15" rx="2.7" ry="3.5" fill="#56643a" stroke="#8a9a5c" stroke-width=".5" opacity=".7"/>` + // the paler face disc, its rim catching the light
       `<path d="M12.6 -15.8Q15.6 -15.2 15.4 -12.2Q15.2 -10.8 13.8 -10.6Q13.8 -12.4 12.4 -12.8Z" fill="#7a7260"/>` + // the big pale bill
       `<path d="M-9.4 -4.2C-9.6 -9.6 -5.6 -13.6 -.6 -14.6C1.4 -14.8 2.8 -14.8 3.8 -14.6C4.8 -17.6 7.4 -19.2 10 -18.8" fill="none" stroke="#7a9a44" stroke-width=".9" stroke-linecap="round" opacity=".7"/>` + // moss-green where the starlight catches its back
       `<path d="M15.4 -13.6Q15.6 -11.4 14.2 -10.8" fill="none" stroke="#d0583e" stroke-width=".6" stroke-linecap="round" opacity=".5"/>` + // red torchlight catching its bill
@@ -1619,17 +1647,19 @@ function nzIsland(k, night) {
     k.line(fr, night ? '#2a3a2c' : '#6a9a48', 0.7);
   }
   treeFern(k, 404, 160, 112, 1.4, night ? '#1d2526' : '#4a3a2e', night ? '#2d4038' : '#4f7a3e', 0, -6, night);
-  // the big pōhutukawa: a gnarled, many-stemmed trunk leaning out from the left, its limbs kinked and tapering, a few
-  // aerial roots hanging from them, its crown dark and crimson
+  // the big pōhutukawa (by day; at night a southern rātā, its Whenua Hou cousin, with a smaller, more open crown): a
+  // gnarled, many-stemmed trunk leaning out from the left, its limbs kinked and tapering, a few aerial roots hanging from
+  // them, its crown dark and crimson
   const hi = night ? '' : '#9a7c62';
   gnarl(k, [[-7, 152], [-1, 136], [2.4, 121], [-0.6, 106], [3.4, 92], [2, 78], [8, 62], [14, 47]], 8.4, 2, P.trunk, { hi });
   gnarl(k, [[3.4, 92], [11, 85], [17, 75], [25, 67.4], [29, 58], [37, 50]], 4, 1.2, P.trunk, { hi });
   gnarl(k, [[20, 118], [31, 113], [43, 106.4], [53, 99], [65, 95], [78, 90.6], [94, 84]], 5, 1.2, P.trunk, { hi });
   gnarl(k, [[5, 152], [12, 138], [14.4, 126], [22, 116], [25, 104], [35.6, 96.4], [41, 86], [51, 78.6], [57, 68.4], [68, 60.4]], 11, 2.2, P.trunk, { hi });
   k.line('M48 103q.6 6 -.4 11M62 96q-.4 5 .4 9M22 72q.6 5 0 9M74 91.6q.4 4 -.2 7', night ? '#241f22' : '#8a6e56', 0.5, 0.8); // aerial roots
-  pohutukawa(k, [[6, 46, 16], [22, 34, 18], [46, 28, 16], [66, 36, 15], [80, 50, 13], [96, 70, 10], [84, 66, 9], [14, 60, 14], [36, 48, 15], [58, 54, 12]], P.poh, P.pohL, P.red, 110);
+  if (night) pohutukawa(k, [[4, 49, 9], [14, 41, 10.4], [23, 47, 7], [32, 46, 9], [43, 49, 8], [38, 40.4, 6.4], [60, 57, 8], [70, 60, 7], [65, 51.6, 6], [88, 80.6, 7], [95.4, 84, 5]], P.poh, P.pohL, '', 0); // a southern rātā on Whenua Hou: a smaller, more open crown
+  else pohutukawa(k, [[6, 46, 16], [22, 34, 18], [46, 28, 16], [66, 36, 15], [80, 50, 13], [96, 70, 10], [84, 66, 9], [14, 60, 14], [36, 48, 15], [58, 54, 12], [98, 82, 7]], P.poh, P.pohL, P.red, 110);
   // drifting sea mist low over the water (day) / a little cloud over the stars (night)
-  for (let i = 0; i < 18; i++) k.raw(dot(rnd() * SW, rnd() * 140, 0.4 + rnd() * 0.6, night ? '#dfe4f0' : '#ffffff', f(0.2 + rnd() * 0.3)));
+  for (let i = 0; i < 18; i++) k.raw(dot(rnd() * SW, rnd() * (night ? 52 : 140), 0.4 + rnd() * 0.6, night ? '#dfe4f0' : '#ffffff', f(0.2 + rnd() * 0.3)));
 }
 const SCENES = { hokkaido_marsh: hokkaidoMarsh, andes_antpitta_farm: andesFarm, nz_sanctuary_island: nzIsland };
 
@@ -1926,7 +1956,12 @@ const KEEP = {
     pts.forEach(([x, y], i) => { if (i) nibble += `L${f(x)} ${f(y - 2.6 + (i % 3 === 1 ? R() * 1.6 : 0))}`; });
     const back = pts.slice().reverse().map(([x, y]) => `L${f(x)} ${f(y + 2.6)}`).join('');
     const edge = pts.map(([x, y], i) => `${i ? 'L' : 'M'}${f(x)} ${f(y + 1.2)}`).join('');
-    return `${ground(24, 58)}<path d="${nibble}${back}Z" transform="translate(.8 1.4)" fill="#2a1f1a" opacity=".2"/><path d="${nibble}${back}Z" ${o('#2c2c2e', '#111112', 1.1)}/>` +
+    const frame = pts.map(([x, y], i) => `${i ? 'L' : 'M'}${f(x)} ${f(y + 3.9)}`).join('');
+    return `${ground(24, 58)}<path d="${nibble}${back}Z" transform="translate(.8 1.4)" fill="#2a1f1a" opacity=".2"/><path d="${frame}" transform="translate(.8 1.4)" ${ln('#2a1f1a', 3.4)} opacity=".2"/>` +
+      // the slim steel frame the rubber is clipped into, along its back, with the little clips that hold it
+      `<path d="${frame}" ${ln('#5e6066', 3.4)}/><path d="${frame}" ${ln('#c9ccd2', 1.9)}/><path d="${frame}" transform="translate(0 -.5)" ${ln('#eef0f3', 0.6)}/>` +
+      [5, 11, 16].map(i => `<path d="M${f(pts[i][0] - 1.2)} ${f(pts[i][1] + 1.6)}h2.4v3.4h-2.4Z" ${o('#b9bcc2', '#6e7076', 0.6)}/>`).join('') +
+      `<path d="${nibble}${back}Z" ${o('#2c2c2e', '#111112', 1.1)}/>` +
       `<path d="${edge}" ${ln('#4c4c50', 0.8)}/>` +
       // bite marks: little crescents out of the top edge, pale where the rubber is torn
       pts.filter((_, i) => i % 3 === 1).map(([x, y]) => `<path d="M${f(x - 1)} ${f(y - 2.4)}q1 1.4 2 0" ${ln('#77777c', 0.6)}/>`).join('') +
@@ -2040,7 +2075,8 @@ const SOUV = {
   // tall, a broad dome of a back, a big round head with its owlish facial disc carved as a ring of radiating grooves, a
   // rounded bulbous bill, the short tail lying flat on the base. It stands on an offcut of the same board, its
   // tongue-and-groove ends and an old nail hole still showing.
-  carved_rimu_kakapo: (u) => {
+  carved_rimu_kakapo: (u, px = 64) => {
+    const sm = px <= 64; // small: no face grooves; a longer tail and bigger feet, so it reads as a parrot, not a loaf
     const W = '#b0643c', LT = '#cc8458', DK = '#8e4a2a', DD = '#73381e', CUT = '#4e2412', EDGE = '#5e2c16';
     const body = 'M14.6 52.4C11.4 45.4 12.6 36.4 18.6 30.4C23.6 25.4 30.6 22.6 37.4 23C39.8 23.2 41.4 23.6 42.6 24.2C44.6 20.6 48.4 18.8 52.2 19.2C57.6 19.8 61.4 24.4 61.4 30.2C61.4 35.6 58.8 40 54.8 42.4C54 46.6 51 50.6 46.6 52.4Z';
     let s = `<ellipse cx="32" cy="60.6" rx="23" ry="2.4" fill="#2a1f1a" opacity=".2"/>`;
@@ -2050,7 +2086,8 @@ const SOUV = {
       `<path d="M10 55.4q8 -1 16 .2t20 -.4M12 57.6q10 -.6 18 .2" ${ln('#7a3a1e', 0.6)}/>` +
       `<rect x="47.4" y="54.4" width="1.9" height="1.9" rx=".3" fill="#24150e"/><circle cx="48.35" cy="55.35" r="2.1" fill="none" stroke="#4a2a1a" stroke-width=".7" opacity=".6"/>`;
     // the short tail, lying flat on the base behind
-    s += `<g transform="translate(-1.2 0)"><path d="M17.8 43.6L10.2 48.4L7.4 51.4L8.4 52.2L19.4 52.2Z" ${o(DK, EDGE, 1.1)}/><path d="M10.4 50.4l7 -4.4M13.4 51.4l6 -3.8" ${ln(CUT, 0.6)}/>`;
+    s += sm ? `<g transform="translate(-1.2 0)"><path d="M18.4 42L9.6 45.6L3.2 49.6L3.6 52.2L19.4 52.2Z" ${o(DK, EDGE, 1.2)}/><path d="M6 50.4l11 -6" ${ln(CUT, 0.9)}/>`
+      : `<g transform="translate(-1.2 0)"><path d="M17.8 43.6L10.2 48.4L7.4 51.4L8.4 52.2L19.4 52.2Z" ${o(DK, EDGE, 1.1)}/><path d="M10.4 50.4l7 -4.4M13.4 51.4l6 -3.8" ${ln(CUT, 0.6)}/>`;
     s += `<path d="${body}" ${o(W, EDGE, 1.3)}/><clipPath id="${u}k"><path d="${body}"/></clipPath><g clip-path="url(#${u}k)">`;
     // the knife facets: a lit plane over the dome of the back and the crown, a shaded plane under the belly and chin
     s += `<path d="M10 40L16 32L24 26L34 22.6L42 23.4L48 19L56 19.4L48 23.6L43 27L34 28L26 32L20 40L16 54L10 54Z" fill="${LT}"/>` +
@@ -2065,14 +2102,15 @@ const SOUV = {
     // drilled in its upper edge
     let gr = '';
     for (let a = -2.75; a <= 2.8; a += 0.34) { if (Math.abs(a) < 0.55) continue; const c = Math.cos(a), sn = Math.sin(a); gr += `M${f(57.6 + c * 3)} ${f(33 + sn * 3)}L${f(57.6 + c * 7.2)} ${f(33 + sn * 7.2)}`; }
-    s += `<path d="M59 24.8A8.2 8.2 0 1 0 58.2 41.2" ${ln(CUT, 1)}/><path d="M57.8 26.2A6.8 6.8 0 0 0 51 32.8" ${ln('#e0a074', 0.7)} opacity=".7"/>` +
-      `<path d="${gr}" ${ln('#7a3a1e', 0.65)}/>` +
+    s += (sm ? `<path d="M57.8 26.2A6.8 6.8 0 0 0 51 32.8" ${ln('#e0a074', 1)} opacity=".7"/>` : `<path d="M59 24.8A8.2 8.2 0 1 0 58.2 41.2" ${ln(CUT, 1)}/><path d="M57.8 26.2A6.8 6.8 0 0 0 51 32.8" ${ln('#e0a074', 0.7)} opacity=".7"/>` +
+      `<path d="${gr}" ${ln('#7a3a1e', 0.65)}/>`) +
       `<circle cx="53.4" cy="28.2" r="1.5" fill="#2a1408"/><circle cx="53" cy="27.8" r=".45" fill="#f1c9a2" opacity=".8"/>` +
       // the big rounded bill, bulbous and hooked: a lit top plane, a shaded side
       `<path d="M56.8 29.4C60.4 28.4 63.6 30.4 63.8 34.2C64 37 62.8 39.4 61 40.2C60.8 38.4 59.6 37.4 58 37.6C56.4 35.6 56 31.4 56.8 29.4Z" fill="${LT}" stroke="${CUT}" stroke-width=".8" stroke-linejoin="round"/>` +
       `<path d="M61 29.8C62.8 30.8 63.8 32.4 63.8 34.2C64 37 62.8 39.4 61 40.2C60.8 38.4 60.2 37.4 59.4 37.2C61 35.4 61.6 32.4 61 29.8Z" fill="${DD}"/>` +
       // the big feet, cut as two rounded lumps at the front
-      `<path d="M37.6 52.6q.4 -2.6 2.6 -2.4q2 .2 2.2 2.4M44.2 52.6q.4 -2.4 2.6 -2.2q2 .2 2 2.2" ${o('#9a5232', CUT, 0.7)}/>`;
+      (sm ? `<path d="M35.4 52.4q.2 -4 3.2 -3.8q2.6 .2 2.8 3.8ZM43.4 52.4q.2 -3.8 3.2 -3.6q2.6 .2 2.6 3.6Z" ${o('#a85e3a', CUT, 1)}/><path d="M38.4 50.4v2M46.4 50.4v2" ${ln(CUT, 0.8)}/>`
+        : `<path d="M37.6 52.6q.4 -2.6 2.6 -2.4q2 .2 2.2 2.4M44.2 52.6q.4 -2.4 2.6 -2.2q2 .2 2 2.2" ${o('#9a5232', CUT, 0.7)}/>`);
     s += shine('M16.4 40C18 34.6 22 30 27 27.4', 1.3, 0.45) + shine('M46.6 22.4C48 21 50 20.4 52 20.6', 1, 0.4) + '</g>';
     return s;
   },
@@ -2090,5 +2128,5 @@ export function expeditionKeepsakeSVG(keepsakeId, { size = 64 } = {}) {
 export function souvenirSVG(souvenirId, { size = 64 } = {}) {
   const px = Number(size) || 64;
   if (!Object.prototype.hasOwnProperty.call(SOUV, souvenirId)) return unknownTag(px, 'souvenir', souvenirId);
-  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="${px}" height="${px}" class="souvenir-art" data-souvenir="${clean(souvenirId)}" role="img" aria-label="souvenir">${SOUV[souvenirId]('xv' + (++UID).toString(36))}</svg>`;
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="${px}" height="${px}" class="souvenir-art" data-souvenir="${clean(souvenirId)}" role="img" aria-label="souvenir">${SOUV[souvenirId]('xv' + (++UID).toString(36), px)}</svg>`;
 }
