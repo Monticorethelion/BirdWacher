@@ -56,10 +56,10 @@ Ideas, open questions and unbuilt plans. Nothing here is decided. When Monti app
     added 2026-12-23; the Elf Owl came as the desert's owl in 1.15.0)
   - English Hedgerow: none left (House Sparrow, Song Thrush, Eurasian Jay, Dunnock, Coal Tit and Eurasian Nuthatch were
     added 2026-12-23)
-  - Rainforest Lodge: Hoffmann's Woodpecker, Golden-hooded Tanager, Buff-throated Saltator (Rufous-tailed
-    Hummingbird, Collared Aracari and Bananaquit were added 2026-12-23)
-  - Outback Station: Yellow-throated Miner, Spiny-cheeked Honeyeater, Mulga Parrot (Cockatiel, Spinifex Pigeon and
-    Crimson Chat were added 2026-12-23)
+  - Rainforest Lodge: none left (Rufous-tailed Hummingbird, Collared Aracari, Bananaquit, Hoffmann's Woodpecker,
+    Golden-hooded Tanager and Buff-throated Saltator were added 2026-12-23)
+  - Outback Station: none left (Cockatiel, Spinifex Pigeon, Crimson Chat, Yellow-throated Miner, Spiny-cheeked
+    Honeyeater and Mulga Parrot were added 2026-12-23)
 - **New birds, critic leftovers** (2026-12-22, each batch ended at 7.5 vs Neko Atsume 8.5): the Black-headed Grosbeak
   still reads close to the Baltimore Oriole at porch size; the two nuthatches share one template; dark birds (Willie
   Wagtail, Passerini's Tanager, Phainopepla, Blackbird) lose shape in the fly and fluff poses; the Pyrrhuloxia is drawn
@@ -186,7 +186,10 @@ What the critics still want:
   Keepsake part decided 2026-12-23: Monti chose "Let it run longer" (see DECISIONS.md); the test now checks each
   keepsake within 60 days of its bird's first home visit. The arrival-cap part is still open. Arrival margins that moved with part 5: the Desert Canyon starter porch now averages
   6.94 visits an hour against the ceiling of 7, and the roadrunner's honest chase on a cosy porch is 3.27 against the
-  test's limit of 3.50.
+  test's limit of 3.50. Update with part 6 (114 birds with the owls): two of the test's three games now end one
+  keepsake short at day 70 (Rainforest Lodge seed 4 and English Hedgerow seed 5: 113/114, each set completes on day
+  73; Eastern Backyard seed 3 still completes on day 63), so the long-tail keepsake test fails until Monti picks
+  between letting collection run a few days longer and a stronger catch-up for long-seen birds. Not changed here.
 - **Second wave of new birds, part 3, critic leftovers** (1.13.0, 2026-12-23). Final birder critic after 3 loops:
   6.9/10 polish, 7.4/10 accuracy (Bananaquit 7.5/8, Hummingbird 7/8, Cockatiel 7/7.5, Crimson Chat 7/7.5, Aracari
   6.5/7.5, Spinifex Pigeon 6/6.5). A polish pass then fixed the pigeon's wing bars, breast bands, face stripe and crest,
