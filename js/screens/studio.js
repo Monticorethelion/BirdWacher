@@ -1282,6 +1282,7 @@ function cheapestFeederFor(seedId) {
 function comingNow(state) {
   const out = {};
   try { for (const r of E.ratePreview(state, {}).rows) if (r.perHour > 0.001) out[r.speciesId] = r; } catch {}
+  for (const id of state.homeList) if (BIRD_BY_ID[id].night && isOn(state, id)) out[id] = { speciesId: id, why: 'night' };   // an owl needs nothing but the dark
   return out;
 }
 /** Best and usual stars my camera bag manages (optionally with extra gear). */
@@ -1361,7 +1362,7 @@ export function attractSteps(state, speciesId) {
   for (const l of b.likes) {
     const it = ITEM_BY_ID[l]; if (!it || state.porch.spots.includes(l)) continue;
     if (state.owned[l]) steps.push({ kind: 'place', rank: 2.5, itemId: l, text: `Set out your ${it.name}: it can't resist one` });
-    else steps.push({ kind: 'decor', rank: 4 + (it.price.trinkets || 0) / 100, itemId: l, price: it.price, text: `A ${it.name} tempts it over now and then` });
+    else steps.push({ kind: 'decor', rank: 4 + (it.price.trinkets || 0) / 100, itemId: l, price: it.price, text: `${cap(withA(it.name))} tempts it over now and then` });
   }
   return steps.sort((a, c) => a.rank - c.rank);
 }
@@ -1398,13 +1399,14 @@ function groupWords(gp) {
 export function grantHelp(state, g, now, comes = comingNow(state)) {
   const p = g.params || {};
   const out = { ready: true, need: '', lines: [], birds: [], steps: [] };
-  const every = id => comes[id] ? fmtEvery(comes[id].perHour) : '';
+  const isNight = id => !!BIRD_BY_ID[id]?.night;
+  const every = id => !comes[id] ? '' : isNight(id) ? 'after dark' : fmtEvery(comes[id].perHour);
   if (g.type === 'log_visits') {
     const b = BIRD_BY_ID[p.speciesId];
     const c = comes[p.speciesId];
     out.birds = [{ id: p.speciesId, comes: !!c }];
     if (c) {
-      out.lines.push(`It comes to your porch now, ${every(p.speciesId)}.`);
+      out.lines.push(`It comes to your porch ${isNight(p.speciesId) ? '' : 'now, '}${every(p.speciesId)}.`);
       if (c.why !== 'food') { const fast = attractSteps(state, p.speciesId).filter(s => s.kind !== 'decor' && s.kind !== 'feeder').slice(0, 1); out.steps = fast.map(s => ({ ...s, text: `Faster: ${s.text.charAt(0).toLowerCase()}${s.text.slice(1)}` })); }
     } else {
       out.ready = false;
@@ -1450,6 +1452,7 @@ export function grantHelp(state, g, now, comes = comingNow(state)) {
     return needTag(out);   // the porch feeder plays no part in stream footage
   }
   let empty = false; try { empty = E.feederInfo(state, now).empty; } catch {}
+  if (g.type !== 'photo_group' && out.birds.some(x => x.comes && isNight(x.id))) empty = false;   // an owl comes without seed, and one is enough here
   if (empty) { out.lines.push('Your feeder is empty, so nobody is coming right now.'); out.steps.unshift({ kind: 'porch', text: 'Refill the feeder on the porch' }); }
   if (empty && out.ready) { out.ready = false; out.need = 'a feeder refill'; return out; }
   return needTag(out);
