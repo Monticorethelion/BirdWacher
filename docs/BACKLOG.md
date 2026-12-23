@@ -82,4 +82,3 @@ What the critics still want:
 
 - The shop's stream-treat note still says "One per stage spot. On a ★ spot a treat is a centrepiece". It should
   say one per nook, and a centrepiece on the ★ pedestal (`js/screens/shop.js:261`).
-- A swing chain was once seen drawn over a dove. Couldn't reproduce; a screenshot would help.

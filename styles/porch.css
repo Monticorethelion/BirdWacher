@@ -42,6 +42,10 @@
 .pb-box > .pb-frame { z-index: 4; }
 /* the gift pile sits at the very front of the boards: over furniture, under the birds and spot markers */
 .pb-box > .pb-gifts { z-index: 55; }
+/* arranging fades the birds, which makes them one layer: keep it over the pieces and the frame (or swing chains cross
+   the birds), and let taps through to the piece a bird sits on */
+.arranging .pb-birds { z-index: 100; }
+.arranging .pb-bird { pointer-events: none; }
 .pb-backdrop svg, .pb-porch svg, .pb-frame svg { width: 100%; height: 100%; display: block; }
 .porch .pb-arrange {
   flex: 0 0 auto; min-height: 44px; min-width: 88px; white-space: nowrap; margin-bottom: 2px;
