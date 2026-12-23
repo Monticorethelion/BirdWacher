@@ -142,7 +142,7 @@ for (const stageId of ['stump_spread', 'grand_banquet']) {
     const wrong = [], say = b => `${b.id} (${b.look || 'usual look'})`;
     for (const { text, pic, birds } of watch(stageId)) {
       if (!pic) continue;
-      if (pic.look === 'f') female++;
+      if (E.femaleLook(pic.look)) female++;
       if (!birds.some(b => b.id === pic.id && b.look === pic.look)) wrong.push(`"${text}" pictures ${say(pic)}, on cam: ${birds.map(say).join(', ')}`);
     }
     assert.deepEqual(wrong.slice(0, 5), [], `${wrong.length} lines picture a look that is not on camera`);
