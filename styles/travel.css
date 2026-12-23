@@ -316,7 +316,7 @@
 @keyframes tv-rise { 0% { opacity: 0; } 15% { opacity: 1; } 70% { transform: translateY(-10%) scale(1.06); opacity: 1; } 100% { transform: none; opacity: 1; } }
 .tv-pop > svg { animation: tv-bob 2.6s 1.5s ease-in-out infinite; }
 @keyframes tv-bob { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-4px); } }
-.tv-call { position: absolute; left: 58%; top: -20px; width: max-content; max-width: 130px; padding: 4px 9px 5px; background: var(--cream); border-radius: 12px 12px 12px 2px; box-shadow: var(--shadow-paper); font: 700 1.05rem/1.05 var(--font-hand); color: var(--ink); text-wrap: balance; transform: rotate(4deg) scale(0); transform-origin: 0 100%; animation: tv-call .4s 1.2s cubic-bezier(.2,1.7,.4,1) forwards; }
+.tv-call { position: absolute; left: 58%; top: min(-20px, 10px - 3.4ch); width: max-content; max-width: 130px; padding: 4px 9px 5px; background: var(--cream); border-radius: 12px 12px 12px 2px; box-shadow: var(--shadow-paper); font: 700 1.05rem/1.05 var(--font-hand); color: var(--ink); text-wrap: balance; transform: rotate(4deg) scale(0); transform-origin: 0 100%; animation: tv-call .4s 1.2s cubic-bezier(.2,1.7,.4,1) forwards; }
 @keyframes tv-call { to { transform: rotate(4deg) scale(1); } }
 
 .tv-rays { position: absolute; left: 50%; top: 46%; width: min(280px, 100%); aspect-ratio: 1; translate: -50% -50%; border-radius: 50%; z-index: 0; opacity: 0;
@@ -509,12 +509,13 @@ button.tv-slot:active { background: rgba(59,47,42,.08); }
 .tv-xcard { position: relative; margin: 0; background: var(--cream) var(--grain); padding: 8px 10px 12px; border-radius: 2px; box-shadow: var(--shadow-lift); transform: rotate(.5deg);
   outline: 2px dashed color-mix(in srgb, var(--accent) 45%, transparent); outline-offset: -5px; }
 .tv-exp-wrap > .tv-xcard { margin: 12px 16px 0; }
-.tv-x-photo { position: relative; height: 104px; overflow: hidden; background: #dce6ef; border-bottom: 3px solid var(--accent); }
-.tv-x-photo img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.tv-x-photo { position: relative; display: flex; flex-direction: column; justify-content: flex-end; min-height: 104px; padding-top: 5ch; overflow: hidden; background: #dce6ef; border-bottom: 3px solid var(--accent); }
+.tv-x-photo img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; display: block; }
 .tv-x-photo::after { content: ''; position: absolute; left: 0; right: 0; bottom: 0; height: 65%; pointer-events: none; background: linear-gradient(rgba(30,40,60,0), rgba(30,40,60,.68)); }
-.tv-x-photo .tv-dest-name { z-index: 1; }
+.tv-x-photo .tv-dest-name { position: relative; z-index: 1; left: auto; right: auto; bottom: auto; margin: 0 8px 4px; }   /* a long name makes the picture taller, so it never runs under the tags */
 .tv-x-flag { position: absolute; z-index: 1; top: 6px; left: 6px; padding: 1px 8px 2px; background: var(--accent); color: #fffaf0; font: 700 1rem/1.2 var(--font-hand); letter-spacing: .08em; text-transform: uppercase; transform: rotate(-3deg); box-shadow: 0 1px 2px rgba(0,0,0,.3); }
 .tv-front .tv-x-flag { left: auto; right: 8px; top: auto; bottom: 8px; }
+.tv-x-photo .tv-post { z-index: 2; }   /* if they meet at the largest text, the count stays whole */
 .tv-x-small { display: block; margin: 2px 0 0; font-size: .86rem; line-height: 1.22; color: var(--ink-soft); }
 .tv-x-small b { font-weight: 400; color: var(--ink); }
 .tv-x-small svg, .tv-x-guide svg, .tv-x-revisit svg { display: inline-block; width: 14px; height: 14px; vertical-align: -2px; }
@@ -523,7 +524,8 @@ button.tv-slot:active { background: rgba(59,47,42,.08); }
 .tv-xcard .tv-dest-foot [data-act="xnotes"] { flex: 1 0 auto; }
 
 /* the six birds: found in colour, the rest as ink silhouettes with a size hint */
-.tv-x-birds { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 2px; margin: 4px 0 2px; }
+.tv-x-birds { display: grid; gap: 2px; margin: 4px 0 2px;
+  grid-template-columns: repeat(auto-fit, minmax(max(100% / 6 - 2px, min(100% / 3 - 2px, (6ch - 100% / 6) * 999)), 1fr)); }   /* six to a row, or two rows of three when large text needs the room */
 .tv-x-slot { position: relative; display: flex; flex-direction: column; align-items: center; min-height: 72px; padding: 2px 0 0; border: 0; border-radius: 6px; background: none; font: inherit; color: inherit; cursor: pointer; }
 .tv-x-slot:active { background: rgba(59,47,42,.08); }
 .tv-x-slot-art { position: relative; display: block; line-height: 0; }
@@ -535,7 +537,7 @@ button.tv-slot:active { background: rgba(59,47,42,.08); }
 .tv-x-slot.missing .tv-x-slot-cap { color: var(--pencil); }
 .tv-x-slot.legend::before { content: ''; position: absolute; left: 50%; top: 26px; width: 48px; height: 48px; margin: -24px 0 0 -24px; border-radius: 50%; background: radial-gradient(circle, rgba(242,193,78,.6), transparent 70%); }
 .tv-x-slot.legend.found::before { background: radial-gradient(circle, rgba(242,193,78,.85), transparent 72%); }
-.tv-x-gear { position: absolute; top: 0; right: 2px; width: 18px; height: 18px; padding: 2px; border-radius: 50%; background: var(--trinket); color: #fffaf0; box-shadow: 0 0 0 1.5px #fffaf0; }
+.tv-x-gear { position: absolute; top: 0; right: max(2px, 50% - 30px); width: 18px; height: 18px; padding: 2px; border-radius: 50%; background: var(--trinket); color: #fffaf0; box-shadow: 0 0 0 1.5px #fffaf0; }
 .tv-x-gear svg { width: 100%; height: 100%; }
 
 @media (max-width: 339px) {   /* six to a row leaves ~44px a bird: two rows of three keep every name whole */
@@ -544,7 +546,6 @@ button.tv-slot:active { background: rgba(59,47,42,.08); }
   .tv-x-slot-art svg { max-width: 46px; }
   .tv-x-slot-cap { white-space: nowrap; }
   .tv-x-slot.legend::before { top: 23px; }
-  .tv-x-gear { right: auto; left: calc(50% + 12px); }   /* the camera badge stays on the bird's shoulder, not out at the column's edge */
 }
 
 /* the legend: clue meter, latest diary scrap */
