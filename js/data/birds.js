@@ -997,7 +997,7 @@ export const BIRDS = [
       name: 'Gilded flight feather',
       note: 'A long wing feather, plain brown on top and bright yellow underneath right down the shaft, as if someone had painted it gold. Found at the foot of the big saguaro.',
     },
-    blurb: 'A big spotted woodpecker with a cinnamon cap, a grey face and a black crescent on its chest, shouting from its hole high in the old saguaro. When it dropped down to the ants by the path, the undersides of its wings flashed gold. Not a zebra stripe on it, so not the Gila.',
+    blurb: 'A big spotted woodpecker with a cinnamon cap, a grey face and a black crescent on its chest, shouting from its hole high in the old saguaro. When it dropped down to the ants by the path, the undersides of its wings flashed gold. No bold zebra-striped back, so not the Gila.',
     funFact: 'Gilded flickers were once counted as the same species as the Northern Flicker. They are a little smaller, and they live almost only where giant saguaro and cardón cactus grow, nesting in holes they dig in them.',
     call: 'woika-woika ... kee-kee-kee',
   },
@@ -1275,7 +1275,7 @@ export const BIRDS = [
     rarity: 2,
     size: 'm',
     alikeNote: 'No difference I can see: both are warm brown with the same neat spots. He is the one singing from the top of the ash at dusk, every phrase over and over.',
-    diet: ['mealworms', 'orange_halves'],
+    diet: ['mealworms', 'suet_cake'],
     likes: ['bird_bath', 'potted_fern'],
     shy: 0.4,
     keepsake: {
@@ -1284,7 +1284,7 @@ export const BIRDS = [
       note: 'A stripy garden-snail shell, cracked open, from the pile beside the flat stone by the path. That stone is the thrush\'s anvil, and the pile grows every week.',
     },
     blurb: 'Warm brown above, cream below, with neat dark spots down its front like little upside-down hearts. It hops across the lawn, stops, tilts its head to listen, and pulls up a worm. Later I heard it at the stone by the path, knock-knock-knocking a snail open.',
-    funFact: 'A song thrush sings each phrase of its song two to four times before moving on to the next, which earned it the old country name "thricecock".',
+    funFact: 'A song thrush sings each phrase of its song two to four times before moving on to the next. Robert Browning noticed: "That\'s the wise thrush; he sings each song twice over." Its old country names are throstle and mavis.',
     call: 'cherry-dew, cherry-dew, cherry-dew!',
   },
   {
