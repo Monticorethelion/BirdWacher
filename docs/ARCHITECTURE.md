@@ -155,6 +155,27 @@ pre-dawn) a lamp under the shed lights a tiny dark hummingbird trailing two disc
 The carved gourd souvenir is a mate burilado: a golden gourd toned by burning, a lid cut round the stalk, incised
 zig-zag bands, a spatuletail at a trumpet flower on the front, on a coiled straw ring.
 
+The New Zealand Sanctuary Island's birds: the kākāpō walks along a forest-floor track out of the ferns (a rimu fruit on
+the track), leaning forward, chunky and round-headed, moss-green finely barred black and yellow (`mottle()`: seeded
+broken bars), a soft pale disc of bristly feathers round the face drawn inside the body piece (never a cut-out mask, so
+it is not an owl), a big pale hooked bill with whiskers, big grey feet and a worn tail dragging on the ground; the
+takahē grazes on the lawn with a beakful of grass (indigo head, neck and breast, olive-and-teal back and wings, the red
+bill and frontal shield running back over the forehead in front of the eye, red legs, a flicked tail over a white
+undertail); the male hihi stands at a sugar-water feeder (an upturned bottle over a dish on a shelf) with his tail
+cocked and his white ear tufts raised (cut as part of the outline, so they show in a silhouette); the kākā perches in
+the canopy tearing a twisted strip of bark (grey-white crown, orange-brown cheeks, a crimson collar on the nape, a
+crimson-brown belly and rump, every feather edged darker with `scallops()`); the kea stands on a wet alpine rock with
+its long down-curved bill on my tripod leg's lock and one wing half raised to show the orange-red lining and the
+yellow-barred flight feathers; the kiwi probes the leaf litter with its long ivory bill, whiskers fanned at its base,
+shaggy hair-like streaks and a fringe at its back, no wings or tail. `frond()` draws a fern frond. The scene is
+Tiritiri Matangi: a gnarled pōhutukawa in crimson flower framing the left (`pohutukawa()`), the Hauraki Gulf with an
+old volcanic cone and the ferry coming in, the white lighthouse on the island's grassy top with two takahē grazing
+(`farTakahe`), nīkau palms (`nikau()`) and tree ferns over the bush, a track past the hihi feeder, harakeke flax with
+its flower stalks in front (`harakeke()`); at night the lighthouse beam is on, the Southern Cross and its Pointers are
+up, and a dim red torch beam on the track shows something heavy and moss-green with a pale hooked bill. The carved
+rimu kākāpō souvenir is reddish-brown rimu with a dark streaky grain and knife facets (no pounamu, no Māori designs),
+standing on an offcut of the floorboard it came from, its tongue-and-groove ends and an old nail hole showing.
+
 - `expeditionBirdSVG(speciesId, { size = 96, found = true, flip = false })`: the bird in a 100x100 box facing right,
   transparent background, feet (or the swan's waterline) near the bottom at y ~88-94 (like `birdSVG`'s perch).
   `found: false` is a flat ink silhouette of the bird alone (no prop, no colours, no markings: one ink colour), so its
@@ -165,8 +186,8 @@ zig-zag bands, a spatuletail at a trumpet flower on the front, on a coiled straw
   at 400x120). Night is the legend's time (the fish owl's dark shape sits on the elm over the stream).
 - `expeditionKeepsakeSVG(keepsakeId, { size = 64 })`: a 64x64 keepsake for an expedition bird, in `keepsakeSVG`'s
   look (bird.js's `keepsakeSVG` does not know these ids).
-- `souvenirSVG(souvenirId, { size = 64 })`: a porch souvenir (the carved fish owl, the carved gourd), 64x64, its base's bottom at
-  y ~60: the porch stands it on the railing.
+- `souvenirSVG(souvenirId, { size = 64 })`: a porch souvenir (the carved fish owl, the carved gourd, the carved rimu
+  kākāpō), 64x64, its base's bottom at y ~60: the porch stands it on the railing.
 
 A new expedition adds its birds to `BIRD_ART`, its place to `SCENES` and its keepsakes and souvenir to `KEEP` / `SOUV`
 in `expedition.js`.

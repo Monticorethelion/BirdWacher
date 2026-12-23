@@ -1215,3 +1215,19 @@ test('the porch rail has a place for every expedition\'s souvenir: left to right
   // the feeder hangs from the corner post's bracket and is about 0.3 of the box wide; the last souvenir stays left of it
   assert.ok(xs.at(-1) + SOUV_W / 2 < PORCH_ANCHORS.feederHook.x - 0.15, `${xs.at(-1)} vs feeder at ${PORCH_ANCHORS.feederHook.x}`);
 });
+
+test('expedition art: every place, bird (found and unfound), keepsake and souvenir has its own drawing, none the "?" tag', async () => {
+  const A = await import('../js/art/expedition.js');
+  for (const ex of EXPEDITIONS) {
+    for (const time of ['day', 'night']) { const s = A.expeditionSceneSVG(ex.id, { time }); assert.ok(s.startsWith('<svg') && !s.includes('data-unknown'), `${ex.id} ${time}`); }
+    for (const id of ex.birds) {
+      const b = EXPEDITION_BIRD_BY_ID[id];
+      for (const found of [true, false]) for (const size of [48, 96]) assert.ok(!A.expeditionBirdSVG(id, { size, found }).includes('data-unknown'), `${id} ${found} ${size}`);
+      const norm = v => v.replace(/\bxp[0-9a-z]+/g, 'U');
+      assert.equal(norm(A.expeditionBirdSVG(id, { size: 96 })), norm(A.expeditionBirdSVG(id, { size: 96 })), `${id}: the same picture every call`);
+      assert.ok(!A.expeditionKeepsakeSVG(b.keepsake.id).includes('data-unknown'), b.keepsake.id);
+      if (b.souvenir) assert.ok(!A.souvenirSVG(b.souvenir.id).includes('data-unknown'), b.souvenir.id);
+    }
+  }
+  assert.ok(A.expeditionBirdSVG('nope').includes('data-unknown'));
+});
