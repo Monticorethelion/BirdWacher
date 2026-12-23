@@ -118,6 +118,8 @@ What the critics still want:
     Elf Owl: the white throat strip; its face sits deep in the Owl Box hole.
   - Gift pose: a pellet should not be carried in the bill, and the gift halo covers the bill.
   - Owl Box at night: the face in the doorway could be dimmed to match the night porch.
+  - Tuning question: an owl sleeps in the Owl Box only about once every 4 days (Eastern Backyard, `TUNING.night.roost`
+    0.15), which may feel slow for 70 trinkets. Not changed without Monti.
   - Not done by the critics: the night porch with an owl was checked by Claude on screenshots only.
 - **Expeditions, critic leftovers** (1.7.0, 2026-12-22). Final scores: rules 8.5/10 safety and 6.5/10 feel; screens
   7/10 vs Neko Atsume 8.5; Hokkaido art 8.5/10 polish and 8.5/10 accuracy (birder critic, "mostly wowed").

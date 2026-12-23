@@ -214,7 +214,10 @@ test('journal: visits, first seen, completion counters and bird status', () => {
   assert.equal(E.birdStatus(s, 'dodo'), null);
 });
 
-test('keepsakes: every species eventually gives its one keepsake, exactly once, never early', () => {
+test('keepsakes: every species eventually gives its one keepsake, exactly once, never early', (tt) => {
+  // a test of the keepsake rules, not of the calendar: T0 is January, and a summer migrant with quiet nights (v13) can
+  // take longer than the test's 105 days, so seasons are off here (as in the long-tail pacing test)
+  const st0 = E.TUNING.season.straggler; E.TUNING.season.straggler = 1; tt.after(() => { E.TUNING.season.straggler = st0; });
   for (const region of REGIONS) {
     const s = rich(7, region.id);
     E.setTimeZone(s, 0);   // the phone's clock: nights fall, so the region's owl comes too
@@ -704,7 +707,10 @@ test('economy: a casual player reaches the pacing targets (simulated 50 days, 4 
   assert.ok(avg(reached.roster) >= 16 && avg(reached.roster) <= 45, `roster on average in 2.5-7 weeks: ${avg(reached.roster)}`);
 });
 
-test('economy: obsessive players are faster, neglectful players still progress and never get stuck', () => {
+test('economy: obsessive players are faster, neglectful players still progress and never get stuck', (tt) => {
+  // pacing, not the calendar: the Pacific rarity-5 Western Tanager is out of season all of the sim's January and
+  // February, and a once-a-day player with quiet nights (v13) may not see it in 30 days, so seasons are off here
+  const st0 = E.TUNING.season.straggler; E.TUNING.season.straggler = 1; tt.after(() => { E.TUNING.season.straggler = st0; });
   const fast = simulate({ profile: 'obsessive', days: 40, seed: 7, home: 'pacific_coast', check: (s, now) => { if (now % 13 === 0) invariants(s); } });
   const slow = simulate({ profile: 'neglectful', days: 40, seed: 7, home: 'pacific_coast' });
   assert.ok(fast.marks.rosterComplete >= 12 && fast.marks.rosterComplete <= 35, `obsessive roster: ${fast.marks.rosterComplete}`);

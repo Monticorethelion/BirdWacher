@@ -1235,10 +1235,12 @@ less, so the first trip is affordable inside the first session or two.
 
 ## Pacing (measured with `tools/sim.mjs`)
 
-**Night and owls, 91 birds** (`node tools/sim.mjs casual 40 1 eastern_backyard`, the sim now sets tz 0, 2026-12-23):
-home region complete day 5.4 (was 4.6 with 85 birds and no night); all 91 on the home list day 33.0 (85 birds: day
-28.0); coins earned by day 30 64,556 (72,474), visits 8,386 (10,001), stream subscribers 18,307 (15,015). Six more
-birds add about five days of trips; the quiet nights cost about 11% of the coins. No tuning was changed.
+**Night and owls, 103 birds** (`node tools/sim.mjs casual 40 1 eastern_backyard`, the sim now sets tz 0, 2026-12-23,
+compared with main at 1.14.0, 97 birds, no night): home region complete day 7.2 (5.0); all 103 on the home list day
+37.4 (97 birds: day 31.4); coins earned by day 30 63,118 (82,357), visits 8,838 (10,708). One seed only: an earlier
+run at 91 vs 85 birds showed 11% fewer coins, this one 23%. Six more birds add about five days of trips. No tuning
+was changed. Tests that check keepsake and pacing rules (not the calendar) switch seasons off, as the long-tail test
+already did; the long-tail test now runs 70 days (the set closes between day 60 and 70).
 
 **79 birds, second wave part 1** (same command, 2026-12-23): home region complete day 5.0 casual / 3.3 obsessive /
 6.5 neglectful; all 79 on the home list day 26.6 casual (25.2 .. 27.6), 23.2 obsessive (22.2 .. 24.3), not reached

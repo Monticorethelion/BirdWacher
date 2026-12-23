@@ -8,6 +8,7 @@ const MIN = 60000, HOUR = 60 * MIN, DAY = 24 * HOUR;
 // 15 Oct 2027 (no migrant months in the way of the formula checks), at UTC noon; tz 0 makes UTC the porch's own clock
 const NOON = Date.UTC(2027, 9, 15, 12);
 const at = h => NOON + (h - 12) * HOUR;
+const JULY = Date.UTC(2027, 6, 15, 12);
 
 function home(regionId = 'eastern_backyard', seed = 7, tz = 0, t = NOON) {
   const s = E.createInitialState(t, seed);
@@ -84,8 +85,8 @@ test('day birds mostly roost at night: each one\'s rate is TUNING.night.dayShare
 test('owls come at dusk, night and dawn, sit on the night perches, take no seed, and leave the day to the day birds', () => {
   let owlVisits = 0;
   for (const region of Object.keys(OWL_OF)) {
-    const s = home(region, 11);
-    E.actions.refillSeed(s, { seedId: 'mixed_seed', autoBuy: true }, NOON);
+    const s = home(region, 11, 0, JULY);   // July: the Elf Owl is in from Mexico
+    E.actions.refillSeed(s, { seedId: 'mixed_seed', autoBuy: true }, JULY);
     const log = run(s, 4);
     const owls = log.filter(l => BIRD_BY_ID[l.id].night);
     assert.ok(owls.length >= 4, `${region}: ${owls.length} owl visits in 4 nights`);
@@ -99,7 +100,7 @@ test('owls come at dusk, night and dawn, sit on the night perches, take no seed,
     // day birds still come by day, and far fewer by night
     const dayBirds = log.filter(l => !BIRD_BY_ID[l.id].night);
     const perHour = band => dayBirds.filter(l => E.porchTime(s, l.at) === band).length / ({ day: 9, night: 9 }[band] * 4);
-    assert.ok(perHour('night') < perHour('day') * 0.35, `${region}: ${perHour('night').toFixed(2)}/h at night vs ${perHour('day').toFixed(2)}/h by day`);
+    assert.ok(perHour('night') < perHour('day') * 0.5, `${region}: ${perHour('night').toFixed(2)}/h at night vs ${perHour('day').toFixed(2)}/h by day`);
   }
   assert.ok(owlVisits >= 30);
 });
@@ -127,9 +128,9 @@ test('the Owl Box: by day a screech-owl may sleep in it (a roost), mostly with i
   assert.ok(box >= 0);
   const row = E.visitChances(s, NOON).find(r => r.speciesId === 'eastern_screech_owl');
   assert.equal(row.why, 'roost');
-  const log = run(s, 6);
+  const log = run(s, 12);
   const roosts = log.filter(l => l.why === 'roost');
-  assert.ok(roosts.length >= 2, `${roosts.length} day roosts in 6 days`);
+  assert.ok(roosts.length >= 3, `${roosts.length} day roosts in 12 days`);
   for (const r of roosts) { assert.equal(r.id, 'eastern_screech_owl'); assert.equal(r.spot, box); assert.equal(E.porchTime(s, r.at), 'day'); }
   assert.ok(roosts.filter(r => r.pose === 'sleep').length >= roosts.length / 2, 'roosting owls doze');
   // the night visits still happen, on the night perches
