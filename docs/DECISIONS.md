@@ -5,6 +5,11 @@ clearly asked for or approved are here; ideas and open questions live in [BACKLO
 
 ## 2026-12-23
 
+- **Keepsakes may take longer as birds are added:** on Claude's card "Should keepsake collection take longer now
+  that there are more birds?" Monti chose "Let it run longer". No balance change; the long-tail test now checks that
+  each bird's keepsake comes within 60 days of its first visit home instead of the full set by a fixed day (it had
+  moved from day 60 to 70 to 75 as birds were added). With 108 birds a casual player finishes the set around day
+  56-84.
 - **Moving house:** "Can we make a way to stay in a location? Let's say i started in hedgerow but want to move to
   Eastern backyard." Built in 1.16.0 as a "Move house" option on the Travel screen (see [DESIGN.md](DESIGN.md)).
   On Claude's card Monti chose "Keep the ones you've seen": the old home's birds you have seen at the porch stay on

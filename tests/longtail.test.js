@@ -18,19 +18,26 @@ function start(seed = 1, regionId = 'eastern_backyard') {
 function rich(seed = 1, regionId) { const s = start(seed, regionId); s.coins = 1e6; s.trinkets = 1e5; s.feathers = 1e4; return s; }
 
 // ───────────── keepsakes ─────────────
-test('keepsakes are a long tail: few on day 1, they lag the home list for weeks, and new ones keep turning up in weeks 3-6', (tt) => {
+test('keepsakes are a long tail: few on day 1, they lag the home list for weeks, new ones keep turning up in weeks 3-6, and each comes within 60 days of its bird\'s first visit', (tt) => {
   // a pacing test of keepsakes, not of the calendar: without seasons, so a migrant brought home in its off months does not lag
   const st0 = E.TUNING.season.straggler; E.TUNING.season.straggler = 1; tt.after(() => { E.TUNING.season.straggler = st0; });
   for (const [seed, home] of [[3, 'eastern_backyard'], [4, 'rainforest_lodge'], [5, 'english_hedgerow']]) {
-    const r = simulate({ profile: 'casual', days: 75, seed, home });
+    const r = simulate({ profile: 'casual', days: 100, seed, home });
     const d = n => r.days[n - 1];
     assert.ok(d(1).keepsakes <= 2, `${home}: ${d(1).keepsakes} keepsakes on day 1`);
     for (const n of [10, 20]) assert.ok(d(n).listed - d(n).keepsakes >= 4, `${home} day ${n}: listed ${d(n).listed}, keepsakes ${d(n).keepsakes}`);
     assert.ok(d(28).keepsakes <= BIRDS.length - 3, `${home}: the keepsake set is still open after four weeks (${d(28).keepsakes})`);
     assert.ok(d(42).keepsakes - d(20).keepsakes >= 10, `${home}: ${d(42).keepsakes - d(20).keepsakes} new keepsakes in weeks 3-6`);
-    // 103 birds (with the owls) reach the home list later than 97 did, so the set now closes in days 60 to 75
-    // (1.16.1: railing birds take a free seat at once, which moves seed 3's last keepsake from day 64 to day 71)
-    assert.equal(d(75).keepsakes, BIRDS.length, `${home}: the pity in days completes the set (${d(75).keepsakes}/${BIRDS.length} by day 75)`);
+    // Monti chose "Let it run longer" (2026-12-23): the full set is not tied to a day any more, since every new bird
+    // reaches the home list later. Instead each bird's keepsake comes within 60 days of its first visit home (the
+    // worst of 24 sample games, seeds 1-8 in these three homes, was 54 days at 108 birds), and the set completes.
+    const DAYMS = 24 * 3600 * 1000;
+    for (const b of BIRDS) {
+      const e = r.state.journal[b.id];
+      assert.ok(e?.keepsakeAt, `${home}: ${b.id} left no keepsake in ${r.days.length} days`);
+      const gap = (e.keepsakeAt - e.firstSeenAt) / DAYMS;
+      assert.ok(gap <= 60, `${home}: ${b.id} took ${gap.toFixed(1)} days from its first visit home to leave a keepsake`);
+    }
     assert.equal(r.days.at(-1).lost, 0);
   }
 });
