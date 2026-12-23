@@ -6,6 +6,10 @@ porch, wait for birds, photograph them, run a bird-feeder livestream, and travel
 
 ## Status (2026-12-23)
 
+- **Version 1.8.1** (2026-12-23): Remorce's #9 and #10 (merged through #14): easier to read text and buttons in
+  reach on every screen, asks before Studio purchases, Android Back closes the open card, the page stays clear of the
+  system bars and keyboard on Android 15+, plus currency help cards and "How the porch works". Remorce's #11 (undo for
+  livestream food) and #12 (livestream chat and swing chain fixes) went in just before 1.8.0. No save change.
 - **Version 1.8.0** (2026-12-23): the second expedition, the **Andean Antpitta Farm** (cloud forest from Mindo in
   Ecuador to Huembo in Peru; the legend is the Marvelous Spatuletail, with the Andean Cock-of-the-rock, Giant and
   Jocotoco Antpittas, Sword-billed Hummingbird and Plate-billed Mountain-Toucan). Its souvenir is a carved gourd on the
