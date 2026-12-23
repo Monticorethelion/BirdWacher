@@ -2,10 +2,16 @@
 
 **What it is:** a cozy idle birdwatching game for Android phones, in a scrapbook style. Put out a feeder on your
 porch, wait for birds, photograph them, run a bird-feeder livestream, and travel to bring new birds home.
-91 real species across 6 regions, plus 18 rare birds on 3 expeditions. Plain web code (no build step) wrapped as a signed Android app.
+97 real species across 6 regions, plus 18 rare birds on 3 expeditions. Plain web code (no build step) wrapped as a signed Android app.
 
 ## Status (2026-12-23)
 
+- **Version 1.14.0** (2026-12-23): the second wave of new birds, part 4 of 6: three more each for the Eastern
+  Backyard (White-throated Sparrow, Red-winged Blackbird, Rose-breasted Grosbeak) and the Pacific Coast
+  (Golden-crowned Sparrow, Band-tailed Pigeon, Townsend's Warbler), 97 in all; the blackbird, grosbeak and warbler have
+  female looks. A cattail perch for the blackbird. No save change. Birder critic over 3 loops: 7 → 7 → 7/10 polish
+  and 7 → 7 → 7.5/10 accuracy, then a polish pass on its main points (not re-scored). Three busy-porch and keepsake
+  tests now run more games or another seed; see [BACKLOG.md](BACKLOG.md).
 - **Version 1.13.0** (2026-12-23): the second wave of new birds, part 3 of 6: three each for the Rainforest Lodge
   (Rufous-tailed Hummingbird, Collared Aracari, Bananaquit) and the Outback Station (Cockatiel, Crimson Chat,
   Spinifex Pigeon), 91 in all; the Cockatiel and Crimson Chat have female looks. The dust bath lost its sign post for
