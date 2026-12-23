@@ -6,6 +6,11 @@ porch, wait for birds, photograph them, run a bird-feeder livestream, and travel
 
 ## Status (2026-12-23)
 
+- **Version 1.16.1** (2026-12-23): Remorce's PR 31. Fixes the 1.15.0 crash at "Who comes home with you?" when a
+  trip spotted an owl and another new bird (it blocked all travel; a stuck save recovers with this version), owl
+  cards after a trip, two open tabs undoing progress, the Refill price, "Go live again" with coins in the tip jar,
+  "Fill empty nooks" with a nook missing its vessel, and railing birds taking a new seat at once. The long keepsake
+  test now allows until day 75 (Monti approved): the seat fix moved one sample game from day 64 to day 71. No save change.
 - **Version 1.16.0** (2026-12-23): **moving house**. A "Move house" panel at the bottom of the Travel screen makes
   another region home, for coins (300 + 60 per new local). The new region's birds (and its owl) join as locals; old
   locals you've seen at the porch stay (Monti's choice), unseen ones go back to being trip finds; the old home
