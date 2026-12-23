@@ -2,12 +2,14 @@
 // Schema is fixed by docs/ARCHITECTURE.md. Ids here are final: art, rules and saves key off them.
 // 6 regions x 12 real species, plus the Carolina wren as a 13th Eastern Backyard bird (73), plus the second wave
 // (2026-12-23): three more each for every region (Eastern Backyard, Pacific Coast, Desert Canyon, English Hedgerow,
-// Rainforest Lodge, Outback Station), then three more again for the Eastern Backyard and the Pacific Coast, 97 in all.
-// Each region's newcomers are appended after its original birds.
+// Rainforest Lodge, Outback Station), then three more again for the Eastern Backyard and the Pacific Coast, two more for
+// the Desert Canyon and three more for the English Hedgerow, 102 in all. Each region's newcomers are appended after its
+// original birds.
 // `female: true` marks the species whose female looks clearly different (Monti, 2026-12-22).
 // Every other species carries `alikeNote` instead: a journal line on how its look-alike pair can still be told apart.
 // Rarity spread per region: 1,1,1,1,2,2,2,3,3,4,4,5 (Eastern Backyard has the extra 2 from the wren); the second wave
-// added a 1, 2 and 3 to each region, and a second 1, 2 and 3 to the Eastern Backyard and the Pacific Coast.
+// added a 1, 2 and 3 to each region, a second 1, 2 and 3 to the Eastern Backyard, the Pacific Coast and the English
+// Hedgerow, and a second 1 and 2 to the Desert Canyon.
 
 export const REGIONS = [
   {
@@ -1125,6 +1127,46 @@ export const BIRDS = [
     funFact: 'Gilded flickers were once counted as the same species as the Northern Flicker. They are a little smaller, and they live almost only where giant saguaro and cardón cactus grow, nesting in holes they dig in them.',
     call: 'woika-woika ... kee-kee-kee',
   },
+  {
+    id: 'black_throated_sparrow',
+    name: 'Black-throated Sparrow',
+    sci: 'Amphispiza bilineata',
+    region: 'desert_canyon',
+    rarity: 1,
+    size: 's',
+    alikeNote: 'He and she are dressed the same, black bib and all, and I cannot tell them apart. Only he sings his tinkling little song from the top of the bush; she stays down in the shade.',
+    diet: ['mixed_seed', 'mealworms'],
+    likes: ['dust_bath', 'welcome_mat'],
+    shy: 0.25,
+    keepsake: {
+      id: 'creosote_sprig',
+      name: 'Creosote sprig',
+      note: 'A sprig off the creosote bush by the gate: tiny varnished leaves in pairs and a few fuzzy white seed balls. After a rain the whole canyon smells of it. The sparrow sang from the top of that bush all morning.',
+    },
+    blurb: 'A neat grey sparrow with a face like a little harlequin mask: a crisp black bib, a bold white eyebrow and a white stripe running down from the bill between the two. Plain grey-brown above and clean pale below, not a streak on it. It hopped about under the feeder in the full sun as if the heat were nothing.',
+    funFact: 'Black-throated sparrows can go a long time without drinking at all: in the dry seasons they get the water they need from their food, from green shoots and insects.',
+    call: 'tink tink ... treeeee (a bright little trill)',
+  },
+  {
+    id: 'aberts_towhee',
+    name: "Abert's Towhee",
+    sci: 'Melozone aberti',
+    region: 'desert_canyon',
+    rarity: 2,
+    size: 'm',
+    alikeNote: 'The two of them are the same plain cinnamon-brown, same black face, and they are never far apart: a pair stays together all year round. When one finds the other they squeal at each other in a little duet.',
+    diet: ['mixed_seed', 'mealworms'],
+    likes: ['potted_fern', 'rain_barrel'],
+    shy: 0.45,
+    keepsake: {
+      id: 'cottonwood_leaf',
+      name: 'Scratched cottonwood leaf',
+      note: 'A yellow cottonwood leaf, heart-shaped and toothed round the edge, scratched up out of the leaf litter by the wash. The towhees spend all day kicking about under there; this one landed on the step.',
+    },
+    blurb: 'A big, plain sparrow the colour of cinnamon toast, with a longish tail, a rusty patch under it, and a black face around its pale bill as if it had been eating soot. It kept to the shade under the bushes and came out only for the seed on the step, its mate a few feet behind.',
+    funFact: 'Abert\'s towhees live their whole lives on one small patch of desert streamside thicket and pairs usually stay together for life, so they can start nesting as soon as rain wakes up the plants and the insects.',
+    call: 'peek! ... squeal-squeal-squeal (the pair together)',
+  },
 
   // ───────────────────────── english_hedgerow ─────────────────────────
   {
@@ -1430,6 +1472,66 @@ export const BIRDS = [
     blurb: 'A pinky-brown crow with a thick black moustache, a streaky crown it raises when cross, and a patch of electric blue barred with black on each wing. It screamed at me from the oak, then flew off over the lawn, white rump flashing, with an acorn in its beak to bury.',
     funFact: 'A single jay can hide thousands of acorns in autumn and remember where most of them are; the ones it never comes back for can grow into new oak trees.',
     call: 'SKRAAK! ... skaak!',
+  },
+  {
+    id: 'dunnock',
+    name: 'Dunnock',
+    sci: 'Prunella modularis',
+    region: 'english_hedgerow',
+    rarity: 1,
+    size: 's',
+    alikeNote: 'He and she look just the same, and their family life is anything but plain: a female often has two males, and both of them help feed her chicks.',
+    diet: ['mixed_seed', 'mealworms'],
+    likes: ['potted_fern', 'welcome_mat'],
+    shy: 0.3,
+    keepsake: {
+      id: 'beech_hedge_leaf',
+      name: 'Beech hedge clipping',
+      note: 'A clipping off the beech hedge, its leaves dry and copper-brown but still hanging on in January, as beech hedges do. The dunnock lives under that hedge, shuffling about in the leaves.',
+    },
+    blurb: 'A quiet little bird I took for a sparrow until I looked properly: a slate-grey head and breast, a brown back and flanks streaked darker, a reddish-brown eye and a thin, fine bill made for insects, not seeds. It shuffled about under the feeder like a mouse, flicking one wing now and then.',
+    funFact: 'Its old name is hedge sparrow, but it is no sparrow at all: it is an accentor, and the only one that lives in British gardens. It is also one of the cuckoo\'s favourite hosts.',
+    call: 'tseep! ... (a quick, jingly little warble, all in a hurry)',
+  },
+  {
+    id: 'coal_tit',
+    name: 'Coal Tit',
+    sci: 'Periparus ater',
+    region: 'english_hedgerow',
+    rarity: 2,
+    size: 's',
+    alikeNote: 'No telling them apart: both have the same black cap and bib, the same white nape patch. He sings a bit more in spring, a quick, high "teechu, teechu", and that is all I have to go on.',
+    diet: ['sunflower', 'suet_cake'],
+    likes: ['pinecone_puzzle', 'nest_box'],
+    shy: 0.3,
+    keepsake: {
+      id: 'cached_seed',
+      name: 'Hidden sunflower heart',
+      note: 'A sunflower heart pushed deep into a crack in the fence post and tucked in with a scrap of moss. The coal tit takes them off one at a time and hides them all over the garden. It forgot this one.',
+    },
+    blurb: 'Smaller even than the blue tit: a black cap and bib, big white cheeks, a white patch on the back of its neck, two white bars on its grey wings, and a buff belly. It darts in, takes one seed and is gone, and back again a moment later for the next.',
+    funFact: 'Coal tits hide food to eat later, one seed at a time, in lots of little hiding places in bark, moss and pine needles, so the bigger tits cannot steal it all, and they can remember where for weeks. Their thin bills are made for picking seeds out of conifer cones.',
+    call: 'teechu, teechu, teechu! ... tsuee',
+  },
+  {
+    id: 'eurasian_nuthatch',
+    name: 'Eurasian Nuthatch',
+    sci: 'Sitta europaea',
+    region: 'english_hedgerow',
+    rarity: 3,
+    size: 's',
+    alikeNote: 'Very alike. In a good light his flanks under the tail are a deeper chestnut and hers a paler, washed-out orange-buff, but I only see it when they are side by side on the feeder.',
+    diet: ['sunflower', 'suet_cake'],
+    likes: ['nest_box', 'rope_perch'],
+    shy: 0.5,
+    keepsake: {
+      id: 'mud_collar',
+      name: 'Mud collar',
+      note: 'A curved piece of dried mud I knocked off the nest box when I cleaned it out in autumn. The nuthatches had plastered it round the hole to make it just their size, and it set as hard as a flowerpot.',
+    },
+    blurb: 'A neat blue-grey bird with a long black stripe through the eye, a white throat and cheeks, warm buff-orange underparts going chestnut under the tail, a short tail and a long straight bill like a little woodpecker\'s. It came down the trunk head first, as if that were the normal way to go.',
+    funFact: 'Nuthatches plaster mud round the entrance of their nest hole, often an old woodpecker hole or a nest box, until it is just big enough to squeeze through. It is the only British bird that climbs down trees head first.',
+    call: 'dwip! dwip! ... pee-pee-pee-pee',
   },
 
   // ───────────────────────── rainforest_lodge ─────────────────────────

@@ -350,8 +350,11 @@ measured in **days**, not visits, so a species nobody is feeding still gets ther
 casual player keeps finding new keepsakes weeks after the roster is listed. Measured (casual bot,
 12 runs, 50 days): days from a species' first home visit to its keepsake, median 8 / 12 / 7.5 / 10.5 /
 11 by rarity (10% of them inside 1-2 days, 10% after 15-20 days); keepsakes trail the home list by
-5-14 through days 5-35; about 15-20 new keepsakes turn up in days 21-42; the set completes around
-day 45-55. A rarity-5 bird chased honestly (its food kept out day and night): median 6-13 days;
+5-14 through days 5-35; about 15-20 new keepsakes turn up in days 21-42; the set completed around
+day 45-55 with the first 73 birds. With 108 birds (1.17.0) each new bird reaches the home list later, so the set
+completes around day 56-84 (24 casual games, seeds 1-8 in three homes), and the slowest bird in those games took 54
+days from its first home visit to its keepsake. Monti chose "Let it run longer" (2026-12-23): the long-tail test
+checks that every keepsake comes within 60 days of its bird's first home visit, not that the set closes by a day. A rarity-5 bird chased honestly (its food kept out day and night): median 6-13 days;
 with two of its favourite things placed and upgraded to Heirloom, about 1.5-2.5 days.
 `keepsakeOdds` tells the player how warm a bird is and what would help (see Helpers).
 

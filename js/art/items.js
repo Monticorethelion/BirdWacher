@@ -1597,6 +1597,7 @@ const BIRD_CM = {
   rufous_tailed_hummingbird: 10, bananaquit: 11, collared_aracari: 40, cockatiel: 32, spinifex_pigeon: 21, crimson_chat: 12,
   white_throated_sparrow: 17, red_winged_blackbird: 22, rose_breasted_grosbeak: 20, golden_crowned_sparrow: 18, band_tailed_pigeon: 37, townsends_warbler: 12,
   eastern_screech_owl: 21, western_screech_owl: 22, elf_owl: 14, tawny_owl: 38, black_and_white_owl: 38, australian_boobook: 30,
+  black_throated_sparrow: 13, aberts_towhee: 22, dunnock: 14, coal_tit: 11, eurasian_nuthatch: 14,
 };
 const ART_FILL = {
   black_capped_chickadee: 0.72, mourning_dove: 0.91, american_goldfinch: 0.62, northern_cardinal: 0.86, blue_jay: 0.98, carolina_wren: 0.68, baltimore_oriole: 0.84,
@@ -1617,6 +1618,7 @@ const ART_FILL = {
   white_throated_sparrow: 0.74, red_winged_blackbird: 0.79, rose_breasted_grosbeak: 0.74, golden_crowned_sparrow: 0.76, band_tailed_pigeon: 0.96, townsends_warbler: 0.6,
   // owls stand upright, so their length is their height (crown to tail tip, ear tufts left out), measured from js/art/owl.js
   eastern_screech_owl: 0.63, western_screech_owl: 0.64, elf_owl: 0.56, tawny_owl: 0.79, black_and_white_owl: 0.82, australian_boobook: 0.83,
+  black_throated_sparrow: 0.7, aberts_towhee: 0.88, dunnock: 0.72, coal_tit: 0.6, eurasian_nuthatch: 0.72,
 };
 const SIZE_CM = { s: 13, m: 24, l: 40 };
 /** Scene units per real cm on a layer of scale 1 (the 4-heap canoe, 154 units, is about 38 cm: a cosy, bird-sized vessel). */

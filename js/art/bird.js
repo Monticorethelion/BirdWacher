@@ -227,6 +227,14 @@ const SPARROW_WING = (cov, dk, rust) => [[cov, 0.12, -0.3, 0.3, 0.5], // rusty l
   ['#4a3626', 0.82, 0.32, 0.26, 0.12, 8], ['#c9a27a', 0.7, 0.5, 0.24, 0.035, 8]];
 // lengthwise streaks (body space): each [x, y, angle] a thin lens len long, w wide, pointed at both ends and a little fuller toward its lower end; angle (deg) 90 runs straight down the body,
 // so a breast streak can follow the curve of the breast (about 105 down the front, flattening toward 150 along the belly)
+// a wing bar of covert tips (coal tit): a row of n joined rounded white tips from (x0, y0) to (x1, y1) in wing space, each tip d deep toward the wing tip, the row bowed by bow
+const TIPBAR = (c, x0, y0, x1, y1, n, d, bow = 0) => {
+  const L = Math.hypot(x1 - x0, y1 - y0), nx = (y1 - y0) / L, ny = -(x1 - x0) / L, P = (u, v, k) => { const b = bow * Math.sin(Math.PI * u) + v; return [x0 + (x1 - x0) * u + nx * b, y0 + (y1 - y0) * u + ny * b, k]; };
+  const p = [P(0, 0, 1), P(0.5, -d * 0.1), P(1, 0, 1)];
+  for (let i = n; i > 0; i--) { p.push(P(i / n, d * 0.72, 1), P((i - 0.25) / n, d * 0.95), P((i - 0.5) / n, d), P((i - 0.75) / n, d * 0.95)); }
+  p.push(P(0, d * 0.72, 1));
+  return { c, p };
+};
 const lstreaks = (c, list, len, w) => list.map(([x, y, a]) => {
   const d = [Math.cos(a * D2R), Math.sin(a * D2R)], n = [-d[1], d[0]], P = (u, v) => [x + d[0] * u * len + n[0] * v * w, y + d[1] * u * len + n[1] * v * w];
   return { c, p: [[...P(-0.5, 0), 1], P(-0.22, 0.32), P(0.1, 0.5), P(0.32, 0.42), [...P(0.5, 0), 1], P(0.32, -0.42), P(0.1, -0.5), P(-0.22, -0.32)] };
@@ -836,6 +844,34 @@ const SPECIES = {
       ffm: [['#f2c23a', 0.55, 0.1, 0.75, 1.0], ['#7a6a58', 1.0, 0.1, 0.12, 0.7], ...[[0.88, 0.14], [0.72, 0.33], [0.53, 0.5], [0.32, 0.64]].map(([x, y]) => ['#d8a020', x - 0.08, y - 0.18, 0.02, 0.22, -28])] },
     tail: { c: K, len: 22, w0: 5.6, w1: 3, end: 'point', droop: 4, marks: [['#f2c23a', 0.45, 0, 0.55, 0.07], ['#f2c23a', 0.98, 0, 0.12, 0.2]] }, // the gold shaft down the black tail
   },
+  black_throated_sparrow: { // a neat grey desert sparrow: a slate-grey head with a bold white eyebrow and a white stripe from the bill down the side of the throat, a crisp black bib from the chin onto the breast, black lores, a plain grey-brown back, clean white underparts washed grey-buff on the flanks, a blackish tail edged white
+    noTuft: 1, bw: 21, bh: 17.5, hr: 14.5, tilt: 24, leg: 8, legC: '#5e5a58', hx: 0.76, hy: 0.6,
+    body: '#8b857e', marks: [under('#f3f0ea', 1.12), oval('#d6cfc4', -0.4, 0.46, 0.6, 0.3, 0.7), oval('#c9c1b6', -0.55, 0.38, 0.4, 0.2, 0.5), // white below, the flanks washed pale grey-buff
+      { c: '#24201e', off: ['perch', 'peck', 'sing', 'fly'], p: [[1.3, -0.4, 1], [1.3, 0.46], [1.08, 0.6], [0.86, 0.62], [0.68, 0.5], [0.6, 0.24], [0.62, -0.4, 1]] }], // fluffed or asleep, with the head sunk in (the bib's lower part on the head is left off), the black bib shows on the breast here instead
+    hc: '#85878b', noBlush: 1, hm: [
+      { c: '#8b857e', p: [[-0.5, -1.3, 1], [-0.7, -0.6], [-0.8, -0.2], [-0.76, 0.3], [-0.7, 0.7], [-0.76, 1.3, 1], [-1.4, 1.3, 1], [-1.4, -1.3, 1]] }, // the grey-brown nape, running on down into the back
+      oval('#76787c', 0.0, -0.84, 0.9, 0.34, 0.8), // a slightly darker grey crown
+      { c: W, p: [[0.94, -0.3, 1], [0.8, -0.36], [0.6, -0.42], [0.38, -0.46], [0.14, -0.48], [-0.12, -0.46], [-0.36, -0.4], [-0.58, -0.3], [-0.8, -0.15, 1], [-0.7, -0.14], [-0.5, -0.17], [-0.28, -0.21], [-0.04, -0.27], [0.18, -0.34], [0.38, -0.38], [0.58, -0.36], [0.76, -0.3], [0.92, -0.26]] }, // the white eyebrow: from the top of the bill base, thin in front of the eye, broadening over and behind it, then running on straight back (not round the crown's curve) to taper out behind the ear coverts
+      { c: '#24201e', p: [[1.4, -0.3, 1], [0.92, -0.25], [0.72, -0.24], [0.56, -0.16], [0.52, -0.04], [0.6, 0.08], [0.72, 0.18], [0.7, 0.26], [0.5, 0.36], [0.24, 0.52], [-0.04, 0.68], [-0.3, 0.82], [-0.5, 0.9, 1], [-0.5, 1.4, 1], [1.5, 1.4, 1]] }, // the black lores, from the eye to the bill, running on into the black chin and throat
+      { c: W, p: [[0.95, 0.13, 1], [0.92, 0.21], [0.68, 0.32], [0.42, 0.45], [0.16, 0.59], [-0.1, 0.73], [-0.3, 0.83], [-0.42, 0.84], [-0.44, 0.76], [-0.3, 0.67], [0.0, 0.52], [0.26, 0.38], [0.52, 0.25], [0.74, 0.15], [0.9, 0.1]] }], // the white stripe down the side of the throat: starting right at the gape under the bill, a clean straight divider between the grey cheek and the black bib
+    hlow: [{ c: '#24201e', o: 0.55, p: [[0.9, 0.2, 1], [0.3, 0.58], [-0.1, 0.8], [-0.28, 0.92], [-0.22, 1.06], [0.06, 1.2], [0.38, 1.34], [0.7, 1.46], [1.0, 1.5], [1.5, 1.46, 1], [1.5, 0.2, 1]] }, { c: '#24201e', p: [[0.9, 0.2, 1], [0.3, 0.6], [-0.1, 0.82], [-0.24, 0.92], [-0.18, 1.02], [0.08, 1.14], [0.4, 1.27], [0.7, 1.38], [1.0, 1.42], [1.5, 1.38, 1], [1.5, 0.2, 1]] }], // the black bib carried on down onto the upper breast as a triangle, its upper edge following the white stripe, its lower edge running straight down to a point at the front of the breast, softened
+    merge: [{ c: '#8b857e', y: -0.2, x: -1.2, x1: -0.7 }, { c: '#24201e', y: 0.5, x: -0.3 }],
+    bill: { L: 0.44, D: 0.36, c: '#4e5258', c2: '#6a6e76', gc: '#e48a8a' },
+    wing: { c: '#857868', marks: [['#958878', 0.14, -0.3, 0.3, 0.5], ...[[0.6, -0.5], [0.66, -0.3], [0.74, -0.1]].flatMap(([x, y]) => [['#bcae98', x, y + 0.03, 0.22, 0.12, 3], ['#5c5048', x + 0.01, y - 0.01, 0.18, 0.07, 3]]), ['#4e443c', 0.82, 0.32, 0.26, 0.12, 8], ['#b8a890', 0.7, 0.5, 0.24, 0.035, 8]] }, // plain grey-brown coverts, dark-centred tertials edged buff, dusky primaries
+    tail: { c: '#36322f', t: 'fan', n: 5, len: 20, w0: 3.6, w1: 7.4, tip: 0, grad: 0.12, ic: '#2a2624', end: 'round', om: [{ c: W, p: [[0.3, 0.78, 1], [0.7, 0.66], [1.1, 0.56, 1], [1.1, 1.4, 1], [0.3, 1.4, 1]] }, { c: W, p: [[0.86, 0.1], [0.96, -0.2, 1], [1.1, -0.3, 1], [1.1, 1.4, 1], [0.86, 1.4, 1]] }], droop: 4 }, // a blackish tail cut as feathers, the central pair a little longer and darker, the outer feathers edged and tipped white
+  },
+  aberts_towhee: { // a big plain towhee the colour of cinnamon toast: warm cinnamon-brown all over, the back a little duller, the belly a little paler, a rusty patch under the tail, a sooty face round the base of the pale bill, a long tail
+    noTuft: 1, bw: 28, bh: 18, hr: 14, hk: [1.05, 0.93], tilt: 16, leg: 10, legC: '#b89a84', hx: 0.82, hy: 0.58, fit: [0.84, 12],
+    body: '#86705c', marks: [under('#c4926a', 1.15), oval('#cc9e74', 0.4, 0.62, 0.62, 0.42, 0.7), oval('#d4aa80', 0.1, 0.8, 0.5, 0.26, 0.6), { c: '#b8643c', o: 0.55, p: [[-0.3, 1.2, 1], [-0.34, 0.86], [-0.5, 0.6], [-0.74, 0.36], [-1.0, 0.16], [-1.2, 0.04, 1], [-1.2, 1.2, 1]] }, { c: '#b25c36', p: [[-0.42, 1.2, 1], [-0.46, 0.88], [-0.6, 0.64], [-0.8, 0.42], [-1.02, 0.24], [-1.2, 0.12, 1], [-1.2, 1.2, 1]] }], // greyer brown above, warm cinnamon-buff below, a little paler down the belly; the cinnamon-rust undertail coverts a broad wedge under the rear of the body, shading in from the buff
+    hc: '#8c745e', neck: { c: '#8c745e', flat: 1 }, hm: [oval('#827060', -0.1, -0.78, 1.0, 0.42, 0.7), oval('#a2845e', 0.0, 0.3, 0.52, 0.34, 0.55), oval('#c2926a', 0.5, 0.66, 0.6, 0.44, 0.7), // a slightly duller crown, warmer cheeks, a paler cinnamon throat
+      { c: '#2a201c', o: 0.5, p: [[1.4, -0.62, 1], [0.86, -0.56], [0.74, -0.44], [0.6, -0.28], [0.5, -0.14], [0.56, 0.04], [0.62, 0.16], [0.56, 0.32], [0.44, 0.48], [0.34, 0.66], [0.28, 0.86], [0.28, 1.0], [1.4, 1.0, 1]] }, { c: '#1e1816', p: [[1.4, -0.56, 1], [0.88, -0.5], [0.78, -0.4], [0.65, -0.26], [0.56, -0.13], [0.6, 0.02], [0.67, 0.14], [0.61, 0.3], [0.49, 0.46], [0.39, 0.64], [0.33, 0.84], [0.33, 1.0], [1.4, 1.0, 1]] }], // the sooty-black face: a crisp mask round the base of the bill, the forehead just above it, the lores up to (not round) the eye, the chin and on down the upper throat, its edge feathered a little into the brown; the eye left in the brown
+    hedge: ['#141010', 0.7, -0.6],
+    merge: [{ c: '#86705c', y: -0.3, x: -1.3, x1: -0.3 }, { c: '#c4926a', y: 0.3, x: -0.3, x1: 0.3 }, { c: '#1e1816', y: 0.3, x: 0.3 }],
+    hlow: [{ c: '#2a201c', o: 0.4, p: [[0.28, 0.7, 1], [0.28, 0.94], [0.4, 1.1], [0.62, 1.2], [0.92, 1.2], [1.5, 1.1, 1], [1.5, 0.7, 1]] }, { c: '#1e1816', p: [[0.33, 0.7, 1], [0.34, 0.92], [0.44, 1.04], [0.62, 1.12], [0.9, 1.12], [1.5, 1.04, 1], [1.5, 0.7, 1]] }], // the black chin carried on down the upper throat below the head, its lower edge softened
+    bill: { L: 0.68, D: 0.44, c: '#d6b6a2', c2: '#ecd4c2', gc: '#e48a8a' }, // pale pinkish horn, bright inside the black face; a pink gape
+    wing: { c: '#7e6854', marks: [['#88715a', 0.14, -0.3, 0.3, 0.5], ...[[0.56, -0.46], [0.63, -0.26], [0.71, -0.06]].flatMap(([x, y]) => [['#a08670', x, y + 0.03, 0.22, 0.11, 3], ['#62503e', x + 0.01, y - 0.01, 0.18, 0.06, 3]]), ['#6e533c', 0.84, 0.3, 0.26, 0.14, 8], ['#62483a', 0.76, 0.48, 0.24, 0.035, 8]] }, // dark-centred tertials with paler edges, dusky primaries
+    tail: { c: '#66523f', t: 'fan', n: 3, len: 48, w0: 4.6, w1: 7, tip: 0, grad: 0.14, oc: '#76604c', end: 'round', droop: 10, um: [{ c: '#b25c36', p: [[-0.1, -0.7, 1], [0.24, -0.4], [0.4, 0.1], [0.42, 1.4, 1], [-0.1, 1.4, 1]] }] }, // long: three feathers in two browns, the outer ones a little shorter so the tip is rounded; the cinnamon-rufous undertail coverts showing under its base
+  },
 
   // ───────── english_hedgerow ─────────
   european_robin: {
@@ -987,6 +1023,50 @@ const SPECIES = {
       [W, 0.5, 0.46, 0.17, 0.22, 10]], // the white patch on the secondaries
       fm: [{ c: '#3f8ce6', p: [[0.42, -0.52], [0.56, -0.54], [0.66, -0.42], [0.62, -0.1], [0.5, -0.06], [0.44, -0.24]] }, ...bars('#16264e', 0.48, 0.6, 3, -0.3, 0.18, 0.014, 0), { c: W, p: [[0.12, 0.42], [0.42, 0.3], [0.5, 0.52], [0.44, 0.74, 1], [0.14, 0.82]] }], nl: '#b48d7a' }, // flight: the blue panel at the wrist, the white patch on the inner wing
     tail: { c: K, len: 26, w0: 5.4, w1: 5.6, end: 'round', droop: 4 },
+  },
+  dunnock: { // a quiet grey-and-brown hedge bird: a slate-grey head and breast, a brown crown and ear patch finely streaked, a warm brown back streaked black, buff-brown flanks streaked darker, a greyish-buff belly, a thin fine dark bill, a reddish-brown eye, pinkish legs; it creeps about low and level
+    bw: 22, bh: 15, hr: 12, tilt: 6, leg: 8, legC: '#d09a7c', hx: 0.8, hy: 0.5,
+    body: '#8a6a4c', marks: [under('#88898e', 1.12), oval('#b6ab98', -0.1, 0.94, 0.62, 0.3, 0.85), oval('#c2b8a6', 0.0, 1.0, 0.4, 0.16, 0.7), // the slate-grey breast going greyish-buff down the belly
+      oval('#a88a60', -0.24, 0.56, 0.68, 0.28, 0.7), oval('#a88a60', -0.36, 0.5, 0.44, 0.16, 0.6), // a buff-brown wash along the flanks
+      ...lstreaks('#4a3626', [[0.36, 0.46, 156], [0.14, 0.58, 164], [-0.12, 0.5, 170], [-0.36, 0.62, 176], [-0.56, 0.5, 168]], 0.26, 0.075), ...lstreaks('#5a4432', [[0.22, 0.36, 150], [-0.02, 0.68, 172], [-0.26, 0.4, 162], [-0.48, 0.7, 180]], 0.18, 0.055), // short dark streaks on the flanks, staggered, tapering and at varied angles
+      oval('#94683e', 0.1, -0.7, 0.7, 0.36, 0.8), ...lstreaks('#2e2016', [[0.36, -0.5, 200], [0.12, -0.62, 192], [0.3, -0.22, 205], [-0.1, -0.78, 186], [-0.34, -0.86, 180], [0.52, -0.36, 206], [-0.02, -0.5, 196]], 0.4, 0.14)], // the rufous-brown mantle boldly streaked black-brown
+    hc: '#88898e', noBlush: 1, neck: { c: '#8a6a4c', flat: 1 }, hm: [
+      { c: '#8a6a4c', p: [[-0.5, -1.3, 1], [-0.72, -0.6], [-0.84, -0.2], [-0.86, 0.2], [-0.84, 0.6], [-0.9, 1.3, 1], [-1.4, 1.3, 1], [-1.4, -1.3, 1]] }, ...lstreaks('#3a2a1c', [[-0.9, -0.36, 112], [-0.92, 0.12, 100]], 0.4, 0.13), // the brown nape running into the back, its streaks carried over the head's edge
+      oval('#8c7660', -0.24, -1.0, 1.1, 0.62, 0.45), oval('#8c7660', -0.2, -1.02, 0.92, 0.48, 0.55), oval('#8c7660', -0.66, -0.56, 0.42, 0.44, 0.6), ...lstreaks('#5a4434', [[0.3, -0.82, 192], [0.02, -0.9, 186], [-0.28, -0.88, 180], [-0.56, -0.74, 172], [0.16, -0.66, 196], [-0.14, -0.72, 184], [-0.42, -0.58, 176]], 0.24, 0.06), // a grey-brown crown washed brown and finely streaked, fading out into the grey over the eye
+      { c: '#866e5a', o: 0.6, p: [[0.22, 0.1, 1], [0.0, 0.03], [-0.24, 0.0], [-0.46, 0.06], [-0.56, 0.22], [-0.5, 0.4], [-0.34, 0.5], [-0.14, 0.44], [0.06, 0.28]] }, ...lstreaks('#6a5240', [[-0.12, 0.14, 166], [-0.3, 0.26, 160], [-0.08, 0.3, 164], [-0.38, 0.12, 170]], 0.2, 0.05)], // a brown ear patch behind and below the eye: a rounded triangle, its point at the eye, widening back to the rear of the cheek, a few fine darker streaks in it
+    merge: [{ c: '#8a6a4c', y: -0.5, y1: 0.1, x: -1.3, x1: -0.55 }, { c: '#88898e', y: 0.2, x: -0.55 }],
+    eye: { iris: '#9a4a2a' },
+    bill: { L: 0.66, D: 0.22, c: '#2e2a28' },
+    wing: { c: '#83603e', marks: [['#946c46', 0.14, -0.3, 0.3, 0.5], ...lstreaks('#b27c4a', [[0.22, -0.46, 4], [0.24, -0.2, 2], [0.25, 0.06, 0], [0.24, 0.3, -2]], 0.24, 0.17), ...lstreaks('#3a281a', [[0.23, -0.46, 4], [0.25, -0.2, 2], [0.26, 0.06, 0], [0.25, 0.3, -2]], 0.17, 0.09), ...lstreaks('#b27c4a', [[0.44, -0.4, 4], [0.46, -0.16, 2], [0.47, 0.08, 0], [0.46, 0.32, -2]], 0.26, 0.18), ...lstreaks('#3a281a', [[0.45, -0.4, 4], [0.47, -0.16, 2], [0.48, 0.08, 0], [0.47, 0.32, -2]], 0.19, 0.1), ...[[0.6, -0.5], [0.66, -0.3], [0.74, -0.1]].flatMap(([x, y]) => [['#b2844e', x, y + 0.03, 0.22, 0.12, 3], ['#36261a', x + 0.01, y - 0.01, 0.18, 0.07, 3]]), ['#4a3626', 0.82, 0.32, 0.26, 0.12, 8]] }, // busy like a sparrow's: rows of coverts with black-brown centres and warm rufous edges, dark-centred tertials edged rufous, dusky primaries
+    tail: { c: '#6e5640', t: 'fan', n: 5, len: 24, w0: 4.2, w1: 5.4, tip: 0, grad: 0.05, oc: '#5e4834', droop: 2 }, // cut as feathers, two browns, the tip softly rounded
+  },
+  coal_tit: { // smaller even than the blue tit: a glossy black cap and big black bib, a big white cheek patch, a white blaze on the nape, a grey back tinged olive, grey wings with two white bars of spots, buff underparts warming on the flanks
+    noTuft: 1, bw: 19, bh: 17, hr: 13, tilt: 22, leg: 7, legC: '#5a6070', hx: 0.74, hy: 0.62,
+    body: '#737a7c', marks: [under('#ead8bc'), oval('#d8b890', -0.4, 0.5, 0.6, 0.34, 0.8), { c: K, off: ['perch', 'peck', 'sing', 'fly'], p: [[1.1, -0.2, 1], [1.0, 0.3], [0.84, 0.54], [0.66, 0.66], [0.52, 0.5], [0.46, 0.2], [0.5, -0.2, 1]] }], // buff below, the flanks warmer; fluffed or asleep (head sunk in), the black bib shows on the breast
+    hc: K, dark: 1, hm: [
+      { c: W, p: [[0.52, 0.4], [0.44, 0.32], [0.3, 0.25], [0.12, 0.14], [-0.1, 0.02], [-0.3, -0.08], [-0.46, -0.12], [-0.57, -0.04], [-0.63, 0.14], [-0.63, 0.38], [-0.56, 0.6], [-0.42, 0.76], [-0.2, 0.8], [0.04, 0.74], [0.26, 0.64], [0.44, 0.52]] }, // the white cheek: a wedge widening to the rear, its point well back from the bill under the front of the eye, its top edge climbing from there behind the eye toward the nape (so it never lies level under the eye like a grin), the black of the cap round the eye and the black lores between it and the bill
+      { c: W, p: [[-0.5, -0.98, 1], [-0.6, -0.62], [-0.68, -0.32], [-0.76, -0.04], [-0.86, 0.22, 1], [-1.4, 0.3, 1], [-1.4, -1.1, 1]] }], // the white nape blaze: a long oblong down the back of the crown on the head's own edge (its rim drawn pale, so it bites into the black outline), carried on down the back of the neck below, a black band between it and the cheek
+    hedge: ['#ece8e0', -1.3, -0.84, 0.6, 1.0],
+    hlow: [{ c: W, off: ['fly', 'flip'], p: [[-0.86, 0.1, 1], [-0.86, 0.34], [-0.92, 0.56], [-1.04, 0.78, 1], [-1.2, 0.5], [-1.4, 0.1, 1]] }, { c: K, p: [[1.0, 0.3, 1], [1.0, 0.9], [0.84, 1.18], [0.56, 1.32], [0.26, 1.32], [0.0, 1.2], [-0.24, 1.0], [-0.5, 0.86], [-0.72, 0.76, 1], [-0.7, 0.3, 1]] }], // the broad black bib, down onto the upper breast to a clean rounded lower edge
+    merge: { c: K, y: 0.3, x: -0.72 },
+    bill: { L: 0.36, D: 0.24, c: '#2a2a2a' },
+    wing: { c: '#646a70', marks: [oval('#737a7c', 0.1, -0.48, 0.42, 0.42, 0.8), ...[0, 1, 2, 3].map((i) => [W, 0.12 + i * 0.12, -0.16 - i * 0.08, 0.055, 0.075]), ...[0, 1, 2, 3, 4].map((i) => [W, 0.16 + i * 0.12, 0.14 - i * 0.08, 0.055, 0.075]), ['#4e5256', 0.86, 0.22, 0.24, 0.4]] }, // two short white bars across the coverts (the white tips of the median and greater coverts, each a row of joined spots), dusky flight feathers
+    tail: { c: '#585e64', t: 'fan', n: 5, len: 18, w0: 4, w1: 4.6, tip: 0, grad: -0.05, droop: 2 }, // short, cut as feathers, the tip softly notched
+  },
+  eurasian_nuthatch: { // blue-grey above with no cap, a long black stripe from the bill through the eye to the side of the neck, white cheeks and throat, warm buff-orange below going chestnut on the flanks and under the tail, a long straight bill, a short tail
+    noTuft: 1, bw: 24, bh: 16.5, hr: 14, tilt: 12, leg: 6, hx: 0.92, hy: 0.42, legC: '#9a7a5c',
+    body: '#6f88a4', marks: [oval('#9c8c8c', 0.42, 0.7, 1.12, 0.96, 0.55), under('#e4a974', 1.0), oval('#ebbc8a', 0.6, 0.5, 0.5, 0.4, 0.7), { c: '#e4a974', off: ['perch', 'peck', 'sing', 'fly'], p: [[1.3, -0.1, 1], [0.8, 0.12], [0.3, 0.2], [-0.2, 0.22], [-0.7, 0.2], [-1.3, 0.16, 1], [-1.3, 1.3, 1], [1.3, 1.3, 1]] }, // buff-orange below (puffed up, it wraps on round the flanks under the wing)
+      oval('#b65e34', -0.5, 0.56, 0.56, 0.36, 0.45), oval('#a8522e', -0.66, 0.62, 0.4, 0.3, 0.75), oval('#9c4a28', -0.76, 0.66, 0.26, 0.22, 1), ...[[-0.52, 0.52], [-0.7, 0.42], [-0.72, 0.6]].map(([x, y]) => ({ c: W, p: [[x + 0.08, y - 0.04, 1], [x + 0.03, y + 0.0], [x - 0.07, y + 0.01, 1], [x - 0.03, y + 0.08], [x + 0.06, y + 0.05]] }))], // the chestnut flanks and vent, shading softly in from the buff, the undertail coverts edged white
+    hc: '#6f88a4', hk: [1.06, 0.9], noBlush: 1, neck: { c: '#6f88a4', flat: 1 }, hm: [
+      { c: '#f6f2ea', p: [[1.3, -0.04, 1], [0.95, -0.02], [0.6, -0.04], [0.38, 0.03], [0.1, 0.01], [-0.2, 0.02], [-0.5, 0.08], [-0.8, 0.2], [-0.92, 0.42], [-0.84, 0.7], [-0.7, 1.3, 1], [1.5, 1.3, 1]] }, // white cheeks and throat right up to the stripe, the blue-grey of the nape coming down behind them
+      { c: '#22201f', p: [[1.3, -0.16, 1], [0.95, -0.15], [0.7, -0.17], [0.5, -0.26], [0.3, -0.33], [0.1, -0.31], [-0.2, -0.26], [-0.5, -0.17], [-0.76, 0.0], [-1.0, 0.34, 1], [-0.82, 0.3], [-0.52, 0.18], [-0.2, 0.11], [0.1, 0.06], [0.36, 0.04], [0.6, -0.06], [0.8, -0.07], [0.95, -0.07], [1.3, -0.07, 1]] }], // the black eye-stripe: narrow from the base of the bill to the eye, a little broader behind it, then tapering away down the side of the neck toward the back
+    hlow: [
+      { c: '#22201f', p: [[-0.7, 0.04], [-0.96, 0.3], [-1.14, 0.56], [-1.26, 0.76, 1], [-1.08, 0.6], [-0.86, 0.42], [-0.68, 0.24]] }], // the eye-stripe tapering on down the side of the neck past the head's edge
+    merge: [{ c: '#6f88a4', y: -1.2, x: -1.5, x1: -0.98 }, { c: '#6f88a4', y: -1.2, y1: 0.1, x: -0.98, x1: -0.2 }, { c: '#e4a974', y: 0.3, x: -0.66, x1: -0.1 }, { c: '#e9b683', y: 0.3, x: -0.1 }], // (o: a merge stroke see-through, to fade its end; y1: the stretch stops there) no outlined disc: the crown runs on into the mantle and the white throat meets the buff breast on a clean edge with no pale seam (the rim left where the eye-stripe crosses it and over the wing's shoulder): the blue crown runs on into the blue mantle, the white throat into the breast
+    bill: { L: 0.92, D: 0.3, c: '#33363c', c2: '#8e949c' },
+    wing: { c: '#647c96', marks: [['#3a4450', 0.82, 0.3, 0.2, 0.3, 8], ['#3a4450', 0.64, 0.44, 0.14, 0.22, 8]] },
+    tail: { c: '#647c96', len: 13, w0: 5, w1: 5.4, end: 'square', droop: -2, marks: [['#2a2e36', 0.76, 0.62, 0.3, 0.42], [W, 0.9, 0.8, 0.12, 0.22]] }, // short and square: blue-grey in the middle, the outer feathers black toward the corners with a white spot
+    fit: [1.02, 0],
   },
 
   // ───────── rainforest_lodge ─────────
@@ -1660,7 +1740,7 @@ function billSVG(bc, R, open, uid) {
   let s = '';
   if (open) {
     const a = rot(L * 0.62 * R, 0, -gU), c = rot(L * ll * 0.62 * R, 0, gL);
-    s += `<path d="M${f((bx - 0.32) * R)} ${py}L${f(bx * R + a[0])} ${f(by * R + a[1])}L${f(bx * R + c[0])} ${f(by * R + c[1])}Z" fill="#a8433a"/>`;
+    s += `<path d="M${f((bx - 0.32) * R)} ${py}L${f(bx * R + a[0])} ${f(by * R + a[1])}L${f(bx * R + c[0])} ${f(by * R + c[1])}Z" fill="${b.gc || '#a8433a'}"/>`; // gc: the colour inside the open bill (default a dark red)
   }
   const part = (d, col, marks, tag, ang) => {
     let p = piece(d, col);
@@ -1787,6 +1867,8 @@ const SIG = {
   inca_dove: { face: { pupil: 0.7 }, ff: 'sun', zz: 'loaf', fl: 'down', best: 'sleep', call: 'coo', k: 0.92, huddle: 1, sig: { perch: { tilt: 10, tailDroop: -6 }, peck: { legs: 'stride' }, fluff: { tailFan: 1.4 } } }, // sleep = roosting in a huddle, stacked into a little pyramid of doves (journal; see birdSVG)
   hooded_oriole: { face: { big: 1.04 }, ff: 'preen', zz: 'loaf', fl: 'glide', best: 'peck', call: 'ramble', sig: { peck: { prop: 'nectar' } } }, // peck = leaning over a hummingbird feeder for the sugar water
   gilded_flicker: { ff: 'dust', zz: 'loaf', fl: 'swoop', best: 'peck', kind: 'cling', post: 'saguaro', call: 'wicka', face: { pupil: 0.85 }, sig: { perch: { ground: 1, propOnly: 1, tilt: -18, headRot: 36, hdx: 2, hdy: 4, tailDroop: -8, dx: -8, legs: 'stride', fx: ['ants'] }, fluff: { ground: 1, wing: 'droop', wingUp: 0.34, bandW: 0.8 }, sleep: { bandW: 0.62 }, fly: { flight: { tilt: 26, tailFan: 1, cap: 1.08, fx: 'dip', near: [0.2, -0.22, -172, 0.86, 0.72], far: [0.16, -0.42, -160, 0.66, 0.85], head: -8 } } } }, // peck = on the saguaro, chipping at its nest hole (the cling rig's own chips); perch = down on the desert floor at an ant hill; fluff = a dust bath on the ground
+  black_throated_sparrow: { face: { big: 1.06 }, ff: 'dust', zz: 'ball', fl: 'down', best: 'sing', call: 'ramble', sig: { sing: { on: 'creosote', grip: 1, lift: 22, tilt: 30, headRot: -20, raise: 1, eye: 'open', gape: 0.5 }, fluff: { tailFan: 1.12 } } }, // fluff and dust bath: the tail only a little spread (three feathers showing, not a full fan); sing = the tinkling song from the top of a creosote bush, head up so the black bib shows
+  aberts_towhee: { face: { pupil: 0.85 }, ff: 'dust', zz: 'loaf', fl: 'down', best: 'peck', call: 'shout', sig: { peck: { legs: 'kick2', lift: 4, tilt: 6, headRot: 14, fx: ['litter', 'kick'], tailDroop: -14, eye: 'open' }, sing: { gape: 0.45, callAt: [0.55, -1.15] }, fluff: { fx: ['dustLite'] } } }, // peck = the two-footed backward scratch-kick through the leaf litter under the bushes, both feet raking back together
   // english_hedgerow
   european_robin: { face: { big: 1.16 }, ff: 'bath', zz: 'ball', fl: 'down', best: 'peck', sig: { perch: { headRot: -12, tilt: 30 }, peck: { tilt: 4, headRot: 20, hdx: 2, hdy: 3, hold: 'worm', tailDroop: -14 } } },
   blue_tit: { face: { big: 1.06 }, ff: 'shake', zz: 'ball', fl: 'flutter', best: 'peck', sig: { peck: { mode: 'hang', wire: 'line', legs: 'one', tilt: 14, headRot: 170, flipHead: 1, hdx: 0, hdy: 0, tailDroop: 10, spin: 10, eye: 'open', porch: { hdx: -2.5, hdy: 3.5, headRot: 34 } } } },
@@ -1803,6 +1885,9 @@ const SIG = {
   house_sparrow: { face: { big: 1.04 }, ff: 'dust', zz: 'ball', fl: 'bound', best: 'fluff', call: 'cheep', sig: { perch: { legs: 'hop', lift: 5, fx: ['hop'], headRot: -6 } } }, // fluff = wriggling in a dust bath
   song_thrush: { face: { big: 1.06 }, ff: 'bath', zz: 'loaf', fl: 'down', best: 'peck', call: 'thrice', sig: { perch: { headRot: 16, tailDroop: -8 }, peck: { hold: 'snail', fx: ['anvil'], dx: -9 } } }, // perch = head cocked, listening for worms; peck = a snail, knocked on its anvil stone
   eurasian_jay: { ff: 'bath', zz: 'loaf', fl: 'up', best: 'fly', call: 'shout', face: { pupil: 0.55 }, sig: { fly: { hold: 'acorn' }, sing: { raise: 1.3 }, perch: { raise: 0.9, headRot: -6 }, peck: { hold: 'acorn', raise: 0.9 } } }, // fly = off over the lawn with an acorn to bury, white rump flashing
+  dunnock: { face: { big: 1.04 }, ff: 'bath', zz: 'ball', fl: 'bound', best: 'peck', call: 'ramble', sig: { perch: { bend: 2.6, headRot: -4 }, sing: { bend: 2.2, tilt: 22 }, peck: { propOnly: 1, legs: 'stride', tilt: 2, ky: 0.94, tailDroop: -8, flick: 38, wingSpread: 1.15, headRot: 4, porch: { legs: 'stride', tailDroop: -4 } } } }, // peck = shuffling about under the feeder like a mouse, crouched low, flicking one wing (on the porch, without the flick)
+  coal_tit: { face: { big: 1.08 }, ff: 'shake', zz: 'ball', fl: 'flutter', best: 'peck', call: 'squeak', k: 0.8, sig: { peck: { mode: 'hang', wire: 'spruce', grip: 1, hangFlip: 1, hangHead: 172, tilt: 26, headRot: -30, hdx: 0, hdy: 0, tailDroop: 4, spin: -8 } } }, // peck = hanging under the tip of a conifer twig, working the needles for seeds and insects
+  eurasian_nuthatch: { face: { big: 1.06 }, fl: 'bound', best: 'perch', kind: 'cling', post: 'beech', call: 'whistle', sig: { perch: { down: 1, splay: 2 }, fluff: { blush: 0 }, peck: { hold: 'seed', fx: ['chips'] } } }, // perch = head first down a beech trunk past its mud-plastered nest hole
   // rainforest_lodge
   rufous_collared_sparrow: { ff: 'dust', fl: 'bound', best: 'perch', sig: { perch: { legs: 'hop', lift: 5, fx: ['hop'], headRot: -6 } } },
   blue_gray_tanager: { face: { big: 1.12 }, ff: 'bath', fl: 'down', best: 'sing', call: 'squeak' },
@@ -1877,7 +1962,7 @@ const DOWN_RIG = (c) => ({ tilt: 64, hat: [0.78, 0.86], headRot: 160, hdx: c.hr 
 // hanging under a twig or wire (pre-flip numbers: the standing bird is mirrored top to bottom about its feet, see build).
 // The head goes over with the body (crown down, like a real tit swinging under a twig), sits out at the breast end on a
 // short neck instead of under the belly, and is bent back so the bill looks out and a little up; the tail rides up behind.
-const HANG_RIG = (c, P) => ({ tilt: P.hangTilt ?? 44, hat: [1.0, 0.24], hdx: c.hr * 0.22, hdy: 0, headRot: P.hangHead ?? 30, flipHead: 0, tailDroop: 6 });
+const HANG_RIG = (c, P) => ({ tilt: P.hangTilt ?? 44, hat: [1.0, 0.24], hdx: c.hr * 0.22, hdy: 0, headRot: P.hangHead ?? 30, flipHead: P.hangFlip ?? 0, tailDroop: 6 }); // hangFlip: the head twisted right way up while the body hangs, looking out level (with hangHead about 170) (default crown down with the body)
 
 function poseSpec(pose, c) {
   const t0 = c.tilt, R = c.hr;
@@ -1994,13 +2079,23 @@ function heldSVG(kind, k) {
 
 function postSVG(type, x, w, y0, y1, uid) {
   const d = pathD(wob([[x, y0 + 2, 1], [x + w * 0.5, y0], [x + w, y0 + 2, 1], [x + w + 0.6, (y0 + y1) / 2], [x + w, y1, 1], [x, y1, 1], [x - 0.6, (y0 + y1) / 2]], 0.5));
-  const P = { oak: ['#8a6a4c', '#5e4630'], granary: ['#b08a5e', '#7a5a38'], gate: ['#c9bca4', '#8f8168'], saguaro: ['#7fa46a', '#4f7444'], maple: ['#9a9286', '#5e584e'], fir: ['#8a4e34', '#4e2a1a'] }[type] || ['#a08060', '#6a5038'];
+  const P = { oak: ['#8a6a4c', '#5e4630'], granary: ['#b08a5e', '#7a5a38'], gate: ['#c9bca4', '#8f8168'], saguaro: ['#7fa46a', '#4f7444'], maple: ['#9a9286', '#5e584e'], fir: ['#8a4e34', '#4e2a1a'], beech: ['#a6a29a', '#6e6a62'] }[type] || ['#a08060', '#6a5038'];
   let s = piece(d, P[0], { shadow: 1, id: uid + 'p' }) + `<clipPath id="${uid}p"><use href="#${uid}ps"/></clipPath><g clip-path="url(#${uid}p)">`;
   const H = y1 - y0;
   if (type === 'saguaro') {
     for (const u of [0.25, 0.52, 0.8]) s += `<path d="M${f(x + w * u)} ${f(y0)}V${f(y1)}" stroke="${P[1]}" stroke-width="1.1" opacity=".7"/>`;
     for (let i = 0; i < 7; i++) { const yy = y0 + 6 + (H - 8) * (i / 7); for (const u of [0.25, 0.8]) s += `<path d="M${f(x + w * u - 1.6)} ${f(yy - 1.2)}l3.200 2.400M${f(x + w * u + 1.6)} ${f(yy - 1.2)}l-3.200 2.400" stroke="#f3ecc8" stroke-width=".7" stroke-linecap="round"/>`; }
     s += `<ellipse cx="${f(x + w * 0.5)}" cy="${f(y0 + H * 0.22)}" rx="${f(w * 0.26)}" ry="${f(w * 0.3)}" fill="#33402c"/>`;
+  } else if (type === 'beech') { // smooth silver-grey beech bark with lichen dabs, crosswise lenticels and a few fine fissures, and a nest hole plastered round with mud (the nuthatch's work)
+    s += `<path d="M${f(x + w * 0.74)} ${f(y0)}V${f(y1)}" stroke="${P[1]}" stroke-width="${f(w * 0.42)}" opacity=".22"/><path d="M${f(x + w * 0.2)} ${f(y0)}V${f(y1)}" stroke="#c4c0b8" stroke-width="${f(w * 0.18)}" opacity=".45"/>`; // rounded: shaded down the far side, a soft light down the near side
+    for (const [u, v, r, c] of [[0.64, 0.32, 2.4, '#8f9a78'], [0.7, 0.35, 1.5, '#b4b88a'], [0.24, 0.6, 2, '#8f9a78'], [0.3, 0.63, 1.3, '#b4b88a'], [0.8, 0.78, 2.6, '#8f9a78'], [0.74, 0.82, 1.4, '#b4b88a'], [0.46, 0.47, 1.3, '#8f9a78']]) s += `<ellipse cx="${f(x + w * u)}" cy="${f(y0 + H * v)}" rx="${f(r * 1.2)}" ry="${f(r)}" fill="${c}" opacity=".34"/>`; // grey-green lichen dabs, each a little cluster with a paler spot
+    for (let i = 0; i < 9; i++) { const yy = y0 + H * (0.2 + 0.08 * i), xx = x + w * (0.18 + ((i * 0.37) % 0.6)); s += `<path d="M${f(xx)} ${f(yy)}h${f(2.2 + (i % 3))}" stroke="${P[1]}" stroke-width=".7" stroke-linecap="round" opacity=".5"/>`; } // fine crosswise lenticels
+    for (const [u, v, l] of [[0.34, 0.42, 7], [0.66, 0.58, 9], [0.42, 0.76, 6], [0.84, 0.36, 5]]) s += `<path d="M${f(x + w * u)} ${f(y0 + H * v)}q.700 ${f(l * 0.5)} -.200 ${f(l)}" fill="none" stroke="${P[1]}" stroke-width=".8" stroke-linecap="round" opacity=".45"/>`; // a few fine vertical fissures in the smooth bark
+    const hx_ = x + w * 0.5, hy_ = y0 + H * 0.1, mr = w * 0.36;
+    const lip = [[0, 1.0], [30, 0.86], [62, 1.02], [92, 1.36], [120, 1.2], [150, 1.05], [180, 0.94], [212, 0.84], [244, 0.96], [272, 0.86], [304, 0.98], [334, 0.9]].map(([a, k]) => [hx_ + Math.cos(a * D2R) * mr * k, hy_ + 0.8 + Math.sin(a * D2R) * mr * k * 0.92]);
+    s += `<path d="${pathD(lip)}" fill="#a8835a" stroke="#6a4c30" stroke-width=".8" stroke-linejoin="round"/>` + // the mud the nuthatch plastered round the hole: a lumpy, uneven lip, smeared further down below it
+      [[-0.2, 0.32, 1.2], [0.18, 0.5, 1], [0.26, -0.22, 0.9], [-0.28, -0.06, 0.8]].map(([u, v, r]) => `<ellipse cx="${f(hx_ + u * w)}" cy="${f(hy_ + v * w * 0.5)}" rx="${f(r * 1.3)}" ry="${f(r)}" fill="#8e6a44" opacity=".6"/>`).join('') + // darker dabs of drying mud
+      `<path d="M${f(hx_ - w * 0.13)} ${f(hy_ - w * 0.05)}C${f(hx_ - w * 0.14)} ${f(hy_ - w * 0.24)} ${f(hx_ + w * 0.12)} ${f(hy_ - w * 0.25)} ${f(hx_ + w * 0.13)} ${f(hy_ - w * 0.04)}C${f(hx_ + w * 0.14)} ${f(hy_ + w * 0.12)} ${f(hx_ - w * 0.1)} ${f(hy_ + w * 0.15)} ${f(hx_ - w * 0.13)} ${f(hy_ - w * 0.05)}Z" fill="#2a2018"/>`; // the small, slightly uneven entrance, plastered down to nuthatch size
   } else {
     for (let i = 0; i < 6; i++) { const yy = y0 + 4 + (H - 6) * (i / 6) + J(2), xx = x + w * (0.2 + 0.6 * RND()); s += `<path d="M${f(xx)} ${f(yy)}q${f(J(1.5))} 4 0 ${f(7 + J(2))}" fill="none" stroke="${P[1]}" stroke-width="1" stroke-linecap="round" opacity=".75"/>`; }
     if (type === 'granary') for (let i = 0; i < 8; i++) { const yy = y0 + 7 + (H - 12) * (i / 8), xx = x + w * (i % 2 ? 0.7 : 0.34); s += `<circle cx="${f(xx)}" cy="${f(yy)}" r="2.100" fill="#4a3220"/>` + (i % 3 ? `<circle cx="${f(xx)}" cy="${f(yy)}" r="1.400" fill="#d9a04e"/>` : ''); }
@@ -2016,6 +2111,24 @@ function postSVG(type, x, w, y0, y1, uid) {
 }
 
 // What an upright bird stands on in its journal pose (bird coordinates: feet at (x, y), drawn behind the bird).
+// a twig with short flat needles in two ranks along the quadratic curve p0-p1-p2: paired, angled forward toward the tip and curving a little, alternating between
+// the two greens cA and cB; n needle pairs, k scales them, and none within 5 of x = skipX (where the bird's toes grip)
+function needleTwig(p0, p1, p2, n, k, skipX, cA, cB) {
+  const st = (d, c, w) => `<path d="${d}" fill="none" stroke="${c}" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round"/>`;
+  const Q = (t, a, b, c) => (1 - t) * (1 - t) * a + 2 * t * (1 - t) * b + t * t * c;
+  const g = st(`M${f(p0[0])} ${f(p0[1])}Q${f(p1[0])} ${f(p1[1])} ${f(p2[0])} ${f(p2[1])}`, '#6b4a30', 1.8 * k + 0.4), nd = ['', ''];
+  for (let i = 1; i < n; i++) {
+    const t = i / n, X = Q(t, p0[0], p1[0], p2[0]), Y = Q(t, p0[1], p1[1], p2[1]);
+    if (skipX != null && Math.abs(X - skipX) < 5) continue;
+    const dx = Q(t + 0.01, p0[0], p1[0], p2[0]) - X, dy = Q(t + 0.01, p0[1], p1[1], p2[1]) - Y, L = Math.hypot(dx, dy), tx = dx / L, ty = dy / L, nx = ty, ny = -tx;
+    const len = (i % 3 === 1 ? 4.6 : 3.6) * k * (1 - t * 0.25);
+    for (const sg of [1, -1]) { // a needle each side, angled forward toward the tip and curving a little
+      const ex = X + (tx * 0.55 + nx * sg * 0.84) * len, ey = Y + (ty * 0.55 + ny * sg * 0.84) * len, qx = X + (tx * 0.1 + nx * sg * 0.62) * len, qy = Y + (ty * 0.1 + ny * sg * 0.62) * len;
+      nd[(i + (sg > 0 ? 0 : 1)) % 2] += `M${f(X)} ${f(Y)}Q${f(qx)} ${f(qy)} ${f(ex)} ${f(ey)}`;
+    }
+  }
+  return st(nd[0], cA, 1.25 * k) + st(nd[1], cB, 1.25 * k) + g;
+}
 function perchSVG(type, x, y) {
   const st = (d, c, w) => `<path d="${d}" fill="none" stroke="${c}" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round"/>`;
   if (type === 'cattail') { // a cattail at the ditch: a stiff green stalk rising from below the frame to a long brown velvet seed head gripped at its top in the bird's toes, the thin spent spike above it hidden behind the bird; a second cattail behind, its spike standing up clear, and two long strap leaves
@@ -2044,26 +2157,29 @@ function perchSVG(type, x, y) {
     return s;
   }
   if (type === 'hemlock') { // a western hemlock twig: a thin brown branch with short flat needles in two ranks (paired, angled forward, slightly curved, in two greens), two side shoots, and a small oval cone with open scales hanging from the tip of one
-    const Q = (t, a, b, c) => (1 - t) * (1 - t) * a + 2 * t * (1 - t) * b + t * t * c;
-    const twig = (p0, p1, p2, n, k, skip) => {
-      const g = st(`M${f(p0[0])} ${f(p0[1])}Q${f(p1[0])} ${f(p1[1])} ${f(p2[0])} ${f(p2[1])}`, '#6b4a30', 1.8 * k + 0.4), nd = ['', ''];
-      for (let i = 1; i < n; i++) {
-        const t = i / n, X = Q(t, p0[0], p1[0], p2[0]), Y = Q(t, p0[1], p1[1], p2[1]);
-        if (skip && Math.abs(X - x) < 5) continue;
-        const dx = Q(t + 0.01, p0[0], p1[0], p2[0]) - X, dy = Q(t + 0.01, p0[1], p1[1], p2[1]) - Y, L = Math.hypot(dx, dy), tx = dx / L, ty = dy / L, nx = ty, ny = -tx;
-        const len = (i % 3 === 1 ? 4.6 : 3.6) * k * (1 - t * 0.25);
-        for (const sg of [1, -1]) { // a needle each side, angled forward toward the tip and curving a little
-          const ex = X + (tx * 0.55 + nx * sg * 0.84) * len, ey = Y + (ty * 0.55 + ny * sg * 0.84) * len, qx = X + (tx * 0.1 + nx * sg * 0.62) * len, qy = Y + (ty * 0.1 + ny * sg * 0.62) * len;
-          nd[(i + (sg > 0 ? 0 : 1)) % 2] += `M${f(X)} ${f(Y)}Q${f(qx)} ${f(qy)} ${f(ex)} ${f(ey)}`;
-        }
-      }
-      return st(nd[0], '#46784a', 1.25 * k) + st(nd[1], '#6c9a54', 1.25 * k) + g;
-    };
+    const twig = (p0, p1, p2, n, k, skip) => needleTwig(p0, p1, p2, n, k, skip ? x : null, '#46784a', '#6c9a54');
     let s = twig([x + 24, y + 1.6], [x + 30, y + 3], [x + 35, y + 9], 6, 0.8) + twig([x - 44, y + 4], [x, y - 1], [x + 46, y + 2], 26, 1, 1) + twig([x - 20, y + 2.6], [x - 28, y - 5], [x - 34, y - 9], 6, 0.8);
     const cx2 = x + 35.6, cy2 = y + 14;
     s += `<path d="M${f(cx2)} ${f(cy2 - 5)}C${f(cx2 + 3.6)} ${f(cy2 - 4.6)} ${f(cx2 + 3.8)} ${f(cy2 + 3)} ${f(cx2)} ${f(cy2 + 5)}C${f(cx2 - 3.8)} ${f(cy2 + 3)} ${f(cx2 - 3.6)} ${f(cy2 - 4.6)} ${f(cx2)} ${f(cy2 - 5)}Z" fill="#9a6c40" stroke="#5a3a20" stroke-width=".8"/>` +
       [[-1.5, -2.2], [1.5, -2.2], [-2.2, 0.6], [0, 0.4], [2.2, 0.6], [-1.2, 3], [1.2, 3]].map(([dx, dy]) => `<path d="M${f(cx2 + dx - 1.3)} ${f(cy2 + dy - 0.6)}Q${f(cx2 + dx)} ${f(cy2 + dy + 1.6)} ${f(cx2 + dx + 1.3)} ${f(cy2 + dy - 0.6)}" fill="#b88a58" stroke="#5a3a20" stroke-width=".55" stroke-linejoin="round"/>`).join(''); // the open scales, their rounded edges lifted
     return s;
+  }
+  if (type === 'creosote') { // the top of a creosote bush the bird sings from: slender grey stems fanning up from below the frame, one ending under its toes, tufts of tiny olive leaves at the joints, fuzzy white seed balls and two small yellow flowers
+    const stems = [[x + 2, GROUND + 30, x - 3, y + 20, x, y + 1], [x - 3, GROUND + 30, x - 14, y + 26, x - 31, y + 8], [x + 5, GROUND + 30, x + 18, y + 24, x + 33, y + 12], [x - 1, y + 34, x + 6, y + 20, x + 16, y + 3], [x - 2, y + 40, x - 12, y + 24, x - 16, y + 10]];
+    let s = '', leaves = '', tips = '';
+    stems.forEach(([x0, y0, x1, y1, x2, y2], k) => {
+      s += st(`M${f(x0)} ${f(y0)}Q${f(x1)} ${f(y1)} ${f(x2)} ${f(y2)}`, '#5e564c', 2.4 - k * 0.25) + st(`M${f(x0)} ${f(y0)}Q${f(x1)} ${f(y1)} ${f(x2)} ${f(y2)}`, '#a0978a', 0.7);
+      [0.36, 0.46, 0.55, 0.64, 0.72, 0.8, 0.88, 0.96].forEach((t, ti) => {
+        const X = (1 - t) * (1 - t) * x0 + 2 * t * (1 - t) * x1 + t * t * x2, Y = (1 - t) * (1 - t) * y0 + 2 * t * (1 - t) * y1 + t * t * y2;
+        if (Math.abs(X - x) < 7 && Math.abs(Y - y) < 7) return;
+        for (const [a, l] of [[-60, 3.2], [-15, 2.6], [40, 3]]) { const r = (a + (k % 2 ? 12 : -8) + (ti % 2 ? 16 : 0)) * D2R, ex = X + Math.sin(r) * l, ey = Y - Math.cos(r) * l; leaves += `<path d="M${f(X)} ${f(Y)}Q${f((X + ex) / 2 + Math.cos(r) * 1.3)} ${f((Y + ey) / 2 + Math.sin(r) * 1.3)} ${f(ex)} ${f(ey)}Q${f((X + ex) / 2 - Math.cos(r) * 1.3)} ${f((Y + ey) / 2 - Math.sin(r) * 1.3)} ${f(X)} ${f(Y)}Z" fill="${(k + a) % 2 ? '#76843a' : '#8e9c48'}" stroke="#4a5422" stroke-width=".45"/>`; }
+      });
+    });
+    const fuzz = (cx, cy) => `<circle cx="${f(cx)}" cy="${f(cy)}" r="3.300" fill="none" stroke="#ddd6c8" stroke-width=".9" stroke-dasharray=".5 .7"/><circle cx="${f(cx)}" cy="${f(cy)}" r="2.800" fill="#f6f2e6" stroke="#c4bcac" stroke-width=".5"/><path d="M${f(cx + 2.2)} ${f(cy - 1)}A2.400 2.400 0 0 1 ${f(cx - 1)} ${f(cy + 2.3)}A2.800 2.800 0 0 0 ${f(cx + 2.2)} ${f(cy - 1)}Z" fill="#d8d2c6"/>`; // a plain fuzzy white seed ball, shaded pale grey underneath
+    const flower = (cx, cy) => [0, 72, 144, 216, 288].map((a) => { const px = cx + Math.cos(a * D2R) * 1.8, py = cy + Math.sin(a * D2R) * 1.8; return `<ellipse cx="${f(px)}" cy="${f(py)}" rx="1.600" ry="1" transform="rotate(${a} ${f(px)} ${f(py)})" fill="#f4cf32" stroke="#b08a14" stroke-width=".4"/>`; }).join('') + `<circle cx="${f(cx)}" cy="${f(cy)}" r=".8" fill="#c89a1c"/>`;
+    s += st(`M${f(x - 8)} ${f(y + 2.6)}Q${f(x - 1)} ${f(y + 0.4)} ${f(x + 8)} ${f(y + 1.8)}`, '#5e564c', 1.9) + st(`M${f(x - 7)} ${f(y + 2.2)}Q${f(x - 1)} ${f(y + 0.2)} ${f(x + 7)} ${f(y + 1.4)}`, '#a0978a', 0.6); // the forked tip it grips, crosswise under both feet
+    tips += fuzz(x - 32, y + 6) + fuzz(x + 34, y + 10) + fuzz(x + 17, y + 1) + flower(x - 17, y + 8) + flower(x + 26, y + 20);
+    return s + leaves + tips;
   }
   if (type === 'thorn') { // a bare mesquite twig with paired pale thorns
     let s = st(`M${f(x - 42)} ${f(y + 3)}Q${f(x)} ${f(y - 2)} ${f(x + 40)} ${f(y + 4)}`, '#6a4a32', 2.6);
@@ -2095,6 +2211,14 @@ function wireSVG(type, y, gx) {
   if (type === 'fir') {
     let s = `<path d="M6 ${f(y - 5)}Q60 ${f(y + 3)} 114 ${f(y - 1)}" fill="none" stroke="#6b4a30" stroke-width="2.600" stroke-linecap="round"/>`;
     for (let i = 0; i < 12; i++) { const x = 10 + i * 9, yy = y - 4.3 + 6.4 * Math.sin((x - 6) / 108 * 2.2); if (Math.abs(x - gx) < 9) continue; s += `<path d="M${x} ${f(yy)}l-3 ${i % 2 ? 7 : -6}M${x + 3} ${f(yy)}l2 ${i % 2 ? 7.500 : -6.500}M${x + 5} ${f(yy)}l4 ${i % 2 ? -5.500 : 6}" fill="none" stroke="#3f7a4a" stroke-width="1.700" stroke-linecap="round"/>`; }
+    return s;
+  }
+  if (type === 'spruce') { // a conifer twig for a coal tit to hang under: soft short needles in pairs, a little blue-green, angled forward along the twig, one side shoot and a small cone hanging off the end
+    const cA = '#3f6e5e', cB = '#6a9a86';
+    let s = needleTwig([30, y - 2.6], [24, y - 9], [14, y - 13], 6, 0.8, null, cA, cB) + needleTwig([6, y - 5], [60, y + 3], [114, y - 1], 26, 1, gx, cA, cB);
+    const cx2 = 100, cy2 = y + 7;
+    s += `<path d="M${f(cx2)} ${f(cy2 - 7)}v2" stroke="#6b4a30" stroke-width="1.1" stroke-linecap="round"/><path d="M${f(cx2)} ${f(cy2 - 5)}C${f(cx2 + 3.4)} ${f(cy2 - 4.6)} ${f(cx2 + 3.6)} ${f(cy2 + 3)} ${f(cx2)} ${f(cy2 + 5.6)}C${f(cx2 - 3.6)} ${f(cy2 + 3)} ${f(cx2 - 3.4)} ${f(cy2 - 4.6)} ${f(cx2)} ${f(cy2 - 5)}Z" fill="#9a6c40" stroke="#5a3a20" stroke-width=".8"/>` +
+      [[-1.4, -2.2], [1.4, -2.2], [-2, 0.6], [0, 0.4], [2, 0.6], [-1.1, 3], [1.1, 3]].map(([dx, dy]) => `<path d="M${f(cx2 + dx - 1.2)} ${f(cy2 + dy - 0.6)}Q${f(cx2 + dx)} ${f(cy2 + dy + 1.5)} ${f(cx2 + dx + 1.2)} ${f(cy2 + dy - 0.6)}" fill="#b88a58" stroke="#5a3a20" stroke-width=".55" stroke-linejoin="round"/>`).join('');
     return s;
   }
   if (type === 'thorn') { // a bare mesquite twig studded with paired pale thorns
@@ -2245,7 +2369,7 @@ function build(id, c0, pose, uid, flip, opts = {}) {
 
   // -- props behind the bird
   let postS = '';
-  if (mode === 'cling') postS = postSVG(c.post, postX, 15, down ? GROUND - (GROUND - 5) / (fs * P.fit) : Math.max(GROUND - (GROUND - 5) / (fs * P.fit), hy - R * 1.9), GROUND + 1, uid);
+  if (mode === 'cling') postS = postSVG(c.post, postX, c.post === 'beech' ? 19.5 : 15, down ? GROUND - (GROUND - 5) / (fs * P.fit) : Math.max(GROUND - (GROUND - 5) / (fs * P.fit), hy - R * 1.9), GROUND + 1, uid);
   if (!down) back += postS;
   if (P.on && !NOPROPS) back += perchSVG(P.on, FEET_X, GROUND - P.lift);
   if (P.prop === 'orange' && tipG) {
@@ -2318,6 +2442,12 @@ function build(id, c0, pose, uid, flip, opts = {}) {
         out += `<path d="M${f(x - 2)} ${f(cy + 2)}L${f(fx_)} ${f(fy_)}" ${LS} stroke-width="${lw}"/><path d="M${f(fx_)} ${f(fy_)}l-4.500 -1.500M${f(fx_)} ${f(fy_)}l-4 2M${f(fx_)} ${f(fy_)}l-1.500 4" ${LS} stroke-width="${f(lw * 0.85)}"/>`;
         return;
       }
+      if (P.grip) { // toes curled round a twig (a tit hanging under it): the leg stops on top of the twig, the front toes hook forward and down over it, the hind toe back over the other side
+        const ty = gy - 1.5;
+        out += `<path d="M${f(x - 1)} ${f(cy)}L${f(x)} ${f(ty)}" ${LS} stroke-width="${lw}"/><path d="M${f(x)} ${f(ty)}c1.600 -.8 3.400 .2 3.200 2.200c0 .9 -.6 1.300 -1.200 1.400M${f(x)} ${f(ty)}c-1.400 -.4 -2.800 .6 -2.600 2.300" ${LS} stroke-width="${f(lw * 0.85)}"/>`;
+        return;
+      }
+      if (P.bend) { const kx = x - P.bend, ky = cy + (gy - cy) * 0.42; out += `<path d="M${f(x - 1)} ${f(cy)}L${f(kx)} ${f(ky)}L${f(x)} ${f(gy)}" ${LS} stroke-width="${lw}"/>` + toes(x, gy); return; } // bend: the legs flexed, the heel pushed back this far (a bird creeping low) (default straight)
       out += `<path d="M${f(x - 1)} ${f(cy)}L${f(x)} ${f(gy)}" ${LS} stroke-width="${lw}"/>` + toes(x, gy);
     });
     if (P.legs === 'hop') fxS += `<ellipse cx="${FEET_X + 1}" cy="${GROUND + 1.5}" rx="${f(rx * 0.55)}" ry="1.600" fill="${SHADOW}" opacity=".16"/>`;
@@ -2326,12 +2456,27 @@ function build(id, c0, pose, uid, flip, opts = {}) {
     const fxF = FEET_X + st + 2, fxB = FEET_X - st;
     out += `<path d="M${f(FEET_X - 2)} ${f(cy)}L${f(FEET_X - st * 0.25)} ${f(cy + L * 0.6)}L${f(fxB)} ${f(GROUND - 3.5)}" ${LS} stroke-width="${lw}"/><path d="M${f(fxB)} ${f(GROUND - 3.5)}l-1 4.500M${f(fxB)} ${f(GROUND - 3.5)}l-3.500 3M${f(fxB)} ${f(GROUND - 3.5)}l1.500 -3" ${LS} stroke-width="${f(lw * 0.85)}"/>`;
     out += `<path d="M${f(FEET_X + 2)} ${f(cy)}L${f(FEET_X + st * 0.3)} ${f(cy + L * 0.55)}L${f(fxF)} ${GROUND}" ${LS} stroke-width="${lw}"/>` + toes(fxF, GROUND);
+  } else if (P.legs === 'kick2') { // both feet kicked back together through the leaf litter (a towhee's double scratch): the legs swept back from the belly, the feet raking the ground behind, toes trailing
+    const gy = GROUND - P.lift;
+    for (const [dx, bx, oy] of [[-2.5, 12, 0.5], [2, 9, 1.8]]) {
+      const x0 = FEET_X + dx, hx_ = x0 - bx * 0.3, hy_ = cy + (gy - cy) * 0.55, fx_ = x0 - bx, fy_ = gy + oy;
+      out += `<path d="M${f(x0)} ${f(cy)}L${f(hx_)} ${f(hy_)}L${f(fx_)} ${f(fy_)}" ${LS} stroke-width="${lw}"/><path d="M${f(fx_)} ${f(fy_)}l-4.200 .9M${f(fx_)} ${f(fy_)}l-3.800 -1.200M${f(fx_)} ${f(fy_)}l2.200 1.300" ${LS} stroke-width="${f(lw * 0.85)}"/>`;
+    }
   } else if (P.legs === 'toes') {
     for (const dx of [-3.4, 3.6]) out += `<path d="M${f(FEET_X + dx)} ${GROUND - 4}V${GROUND}" ${LS} stroke-width="${lw}"/>` + toes(FEET_X + dx, GROUND);
+  } else if (P.legs === 'clingDown' && P.splay === 2) { // splay 2: short grey-brown legs, the toes spread on the bark at the trunk's edge with dark claws gripping it, one foot above the body and one below the breast (a Eurasian nuthatch)
+    for (const [u, v, dy, over, out_] of [[-0.3, 0.8, 11, 1, 1.2], [0.36, 0.7, -12, 1, 4.2]]) { // drawn over the body: the upper leg reaching up and back past the belly to a foot gripping beside the tail, the lower one bracing down and out from under the breast to a foot on the bark
+      const [x0, y0] = B2G(u * rx, v * ry), x1 = Math.max(postX + 0.4, x0 + out_), y1 = y0 + dy, k = dy > 0 ? 1 : -1;
+      const toe = (tx, ty, cx_, cy_) => `M${f(x1)} ${f(y1)}Q${f(x1 + cx_)} ${f(y1 + cy_)} ${f(x1 + tx)} ${f(y1 + ty)}`;
+      const lg = `<path d="M${f(x0)} ${f(y0)}Q${f((x0 + x1) / 2 + 1.6)} ${f((y0 + y1) / 2 - k * 1.2)} ${f(x1)} ${f(y1)}" ${LS} stroke-width="${lw}"/><path d="${toe(1.2, -2.4 * k, -0.4, -1.4 * k)}${toe(2.4, -0.4 * k, 1.4, -1.4 * k)}${toe(1, 2.2 * k, -0.3, 1.3 * k)}" ${LS} stroke-width="${f(lw * 0.9)}"/>` +
+        `<path d="M${f(x1 + 1.2)} ${f(y1 - 2.4 * k)}l.8 ${f(0.4 * k)}M${f(x1 + 2.4)} ${f(y1 - 0.4 * k)}l.5 ${f(0.8 * k)}M${f(x1 + 1)} ${f(y1 + 2.2 * k)}l.8 ${f(-0.3 * k)}" stroke="#2e2a28" stroke-width="${f(lw * 0.7)}" stroke-linecap="round" fill="none"/>`;
+      if (over) fxS += lg; else out += lg;
+    }
   } else if (P.legs === 'clingDown') { // head-down (drawn pre-mirror): one foot reaches back up the trunk, one braces below the breast
-    for (const [u, v, dy] of [[-0.42, 0.7, 9], [0.3, 0.74, -6]]) {
+    for (const [u, v, dy, over] of P.splay ? [[-0.56, 0.62, 13], [0.46, 0.86, -13, 1]] : [[-0.42, 0.7, 9], [0.3, 0.74, -6]]) { // splay: the feet spread wide on the bark, one above the body and one below the breast, that one drawn over the breast where it reaches past it to the bark (default tucked in close)
       const [x0, y0] = B2G(u * rx, v * ry), x1 = postX + 0.6, y1 = y0 + dy, k = dy > 0 ? 1 : -1;
-      out += `<path d="M${f(x0)} ${f(y0)}Q${f((x0 + x1) / 2)} ${f(y1 - k * 1.5)} ${f(x1)} ${f(y1)}" ${LS} stroke-width="${lw}"/><path d="M${f(x1)} ${f(y1)}l1.500 ${f(-4.5 * k)}M${f(x1)} ${f(y1)}l2.200 ${f(-2.5 * k)}M${f(x1)} ${f(y1)}l1.500 ${f(4 * k)}" ${LS} stroke-width="${f(lw * 0.85)}"/>`;
+      const lg = `<path d="M${f(x0)} ${f(y0)}Q${f((x0 + x1) / 2)} ${f(y1 - k * 1.5)} ${f(x1)} ${f(y1)}" ${LS} stroke-width="${lw}"/><path d="M${f(x1)} ${f(y1)}l1.500 ${f(-4.5 * k)}M${f(x1)} ${f(y1)}l2.200 ${f(-2.5 * k)}M${f(x1)} ${f(y1)}l1.500 ${f(4 * k)}" ${LS} stroke-width="${f(lw * 0.85)}"/>`;
+      if (over) fxS += lg; else out += lg;
     }
   } else if (P.legs === 'cling') {
     for (const [u, v] of [[0.12, 0.8], [-0.28, 0.78]]) {
@@ -2389,9 +2534,10 @@ function build(id, c0, pose, uid, flip, opts = {}) {
   } else {
     const droop = P.wing === 'droop';
     const WL = rx * (droop ? 1.12 : 1.3) * wc.len, WW = ry * (droop ? 0.56 : 0.62) * wc.w;
-    const wsp = mkSpace(rx * (droop ? 0.2 : 0.3), -ry * ((droop ? 0.12 : 0.3) + (P.wingUp || 0) - (wc.dy || 0)), -WL * (1 - (P.wingUp || 0) * 0.4), WW * (1 - (P.wingUp || 0) * 0.5) * (P.wingSpread || 1), droop ? P.wingRot ?? -20 : mode === 'fly' ? -3 : -12); // wingRot / wingSpread: a drooped wing angled further down and opened wider (a dust bath) (default -20 / 1) // wingUp: the wing laid higher along the back (a stretching bird whose breast must show)
+    const wsp = mkSpace(rx * (droop ? 0.2 : 0.3), -ry * ((droop ? 0.12 : 0.3) + (P.wingUp || 0) - (wc.dy || 0)), -WL * (1 - (P.wingUp || 0) * 0.4), WW * (1 - (P.wingUp || 0) * 0.5) * (P.wingSpread || 1), droop ? P.wingRot ?? -20 : mode === 'fly' ? -3 : -12 + (P.flick || 0)); // flick: the folded wing lifted off the back this many degrees, its tip raised (a dunnock flicking one wing) (default 0) // wingRot / wingSpread: a drooped wing angled further down and opened wider (a dust bath) (default -20 / 1) // wingUp: the wing laid higher along the back (a stretching bird whose breast must show)
     const wcF = P.wingUp && wc.upOff ? { ...wc, marks: (wc.marks || []).filter((m) => m[0] !== wc.upOff) } : wc; // wing.upOff: a mark colour left off a wing laid high (the flicker's dark primary tips would read as a hole under the lifted wing)
     Wn = wingSVG(wcF, wsp, WING_FOLD, uid, 'w', -tilt);
+    if (P.flick) { const [px, py] = wsp.map(0, 0), [tx, ty] = wsp.map(1, 0), pg = B2G(px, py), tg = B2G(tx, ty), a = Math.atan2(tg[1] - pg[1], tg[0] - pg[0]) / D2R, r = Math.hypot(tg[0] - pg[0], tg[1] - pg[1]); fxS += arcsAt(pg[0], pg[1], r + 2.5, a + 6, a + 22, 2, 3); } // the flick's motion lines, just above the raised wingtip
     if (P.puff && wc.puff) { // wing.puff [colour, edge colour]: in a pose with P.puff, the shoulder patch fluffed right out past the wing's edge in a smooth swelling (a singing red-winged blackbird's epaulets) (default none)
       const [pc, pe] = wc.puff, k = P.puff, rag = (y0, x0, x1, n) => Array.from({ length: n + 1 }, (_, i) => { const u = i / n, x = x0 + (x1 - x0) * u, top = y0 - Math.sin(Math.PI * u) * 0.22 * k; return [x, top, i === 0 || i === n ? 1 : 0]; }); // one smooth convex top edge (feather tips cut into it read as a sewn-on sticker)
       Wn += piece(pathD(wob(mapPts(wsp, [[0.46, -0.3], [0.36, -0.06], [0.2, 0.06], [0.04, 0.02], [-0.08, -0.12], ...rag(-0.9, -0.1, 0.5, 8)]), 0.2)), pe, { shadow: 1, groupRot: -tilt });
@@ -2441,19 +2587,19 @@ function build(id, c0, pose, uid, flip, opts = {}) {
   const headD = pathD(blobPts(0, 0, R * hk[0], R * 0.97 * hk[1], 0, 12, 0.018));
   const hMarks = c.hm && c.hm.some((m) => m.off) ? c.hm.filter((m) => !(m.off && m.off.includes(pose))) : c.hm; // a head mark's off: the poses that hide it, as for body marks (default none)
   H += piece(headD, hc, { shadow: 1, groupRot: headRot, id: uid + 'h' }) + marksSVG(hsp, hMarks, uid + 'h') + outline(uid + 'h');
-  if (c.hedge) { const [ec, ex, ey = -2] = c.hedge; H += `<clipPath id="${uid}he"><rect x="${f(ex * R)}" y="${f(ey * R)}" width="${f(3 * R)}" height="${f(4 * R)}"/></clipPath><use href="#${uid}hs" fill="none" stroke="${ec}" stroke-width="${f(LOD ? 1.4 : 1)}" clip-path="url(#${uid}he)"/>`; } // hedge [colour, x, y]: the head's cut edge from x (and y) forward drawn in the face colour's own edge, so a bright face reaches the rim without a grey ring round it (default: one edge all round)
+  if (c.hedge) { const [ec, ex, ey = -2, ew = 3, eh = 4] = c.hedge; H += `<clipPath id="${uid}he"><rect x="${f(ex * R)}" y="${f(ey * R)}" width="${f(ew * R)}" height="${f(eh * R)}"/></clipPath><use href="#${uid}hs" fill="none" stroke="${ec}" stroke-width="${f(LOD ? 1.4 : 1)}" clip-path="url(#${uid}he)"/>`; } // hedge [colour, x, y]: the head's cut edge from x (and y) forward drawn in the face colour's own edge, so a bright face reaches the rim without a grey ring round it (default: one edge all round); w, h: the stretch only that wide and tall (head radii) (a pale nape patch biting into a black head's outline at the back) (default 3, 4)
   const ruffC = c.ruff || (Array.isArray(c.hm && c.hm[0]) && c.hm[0][2] < -0.6 ? c.hm[0][0] : hc); // ruff: the crown colour when the cap is a cut shape
-  if (P.ruffle && !c.crest && !P.tuck && c.kind !== 'hover') H = `<path d="${pathD(wob([[-0.55 * R, -0.7 * R], [-0.5 * R, -1.08 * R, 1], [-0.3 * R, -0.93 * R], [-0.2 * R, -1.16 * R, 1], [0.02 * R, -0.9 * R]], 0.3))}" fill="${ruffC}" stroke="${c.ruff ? edge(ruffC) : edge(hc)}" stroke-width=".8" stroke-linejoin="round"/>` + H; // not on a hummingbird (kind hover): its crown stays smooth and round, no ear-like tufts
+  if (P.ruffle && !c.crest && !c.noTuft && !P.tuck && c.kind !== 'hover') H = `<path d="${pathD(wob([[-0.55 * R, -0.7 * R], [-0.5 * R, -1.08 * R, 1], [-0.3 * R, -0.93 * R], [-0.2 * R, -1.16 * R, 1], [0.02 * R, -0.9 * R]], 0.3))}" fill="${ruffC}" stroke="${c.ruff ? edge(ruffC) : edge(hc)}" stroke-width=".8" stroke-linejoin="round"/>` + H; // not on a hummingbird (kind hover): its crown stays smooth and round, no ear-like tufts; noTuft: a species whose ruffled crown keeps its smooth round outline too (default off)
   if (P.blush && !c.dark && !c.noBlush) H += `<ellipse cx="${f(0.2 * R)}" cy="${f(0.34 * R)}" rx="${f(0.2 * R)}" ry="${f(0.13 * R)}" fill="#f0817a" opacity=".42"/>`; // noBlush: a species whose face patch must stay clean (default off)
   if (front) H += bill;
   H += eyeSVG(c.eye, R, P.eye, c.dark, P.eye === 'open' ? face : {});
   const headT = `translate(${f(hx)} ${f(hy)}) rotate(${f(headRot)})${P.tuck || P.flipHead ? ' scale(-1 1)' : ''}`;
   const headG = `<g transform="${headT}">${H}</g>`;
-  if (c.hlow && !P.tuck && !P.sink) out += `<clipPath id="${uid}hl"><use href="#${uid}bs" transform="${bodyT}"/></clipPath><g clip-path="url(#${uid}hl)"><g transform="${headT}">${c.hlow.map((m) => markSVG(hsp, m)).join('')}</g></g>`; // hlow: head-space marks carried on down over the body under the head (clipped to the body), so a throat patch can hang below the round head with a straight lower edge and move with the head (default none)
+  if (c.hlow && !P.tuck && !P.sink) out += `<clipPath id="${uid}hl"><use href="#${uid}bs" transform="${bodyT}"/></clipPath><g clip-path="url(#${uid}hl)"><g transform="${headT}">${c.hlow.filter((m) => !(m.off && (m.off.includes(pose) || (P.flipHead && m.off.includes('flip'))))).map((m) => markSVG(hsp, m)).join('')}</g></g>`; // hlow: head-space marks carried on down over the body under the head (clipped to the body), so a throat patch can hang below the round head with a straight lower edge and move with the head; a mark's off: the poses that hide it, 'flip' also whenever the head is turned round (a nape patch that would land on the throat) (default none)
   out += headG;
   if (c.merge && !LOD) [].concat(c.merge).forEach((mg, mi) => { // a big head that grows out of the body (kookaburra): over the body, the head's lower rim is painted out in its own colour, so no circle sits pasted on the breast; merge.x: only from there forward (the song thrush's pale throat into its pale breast); x1: only up to there (default 4 head radii on from x); a list paints several stretches of the rim, each in its own colour (a white throat into a white breast in front, a brown nape into a brown back behind)
     const mid = uid + 'hj' + (mi || ''), y0 = (mg.y ?? 0.12) * R, x0 = (mg.x ?? -2) * R, xw = mg.x1 != null ? (mg.x1 - (mg.x ?? -2)) * R : 4 * R;
-    out += `<clipPath id="${mid}"><use href="#${uid}bs" transform="${bodyT}"/></clipPath><g clip-path="url(#${mid})"><g transform="${headT}"><clipPath id="${mid}l"><rect x="${f(x0)}" y="${f(y0)}" width="${f(xw)}" height="${f(3 * R)}"/></clipPath><path d="${headD}" fill="none" stroke="${mg.c || hc}" stroke-width="3.2" clip-path="url(#${mid}l)"/></g></g>`;
+    out += `<clipPath id="${mid}"><use href="#${uid}bs" transform="${bodyT}"/></clipPath><g clip-path="url(#${mid})"><g transform="${headT}"><clipPath id="${mid}l"><rect x="${f(x0)}" y="${f(y0)}" width="${f(xw)}" height="${f(mg.y1 != null ? (mg.y1 - (mg.y ?? 0.12)) * R : 3 * R)}"/></clipPath><path d="${headD}" fill="none" stroke="${mg.c || hc}" stroke-width="3.2"${mg.o ? ` stroke-opacity="${mg.o}"` : ''} clip-path="url(#${mid}l)"/></g></g>`;
   });
 
   if (P.tailOver) out += `<g transform="${bodyT}">${tailS}</g>`;
@@ -2550,6 +2696,10 @@ function build(id, c0, pose, uid, flip, opts = {}) {
         `<path d="M${f(x - 11)} ${f(y - 5)}C${f(x - 6)} ${f(y - 7)} ${f(x + 2)} ${f(y - 7)} ${f(x + 9)} ${f(y - 5.5)}" fill="none" stroke="#e2ded6" stroke-width="1" stroke-linecap="round"/>`;
       fxS += [[-20, -1, 30], [18, -1.5, -40], [-13, 1, 110]].map(([dx, dy, r]) => `<path d="M-2.600 .8C-2.400 -1.800 1.600 -2.400 2.800 .4L.6 -.2Z" transform="translate(${f(Math.max(4, Math.min(116, x + dx)))} ${f(y + dy)}) rotate(${r})" fill="#e8c46a" stroke="#7a5426" stroke-width=".6" stroke-linejoin="round"/>`).join('');
       fxS += `<path d="M${f(x - 4)} ${f(y - 12)}l-2 -3M${f(x + 2)} ${f(y - 13)}v-3.500M${f(x + 7)} ${f(y - 12)}l2 -3" ${MO}/>`; // knock, knock
+    }
+    else if (fx === 'litter') { // dry leaf litter lying on the ground round its feet, a little scratched-up hollow behind
+      back += `<path d="M${FEET_X - 26} ${GROUND + 1.2}q11 -3.500 22 0" fill="none" stroke="#8a6a44" stroke-width="1" stroke-linecap="round" opacity=".6"/>`;
+      for (const [dx, dy, r, col] of [[-30, 1, 8, '#b08a52'], [8, 1.5, -12, '#9a7040'], [16, 0.8, 20, '#c4a060'], [-36, 0.4, -18, '#8e6638'], [24, 1.6, 4, '#a87c46']]) back += `<path d="M-3.600 0C-1.800 -1.600 1.800 -1.600 3.600 0C1.800 1.300 -1.800 1.300 -3.600 0Z" transform="translate(${f(FEET_X + dx)} ${f(GROUND + dy)}) rotate(${r})" fill="${col}" stroke="${shade(col, -0.45)}" stroke-width=".55"/>`;
     }
     else if (fx === 'hop') fxS += `<path d="M${FEET_X - 9} ${GROUND - 1}q-2 -4 -6 -3M${FEET_X + 12} ${GROUND - 1}q2 -4 6 -3M${FEET_X - 3} ${GROUND + 3}h8" ${MO}/>`;
     else if (fx === 'speed') { const x0 = cx - rx - (mode === 'hover' ? 18 : 30), y0 = cy - ry * 0.2; fxS += `<path d="M${f(x0)} ${f(y0)}h10M${f(x0 - 4)} ${f(y0 + 7)}h13M${f(x0 + 2)} ${f(y0 + 14)}h8" ${MO}/>`; }
@@ -3108,6 +3258,33 @@ const KEEPSAKES = {
     [10, 16, 22, 28, 40, 46, 52].map((x, i) => { const y = 20 + (x - 6) * 0.12; return `<path d="M${x} ${f(y)}l-3 ${i % 2 ? 6 : -6}M${x + 2} ${f(y)}l2 ${i % 2 ? -6 : 6}" ${ln('#4e7a42', 2)}/>`; }).join('') +
     `<path d="M33 23V28" ${ln('#6b4a30', 1.6)}/><path d="M26 34C26 27 40 27 40 34C42 44 37 52 33 53C29 52 24 44 26 34Z" ${o('#9a6a3e', '#5e3e22', 1.1)}/>` +
     [[29, 34], [37, 34], [33, 38], [28, 42], [38, 42], [33, 46], [30, 50], [36, 50]].map(([x, y]) => `<path d="M${x - 3.6} ${y}Q${x} ${y + 4.4} ${x + 3.6} ${y}" fill="#b88454" stroke="#5e3e22" stroke-width=".8"/>`).join(''),
+  creosote_sprig: () => // a sprig off the creosote bush: a thin grey zigzag twig, tiny varnished olive leaves in pairs at its joints, three fuzzy white seed balls (plain white fuzz, shaded pale grey) and one small yellow flower
+    `<ellipse cx="32" cy="57" rx="20" ry="2.6" fill="#2a1f1a" opacity=".13"/><path d="M14 56L22 44L20 34L30 24L30 14M22 44L34 40L42 30L50 26M30 24L40 18" ${ln('#5e564c', 2.4)}/><path d="M14 56L22 44L20 34L30 24L30 14M22 44L34 40L42 30" ${ln('#a0978a', 0.8)}/>` +
+    [[22, 44, -40], [22, 44, 30], [20, 34, -60], [20, 34, 20], [30, 24, -30], [30, 24, 50], [34, 40, -10], [34, 40, 70], [42, 30, -20], [42, 30, 60], [30, 14, -40], [30, 14, 30], [40, 18, 10]].map(([x, y, a]) => `<path d="M0 0C-2.400 -2 -2.200 -6 0 -7.500C2.200 -6 2.400 -2 0 0Z" transform="translate(${x} ${y}) rotate(${a})" ${o(a % 20 ? '#7c8a3c' : '#94a24a', '#4a5422', 0.8)}/>`).join('') +
+    [[50, 24], [41, 15], [28, 10]].map(([x, y]) => `<circle cx="${x}" cy="${y}" r="5" fill="none" stroke="#d8d0c0" stroke-width="1.200" stroke-dasharray=".7 .9"/><circle cx="${x}" cy="${y}" r="4.200" ${o('#f6f2e6', '#a8a090', 1)}/><path d="M${x + 3.300} ${y - 1.500}A3.600 3.600 0 0 1 ${x - 1.500} ${y + 3.400}A4.200 4.200 0 0 0 ${x + 3.300} ${y - 1.500}Z" fill="#d8d2c6"/>`).join('') +
+    [0, 72, 144, 216, 288].map((a) => `<ellipse cx="${f(13 + Math.cos(a * D2R) * 3.2)}" cy="${f(34 + Math.sin(a * D2R) * 3.2)}" rx="2.800" ry="1.800" transform="rotate(${a} ${f(13 + Math.cos(a * D2R) * 3.2)} ${f(34 + Math.sin(a * D2R) * 3.2)})" ${o('#f4cf32', '#a8820e', 0.7)}/>`).join('') + `<circle cx="13" cy="34" r="1.500" fill="#c08a14"/><path d="M13 37L19 39" ${ln('#5e564c', 1)}/>`,
+  cottonwood_leaf: () => // a yellow Fremont cottonwood leaf, a broad triangle with a flat, faintly heart-shaped base, a pointed tip and a toothed edge, on its flat stalk, scuffed from the leaf litter
+    `<ellipse cx="32" cy="58" rx="20" ry="2.6" fill="#2a1f1a" opacity=".13"/><path d="M32 44L31 59" ${ln('#a88a3a', 2.4)}/>` +
+    `<path d="M32 7C38 15 47 24 53 34C56 39 53 45 46 44C41 43 36 42 32 45C28 42 23 43 18 44C11 45 8 39 11 34C17 24 26 15 32 7Z" ${o('#e6b82e', '#8a6414')}/>` +
+    `<g ${ln('#8a6414', 1)}>${[[36.5, 13, 1], [41, 18.5, 1], [45.5, 24, 1], [50, 29.5, 1], [54, 36, 1], [27.5, 13, -1], [23, 18.5, -1], [18.5, 24, -1], [14, 29.5, -1], [10, 36, -1]].map(([x, y, d]) => `<path d="M${x} ${y}l${d * 1.8} -.6"/>`).join('')}</g>` +
+    `<path d="M32 44L32 11M32 36L17 38M32 36L47 38M32 28L20 28M32 28L44 28M32 20L25 19M32 20L39 19" ${ln('#b8881a', 1.1)} opacity=".85"/>` +
+    `<path d="M41 32C45 34 48 37 49 41M37 36C40 38 41 40 41 42" ${ln('#a86c1c', 1.2)} opacity=".6"/><circle cx="22" cy="34" r="2" fill="#b8861c" opacity=".45"/>${shine('M24 20C26 17 28 15 30 13', 1.6, 0.5)}`,
+  beech_hedge_leaf: () => // a clipping off the beech hedge: a thin twig with three dry copper-brown leaves still hanging on in winter, each oval with straight parallel veins and a wavy edge, and a long pointed bud
+    `<ellipse cx="32" cy="57" rx="20" ry="2.6" fill="#2a1f1a" opacity=".13"/><path d="M10 54C22 44 34 32 50 14" ${ln('#6a5040', 2.2)}/><path d="M50 14C52 11 55 8 58 6" ${ln('#c89a62', 2.6)}/>` +
+    [[26, 38, 200, 0.75], [34, 30, -24, 0.85], [44, 20, 186, 0.72]].map(([x, y, a, k]) => `<g transform="translate(${x} ${y}) rotate(${a}) scale(${k})"><path d="M0 0C4 -6 14 -9 22 -6C27 -4 29 0 30 2C26 4 22 7 14 7C7 7 2 4 0 0Z" ${o(a > 100 ? '#b8743a' : '#c8864a', '#6e3e1a', 1.1)}/>` +
+      `<path d="M0 0L29 1.500M7 0.400L9 -6M13 0.700L15 -7M19 1L21 -6M7 0.400L10 5.500M13 0.700L16 6.500M19 1L22 5.500" ${ln('#8a5226', 0.8)} opacity=".8"/></g>`).join(''),
+  cached_seed: () => // a sunflower heart wedged deep into a crack in a weathered fence post, half hidden under a scrap of moss, as a coal tit hides one
+    `<ellipse cx="32" cy="57" rx="20" ry="2.6" fill="#2a1f1a" opacity=".13"/><path d="M15 10L22 7L30 10L38 6L47 9L52 14L50 30L53 44L49 56L36 54L24 56L13 53L15 38L11 24Z" ${o('#9e8f7a', '#5e5246', 1.3)}/>` +
+    `<path d="M19 14C18 26 22 36 19 50M45 13C47 24 43 36 47 50M24 10C25 14 24 18 25 20M39 9C40 14 38 18 39 20" ${ln('#6e6254', 1.4)} opacity=".8"/><path d="M15 38C18 40 20 44 19 48M50 30C47 32 46 36 47 40" ${ln('#c4b6a0', 1)} opacity=".7"/>` +
+    `<path d="M33 22C31 30 35 38 32 48C30 50 28 49 28 46C30 38 27 30 29 22C30 19 33 19 33 22Z" fill="#3a2e24" stroke="#2a1f18" stroke-width=".8"/>` +
+    `<path d="M30.500 27C33 30 33 36 31 40C29.500 38 29 32 30.500 27Z" ${o('#efe2c4', '#9a8660', 0.9)}/><path d="M31 30L31.600 37" ${ln('#d4c4a0', 0.8)}/>` +
+    `<path d="M26 40C28 36 34 36 37 39C39 41 38 45 35 45C33 47 28 47 26 45C24 44 24 41 26 40Z" ${o('#7a9a4a', '#4a6428', 1)}/><path d="M28 41l1 -2M31 40l.5 -2M34 41l1 -2M29 44l-1 1.500M33 44l1 1.500" ${ln('#a8c46a', 0.9)}/>`,
+  mud_collar: () => // a curved piece of dried mud, the collar a nuthatch plastered round its nest-box hole: a thick lumpy crescent, smooth and rounded on its inner edge where it framed the hole, cracked, with a strand of grass and a bark flake set in it
+    `<ellipse cx="32" cy="56" rx="22" ry="3" fill="#2a1f1a" opacity=".13"/>` +
+    `<path d="M10 40C8 24 20 10 36 11C48 12 56 22 55 34C54 38 50 40 47 37C48 28 42 21 34 21C25 21 19 30 21 40C21 45 12 46 10 40Z" ${o('#a8835a', '#5e4228', 1.4)}/>` +
+    `<path d="M47 37C48 28 42 21 34 21C25 21 19 30 21 40" ${ln('#7a5a3a', 2.2)}/><path d="M45 34C45 28 40 24 34 24C28 24 24 29 24 36" ${ln('#c9a678', 1)} opacity=".6"/>` +
+    `<path d="M16 30L22 26M40 13L38 18M50 22L46 25" ${ln('#6a4c30', 1)}/><path d="M14 22C22 16 30 13 40 14" ${ln('#c9b47a', 1.2)}/>` +
+    `<path d="M44 15L50 17L47 21Z" ${o('#8a8478', '#4e4a44', 0.8)}/>` + [[15, 36], [30, 16], [51, 30], [24, 19]].map(([x, y]) => `<circle cx="${x}" cy="${y}" r="1.100" fill="#8a6640"/>`).join('') + shine('M14 34C14 26 18 20 24 16', 1.6, 0.45),
 };
 
 function keepsakeBody(id, u) { const b = KEEPSAKES[id]; return typeof b === 'function' ? b(u) : b || ''; }
