@@ -2,11 +2,12 @@
 // Schema is fixed by docs/ARCHITECTURE.md. Ids here are final: art, rules and saves key off them.
 // 6 regions x 12 real species, plus the Carolina wren as a 13th Eastern Backyard bird (73), plus the second wave
 // (2026-12-23): three more each for every region (Eastern Backyard, Pacific Coast, Desert Canyon, English Hedgerow,
-// Rainforest Lodge, Outback Station), 91 in all. Each region's newcomers are appended after its original birds.
+// Rainforest Lodge, Outback Station), then three more again for the Eastern Backyard and the Pacific Coast, 97 in all.
+// Each region's newcomers are appended after its original birds.
 // `female: true` marks the species whose female looks clearly different (Monti, 2026-12-22).
 // Every other species carries `alikeNote` instead: a journal line on how its look-alike pair can still be told apart.
 // Rarity spread per region: 1,1,1,1,2,2,2,3,3,4,4,5 (Eastern Backyard has the extra 2 from the wren); the second wave
-// added a 1, 2 and 3 to each region.
+// added a 1, 2 and 3 to each region, and a second 1, 2 and 3 to the Eastern Backyard and the Pacific Coast.
 
 export const REGIONS = [
   {
@@ -382,6 +383,68 @@ export const BIRDS = [
     funFact: 'Indigo buntings have no blue pigment at all: tiny structures in their feathers scatter blue light, the same trick that makes the sky blue.',
     call: 'what-what! where-where? here-here!',
   },
+  {
+    id: 'white_throated_sparrow',
+    name: 'White-throated Sparrow',
+    sci: 'Zonotrichia albicollis',
+    region: 'eastern_backyard',
+    rarity: 1,
+    size: 's',
+    alikeNote: 'He and she look the same. What does differ is the stripes: some have black-and-white crowns, some tan-and-brown, and that has nothing to do with being male or female. Almost every pair is one of each.',
+    diet: ['mixed_seed', 'sunflower'],
+    likes: ['potted_fern', 'welcome_mat'],
+    shy: 0.25,
+    keepsake: {
+      id: 'rose_hip',
+      name: 'Pecked rose hip',
+      note: 'A shrivelled red rose hip off the old hedge rose, pecked open down one side and the seeds picked out. The sparrows were scratching under that hedge all winter.',
+    },
+    blurb: 'A plump brown sparrow with a striped black-and-white head, a square white throat patch as neat as a napkin tucked into a grey collar, and a dab of yellow between its eye and its bill. It scratches in the leaves under the feeder with both feet at once, kicking backwards like a little chicken.',
+    funFact: 'White-throated sparrows come in two kinds, white-striped and tan-striped, in both sexes, and more than 95 times in a hundred a white-striped bird pairs with a tan-striped one.',
+    call: 'oh sweet canada-canada-canada',
+  },
+  {
+    id: 'red_winged_blackbird',
+    name: 'Red-winged Blackbird',
+    sci: 'Agelaius phoeniceus',
+    region: 'eastern_backyard',
+    rarity: 2,
+    size: 'm',
+    female: true,             // the female looks clearly different: visits are male or female (engine lookOf)
+    femaleNote: 'She is nothing like him: dark brown and heavily streaked all over, like a big dark sparrow, with a pale eyebrow and a buff-peach wash on her face and throat. Sometimes a faint rusty tinge shows on her shoulder.',
+    diet: ['mixed_seed', 'mealworms'],
+    likes: ['rain_barrel', 'bird_bath'],
+    shy: 0.3,
+    keepsake: {
+      id: 'cattail_head',
+      name: 'Burst cattail head',
+      note: 'A brown cattail off the ditch by the road, burst open down one side into a puff of fluff that will not stop coming out. He sings from the top of these all spring.',
+    },
+    blurb: 'Glossy black from bill to tail, with a scarlet patch on each shoulder edged in yellow. Out by the ditch he puffs the red right up, spreads his tail and shouts konk-la-ree from the top of a cattail; down on the porch step, picking up spilt seed, he keeps it half tucked away.',
+    funFact: 'A male can show off his red shoulders or hide them, leaving only the yellow edge, depending on how bold he feels. He may have as many as fifteen females nesting in his patch of marsh.',
+    call: 'konk-la-reeee! ... check, check',
+  },
+  {
+    id: 'rose_breasted_grosbeak',
+    name: 'Rose-breasted Grosbeak',
+    sci: 'Pheucticus ludovicianus',
+    region: 'eastern_backyard',
+    rarity: 3,
+    size: 'm',
+    female: true,             // the female looks clearly different: visits are male or female (engine lookOf)
+    femaleNote: 'She looks like an outsized sparrow: streaky brown above, a buff breast streaked brown, a bold white eyebrow over a dark cheek, two white wing bars and the same huge pale bill. When she flies the undersides of her wings flash yellow, where his are rose.',
+    diet: ['sunflower', 'mealworms'],
+    likes: ['trellis', 'porch_swing'],
+    shy: 0.5,
+    keepsake: {
+      id: 'split_sunflower_shell',
+      name: 'Split sunflower shell',
+      note: 'A striped sunflower shell split clean in two along its seam, like a pair of tiny canoes, the seed gone. The finches leave crumbs and splinters; only that great pale bill leaves them this neat.',
+    },
+    blurb: 'Crisp black and white, with a rose-red triangle down the middle of its white chest as if it had spilt a glass of wine down its dinner shirt. A big pale bill like a sugared almond, and white patches flashing in the black wings. It cracked sunflower seeds on the tray one after another and sang like a robin that had taken lessons.',
+    funFact: 'The male takes his turn sitting on the eggs, and he often sings while he does it, sometimes at full voice from inside the nest. The nest itself is so flimsy you can see the eggs through the bottom.',
+    call: 'eek! ... cheer-ily, cheer-a-lee, sweet!',
+  },
 
   // ───────────────────────── pacific_coast ─────────────────────────
   {
@@ -690,6 +753,67 @@ export const BIRDS = [
     blurb: 'A jay with no crest: blue head, blue wings, a grey-brown back like a waistcoat, and a white throat in a streaky blue necklace. It sat on the fence post like it owned the street, shouted at me, then went and buried a sunflower seed in the geraniums.',
     funFact: 'California scrub-jays sometimes ride on mule deer and pick off their ticks; the deer stand still and hold their ears up to help.',
     call: 'jree? jree? check-check-check',
+  },
+  {
+    id: 'golden_crowned_sparrow',
+    name: 'Golden-crowned Sparrow',
+    sci: 'Zonotrichia atricapilla',
+    region: 'pacific_coast',
+    rarity: 1,
+    size: 's',
+    alikeNote: 'No telling them apart. In winter both wear a softer, browner crown; by spring the gold has brightened and the brows gone jet black on both. That is the season talking, not him or her.',
+    diet: ['mixed_seed', 'sunflower'],
+    likes: ['flower_box', 'potted_fern'],
+    shy: 0.25,
+    keepsake: {
+      id: 'nibbled_pansy',
+      name: 'Nibbled pansy',
+      note: 'A pansy from the window box with its petals nibbled into lace. They came for the seed under the feeder and stayed for the flowers. I have planted more.',
+    },
+    blurb: 'A big, plain-brown sparrow with a grey face and a golden-yellow patch on the front of its crown, bordered on each side by a broad black stripe. It shuffles about under the feeder with the others all winter, singing three sad little falling notes in the rain.',
+    funFact: 'Gold miners in the Yukon around 1900 heard its song as "no gold here" or "I\'m so tired", and nicknamed it Weary Willie.',
+    call: 'oh dear me ... (three falling notes)',
+  },
+  {
+    id: 'band_tailed_pigeon',
+    name: 'Band-tailed Pigeon',
+    sci: 'Patagioenas fasciata',
+    region: 'pacific_coast',
+    rarity: 2,
+    size: 'l',
+    alikeNote: 'Very hard to tell. She is a shade duller and greyer on the breast, with a smaller white crescent and less green shine on the back of her neck; he is pinker in front. In a flock crowding the feeder, I give up.',
+    diet: ['mixed_seed', 'sunflower'],
+    likes: ['bird_bath', 'rain_barrel'],
+    shy: 0.45,
+    keepsake: {
+      id: 'madrone_berries',
+      name: 'Madrone berries',
+      note: 'A little bunch of orange-red madrone berries, warty as tiny strawberries, dropped on the step. The pigeons had stripped the rest of the tree in an afternoon, flapping and tumbling in the branches.',
+    },
+    blurb: 'A big, soft grey pigeon of the woods with a yellow bill tipped black, yellow feet, a white crescent on the back of its neck over a patch of shimmering bronze-green, and a pale grey band across the end of its tail. A whole flock crash-landed in the madrone and then on the feeder, which was not built for them.',
+    funFact: 'Like all pigeons, both parents feed their chick on "crop milk" from their own throats, so they can nest whenever the berries are in. Flocks will fly a long way to drink at mineral springs.',
+    call: 'whoo-hooo ... whoo-hooo (low, like an owl)',
+  },
+  {
+    id: 'townsends_warbler',
+    name: "Townsend's Warbler",
+    sci: 'Setophaga townsendi',
+    region: 'pacific_coast',
+    rarity: 3,
+    size: 's',
+    female: true,             // the female looks clearly different: visits are male or female (engine lookOf)
+    femaleNote: 'Her face is olive where his is black: the same dark cheek patch framed in yellow, but olive-green like her crown, and a yellow throat with only a few dark flecks instead of his black bib. The streaks down her sides are fainter.',
+    diet: ['suet_cake', 'mealworms'],
+    likes: ['potted_fern', 'bird_bath'],
+    shy: 0.55,
+    keepsake: {
+      id: 'hemlock_cone',
+      name: 'Tiny hemlock cone',
+      note: 'A western hemlock cone no bigger than my fingernail, its scales open, still on a scrap of twig with flat little needles. It fell out of the top of the tree while the warbler was working through it.',
+    },
+    blurb: 'A tiny yellow-and-black warbler with a black cheek patch outlined in yellow, a black throat, a yellow breast streaked black down the sides, an olive back and two white bars on grey wings. All winter it flicks between the firs and the suet cake, the brightest thing in the rain.',
+    funFact: 'Most warblers fly south to the tropics, but some Townsend\'s stay the winter along the Pacific coast, where they come to suet feeders. Where they meet the Hermit Warbler in the Cascades, the two hybridise.',
+    call: 'weazy, weazy, weazy, tzee! ... tsik',
   },
 
   // ───────────────────────── desert_canyon ─────────────────────────

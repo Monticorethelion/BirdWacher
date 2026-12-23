@@ -41,20 +41,23 @@ explains that currency: where it comes from and what it buys (`js/help.js`).
 ## Regions and birds
 
 - Six regions: Eastern Backyard, Pacific Coast, Desert Canyon, English Hedgerow, Rainforest Lodge, Outback Station.
-- 91 real species: 12 per region, plus a 13th in the Eastern Backyard (the Carolina wren), plus the second wave of
-  backlog birds so far: American Robin, Red-bellied Woodpecker and Indigo Bunting in the Eastern Backyard (16 birds),
-  Northern Flicker (the red-shafted western form), Rufous Hummingbird and California Scrub-Jay on the Pacific Coast (15),
+- 97 real species: 12 per region, plus a 13th in the Eastern Backyard (the Carolina wren), plus the second wave of
+  backlog birds so far: American Robin, Red-bellied Woodpecker, Indigo Bunting, White-throated Sparrow, Red-winged
+  Blackbird and Rose-breasted Grosbeak in the Eastern Backyard (19 birds), Northern Flicker (the red-shafted western
+  form), Rufous Hummingbird, California Scrub-Jay, Golden-crowned Sparrow, Band-tailed Pigeon and Townsend's Warbler on
+  the Pacific Coast (18),
   Inca Dove, Hooded Oriole and Gilded Flicker in the Desert Canyon (15), House Sparrow, Song Thrush and Eurasian Jay in
   the English Hedgerow (15), Rufous-tailed Hummingbird, Bananaquit and Collared Aracari at the Rainforest Lodge (15),
   Cockatiel, Spinifex Pigeon and Crimson Chat at the Outback Station (15).
   24 were added in 1.6.0 (four per region; see [DECISIONS.md](DECISIONS.md), 2026-12-22). Rarity per region: four 1s,
-  three 2s, two 3s, two 4s and one 5; the second wave adds a 1, a 2 and a 3 to each of its regions.
+  three 2s, two 3s, two 4s and one 5; the second wave adds a 1, a 2 and a 3 to each region (twice so far to the
+  Eastern Backyard and the Pacific Coast).
 - Each bird has a rarity from 1 (common) to 5 (very rare), favourite foods, favourite furniture or toys, a shyness,
   a keepsake, a journal note, a fun fact and a call.
-- **Look-alike pairs (1.6.1):** the other 56 species carry an `alikeNote`: once the bird has visited home, its journal page shows a "Male & female · look alike" section with a diary line on how the pair really differ (size, song, a small mark) or that they don't.
-- **Male and female (1.6.0):** 35 species (19 of the first 49, 7 of the 1.6.0 birds, 9 of the second wave: Red-bellied
+- **Look-alike pairs (1.6.1):** the other 59 species carry an `alikeNote`: once the bird has visited home, its journal page shows a "Male & female · look alike" section with a diary line on how the pair really differ (size, song, a small mark) or that they don't.
+- **Male and female (1.6.0):** 38 species (19 of the first 49, 7 of the 1.6.0 birds, 12 of the second wave: Red-bellied
   Woodpecker, Indigo Bunting, Northern Flicker, Rufous Hummingbird, Hooded Oriole, Gilded Flicker, House Sparrow,
-  Cockatiel, Crimson Chat) whose female looks clearly different (`female: true` in the bird data) visit
+  Cockatiel, Crimson Chat, Red-winged Blackbird, Rose-breasted Grosbeak, Townsend's Warbler) whose female looks clearly different (`female: true` in the bird data) visit
   as male or female, about half each. She is drawn in her own plumage on the porch, the bird card, photos and the
   feeder cam. Both share one journal page, which has a "Male & female" section (tap a look to show it big), a diary
   line about her, and a "pair seen" stamp once both have visited home. The journal grid marks ♂ and ♀ after the name.
@@ -279,7 +282,9 @@ migrants: Ruby-throated Hummingbird, Baltimore Oriole, Indigo Bunting (Eastern B
 Black-headed Grosbeak, Rufous Hummingbird (Pacific Coast); Costa's Hummingbird and Phainopepla (desert, winter and
 spring), Varied Thrush (down to lowland yards in winter), Bohemian Waxwing (an English winter visitor), and the
 White-winged Dove (pours into the desert from spring to early autumn, a few stay the winter), and since 1.13.0 the
-Hooded Oriole (desert, March to September). Months are in
+Hooded Oriole (desert, March to September); since 1.14.0 the Rose-breasted Grosbeak (Eastern summer), and three
+winter visitors: the White-throated Sparrow (Eastern Backyard), the Golden-crowned Sparrow and Townsend's Warbler
+(Pacific Coast). Months are in
 `js/data/seasons.js`. A migrant's journal page says when it is around; the Travel desk says what is in season at
 each place and what is away; trip odds follow the season at the place you visit. When a migrant comes back after
 two months away, a note says so, and the turn of a season gets its own note.

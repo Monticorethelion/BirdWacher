@@ -48,10 +48,10 @@ Ideas, open questions and unbuilt plans. Nothing here is decided. When Monti app
 - **Second wave of new birds** (from the 2026-12-22 research, not approved): the 36 candidates left after the first
   wave of 24 (see [DECISIONS.md](DECISIONS.md), 2026-12-22, and the
   [research doc](https://claude.ai/artifact/QhU59okv1FS6Dnic7J1yVy)), maybe as seasonal visitors:
-  - Eastern Backyard: Rose-breasted Grosbeak, Red-winged Blackbird, White-throated Sparrow (Red-bellied Woodpecker,
-    American Robin and Indigo Bunting were added 2026-12-23)
-  - Pacific Coast: Band-tailed Pigeon, Golden-crowned Sparrow, Townsend's Warbler (Northern Flicker, Rufous
-    Hummingbird and California Scrub-Jay were added 2026-12-23)
+  - Eastern Backyard: none left (Red-bellied Woodpecker, American Robin, Indigo Bunting, Rose-breasted Grosbeak,
+    Red-winged Blackbird and White-throated Sparrow were added 2026-12-23)
+  - Pacific Coast: none left (Northern Flicker, Rufous Hummingbird, California Scrub-Jay, Band-tailed Pigeon,
+    Golden-crowned Sparrow and Townsend's Warbler were added 2026-12-23)
   - Desert Canyon: Black-throated Sparrow, Abert's Towhee, Elf Owl (Inca Dove, Hooded Oriole and Gilded Flicker were
     added 2026-12-23)
   - English Hedgerow: Coal Tit, Dunnock, Eurasian Nuthatch (House Sparrow, Song Thrush and Eurasian Jay were added
@@ -140,6 +140,22 @@ What the critics still want:
   - The takahē wing blend uses an SVG blur mask, checked in Chromium only, not yet on an Android WebView.
   - Kākāpō Recovery volunteers apply; the game's framing ("on the roster") is a simplification.
 
+- **Second wave of new birds, part 4, critic leftovers** (1.14.0, 2026-12-23). Final birder critic after 3 loops:
+  7/10 polish, 7.5/10 accuracy (Grosbeak 7.5/7.5, Townsend's Warbler 7/7.5, White-throated Sparrow 7/6.5,
+  Golden-crowned Sparrow 6.5/7, Band-tailed Pigeon 6.5/7, Red-winged Blackbird 6.5/7.5). A polish pass then gave the
+  White-throated a brown back, moved the pigeon's white crescent and green patch onto the neck, rebuilt the
+  Golden-crowned's crown without a hard cap, gave the blackbird a tall cattail, the warbler separate flank streaks
+  and white tail panels, and the grosbeak a rose wedge; not re-scored.
+  - Wing bars across the game still read a little like parallel slashes (house style).
+  - Heads are drawn as circles; the throat and nape fixes soften the join but the shape stays.
+  - The Townsend's Warbler keeps a thin yellow line under the bill (the real bird is black to the bill) so the open
+    bill in song doesn't read as a black mouth.
+- **Busier porches and keepsake luck, open question** (2026-12-23, found while adding the part 4 birds): with seven
+  mixed-seed regulars, the Eastern Backyard and Pacific Coast starter porches now average about 6.8-6.9 visits an hour
+  against the test's ceiling of 7, so more birds there may need a tuning decision on the arrival cap. With 97 birds and the seasons, 2 of 8 sixty-day
+  Rainforest Lodge test games (seeds 1 and 6) end 2 keepsakes short of the full set (95/97); the test's own game (seed
+  4) still completes it. With 11 more birds to come, a stronger keepsake catch-up for long-seen birds may be needed.
+  Not decided; for Monti.
 - **Second wave of new birds, part 3, critic leftovers** (1.13.0, 2026-12-23). Final birder critic after 3 loops:
   6.9/10 polish, 7.4/10 accuracy (Bananaquit 7.5/8, Hummingbird 7/8, Cockatiel 7/7.5, Crimson Chat 7/7.5, Aracari
   6.5/7.5, Spinifex Pigeon 6/6.5). A polish pass then fixed the pigeon's wing bars, breast bands, face stripe and crest,
