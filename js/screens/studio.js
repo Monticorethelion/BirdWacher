@@ -109,6 +109,7 @@ function momentAt(si, now) {
 }
 const CRITTER_WORD = { grey_squirrel: 'squirrel', red_squirrel: 'red squirrel', chipmunk: 'chipmunk' };
 let sel = { kind: 'seed', id: 'mixed_seed' };   // what a tap on a nook puts there
+let undo = null;             // the layout before the last tap that threw food away
 let mode = 'food';           // the setup panel: 'food' | 'vessel' | 'decor'
 let selSlot = -1;            // the slot being crafted (-1: the first front slot)
 let selDecor = 0;            // the decor spot being decorated
@@ -360,7 +361,7 @@ function foodPanelHTML(state, info, f) {
     <div class="st-nooks n${sl.nooks}">${nooks}</div>
     <div data-part="palette">${paletteHTML(state, f)}</div>
     <p class="note st-how" data-part="hint">${hintHTML(state)}</p>
-    <div class="st-quick"><button class="btn small secondary" data-act="fillall">Fill empty nooks</button><button class="btn small secondary" data-act="clearall">Clear all</button></div>`;
+    <div class="st-quick"><button class="btn small secondary" data-act="fillall">Fill empty nooks</button><button class="btn small secondary" data-act="clearall">Clear all</button>${undo && undo.length === state.channel.layout.length ? '<button class="btn small sun" data-act="undo">Undo</button>' : ''}</div>`;
 }
 function vesselPanelHTML(state, info) {
   const sl = info.slots[selSlot];
@@ -1585,6 +1586,7 @@ export function mount(el, ctx) {
   const goLive = () => {
     const res = ctx.store.dispatch('goLive', { autoBuy: true });
     if (!res.ok) { ctx.toast(streamError(res)); render(true); return false; }
+    undo = null;
     onAirUntil = ctx.now() + 5000;   // a stamp on the stream itself instead of a toast over the chat
     confirmLive = false;
     el.scrollTop = 0;
@@ -1598,6 +1600,7 @@ export function mount(el, ctx) {
     const st = stageOf(s);
     const layout = s.channel.layout.map(c => (c ? { ...c } : null));
     const cur = layout[i];
+    const before = s.channel.layout.slice();
     if (sel.kind === 'erase') layout[i] = null;
     else if (sel.kind === 'treat') layout[i] = cur && cur.treatId === sel.id ? null : { treatId: sel.id };
     else if (cur && cur.seedId === sel.id) layout[i] = cur.scoops >= E.TUNING.stream.maxScoops ? null : { seedId: sel.id, scoops: cur.scoops + 1 };
@@ -1606,6 +1609,7 @@ export function mount(el, ctx) {
     const res = ctx.store.dispatch('setStreamLayout', { stageId: st.id, spots: layout });
     editing = false;
     if (!res.ok) { ctx.toast(res.error === 'closed_spot' ? 'Put a vessel there first' : 'That will not fit there'); return; }
+    undo = cur && !(layout[i] && cur.seedId && layout[i].seedId === cur.seedId) ? before : null;   // one more heap of the same is not a loss
     refreshSetup();
     const spot = body.querySelector(`[data-spot="${i}"]`);
     if (spot) { spot.classList.add('pop'); }
@@ -1710,10 +1714,18 @@ export function mount(el, ctx) {
       const fillCell = sel.kind === 'treat' ? { seedId: 'mixed_seed', scoops: 2 } : sel.kind === 'seed' ? { seedId: sel.id, scoops: 2 } : null;
       const f0 = E.streamForecast(s); lastFc = f0.reason ? null : fcNums(f0);
       const layout = act === 'clearall' ? s.channel.layout.map(() => null) : s.channel.layout.map(c => c || (fillCell ? { ...fillCell } : null));
+      undo = act === 'clearall' && s.channel.layout.some(Boolean) ? s.channel.layout.slice() : null;
       editing = true; ctx.store.dispatch('setStreamLayout', { spots: layout }); editing = false;
       refreshSetup(); return;
     }
+    if (act === 'undo') {
+      const spots = undo; undo = null;
+      editing = true; const res = spots ? ctx.store.dispatch('setStreamLayout', { spots }) : { ok: false }; editing = false;
+      if (!res.ok) ctx.toast('The vessels have changed since: that cannot be put back');
+      refreshSetup(); return;
+    }
     if (act === 'stage') {
+      undo = null;
       lastFc = null; selSlot = -1; selDecor = 0;
       const res = ctx.store.dispatch('setStreamLayout', { stageId: id });
       if (!res.ok) ctx.toast('That stage is still locked');
