@@ -1870,7 +1870,7 @@ export function mount(el, ctx) {
       const f0 = E.streamForecast(ctx.store.get()); lastFc = f0.reason ? null : fcNums(f0);
       editing = true;
       if (a.vessels) ctx.store.dispatch('setStreamRig', { vessels: a.vessels });
-      if (a.spots) ctx.store.dispatch('setStreamLayout', { spots: a.spots });
+      if (a.spots) { undo = ctx.store.get().channel.layout.slice(); ctx.store.dispatch('setStreamLayout', { spots: a.spots }); }
       editing = false;
       refreshSetup(); return;
     }
