@@ -32,6 +32,8 @@ const RARITY_WORD = ['', 'common', 'uncommon', 'scarce', 'rare', 'very rare'];
 // v13: where the owls sit at night (design-box fractions, feet): 0 the top of the railing at the left, 1 the arm of the
 // feeder bracket on the corner post, close to the porch light
 const NIGHT_PERCH = [{ x: 0.17, y: PORCH_ANCHORS.railTop + 0.003, flip: false }, { x: 0.83, y: PORCH_ANCHORS.railTop + 0.003, flip: true }];
+/** How far along the "empty!" tag its string is tied (0..1): in the middle, or near the right end while an owl sits on the right perch, so the tag hangs clear of its face. */
+export const tagHang = visitors => (visitors.some(v => v.spot === 'night' && v.perch === 1) ? 0.96 : 0.5);
 // a moth: two pale paper wings, drawn once
 const MOTH_SVG = '<svg viewBox="0 0 20 14" width="100%" height="100%"><path d="M10 7C6 0 0 1 1 6C2 10 7 10 10 7Z" fill="#efe3c4" stroke="#8a7a5c" stroke-width=".8"/><path d="M10 7C14 0 20 1 19 6C18 10 13 10 10 7Z" fill="#e6d6b0" stroke="#8a7a5c" stroke-width=".8"/><path d="M10 3.500V11" stroke="#6b5a3e" stroke-width="1.600" stroke-linecap="round"/></svg>';
 const isRoost = v => v && v.why === 'roost';   // an owl dozing in the owl box doorway by day: drawn by the box itself
@@ -1121,6 +1123,7 @@ export function mount(el, ctx) {
       root.classList.toggle('feeder-empty', fi.empty);
       $('.pb-empty-note').hidden = !fi.empty || arranging;
     }
+    $('.pb-empty-note').style.setProperty('--hang', tagHang(s.visitors) * 100 + '%');
     // seed sub-line updates each tick (cheap)
     let sub;
     if (fi.empty) sub = 'birds waiting';
