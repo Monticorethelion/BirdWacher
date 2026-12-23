@@ -38,7 +38,9 @@ from Monti's PC and the code:
 - **Nothing other apps can call.** The only exported parts are the launcher screen (opens the game, takes
   no data) and AndroidX's profile installer (only the system can use it). The file provider is not
   exported and since 1.6.2 can only point at the app's own private folders, never shared storage.
-- **No Capacitor plugins, no analytics, no ads.** The only native code of our own is in `MainActivity`. The Back
+- **No outside plugins, no analytics, no ads.** The only native code of our own is in `MainActivity` and
+  `SaveFilePlugin` ("Download .json": Android's own screen asks where to put the save, and the app can write only to
+  the file the player picks). In `MainActivity`, the Back
   button asks the page to close an open card or return to the porch (`porchlightBack` in `js/main.js`) and
   otherwise sends the app to the background. On Android 15 and up it also tells the page how tall the system bars
   are and keeps it above the keyboard. It reads no data and needs no permission.
