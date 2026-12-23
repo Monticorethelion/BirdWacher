@@ -114,6 +114,7 @@ let kitOpen = false;   // the expedition card's "Field kit and notes", kept open
 const WISH_KEY = 'pb-travel-wanted';
 let wishes = {};
 try { wishes = JSON.parse(localStorage.getItem(WISH_KEY) || '{}') || {}; } catch { wishes = {}; }
+if (typeof window !== 'undefined') window.addEventListener?.('storage', e => { if (e.key === WISH_KEY) try { wishes = JSON.parse(e.newValue) || {}; } catch {} });   // chosen in another tab
 function saveWishes() { try { localStorage.setItem(WISH_KEY, JSON.stringify(wishes)); } catch {} }
 const seenAway = (state, id) => !!(state.journal && state.journal[id] && state.journal[id].seenAway);
 /** The bird a destination card features: your wanted one, else the best one you have already spotted there, else its rarest. */

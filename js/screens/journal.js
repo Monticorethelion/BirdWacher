@@ -27,6 +27,7 @@ function loadViewed() {
   try { const raw = localStorage.getItem(SEEN_KEY); if (raw) { const o = JSON.parse(raw); if (o && typeof o === 'object') viewed = o; } } catch {}
   return viewed;
 }
+if (typeof window !== 'undefined') window.addEventListener?.('storage', e => { if (e.key === SEEN_KEY) viewed = null; });   // another tab looked at some: read them again
 function saveViewed() { try { localStorage.setItem(SEEN_KEY, JSON.stringify(viewed || {})); } catch {} }
 function maskOf(state, id) {
   const e = state.journal && state.journal[id];

@@ -4,6 +4,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as E from '../js/engine.js';
 import { SAVE_KEY } from '../js/save.js';
+import { ITEMS } from '../js/data/items.js';
 
 const T0 = Date.UTC(2027, 0, 15, 12);
 const LEDGER_KEY = 'porchlight.journal.ledger';
@@ -130,4 +131,32 @@ test('porch notes written in the newer tab stay', async () => {
   disk.set(LEDGER_KEY, JSON.stringify(notes)); a.fire('storage', { key: LEDGER_KEY });
   seconds(120); a.fire('pagehide');
   assert.equal(JSON.parse(disk.get(LEDGER_KEY)).b.blue_jay.n, 24);
+});
+
+test('what was looked at or wished for in the newer tab stays', async () => {
+  newGame();
+  const s = onDisk(); s.coins = 5000; s.journal.blue_jay = { seenHome: true, visits: 2, photos: [], photoCount: 0 };
+  s.journal.mourning_dove = { seenHome: true, visits: 2, photos: [], photoCount: 0 };
+  disk.set(SAVE_KEY, JSON.stringify(s));
+  const a = await open();
+  const [journal, shop, travel] = await as(a, () => Promise.all(['journal', 'shop', 'travel'].map(f => import(`../js/screens/${f}.js?marks`))));
+  const badges = () => as(a, () => [journal, shop].map(m => m.badge(a.store.get())));
+  const before = badges();
+  assert.ok(before[0] > 1 && before[1], 'things to look at');
+  const other = (key, value) => { const newValue = JSON.stringify(value); disk.set(key, newValue); a.fire('storage', { key, newValue }); };
+  other('porchlight.journal.viewed', { blue_jay: 7 });
+  other('porchlight.shop.seenAffordable', ITEMS.map(i => i.id));
+  other('pb-travel-wanted', { pacific_coast: 'stellers_jay' });
+  assert.deepEqual(badges(), [before[0] - 1, ''], 'the other tab looked at a bird and at the shop');
+  // the player taps a wanted bird on the Travel page of the older tab
+  let click;
+  const part = () => ({ dataset: {}, style: { setProperty() {} }, children: [], classList: { add() {}, remove() {}, toggle() {}, contains: () => false }, appendChild() {}, setAttribute() {}, removeAttribute() {}, focus() {},
+    querySelector: part, querySelectorAll: () => [], closest: () => null, contains: () => true, matches: () => false, getBoundingClientRect: () => ({ top: 0, bottom: 0, height: 0 }), addEventListener(type, fn) { if (type === 'click') click ??= fn; }, removeEventListener() {} });
+  Object.assign(a.document, { createElement: () => ({ content: { firstElementChild: part() } }), getElementById: part, querySelector: part, querySelectorAll: () => [], body: part() });
+  as(a, () => {
+    const leave = travel.mount(part(), { store: a.store, now: () => time, params: {}, go() {}, toast() {} });
+    click({ target: { closest: sel => (sel === '[data-want]' ? { dataset: { want: 'english_hedgerow|european_robin' } } : null) } });
+    leave?.();
+  });
+  assert.deepEqual(JSON.parse(disk.get('pb-travel-wanted')), { pacific_coast: 'stellers_jay', english_hedgerow: 'european_robin' });
 });
