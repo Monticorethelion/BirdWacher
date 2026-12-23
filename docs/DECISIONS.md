@@ -5,6 +5,10 @@ clearly asked for or approved are here; ideas and open questions live in [BACKLO
 
 ## 2026-12-23
 
+- **Moving house:** "Can we make a way to stay in a location? Let's say i started in hedgerow but want to move to
+  Eastern backyard." Built in 1.15.0 as a "Move house" option on the Travel screen (see [DESIGN.md](DESIGN.md)).
+  Which old birds stay was put to Monti on a card; the build uses Claude's recommendation (birds you have seen at the
+  porch stay) until Monti answers. The price is Claude's, not Monti's.
 - **Night birds:** "We should consider some night birds too. Owls showing up at night might be a nice addition to
   the more boring night scenes." On Claude's [plan](https://claude.ai/artifact/Ry3Xc6FU2MkKVMStZax6pU) Monti chose
   "Two parts, owls first": part 1 is the night rules, the porch light and moths, the Owl Box and six owls (one per

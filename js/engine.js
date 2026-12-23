@@ -141,6 +141,10 @@ export const TUNING = {
   // Until its first home visit it comes `eager` x as often as usual; while `max` invitations are open no new trip can start.
   invite: { max: 2, eager: 3 },
   tripMsBase: 2.5 * HOUR, tripMsPerDist: 1 * HOUR,
+  // moving house: price = coinBase + perNewBird x the new region's birds not yet on the list (a trip brings one bird,
+  // a move brings a whole region, so it is priced like several trips). keep: which of the old home's birds stay on
+  // the list: 'seen' (those seen at the porch), 'all', or 'none'.
+  move: { coinBase: 300, perNewBird: 60, keep: 'seen' },
   tripSightings: 4, tripPickWeight: [10, 7, 4, 2.5, 1.5],
   // a local guide, paid in trinkets: the trip is shorter and rarer birds are likelier to come home
   guide: { trinketsBase: 15, trinketsPerDist: 10, durationMult: 0.6, rareBoost: 2 },
@@ -255,7 +259,7 @@ export function createInitialState(now = 0, seed) {
     reserves: {},
     upgrades: {},
     away: null,
-    stats: { visits: 0, missed: 0, reserves: 0, giftsLost: 0, photos: 0, trips: 0, coinsEarned: 0, trinketsEarned: 0, feathersEarned: 0 },
+    stats: { visits: 0, missed: 0, reserves: 0, giftsLost: 0, photos: 0, trips: 0, moves: 0, coinsEarned: 0, trinketsEarned: 0, feathersEarned: 0 },
   };
 }
 
@@ -2094,6 +2098,33 @@ export const actions = {
     return {};
   }),
 
+  /**
+   * Move house to another region. Payload {regionId}. The porch (feeder, furniture, pantry, stream), purse and journal
+   * come along; the new region's birds all join the list as locals; the old home's birds stay or go by TUNING.move.keep
+   * and the old home becomes a trip destination. Birds on the porch at the time see you off (they leave their gifts).
+   */
+  moveHome: action((state, { regionId }, now, events) => {
+    if (!state.homeRegion) return fail('no_home');
+    if (!REGION_BY_ID[regionId]) return fail('unknown_region');
+    if (regionId === state.homeRegion) return fail('home_region');
+    if (state.trip && state.trip.regionId === regionId) return fail('trip_there');
+    const plan = movePlan(state, regionId);
+    if (!canAfford(state, plan.price)) return fail('cannot_afford', { price: plan.price });
+    pay(state, plan.price);
+    const from = state.homeRegion;
+    for (const v of state.visitors.slice()) depart(state, v, now, events, 'moved');
+    state.waiting = [];
+    state.homeRegion = regionId;
+    state.homeList = state.homeList.filter(id => !plan.drop.includes(id));
+    for (const id of plan.gain) state.homeList.push(id);
+    for (const id of plan.drop) delete state.hidden[id];
+    if (state.homeList.every(id => state.hidden[id])) delete state.hidden[state.homeList[0]];
+    state.stats.moves = (state.stats.moves || 0) + 1;
+    scheduleArrival(state, now);
+    events.push({ type: 'homeMoved', at: now, from, regionId, gain: plan.gain, keep: plan.keep, drop: plan.drop, price: plan.price });
+    return { from, regionId, gain: plan.gain, keep: plan.keep, drop: plan.drop, price: plan.price };
+  }),
+
   /** Buy an item. Payload {itemId, qty?, size?} (qty and size only for seed: size 'bag' | 'sack' | 'crate'). */
   buyItem: action((state, { itemId, qty = 1, size = 'bag' }, now, events) => {
     const it = ITEM_BY_ID[itemId];
@@ -3134,6 +3165,28 @@ export function tripOptions(state) {
       seenAway: missing.filter(id => state.journal[id]?.seenAway), total: birds.length, complete: missing.length === 0,
       fareStep: missing.length ? T.tripCostStep : 0, souvenir: missing.length ? null : souvenirFor(cost),
       affordable: state.coins >= cost, available: !reason, reason };
+  });
+}
+// ───────────── moving house ─────────────
+/**
+ * What a move to `regionId` would do: gain = its birds not yet on the list, keep / drop = the current home's birds
+ * that stay on the list or leave it (see TUNING.move.keep), price = {coins}.
+ */
+export function movePlan(state, regionId) {
+  const gain = BIRDS_IN[regionId].map(b => b.id).filter(id => !state.homeList.includes(id));
+  const old = state.homeRegion ? BIRDS_IN[state.homeRegion].map(b => b.id).filter(id => state.homeList.includes(id)) : [];
+  const stays = id => T.move.keep === 'all' || (T.move.keep !== 'none' && !!state.journal[id]?.seenHome);
+  const keep = old.filter(stays), drop = old.filter(id => !stays(id));
+  return { regionId, gain, keep, drop, price: { coins: round5(T.move.coinBase + T.move.perNewBird * gain.length) } };
+}
+/** One row per region you could move to: movePlan plus whether you can go now and why not. */
+export function moveOptions(state) {
+  if (!state.homeRegion) return [];
+  return REGIONS.filter(r => r.id !== state.homeRegion).map(r => {
+    const plan = movePlan(state, r.id);
+    const affordable = canAfford(state, plan.price);
+    const reason = state.trip && state.trip.regionId === r.id ? 'trip_there' : !affordable ? 'cannot_afford' : null;
+    return { ...plan, region: r, affordable, available: !reason, reason };
   });
 }
 /** The trip in progress (or null): timing plus what has been sighted so far. */

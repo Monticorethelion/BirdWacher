@@ -104,6 +104,12 @@ explains that currency: where it comes from and what it buys (`js/help.js`).
   invitations are open, you can't start another trip.
 - Fares depend on distance and grow a little as you collect a region. A local guide (paid in trinkets) makes a trip
   shorter and rare birds likelier. A finished region pays back the fare as a souvenir.
+- **Moving house (1.15.0):** the Travel screen's "Move house" panel makes another region home. It costs coins
+  (`TUNING.move`: 300 + 60 per new local). The new region's birds all join the list as locals; the old home's birds
+  you have seen at the porch stay, and the ones you never saw go back to being trip finds (`TUNING.move.keep`:
+  'seen', 'all' or 'none'). Feeder, furniture, pantry, stream, purse and journal come along; the birds on the porch
+  see you off and leave their gifts. The old home becomes a trip destination. You can't move to the region you are
+  visiting on a trip right now. Seasons follow the new home's calendar.
 
 ## Expeditions
 

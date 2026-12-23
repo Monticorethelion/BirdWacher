@@ -406,6 +406,50 @@ function reservesHTML(state) {
   </details>`;
 }
 
+let moveOpen = false;
+function movesHTML(state) {
+  const rows = E.moveOptions(state).sort((a, b) => E.tripDistance(state, a.regionId) - E.tripDistance(state, b.regionId));
+  if (!rows.length) return '';
+  return `
+  <details class="tv-res tv-move paper" ${moveOpen ? 'open' : ''}>
+    <summary><span class="label">Move house</span><span class="note">make somewhere else home</span></summary>
+    <p class="tv-res-what">Your porch, purse and journal come with you, and the new place's birds become your locals.</p>
+    ${rows.map(o => {
+      const act = o.reason === 'trip_there' ? `<span class="tv-short">you're visiting right now</span>`
+        : `<button class="btn small ${o.affordable ? '' : 'secondary'}" data-move="${o.regionId}">Look around</button>`;
+      return `
+      <div class="tv-res-row" style="--accent:${o.region.palette.accent}">
+        <div class="tv-res-top"><b>${esc(o.region.name)}</b><span class="note">${o.gain.length ? `+${plural(o.gain.length, 'new local', 'new locals')}` : 'all already on your list'}</span></div>
+        <div class="tv-res-bottom">
+          <span class="tv-res-price">${priceChips(o.price)}</span>
+          ${act}
+        </div>
+      </div>`;
+    }).join('')}
+  </details>`;
+}
+function moveBirdsHTML(ids) {
+  return `<div class="tv-move-birds">${ids.map(id => `<span title="${esc(bName(id))}">${bird(id, 44)}</span>`).join('')}</div>`;
+}
+function moveSheetHTML(state, o) {
+  const old = REGION[state.homeRegion];
+  return `
+  <div class="tv-spon tv-move-sheet" style="--accent:${o.region.palette.accent}">
+    <p class="label">Move to ${esc(o.region.name)}?</p>
+    ${o.gain.length ? `<p><b>${plural(o.gain.length, 'new local joins', 'new locals join')}</b> your list:</p>${moveBirdsHTML(o.gain)}`
+      : `<p>Every bird from here is already on your list. They would all become locals.</p>`}
+    ${o.keep.length ? `<p>${plural(o.keep.length, 'bird', 'birds')} from ${esc(old.name)} that you've seen at the porch ${o.keep.length === 1 ? 'stays' : 'stay'} on your list.</p>` : ''}
+    ${o.drop.length ? `<p>${o.drop.length === 1 ? 'This bird' : `These ${o.drop.length} birds`} from ${esc(old.name)} never made it to your porch, so ${o.drop.length === 1 ? 'it goes' : 'they go'} back to being trip finds:</p>${moveBirdsHTML(o.drop)}` : ''}
+    <p class="note">Feeder, furniture, pantry, stream and journal all come too. ${esc(old.name)} becomes a place to visit. Any birds on the porch now will see you off.</p>
+    <p class="tv-spon-cost">The move costs ${priceChips(o.price)}</p>
+    <p class="tv-spon-have note" role="status">You have ${count(state.coins, 'coin')}.</p>
+    <div class="tv-pass-foot">
+      <button class="btn secondary" data-act="cancel">Stay put</button>
+      <button class="btn berry" data-act="move" ${o.affordable ? '' : 'disabled'}>Move!</button>
+    </div>
+  </div>`;
+}
+
 // ───────────────────────── sheets ─────────────────────────
 function passOddsHTML(state, o, guide) {
   const odds = bringHomeOdds(state, o.regionId, guide) || {};
@@ -934,10 +978,11 @@ export function mount(el, ctx) {
     <section class="tv-dest-wrap"></section>
     <section class="tv-exp-wrap"></section>
     <section class="tv-res-wrap"></section>
+    <section class="tv-move-wrap"></section>
   </div>`);
   el.appendChild(root);
   const $ = sel => root.querySelector(sel);
-  const keys = { head: '', trip: '', xtrip: '', dest: '', exp: '', res: '', inv: '' };
+  const keys = { head: '', trip: '', xtrip: '', dest: '', exp: '', res: '', inv: '', move: '' };
   let sheet = null, sightCount = -1, xCount = -1;
 
   function keyTrip(s) {
@@ -1021,6 +1066,8 @@ export function mount(el, ctx) {
     if (ke !== keys.exp) { keys.exp = ke; $('.tv-exp-wrap').innerHTML = expSectionHTML(s); }
     const kr = keyRes(s);
     if (kr !== keys.res) { keys.res = kr; $('.tv-res-wrap').innerHTML = reservesHTML(s); }
+    const km = `${s.homeRegion}|` + E.moveOptions(s).map(o => `${o.regionId}:${o.price.coins}:${o.reason}`).join(',');
+    if (km !== keys.move) { keys.move = km; $('.tv-move-wrap').innerHTML = movesHTML(s); }
   }
 
   function openBooking(regionId) {
@@ -1077,6 +1124,29 @@ export function mount(el, ctx) {
         s2.el.querySelectorAll('button').forEach(b => { b.disabled = true; });
         setTimeout(() => { if (s2.el.isConnected) s2.close(); }, 1100);
         render();
+      }
+    });
+  }
+
+  function openMove(regionId) {
+    const o = E.moveOptions(store.get()).find(x => x.regionId === regionId);
+    if (!o) return;
+    sheet = openSheet(moveSheetHTML(store.get(), o), { center: true, label: 'Move house', onClose: () => { sheet = null; } });
+    sheet.el.classList.add('tv-sheet');
+    const s2 = sheet;
+    s2.el.addEventListener('click', e => {
+      const act = e.target.closest('[data-act]')?.dataset.act;
+      if (act === 'cancel') s2.close();
+      else if (act === 'move') {
+        const res = store.dispatch('moveHome', { regionId });
+        if (!res.ok) {
+          s2.el.querySelector('.tv-spon-have').textContent = res.error === 'cannot_afford' ? 'Not quite enough saved up for the move yet.'
+            : res.error === 'trip_there' ? 'You are visiting there right now. Come home from the trip first.' : 'The movers did not turn up. Try again?';
+          return;
+        }
+        s2.el.querySelector('.tv-spon').appendChild(h(`<span class="stamp tv-stamp">Home sweet home</span>`));
+        s2.el.querySelectorAll('button').forEach(b => { b.disabled = true; });
+        setTimeout(() => { if (s2.el.isConnected) s2.close(); ctx.go('porch'); }, 1300);
       }
     });
   }
@@ -1294,9 +1364,12 @@ export function mount(el, ctx) {
     }
     const sp = e.target.closest('[data-sponsor]');
     if (sp) openSponsor(sp.dataset.sponsor);
+    const mv = e.target.closest('[data-move]');
+    if (mv) openMove(mv.dataset.move);
   });
   root.addEventListener('toggle', e => {
-    if (e.target.matches('.tv-res')) reservesOpen = e.target.open;
+    if (e.target.matches('.tv-move')) moveOpen = e.target.open;
+    else if (e.target.matches('.tv-res')) reservesOpen = e.target.open;
     if (e.target.matches('.tv-donebox')) doneOpen = e.target.open;
     if (e.target.matches('.tv-x-kit')) kitOpen = e.target.open;
   }, true);

@@ -359,3 +359,57 @@ test('no dead ends: broke, empty feeder, everything hidden but one - free seed s
     assert.ok(s.coins > 0, r.id);
   }
 });
+
+test('moveHome: new locals join, seen old locals stay, unseen ones go back to being trip finds', () => {
+  const s = start(3, 'english_hedgerow');
+  const t = until(s, x => Object.values(x.journal).some(e => e.seenHome));
+  const old = BIRDS.filter(b => b.region === 'english_hedgerow').map(b => b.id);
+  const seen = old.filter(id => s.journal[id]?.seenHome), unseen = old.filter(id => !s.journal[id]?.seenHome);
+  assert.ok(seen.length && unseen.length);
+  const east = BIRDS.filter(b => b.region === 'eastern_backyard').map(b => b.id);
+  s.homeList.push(east[0]);                       // one brought home on a trip earlier
+  s.hidden[unseen[0]] = true;
+  const plan = E.movePlan(s, 'eastern_backyard');
+  assert.deepEqual(plan.gain, east.slice(1));
+  assert.deepEqual(plan.keep, seen); assert.deepEqual(plan.drop, unseen);
+  assert.equal(plan.price.coins, E.TUNING.move.coinBase + E.TUNING.move.perNewBird * (east.length - 1));
+  // refusals
+  assert.equal(E.actions.moveHome(s, { regionId: 'atlantis' }, t).error, 'unknown_region');
+  assert.equal(E.actions.moveHome(s, { regionId: 'english_hedgerow' }, t).error, 'home_region');
+  s.coins = 0;
+  assert.equal(E.actions.moveHome(s, { regionId: 'eastern_backyard' }, t).error, 'cannot_afford');
+  s.coins = 5000;
+  const visitors = s.visitors.length, gifts = s.gifts.length;
+  const r = E.actions.moveHome(s, { regionId: 'eastern_backyard' }, t);
+  assert.equal(r.ok, true);
+  assert.equal(s.homeRegion, 'eastern_backyard');
+  assert.equal(s.coins, 5000 - plan.price.coins);
+  for (const id of east) assert.ok(s.homeList.includes(id), id);
+  for (const id of seen) assert.ok(s.homeList.includes(id), id);
+  for (const id of unseen) assert.ok(!s.homeList.includes(id), id);
+  assert.ok(!s.hidden[unseen[0]]);
+  assert.equal(s.visitors.length, 0);
+  assert.equal(s.gifts.length, Math.min(E.TUNING.giftPileCap, gifts + visitors));   // the porch birds saw you off with gifts
+  assert.equal(s.stats.moves, 1);
+  assert.ok(r.events.some(e => e.type === 'homeMoved' && e.from === 'english_hedgerow'));
+  assert.equal(E.openInvites(s).length, 0);        // kept old locals were seen, so none of them is an invitation
+  // the old home is now a destination, the new one is not
+  const dests = E.tripOptions(s).map(o => o.regionId);
+  assert.ok(dests.includes('english_hedgerow')); assert.ok(!dests.includes('eastern_backyard'));
+  assert.ok(E.moveOptions(s).some(o => o.regionId === 'english_hedgerow'));
+  // a save after the move loads the same
+  const back = E.migrate(JSON.parse(JSON.stringify(s)));
+  assert.equal(back.homeRegion, 'eastern_backyard'); assert.deepEqual(back.homeList, s.homeList);
+  // birds keep coming at the new porch
+  const t2 = until(s, x => x.visitors.length > 0, 3 * HOUR);
+  assert.ok(t2 > t);
+});
+
+test('moveHome: no move to a region you are visiting right now', () => {
+  const s = rich(4);
+  assert.equal(E.actions.startTrip(s, { regionId: 'pacific_coast' }, T0).ok, true);
+  assert.equal(E.actions.moveHome(s, { regionId: 'pacific_coast' }, T0 + 1000).error, 'trip_there');
+  assert.equal(E.moveOptions(s).find(o => o.regionId === 'pacific_coast').reason, 'trip_there');
+  assert.equal(E.actions.moveHome(s, { regionId: 'desert_canyon' }, T0 + 1000).ok, true);
+  assert.ok(s.trip && s.trip.regionId === 'pacific_coast');   // the trip carries on
+});

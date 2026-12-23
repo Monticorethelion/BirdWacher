@@ -6,6 +6,9 @@ porch, wait for birds, photograph them, run a bird-feeder livestream, and travel
 
 ## Status (2026-12-23)
 
+- **Version 1.15.0** (2026-12-23, in review): moving house. A "Move house" panel at the bottom of the Travel screen
+  makes another region home, for coins. New locals join, old locals you've seen stay, the old home becomes a trip.
+  Numbered after the open 1.13.0 (birds part 3) and 1.14.0 (owls) pull requests; renumber if it merges first.
 - **Version 1.12.1** (2026-12-23): Remorce's second batch. Fixes the 1.11.0 Journal crash on expedition birds and
   shows "Rare look" on ordinary birds (#25); railing birds clear of the porch swing (#21); livestream chat counts and
   draws only birds on camera, in their real look (#15); grammar ("an American Robin", "1 coin") (#20); "Download
