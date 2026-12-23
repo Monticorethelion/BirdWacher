@@ -55,6 +55,8 @@ const birdName = id => (BIRD_BY_ID[id] && BIRD_BY_ID[id].name) || 'a bird';
 /** 'a Chickadee' / 'an American Goldfinch' */
 export const aBird = id => { const n = birdName(id); return (/^[aeiou]/i.test(n) ? 'an ' : 'a ') + n; };
 const itemName = id => (ITEM_BY_ID[id] && ITEM_BY_ID[id].name) || id;
+// what a bather has under it on this piece: it splashes only in the bird bath and dusts only in the dust bath (anywhere else it fluffs up dry)
+const bathAt = itemId => (itemId === 'bird_bath' ? 'water' : itemId === 'dust_bath' ? 'dust' : undefined);
 function miniBirds(ids, max = 5) {
   const shown = ids.slice(0, max).map(id => `<span class="pb-mini" title="${esc(birdName(id))}">${birdSVG(id, { size: 34 })}</span>`).join('');
   return shown + (ids.length > max ? `<span class="pb-mini-more">+${ids.length - max}</span>` : '');
@@ -412,6 +414,12 @@ export function mount(el, ctx) {
       const pt2 = perchPoint(v, true), box2 = birdBox(v, pt2);
       if (out(box2) < out(box)) { pt = pt2; box = box2; }
     }
+    if (v.spot !== 'feeder' && out(box) > 0) {
+      // still poking out of the print (a big bird on a piece near the edge, like a robin on the bird bath, whose
+      // fluttering pose fills its whole box): slide it along the piece just far enough to stay in the picture
+      const dx = Math.max(0, 0.01 - box.left) - Math.max(0, box.left + box.bw - 0.99);
+      pt = { ...pt, x: pt.x + dx }; box = birdBox(v, pt);
+    }
     let { bw } = box;
     const { an } = box;
     bw *= b.scale || 1;   // a crowded seat: drawn a little smaller, feet still on the perch (see declutter)
@@ -468,7 +476,7 @@ export function mount(el, ctx) {
   function drawPose(b, v, pose) {
     if (b.pose === pose && b.drawnFlip === b.flip) return;
     b.pose = pose; b.drawnFlip = b.flip;
-    b.art.innerHTML = birdSVG(v.speciesId, { pose, size: 64, flip: b.flip, props: false, variant: b.look || undefined });
+    b.art.innerHTML = birdSVG(v.speciesId, { pose, size: 64, flip: b.flip, props: false, bath: bathAt(v.itemId), variant: b.look || undefined });
     b.el.dataset.pose = pose;
   }
   function addBird(v, t, animate) {
@@ -1131,7 +1139,7 @@ export function mount(el, ctx) {
         return;
       }
       const pose = E.visitorPose(v2, t);
-      if (pose !== lastPose) { lastPose = pose; q('.pb-card-bird-art').innerHTML = birdSVG(v2.speciesId, { pose, size: 132, props: false, variant: E.lookOf(v2.speciesId, v2.poseSeed) || undefined }); }
+      if (pose !== lastPose) { lastPose = pose; q('.pb-card-bird-art').innerHTML = birdSVG(v2.speciesId, { pose, size: 132, props: false, bath: bathAt(v2.itemId), variant: E.lookOf(v2.speciesId, v2.poseSeed) || undefined }); }
       const stay = `${stayWords(v2.leaveAt - t)} · ${whyWords(v2)}${v2.liked ? ` · loves the ${itemName(v2.itemId).toLowerCase()}` : ''}`;
       if (q('.pb-card-stay').textContent !== stay) q('.pb-card-stay').textContent = stay;
       const o = E.photoOdds(s2, v2, t);
@@ -1169,7 +1177,7 @@ export function mount(el, ctx) {
       q('.pb-result').innerHTML = `<div class="pb-photo-row">
         <figure class="polaroid pb-polaroid">
           <div class="pb-photo"><div class="pb-photo-bg">${backdropSVG(home, { timeOfDay: photoTod, porch: false })}</div>
-            <div class="pb-photo-bird">${birdSVG(p.speciesId, { pose: p.pose, size: 120, props: false, variant: p.look || undefined })}</div></div>
+            <div class="pb-photo-bird">${birdSVG(p.speciesId, { pose: p.pose, size: 120, props: false, bath: bathAt(p.itemId), variant: p.look || undefined })}</div></div>
           <figcaption>${starsHTML(p.quality)}</figcaption>${stamps.join('')}
         </figure>
         <div class="pb-photo-words">${lines.map(l => `<p>${l}</p>`).join('')}</div></div>`;
