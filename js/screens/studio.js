@@ -209,14 +209,16 @@ function camSceneHTML(state, o, now) {
 }
 // ----- the recap -----
 const END_WORD = { stopped: 'wrapped early', tired: 'the light went', quiet: 'the viewers drifted off', eaten: 'every crumb eaten', scraps: 'only scraps left' };
-function recapHTML(state, r) {
+export function recapHTML(state, r) {
   const st = STAGE_BY_ID[r.stage];
   const loc = LOCATION_BY_ID[r.loc] || LOCATION_BY_ID.backyard;
   const guests = Object.entries(r.guests).sort((a, b) => b[1] - a[1]);
   const f = E.streamForecast(state);
   const again = f.reason ? '' : f.ready ? 'Go live again (same setup)' : `Go live again · buy food ${fmtNum(f.buyPrice.coins)}`;
   const short = f.reason || f.ready ? [] : Object.entries(f.missing).map(([id, n]) => `${count(n, 'scoop')} of ${FOOD_WORD[id]}`).concat(Object.entries(f.missingTreats).map(([id, n]) => `${n > 1 ? n + ' ' : 'a '}${TREAT_BY_ID[id].name.toLowerCase()}${n > 1 ? 's' : ''}`));
-  const can = !f.reason && (f.ready || E.canAfford(state, f.buyPrice));
+  // going again tips out the jar first, so what is in it counts
+  const purse = { ...state, coins: state.coins + E.channelInfo(state).unclaimed };
+  const can = !f.reason && (f.ready || E.canAfford(purse, f.buyPrice));
   const clip = r.bestClip;
   const back = [...Object.entries(r.returned || {}).map(([id, n]) => `${count(n, 'scoop')} of ${esc(FOOD_WORD[id] || id)}`),
     ...Object.entries(r.treatsBack || {}).map(([id, n]) => `${n > 1 ? n + ' ' : 'the '}${esc(TREAT_BY_ID[id]?.name.toLowerCase() || id)}${n > 1 ? 's' : ''} (barely touched)`)];
@@ -1875,8 +1877,10 @@ export function mount(el, ctx) {
     if (act === 'fillall' || act === 'clearall') {
       const s = ctx.store.get();
       const fillCell = sel.kind === 'treat' ? { seedId: 'mixed_seed', scoops: 2 } : sel.kind === 'seed' ? { seedId: sel.id, scoops: 2 } : null;
-      const f0 = E.streamForecast(s); lastFc = f0.reason ? null : fcNums(f0);
-      const layout = act === 'clearall' ? s.channel.layout.map(() => null) : s.channel.layout.map(c => c || (fillCell ? { ...fillCell } : null));
+      const f0 = E.streamForecast(s), empty = f0.rig.open.map((o, i) => o && !s.channel.layout[i]);   // no vessel, no nook to fill
+      if (act === 'fillall' && !(fillCell && empty.some(Boolean))) { ctx.toast(fillCell ? 'Every nook is full already' : 'Pick a food first'); return; }
+      lastFc = f0.reason ? null : fcNums(f0);
+      const layout = s.channel.layout.map((c, i) => (act === 'clearall' ? null : empty[i] ? { ...fillCell } : c));
       undo = act === 'clearall' && s.channel.layout.some(Boolean) ? s.channel.layout.slice() : null;
       editing = true; ctx.store.dispatch('setStreamLayout', { spots: layout }); editing = false;
       refreshSetup(); return;

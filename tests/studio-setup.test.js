@@ -1,9 +1,10 @@
 // "Fill it for me" on the Studio's setup page: a ready-made spread out of what is in the pantry.
+// And "Go live again" on the recap: what it can pay with.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as E from '../js/engine.js';
 import { STAGE_BY_ID } from '../js/data/items.js';
-import { readyMade } from '../js/screens/studio.js';
+import { readyMade, recapHTML } from '../js/screens/studio.js';
 
 const T0 = 1_800_000_000_000;
 const score = f => (f.reason ? -Infinity : f.net + 0.3 * f.fans);
@@ -40,4 +41,34 @@ test('a better spread of my own is left alone', () => {
   const mine = score(E.streamForecast(s));
   spots = readyMade(s);
   assert.ok(!spots || score(E.streamForecast(s, { spots })) > mine);
+});
+
+test('going live again can be paid with what is in the tip jar', () => {
+  const s = channel({ sunflower: 400 });
+  const spots = s.channel.layout.map(() => ({ seedId: 'sunflower', scoops: 2 }));
+  assert.ok(E.actions.setStreamLayout(s, { spots }, s.lastTick).ok);
+  assert.ok(E.actions.goLive(s, {}, s.lastTick).ok);
+  assert.ok(E.actions.endStream(s, {}, s.lastTick).ok);
+  s.pantry = {};
+  const price = E.streamForecast(s).buyPrice.coins;
+  const recap = (coins, jar) => {
+    s.coins = coins; s.channel.bank = jar;
+    const html = recapHTML(s, s.channel.recap);
+    return { off: /data-act="again" disabled/.test(html), note: html.match(/st-againnote">([^<]*)/)[1] };
+  };
+  for (const [coins, jar] of [[3, price - 3], [0, price], [price, 0]]) {
+    const r = recap(coins, jar);
+    assert.equal(r.off, false, `${coins} coins and ${jar} in the jar pay for ${price}`);
+    assert.ok(r.note.includes(`for ${price} coins`), r.note);
+  }
+  for (const [coins, jar] of [[3, price - 4], [3, price - 3.5], [0, 0]]) {
+    const r = recap(coins, jar);
+    assert.equal(r.off, true, `${coins} coins and ${jar} in the jar do not pay for ${price}`);
+    assert.ok(r.note.startsWith('Not enough coins'), r.note);
+  }
+  // the button's own steps: tip out the jar, then go live
+  recap(3, price - 3);
+  assert.ok(E.actions.claimChannel(s, {}, s.lastTick).ok);
+  assert.ok(E.actions.goLive(s, { autoBuy: true }, s.lastTick).ok);
+  assert.equal(s.coins, 0);
 });

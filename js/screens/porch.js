@@ -267,6 +267,23 @@ function porchSouvenirs(s) {
     .filter(v => v.souvenir);
 }
 
+/** What a tap really buys: the bags it needs, as far as the coins go. `o` is one of E.refillOptions. */
+function bagsBought(o, coins) {
+  const price = o.seed.price.coins || 0, bags = o.seed.free ? 0 : Math.min(o.bagsNeeded, Math.floor(coins / (price || 1)));
+  return { bags, cost: bags * price };
+}
+/** The words on the porch's Refill button. `o` is one of E.refillOptions; `coins` is what the player has. */
+export function refillLabel(o, coins, fallback) {
+  if (!o) return 'Refill';
+  if (o.need < 1) return 'Full to the brim';
+  if (fallback) return `Fill with ${o.seed.name.toLowerCase()} · free`;
+  if (o.seed.free) return 'Refill · free';
+  const tap = bagsBought(o, coins);
+  if (!tap.bags && o.canRefill) return 'Refill from pantry';
+  const bags = tap.bags || o.bagsNeeded;   // not even one bag: the button is off and names the whole price
+  return `Refill · ${ICONS.coin}${fmtNum(tap.cost || o.buyCost)}<small>(${bags} bag${bags > 1 ? 's' : ''})</small>`;
+}
+
 export function mount(el, ctx) {
   const { store } = ctx;
   const now = () => ctx.now();
@@ -1045,15 +1062,6 @@ export function mount(el, ctx) {
     if (free) return { opt: free, payload: { seedId: free.seedId, autoBuy: true }, fallback: true };
     return { opt: loaded, payload: null };
   }
-  function refillLabel(o, fallback) {
-    if (!o) return 'Refill';
-    if (o.need < 1) return 'Full to the brim';
-    if (fallback) return `Fill with ${o.seed.name.toLowerCase()} · free`;
-    if (o.seed.free) return 'Refill · free';
-    if (o.bagsNeeded === 0) return 'Refill from pantry';
-    const bags = o.bagsNeeded;
-    return `Refill · ${ICONS.coin}${fmtNum(o.buyCost)}<small>(${bags} bag${bags > 1 ? 's' : ''})</small>`;
-  }
   function doRefill(payload, fromEl) {
     if (!payload) { note('Not enough coins for a bag of that seed.'); return null; }
     const res = store.dispatch('refillSeed', payload);
@@ -1101,7 +1109,7 @@ export function mount(el, ctx) {
       $('.pb-jar-svg').innerHTML = jarSVG(fi.pct, fi.seedId, 50, { labels: false });
       $('.pb-seed-name').textContent = fi.empty ? 'Feeder empty' : seedName;
       const rb = $('.pb-refill');
-      rb.innerHTML = refillLabel(q.opt, q.fallback);
+      rb.innerHTML = refillLabel(q.opt, s.coins, q.fallback);
       rb.disabled = !q.payload || (q.opt && q.opt.need < 1);
       rb.classList.toggle('berry', fi.empty);
       rb.classList.toggle('secondary', fi.pct > 0.8);   // nearly full: nothing to hurry about
@@ -1313,8 +1321,7 @@ export function mount(el, ctx) {
       lastKey = key;
       const loadedOpt = opts.find(o => o.loaded);
       const seedRows = opts.map(o => {
-        // what a tap really does: it buys the bags it needs, as far as the coins go, and otherwise loads what there is
-        const bags = o.seed.free ? 0 : Math.min(o.bagsNeeded, Math.floor(s.coins / (o.seed.price.coins || 1))), cost = bags * (o.seed.price.coins || 0);
+        const { bags, cost } = bagsBought(o, s.coins);
         let label, cls = 'secondary', act = '';
         if (o.loaded) { label = o.need < 1 ? 'Full' : !bags && o.canRefill ? 'Top up' : `Top up · ${priceHTML({ coins: cost || o.buyCost })}`; cls = 'sun'; }
         else if (!bags && o.canRefill) label = 'Load';
