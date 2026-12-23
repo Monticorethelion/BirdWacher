@@ -502,7 +502,8 @@ test('only scraps left: the stream wraps up instead of a long empty tail; leftov
   assert.ok(r.durationMs < f.estMs * 1.3 && r.durationMs > f.estMs * 0.7, `${r.durationMs / HOUR} h vs ${f.estMs / HOUR} h`);
 });
 
-test('the forecast shows the bet: earnings, food used, net, and what it does against free mixed seed', () => {
+test('the forecast shows the bet: earnings, food used, net, and what it does against free mixed seed', (tt) => {
+  const st0 = E.TUNING.season.straggler; E.TUNING.season.straggler = 1; tt.after(() => { E.TUNING.season.straggler = st0; });   // the tests' clock is January: no hummingbirds at the nectar
   const s = grown(31);
   const sun = E.streamForecast(s, { spots: fill('tray', { seedId: 'sunflower', scoops: 3 }) });
   assert.equal(sun.net, sun.estCoins - sun.foodCost);

@@ -32,7 +32,7 @@ export const SEASON_NAMES = { winter: 'Winter', spring: 'Spring', summer: 'Summe
  */
 export const MIGRANT_MONTHS = {
   //                           J  F  M   A   M  J  J  A  S   O   N   D
-  ruby_throated_hummingbird: [0, 0, 0, 0.5, 1, 1, 1, 1, 1, 0.5, 0, 0],      // arrives in April, gone south by late October
+  ruby_throated_hummingbird: [0, 0, 0, 0.5, 1, 1, 1, 1, 1, 0.1, 0, 0],      // arrives in April, most gone south by the end of September
   baltimore_oriole:          [0, 0, 0, 0.5, 1, 1, 1, 1, 0.5, 0, 0, 0],      // first orioles at the jelly late April, gone by September
   western_tanager:           [0, 0, 0, 0.5, 1, 0.2, 0.2, 1, 1, 0.3, 0, 0],  // lowland yards see them on passage: May, then August and September
   black_headed_grosbeak:     [0, 0, 0, 0.5, 1, 1, 1, 1, 0.5, 0, 0, 0],      // April to August, then off to Mexico
@@ -41,7 +41,8 @@ export const MIGRANT_MONTHS = {
   phainopepla:               [1, 1, 1, 1, 0.5, 0, 0, 0, 0, 0.5, 1, 1],      // winters on desert mistletoe, summers in cooler canyons
   indigo_bunting:            [0, 0, 0, 0.3, 1, 1, 1, 1, 1, 0.4, 0, 0],      // (1.10.0 bird) May to September, winters in Central America
   rufous_hummingbird:        [0, 0.3, 0.8, 1, 1, 1, 1, 1, 0.5, 0, 0, 0],    // (1.10.0 bird) first hummer back in early spring, heads south from late summer
-  bohemian_waxwing:          [1, 1, 0.5, 0, 0, 0, 0, 0, 0, 0.3, 1, 1],      // a winter irruption from Scandinavia, late October to March
+  white_winged_dove:         [0.3, 0.3, 0.6, 1, 1, 1, 1, 1, 0.8, 0.5, 0.3, 0.3], // pours into the Sonoran desert for the saguaro bloom and fruit; a few now stay the winter in town
+  bohemian_waxwing:          [1, 1, 0.5, 0, 0, 0, 0, 0, 0, 0.2, 1, 1],      // a winter irruption from Scandinavia, late October to March
 };
 
 /**
@@ -51,11 +52,18 @@ export const MIGRANT_MONTHS = {
  */
 export const SEASON_LOOKS = {
   // males moult to a dull olive-brown with black wings and buff wingbars; bright again by April
-  american_goldfinch: { variant: 'w', fVariant: 'wf', label: 'winter', who: 'm', months: [1, 1, 1, 0.5, 0, 0, 0, 0, 0, 0.4, 1, 1] },
+  american_goldfinch: { variant: 'w', fVariant: 'wf', label: 'winter', who: 'm', months: [1, 1, 0.7, 0.3, 0, 0, 0, 0, 0, 0.4, 1, 1] },
   // fresh autumn feathers have white and buff tips (the "stars"), worn away by spring; the bill goes dark in winter
-  common_starling: { variant: 'w', label: 'winter', who: 'all', months: [1, 0.8, 0.5, 0, 0, 0, 0, 0, 0.6, 1, 1, 1] },
+  common_starling: { variant: 'w', label: 'winter', who: 'all', months: [1, 0.6, 0.3, 0, 0, 0, 0, 0, 0.6, 1, 1, 1] },
   // after breeding many males moult to brown "eclipse" plumage (blue tail and wings, a black bill); older males may stay blue
-  splendid_fairywren: { variant: 'e', label: 'eclipse', who: 'm', months: [0, 0, 0.3, 0.6, 0.6, 0.6, 0.4, 0.2, 0, 0, 0, 0] },
+  splendid_fairywren: { variant: 'e', label: 'eclipse', who: 'm', months: [0.1, 0, 0.3, 0.6, 0.6, 0.6, 0.4, 0.2, 0, 0, 0, 0] },
+};
+
+/** What the seasonal look is, in the player's notebook voice (journal "Through the year", the porch card). */
+export const SEASON_NOTES = {
+  american_goldfinch: 'In winter he trades his lemon suit and black cap for olive-brown, and only the yellow on his shoulder gives him away. She goes even plainer, a brown-grey bird with buff wing bars.',
+  common_starling: 'New autumn feathers have white tips, so in winter it is covered in stars. They wear off by spring, and the bill turns yellow again.',
+  splendid_fairywren: 'After breeding, many males go brown like the females, keeping only a blue tail and a black bill. Old males often stay blue all year.',
 };
 
 /**
@@ -77,8 +85,8 @@ export const RARE_LOOKS = {
 export const RARE_LOOK_DEFAULT = 'leucistic';
 export const RARE_LOOK_NAMES = { leucistic: 'Leucistic', pied: 'Pied', yellow: 'Yellow', blue: 'Blue' };
 export const RARE_LOOK_NOTES = {
-  leucistic: 'A leucistic bird: its feathers lack most of their pigment, so it looks pale or ghostly white, but its eyes stay dark.',
-  pied: 'A pied bird: patches of its feathers grew without pigment, so it is splashed with white.',
-  yellow: 'A xanthochroic bird: a quirk of its body turns its red pigment yellow.',
-  blue: 'A blue budgie in the wild: every wild budgerigar is green, and blue comes from a rare gene that keeps the yellow out.',
+  leucistic: 'Leucistic: no dark pigment in its feathers, so it is pale as a ghost, but its eyes stay dark.',
+  pied: 'Pied: patches of feathers grew in without pigment, so it is splashed with white.',
+  yellow: 'Xanthochroic: a quirk turns its red pigment yellow.',
+  blue: 'Wild budgies are green; a rare gene keeps the yellow out and leaves it blue.',
 };

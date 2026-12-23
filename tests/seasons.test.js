@@ -114,12 +114,14 @@ test('grants: never ask to log visits of a bird that is away for the season', ()
   }
 });
 
-test('seasonal looks: winter goldfinch males, spangled starlings, eclipse fairywrens; a female keeps her own look', () => {
+test('seasonal looks: winter goldfinches (males and females), spangled starlings, eclipse fairywrens', () => {
   for (const [id, sl] of Object.entries(SEASON_LOOKS)) { assert.ok(BIRD_BY_ID[id], id); assert.equal(sl.months.length, 12); }
   const tally = (id, t) => { const c = {}; for (let k = 0; k < 4000; k++) { const l = E.lookOf(id, (k * 2654435761) >>> 0, t) || 'm'; c[l] = (c[l] || 0) + 1; } return c; };
   const gJ = tally('american_goldfinch', JAN), gY = tally('american_goldfinch', JUL);
-  assert.ok(gJ.w > 1800 && gJ.f > 1800 && !gJ.m, JSON.stringify(gJ));
-  assert.ok(!gY.w && gY.m > 1800, JSON.stringify(gY));
+  assert.ok(gJ.w > 1800 && gJ.wf > 1800 && !gJ.m && !gJ.f, JSON.stringify(gJ));
+  assert.ok(!gY.w && !gY.wf && gY.m > 1800 && gY.f > 1800, JSON.stringify(gY));
+  // her winter look is still the female's: the journal files it as 'f'
+  assert.ok(E.femaleLook('wf') && E.femaleLook('f') && !E.femaleLook('w') && !E.femaleLook(''));
   assert.equal(tally('common_starling', JAN).w, 4000);
   assert.equal(tally('common_starling', JUL).w, undefined);
   const fw = tally('splendid_fairywren', Date.UTC(2027, 4, 15));   // austral autumn: some males in eclipse, some still blue

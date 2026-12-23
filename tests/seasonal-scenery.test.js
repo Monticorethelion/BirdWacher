@@ -115,7 +115,30 @@ test('seasons: the naturalist details', () => {
     assert.notEqual(look(r, s).replace(/ data-season="[^"]*"/, ''), look(r), `${r}/${s} has its own look`);
   }
   // the outback's summer thunderhead and the Pacific's winter surf are drawn by day, and left out (or dimmed) at night
-  assert.ok(svgLen('outback_station', 'summer') > svgLen('outback_station', 'fall'));
-  assert.ok(look('outback_station', 'summer', 'night').length < look('outback_station', 'summer').length, 'no storm tower or haze at night');
+  assert.ok(look('outback_station', 'summer', 'night').length < look('outback_station', 'summer').length - 2000, 'no storm tower or haze at night');
   assert.ok(svgLen('pacific_coast', 'winter') > svgLen('pacific_coast', 'fall'));
+});
+
+test('seasons: the outback autumn (green flush, water lying) and winter (bleached, dry, cold-clear) are far apart by day', () => {
+  const fills = (season, timeOfDay = 'day') => new Set([...backdropSVG('outback_station', { season, timeOfDay }).matchAll(/fill="(#[0-9a-f]{6})"/g)].map((m) => m[1]));
+  for (const timeOfDay of ['day', 'dawn']) {
+    const fall = fills('fall', timeOfDay), winter = fills('winter', timeOfDay);
+    const shared = [...fall].filter((c) => winter.has(c)).length;
+    assert.ok(shared / Math.min(fall.size, winter.size) < 0.4, `${timeOfDay}: the two palettes barely overlap (${shared} of ${Math.min(fall.size, winter.size)} colours shared)`);
+  }
+  const fall = norm(backdropSVG('outback_station', { season: 'fall' })), winter = norm(backdropSVG('outback_station', { season: 'winter' }));
+  assert.ok(Math.abs(fall.length - winter.length) > 1500 || fall.split('<path').length !== winter.split('<path').length, 'different things drawn, not only a recolour');
+});
+
+test('seasons: the washing comes in on a winter night', () => {
+  const patterns = (season, timeOfDay) => (backdropSVG('eastern_backyard', { season, timeOfDay }).match(/<pattern /g) || []).length;
+  assert.equal(patterns('winter', 'night'), patterns('winter', 'day') - 1, 'no gingham shirt on the line on a winter night');
+  assert.equal(patterns('summer', 'night'), patterns(undefined, 'night'), 'still out on a summer night');
+  assert.equal(patterns('winter', 'dusk'), patterns('winter', 'day'), 'still out by day and dusk in winter');
+});
+
+test('seasons: the Pacific winter sea breaks in thin whitecaps, not white slabs', () => {
+  const plain = norm(backdropSVG('pacific_coast', { season: 'fall' })), storm = norm(backdropSVG('pacific_coast', { season: 'winter' }));
+  // the calm-weather swell lozenges are left out in winter; the breakers are stroked crests and spray dots
+  assert.ok((storm.match(/<circle/g) || []).length > (plain.match(/<circle/g) || []).length + 150, 'spray and foam are broken into small drops');
 });

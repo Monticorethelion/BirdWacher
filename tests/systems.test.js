@@ -83,7 +83,7 @@ test('takePhoto: quality 1-5, discovery bonus once, shot limit, best photos kept
   assert.equal(r.ok, true);
   assert.ok(r.quality >= odds.min && r.quality <= odds.max && r.quality >= 1 && r.quality <= 5);
   assert.equal(r.first, true); assert.equal(r.isBest, true);
-  assert.deepEqual(Object.keys(r.photo).sort(), ['at', 'auto', 'id', 'itemId', 'pose', 'quality', 'speciesId', 'spot', 'timeOfDay']);
+  assert.deepEqual(Object.keys(r.photo).sort(), ['at', 'auto', 'id', 'itemId', 'pose', 'quality', 'season', 'speciesId', 'spot', 'timeOfDay']);
   assert.equal(r.photo.pose, E.visitorPose(v, t)); assert.equal(r.photo.at, t); assert.equal(r.photo.auto, false);
   assert.equal(r.photo.itemId, v.itemId);
   const types = r.events.map(e => e.type);

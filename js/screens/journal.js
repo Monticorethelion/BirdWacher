@@ -4,7 +4,7 @@ import * as E from '../engine.js';
 import { REGIONS, BIRDS, BIRD_BY_ID, BIRDS_BY_REGION } from '../data/birds.js';
 import { EXPEDITIONS, EXPEDITION_BY_ID, EXPEDITION_BIRD_BY_ID } from '../data/expeditions.js';
 import { ITEM_BY_ID } from '../data/items.js';
-import { RARE_LOOK_NAMES, RARE_LOOK_NOTES, SEASON_LOOKS } from '../data/seasons.js';
+import { RARE_LOOK_NAMES, RARE_LOOK_NOTES, SEASON_LOOKS, SEASON_NOTES } from '../data/seasons.js';
 import { birdSVG, keepsakeSVG, signaturePose } from '../art/bird.js';
 import { expeditionBirdSVG, expeditionSceneSVG, expeditionKeepsakeSVG, souvenirSVG } from '../art/expedition.js';
 import { itemSVG } from '../art/items.js';
@@ -127,11 +127,6 @@ function seasonMonths(months) {
   const from = on.findIndex((x, i) => x && !on[(i + 11) % 12]), to = on.findIndex((x, i) => x && !on[(i + 1) % 12]);
   return from >= 0 ? `Mostly from ${MONTH_NAMES[from]} to ${MONTH_NAMES[to]}.` : '';
 }
-const SEASON_NOTES = {
-  american_goldfinch: 'In winter he trades his lemon suit and black cap for olive-brown, and only the yellow on his shoulder gives him away.',
-  common_starling: 'New autumn feathers have white tips, so in winter it is covered in stars. They wear off by spring, and the bill turns yellow again.',
-  splendid_fairywren: 'After breeding, many males go brown like the females, keeping only a blue tail and a black bill. Old males often stay blue all year.',
-};
 function silhouette(id, size, flip) {
   // The species' own shape, drawn as a dotted outline (filter + dot mask in CSS) with a "?" on top.
   return `<span class="jr-sil" style="width:${size}px;height:${size}px">${birdSVG(id, { pose: 'perch', size, flip, edge: false })}<b>?</b></span>`;
@@ -1208,7 +1203,7 @@ export function mount(el, ctx) {
     const pairBlock = st.female && st.seenHome ? `<h3 class="jr-sec">Male &amp; female ${pairLooks.m && pairLooks.f ? '<small class="stamp jr-pair">pair seen</small>' : ''}</h3>
       <div class="jr-looks">${[['m', '♂ male', maleLook], ['f', '♀ female', 'f']].map(([k, label, variant]) => `<div class="jr-look ${pairLooks[k] ? 'seen' : ''} ${k === 'm' ? 'picked' : ''}" data-look="${variant || ''}"${pairLooks[k] ? ` role="button" tabindex="0" aria-label="Show the ${label.slice(2)}"` : ''}>
         ${pairLooks[k] ? birdSVG(id, { pose: 'perch', size: 104, variant, props: false }) : silhouette(id, 104, false)}
-        <span class="jr-look-cap">${label}${pairLooks[k] ? '' : ' · not yet'}</span></div>`).join('')}</div>
+        <span class="jr-look-cap">${label}${!pairLooks[k] ? ' · not yet' : k === 'm' && !st.looks.m && st.seasonLook ? ` · seen in ${esc(st.seasonLook.label)} dress` : ''}</span></div>`).join('')}</div>
       ${b.femaleNote ? `<p class="jr-look-note note">${esc(b.femaleNote)}</p>` : ''}` : '';
     // species whose male and female look alike (or nearly): a short note on how the pair can still be told apart
     const alikeBlock = !st.female && st.seenHome && b.alikeNote ? `<h3 class="jr-sec">Male &amp; female <small class="stamp jr-pair">look alike</small></h3>

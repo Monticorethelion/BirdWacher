@@ -731,7 +731,7 @@ const SPECIES = {
     bw: 25, bh: 18, hr: 13.5, tilt: 22, leg: 10, legC: '#c9877c', hx: 0.86, hy: 0.6,
     // the sheen is a wash, not patches: big soft-edged fields of bottle-green and violet that run off the edges into the black
     body: '#24222a', marks: [['#283a36', 0.5, -0.35, 1.0, 0.8, -20], ['#2c4a3e', 0.7, -0.2, 0.5, 0.45, -20], ['#33293e', 0.15, 0.85, 1.1, 0.45], ...spots('#f2e6c4', -0.2, 0.45, 0.6, 0.45, 7, 0.07, 0.06)], // spring and summer: glossy, only a few worn pale tips left (winter brings the stars)
-    hc: '#24222a', dark: 1, hm: [['#2e2a3c', 0.5, 0.85, 1.0, 0.6], ['#29342f', -0.7, -0.5, 0.95, 0.95], ['#2c4a3e', -0.85, -0.35, 0.4, 0.5], ...spots('#fff4d6', -0.5, -0.2, 0.3, 0.3, 3, 0.07, 0.07)],
+    hc: '#24222a', dark: 1, hm: [['#2e2a3c', 0.5, 0.85, 1.0, 0.6], ['#29342f', -0.7, -0.5, 0.95, 0.95], ['#2c4a3e', -0.85, -0.35, 0.4, 0.5]],
     bill: { L: 1.08, D: 0.2, c: '#f2c62a' },
     wing: { c: '#2a2629', marks: [['#2c3632', 0.1, -0.4, 0.7, 0.55], ...bars('#d0aa72', 0.2, 0.95, 5, 0.42, 0.1, 0.04, 15)] },
     tail: { c: '#2a2629', len: 15, w0: 5, w1: 5.2, end: 'square', droop: 6, marks: [['#b8966a', 1, 0, 0.06, 1.3]] },
@@ -1005,7 +1005,7 @@ const VARIANTS = {
   vermilion_flycatcher: { f: { label: 'female', o: (b) => ({ body: '#8a7c72', marks: [under('#f3e6da'), ['#f2a07e', 0.0, 0.95, 0.8, 0.32], ...spots('#8a7a70', 0.55, 0.42, 0.32, 0.34, 14, 0.13, 0.022, 8)], hc: '#8a7c72', hm: [[W, 0.6, 0.8, 0.55, 0.4], ...spots('#9a8a80', 0.5, 0.85, 0.3, 0.12, 3, 0.1, 0.03, 10), { c: '#5c5048', p: [[0.7, -0.1], [0.45, -0.24], [0.1, -0.2], [-0.5, -0.28], [-0.5, -0.12], [0.1, -0.02], [0.45, 0.02]] }], crest: { ...b.crest, c: '#8a7c72' }, dark: 0, face: { brow: [16, '#5c5048', 1.4, -1.45] } }) } },
   common_chaffinch: { f: { label: 'female', o: (b) => ({ body: '#958f74', marks: [under('#cbc4a8'), [W, -0.78, 0.6, 0.4, 0.3]], hc: '#a39c80', hm: [['#8a846a', 0, -1.25, 1.45, 1.0]], crest: { ...b.crest, c: '#8a846a' }, bill: { ...b.bill, c: '#b4aa96' }, face: { big: 1.06 } }) } },
   eurasian_bullfinch: { f: { label: 'female', o: (b) => ({ body: '#958a80', marks: [under('#c8ab92'), ...b.marks.slice(1)], hc: '#b4aaa2', hm: [['#958a80', -0.95, 0.35, 0.4, 0.7], ...b.hm.slice(1)], wing: { ...b.wing, marks: [['#958a80', 0.1, -0.5, 0.3, 0.4], ...b.wing.marks.slice(1)] } }) } },
-  splendid_fairywren: { f: { label: 'female', o: () => ({ band: null, body: '#9c8e7c', marks: [under('#ece4d4')], hc: '#a39582', hm: [['#e0703e', 0.66, -0.05, 0.27, 0.15, 6]], eye: { ring: '#e0703e', ringW: 1.5 }, dark: 0, wing: { c: '#8a7c6a' }, tail: { c: '#6f92d6', len: 32, w0: 3.2, w1: 3.5, end: 'round', droop: -64 } }) } },
+  splendid_fairywren: { f: { label: 'female', o: () => ({ band: null, body: '#9c8e7c', marks: [under('#ece4d4')], hc: '#a39582', hm: [['#e0703e', 0.66, -0.05, 0.27, 0.15, 6]], eye: { ring: '#e0703e', ringW: 1.5 }, dark: 0, bill: { L: 0.34, D: 0.2, c: '#9a4f36' }, wing: { c: '#8a7c6a' }, tail: { c: '#6f92d6', len: 32, w0: 3.2, w1: 3.5, end: 'round', droop: -64 } }) } }, // her bill is reddish-brown (the eclipse male's stays black)
   zebra_finch: { f: { label: 'female', o: (b) => ({ marks: [under('#ece6da')], hm: b.hm.slice(1, 4), bill: { ...b.bill, c: '#f07a3a' } }) } }, // the tear mark but no orange cheek, barring or chestnut
   resplendent_quetzal: { f: { label: 'female', o: (b) => ({ body: '#2f8e62', marks: [under('#9fa3a2'), ['#c8202c', -0.45, 0.82, 0.48, 0.3, -10], ['#2f8e62', 0.82, -0.1, 0.45, 0.72], ['#6e8a48', 0.86, -0.2, 0.3, 0.55]], hc: '#6a8a44', hm: [['#7a9450', 0.4, -0.5, 0.5, 0.3], ['#9fa3a2', 0.62, 0.95, 0.45, 0.3]], crest: null, tail: { ...b.tail, slen: 22, c: '#4a5a50' }, bill: { ...b.bill, c: '#5a5450' } }) } },
   lesser_goldfinch: { f: { label: 'female', o: (b) => ({ body: '#7f9040', marks: [under('#dccf52')], hc: '#8a9a46', hm: [['#c6c25a', 0.55, 0.7, 0.6, 0.45]], dark: 0, wing: { ...b.wing, c: '#4e4c42', marks: [[W, 0.5, 0.42, 0.12, 0.26], ['#c8c8a0', 0.3, 0.25, 0.03, 0.4, 15]] }, tail: { ...b.tail, c: '#4e4c42' }, face: { big: 1.06 } }) } }, // greener above than an American female, with a white patch at the base of the primaries
@@ -1038,7 +1038,7 @@ const VARIANTS = {
 VARIANTS.american_goldfinch.w = { label: 'winter', o: (b) => ({ body: '#a49a6e', hc: '#ab9f6c',
   marks: [under('#d9d1b4'), [W, -0.78, 0.5, 0.4, 0.4], ['#bdb084', 0.15, -0.55, 0.8, 0.3]],
   hm: [['#cbbb66', 0.58, 0.8, 0.6, 0.44]],
-  wing: { ...b.wing, c: K, marks: [['#f2d02e', 0.08, -0.06, 0.2, 0.44], ['#eadbb4', 0.3, 0.3, 0.06, 0.5, 15], ['#eadbb4', 0.66, 0.62, 0.32, 0.12]] },
+  wing: { ...b.wing, c: K, marks: [['#f2d02e', 0.1, -0.04, 0.3, 0.6], ['#eadbb4', 0.3, 0.3, 0.06, 0.5, 15], ['#eadbb4', 0.66, 0.62, 0.32, 0.12]] },
   tail: { ...b.tail, c: '#2f2b28' }, bill: { ...b.bill, c: '#8c8580' }, face: {} }) };
 // American goldfinch female in winter: the dullest bird at the feeder, brown-grey above and buff-grey below, a faint
 // yellow wash on the throat, brownish-black wings with buff bars, no yellow shoulder, a dark bill
@@ -1089,18 +1089,22 @@ function fromHsl(hh, s, l) {
 // leucistic: lift every colour most of the way to warm cream, keeping a little of its own hue and its lightness order
 // Leucism takes out melanin only (the blacks, browns and greys); the carotenoid yellows, oranges and reds stay, a little
 // softened. So a leucistic oriole is still orange and a leucistic goldfinch still yellow, on a cream ground.
-const leuc = (h) => {
+const leucOf = (keepCarotenoid) => (h) => {
   const [hh, s, l] = hsl(h);
-  if (s > 0.45 && l > 0.25 && l < 0.85 && (hh <= 62 || hh >= 330)) return fromHsl(hh, s * 0.85, Math.min(0.8, l + 0.08));
-  return fromHsl(hh, Math.min(0.42, s * 0.5), 0.66 + 0.31 * l);
+  if (keepCarotenoid && s > 0.45 && l > 0.25 && l < 0.85 && (hh <= 62 || hh >= 330)) return fromHsl(hh, s * 0.85, Math.min(0.8, l + 0.08));
+  const blue = hh >= 180 && hh <= 280;                     // structural blue needs the melanin under it: it fades nearly to white
+  return fromHsl(hh, Math.min(blue ? 0.22 : 0.42, s * (blue ? 0.3 : 0.5)), 0.66 + 0.31 * l);
 };
-// xanthochroic: reds, pinks and oranges become yellow of the same strength; everything else is left alone
+const leuc = leucOf(true);
+// birds whose reds and oranges are melanin, not carotenoid: a hummingbird's gorget (iridescence built on melanin), the
+// robin's and bluebird's rufous breasts. A leucistic one loses those too, to a faint peach or pink.
+const LEUC_MELANIN = new Set(['ruby_throated_hummingbird', 'annas_hummingbird', 'costas_hummingbird', 'rufous_hummingbird', 'american_robin', 'eastern_bluebird']);
 // a saffron yellow, not mustard: full saturation and lifted, keeping the darker feathers a shade deeper
 const xanth = (h) => { const [hh, s, l] = hsl(h); return s > 0.28 && (hh >= 330 || hh <= 38) ? fromHsl(48, Math.max(0.86, Math.min(1, s * 1.05)), Math.min(0.74, 0.36 + l * 0.5)) : h; };
 const PIED_W = '#f8f3e8';
 function morphCfg(c, morph, id) {
   if (morph === 'leucistic' || morph === 'yellow') {
-    const fn = morph === 'leucistic' ? leuc : xanth, o = { ...c };
+    const fn = morph === 'leucistic' ? (LEUC_MELANIN.has(id) ? leucOf(false) : leuc) : xanth, o = { ...c };
     for (const k of PLUMAGE) if (o[k] !== undefined) o[k] = mapColors(o[k], fn);
     if (morph === 'leucistic') o.dark = 0;                  // a pale head: the eye's light rim is not needed
     return o;

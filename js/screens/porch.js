@@ -4,7 +4,7 @@
 import * as E from '../engine.js';
 import { ITEM_BY_ID } from '../data/items.js';
 import { BIRD_BY_ID, REGIONS } from '../data/birds.js';
-import { RARE_LOOK_NAMES, RARE_LOOK_NOTES, SEASON_LOOKS } from '../data/seasons.js';
+import { RARE_LOOK_NAMES, RARE_LOOK_NOTES, SEASON_LOOKS, SEASON_NOTES } from '../data/seasons.js';
 import { EXPEDITIONS, EXPEDITION_BIRD_BY_ID } from '../data/expeditions.js';
 import { souvenirSVG } from '../art/expedition.js';
 import { backdropSVG, porchLayersSVG, porchPlacement, PORCH_ANCHORS, seasonFxSVG } from '../art/scenery.js';
@@ -1135,11 +1135,11 @@ export function mount(el, ctx) {
             ${status && status.visits <= 1 ? '<span class="stamp">first visit</span>' : `<span class="pb-tag">visit no. ${status ? status.visits : 1}</span>`}
           </div>
           <div class="pb-card-call note">"${esc(bird.call || '')}"</div>
-          ${bird.female && E.femaleLook(E.visitorLook(v)) && bird.femaleNote ? `<div class="pb-card-look note">${esc(bird.femaleNote)}</div>` : ''}
-          ${v.morph ? `<div class="pb-card-look note">${esc(RARE_LOOK_NOTES[v.morph])} ${status && status.rare && status.rare.photo ? 'I already have one photo of this rare look; a better one would replace it.' : 'No photo of this rare look yet. Get one before it goes: the first is worth a lot.'}</div>` : ''}
+          ${bird.female && E.visitorLook(v) === 'f' && bird.femaleNote && !v.morph ? `<div class="pb-card-look note">${esc(bird.femaleNote)}</div>` : ''}
+          ${v.morph ? `<div class="pb-card-look note">${esc(RARE_LOOK_NOTES[v.morph])} ${status && status.rare && status.rare.photo ? 'I have its photo; a better one would replace it.' : 'No photo of this look yet: the first is worth a lot.'}</div>` : ''}
         </div>
       </div>
-      <p class="pb-blurb">${esc(bird.blurb || '')}</p>
+      ${v.morph ? '' : SEASON_LOOKS[v.speciesId] && E.visitorLook(v) && E.visitorLook(v) !== 'f' ? `<p class="pb-blurb">${esc(SEASON_NOTES[v.speciesId] || '')}</p>` : `<p class="pb-blurb">${esc(bird.blurb || '')}</p>`}
       <div class="pb-card-stay note"></div>
       <div class="pb-shoot">
         <button class="btn sun pb-snap">${ICONS.camera}<span>Snap photo</span></button>

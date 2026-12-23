@@ -523,8 +523,10 @@ SCENE.eastern_backyard = (k, R) => {
   k.rect(160, hz + 40, 4, 66, '#8a6a4a', { jit: 0.3 });
   const line = [[40, hz + 46], [100, hz + 56], [162, hz + 44]];
   k.line(line, '#f6efe0', 1, { smooth: true, raw: true, o: 0.9 });
-  const wash = [['#eba59c', 14, 16], [k.pat('gingham', '#5f9ea0', '#f4ead5', 6), 18, 20], ['#f2c14e', 10, 13], ['#f4ead5', 16, 22]];
-  wash.forEach(([c, w, h], i) => { const x = 58 + i * 24, y = hz + 50 + Math.sin((x - 40) / 122 * Math.PI) * 6 - (x > 100 ? (x - 100) * 0.16 : 0); k.cut([[x, y, 1], [x + w, y, 1], [x + w + 1, y + h, 1], [x + w * 0.5, y + h - 3], [x - 1, y + h, 1]], c, { smooth: false, jit: 0.6, so: 0.16 }); k.dot(x + 2, y, 1.4, '#a9865a'); k.dot(x + w - 2, y, 1.4, '#a9865a'); });
+  part(k, 'laundry', () => {
+    const wash = [['#eba59c', 14, 16], [k.pat('gingham', '#5f9ea0', '#f4ead5', 6), 18, 20], ['#f2c14e', 10, 13], ['#f4ead5', 16, 22]];
+    wash.forEach(([c, w, h], i) => { const x = 58 + i * 24, y = hz + 50 + Math.sin((x - 40) / 122 * Math.PI) * 6 - (x > 100 ? (x - 100) * 0.16 : 0); k.cut([[x, y, 1], [x + w, y, 1], [x + w + 1, y + h, 1], [x + w * 0.5, y + h - 3], [x - 1, y + h, 1]], c, { smooth: false, jit: 0.6, so: 0.16 }); k.dot(x + 2, y, 1.4, '#a9865a'); k.dot(x + w - 2, y, 1.4, '#a9865a'); });
+  });
   // the vegetable garden: three raised beds, a bean teepee, sunflowers
   for (const [x, y, w] of [[176, hz + 78, 92], [282, hz + 72, 88], [210, hz + 106, 120]]) {
     k.poly([[x, y], [x + w, y - 2], [x + w + 4, y + 12], [x - 4, y + 14]], '#8a6040', { jit: 0.6, so: 0.2 });
@@ -571,7 +573,7 @@ SCENE.pacific_coast = (k, R) => {
   at(k, 'point');
   if (k.lit) { k.glow(lx, ly - 63, 34, k.m.glow, 0.9); k.raw(`<path d="M${lx} ${ly - 63}L${lx - 120} ${ly - 82}L${lx - 120} ${ly - 50}Z" fill="#fff3c4" opacity=".16"/>`); }
   // swell lines
-  for (const [x, y, w] of [[240, hz + 10, 44], [300, hz + 16, 36], [20, hz + 26, 40], [200, hz + 34, 60], [320, hz + 40, 40]]) k.cut([[x, y, 1], [x + w * 0.5, y - 2.4], [x + w, y, 1], [x + w * 0.5, y + 1.2]], '#eef4ef', { sh: false, o: 0.8, jit: 0.5 });
+  part(k, 'swell', () => { for (const [x, y, w] of [[240, hz + 10, 44], [300, hz + 16, 36], [20, hz + 26, 40], [200, hz + 34, 60], [320, hz + 40, 40]]) k.cut([[x, y, 1], [x + w * 0.5, y - 2.4], [x + w, y, 1], [x + w * 0.5, y + 1.2]], '#eef4ef', { sh: false, o: 0.8, jit: 0.5 }); });
   at(k, 'surf');
   k.torn((x) => hz - 12 + Math.sin(x / 80) * 5, '#f2f4ee', { o: 0.3, rim: false, jag: 2, bottom: hz + 6 });
   at(k, 'mist');
@@ -1084,6 +1086,7 @@ function porch(k, R, { rail = true, lights, lamps, items, hooks } = {}) {
 //   rules   [{ h:[from,to], s, to, t }]  every other paper whose hue falls in range mixed toward `to` by t (greens to snow,
 //           to spring green, to autumn olive); the porch only grades what grows beside it
 //   hide    [part names]       base-scene parts left out (an apple tree in leaf, sunflowers, summer fireflies, ...)
+//   hideAt  { tod: [names] }   parts left out only at one time of day (the washing taken in on a winter night)
 //   at      { hook: fn(k, hz) } seasonal layers drawn at named points of the scene (snow on the barn roof, redbud in the
 //           tree line, wildflowers, puddles); they use their own random stream, so the base scene never shifts
 // No season is the scene as it always was; a region-season with no recipe (an English summer) draws that too.
@@ -1122,7 +1125,8 @@ function makeGrade({ map = {}, rules = [] }) {
 const seasonArt = (k) => (k.season ? SEASON_ART[k.rid]?.[k.season] : null);
 /** a named part of a scene: left out in seasons that hide it, followed by that season's layer of the same name */
 function part(k, name, fn) {
-  if (seasonArt(k)?.hide?.includes(name)) k.ghost(fn); else fn();
+  const sa = seasonArt(k);
+  if (sa?.hide?.includes(name) || sa?.hideAt?.[k.tod]?.includes(name)) k.ghost(fn); else fn();
   at(k, name);
 }
 /** a seasonal layer at a named point of the scene (nothing without a season) */
@@ -1182,6 +1186,20 @@ function snowFir(k, x, base, h, w, col = '#3f5e4e') {
     snowOn(k, [[x - wo + 1, y1 - 0.6], [x - wi * 0.6, y1 - h * 0.05], [x + wi * 0.6, y1 - h * 0.05], [x + wo - 1, y1 - 0.6]], 1.8, { so: 0.06, under: 0.6 });
   }
   k.blob(x, base - h + 1.4, 1.8, 2.4, snowCol(k), { sh: false, n: 6 });
+}
+/** a breaking whitecap: a darker wave face, a thin white lip curling over at its left end, spray off the crest, foam behind */
+function breaker(k, x, y, w, h, foam) {
+  k.cut([[x - 2, y + 1.6, 1], [x + w * 0.22, y - h * 0.55], [x + w * 0.55, y - h * 0.8], [x + w * 0.85, y - h * 0.4], [x + w + 2, y + 1.6, 1], [x + w * 0.5, y + h * 0.45]], '#3c524e', { sh: false, o: 0.55, jit: 0.4 });
+  const lip = [[x + w * 0.96, y + 0.4], [x + w * 0.72, y - h * 0.55], [x + w * 0.42, y - h * 0.95], [x + w * 0.2, y - h * 0.82], [x + w * 0.1, y - h * 0.3], [x + w * 0.15, y + h * 0.1], [x + w * 0.21, y - h * 0.12]];
+  k.line(lip, foam, 1 + h * 0.16, { smooth: true, o: 0.95 });
+  k.line([[x + w * 0.62, y - h * 0.4], [x + w * 0.4, y - h * 0.62], [x + w * 0.24, y - h * 0.5]], foam, 0.7, { smooth: true, o: 0.6 });
+  // tumbling whitewater where the lip is breaking: a ragged run of small foam bits, never one slab
+  for (let i = 0; i < 4 + Math.round(h); i++) { const t = 0.16 + (i / (4 + h)) * 0.4; k.blob(x + w * t + k.J(1.5), y - h * (0.85 - t * 0.5) + k.J(0.8), 0.7 + k.rnd() * 0.5 + h * 0.08, 0.5 + k.rnd() * 0.4 + h * 0.05, foam, { n: 6, sh: false, o: 0.7 + k.rnd() * 0.25 }); }
+  // spray blown back off the crest
+  for (let i = 0; i < 6 + Math.round(h); i++) { const t = 0.12 + k.rnd() * 0.5; k.dot(x + w * t + k.J(2), y - h * (0.9 + k.rnd() * 0.7) - 1, 0.4 + k.rnd() * 0.6, foam, { o: 0.55 + k.rnd() * 0.4 }); }
+  // broken foam spilling down the face and trailing behind the crest
+  for (let i = 0; i < 5 + Math.round(h * 1.5); i++) { const t = 0.1 + k.rnd() * 0.75; k.dot(x + w * t, y - h * 0.1 + k.rnd() * h * 0.45, 0.4 + k.rnd() * 0.8, foam, { o: 0.5 + k.rnd() * 0.4 }); }
+  k.line([[x + w * 0.22, y + h * 0.3 + 1], [x + w * 0.88, y + h * 0.25 + 1]], foam, 0.8, { o: 0.5, dash: '4 3 1 3' });
 }
 /** a fallen leaf on the ground */
 const litter = (k, x, y, col, s = 1) => leafCut(k, x, y, 5.4 * s, k.rnd() * 360, col, null, 0.42, { sh: false });
@@ -1258,6 +1276,7 @@ const SEASON_ART = {
       map: { '#9cbf9a': '#ab9fa2', '#84ad80': '#978a88' },
       rules: [{ h: [60, 170], to: '#e4ebf4', t: 0.86 }],
       hide: ['apple', 'apples', 'beans', 'sunflowers', 'fireflies', 'beside'],
+      hideAt: { night: ['laundry'] },
       at: {
         // bare woods: trunks showing through, a few snowy white pines and hemlocks standing out dark
         treeline(k, hz) {
@@ -1353,10 +1372,10 @@ const SEASON_ART = {
   },
   pacific_coast: {
     winter: {
-      // winter storms: a grey sky and sea, big white breakers piling onto the rocks
+      // winter storms: a grey sky over a dark grey-green sea, whitecaps breaking and spray bursting on the rocks
       sky: ['#aab2b5', 0.72], stain: ['#9aa6ac', 0.12],
-      map: { '#9a9a5a': '#8c8c66', '#cdbf9f': '#b2ab9c', '#e3d6b4': '#cfc8b4', '#d8c9a4': '#c6bea8', '#6f9fa8': '#6b8086', '#b4c6c6': '#a9b4b6', '#9ab3b1': '#93a4a4', '#7c9f86': '#6e9a74', '#a6a46a': '#8f8c6a' },
-      hide: ['seapink'],
+      map: { '#9a9a5a': '#8c8c66', '#cdbf9f': '#b2ab9c', '#e3d6b4': '#cfc8b4', '#d8c9a4': '#c6bea8', '#6f9fa8': '#4f6a66', '#b4c6c6': '#a9b4b6', '#9ab3b1': '#93a4a4', '#7c9f86': '#6e9a74', '#a6a46a': '#8f8c6a' },
+      hide: ['seapink', 'swell'],
       at: {
         back(k, hz) {
           k.torn((x) => 70 + Math.sin(x / 90) * 8, '#d4dadb', { o: 0.32, rim: false, jag: 2, bottom: hz - 40 });
@@ -1365,17 +1384,19 @@ const SEASON_ART = {
         // a dusting on the highest far hill only; the coast itself stays green and wet
         farRidge(k, hz) { capPeaks(k, (x) => hz - 46 + Math.sin(x / 60) * 10 + Math.sin(x / 23 + 1) * 3, -8, W + 8, hz - 50); },
         point(k, hz) { bareTree(k, 224, hz + 13, 34, 2.4, '#5e5a4c'); },
+        // whitecaps, not floes: each breaker is a dark steepening face with a thin white lip curling over at its
+        // leading end, broken spray thrown off the crest and a scatter of foam spilling down behind it
         surf(k, hz) {
           const foam = '#f3f5f2';
-          // rows of breaking waves, curling over, bigger toward the shore
-          for (const [x, y, w, h] of [[-12, hz + 12, 70, 4], [92, hz + 18, 40, 3.4], [236, hz + 8, 58, 3.6], [300, hz + 20, 70, 4.6], [-6, hz + 32, 96, 6.4], [120, hz + 36, 94, 6], [228, hz + 30, 80, 6.4], [330, hz + 36, 70, 6]]) {
-            k.cut([[x, y + 1.4, 1], [x + w * 0.2, y - h * 0.6], [x + w * 0.5, y - h], [x + w * 0.78, y - h * 0.8], [x + w * 0.9, y - h * 0.2], [x + w, y + 1.4, 1], [x + w * 0.5, y + h * 0.35]], foam, { jit: 0.6, so: 0.12 });
-            k.line([[x + w * 0.15, y + h * 0.4 + 1.6], [x + w * 0.85, y + h * 0.4 + 1.2]], foam, 1, { o: 0.55, dash: '5 3' });
+          for (const [x, y, w, h] of [[-12, hz + 12, 70, 4], [92, hz + 18, 40, 3.4], [236, hz + 8, 58, 3.6], [300, hz + 20, 70, 4.6], [-6, hz + 32, 96, 6.4], [120, hz + 36, 94, 6], [228, hz + 30, 80, 6.4], [330, hz + 36, 70, 6]]) breaker(k, x, y, w, h, foam);
+          // spray bursting on the sea stacks and the point: broken drops, not clouds
+          for (const [x, y, s] of [[60, hz + 12, 1], [98, hz + 12, 0.7], [126, hz + 20, 0.9], [226, hz + 20, 0.9]]) {
+            for (let i = 0; i < 12; i++) { const a = -Math.PI / 2 + k.J(1.1), d = (2 + k.rnd() * 11) * s; k.dot(x + Math.cos(a) * d * 1.2, y - 2 * s + Math.sin(a) * d, (0.5 + k.rnd() * 0.9) * s, foam, { o: 0.6 + k.rnd() * 0.35 }); }
           }
-          // spray bursting on the sea stacks and the point
-          for (const [x, y, s] of [[60, hz + 12, 1], [98, hz + 12, 0.7], [126, hz + 20, 0.9], [226, hz + 20, 0.9]]) for (let i = 0; i < 5; i++) k.blob(x + k.J(9) * s, y - 4 * s - k.rnd() * 9 * s, (3 + k.rnd() * 3) * s, (2.4 + k.rnd() * 2) * s, foam, { n: 7, sh: false, o: 0.85 });
-          // a long wash of foam along the waterline
-          k.torn((x) => hz + 39 + Math.sin(x / 24) * 1.6, foam, { o: 0.7, rim: false, jag: 1.2, bottom: hz + 44 });
+          // the last of the waves running up the sand: a lacy, broken line of foam, never a solid band
+          k.line(along(-8, W + 8, 10, (x) => hz + 40 + Math.sin(x / 24) * 1.6), foam, 1.2, { smooth: true, o: 0.8, dash: '7 3 2 4' });
+          k.line(along(-8, W + 8, 12, (x) => hz + 37.6 + Math.sin(x / 30 + 1) * 1.4), foam, 0.7, { smooth: true, o: 0.55, dash: '3 5 9 4' });
+          for (let i = 0; i < 30; i++) { const x = k.rnd() * W; k.dot(x, hz + 38.5 + Math.sin(x / 24) * 1.6 + k.J(1.6), 0.5 + k.rnd() * 0.7, foam, { o: 0.7 }); }
         },
         mist(k, hz) { k.torn((x) => hz - 30 + Math.sin(x / 70 + 2) * 6, '#eef1ee', { o: 0.38, rim: false, jag: 2, bottom: hz + 4 }); k.torn((x) => hz + 30 + Math.sin(x / 60) * 4, '#eef1ee', { o: 0.22, rim: false, jag: 2, bottom: hz + 60 }); },
       },
@@ -1604,27 +1625,45 @@ const SEASON_ART = {
       },
     },
     fall: {
-      // autumn: the storms are over, the light cooler and clearer, a green pick on the flats after the last rain
-      sky: ['#6aaee0', 0.2], stain: ['#b8bccb', 0.06],
-      map: { '#d9b866': '#c6b46e', '#b8963f': '#a89a4c', '#d67c4b': '#cc7c4e' },
+      // autumn (March to May): the wet is over; a green flush through the grass on the red earth, water standing in the
+      // dam and the claypans, and a soft, low golden light
+      sky: ['#f2d4a0', 0.4], skyTop: false, stain: ['#f0bf72', 0.08],
+      map: { '#d9b866': '#a9b65c', '#b8963f': '#6f9a3a', '#dd8a58': '#cf9462', '#d67c4b': '#c4844c', '#cf7145': '#b98048', '#c5683f': '#b0743e', '#e6a878': '#dcae7c', '#e3a074': '#d6aa7a' },
       at: {
         mid(k, hz) {
-          for (const [x, y, rx] of [[70, hz + 52, 30], [330, hz + 58, 34], [250, hz + 38, 18]]) k.blob(x, y, rx, rx * 0.15, '#a8a868', { lump: 0.25, n: 12, sh: false, o: 0.4 });
-          dam(k, hz, 0.6);
-          if (k.tod !== 'night') k.line(along(-8, 120, 9, (x) => hz - 2 + Math.sin(x / 6) * 1), '#fff6e6', 1, { smooth: true, o: 0.25, raw: true });
+          // the green pick: broad soft flushes of new grass and herbage across the flat, tufts coming through
+          for (const [x, y, rx, ry] of [[60, hz + 40, 70, 9], [168, hz + 50, 40, 6], [330, hz + 46, 76, 10], [96, hz + 62, 60, 8], [290, hz + 64, 46, 7], [24, hz + 70, 40, 6], [210, hz + 34, 36, 4]]) k.blob(x, y, rx, ry, '#93b25a', { lump: 0.22, n: 14, sh: false, o: 0.78 });
+          for (let i = 0; i < 26; i++) { const x = 6 + k.rnd() * 378, y = hz + 32 + k.rnd() * 40; if (x > 176 && x < 236 && y > hz + 44) continue; tuft(k, x, y, 0.5 + k.rnd() * 0.3, i % 3 ? '#6f9a3a' : '#88b048'); }
+          dam(k, hz, 1);
+          // a claypan holding water out on the flat, the sky in it
+          k.blob(318, hz + 30, 22, 2.6, '#9ac2cc', { lump: 0.06, n: 10, sh: false, o: 0.9 });
+          k.line([[304, hz + 29.6], [322, hz + 29.2]], '#eef6f4', 0.7, { o: 0.8 });
+          k.blob(64, hz + 34, 14, 1.8, '#9ac2cc', { lump: 0.06, n: 9, sh: false, o: 0.85 });
         },
+        near(k, hz) { for (const [x, y, rx] of [[40, hz + 126, 50], [340, hz + 130, 56], [130, hz + 150, 40]]) k.blob(x, y, rx, rx * 0.16, '#8aaa52', { lump: 0.22, n: 12, sh: false, o: 0.7 }); },
       },
     },
     winter: {
-      sky: ['#4f9edc', 0.26], stain: ['#a9bad2', 0.07],
-      map: { '#d67c4b': '#c48452', '#cf7145': '#ba7c4a', '#c5683f': '#b07446', '#dd8a58': '#cc915c', '#d9b866': '#b9b874', '#b8963f': '#9aa452', '#9aa88a': '#8fa87e' },
+      // winter (June to August): dry and cold-clear; a deep blue sky, the grass bleached to pale straw, dust on the
+      // flat and a willy-willy spinning off the track, the dam low but clear, frost whitening the ground at dawn
+      sky: ['#2f80d0', 0.42], stain: ['#c8d4e4', 0.06],
+      map: { '#d9b866': '#ebe0bc', '#b8963f': '#cbbc8e', '#dd8a58': '#d8a07a', '#d67c4b': '#cc8c62', '#cf7145': '#c4845e', '#c5683f': '#b87c58', '#e6a878': '#e8c8a6', '#e3a074': '#e2bc98', '#c97b5a': '#bd8670', '#c2733f': '#bc8058' },
       at: {
-        // a green flush on the red earth after the winter rain, the dam full, frost on the grass at dawn
         mid(k, hz) {
-          for (const [x, y, rx] of [[60, hz + 50, 40], [150, hz + 64, 30], [320, hz + 56, 44], [270, hz + 36, 22]]) k.blob(x, y, rx, rx * 0.16, '#9aa86a', { lump: 0.25, n: 12, sh: false, o: 0.5 });
-          dam(k, hz, 1);
-          if (k.tod === 'dawn') for (let i = 0; i < 40; i++) { const x = k.rnd() * W, y = hz + 32 + k.rnd() * 44; k.line([[x, y], [x + k.J(1.4), y - 2.4]], '#eef3fa', 0.9, { o: 0.75 }); }
+          // dust lying over the far flat
+          k.torn((x) => hz + 2 + Math.sin(x / 50) * 2, '#efe0cc', { o: 0.22, rim: false, jag: 1.4, bottom: hz + 16 });
+          // the grass gone to pale straw in bleached patches
+          for (const [x, y, rx, ry] of [[60, hz + 42, 64, 8], [330, hz + 48, 70, 9], [100, hz + 64, 54, 7], [292, hz + 66, 40, 6]]) k.blob(x, y, rx, ry, '#efe6c8', { lump: 0.22, n: 14, sh: false, o: 0.55 });
+          for (let i = 0; i < 18; i++) { const x = 6 + k.rnd() * 378, y = hz + 34 + k.rnd() * 38; if (x > 176 && x < 236 && y > hz + 44) continue; tuft(k, x, y, 0.5 + k.rnd() * 0.25, '#dccfa4'); }
+          dam(k, hz, 0.62);
+          if (k.tod === 'night') return;
+          // a willy-willy lifting dust off the track
+          for (let i = 0; i < 9; i++) { const t = i / 8, w = 2 + t * 8; k.blob(246 + Math.sin(t * 5) * 2.6, hz + 30 - t * 46, w, 3.4, '#dcc09c', { n: 8, sh: false, o: 0.62 - t * 0.32 }); }
+          // frost: the whole flat pale and silvered in the early light, still a cool whiteness on it by day
+          k.torn((x) => hz + 26 + Math.sin(x / 120 + 2) * 3, '#eef2f8', { o: k.tod === 'dawn' ? 0.3 : k.tod === 'day' ? 0.1 : 0.06, rim: false, jag: 1.2, bottom: hz + 74 });
+          if (k.tod === 'dawn') for (let i = 0; i < 40; i++) { const x = k.rnd() * W, y = hz + 32 + k.rnd() * 44; k.line([[x, y], [x + k.J(1.4), y - 2.4]], '#f4f8fc', 0.9, { o: 0.8 }); }
         },
+        near(k, hz) { if (k.tod === 'dawn' || k.tod === 'day') k.torn((x) => hz + 118 + Math.sin(x / 110 + 1) * 4, '#eef2f8', { o: k.tod === 'dawn' ? 0.28 : 0.1, rim: false, jag: 1.2 }); },
         beside(k) { if (k.tod === 'dawn') for (let i = 0; i < 24; i++) { const s = i % 2, x = s ? 330 + k.rnd() * 60 : k.rnd() * 60; k.dot(x, 330 + k.rnd() * 26, 0.9, '#eef3fa', { o: 0.8 }); } },
       },
     },
