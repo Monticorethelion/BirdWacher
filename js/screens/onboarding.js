@@ -18,7 +18,7 @@ function sticker(id, size, pose) {
 function coverPage() {
   const steps = [
     ['Seed out, birds drop in', 'even while the app is closed', 'black_capped_chickadee', 'peck'],
-    ['Tap them', 'for photos, coins and trinkets', 'blue_tit', 'sing'],
+    ['Tap them', 'for photos, then gather their gifts', 'blue_tit', 'sing'],
     ['Travel', 'each trip brings a new bird home', 'keel_billed_toucan', 'perch'],
   ];
   return `

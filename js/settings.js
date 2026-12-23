@@ -25,12 +25,17 @@ async function copyText(text, ta) {
   try { await navigator.clipboard.writeText(text); return true; } catch {}
   try { ta.hidden = false; ta.value = text; ta.focus(); ta.select(); return document.execCommand('copy'); } catch { return false; }
 }
-function download(text) {
+/** Save the text as a file. Resolves true once it is stored, false when the player backs out of choosing a place. */
+async function download(text) {
   const d = new Date();
   const name = `porchlight-save-${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}.json`;
+  // the Android app has no downloads of its own: its SaveFile plugin asks where to put the file (SaveFilePlugin.java)
+  const app = window.Capacitor?.isNativePlatform?.() && window.Capacitor.Plugins?.SaveFile;
+  if (app) return (await app.save({ name, text })).saved;
   const url = URL.createObjectURL(new Blob([text], { type: 'application/json' }));
   const a = document.createElement('a'); a.href = url; a.download = name; document.body.appendChild(a); a.click(); a.remove();
   setTimeout(() => URL.revokeObjectURL(url), 2000);
+  return true;
 }
 
 /** Open the settings sheet. ctx: {store}. */
@@ -112,7 +117,7 @@ export function openSettings(ctx) {
     if (act === 'close') sheet.close();
     else if (act === 'help') openHelp(() => document.querySelector('.hud-gear'));
     else if (act === 'copy') toast(await copyText(text(), out) ? 'Save copied. Paste it somewhere safe.' : 'Could not copy. Use "Show text" and copy it by hand.');
-    else if (act === 'download') { try { download(text()); toast('Save downloaded.'); } catch { toast('Download is blocked here. Try "Copy save".'); } }
+    else if (act === 'download') { try { if (await download(text())) toast('Save downloaded.'); } catch { toast('Download is blocked here. Try "Copy save".'); } }
     else if (act === 'show') { out.hidden = !out.hidden; if (!out.hidden) { out.value = text(); out.focus(); out.select(); } }
     else if (act === 'file') fileInput.click();
     else if (act === 'check') check(inp.value);

@@ -7,8 +7,6 @@ button.chip::after { content: ''; position: absolute; inset: -9px -4px; }   /* a
 .help-sheet h3 { font-size: 1.45rem; margin: 14px 0 4px; }
 .help-sheet p { margin: 0 0 6px; }
 .help-sheet ul:not(.help-steps) { margin: 0; padding-left: 22px; }
-.help-x { position: absolute; top: 8px; right: 8px; z-index: 1; width: 44px; height: 44px; padding: 12px; border: 0; border-radius: 50%; background: var(--paper-dark); color: var(--ink); cursor: pointer; }
-.help-x svg { width: 100%; height: 100%; display: block; }
 .help-head { display: flex; align-items: center; gap: 12px; margin-bottom: 6px; }
 .help-head > div { flex: 1; min-width: 0; }
 .help-head h2, .help-head p { margin-bottom: 0; }

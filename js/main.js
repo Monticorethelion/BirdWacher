@@ -1,7 +1,7 @@
 // App shell: HUD, tab navigation, screen mounting. Owned by the foundation.
 import { store } from './store.js';
 import { now, skip } from './clock.js';
-import { h, toast, fmtNum, keepFocus } from './ui.js';
+import { h, toast, fmtNum, keepFocus, count } from './ui.js';
 import { ICONS } from './art/icons.js';
 import { openSettings, noticeText, GEAR_SVG } from './settings.js';
 import { beforeNotes } from './screens/xwords.js';
@@ -47,8 +47,15 @@ export async function go(id, params) {
   const chrome = id !== 'onboarding';
   hudEl.hidden = !chrome; tabsEl.hidden = !chrome;
   cleanup = mod.mount(screenEl, { ...ctx, params: params || {} }) || null;
-  renderTabs();
+  renderTabs(); fitTabs();
 }
+/** With large text a long tab name can outgrow its tab: then all five get a smaller one. */
+function fitTabs() {
+  tabsEl.classList.remove('tight');
+  tabsEl.classList.toggle('tight', [...tabsEl.querySelectorAll('.tab > span:not(.badge)')].some(s => s.offsetWidth > s.parentElement.clientWidth - 2));
+}
+window.addEventListener('resize', fitTabs);
+document.fonts?.addEventListener?.('loadingdone', fitTabs);   // the stand-in font is wider than ours
 
 const tabName = (label, badge) => label + (!badge ? '' : /\d/.test(badge) ? `, ${badge} new` : ', something new');
 function renderTabs() {
@@ -72,7 +79,7 @@ function renderHud() {
   lastHud = key;
   const vals = [['coins', s.coins, 'coin'], ['trinkets', s.trinkets, 'trinket'], ['feathers', s.feathers, 'feather']];
   hudEl.innerHTML = vals.map(([k, v, icon], i) =>
-    `<button type="button" class="chip ${prev.length === 3 && prev[i] !== String(Math.floor(v)) ? 'bump' : ''}" data-currency="${k}" title="${k}" aria-label="${fmtNum(v)} ${k}: what are these?">${ICONS[icon] || ''}<b>${fmtNum(v)}</b></button>`).join('')
+    `<button type="button" class="chip ${prev.length === 3 && prev[i] !== String(Math.floor(v)) ? 'bump' : ''}" data-currency="${k}" title="${k}" aria-label="${count(v, icon)}: what are these?">${ICONS[icon] || ''}<b>${fmtNum(v)}</b></button>`).join('')
     + `<button class="hud-gear" type="button" data-act="settings" aria-label="Settings" title="Settings">${GEAR_SVG}</button>`;
 }
 
@@ -85,12 +92,13 @@ function refreshBadges() {
   }
 }
 
-/** Android's Back button (MainActivity.java). True when the game used it: a card closed, Arrange mode ended, or back to the porch. */
+/** Android's Back button (MainActivity.java). True when the game used it: a card closed, Arrange mode or a Studio part ended, or back to the porch. */
 window.porchlightBack = () => {
   const click = sel => { const b = document.querySelector(sel); if (b) b.click(); return !!b; };
   if (document.getElementById('overlay').children.length) { document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', cancelable: true })); return true; }
   if (current === 'onboarding') { const ob = document.querySelector('.ob:not([data-step="cover"])'); if (ob) ob.dispatchEvent(new Event('back')); return !!ob; }
   if (click('.porch.arranging .pb-arrange')) return true;
+  if (click('.st-setup.step [data-act="done"]')) return true;
   if (current && current !== 'porch') { go('porch'); return true; }
   return false;
 };

@@ -45,7 +45,7 @@ function watchOverlay(root) {
     if (root.children.length) return;
     setBackground(root, false); top = null;
     const back = opener && (opener.el.isConnected ? opener.el : twinOf(opener)); opener = null;
-    if (back && lostFocus()) back.focus({ preventScroll: true });
+    if (lostFocus()) (back || root.parentElement.querySelector('.screen'))?.focus({ preventScroll: true });   // the button may be gone: then the page itself
   }).observe(root, { childList: true });
   document.addEventListener('keydown', e => {
     // something laid over the card (a photo viewer) handles its own Escape first
@@ -94,6 +94,16 @@ export function fmtNum(n) {
   if (n >= 1e4) return (n / 1e3).toFixed(n >= 1e5 ? 0 : 1).replace(/\.0$/, '') + 'k';
   return String(n);
 }
+export const CUR_WORD = { coins: ['coin', 'coins'], trinkets: ['trinket', 'trinkets'], feathers: ['golden feather', 'golden feathers'] };
+/** What is still missing for a price, in words: "need 210 coins more" ('' when there is enough). */
+export function shortfall(state, price) {
+  const out = [];
+  for (const k in CUR_WORD) { const need = ((price && price[k]) || 0) - Math.floor(state[k] || 0); if (need > 0) out.push(`${fmtNum(need)} ${CUR_WORD[k][need === 1 ? 0 : 1]}`); }
+  return out.length ? `need ${out.join(' + ')} more` : '';
+}
+export const reduceMotion = () => { try { return matchMedia('(prefers-reduced-motion: reduce)').matches; } catch { return false; } };
+/** scrollTo/scrollIntoView behavior: glides, or jumps for players who asked for less motion. */
+export const glide = () => (reduceMotion() ? 'auto' : 'smooth');
 export function fmtDuration(ms) {
   let s = Math.max(0, Math.ceil(ms / 1000));
   const hh = Math.floor(s / 3600); s -= hh * 3600; const m = Math.floor(s / 60); s -= m * 60;
@@ -101,3 +111,9 @@ export function fmtDuration(ms) {
 }
 /** Small deterministic hash -> [0,1) for stable per-thing jitter (tilts, tape colours). */
 export function hash01(str) { let x = 2166136261; for (let i = 0; i < str.length; i++) { x ^= str.charCodeAt(i); x = Math.imul(x, 16777619); } return ((x >>> 0) % 10000) / 10000; }
+/** "1 coin", "12.5k coins": a number with its word. */
+export const count = (n, word, many = word + 's') => { const t = fmtNum(n); return `${t} ${t === '1' ? word : many}`; };
+/** The word with "a" or "an" in front, by sound: an American Goldfinch, but a European Robin and a Ural Owl. */
+export const withA = word => (/^(?!eu|ural)[aeiou]/i.test(word) ? 'an ' : 'a ') + word;
+/** A place with "the" in front, where its name takes one: the Hokkaido Winter Marsh, but New Zealand Sanctuary Island. */
+export const withThe = place => (/^New Zealand /.test(place) ? '' : 'the ') + place;

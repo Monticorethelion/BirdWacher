@@ -1,12 +1,13 @@
 // Studio screen: the feeder-cam livestream channel, science grants and camera gear. Owned by the shop part.
 import * as E from '../engine.js';
+import { count, withA } from '../ui.js';
 import { ITEM_BY_ID, ITEMS, STAGE_BY_ID, TREAT_BY_ID, STREAM_TREATS, STREAM_STYLES, STYLE_WORD, STREAM_LAYERS, VESSEL_BY_ID, LOCATION_BY_ID } from '../data/items.js';
 import { BIRD_BY_ID, REGIONS } from '../data/birds.js';
 import { itemSVG, treatSVG, camFoodSVG, camFoodInner, vesselSVG, decorSVG, camSpotPoint, camLayerSVG, critterSVG, camSlotBox, camSlotPos, camDecorPos, camBirdW, camBirdLen, camCritterW, camPerchPoints, camMomentSVG } from '../art/items.js';
 import { birdSVG } from '../art/bird.js';
 import { camPlaceSVG, camPlaceFrontSVG, camPlaceLight } from '../art/scenery.js';
 import { ICONS } from '../art/icons.js';
-import { h, esc, fmtNum, fmtDuration, hash01 } from '../ui.js';
+import { h, esc, fmtNum, fmtDuration, hash01, shortfall, glide } from '../ui.js';
 
 const STREAM_GEAR = ['streaming_kit', 'parabolic_mic', 'trail_cam'];
 const PHOTO_GEAR = ['phone_cam', 'point_shoot', 'zoom_lens', 'tripod', 'trail_cam'];
@@ -110,10 +111,11 @@ function momentAt(si, now) {
 const CRITTER_WORD = { grey_squirrel: 'squirrel', red_squirrel: 'red squirrel', chipmunk: 'chipmunk' };
 let sel = { kind: 'seed', id: 'mixed_seed' };   // what a tap on a nook puts there
 let undo = null;             // the layout before the last tap that threw food away
-let mode = 'food';           // the setup panel: 'food' | 'vessel' | 'decor'
+let mode = null;             // the setup page: null (all of it at a glance) | 'food' | 'vessel' | 'decor' | 'place'
+const STEPS = [['food', 'Food'], ['vessel', 'Vessels'], ['decor', 'Decor'], ['place', 'Place']];
 let selSlot = -1;            // the slot being crafted (-1: the first front slot)
 let selDecor = 0;            // the decor spot being decorated
-let chat = { id: null, seen: 0, late: [], recent: [], nextIdle: 0, mood: null, layoutAt: 0 };
+let chat = { id: null, seen: 0, late: [], inShot: 0, recent: [], nextIdle: 0, mood: null, layoutAt: 0 };
 let lastFc = null;          // the forecast numbers before the last change: a readout that moved gets a green/red wiggle
 let justUnlocked = null;    // a setup that was just unlocked: a stamp on the scene instead of a toast
 let confirmLive = false;    // the go-live button was tapped on a risky layout: show the "go live anyway?" card
@@ -124,7 +126,7 @@ const cellName = cell => (cell.treatId ? TREAT_BY_ID[cell.treatId].name : ITEM_B
 const keyName = key => (!key ? 'seed' : key.startsWith('t:') ? TREAT_BY_ID[key.slice(2)]?.name.toLowerCase() || 'treat' : FOOD_WORD[key] || 'seed');
 const cellKey = c => (c ? (c.treatId ? 't:' + c.treatId : c.seedId) : null);
 const bucket = p => Math.ceil(Math.max(0, Math.min(1, p)) * 8) / 8;
-const plural = name => (/(ch|sh|s|x)$/.test(name) ? name + 'es' : name + 's');
+const plural = name => (/mouse$/.test(name) ? name.replace(/ouse$/, 'ice') : /(ch|sh|s|x)$/.test(name) ? name + 'es' : name + 's');
 const heapFill = cell => (cell.treatId ? 1 : 0.45 + 0.18 * (cell.scoops || 1));
 const roofArt = id => (id && BIRD_BY_ID[id] ? birdSVG(id, { pose: 'perch', size: 72, props: false }) : null);
 const LAYER_WORD = { front: 'front', back: 'back shelf' };
@@ -142,17 +144,18 @@ function hoursShort(ms) {
   const h = Math.floor(m / 60), r = m % 60;
   return r >= 5 ? `${h}h ${r}m` : `${h}h`;
 }
-function clipCaption(clip) {
+export function clipCaption(clip) {
   if (!clip) return '';
   const b = birdName(clip.speciesId);
   if (clip.kind === 'first') return `First time on camera: the ${b}!`;
-  if (clip.kind === 'rare') return `A ${b} on the cam! Chat lost it.`;
+  if (clip.kind === 'rare') return `${cap(withA(b))} on the cam! Chat lost it.`;
   if (clip.kind === 'squabble') return `${b} vs ${birdName(clip.other)}: a squabble over the best perch`;
   if (clip.kind === 'crowd') return `Full house: ${clip.count || 'so many'} birds at once`;
   if (clip.kind === 'flock') return `A flock of ${clip.count || 'several'} ${plural(b)} drops in`;
   if (clip.kind === 'critter') return `A ${CRITTER_WORD[clip.critter] || 'squirrel'} crashes the buffet${clip.count ? ` and ${clip.count} bird${clip.count === 1 ? '' : 's'} scatter` : ''}!`;
   return 'A lovely moment';
 }
+const cap = t => t.charAt(0).toUpperCase() + t.slice(1);
 const clipArt = (clip, size) => (clip.kind === 'critter' ? critterSVG(clip.critter, { size, pose: 'sit' }) : birdSVG(clip.speciesId, { size, pose: clip.kind === 'squabble' ? 'fluff' : 'sing' }));
 
 function channelHeadHTML(state, info) {
@@ -212,10 +215,10 @@ function recapHTML(state, r) {
   const guests = Object.entries(r.guests).sort((a, b) => b[1] - a[1]);
   const f = E.streamForecast(state);
   const again = f.reason ? '' : f.ready ? 'Go live again (same setup)' : `Go live again · buy food ${fmtNum(f.buyPrice.coins)}`;
-  const short = f.reason || f.ready ? [] : Object.entries(f.missing).map(([id, n]) => `${n} scoops of ${FOOD_WORD[id]}`).concat(Object.entries(f.missingTreats).map(([id, n]) => `${n > 1 ? n + ' ' : 'a '}${TREAT_BY_ID[id].name.toLowerCase()}${n > 1 ? 's' : ''}`));
+  const short = f.reason || f.ready ? [] : Object.entries(f.missing).map(([id, n]) => `${count(n, 'scoop')} of ${FOOD_WORD[id]}`).concat(Object.entries(f.missingTreats).map(([id, n]) => `${n > 1 ? n + ' ' : 'a '}${TREAT_BY_ID[id].name.toLowerCase()}${n > 1 ? 's' : ''}`));
   const can = !f.reason && (f.ready || E.canAfford(state, f.buyPrice));
   const clip = r.bestClip;
-  const back = [...Object.entries(r.returned || {}).map(([id, n]) => `${n} scoops of ${esc(FOOD_WORD[id] || id)}`),
+  const back = [...Object.entries(r.returned || {}).map(([id, n]) => `${count(n, 'scoop')} of ${esc(FOOD_WORD[id] || id)}`),
     ...Object.entries(r.treatsBack || {}).map(([id, n]) => `${n > 1 ? n + ' ' : 'the '}${esc(TREAT_BY_ID[id]?.name.toLowerCase() || id)}${n > 1 ? 's' : ''} (barely touched)`)];
   // the moments: the best of each kind first (a stream full of squirrels still shows its squabbles and first-timers)
   const caps = new Set(clip ? [clipCaption(clip)] : []);
@@ -290,7 +293,7 @@ function clipFrameHTML(state, r, clip) {
 function recapMoneyHTML(r) {
   const snack = r.snack || 0, ads = r.ads || 0;
   const tips = Math.max(0, r.coins - snack - ads);
-  const rows = [['tips', tips], ['snack fund' + (r.fed ? ` (${fmtNum(r.fed)} scoops eaten)` : ''), snack], ['ad money', ads], ['clip bonus', r.bonus.coins]].filter(([, v]) => v >= 1);
+  const rows = [['tips', tips], ['snack fund' + (r.fed ? ` (${count(r.fed, 'scoop')} eaten)` : ''), snack], ['ad money', ads], ['clip bonus', r.bonus.coins]].filter(([, v]) => v >= 1);
   if (r.snack === undefined) rows.splice(0, rows.length, ['tips & ads', r.coins], ['clip bonus', r.bonus.coins]);
   const used = r.used ?? null;
   const net = used === null ? null : r.total - used;
@@ -322,8 +325,10 @@ function chipsHTML(state, info) {
     if (o.unlocked) return `<button class="st-stage ${o.selected ? 'on' : ''}" data-act="stage" data-id="${st.id}" aria-pressed="${!!o.selected}"><b>${esc(st.name)}</b><small>${st.slots.length} vessels · ${st.n} nooks</small></button>`;
     return `<button class="st-stage locked ${o.canUnlock ? 'ready' : ''}" data-act="unlockstage" data-id="${st.id}"><b>${icon('lock')} ${esc(st.name)}</b><small>${sureTag('stage:' + st.id, st.price) || (o.reason === 'needs_subscribers' ? `${fmtNum(st.subs)} fans` : rewardHTML(st.price))}</small></button>`;
   }).join('');
-  return `<div class="st-chiprow"><span class="st-rowlab">Where</span><div class="st-stages" role="group" aria-label="Where to film">${locs}</div></div>
-    <div class="st-chiprow"><span class="st-rowlab">Setup</span><div class="st-stages" role="group" aria-label="Which setup">${stages}</div></div>`;
+  return `<div class="st-placegroup"><span class="st-rowlab">Where</span><div class="st-stages" role="group" aria-label="Where to film">${locs}</div>
+      <p class="note">${esc((LOCATION_BY_ID[info.location] || LOCATION_BY_ID.backyard).desc)}</p></div>
+    <div class="st-placegroup"><span class="st-rowlab">Setup</span><div class="st-stages" role="group" aria-label="Which setup">${stages}</div>
+      <p class="note">${esc(info.stage.desc)}</p></div>`;
 }
 function setupFoods(state, st) {
   return st.spotSlot.map((_, i) => { const c = state.channel.layout[i]; return c ? { cell: c, fill: heapFill(c) } : null; });
@@ -331,7 +336,7 @@ function setupFoods(state, st) {
 function setupSceneHTML(state, info, now) {
   const st = info.stage;
   return camSceneHTML(state, { stage: st, vessels: info.rig.vessels, roofs: info.rig.roofs, decor: info.rig.decor, sign: info.sign, location: info.location,
-    foods: setupFoods(state, st), mode: 'setup', select: selSlot, decorMode: mode === 'decor' }, now);
+    foods: setupFoods(state, st), mode: 'setup', select: mode === 'food' || mode === 'vessel' ? selSlot : -1, decorMode: mode === 'decor' }, now);
 }
 const DOTS = v => (v >= 1.3 ? 3 : v >= 1.05 ? 2 : v >= 0.85 ? 1 : 0);
 function suitsHTML(suits) {
@@ -364,7 +369,7 @@ function foodPanelHTML(state, info, f) {
     <div class="st-nooks n${sl.nooks}">${nooks}</div>
     <div data-part="palette">${paletteHTML(state, f)}</div>
     <p class="note st-how" data-part="hint">${hintHTML(state)}</p>
-    <div class="st-quick"><button class="btn small secondary" data-act="fillall">Fill empty nooks</button><button class="btn small secondary" data-act="clearall">Clear all</button>${undo && undo.length === state.channel.layout.length ? '<button class="btn small sun" data-act="undo">Undo</button>' : ''}</div>`;
+    <div class="st-quick"><button class="btn small secondary" data-act="fillall">Fill empty nooks</button><button class="btn small secondary" data-act="clearall">Clear all</button>${canUndo(state) ? '<button class="btn small sun" data-act="undo">Undo</button>' : ''}</div>`;
 }
 function vesselPanelHTML(state, info) {
   const sl = info.slots[selSlot];
@@ -406,6 +411,7 @@ function decorPanelHTML(state, info) {
 function panelHTML(state, info, f) {
   if (mode === 'vessel') return vesselPanelHTML(state, info);
   if (mode === 'decor') return decorPanelHTML(state, info);
+  if (mode === 'place') return chipsHTML(state, info);
   return foodPanelHTML(state, info, f);
 }
 function paletteHTML(state, forecast) {
@@ -418,7 +424,7 @@ function paletteHTML(state, forecast) {
     const have = state.pantry[it.id] || 0, need = used[it.id] || 0;
     return chip('seed', it.id, camFoodSVG({ seedId: it.id, scoops: 3 }, { size: 40, fill: have ? 1 : 0.4 }), FOOD_WORD[it.id],
       need ? (need > have ? `short ${need - have}` : `${fmtNum(need)} of ${fmtNum(have)}`) : `${fmtNum(have)} in stock`, need > have,
-      need ? `${need} scoops out, ${have} in the pantry` : '');
+      need ? `${count(need, 'scoop')} out, ${have} in the pantry` : '');
   });
   for (const t of STREAM_TREATS) {
     const have = state.treats[t.id] || 0, need = forecast.treats[t.id] || 0;
@@ -499,7 +505,7 @@ function betHTML(f) {
 }
 /** The foods out, each with its price and pay per scoop (the details behind the bet). */
 function foodsUsedHTML(state, f) {
-  const rows = Object.entries(f.units).map(([id, n]) => { const p = foodProfile(state, 'seed', id); return `<li><b>${esc(FOOD_WORD[id])}</b> ${fmtNum(n)} scoops · ${p.cost ? `${cents(p.cost)}c a scoop` : 'free'}, earns ${cents(p.pay)}c a scoop eaten</li>`; })
+  const rows = Object.entries(f.units).map(([id, n]) => { const p = foodProfile(state, 'seed', id); return `<li><b>${esc(FOOD_WORD[id])}</b> ${count(n, 'scoop')} · ${p.cost ? `${cents(p.cost)}c a scoop` : 'free'}, earns ${cents(p.pay)}c a scoop eaten</li>`; })
     .concat(Object.entries(f.treats).map(([id, n]) => { const t = TREAT_BY_ID[id]; return `<li><b>${esc(t.name.toLowerCase())}</b> ×${n} · ${t.price.coins}c each</li>`; }));
   return rows.length ? `<ul class="st-fused">${rows.join('')}</ul>` : '';
 }
@@ -507,7 +513,7 @@ function foodsUsedHTML(state, f) {
 function adviceHTML(f) {
   if (!f.advice || !f.advice.length) return '';
   return `<div class="st-advice">${f.advice.slice(0, 2).map((a, i) => {
-    const g = a.gain, bits = [g.coins ? `${signed(g.coins)} coins` : '', g.fans ? `${signed(g.fans)} fans` : '', Math.abs(g.birds) >= 0.5 ? `${signed(g.birds)} birds/h` : ''].filter(Boolean);
+    const g = a.gain, bits = [g.coins ? `${signed(g.coins)} coin${Math.abs(Math.round(g.coins)) === 1 ? '' : 's'}` : '', g.fans ? `${signed(g.fans)} fan${Math.abs(Math.round(g.fans)) === 1 ? '' : 's'}` : '', Math.abs(g.birds) >= 0.5 ? `${signed(g.birds)} birds/h` : ''].filter(Boolean);
     return `<div class="st-adv"><span class="grow">${icon('star')} ${esc(a.text)}<small>${bits.join(' · ')}</small></span><button class="btn small sun" data-act="advice" data-i="${i}">Try it</button></div>`;
   }).join('')}</div>`;
 }
@@ -558,7 +564,7 @@ function forecastHTML(state, f) {
 }
 /** What going live will buy, in plain words: seed comes in paper bags at full price; a treat costs its shop price. */
 function shortWords(f) {
-  const seeds = Object.entries(f.missing).map(([id, n]) => `${n} scoops of ${FOOD_WORD[id]}`);
+  const seeds = Object.entries(f.missing).map(([id, n]) => `${count(n, 'scoop')} of ${FOOD_WORD[id]}`);
   const treats = Object.entries(f.missingTreats).map(([id, n]) => `${n > 1 ? n + ' ' : 'a '}${TREAT_BY_ID[id].name.toLowerCase()}${n > 1 ? 's' : ''}`);
   const all = seeds.concat(treats);
   const list = all.length > 1 ? `${all.slice(0, -1).join(', ')} and ${all[all.length - 1]}` : all[0] || '';
@@ -580,7 +586,12 @@ function goLiveHTML(state, f) {
     </div>`;
   const w = shortWords(f);
   return `<div class="st-gobar"><button class="btn berry st-golive ${risky.length ? 'risky' : ''}" data-act="golive" ${risky.length ? 'data-risky="1"' : ''} ${can ? '' : 'disabled'}>${icon('studio')} Go live${f.ready ? '' : ` · buy for ${fmtNum(f.buyPrice.coins)}`}</button></div>
-    <p class="note center st-uses">${f.ready ? `Uses ${fmtNum(f.totalUnits)} scoops${free ? ' of free mixed seed' : ' from the pantry'}${Object.keys(f.treats).length ? ' and the treats' : ''}. Leftovers come back.` : can ? `Short of ${esc(w.list)}: bought as you go live.${buyNote(f)}` : `Short of ${esc(w.list)} and not enough coins: use what is in the pantry.`}</p>`;
+    <p class="note center st-uses">${f.ready ? `Uses ${count(f.totalUnits, 'scoop')}${free ? ' of free mixed seed' : ' from the pantry'}${Object.keys(f.treats).length ? ' and the treats' : ''}. Leftovers come back.` : can ? `Short of ${esc(w.list)}: bought as you go live.${buyNote(f)}` : `Short of ${esc(w.list)} and not enough coins: use what is in the pantry.`}</p>`;
+}
+/** The bar at the bottom: Go live, and Done in front of it while one part is open. */
+function goBarHTML(state, f) {
+  const html = goLiveHTML(state, f), bar = '<div class="st-gobar">';
+  return mode ? html.replace(bar, `<div class="st-gobar two ${f.reason || f.ready ? '' : 'priced'}"><button class="btn secondary st-done" data-act="done">Done</button>`) : html;
 }
 function fixSel(info) {
   if (selSlot < 0 || selSlot >= info.slots.length) {
@@ -589,22 +600,75 @@ function fixSel(info) {
   }
   if (selDecor >= info.decorSpots.length) selDecor = 0;
 }
+const listWords = (names, n) => names.slice(0, n).join(', ') + (names.length > n ? ` +${names.length - n}` : '');
+/** The setup in four lines: what is out now, each one a way in to change it. */
+function rowsHTML(state, info) {
+  const count = {};
+  for (const c of state.channel.layout) if (c) { const k = cellKey(c); count[k] = (count[k] || 0) + 1; }
+  const foods = Object.keys(count).sort((a, b) => count[b] - count[a]);
+  const first = state.channel.layout.find(c => c && cellKey(c) === foods[0]);
+  const vessels = info.rig.vessels.filter(Boolean), decor = info.rig.decor.filter(Boolean);
+  const v = VESSEL_BY_ID[vessels[0]];
+  const more = info.locations.some(o => !o.unlocked && o.canUnlock) || E.stageOptions(state).some(o => !o.unlocked && o.canUnlock);
+  const rows = {
+    food: [first ? camFoodSVG(first, { size: 44, fill: 1 }) : '', foods.length ? listWords(foods.map(keyName), 2) : 'nothing yet'],
+    vessel: [v ? vesselSVG(v.id, { size: v.size === 'big' ? 48 : 32, nooks: v.size === 'big' ? 3 : 1, roof: v.roof ? roofArt(info.rig.roofs[info.rig.vessels.indexOf(v.id)]) : null }) : '', vessels.length ? listWords(vessels.map(id => VESSEL_BY_ID[id].name), 1) : 'nothing yet'],
+    decor: [decor.length ? decorSVG(decor[0], { size: 36, sign: info.sign }) : '', decor.length ? `${decor.length} of ${info.decorSpots.length} spots` : 'nothing yet'],
+    place: [icon('travel'), `${(LOCATION_BY_ID[info.location] || LOCATION_BY_ID.backyard).name}, ${info.stage.name}`],
+  };
+  return `<div class="st-rows">${STEPS.map(([k, l]) => `<button class="st-row" data-act="mode" data-id="${k}"><span class="st-rowart">${rows[k][0]}</span><b>${l}</b><span class="st-rownow">${esc(rows[k][1])}${k === 'place' && more ? '<em>something new to get</em>' : ''}</span><i aria-hidden="true">›</i></button>`).join('')}</div>`;
+}
+const canUndo = state => undo && undo.length === state.channel.layout.length;
+function readyHTML(state) {
+  return `<div class="st-ready"><button class="btn secondary" data-act="readymade">Fill it for me<small>from my pantry, nothing to buy</small></button>${canUndo(state) ? '<button class="btn small sun" data-act="undo">Undo</button>' : ''}</div>`;
+}
+/**
+ * A ready-made spread from what is in the pantry: each food in turn over as many nooks as the stock covers, the rest free
+ * mixed seed, all weighed by the same forecast and score as its own advice. Null when what is out does as well or better.
+ */
+export function readyMade(state) {
+  const st = E.setupInfo(state).stage, open = E.setupInfo(state).slots.flatMap(sl => (sl.vessel ? sl.spots : []));
+  const score = f => (f.reason ? -Infinity : f.net + 0.3 * f.fans);
+  const now = E.streamForecast(state);
+  let best = null, top = now.ready || (!now.reason && E.canAfford(state, now.buyPrice)) ? score(now) : -Infinity;
+  for (const it of ITEMS.filter(i => i.category === 'seed')) {
+    for (const scoops of [2, E.TUNING.stream.maxScoops]) {
+      const nooks = it.free ? open.length : Math.min(open.length, Math.floor((state.pantry[it.id] || 0) / (scoops * st.scoop)));
+      if (!nooks) continue;
+      const spots = state.channel.layout.map(() => null);
+      open.forEach((spot, i) => { spots[spot] = { seedId: i < nooks ? it.id : 'mixed_seed', scoops }; });
+      const f = E.streamForecast(state, { spots });
+      if (f.ready && score(f) > top + 1) { best = spots; top = score(f); }
+    }
+  }
+  return best;
+}
+/** While one part is open: the first thing the forecast would warn about, in a line under the picture. */
+const stepWarnHTML = f => (!f.reason && f.warnings.length ? `<p class="st-fwarn">! ${esc(warnShort(f.warnings[0]))}</p>` : '');
 function setupHTML(state, now) {
   const info = E.setupInfo(state);
   fixSel(info);
-  const f = E.streamForecast(state, { advice: true });
+  const f = E.streamForecast(state, { advice: !mode });
   lastAdvice = f.advice || [];
   const st = info.stage;
   const fresh = justUnlocked === st.id;
+  const cam = `<div class="st-camwrap">${fresh ? '<span class="stamp st-newstage">new setup!</span>' : ''}<div data-part="scene">${setupSceneHTML(state, info, now)}</div></div>`;
+  const mini = `<div class="st-mini" data-part="mini">${miniHTML(f)}</div>`;
+  if (mode) return `<section class="st-setup paper step" data-step="${mode}">
+    <h3 class="sr-only">Set up the cam</h3>
+    <div class="st-pin"><div class="st-pinrow">${cam}${mini}</div><div data-part="warn">${stepWarnHTML(f)}</div></div>
+    <div class="st-modes" role="tablist" aria-label="What to set up">${STEPS.map(([k, l]) => `<button class="st-mode" role="tab" aria-selected="${mode === k}" data-act="mode" data-id="${k}">${l}</button>`).join('')}</div>
+    <div class="st-panel" data-part="panel">${panelHTML(state, info, f)}</div>
+    <div data-part="golive">${goBarHTML(state, f)}</div>
+  </section>`;
   return `<section class="st-setup paper ${fresh ? 'fresh' : ''}">
     <i class="tape mint"></i>
-    <h3 class="st-mtitle">Set up the cam <small>${esc(st.desc)}</small></h3>
-    <div class="st-camwrap">${fresh ? '<span class="stamp st-newstage">new setup!</span>' : ''}<div data-part="scene">${setupSceneHTML(state, info, now)}</div>
-      <span class="st-locnote note">${esc((LOCATION_BY_ID[info.location] || LOCATION_BY_ID.backyard).desc)} Tap a vessel to fill it.</span></div>
-    ${chipsHTML(state, info)}
-    <div class="st-mini" data-part="mini">${miniHTML(f)}</div>
-    <div class="st-modes" role="tablist" aria-label="What to set up">${[['food', 'Food'], ['vessel', 'Vessels'], ['decor', 'Decor']].map(([k, l]) => `<button class="st-mode" role="tab" aria-selected="${mode === k}" data-act="mode" data-id="${k}">${l}</button>`).join('')}</div>
-    <div class="st-panel" data-part="panel">${panelHTML(state, info, f)}</div>
+    <h3 class="st-mtitle">Set up the cam</h3>
+    ${cam}
+    <p class="st-locnote note">Tap a vessel to fill it.</p>
+    ${mini}
+    <div data-part="rows">${rowsHTML(state, info)}</div>
+    <div data-part="ready">${readyHTML(state)}</div>
     <div data-part="forecast">${forecastHTML(state, f)}</div>
     <div data-part="golive">${goLiveHTML(state, f)}</div>
   </section>`;
@@ -619,7 +683,7 @@ function pantryHTML(state) {
     <i class="tape"></i>
     <div class="row"><h3 class="st-mtitle grow">Pantry <small>${esc(p.name)}</small></h3><button class="btn small secondary" data-go="shop" data-cat="seed">Buy seed</button></div>
     <div class="st-pbar ${p.over ? 'over' : ''}"><i style="width:${pct.toFixed(1)}%"></i><span>${p.over ? `full · ${fmtNum(p.capacity)} scoops + ${fmtNum(p.over)} squeezed in` : `${fmtNum(p.used)} / ${fmtNum(p.capacity)} scoops`}</span></div>
-    ${p.over ? `<p class="note st-pover">Stream leftovers always come home, so ${fmtNum(p.over)} scoops are stacked on top of a full pantry. Nothing is lost: use them up first, or get more room, before buying more seed.</p>` : ''}
+    ${p.over ? `<p class="note st-pover">Stream leftovers always come home, so ${count(p.over, 'scoop is', 'scoops are')} stacked on top of a full pantry. Nothing is lost: use them up first, or get more room, before buying more seed.</p>` : ''}
     <div class="st-jars">${jars}</div>
     <div class="st-jars treats">${treats}</div>
     ${p.next ? `<div class="st-pnext"><span class="grow"><b>${esc(p.next.name)}</b>: room for ${fmtNum(p.next.capacity)} scoops${p.next.level === 2 ? ' and bulk crates' : ''}</span><button class="btn small ${p.next.affordable ? 'sun' : 'secondary'}" data-act="pantryup" ${p.next.affordable ? '' : 'disabled'}>Build · ${rewardHTML(p.next.price)}</button></div>` : '<p class="note">The seed barn: room for everything.</p>'}
@@ -729,9 +793,11 @@ function liveHTML(state, now) {
   </section>`;
 }
 // ----- the live chat: reacts to what happens on the cam (engine log), never repeats itself for a while -----
-function chatAdd(log, who, text, speciesId, cls = '', ago = '', art = '') {
+/** One line of chat. `bird` is pictured beside it, in the look it wears on the cam. */
+function chatAdd(log, who, text, bird, cls = '', ago = '', art = '') {
   if (!log || !text) return;
-  const pic = art || (speciesId ? birdSVG(speciesId, { size: 26 }) : '');
+  const look = bird && bird.poseSeed !== undefined ? E.lookOf(bird.speciesId, bird.poseSeed, bird.at) : '';
+  const pic = art || (bird ? birdSVG(bird.speciesId, { size: 26, variant: look || undefined }) : '');
   const li = h(`<li class="st-cl ${cls}">${pic ? `<span class="st-nbird">${pic}</span>` : ''}<span><b>${esc(who)}</b> ${esc(text)}${ago ? ` <i class="st-ago">${esc(ago)}</i>` : ''}</span></li>`);
   log.appendChild(li);
   while (log.children.length > 30) log.firstElementChild.remove();
@@ -739,7 +805,7 @@ function chatAdd(log, who, text, speciesId, cls = '', ago = '', art = '') {
 }
 /** Pick a line from a pool that has not been said recently (deterministic for a given seed). Lines are compared by
  *  their shape (names and numbers blanked), so "welcome back Blue Jay" and "welcome back Mourning Dove" count as a repeat. */
-const shapeOf = line => line.replace(/[A-Z][A-Za-z'-]+(?: [A-Z][A-Za-z'-]+)*/g, 'N').replace(/\d+/g, '#');
+const shapeOf = line => line.replace(/[A-Z][A-Za-z'-]+(?: [A-Z][A-Za-z'-]+)*/g, 'N').replace(/\ban N/g, 'a N').replace(/\d+/g, '#');
 function fresh(pool, seed) {
   if (!pool.length) return '';
   const start = Math.floor(hash01(String(seed)) * pool.length);
@@ -754,19 +820,19 @@ const STYLE_LINES = {
   perch: [nm => `${nm} on the rim, surveying the kingdom`, nm => `look at the ${nm} posing for us`, nm => `${nm} doing the head tilt. i'm gone`],
   cling: [nm => `${nm} hanging upside down for no reason at all`, nm => `tiny acrobat ${nm} on the side of it`, nm => `the ${nm} clinging on like a little climber`],
 };
-function guestPool(bird, food, n, vessel, locName = '') {
+export function guestPool(bird, food, n, vessel, locName = '') {
   const nm = bird.name, many = plural(nm), style = E.streamStyle(bird.id);
   const pool = n >= 2
     ? [`here come ${n} ${many}!!`, `${nm} gang x${n} on the ${food}`, `a whole little flock of ${many}`, `${n} ${many} at once, i can't cope`, `the ${many} brought friends`, `${many} everywhere, love it`,
       `${many} arriving in formation`, `incoming: ${n} ${many} and zero manners`]
     : [`${nm} on the ${food}!! hi friend`, `look at that little ${nm} go`, `"${bird.call}" turn the volume UP`, `${nm} going straight for the ${food}`, `welcome back ${nm}`,
       `the ${nm} picked the ${food}, respect`, `${nm} spotted, chat behave`, `oh hello ${nm}`, `${nm}!! my favourite`, `is that the same ${nm} as yesterday?`, `the ${nm} has entered the chat`,
-      `${nm} with the ${food}, a classic pairing`, `we love a ${nm} on a weekday`];
+      `${nm} with the ${food}, a classic pairing`, `we love ${withA(nm)} on a weekday`];
   pool.push(...STYLE_LINES[style].map(fn => fn(nm)));
   if (bird.funFact && bird.funFact.length < 130) pool.push(`fun fact: ${bird.funFact.charAt(0).toLowerCase()}${bird.funFact.slice(1)}`);
   if (vessel) pool.push(`the ${nm} on the ${vessel.name.toLowerCase()}, so cute`, `${nm} + ${vessel.name.toLowerCase()} = perfect`, `the ${vessel.name.toLowerCase()} has a customer`);
-  if (bird.rarity >= 3) pool.push(`WAIT. a ${nm}?? clipping this`, `chat be quiet the ${nm} is shy`, `I have waited WEEKS for a ${nm}`, `rare guest alert: ${nm}`);
-  if (locName) pool.push(`a ${nm}! the ${locName} locals are out`, `this is why we came to the ${locName}`, `${nm} only ever shows up out here`);
+  if (bird.rarity >= 3) pool.push(`WAIT. ${withA(nm)}?? clipping this`, `chat be quiet the ${nm} is shy`, `I have waited WEEKS for ${withA(nm)}`, `rare guest alert: ${nm}`);
+  if (locName) pool.push(`${withA(nm)}! the ${locName} locals are out`, `this is why we came to the ${locName}`, `${nm} only ever shows up out here`);
   if (food === 'mealworms') pool.push(`the ${nm} found the worms, chaos incoming`, `worm acquired by ${nm}`);
   if (food === 'nyjer') pool.push(`tiny ${nm} nibbles. so calm`, `${nm} on the nyjer, peak finch hours`);
   if (food === 'nectar') pool.push(`sipping!! the ${nm} is SIPPING`);
@@ -782,16 +848,16 @@ function hopPool(bird, food) {
 function critterLines(e) {
   const c = CRITTER_WORD[e.crit] || 'squirrel', C = c.toUpperCase();
   return [`${C}!!!!`, `NOT THE ${C}`, `the ${c} said "mine now"`, `everybody scatter lol`, `${c} heist in progress`, `look at those cheeks, absolute menace`,
-    `clip it clip it CLIP IT`, `the audacity of this ${c}`, `${c} cam is the best cam`, `ok but the ${c} is cute though`, `security!! there's a ${c} in the buffet`, `${e.n ? `${e.n} bird${e.n === 1 ? '' : 's'} just vanished` : 'nobody home, free lunch for the ' + c}`];
+    `clip it clip it CLIP IT`, `the audacity of this ${c}`, `${c} cam is the best cam`, `ok but the ${c} is cute though`, `security!! there's a ${c} in the buffet`, ...(e.n === null ? [] : [e.n ? `${e.n} bird${e.n === 1 ? '' : 's'} just vanished` : 'nobody home, free lunch for the ' + c])];
 }
 function clipLine(clip, seed) {
   const b = birdName(clip.speciesId);
   if (clip.kind === 'critter') return fresh(critterLines({ crit: clip.critter, n: clip.count }), seed);
   if (clip.kind === 'squabble') return fresh([`FIGHT FIGHT FIGHT (politely). ${b} vs ${birdName(clip.other)}`, `the ${b} said MINE. clipped.`, `${b} and ${birdName(clip.other)} squaring up over a seed`], seed);
-  if (clip.kind === 'rare') return fresh([`CLIP IT. ${b} on stream!!`, `screenshotting the ${b} for my mum`, `a ${b}!!! I'm shaking`], seed);
+  if (clip.kind === 'rare') return fresh([`CLIP IT. ${b} on stream!!`, `screenshotting the ${b} for my mum`, `${withA(b)}!!! I'm shaking`], seed);
   if (clip.kind === 'crowd') return fresh([`full house!! every dish taken`, `${clip.count || 'so many'} birds at once, new record?`], seed);
-  if (clip.kind === 'flock') return fresh([`FLOCK INCOMING. ${clip.count} ${plural(b)}`, `the ${b} family reunion is here`], seed);
-  return fresh([`first time we've seen a ${b} on here!`, `new guest alert: ${b}`, `${b} debut!! welcome`], seed);
+  if (clip.kind === 'flock') return fresh([...(clip.count >= 2 ? [`FLOCK INCOMING. ${clip.count} ${plural(b)}`] : []), `the ${b} family reunion is here`], seed);
+  return fresh([`first time we've seen ${withA(b)} on here!`, `new guest alert: ${b}`, `${b} debut!! welcome`], seed);
 }
 /** Place and mood lines that are true right now: one that names a kind of bird waits until such a bird is in shot. */
 const KIND_WORD = /\b(dove|woodpecker)s?\b/i;
@@ -800,7 +866,7 @@ const trueNow = (pool, shown) => pool.filter(line => {
   return !kind || shown.some(b => birdName(b.speciesId).toLowerCase().includes(kind[1].toLowerCase()));
 });
 /** Chat about the setup itself: the centrepiece, dishes running low, how busy it is, where we are. */
-function layoutLine(si, seed, shown) {
+function layoutLine(si, seed, shown, inShot) {
   const pool = [];
   const st = si.stage, live = si.spots.filter(s => s && s.left > 0);
   const keyOf = s => cellKey(s.cell);
@@ -821,27 +887,29 @@ function layoutLine(si, seed, shown) {
   const gone = si.spots.find(s => s && s.left <= 0);
   if (gone) pool.push(`rip ${keyName(keyOf(gone))} dish, you fed many`, `the ${keyName(keyOf(gone))} dish is licked clean`);
   const n = si.birds.length;
-  if (n >= 5) pool.push(`${n} birds on screen right now!!`, 'it is RUSH HOUR at the buffet', 'every dish has a customer');
+  if (inShot >= 5) pool.push(`${inShot} birds on screen right now!!`);
+  if (n >= 5) pool.push('it is RUSH HOUR at the buffet', 'every dish has a customer');
   else if (n === 0 && !si.critter) pool.push(...EMPTY_LINE);
-  return fresh(pool, seed);
+  return fresh(everyDishBusy(si) ? pool : pool.filter(line => line !== 'every dish has a customer'), seed);
 }
-function logLine(state, si, e, seed) {
-  if (e.k === 'critter') return fresh(critterLines(e), seed);
+function logLine(state, si, e, seed, count = e.n) {
+  if (e.k === 'critter') return fresh(critterLines({ ...e, n: count }), seed);
   const bird = BIRD_BY_ID[e.sp];
   if (!bird) return '';
-  if (e.k === 'clip') return e.clip === 'critter' ? '' : clipLine({ kind: e.clip, speciesId: e.sp, other: e.other, count: e.n }, seed);
+  if (e.k === 'clip') return e.clip === 'critter' ? '' : clipLine({ kind: e.clip, speciesId: e.sp, other: e.other, count }, seed);
   if (e.k === 'hop') return hash01(seed + 'h') < 0.4 ? fresh(hopPool(bird, keyName(e.food)), seed) : '';
   const vessel = Number.isInteger(e.spot) ? VESSEL_BY_ID[si.vessels[si.stage.spotSlot[e.spot]]] : null;
   const loc = LOCATION_BY_ID[si.location];
   // the common regulars do not get a line every single time they land
   if (bird.rarity <= 2 && !(e.n >= 2) && hash01(seed + 'q') < 0.4) return '';
-  return fresh(guestPool(bird, keyName(e.food), e.n || 1, hash01(seed + 'v') < 0.3 ? vessel : null, loc && loc.known && loc.known.includes(bird.id) ? loc.name : ''), seed);
+  return fresh(guestPool(bird, keyName(e.food), count || 1, hash01(seed + 'v') < 0.3 ? vessel : null, loc && loc.known && loc.known.includes(bird.id) ? loc.name : ''), seed);
 }
 const critArt = e => critterSVG(e.crit, { size: 26, pose: 'sit' });
-/** The guests a viewer can see: drawn on the cam (camCast leaves some out) and inside the running shot. */
-function guestsInShot(si) {
+/** The guests a viewer can see: drawn on the cam (camCast leaves some out) and at least `edge` inside the running shot
+ *  (a close shot drifts by up to 10 to either side). */
+function guestsInShot(si, edge = 12) {
   const shot = dir.shots[dir.cur], wide = !shot || !!shot.wide;
-  const x0 = wide ? 0 : shot.x0 + 12, x1 = wide ? 400 : shot.x0 + 400 / shot.z - 12;   // 12: a close shot drifts a little
+  const x0 = wide ? 0 : shot.x0 + edge, x1 = wide ? 400 : shot.x0 + 400 / shot.z - edge;
   return [...camCast(si, wide).values()]
     .filter(({ b, i, perch }) => { const x = birdBox(si.stage, si.vessels, b, i, perch).left * 4; return x >= x0 && x <= x1; })
     .map(({ b }) => b);
@@ -851,18 +919,30 @@ function namesInShot(e, shown) {
   if (e.k === 'critter' || e.clip === 'crowd') return true;
   return [e.sp, e.clip === 'squabble' ? e.other : e.sp].every(id => shown.some(b => b.speciesId === id));
 }
+/** The number a line about this event may state: the birds a viewer saw. (A full house is about the whole buffet.) */
+function countInShot(e, shown) {
+  if (e.clip === 'crowd') return e.n;
+  if (e.k === 'critter') return chat.inShot;   // they have just bolted: whoever was in shot a moment ago
+  return shown.filter(b => b.speciesId === e.sp && b.at === e.t).length;
+}
 const LATE_MS = 20000;   // how long the chat waits for the cam to show a bird before it lets the moment pass
+/** The bird that a line about this event pictures: the one that landed or hopped just then, else another of its kind. */
+function birdOf(e, birds) {
+  const kin = birds.filter(b => b.speciesId === e.sp);
+  return kin.find(b => b.at === e.t || b.landedAt === e.t) || kin[0] || null;
+}
 function seedChat(state, si, log, now, shown) {
   const mood = E.streamForecast(state, { stageId: si.stageId, spots: si.spots.map(s => s && s.cell), rig: { vessels: si.vessels, roofs: si.roofs }, location: si.location }).mood;
-  chat = { id: si.id, seen: 0, late: [], recent: [], nextIdle: 0, mood, layoutAt: now + 20000 };
+  chat = { id: si.id, seen: 0, late: [], inShot: 0, recent: [], nextIdle: 0, mood, layoutAt: now + 20000 };
   chatAdd(log, pick(HANDLES, si.id + 'h'), fresh(si.guestCount ? trueNow(MOOD_LINE[mood] || IDLE_LINE, shown) : OPEN_LINE, si.id), null, '', si.elapsedMs > 120000 ? ago(si.elapsedMs) + ' ago' : '');
   // catch up on what happened while I was away: the last few things at the buffet, oldest first
   const past = si.log.slice(-9);
   for (const e of past) {
-    if (now - e.t <= 90000 && !namesInShot(e, shown)) continue;   // older lines say how long ago it was
+    const old = now - e.t > 90000;   // these lines say how long ago it was
+    if (!old && !namesInShot(e, shown)) continue;
     const k = `${e.t}:${e.k}:${e.sp}`;
-    const line = e.k === 'hop' ? '' : logLine(state, si, e, k);
-    if (line) chatAdd(log, pick(HANDLES, k + 'w'), line, e.k === 'critter' ? null : e.sp, e.k === 'clip' || e.k === 'critter' ? 'clip' : '', now - e.t > 90000 ? ago(now - e.t) + ' ago' : '', e.k === 'critter' ? critArt(e) : '');
+    const line = e.k === 'hop' ? '' : logLine(state, si, e, k, old ? e.n : countInShot(e, shown));
+    if (line) chatAdd(log, pick(HANDLES, k + 'w'), line, e.k === 'critter' ? null : birdOf(e, old ? si.birds : shown) || { speciesId: e.sp }, e.k === 'clip' || e.k === 'critter' ? 'clip' : '', old ? ago(now - e.t) + ' ago' : '', e.k === 'critter' ? critArt(e) : '');
   }
   chat.seen = si.log.length ? si.log[si.log.length - 1].t : 0;
 }
@@ -1052,14 +1132,14 @@ export function tickLive(body, state, now) {
       const k = `${e.t}:${e.k}:${e.sp}`;
       if (e.k === 'critter') {
         // the chat explodes: a burst of lines at once, and a banner over the cam
-        for (let j = 0; j < 4; j++) chatAdd(log, pick(HANDLES, k + 'c' + j), fresh(critterLines(e), k + j), null, 'clip crash', '', j === 0 ? critArt(e) : '');
+        for (let j = 0; j < 4; j++) chatAdd(log, pick(HANDLES, k + 'c' + j), fresh(critterLines({ ...e, n: countInShot(e, shown) }), k + j), null, 'clip crash', '', j === 0 ? critArt(e) : '');
         const cb = body.querySelector('[data-t="crash"]');
         if (cb) { cb.textContent = `${(CRITTER_WORD[e.crit] || 'squirrel').toUpperCase()}!`; cb.classList.remove('go'); void cb.offsetWidth; cb.classList.add('go'); }
         said += 3; continue;
       }
-      const line = logLine(state, si, e, k);
+      const line = logLine(state, si, e, k, countInShot(e, shown));
       if (!line) continue;
-      chatAdd(log, pick(HANDLES, k + 'w'), line, shown.some(b => b.speciesId === e.sp) ? e.sp : null, e.k === 'clip' ? 'clip' : '');
+      chatAdd(log, pick(HANDLES, k + 'w'), line, birdOf(e, shown), e.k === 'clip' ? 'clip' : '');
       said++;
       if (e.k === 'clip') {
         const fl = body.querySelector('[data-t="clipflash"]');
@@ -1067,21 +1147,24 @@ export function tickLive(body, state, now) {
       }
     }
   }
+  // a bird on the very edge of a close shot could be counted either way: then no line gives a total (null)
+  const inShot = guestsInShot(si, -12).length === shown.length ? shown.length : null;
+  chat.inShot = inShot;
   if (now >= chat.nextIdle) {
     const slot = Math.floor(now / 6000);
     if (chat.nextIdle) {
       const r = hash01(slot + 'k');
       const on = shown[slot % Math.max(1, shown.length)];
-      let text = '', sp = null;
-      if (now >= chat.layoutAt && r < 0.3) { text = layoutLine(si, slot, shown); chat.layoutAt = now + 25000; }
+      let text = '', bird = null;
+      if (now >= chat.layoutAt && r < 0.3) { text = layoutLine(si, slot, shown, inShot); chat.layoutAt = now + 25000; }
       if (!text && r >= 0.3 && r < 0.42) text = fresh(trueNow(LOC_LINE[si.location] || [], shown), slot + 'p');
       if (!text && si.critter && r < 0.7) text = fresh(critterLines({ crit: si.critter.kind, n: 0 }), slot + 'c');
       if (!text && on && r < 0.65) {
         const c = si.spots[on.spot] ? si.spots[on.spot].cell : null;
-        text = fresh(guestPool(BIRD_BY_ID[on.speciesId], keyName(cellKey(c)), 1, null), slot); sp = text ? on.speciesId : null;
+        text = fresh(guestPool(BIRD_BY_ID[on.speciesId], keyName(cellKey(c)), 1, null), slot); bird = text ? on : null;
       }
       if (!text) text = fresh(si.birds.length ? (r < 0.6 ? trueNow(MOOD_LINE[chat.mood] || IDLE_LINE, shown) : IDLE_LINE) : si.guestCount ? EMPTY_LINE.concat(IDLE_LINE) : OPEN_LINE.concat(IDLE_LINE), slot + 'i') || fresh(IDLE_LINE, slot + 'j');
-      if (text) chatAdd(log, pick(HANDLES, slot + 'i'), text, sp);
+      if (text) chatAdd(log, pick(HANDLES, slot + 'i'), text, bird);
     }
     chat.nextIdle = now + 5000 + Math.floor(hash01(String(slot) + 'g') * 6000);
   }
@@ -1111,19 +1194,15 @@ function channelHTML(state, now) {
   const info = E.channelInfo(state, now);
   if (!info.started) return startHTML(state, info);
   const r = state.channel.recap;
-  const parts = [channelHeadHTML(state, info)];
-  if (info.live) parts.push(liveHTML(state, now));
-  else {
-    if (r && !r.seen) parts.push(recapHTML(state, r));
-    else parts.push(setupHTML(state, now));
-  }
-  const grow = growHTML(state, info);
-  if (grow) parts.push(grow);
-  parts.push(pantryHTML(state));
-  parts.push(milestonesHTML(state, info));
-  parts.push(gearHTML(state));
-  parts.push(cameraHTML(state));
-  return parts.join('');
+  if (info.live) return channelHeadHTML(state, info) + liveHTML(state, now);
+  if (r && !r.seen) return channelHeadHTML(state, info) + recapHTML(state, r);
+  return (mode ? '' : channelHeadHTML(state, info)) + setupHTML(state, now);   // one part open: the picture goes to the top of the page
+}
+/** Everything about the channel that is not tonight's stream: what comes next, the pantry, milestones and gear. */
+function backstageHTML(state, now) {
+  const info = E.channelInfo(state, now);
+  if (!info.started) return startHTML(state, info);
+  return growHTML(state, info) + pantryHTML(state) + milestonesHTML(state, info) + gearHTML(state) + cameraHTML(state);
 }
 function milestonesHTML(state, info) {
   const T = E.TUNING;
@@ -1201,10 +1280,11 @@ function comingNow(state) {
   return out;
 }
 /** Best and usual stars my camera bag manages (optionally with extra gear). */
-export function cameraStars(state, extra = []) {
+/** `body`: work it out as if photos were taken with this camera, not the best one in the bag. */
+export function cameraStars(state, extra = [], body = null) {
   const has = id => !!state.owned[id] || extra.includes(id);
-  const body = Math.max(...['phone_cam', 'point_shoot'].filter(has).map(id => ITEM_BY_ID[id].photo.body), 1.6);
-  const base = body + (has('zoom_lens') ? ITEM_BY_ID.zoom_lens.photo.lens : 0) + (has('tripod') ? ITEM_BY_ID.tripod.photo.steady : 0);
+  const cam = Math.max(...(body ? [body] : ['phone_cam', 'point_shoot'].filter(has)).map(id => ITEM_BY_ID[id].photo.body), 1.6);
+  const base = cam + (has('zoom_lens') ? ITEM_BY_ID.zoom_lens.photo.lens : 0) + (has('tripod') ? ITEM_BY_ID.tripod.photo.steady : 0);
   const T = E.TUNING;
   // a typical shy bird (shy 0.7): the zoom lens cuts its penalty
   const shy = 0.7 * (T.shyPhoto || 1.6) * (has('zoom_lens') ? (T.zoomShy ?? 0.4) : 1);
@@ -1301,7 +1381,7 @@ export function grantTask(g) {
 }
 function groupWords(gp) {
   if (!gp || gp.kind === 'any') return 'kinds of bird';
-  if (gp.kind === 'region') return `birds from ${REGIONS.find(r => r.id === gp.value)?.name || 'that region'}`;
+  if (gp.kind === 'region') return `birds from ${gp.value && REGIONS.some(r => r.id === gp.value) ? `the ${REGIONS.find(r => r.id === gp.value).name}` : 'that region'}`;
   if (gp.kind === 'size') return `${SIZE_WORD[gp.value] || ''} birds`;
   if (gp.kind === 'diet') return `birds that eat ${(ITEM_BY_ID[gp.value]?.name || gp.value).toLowerCase()}`;
   return 'birds';
@@ -1333,10 +1413,10 @@ export function grantHelp(state, g, now, comes = comingNow(state)) {
       .sort((a, b) => (b.done - a.done) || (b.comes - a.comes) || (BIRD_BY_ID[a.id].rarity - BIRD_BY_ID[b.id].rarity));
     const left = Math.max(0, g.goal - done.size);
     const avail = out.birds.filter(x => x.comes && !x.done).length;
-    if (left && avail >= left) out.lines.push(`${avail} of these already visit: snap ${left} more and it's done.`);
+    if (left && avail >= left) out.lines.push(`${avail} of these already ${avail === 1 ? 'visits' : 'visit'}: snap ${left} more and it's done.`);
     else if (left) {
       out.ready = false;
-      out.lines.push(avail ? `Only ${avail} of these visit now; you need ${left}.` : 'None of these visit your porch yet.');
+      out.lines.push(avail ? `Only ${avail} of these ${avail === 1 ? 'visits' : 'visit'} now; you need ${left}.` : 'None of these visit your porch yet.');
       const tid = easiestTarget(state, out.birds.filter(x => !x.comes && !x.done).map(x => x.id));
       if (tid) { out.lines.push(`Easiest to add: the ${birdName(tid)}. It eats ${dietWords(BIRD_BY_ID[tid])}.`); out.steps = attractSteps(state, tid).slice(0, 2); }
     }
@@ -1352,7 +1432,7 @@ export function grantHelp(state, g, now, comes = comingNow(state)) {
       out.lines.push(tid ? `None of these visit yet. Easiest: the ${birdName(tid)}, which eats ${dietWords(BIRD_BY_ID[tid])}.` : 'No bird that rare is on your list yet.');
       if (tid) out.steps = attractSteps(state, tid).slice(0, 2);
     }
-    out.lines.push(`My camera's best shot: ${cam.best} stars${cam.best < p.minQuality ? ` (it needs ${p.minQuality})` : ''}. A singing or fluffed-up bird scores higher.`);
+    out.lines.push(`My camera's best shot: ${count(cam.best, 'star')}${cam.best < p.minQuality ? ` (it needs ${p.minQuality})` : ''}. A singing or fluffed-up bird scores higher.`);
     if (cam.best < p.minQuality) {
       out.ready = false;
       const gear = ['point_shoot', 'tripod', 'zoom_lens'].find(id => !state.owned[id]);
@@ -1513,10 +1593,12 @@ function grantsHTML(state, now) {
 // ---------- screen ----------
 export function mount(el, ctx) {
   if (ctx.params?.tab === 'grants' || ctx.params?.tab === 'channel') tab = ctx.params.tab;
+  mode = null;
   el.innerHTML = `<div class="st-screen">
     <h1 class="sr-only">Studio</h1>
     <nav class="st-tabs" role="tablist" aria-label="Studio sections">
       <button class="st-tab" role="tab" data-tab="channel">${icon('studio')} Livestream<span class="st-tbadge" data-b="channel"></span></button>
+      <button class="st-tab" role="tab" data-tab="backstage">${icon('star')} Backstage</button>
       <button class="st-tab" role="tab" data-tab="grants">${icon('journal')} Grants<span class="st-tbadge" data-b="grants"></span></button>
     </nav>
     <div class="st-body"></div>
@@ -1530,7 +1612,7 @@ export function mount(el, ctx) {
     const c = s.channel;
     const base = [tab, justUnlocked, c.started, c.name, c.milestone, Object.keys(s.owned).filter(k => ITEM_BY_ID[k]?.category === 'camera').join(','), funded.length, confirmAbandon];
     if (!c.started) base.push(s.stats.visits >= 1);
-    else if (tab === 'channel') {
+    else if (tab !== 'grants') {
       // the live view updates itself every tick: only a new stream (or its end) rebuilds the page
       base.push(c.live ? 'live:' + c.live.id : 'off', c.recap ? c.recap.id + ':' + c.recap.seen : '', c.stage, Object.keys(c.stages).join(','), c.streams, Math.floor(c.bank) >= 1,
         Math.floor(c.subscribers / 10), Math.floor(s.feathers), s.grants.offers.length + ':' + s.grants.active.length);
@@ -1554,7 +1636,8 @@ export function mount(el, ctx) {
     const now = ctx.now();
     funded = funded.filter(f => f.until > now);
     const k = signature(s);
-    for (const t of tabsEl.children) t.setAttribute('aria-selected', String(t.dataset.tab === tab));
+    if (tab === 'backstage' && !s.channel.started) tab = 'channel';
+    for (const t of tabsEl.children) { t.setAttribute('aria-selected', String(t.dataset.tab === tab)); if (t.dataset.tab === 'backstage') t.hidden = !s.channel.started; }
     const done = s.grants.active.filter(g => g.done).length;
     const offers = !done && s.grants.offers.length && s.grants.active.length < E.TUNING.grantActiveMax;
     setTabBadge('grants', done ? String(done) : offers ? '✉' : '', done ? `Grants, ${done} ready` : offers ? 'Grants, new offers' : 'Grants');
@@ -1568,36 +1651,34 @@ export function mount(el, ctx) {
       const signIn = body.querySelector('#st-sign');
       const signTyped = signIn ? signIn.value : null;
       camBirds = new Map();
-      body.innerHTML = tab === 'channel' ? channelHTML(s, now) : grantsHTML(s, now);
+      body.innerHTML = tab === 'channel' ? channelHTML(s, now) : tab === 'backstage' ? backstageHTML(s, now) : grantsHTML(s, now);
+      el.firstElementChild.classList.toggle('stepping', !!body.querySelector('.st-setup.step'));   // the picture takes the tabs' place at the top
       if (typed != null) { const i = body.querySelector('#st-name'); if (i) i.value = typed; }
       if (signTyped != null) { const i = body.querySelector('#st-sign'); if (i) i.value = signTyped; }
       el.scrollTop = y;
-      // the chosen stage chip may sit past the edge of its scrolling row: bring it into view
-      for (const row of body.querySelectorAll('.st-stages')) {
-        const on = row.querySelector('.st-stage.on');
-        if (!on) continue;
-        const rr = row.getBoundingClientRect(), orr = on.getBoundingClientRect();
-        if (orr.right > rr.right || orr.left < rr.left) row.scrollLeft += orr.left - rr.left - (rr.width - orr.width) / 2;
-      }
       chat.id = null;
     }
     tick(s, now);
   };
+  /** The picture only stays at the top where it leaves room for the choices (not on a phone held sideways). */
+  const fitPin = () => { const pin = body.querySelector('.st-pin'); if (pin) pin.classList.toggle('loose', pin.offsetHeight > el.clientHeight * 0.45); };
+  window.addEventListener('resize', fitPin);
   /** Redraw just the setup parts after a tap on the stage (keeps the page and its scroll still). */
   const refreshSetup = () => {
     const s = ctx.store.get();
     if (!body.querySelector('.st-setup')) { render(true); return; }
-    const f = E.streamForecast(s, { advice: true });
+    const f = E.streamForecast(s, { advice: !mode });
     lastAdvice = f.advice || [];
     const info = E.setupInfo(s);
     fixSel(info);
     const put = (part, html) => { const n = body.querySelector(`[data-part="${part}"]`); if (n) n.innerHTML = html; };
     const scrolls = [...body.querySelectorAll('.st-palette, .st-vcards')].map(n => n.scrollLeft);
     const signIn = body.querySelector('#st-sign'), signTyped = signIn ? signIn.value : null;
-    put('scene', setupSceneHTML(s, info, ctx.now())); put('panel', panelHTML(s, info, f)); put('mini', miniHTML(f)); put('forecast', forecastHTML(s, f)); put('golive', goLiveHTML(s, f));
+    put('scene', setupSceneHTML(s, info, ctx.now())); put('panel', panelHTML(s, info, f)); put('mini', miniHTML(f)); put('rows', rowsHTML(s, info)); put('ready', readyHTML(s)); put('warn', stepWarnHTML(f)); if (!mode) put('forecast', forecastHTML(s, f)); put('golive', goBarHTML(s, f));
     [...body.querySelectorAll('.st-palette, .st-vcards')].forEach((n, k) => { if (scrolls[k]) n.scrollLeft = scrolls[k]; });
     if (signTyped != null) { const i = body.querySelector('#st-sign'); if (i) i.value = signTyped; }
     for (const m of body.querySelectorAll('.st-mode')) m.setAttribute('aria-selected', String(m.dataset.id === mode));
+    const stepEl = body.querySelector('.st-setup.step'); if (stepEl) stepEl.dataset.step = mode; fitPin();
     flashChanges(body, lastFc, f);
     lastFc = f.reason ? null : fcNums(f);
     sig = signature(s);
@@ -1605,11 +1686,11 @@ export function mount(el, ctx) {
   const tick = (s, now) => {
     const info = E.channelInfo(s, now);
     const set = (k, v) => { const n = body.querySelector(`[data-t="${k}"]`); if (n && n.textContent !== v) n.textContent = v; };
-    if (info.started && tab === 'channel') {
+    if (info.started && tab !== 'grants') {
       set('unclaimed', fmtNum(info.unclaimed));
       set('subs', fmtNum(info.subscribers)); set('subs2', fmtNum(info.subscribers));
       const btn = body.querySelector('[data-act="claim"]'); if (btn) btn.disabled = info.unclaimed < 1;
-      if (info.live) tickLive(body, s, now);
+      if (info.live && tab === 'channel') tickLive(body, s, now);
     }
     for (const n of body.querySelectorAll('[data-exp]')) { const v = fmtDuration(Number(n.dataset.exp) - now); if (n.textContent !== v) n.textContent = v; }
     if (tab === 'grants') for (const g of s.grants.active) {
@@ -1629,6 +1710,7 @@ export function mount(el, ctx) {
     const res = ctx.store.dispatch('goLive', { autoBuy: true });
     if (!res.ok) { ctx.toast(streamError(res)); render(true); return false; }
     undo = null;
+    mode = null;
     onAirUntil = ctx.now() + 5000;   // a stamp on the stream itself instead of a toast over the chat
     confirmLive = false;
     el.scrollTop = 0;
@@ -1667,20 +1749,22 @@ export function mount(el, ctx) {
     return true;
   };
   const curRig = () => E.setupInfo(ctx.store.get()).rig;
-  const buyErr = (res, name, need) => ctx.toast(res.error === 'needs_subscribers' ? `The ${name} unlocks at ${fmtNum(need)} fans` : res.error === 'cannot_afford' ? `Not enough for the ${name} yet` : res.error === 'max_owned' ? `Four of those is plenty` : 'Could not get that');
+  const short = price => `Not quite: ${shortfall(ctx.store.get(), price)}`;
+  const buyErr = (res, name, need, price) => ctx.toast(res.error === 'needs_subscribers' ? `The ${name} unlocks at ${fmtNum(need)} fans` : res.error === 'cannot_afford' ? short(price) : res.error === 'max_owned' ? `Four of those is plenty` : 'Could not get that');
   body.addEventListener('toggle', e => { if (e.target.classList && e.target.classList.contains('st-fmore')) fcMore = e.target.open; }, true);
   tabsEl.addEventListener('click', e => {
     const b = e.target.closest('[data-tab]'); if (!b || b.dataset.tab === tab) return;
-    tab = b.dataset.tab; confirmAbandon = null; el.scrollTop = 0; render(true);
+    tab = b.dataset.tab; mode = null; confirmAbandon = null; el.scrollTop = 0; render(true);
   });
+  /** Open one part of the setup; Done (or Android's Back) returns to where the page was. */
+  let glanceY = 0;
+  const openStep = id => { glanceY = el.scrollTop; mode = id; render(true); fitPin(); el.scrollTop = body.offsetTop - el.firstElementChild.offsetTop; };
   /** First tap on something that costs: ask. Second tap on the same thing: go ahead. */
   const sure = (key, b) => {
     if (asked === key) return true;
     sureKey = key;
     if (b.closest('.st-panel')) { refreshSetup(); return false; }
-    const row = b.closest('.st-stages'), at = row ? row.scrollLeft : 0, nth = row ? [...body.querySelectorAll('.st-stages')].indexOf(row) : -1;
     render(true);
-    if (row) body.querySelectorAll('.st-stages')[nth].scrollLeft = at;   // the chip that asks stays where it was tapped
     return false;
   };
   let asked = '';
@@ -1694,8 +1778,10 @@ export function mount(el, ctx) {
     const slot = e.target.closest('[data-slot]');
     if (slot && slot.classList.contains('cam-slot')) {
       const k = Number(slot.dataset.slot);
-      if (k === selSlot && mode === 'food') mode = 'vessel'; else if (mode === 'decor') mode = 'food';
-      selSlot = k; refreshSetup(); return;
+      const same = k === selSlot; selSlot = k;
+      if (!mode) { openStep('food'); return; }
+      if (same && mode === 'food') mode = 'vessel'; else if (mode === 'decor' || mode === 'place') mode = 'food';
+      refreshSetup(); return;
     }
     const ds = e.target.closest('[data-dspot]');
     if (ds) { selDecor = Number(ds.dataset.dspot); refreshSetup(); return; }
@@ -1705,12 +1791,22 @@ export function mount(el, ctx) {
     const act = b.dataset.act, id = b.dataset.id, at = b.getBoundingClientRect();
     if (act === 'tab') { tab = id; el.scrollTop = 0; render(true); return; }
     if (act === 'mode') {
-      mode = id; refreshSetup();
-      // the drawer opens below the buttons, often under the Go live bar: bring its first choices into view
-      const box = q => body.querySelector(q)?.getBoundingClientRect(), bar = box('.st-gobar');
-      const hiddenPart = Math.min(box('.st-panel').bottom - (bar ? bar.top : window.innerHeight), box('.st-modes').top - tabsEl.getBoundingClientRect().bottom - 8);
-      if (hiddenPart > 0) el.scrollBy({ top: hiddenPart, behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+      if (!mode) openStep(id); else { mode = id; refreshSetup(); }
       return;
+    }
+    if (act === 'done') {
+      const was = mode;
+      mode = null; confirmLive = false; render(true); el.scrollTop = glanceY;
+      body.querySelector(`[data-act="mode"][data-id="${was}"]`)?.focus({ preventScroll: true });
+      return;
+    }
+    if (act === 'readymade') {
+      const s = ctx.store.get(), spots = readyMade(s);
+      if (!spots) { ctx.toast('What is out now does better'); return; }
+      const f0 = E.streamForecast(s); lastFc = f0.reason ? null : fcNums(f0);
+      confirmLive = false; undo = s.channel.layout.some(Boolean) ? s.channel.layout.slice() : null;
+      editing = true; ctx.store.dispatch('setStreamLayout', { spots }); editing = false;
+      refreshSetup(); return;
     }
     if (act === 'slotprev' || act === 'slotnext') {
       const n = stageOf(ctx.store.get()).slots.length;
@@ -1723,10 +1819,10 @@ export function mount(el, ctx) {
       const k = info.kit.find(x => x.vessel.id === id);
       if (vessels[selSlot] === id) return;
       if (!k || k.free < 1) {
-        if (!k || !k.canBuy) { buyErr({ error: k ? k.reason || (k.owned ? 'cannot_afford' : '') : '' }, k ? k.vessel.name : 'vessel', k ? k.vessel.subs : 0); return; }
+        if (!k || !k.canBuy) { buyErr({ error: k ? k.reason || (k.owned ? 'cannot_afford' : '') : '' }, k ? k.vessel.name : 'vessel', k ? k.vessel.subs : 0, k && k.vessel.price); return; }
         if (!sure('vessel:' + id, b)) return;
         const res = ctx.store.dispatch('buyVessel', { vesselId: id });
-        if (!res.ok) { buyErr(res, k.vessel.name, k.vessel.subs); return; }
+        if (!res.ok) { buyErr(res, k.vessel.name, k.vessel.subs, k.vessel.price); return; }
         burst(at, 0, `${k.vessel.name}!`);
       }
       vessels[selSlot] = id;
@@ -1735,7 +1831,7 @@ export function mount(el, ctx) {
     }
     if (act === 'roof') {
       const roofs = curRig().roofs.slice(); roofs[selSlot] = id || null;
-      rig({ roofs }, id ? `Carved ${/^[aeiou]/i.test(birdName(id)) ? 'an' : 'a'} ${birdName(id)} for the hopper roof` : ''); return;
+      rig({ roofs }, id ? `Carved ${withA(birdName(id))} for the hopper roof` : ''); return;
     }
     if (act === 'dspot') { selDecor = Number(b.dataset.dspot); refreshSetup(); return; }
     if (act === 'decor') {
@@ -1744,7 +1840,7 @@ export function mount(el, ctx) {
         const x = E.setupInfo(s).decor.find(d => d.decorId === id);
         if (x && E.canAfford(s, x.price) && !sure('decor:' + id, b)) return;
         const res = ctx.store.dispatch('buyDecor', { decorId: id });
-        if (!res.ok) { ctx.toast(res.error === 'cannot_afford' ? 'Not enough trinkets for that yet' : 'Could not get that'); return; }
+        if (!res.ok) { ctx.toast(res.error === 'cannot_afford' ? short(E.setupInfo(ctx.store.get()).decor.find(d => d.decorId === id).price) : 'Could not get that'); return; }
       }
       const decor = curRig().decor.slice(); decor[selDecor] = id || null;
       if (rig({ decor }) && id) { const n = decor.length; for (let k = 1; k <= n; k++) if (!decor[(selDecor + k) % n]) { selDecor = (selDecor + k) % n; refreshSetup(); break; } }
@@ -1756,12 +1852,12 @@ export function mount(el, ctx) {
       if (E.setupInfo(ctx.store.get()).locations.find(o => o.location.id === id)?.canUnlock && !sure('loc:' + id, b)) return;
       const res = ctx.store.dispatch('unlockLocation', { locationId: id });
       const l = LOCATION_BY_ID[id];
-      if (!res.ok) { ctx.toast(res.error === 'needs_subscribers' ? `The ${l.name} opens at ${fmtNum(l.subs)} fans` : res.error === 'cannot_afford' ? `The trip to the ${l.name} costs more than I have` : 'Could not go there'); return; }
+      if (!res.ok) { ctx.toast(res.error === 'needs_subscribers' ? `The ${l.name} opens at ${fmtNum(l.subs)} fans` : res.error === 'cannot_afford' ? short(l.price) : 'Could not go there'); return; }
       ctx.toast(`New place to film: the ${l.name}!`);
       const s1 = ctx.store.get();
       if (s1.channel.recap && !s1.channel.recap.seen) ctx.store.dispatch('dismissStreamRecap');
       lastFc = null; tab = 'channel'; render(true);
-      body.querySelector('.st-camwrap')?.scrollIntoView({ block: 'center', behavior: 'smooth' });
+      body.querySelector('.st-camwrap')?.scrollIntoView({ block: 'center', behavior: glide() });
       return;
     }
     if (act === 'advice') {
@@ -1802,7 +1898,7 @@ export function mount(el, ctx) {
       const res = ctx.store.dispatch('unlockStage', { stageId: id });
       if (!res.ok) {
         const st = STAGE_BY_ID[id];
-        ctx.toast(res.error === 'needs_subscribers' ? `The ${st.name} needs ${fmtNum(st.subs)} fans` : res.error === 'cannot_afford' ? `The ${st.name} costs more than I have` : 'Could not set that up');
+        ctx.toast(res.error === 'needs_subscribers' ? `The ${st.name} needs ${fmtNum(st.subs)} fans` : res.error === 'cannot_afford' ? short(st.price) : 'Could not set that up');
         return;
       }
       justUnlocked = id; lastFc = null;
@@ -1814,15 +1910,15 @@ export function mount(el, ctx) {
       }
       ctx.toast(`New stage: the ${STAGE_BY_ID[id].name}!`);
       tab = 'channel'; render(true);
-      body.querySelector('.st-camwrap')?.scrollIntoView({ block: 'center', behavior: 'smooth' });
+      body.querySelector('.st-camwrap')?.scrollIntoView({ block: 'center', behavior: glide() });
       return;
     }
     if (act === 'golive') {
-      if (b.dataset.risky === '1') { confirmLive = true; refreshSetup(); body.querySelector('.st-confirm')?.scrollIntoView({ block: 'center', behavior: 'smooth' }); return; }
+      if (b.dataset.risky === '1') { confirmLive = true; refreshSetup(); body.querySelector('.st-confirm')?.scrollIntoView({ block: 'center', behavior: glide() }); return; }
       justUnlocked = null; goLive(); return;
     }
     if (act === 'golive-yes') { justUnlocked = null; goLive(); return; }
-    if (act === 'golive-no') { confirmLive = false; refreshSetup(); body.querySelector('.st-camwrap')?.scrollIntoView({ block: 'center', behavior: 'smooth' }); return; }
+    if (act === 'golive-no') { confirmLive = false; refreshSetup(); body.querySelector('.st-camwrap')?.scrollIntoView({ block: 'center', behavior: glide() }); return; }
     if (act === 'again') {
       const s = ctx.store.get();
       if (E.channelInfo(s).unclaimed >= 1) { const res = ctx.store.dispatch('claimChannel'); if (res.ok) burst(at, res.coins, `+${res.coins}`); }
@@ -1844,7 +1940,7 @@ export function mount(el, ctx) {
     }
     if (act === 'pantryup') {
       const res = ctx.store.dispatch('upgradePantry');
-      if (!res.ok) { ctx.toast('Not enough for the new shelves yet'); return; }
+      if (!res.ok) { ctx.toast(short(E.pantryInfo(ctx.store.get()).next?.price)); return; }
       ctx.toast(`${E.pantryInfo(ctx.store.get()).name}: room for ${fmtNum(res.capacity)} scoops!`);
       render(true); return;
     }
@@ -1872,20 +1968,21 @@ export function mount(el, ctx) {
       const head = body.querySelector('.st-chead .grow');
       head.innerHTML = `<input class="st-input" id="st-rename" aria-label="Channel name" maxlength="28" value="${esc(cur)}"><div class="row"><button class="btn small" data-act="saveName">Save</button><button class="btn small secondary" data-act="cancelName">Cancel</button></div>`;
       head.querySelector('input').focus();
+      head.querySelector('input').onkeydown = e => { const go = { Enter: 'saveName', Escape: 'cancelName' }[e.key]; if (go) { e.preventDefault(); head.querySelector(`[data-act="${go}"]`).click(); } };
       editing = true; // keep the editor open until saved or cancelled
       return;
     }
     if (act === 'saveName') {
       const res = ctx.store.dispatch('renameChannel', { name: body.querySelector('#st-rename').value });
       if (!res.ok) ctx.toast('That name will not fit on the sign');
-      render(true); return;
+      render(true); body.querySelector('.st-rename')?.focus({ preventScroll: true }); return;
     }
-    if (act === 'cancelName') { render(true); return; }
+    if (act === 'cancelName') { render(true); body.querySelector('.st-rename')?.focus({ preventScroll: true }); return; }
     if (act === 'claim') {
       const res = ctx.store.dispatch('claimChannel');
       if (!res.ok) { ctx.toast('Nothing in the jar yet'); return; }
       burst(at, res.coins, `+${res.coins}`);
-      ctx.toast(`${fmtNum(res.coins)} coins from the tip jar`);
+      ctx.toast(`${count(res.coins, 'coin')} from the tip jar`);
       render(false); return;
     }
     if (act === 'accept') {
@@ -1906,7 +2003,7 @@ export function mount(el, ctx) {
       if (!res.ok) { ctx.toast('Not finished yet'); return; }
       funded.push({ grant: g, reward: res.reward, until: ctx.now() + 3500 });
       render(true);
-      body.querySelector('.st-letter.funded')?.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+      body.querySelector('.st-letter.funded')?.scrollIntoView({ block: 'nearest', behavior: glide() });
       setTimeout(() => { if (body.isConnected) render(true); }, 3600);
       return;
     }
@@ -1917,7 +2014,7 @@ export function mount(el, ctx) {
   // off air a short note. (notify.js leaves milestones to this screen while it is open.)
   const unEvent = ctx.store.onEvent(ev => {
     if (ev.type !== 'milestone' || !body.isConnected) return;
-    const r = ev.reward || {}, pay = [r.coins ? `${fmtNum(r.coins)} coins` : '', r.trinkets ? `${fmtNum(r.trinkets)} trinkets` : '', r.feathers ? `${r.feathers} feather${r.feathers > 1 ? 's' : ''}` : ''].filter(Boolean).join(', ');
+    const r = ev.reward || {}, pay = [r.coins ? count(r.coins, 'coin') : '', r.trinkets ? count(r.trinkets, 'trinket') : '', r.feathers ? `${r.feathers} feather${r.feathers > 1 ? 's' : ''}` : ''].filter(Boolean).join(', ');
     const fl = body.querySelector('.st-live [data-t="clipflash"]');
     if (fl) {
       fl.textContent = `${subsLabel(ev.subscribers)} fans!`;
@@ -1925,7 +2022,7 @@ export function mount(el, ctx) {
       chatAdd(body.querySelector('.st-chatlog'), pick(HANDLES, 'ms' + ev.subscribers), `${fmtNum(ev.subscribers)} FANS!! congrats on the milestone${pay ? ` (+${pay})` : ''}`, null, 'clip');
     } else ctx.toast(`The channel reached ${fmtNum(ev.subscribers)} fans!${pay ? ` +${pay}` : ''}`);
   });
-  return () => { unsub(); unEvent(); };
+  return () => { unsub(); unEvent(); window.removeEventListener('resize', fitPin); };
 }
 
 /** Coins hop out of `r`: where the button was when it was tapped (the redraw may have replaced it since). */
@@ -1951,3 +2048,9 @@ function burst(r, coins, label) {
     setTimeout(() => t.remove(), 1600);
   }
 }
+/** Does every vessel with food left in it have a bird? */
+export function everyDishBusy(si) {
+  const dish = spot => si.stage.spotSlot[spot], busy = new Set(si.birds.map(b => dish(b.spot)));
+  return si.spots.every(s => !s || s.left <= 0 || busy.has(dish(s.index)));
+}
+export { clipLine, layoutLine };

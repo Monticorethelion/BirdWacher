@@ -34,6 +34,17 @@ Ideas, open questions and unbuilt plans. Nothing here is decided. When Monti app
   scene, a home choice). See the plan linked above.
 - **Seasonal and time-of-day birds:** rare birds that only come in certain seasons or at certain times of day.
   Suggested by Claude on 2026-11-28, never approved.
+- **Night birds and the porch light** (Monti's idea, 2026-12-23: "We should consider some night birds too. Owls
+  showing up at night might be a nice addition to the more boring night scenes."). **Approved 2026-12-23 ("Two parts, owls first"), see [DECISIONS.md](DECISIONS.md).** Claude's plan:
+  [Night birds and the porch light](https://claude.ai/artifact/Ry3Xc6FU2MkKVMStZax6pU). Day birds mostly roost from
+  8 PM to 5 AM (the seed lasts the night); the porch light comes on at dusk with moths round it; the Porch Lantern draws
+  moth hunters; a new Owl Box draws box-nesting owls (now and then one dozes in its doorway by day); night birds are
+  often "heard" first (journal page with the call written out) and the trail cam takes night shots, so daytime
+  players can collect them too. First wave, two per region: Eastern Screech-Owl (grey and red forms) and Common
+  Nighthawk; Western Screech-Owl and Northern Saw-whet Owl; Elf Owl and Lesser Nighthawk; Tawny Owl and Barn Owl;
+  Black-and-white Owl and Common Pauraque; Tawny Frogmouth and Australian Boobook. The Elf Owl would move here from the
+  second-wave list below. Needs the engine to know the local hour (today time of day never changes the rules), so it
+  would follow the seasons build.
 - **Second wave of new birds** (from the 2026-12-22 research, not approved): the 36 candidates left after the first
   wave of 24 (see [DECISIONS.md](DECISIONS.md), 2026-12-22, and the
   [research doc](https://claude.ai/artifact/QhU59okv1FS6Dnic7J1yVy)), maybe as seasonal visitors:
@@ -172,7 +183,5 @@ What the critics still want:
 
 ## Known bugs
 
-- The shop's stream-treat note still says "One per stage spot. On a ★ spot a treat is a centrepiece". It should
-  say one per nook, and a centrepiece on the ★ pedestal (`js/screens/shop.js:261`).
 - A bird on a back-row trellis seat (spot 3) can stand in front of the expedition souvenirs on the railing (seen
   2026-12-23 with the carved owl and the gourd; the trellis's second seat could also cover the third souvenir).

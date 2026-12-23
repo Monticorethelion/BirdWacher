@@ -5,6 +5,12 @@ clearly asked for or approved are here; ideas and open questions live in [BACKLO
 
 ## 2026-12-23
 
+- **Night birds:** "We should consider some night birds too. Owls showing up at night might be a nice addition to
+  the more boring night scenes." On Claude's [plan](https://claude.ai/artifact/Ry3Xc6FU2MkKVMStZax6pU) Monti chose
+  "Two parts, owls first": part 1 is the night rules, the porch light and moths, the Owl Box and six owls (one per
+  home region); part 2 is the other six night birds (nighthawks, pauraque, frogmouth and the rest), "heard" journal
+  pages and the night trail-cam look. The card noted that day birds roosting at night means about a third fewer coins
+  overnight. Building starts after the seasons work merges, since both change the visit rules.
 - **Seasons and rare plumages:** after Claude's "weakest part" review (verdict: the long game), Monti said "lets do
   seasons and rare plumage". Built in 1.11.0 as planned by Claude (see [DESIGN.md](DESIGN.md), "Seasons and rare
   plumages"): real-calendar seasons per region, migrants, seasonal plumage, seasonal porch scenery, and rare looks
