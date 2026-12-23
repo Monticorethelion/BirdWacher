@@ -9,16 +9,19 @@
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="icon" href="assets/icon.svg" type="image/svg+xml">
   <link rel="apple-touch-icon" href="assets/icon.svg">
+  <link rel="preload" href="assets/fonts/Caveat.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="assets/fonts/PatrickHand.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="styles/base.css">
   <link rel="stylesheet" href="styles/porch.css">
   <link rel="stylesheet" href="styles/shop.css">
   <link rel="stylesheet" href="styles/journal.css">
   <link rel="stylesheet" href="styles/travel.css">
+  <link rel="stylesheet" href="styles/help.css">
 </head>
 <body>
   <div id="app" class="app">
     <header id="hud" class="hud" aria-label="Your pockets"></header>
-    <main id="screen" class="screen" aria-live="polite"></main>
+    <main id="screen" class="screen" tabindex="-1"></main>
     <nav id="tabs" class="tabs" aria-label="Scrapbook sections"></nav>
     <div id="overlay" class="overlay-root"></div>
     <div id="toasts" class="toasts" aria-live="polite"></div>

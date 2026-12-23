@@ -27,7 +27,7 @@
   background-color: var(--kraft); border-radius: 6px 12px 10px 6px;
   box-shadow: var(--shadow-lift), inset 0 0 0 2px rgba(59,47,42,.12), inset 10px 0 0 rgba(59,47,42,.12);
 }
-.ob-kicker { font-family: var(--font-hand); color: rgba(59,47,42,.7); font-size: 1.2rem; margin: 0; }
+.ob-kicker { font-family: var(--font-hand); color: var(--ink); font-size: 1.2rem; margin: 0; }
 .ob-title {
   font-size: clamp(2.9rem, 15vw, 3.8rem); line-height: .9; margin: 6px 0 10px;
   color: var(--cream); text-shadow: 2px 2px 0 rgba(59,47,42,.45);
@@ -43,7 +43,7 @@
 /* how it goes */
 .ob-notes { list-style: none; margin: 14px 0 0; padding: 0; display: flex; flex-direction: column; gap: 22px; }
 .ob-note { display: flex; align-items: center; gap: 10px; padding: 14px 12px 12px; }
-.ob-num { flex: 0 0 34px; height: 34px; border-radius: 50%; border: 2px solid var(--berry); color: var(--berry); font: 700 1.5rem/30px var(--font-hand); text-align: center; }
+.ob-num { flex: 0 0 34px; height: 34px; border-radius: 50%; border: 2px solid var(--berry); color: var(--berry-ink); font: 700 1.5rem/30px var(--font-hand); text-align: center; }
 .ob-note-text { flex: 1; display: flex; flex-direction: column; }
 .ob-note-text .label { font-size: 1.5rem; }
 .ob-note-text span { color: var(--ink-soft); font-size: 1rem; }
@@ -84,9 +84,9 @@
 .ob-rare b { font-weight: 400; color: var(--ink); }
 .ob-rare-sil { position: relative; flex: 0 0 62px; height: 62px; display: grid; place-items: center; border: 2px dashed var(--accent); border-radius: 50%; background: rgba(255,250,240,.7); }
 .ob-rare-sil svg { width: 46px; height: 46px; filter: brightness(0); opacity: .35; display: block; }
-.ob-rare-sil i { position: absolute; right: -4px; top: -6px; font: 700 1.5rem/1 var(--font-hand); font-style: normal; color: var(--berry); }
+.ob-rare-sil i { position: absolute; right: -4px; top: -6px; font: 700 1.5rem/1 var(--font-hand); font-style: normal; color: var(--berry-ink); }
 .ob-job { margin: 10px 8px 0; padding: 6px 10px; background: rgba(242,193,78,.22); border-left: 3px solid var(--sun); text-align: left; font-size: .95rem; line-height: 1.25; }
-.ob-job b { font-weight: 400; color: var(--berry); }
+.ob-job b { font-weight: 400; color: var(--berry-ink); }
 .ob-sub b { font-weight: 400; color: var(--ink); background: linear-gradient(transparent 60%, rgba(242,193,78,.5) 60%); }
 .ob-steps { list-style: none; margin: 16px 0 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
 .ob-steps li { display: flex; align-items: center; gap: 8px; padding: 4px 10px 4px 4px; background: var(--cream) var(--grain); box-shadow: var(--shadow-paper); transform: rotate(var(--tilt)); }
@@ -107,7 +107,7 @@
   .ob-foot { padding-top: 14px; }
   .ob-map { gap: 14px 10px; padding-top: 12px; }
   .ob-choose .ob-photo { height: 52px; }
-  .ob-choose .ob-tag { font-size: .74rem; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+  .ob-choose .ob-tag { font-size: .8125rem; }
   .ob-peek svg { width: 28px; height: 28px; }
   .ob-choose .ob-h { font-size: 1.9rem; margin-top: 0; }
   .ob-sub { font-size: .92rem; line-height: 1.2; }
@@ -147,20 +147,20 @@
 .tv-dest-photo img { width: 100%; height: 100%; object-fit: cover; object-position: 50% 30%; display: block; }
 /* a soft shade along the bottom of the photo so the hand-lettered name reads over pale skies and cottages */
 .tv-dest-photo::after { content: ''; position: absolute; left: 0; right: 0; bottom: 0; height: 55%; pointer-events: none;
-  background: linear-gradient(rgba(40,30,25,0), rgba(40,30,25,.32)); }
+  background: linear-gradient(rgba(40,30,25,0), rgba(40,30,25,.62)); }
 .tv-dest-name { z-index: 1; }
-.tv-dest-name { position: absolute; left: 8px; bottom: 4px; font-family: var(--font-hand); font-weight: 700; font-size: 1.75rem; color: #fffaf0; text-shadow: 0 1px 0 rgba(0,0,0,.4), 0 0 8px rgba(59,47,42,.55); line-height: 1; }
+.tv-dest-name { position: absolute; left: 8px; bottom: 4px; font-family: var(--font-hand); font-weight: 700; font-size: 1.75rem; color: var(--cream); text-shadow: 0 1px 0 rgba(0,0,0,.4), 0 0 8px rgba(59,47,42,.55); line-height: 1; }
 .tv-post {
   position: absolute; top: 6px; right: 6px; padding: 3px 7px; background: var(--cream); font-family: var(--font-hand); font-weight: 700; font-size: 1.05rem;
   outline: 2px dashed var(--accent); outline-offset: -5px; padding: 6px 10px; transform: rotate(3deg); box-shadow: 0 1px 3px rgba(59,47,42,.3);
 }
 .tv-dest-tag { font-size: .92rem; color: var(--ink-soft); margin: 6px 2px 4px; line-height: 1.2; }
-.tv-slots { display: grid; grid-template-columns: repeat(8, 1fr); gap: 1px; }
+.tv-slots { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 4px 2px; }   /* two rows of six: every bird is a 44px target */
 .tv-slot { position: relative; display: flex; justify-content: center; }
 .tv-slot svg { width: 100%; max-width: 40px; height: auto; }
 .tv-slot.missing svg { filter: brightness(0); opacity: .2; }
 .tv-slot.home svg { filter: drop-shadow(0 1px 1px rgba(59,47,42,.35)); }
-.tv-slot.seen::after { content: '\2713'; position: absolute; right: 0; top: -2px; font-size: .8rem; color: var(--pencil); }
+.tv-slot.seen::after { content: '\2713'; position: absolute; right: 0; top: -2px; font-size: .8125rem; color: var(--pencil); }
 .tv-slots-note { font-family: var(--font-hand); font-size: 1.1rem; color: var(--pencil); margin: 2px 2px 6px; line-height: 1.1; }
 .tv-dest-foot { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
 .tv-dest-foot .btn { min-width: 112px; }
@@ -190,31 +190,34 @@
 .tv-card { position: relative; }
 .tv-front { position: relative; height: 150px; overflow: hidden; border: 7px solid var(--cream); border-bottom-width: 0; box-shadow: var(--shadow-paper); transform: rotate(-1deg); background: var(--paper-dark); }
 .tv-front img { width: 100%; height: 100%; object-fit: cover; object-position: 50% 24%; display: block; }
-.tv-greet { position: absolute; left: 10px; top: 8px; font-family: var(--font-hand); font-size: 1.15rem; color: #fffaf0; line-height: .95; text-shadow: 0 1px 1px rgba(0,0,0,.55), 0 0 6px rgba(59,47,42,.8), 0 0 14px rgba(59,47,42,.5); }
+.tv-greet { position: absolute; left: 0; right: 0; top: 0; padding: 8px 10px 22px; background: linear-gradient(rgba(59,47,42,.62), rgba(59,47,42,.5) 60%, transparent); font-family: var(--font-hand); font-size: 1.15rem; color: var(--cream); line-height: .95; text-shadow: 0 1px 1px rgba(0,0,0,.55), 0 0 6px rgba(59,47,42,.8), 0 0 14px rgba(59,47,42,.5); }
 .tv-greet b { font-size: 2.1rem; }
 .tv-guide-tag { position: absolute; right: 8px; bottom: 8px; background: var(--tape-mint); padding: 2px 8px; font-family: var(--font-hand); font-size: 1.05rem; transform: rotate(-2deg); }
 .tv-done { position: absolute; right: 10px; bottom: 10px; font-size: 1.5rem; background: rgba(255,250,240,.88); }
 .tv-card.ready .tv-guide-tag { right: auto; left: 8px; }
-.tv-card.ready .tv-front { height: 128px; }
+.tv-card.ready .tv-front { height: auto; min-height: 128px; display: flex; flex-direction: column; justify-content: space-between; }   /* the stamp sits under the name, however large the text */
+.tv-card.ready .tv-front img { position: absolute; inset: 0; }
+.tv-card.ready .tv-greet { position: relative; }
+.tv-card.ready .tv-done { position: relative; right: auto; bottom: auto; align-self: flex-end; margin: 0 10px 10px 0; }
 .tv-back { margin-top: -4px; padding: 14px 14px 12px; transform: rotate(.6deg); background-image: var(--grain), repeating-linear-gradient(transparent 0 27px, rgba(110,150,190,.22) 27px 28px); }
 .tv-wish { font-family: var(--font-hand); font-size: 1.9rem; font-weight: 700; margin: 0; color: var(--accent); filter: brightness(.8); }
 .tv-pencil { font-family: var(--font-hand); color: var(--ink-soft); font-size: 1.15rem; line-height: 1.15; margin: 0 0 8px; }
 .tv-route { position: relative; height: 18px; margin: 4px 12px 2px; border-bottom: 2px dashed var(--pencil); }
 .tv-route i { position: absolute; left: 0; bottom: -2px; height: 2px; background: var(--berry); transition: width 1s linear; }
-.tv-plane { position: absolute; bottom: -4px; transform: translateX(-50%) rotate(0deg); font-size: 1.3rem; color: var(--berry); transition: left 1s linear; line-height: 1; }
+.tv-plane { position: absolute; bottom: -4px; transform: translateX(-50%) rotate(0deg); font-size: 1.3rem; color: var(--berry-ink); transition: left 1s linear; line-height: 1; }
 .tv-left { display: flex; align-items: center; justify-content: center; gap: 6px; margin: 8px 0 4px; font-size: 1.1rem; }
 .tv-left svg { width: 22px; height: 22px; color: var(--ink-soft); }
 .tv-left b { font-family: var(--font-hand); font-size: 1.6rem; }
 .tv-spotted { margin: 4px 0 2px; }
-.tv-sightings { display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; }
+.tv-sightings { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 4px 6px; }
 .tv-seen { position: relative; margin: 0; display: flex; flex-direction: column; align-items: center; transform: rotate(var(--tilt, 0deg)); }
 .tv-seen svg { width: 100%; max-width: 64px; height: auto; }
-.tv-seen figcaption { font-family: var(--font-hand); font-size: .98rem; line-height: 1; text-align: center; min-height: 2em; }
+.tv-seen figcaption { font-family: var(--font-hand); font-size: .98rem; line-height: 1; text-align: center; min-height: 2em; max-width: 100%; overflow-wrap: anywhere; hyphens: auto; }
 .tv-seen.fresh { animation: tv-stick .6s cubic-bezier(.2,1.6,.4,1); }
 @keyframes tv-stick { from { transform: scale(1.8) rotate(-20deg); opacity: 0; } }
 .tv-seen.empty .tv-q { width: 56px; height: 56px; margin: 4px 0; border: 2px dashed rgba(138,123,112,.6); border-radius: 50%; display: grid; place-items: center; font: 700 1.7rem var(--font-hand); color: var(--pencil); }
 .tv-seen.empty figcaption { color: var(--pencil); }
-.tv-new { position: absolute; top: -4px; right: -2px; background: var(--berry); color: #fff; font: 700 .95rem/1 var(--font-hand); padding: 2px 5px 3px; border-radius: 3px; transform: rotate(8deg); }
+.tv-new { position: absolute; top: -4px; right: -2px; background: var(--berry-fill); color: #fff; font: 700 .95rem/1 var(--font-hand); padding: 2px 5px 3px; border-radius: 3px; transform: rotate(8deg); }
 .tv-home-note { font-size: .92rem; color: var(--ink-soft); margin: 8px 0 0; text-align: center; }
 .tv-unpack { display: flex; align-items: center; justify-content: center; gap: 8px; width: 100%; min-height: 54px; margin: 8px 0 6px; font-size: 1.6rem; animation: tv-nudge 2.2s ease-in-out infinite; }
 .tv-unpack svg { width: 26px; height: 26px; }
@@ -255,7 +258,7 @@
 .tv-pass-route > div:last-child { text-align: right; }
 .tv-pass-route b { font-family: var(--font-hand); font-size: 1.5rem; line-height: 1; }
 .tv-pass-arrow { font-size: 1.6rem; color: var(--accent); }
-.tv-pass-k { font-size: .78rem; text-transform: uppercase; letter-spacing: .08em; color: var(--pencil); }
+.tv-pass-k { font-size: .8125rem; text-transform: uppercase; letter-spacing: .08em; color: var(--pencil); }
 .tv-pass-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; padding: 8px 0; border-top: 1px dashed rgba(59,47,42,.25); border-bottom: 1px dashed rgba(59,47,42,.25); }
 .tv-pass-grid > div { display: flex; flex-direction: column; }
 .tv-pass-grid b { display: inline-flex; align-items: center; gap: 3px; font-weight: 400; font-size: 1.15rem; }
@@ -309,7 +312,7 @@
 
 /* the bird: starts inside the case (behind its front), rises right out and stands above it */
 .tv-lift { position: absolute; left: 50%; bottom: calc(var(--body) - 22px); width: var(--bird); margin-left: calc(var(--bird) / -2); z-index: 2; pointer-events: none; }
-.tv-pop { line-height: 0; transform: translateY(70%) scale(.35); opacity: 0; animation: tv-rise .7s .35s cubic-bezier(.2,1.45,.4,1) forwards; filter: drop-shadow(0 0 0 #fffaf0) drop-shadow(0 3px 0 #fffaf0) drop-shadow(0 -3px 0 #fffaf0) drop-shadow(3px 0 0 #fffaf0) drop-shadow(-3px 0 0 #fffaf0) drop-shadow(0 6px 6px rgba(59,47,42,.35)); }
+.tv-pop { line-height: 0; transform: translateY(70%) scale(.35); opacity: 0; animation: tv-rise .7s .35s cubic-bezier(.2,1.45,.4,1) forwards; filter: drop-shadow(0 0 0 var(--cream)) drop-shadow(0 3px 0 var(--cream)) drop-shadow(0 -3px 0 var(--cream)) drop-shadow(3px 0 0 var(--cream)) drop-shadow(-3px 0 0 var(--cream)) drop-shadow(0 6px 6px rgba(59,47,42,.35)); }
 .tv-pop svg { width: var(--bird); height: var(--bird); }
 @keyframes tv-rise { 0% { opacity: 0; } 15% { opacity: 1; } 70% { transform: translateY(-10%) scale(1.06); opacity: 1; } 100% { transform: none; opacity: 1; } }
 .tv-pop > svg { animation: tv-bob 2.6s 1.5s ease-in-out infinite; }
@@ -328,7 +331,7 @@
 .tv-confetti { position: absolute; left: 50%; top: 46%; z-index: 1; }
 .tv-confetti i { position: absolute; width: 8px; height: 12px; background: var(--c); opacity: 0; transform: rotate(var(--a)) translateY(0); animation: tv-conf 1.1s calc(.7s + var(--d)) ease-out forwards; }
 @keyframes tv-conf { 10% { opacity: 1; } 100% { opacity: 0; transform: rotate(var(--a)) translateY(-130px) rotate(200deg); } }
-.tv-sparks b { position: absolute; z-index: 1; font-size: 1.4rem; color: var(--sun); opacity: 0; text-shadow: 0 0 4px #fffaf0; animation: tv-spark 1.6s calc(1s + var(--d)) ease-in-out infinite; }
+.tv-sparks b { position: absolute; z-index: 1; font-size: 1.4rem; color: var(--sun); opacity: 0; text-shadow: 0 0 4px var(--cream); animation: tv-spark 1.6s calc(1s + var(--d)) ease-in-out infinite; }
 @keyframes tv-spark { 0%, 100% { opacity: 0; transform: scale(.4); } 40% { opacity: 1; transform: scale(1.1) rotate(20deg); } }
 
 .tv-souv { background: var(--cream); padding: 6px 6px 24px; box-shadow: var(--shadow-lift); width: 170px; margin: 0 auto 30px; position: relative; filter: none; }
@@ -341,8 +344,8 @@
 @keyframes tvx-fade-up { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
 .tv-sci { font-style: italic; color: var(--pencil); font-size: .95rem; margin: 2px 0 4px; }
 .tv-joined { display: flex; flex-direction: column; align-items: center; gap: 8px; margin: 6px 0 12px; font-size: .98rem; line-height: 1.2; }
-.tv-joined .stamp.granted { border-color: var(--berry); color: var(--berry); }
-.tv-joined .stamp { border-color: var(--moss); color: var(--moss); font-size: 1rem; animation: tv-stamp-thud .35s 1s cubic-bezier(.2,1.6,.4,1) backwards; }
+.tv-joined .stamp.granted { border-color: var(--berry); color: var(--berry-ink); }
+.tv-joined .stamp { border-color: var(--moss); color: var(--moss-ink); font-size: 1rem; animation: tv-stamp-thud .35s 1s cubic-bezier(.2,1.6,.4,1) backwards; }
 @keyframes tv-stamp-thud { from { transform: scale(2.2) rotate(-12deg); opacity: 0; } }
 .tv-needs { text-align: left; background: var(--paper); padding: 8px 10px; border-radius: 4px; box-shadow: var(--shadow-paper); transform: rotate(-.5deg); }
 .tv-needs .label { margin: 0 0 4px; font-size: 1.2rem; }
@@ -350,10 +353,10 @@
 .tv-needs li { display: flex; align-items: center; gap: 8px; line-height: 1.1; }
 .tv-needs small { color: var(--ink-soft); }
 .tv-food svg { width: 40px; height: 40px; }
-.tv-fav { font-family: var(--font-hand); color: var(--berry); }
+.tv-fav { font-family: var(--font-hand); color: var(--berry-ink); }
 .tv-likes { margin: 6px 0 0; font-size: .95rem; }
 .tv-likes b { font-weight: 400; text-decoration: underline wavy rgba(200,85,61,.4); }
-.tv-when { margin: 6px 0 0; font-family: var(--font-hand); font-size: 1.2rem; color: var(--moss); }
+.tv-when { margin: 6px 0 0; font-family: var(--font-hand); font-size: 1.2rem; color: var(--moss-ink); }
 .tv-also { margin: 8px 0 0; font-size: 1.1rem; }
 .tv-souv-chips { display: flex; justify-content: center; gap: 6px; margin: 6px 0; }
 
@@ -382,37 +385,37 @@
 
 /* ── round 2: region hooks, wanted bird, odds, filled pages ───────── */
 .tv-hook { display: flex; align-items: center; gap: 8px; margin: 2px 0 6px; padding: 6px 8px 6px 4px; border-radius: 4px;
-  background: color-mix(in srgb, var(--accent) 10%, var(--paper-light, #fffaf0)); border-left: 4px solid var(--accent); }
+  background: color-mix(in srgb, var(--accent) 10%, var(--paper-light)); border-left: 4px solid var(--accent); }
 .tv-hook.wanted { box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--accent) 55%, transparent); }
 .tv-hook-art { position: relative; flex: 0 0 66px; line-height: 0; }
 .tv-hook-art svg { width: 66px; height: 66px; }
 .tv-hook-art.sil svg { filter: brightness(0); opacity: .3; }
-.tv-hook-art.seen svg { filter: drop-shadow(0 0 0 #fffaf0) drop-shadow(2px 0 0 #fffaf0) drop-shadow(-2px 0 0 #fffaf0) drop-shadow(0 2px 0 #fffaf0) drop-shadow(0 2px 3px rgba(59,47,42,.3)); }
-.tv-hook-art i { position: absolute; left: 50%; top: 44%; translate: -50% -50%; font: 700 1.7rem/1 var(--font-hand); font-style: normal; color: #fffaf0; text-shadow: 0 0 3px rgba(59,47,42,.6); }
-.tv-hook-text { display: flex; flex-direction: column; min-width: 0; line-height: 1.15; }
-.tv-hook-k { display: flex; align-items: center; gap: 6px; font-size: .78rem; text-transform: uppercase; letter-spacing: .07em; color: var(--pencil); }
+.tv-hook-art.seen svg { filter: drop-shadow(0 0 0 var(--cream)) drop-shadow(2px 0 0 var(--cream)) drop-shadow(-2px 0 0 var(--cream)) drop-shadow(0 2px 0 var(--cream)) drop-shadow(0 2px 3px rgba(59,47,42,.3)); }
+.tv-hook-art i { position: absolute; left: 50%; top: 44%; translate: -50% -50%; font: 700 1.7rem/1 var(--font-hand); font-style: normal; color: var(--cream); text-shadow: 0 0 3px rgba(59,47,42,.6); }
+.tv-hook-text { display: flex; flex-direction: column; min-width: 0; line-height: 1.25; }
+.tv-hook-k { display: flex; align-items: center; gap: 6px; font-size: .8125rem; text-transform: uppercase; letter-spacing: .07em; color: var(--pencil); }
 .tv-hook-k .tv-rar { height: auto; }
 .tv-hook-who { font-family: var(--font-hand); font-size: 1.4rem; font-weight: 700; line-height: 1; margin: 1px 0; }
 .tv-hook-call { font-family: var(--font-hand); font-size: 1.1rem; color: var(--ink-soft); }
 .tv-hook-odds { font-size: .9rem; margin-top: 2px; }
-.tv-hook-tip { font-size: .76rem; color: var(--pencil); margin-top: 1px; }
-.tv-hook-odds b { font-family: var(--font-hand); font-size: 1.2rem; color: var(--berry); }
+.tv-hook-tip { font-size: .8125rem; color: var(--pencil); margin-top: 1px; }
+.tv-hook-odds b { font-family: var(--font-hand); font-size: 1.2rem; color: var(--berry-ink); }
 button.tv-slot { border: 0; background: none; padding: 2px 0 0; min-height: 48px; border-radius: 6px; cursor: pointer; font: inherit; color: inherit; }
 button.tv-slot:active { background: rgba(59,47,42,.08); }
 .tv-slot.picked { background: color-mix(in srgb, var(--accent) 16%, transparent); box-shadow: inset 0 0 0 2px var(--accent); }
 .tv-slot.seen svg { filter: saturate(.75); opacity: .75; }
-.tv-slot.seen::after { content: ''; position: absolute; right: 1px; top: 1px; width: 7px; height: 7px; border-radius: 50%; background: var(--accent); box-shadow: 0 0 0 1.5px #fffaf0; }
-.tv-dest-help b { font-weight: 400; color: var(--berry); }
+.tv-slot.seen::after { content: ''; position: absolute; right: 1px; top: 1px; width: 7px; height: 7px; border-radius: 50%; background: var(--accent); box-shadow: 0 0 0 1.5px var(--cream); }
+.tv-dest-help b { font-weight: 400; color: var(--berry-ink); }
 .tv-dest.wiggle { animation: tv-wig .4s ease; }
 @keyframes tv-wig { 30% { transform: rotate(calc(var(--tilt) - 1.2deg)); } 65% { transform: rotate(calc(var(--tilt) + 1deg)); } }
 
 /* trip card: live suitcase odds */
 .tv-seen.is-home .sticker { opacity: .6; }
-.tv-old { position: absolute; top: -4px; right: -2px; font: .78rem/1 var(--font-body); color: var(--pencil); background: var(--cream); padding: 1px 4px; border-radius: 3px; transform: rotate(6deg); }
+.tv-old { margin-top: 2px; font: .8125rem/1 var(--font-body); color: var(--pencil); background: var(--cream); padding: 2px 4px; border-radius: 3px; text-align: center; }   /* under the name, clear of the bird */
 .tv-new.want { background: var(--sun); color: var(--ink); }
 .tv-seen.wanted .sticker { box-shadow: 0 0 0 3px var(--sun); border-radius: 50%; }
-.tv-case-odds { display: inline-flex; align-items: center; gap: 2px; margin-top: 2px; padding: 1px 6px; border-radius: 10px; background: color-mix(in srgb, var(--accent) 18%, #fffaf0); font-size: .85rem; }
-.tv-case-odds svg { width: 14px; height: 14px; }
+.tv-case-odds { display: inline-flex; align-items: center; gap: 2px; max-width: 100%; margin-top: 2px; padding: 2px 4px; border-radius: 10px; background: color-mix(in srgb, var(--accent) 18%, var(--cream)); font-size: .85rem; line-height: 1; text-align: center; }
+.tv-case-odds svg { flex: none; width: 12px; height: 12px; }
 .tv-case-odds b { font-weight: 400; }
 .tv-odds-line, .tv-want-line { margin: 8px 0 0; font-size: .92rem; line-height: 1.25; color: var(--ink-soft); }
 .tv-odds-line svg { display: inline-block; width: 14px; height: 14px; vertical-align: -2px; }
@@ -421,14 +424,14 @@ button.tv-slot:active { background: rgba(59,47,42,.08); }
 
 /* boarding pass odds */
 .tv-pass-ok { display: block; margin-top: 8px; }
-.tv-pass .tv-pass-odds { display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); gap: 2px; margin: 2px 0 0; }
+.tv-pass .tv-pass-odds { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 6px 2px; margin: 2px 0 0; }
 .tv-po { display: flex; flex-direction: column; align-items: center; line-height: 1; border-radius: 6px; padding: 2px 0; }
 .tv-po svg { width: 100%; max-width: 34px; height: auto; }
 .tv-po.sil svg { filter: brightness(0); opacity: .28; }
 .tv-po b { font-weight: 400; font-size: .85rem; color: var(--ink); }
 .tv-po.wanted { box-shadow: inset 0 0 0 2px var(--accent); background: color-mix(in srgb, var(--accent) 12%, transparent); }
 .tv-pass-want { margin: 4px 0 0; font-size: .92rem; }
-.tv-pass-want b { font-family: var(--font-hand); font-size: 1.2rem; color: var(--berry); font-weight: 700; }
+.tv-pass-want b { font-family: var(--font-hand); font-size: 1.2rem; color: var(--berry-ink); font-weight: 700; }
 
 /* filled pages */
 .tv-donebox { margin: 26px 16px 0; padding: 4px 12px 8px; }
@@ -436,25 +439,24 @@ button.tv-slot:active { background: rgba(59,47,42,.08); }
 .tv-donebox summary::-webkit-details-marker { display: none; }
 .tv-donebox summary::after { content: '+'; margin-left: auto; font: 700 1.6rem var(--font-hand); color: var(--pencil); }
 .tv-donebox[open] summary::after { content: '\2013'; }
-.tv-done-count { font: 700 1.1rem/1 var(--font-hand); background: var(--moss); color: #fffaf0; border-radius: 10px; padding: 2px 8px; }
+.tv-done-count { font: 700 1.1rem/1 var(--font-hand); background: var(--moss-fill); color: var(--cream); border-radius: 10px; padding: 2px 8px; }
 .tv-done-what { margin: 0 0 6px; font-size: .9rem; color: var(--ink-soft); line-height: 1.25; }
 .tv-done-row { display: flex; align-items: center; gap: 10px; padding: 8px 0; border-top: 1px dashed rgba(59,47,42,.22); }
-.tv-done-stamp { position: relative; flex: 0 0 60px; height: 70px; padding: 4px; background: #fffaf0; transform: rotate(-4deg);
-  border: 3px dotted var(--paper, #f3ead8); box-shadow: 0 1px 3px rgba(59,47,42,.3); }
+.tv-done-stamp { position: relative; flex: 0 0 60px; height: 70px; padding: 4px; background: var(--cream); transform: rotate(-4deg);
+  border: 3px dotted var(--paper); box-shadow: 0 1px 3px rgba(59,47,42,.3); }
 .tv-done-stamp img { width: 100%; height: 100%; object-fit: cover; display: block; border-bottom: 3px solid var(--accent); }
-.tv-done-stamp i { position: absolute; left: 4px; right: 4px; bottom: 6px; text-align: center; font: 700 .9rem/1 var(--font-hand); font-style: normal; color: #fffaf0; text-shadow: 0 0 4px rgba(59,47,42,.8); }
+.tv-done-stamp i { position: absolute; left: 4px; right: 4px; bottom: 6px; text-align: center; font: 700 .82rem/1 var(--font-hand); letter-spacing: -.01em; font-style: normal; color: var(--cream); text-shadow: 0 0 4px rgba(59,47,42,.8); }
 .tv-done-text { flex: 1; min-width: 0; display: flex; flex-direction: column; line-height: 1.2; }
 .tv-done-text b { font-family: var(--font-hand); font-size: 1.3rem; font-weight: 700; }
 .tv-done-text small { color: var(--ink-soft); font-size: .82rem; }
 .tv-done-text small svg { display: inline-block; width: 13px; height: 13px; vertical-align: -2px; }
 .tv-done-birds { display: flex; flex-wrap: wrap; }
-.tv-done-birds { flex-wrap: nowrap; }
 .tv-done-birds svg { width: 24px; height: 24px; margin-right: -4px; flex: none; }
 .tv-done-text small span { white-space: nowrap; }
 .tv-done-row .btn.small { min-height: 44px; flex: none; }
 
 /* reveal: backdrop from the first frame, the birds left behind */
-.tv-stage-bg { position: absolute; left: 50%; top: 8px; width: min(240px, 86%); height: 66%; translate: -50% 0; padding: 5px 5px 14px; background: #fffaf0; box-shadow: var(--shadow-paper); rotate: -2deg; z-index: 0; }
+.tv-stage-bg { position: absolute; left: 50%; top: 8px; width: min(240px, 86%); height: 66%; translate: -50% 0; padding: 5px 5px 14px; background: var(--cream); box-shadow: var(--shadow-paper); rotate: -2deg; z-index: 0; }
 .tv-stage-bg img { width: 100%; height: 100%; object-fit: cover; display: block; opacity: .9; }
 .tv-behind { margin-top: 10px; text-align: left; }
 .tv-behind .label { margin: 0 0 2px; font-size: 1.15rem; }
@@ -462,7 +464,7 @@ button.tv-slot:active { background: rgba(59,47,42,.08); }
 .tv-behind figure { margin: 0; display: flex; align-items: center; gap: 4px; transform: rotate(var(--tilt)); }
 .tv-behind svg { width: 50px; height: 50px; }
 .tv-behind figcaption { display: flex; flex-direction: column; font-family: var(--font-hand); font-size: 1.05rem; line-height: 1.05; }
-.tv-behind small { font-family: var(--font-body); font-size: .8rem; color: var(--ink-soft); }
+.tv-behind small { font-family: var(--font-body); font-size: .8125rem; color: var(--ink-soft); }
 
 /* who comes home: the player picks one of the new birds spotted */
 .tv-choose { padding: 4px 2px 0; text-align: center; }
@@ -470,17 +472,17 @@ button.tv-slot:active { background: rgba(59,47,42,.08); }
 .tv-choose > .note { margin: 0 0 12px; }
 .tv-choices { display: grid; gap: 10px; text-align: left; }
 .tv-choice { display: flex; align-items: center; gap: 12px; min-height: 76px; padding: 8px 12px; border-radius: 14px;
-  border: 2px dashed color-mix(in srgb, var(--ink) 25%, transparent); background: var(--paper, #fffaf0); color: inherit; font: inherit;
+  border: 2px dashed color-mix(in srgb, var(--ink) 25%, transparent); background: var(--paper); color: inherit; font: inherit;
   transform: rotate(var(--tilt)); transition: transform .18s, border-color .18s, box-shadow .18s; cursor: pointer; }
 .tv-choice .sticker { flex: none; width: 68px; display: grid; place-items: center; }
 .tv-choice-text { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
 .tv-choice-text b { font-family: var(--font-hand); font-size: 1.35rem; line-height: 1; }
-.tv-choice-text small { font-size: .9rem; line-height: 1.15; opacity: .85; }
+.tv-choice-text small { font-size: .9rem; line-height: 1.15; }
 .tv-choice-text .tv-new { position: static; align-self: flex-start; transform: none; margin-top: 2px; }
 .tv-choice.on { border-style: solid; border-color: var(--accent, var(--berry)); box-shadow: 0 4px 0 color-mix(in srgb, var(--accent, var(--berry)) 35%, transparent); transform: rotate(0) scale(1.02); }
 .tv-choose .tv-pass-foot { margin-top: 14px; }
 .tv-filled { display: flex; flex-direction: column; align-items: center; gap: 6px; margin: 4px 0 10px; }
-.tv-filled .stamp { border-color: var(--berry); color: var(--berry); font-size: 1.5rem; transform: rotate(-6deg); animation: tv-stamp-thud .4s 1.2s cubic-bezier(.2,1.6,.4,1) backwards; }
+.tv-filled .stamp { border-color: var(--berry); color: var(--berry-ink); font-size: 1.5rem; transform: rotate(-6deg); animation: tv-stamp-thud .4s 1.2s cubic-bezier(.2,1.6,.4,1) backwards; }
 .tv-dest-help svg { display: inline-block; width: 16px; height: 16px; vertical-align: -2px; margin-right: 2px; }
 
 /* standing invitations: trip birds the porch still has to lure in */
@@ -493,8 +495,8 @@ button.tv-slot:active { background: rgba(59,47,42,.08); }
 .tv-inv-row .sticker { flex: 0 0 auto; display: grid; place-items: center; width: 50px; height: 50px; }
 .tv-inv-row b { font-family: var(--font-hand); font-size: 1.2rem; font-weight: 700; margin-right: 6px; }
 .tv-inv-row small { font-size: .88rem; color: var(--ink-soft); line-height: 1.2; }
-.tv-inv-row.lured small b { color: var(--moss); }
-.tv-inv-full { margin: 6px 0 8px; font-family: var(--font-hand); font-size: 1.15rem; color: var(--berry); }
+.tv-inv-row.lured small b { color: var(--moss-ink); }
+.tv-inv-full { margin: 6px 0 8px; font-family: var(--font-hand); font-size: 1.15rem; color: var(--berry-ink); }
 .tv-inv .btn { margin-top: 4px; }
 .tv-inv-row .tv-rar { display: inline-flex; vertical-align: middle; }
 .tv-inv-row .sticker svg { width: 48px; height: 48px; }
