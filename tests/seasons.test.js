@@ -28,7 +28,8 @@ test('seasons: every region has a climate; north, south and tropics turn on the 
   assert.equal(E.seasonOf('eastern_backyard', JUL), 'summer');
   assert.equal(E.seasonOf('outback_station', JAN), 'summer');
   assert.equal(E.seasonOf('outback_station', JUL), 'winter');
-  assert.equal(E.seasonOf('rainforest_lodge', JAN), 'dry');
+  assert.equal(E.seasonOf('rainforest_lodge', JAN), 'green');   // the Caribbean slope: wettest in December and January
+  assert.equal(E.seasonOf('rainforest_lodge', Date.UTC(2027, 2, 15)), 'dry');
   assert.equal(E.seasonOf('rainforest_lodge', JUL), 'green');
   assert.equal(E.seasonOf('english_hedgerow', Date.UTC(2027, 9, 3)), 'fall');
   const info = E.seasonInfo('eastern_backyard', Date.UTC(2026, 11, 23));

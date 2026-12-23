@@ -1198,12 +1198,12 @@ export function mount(el, ctx) {
     // species whose female looks different: one page, two looks, a "pair seen" stamp once both have visited home
     // a male in his seasonal plumage (winter goldfinch, eclipse fairywren) is still the male of the pair
     const slm = st.seasonLook && st.seasonLook.who === 'm' ? st.seasonLook.variant : null;
-    const maleLook = undefined;   // always the breeding male here; his winter or eclipse look has its own slot under "Through the year"
+    const maleLook = !st.looks.m && slm && st.looks[slm] ? slm : undefined;   // only ever seen in winter (or eclipse): draw him as he was seen
     const pairLooks = { m: st.looks.m || (!!slm && !!st.looks[slm]), f: st.looks.f };
     const pairBlock = st.female && st.seenHome ? `<h3 class="jr-sec">Male &amp; female ${pairLooks.m && pairLooks.f ? '<small class="stamp jr-pair">pair seen</small>' : ''}</h3>
       <div class="jr-looks">${[['m', '♂ male', maleLook], ['f', '♀ female', 'f']].map(([k, label, variant]) => `<div class="jr-look ${pairLooks[k] ? 'seen' : ''} ${k === 'm' ? 'picked' : ''}" data-look="${variant || ''}"${pairLooks[k] ? ` role="button" tabindex="0" aria-label="Show the ${label.slice(2)}"` : ''}>
         ${pairLooks[k] ? birdSVG(id, { pose: 'perch', size: 104, variant, props: false }) : silhouette(id, 104, false)}
-        <span class="jr-look-cap">${label}${!pairLooks[k] ? ' · not yet' : k === 'm' && !st.looks.m && st.seasonLook ? ` · seen in ${esc(st.seasonLook.label)} dress` : ''}</span></div>`).join('')}</div>
+        <span class="jr-look-cap">${label}${!pairLooks[k] ? ' · not yet' : k === 'm' && maleLook ? ` · ${esc(st.seasonLook.label)} dress` : ''}</span></div>`).join('')}</div>
       ${b.femaleNote ? `<p class="jr-look-note note">${esc(b.femaleNote)}</p>` : ''}` : '';
     // species whose male and female look alike (or nearly): a short note on how the pair can still be told apart
     const alikeBlock = !st.female && st.seenHome && b.alikeNote ? `<h3 class="jr-sec">Male &amp; female <small class="stamp jr-pair">look alike</small></h3>
@@ -1211,7 +1211,7 @@ export function mount(el, ctx) {
     // seasonal plumage (v12): the usual look and the seasonal one (winter goldfinch and starling, eclipse fairywren)
     const sl = st.seasonLook;
     const seasonBlock = sl && st.seenHome ? `<h3 class="jr-sec">Through the year ${st.looks[sl.variant] && st.looks.m ? '<small class="stamp jr-pair">both seen</small>' : ''}</h3>
-      <div class="jr-looks">${[['m', sl.variant === 'e' ? '♂ breeding blue' : sl.who === 'all' ? 'spring & summer' : '♂ summer', undefined], [sl.variant, sl.variant === 'e' ? '♂ in eclipse' : sl.who === 'all' ? 'winter' : '♂ winter', sl.variant]].map(([k, label, variant]) => `<div class="jr-look ${st.looks[k] ? 'seen' : ''} ${k === 'm' ? 'picked' : ''}" data-look="${variant || ''}"${st.looks[k] ? ` role="button" tabindex="0" aria-label="Show the ${esc(label)} look"` : ''}>
+      <div class="jr-looks">${[['m', sl.variant === 'e' ? '♂ breeding blue' : sl.who === 'all' ? 'spring & summer' : '♂ summer', undefined], [sl.variant, sl.variant === 'e' ? '♂ in eclipse' : sl.who === 'all' ? 'winter' : '♂ winter', sl.variant], ...(sl.fVariant ? [[sl.fVariant, '♀ winter', sl.fVariant]] : [])].map(([k, label, variant]) => `<div class="jr-look ${st.looks[k] ? 'seen' : ''} ${k === 'm' ? 'picked' : ''}" data-look="${variant || ''}"${st.looks[k] ? ` role="button" tabindex="0" aria-label="Show the ${esc(label)} look"` : ''}>
         ${st.looks[k] ? birdSVG(id, { pose: 'perch', size: 104, variant, props: false }) : silhouette(id, 104, false)}
         <span class="jr-look-cap">${label}${st.looks[k] ? '' : ' · not yet'}</span></div>`).join('')}</div>
       <p class="jr-look-note note">${esc(SEASON_NOTES[id] || '')} ${esc(seasonMonths(sl.months))}</p>` : '';

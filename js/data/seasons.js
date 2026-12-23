@@ -3,9 +3,9 @@
 // Months are calendar months, January = index 0, read in UTC by the engine (a few hours either side of midnight on
 // the 1st never matter). Every table is keyed by species id; a species missing from a table simply has no entry.
 
-/** How each home region's year turns. 'north' and 'south' are the temperate hemispheres; 'tropic' has a dry season
- *  (December to April) and a green, rainy season (May to November): Costa Rica's "verano" and "invierno" as the Central
- *  Valley and the Pacific side know them (the Caribbean slope is wet nearly all year, so the lodge is not placed there). */
+/** How each home region's year turns. 'north' and 'south' are the temperate hemispheres; 'tropic' is the lodge on
+ *  Costa Rica's Caribbean slope (its birds are Caribbean-slope birds): wet nearly all year, with two drier spells,
+ *  February to April and September to October ('dry'); the rest is the green, rainy season, wettest in December. */
 export const REGION_CLIMATE = {
   eastern_backyard: 'north',
   pacific_coast: 'north',
@@ -20,7 +20,7 @@ const W = 'winter', SP = 'spring', SU = 'summer', FA = 'fall', DRY = 'dry', GREE
 export const SEASON_BY_MONTH = {
   north: [W, W, SP, SP, SP, SU, SU, SU, FA, FA, FA, W],
   south: [SU, SU, FA, FA, FA, W, W, W, SP, SP, SP, SU],
-  tropic: [DRY, DRY, DRY, DRY, GREEN, GREEN, GREEN, GREEN, GREEN, GREEN, GREEN, DRY],
+  tropic: [GREEN, DRY, DRY, DRY, GREEN, GREEN, GREEN, GREEN, DRY, DRY, GREEN, GREEN],
 };
 export const SEASON_NAMES = { winter: 'Winter', spring: 'Spring', summer: 'Summer', fall: 'Autumn', dry: 'Dry season', green: 'Green season' };
 
@@ -40,7 +40,7 @@ export const MIGRANT_MONTHS = {
   varied_thrush:             [1, 1, 0.5, 0, 0, 0, 0, 0, 0, 0.5, 1, 1],      // comes down to lowland yards in the cold months
   phainopepla:               [1, 1, 1, 1, 0.5, 0, 0, 0, 0, 0.5, 1, 1],      // winters on desert mistletoe, summers in cooler canyons
   indigo_bunting:            [0, 0, 0, 0.3, 1, 1, 1, 1, 1, 0.4, 0, 0],      // (1.10.0 bird) May to September, winters in Central America
-  rufous_hummingbird:        [0, 0.3, 0.8, 1, 1, 1, 1, 1, 0.5, 0, 0, 0],    // (1.10.0 bird) first hummer back in early spring, heads south from late summer
+  rufous_hummingbird:        [0, 0.3, 0.8, 1, 1, 1, 1, 0.5, 0.3, 0, 0, 0],    // (1.10.0 bird) first hummer back in early spring, heads south from late summer
   white_winged_dove:         [0.3, 0.3, 0.6, 1, 1, 1, 1, 1, 0.8, 0.5, 0.3, 0.3], // pours into the Sonoran desert for the saguaro bloom and fruit; a few now stay the winter in town
   bohemian_waxwing:          [1, 1, 0.5, 0, 0, 0, 0, 0, 0, 0.2, 1, 1],      // a winter irruption from Scandinavia, late October to March
 };
@@ -56,7 +56,7 @@ export const SEASON_LOOKS = {
   // fresh autumn feathers have white and buff tips (the "stars"), worn away by spring; the bill goes dark in winter
   common_starling: { variant: 'w', label: 'winter', who: 'all', months: [1, 0.6, 0.3, 0, 0, 0, 0, 0, 0.6, 1, 1, 1] },
   // after breeding many males moult to brown "eclipse" plumage (blue tail and wings, a black bill); older males may stay blue
-  splendid_fairywren: { variant: 'e', label: 'eclipse', who: 'm', months: [0.1, 0, 0.3, 0.6, 0.6, 0.6, 0.4, 0.2, 0, 0, 0, 0] },
+  splendid_fairywren: { variant: 'e', label: 'eclipse', who: 'm', months: [0.1, 0.2, 0.3, 0.6, 0.6, 0.6, 0.4, 0.2, 0, 0, 0, 0] },
 };
 
 /** What the seasonal look is, in the player's notebook voice (journal "Through the year", the porch card). */

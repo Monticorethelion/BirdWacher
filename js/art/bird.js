@@ -1041,10 +1041,10 @@ VARIANTS.american_goldfinch.w = { label: 'winter', o: (b) => ({ body: '#a49a6e',
   wing: { ...b.wing, c: K, marks: [['#f2d02e', 0.1, -0.04, 0.3, 0.6], ['#eadbb4', 0.3, 0.3, 0.06, 0.5, 15], ['#eadbb4', 0.66, 0.62, 0.32, 0.12]] },
   tail: { ...b.tail, c: '#2f2b28' }, bill: { ...b.bill, c: '#8c8580' }, face: {} }) };
 // American goldfinch female in winter: the dullest bird at the feeder, brown-grey above and buff-grey below, a faint
-// yellow wash on the throat, brownish-black wings with buff bars, no yellow shoulder, a dark bill
+// yellow wash on the throat, brown wings (not the male's black) with buffy bars, no yellow shoulder, a dark bill
 VARIANTS.american_goldfinch.wf = { label: 'winter female', o: (b) => ({ body: '#9a9178', hc: '#9e9478',
   marks: [under('#d8d0bc'), [W, -0.78, 0.5, 0.4, 0.4]], hm: [['#cfc48e', 0.58, 0.8, 0.5, 0.38]],
-  wing: { ...b.wing, c: '#463f38', marks: [['#e0d0aa', 0.3, 0.3, 0.05, 0.5, 15], ['#e0d0aa', 0.66, 0.62, 0.3, 0.1]] },
+  wing: { ...b.wing, c: '#5e5246', marks: [['#dcc496', 0.3, 0.3, 0.06, 0.5, 15], ['#dcc496', 0.66, 0.62, 0.3, 0.12]] },
   tail: { ...b.tail, c: '#3c3732' }, bill: { ...b.bill, c: '#8e8780' }, face: {} }) };
 // Common starling in winter: the fresh feathers end in white and buff spots (the "stars"), far more of them than in
 // spring, buff edges on the wing feathers, and the bill goes dark
@@ -1093,12 +1093,15 @@ const leucOf = (keepCarotenoid) => (h) => {
   const [hh, s, l] = hsl(h);
   if (keepCarotenoid && s > 0.45 && l > 0.25 && l < 0.85 && (hh <= 62 || hh >= 330)) return fromHsl(hh, s * 0.85, Math.min(0.8, l + 0.08));
   const blue = hh >= 180 && hh <= 280;                     // structural blue needs the melanin under it: it fades nearly to white
-  return fromHsl(hh, Math.min(blue ? 0.22 : 0.42, s * (blue ? 0.3 : 0.5)), 0.66 + 0.31 * l);
+  return fromHsl(hh, Math.min(blue ? 0.22 : 0.4, s * (blue ? 0.3 : 0.45)), 0.72 + 0.26 * l);
 };
 const leuc = leucOf(true);
 // birds whose reds and oranges are melanin, not carotenoid: a hummingbird's gorget (iridescence built on melanin), the
 // robin's and bluebird's rufous breasts. A leucistic one loses those too, to a faint peach or pink.
-const LEUC_MELANIN = new Set(['ruby_throated_hummingbird', 'annas_hummingbird', 'costas_hummingbird', 'rufous_hummingbird', 'american_robin', 'eastern_bluebird']);
+// Chestnut and rufous are melanin too (wrens, towhees, the oropendola's body, a quail's flanks, a kookaburra's tail).
+const LEUC_MELANIN = new Set(['ruby_throated_hummingbird', 'annas_hummingbird', 'costas_hummingbird', 'rufous_hummingbird', 'american_robin', 'eastern_bluebird',
+  'carolina_wren', 'chestnut_backed_chickadee', 'cactus_wren', 'gambels_quail', 'laughing_kookaburra', 'montezuma_oropendola', 'spotted_towhee',
+  'black_headed_grosbeak', 'rufous_collared_sparrow', 'eurasian_wren']);
 // a saffron yellow, not mustard: full saturation and lifted, keeping the darker feathers a shade deeper
 const xanth = (h) => { const [hh, s, l] = hsl(h); return s > 0.28 && (hh >= 330 || hh <= 38) ? fromHsl(48, Math.max(0.86, Math.min(1, s * 1.05)), Math.min(0.74, 0.36 + l * 0.5)) : h; };
 const PIED_W = '#f8f3e8';

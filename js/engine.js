@@ -176,9 +176,9 @@ export const TUNING = {
   },
   // rare plumages (v12): now and then a visitor is leucistic, pied, yellow or blue (one rare look per species)
   rare: {
-    chance: [1 / 1500, 1 / 750, 1 / 330, 1 / 150, 1 / 70],   // per home visit, by rarity (rarer birds roll more often: they visit far less)
+    chance: [1 / 2100, 1 / 1050, 1 / 470, 1 / 210, 1 / 100],   // per home visit, by rarity (rarer birds roll more often: they visit far less)
     stayMult: 1.5,                       // a rare-look bird stays this much longer, so the player has a chance to see it
-    photoCoins: 25,                      // its first photo pays photoCoins x rarityCoin coins ...
+    photoCoins: 60,                      // its first photo pays photoCoins x rarityCoin coins ...
     photoFeathers: 2,                    // ... and this many golden feathers
   },
   // away
@@ -360,6 +360,7 @@ export function migrate(saved) {
     ne.looks = { m: lk ? !!lk.m : !!ne.seenHome, f: lk ? !!lk.f && !!BIRD_BY_ID[id].female : false };
     const sl = SEASON_LOOKS[id];                   // v12: a seasonal look (winter, eclipse) once it has visited in it
     if (sl && lk && lk[sl.variant]) ne.looks[sl.variant] = true;
+    if (sl && sl.fVariant && lk && lk[sl.fVariant] && ne.looks.f) ne.looks[sl.fVariant] = true;
     // v12: the species' rare look, once one has visited: {look, firstAt, seen, photo (its best photo, or null)}
     const r = e.rare;
     if (r && typeof r === 'object' && typeof r.firstAt === 'number' && isFinite(r.firstAt)) {
@@ -1759,6 +1760,7 @@ function land(state, bird, why, place, phase, t, events) {
       e.looks ||= { m: false, f: false };            // entries made before female looks (or by hand) get the field on first use
       const newLook = !first && !!jl && !e.looks[jl];
       e.looks[jl || 'm'] = true;
+      if (jl !== look) e.looks[look] = true;          // a female's seasonal look ('wf') is the female, and its own tile too
       events.push({ type: 'birdArrived', at: t, speciesId: bird.id, visitorId: v.id, spot: v.spot, itemId, first, why, look, ...(morph ? { morph } : {}) });
       if (first) events.push({ type: 'newSpecies', at: t, speciesId: bird.id, look });
       if (newLook) events.push({ type: 'newLook', at: t, speciesId: bird.id, look: jl });
@@ -3043,8 +3045,8 @@ export function birdStatus(state, speciesId) {
   const onHomeList = state.homeList.includes(speciesId);
   return { speciesId, bird, onHomeList, enabled: onHomeList && isEnabled(state, speciesId), known: e.seenHome || e.seenAway || onHomeList,
     seenHome: e.seenHome, seenAway: e.seenAway, visits: e.visits, firstSeenAt: e.firstSeenAt, firstSeenAwayAt: e.firstSeenAwayAt, lastSeenAt: e.lastSeenAt,
-    looks: { m: !!e.looks?.m, f: !!e.looks?.f, ...(SEASON_LOOKS[speciesId] ? { [SEASON_LOOKS[speciesId].variant]: !!e.looks?.[SEASON_LOOKS[speciesId].variant] } : {}) }, female: !!bird.female,
-    seasonLook: SEASON_LOOKS[speciesId] ? { variant: SEASON_LOOKS[speciesId].variant, label: SEASON_LOOKS[speciesId].label, who: SEASON_LOOKS[speciesId].who, months: SEASON_LOOKS[speciesId].months.slice() } : null,
+    looks: { m: !!e.looks?.m, f: !!e.looks?.f, ...(SEASON_LOOKS[speciesId] ? { [SEASON_LOOKS[speciesId].variant]: !!e.looks?.[SEASON_LOOKS[speciesId].variant] } : {}), ...(SEASON_LOOKS[speciesId]?.fVariant ? { [SEASON_LOOKS[speciesId].fVariant]: !!e.looks?.[SEASON_LOOKS[speciesId].fVariant] } : {}) }, female: !!bird.female,
+    seasonLook: SEASON_LOOKS[speciesId] ? { variant: SEASON_LOOKS[speciesId].variant, label: SEASON_LOOKS[speciesId].label, who: SEASON_LOOKS[speciesId].who, fVariant: SEASON_LOOKS[speciesId].fVariant || null, months: SEASON_LOOKS[speciesId].months.slice() } : null,
     migrant: migrantInfo(speciesId, state.lastTick),
     rareLook: rareLookOf(speciesId), rare: e.rare ? { look: e.rare.look, firstAt: e.rare.firstAt, seen: e.rare.seen, photo: e.rare.photo || null } : null,
     hasKeepsake: !!e.keepsakeAt, keepsakeAt: e.keepsakeAt, keepsakeVisits: typeof e.keepsakeVisits === 'number' ? e.keepsakeVisits : null, keepsakeMood: keepsakeOdds(state, speciesId).mood, photos: e.photos, bestPhoto: e.photos[0] || null, bestQuality: e.bestQuality, photoCount: e.photoCount,
