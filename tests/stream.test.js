@@ -722,7 +722,10 @@ test('feeder cam: a new channel gets a rookie boost on tips and the snack fund t
   assert.ok(rookie.net > 15, 'the very first free-seed stream pays a real amount');
 });
 
-test('feeder cam: each place brings its own cast (the birds it is known for come more often there)', () => {
+test('feeder cam: each place brings its own cast (the birds it is known for come more often there)', (tt) => {
+  // the seasons are switched off here (T0 is in January, when the oriole is mostly away); migrants have their own tests
+  const straggler = E.TUNING.season.straggler; E.TUNING.season.straggler = 1;
+  tt.after(() => { E.TUNING.season.straggler = straggler; });
   const s = rich(47, 800);
   const t = s.lastTick;
   s.openingUntil = 0;   // word has got round: rare birds come at their full rate

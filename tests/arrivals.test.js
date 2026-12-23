@@ -7,6 +7,8 @@ import { BIRDS, BIRD_BY_ID, REGIONS } from '../js/data/birds.js';
 import { ITEMS, ITEM_BY_ID } from '../js/data/items.js';
 
 const T0 = 1_800_000_000_000;
+/** Switch the seasons off for one test (migrants come at their full rate all year). */
+const seasonsOff = (tt) => { const was = E.TUNING.season.straggler; E.TUNING.season.straggler = 1; tt.after(() => { E.TUNING.season.straggler = was; }); };
 const MIN = 60000, HOUR = 60 * MIN, DAY = 24 * HOUR;
 const T = E.TUNING;
 function start(seed = 1, regionId = 'eastern_backyard') {
@@ -52,7 +54,8 @@ const SPECIALISTS = [
   ['outback_station', 'galah', {}],
 ];
 
-test('a sole eligible species never arrives faster than its own formula rate, whatever its rarity', () => {
+test('a sole eligible species never arrives faster than its own formula rate, whatever its rarity', (tt) => {
+  seasonsOff(tt);   // T0 is in January: the migrants among these birds have their own tests (seasons.test.js)
   for (const [home, id, setup] of SPECIALISTS) {
     const bird = BIRD_BY_ID[id];
     const formula = T.visitsPerHour[bird.rarity - 1] * ITEM_BY_ID[setup.feeder || 'tray_feeder'].draw;
@@ -246,7 +249,8 @@ test('paid seed is never a trap: mixed-seed eaters keep trickling in, and better
   }
 });
 
-test('an honest chase of a rarity-5 bird: first visit within a day; its keepsake is a long-tail find that the right setup brings closer', () => {
+test('an honest chase of a rarity-5 bird: first visit within a day; its keepsake is a long-tail find that the right setup brings closer', (tt) => {
+  seasonsOff(tt);   // T0 is in January: the migrants among these birds have their own tests (seasons.test.js)
   for (const [home, id, setup] of SPECIALISTS.filter(x => BIRD_BY_ID[x[1]].rarity === 5)) {
     const plain = [], cosy = [];
     const likes = BIRD_BY_ID[id].likes.slice(0, 2);

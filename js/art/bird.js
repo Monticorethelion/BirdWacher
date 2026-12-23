@@ -951,6 +951,76 @@ const VARIANTS = {
   red_legged_honeycreeper: { f: { label: 'female', o: (b) => ({ body: '#7d8a44', marks: [under('#d6d082'), ...spots('#a2a45a', 0.5, 0.55, 0.4, 0.25, 7, 0.14, 0.03, -10)], hc: '#7d8a44', hm: [['#c8cc8a', 0.3, -0.42, 0.55, 0.09, -6], ['#d6d082', 0.6, 0.72, 0.5, 0.36]], dark: 0, legC: '#f2647e', legW: 2.5, lining: '#d8d27a', wing: { c: '#56602c', marks: [['#8a925a', 0.55, 0.32, 0.03, 0.45, 15]] }, tail: { ...b.tail, c: '#4e5628' } }) } }, // olive-drab, buff-yellow below, faintly streaked, a pale brow, the long black bill and pink-red legs
   budgerigar: { blue: { label: 'blue morph', o: (b) => ({ body: '#5aa6e8', hc: '#f6f4ea', wing: { ...b.wing, c: '#eef0ee' }, tail: { ...b.tail, c: '#2a3a8a' } }) } },
 };
+// seasonal plumage (v12, js/data/seasons.js SEASON_LOOKS): the engine's lookOf gives these ids in their months
+// American goldfinch male in winter: no black cap, a dull olive-brown back, buff-grey below with only the face and throat
+// still yellowish, black wings with bold buff wingbars and the male's yellow shoulder, a dark grey bill
+VARIANTS.american_goldfinch.w = { label: 'winter', o: (b) => ({ body: '#a49a6e', hc: '#ab9f6c',
+  marks: [under('#d9d1b4'), [W, -0.78, 0.5, 0.4, 0.4], ['#bdb084', 0.15, -0.55, 0.8, 0.3]],
+  hm: [['#cbbb66', 0.58, 0.8, 0.6, 0.44]],
+  wing: { ...b.wing, c: K, marks: [['#f0cc3a', 0.06, -0.1, 0.14, 0.34], ['#eadbb4', 0.3, 0.3, 0.06, 0.5, 15], ['#eadbb4', 0.66, 0.62, 0.32, 0.12]] },
+  tail: { ...b.tail, c: '#2f2b28' }, bill: { ...b.bill, c: '#8c8580' }, face: {} }) };
+// Common starling in winter: the fresh feathers end in white and buff spots (the "stars"), far more of them than in
+// spring, buff edges on the wing feathers, and the bill goes dark
+VARIANTS.common_starling = { w: { label: 'winter', o: (b) => ({
+  marks: [...b.marks.slice(0, 3), ...spots('#fff4d6', 0.15, 0.25, 0.9, 0.8, 34, 0.1, 0.085), ...spots('#e8d0a0', -0.2, -0.45, 0.7, 0.35, 10, 0.08, 0.07)],
+  hm: [...b.hm.slice(0, 3), ...spots('#fff4d6', -0.45, -0.15, 0.4, 0.4, 7, 0.07, 0.07), ...spots('#fff4d6', 0.5, 0.8, 0.35, 0.25, 4, 0.06, 0.06)],
+  wing: { ...b.wing, marks: [...b.wing.marks, ...bars('#c8a06a', 0.35, 0.6, 4, 0.2, 0.12, 0.035, 15)] },
+  bill: { ...b.bill, c: '#3a3432' } }) } };
+// Splendid fairywren male in eclipse (after breeding): brown above and pale below like a female, but a black bill,
+// no chestnut mask, blue-washed wings and a deep blue tail
+VARIANTS.splendid_fairywren.e = { label: 'eclipse', o: () => ({ band: null, body: '#978a78', marks: [under('#ebe3d3')], hc: '#9e907e',
+  hm: [['#d8d0c2', 0.62, -0.05, 0.22, 0.12, 6]], eye: { ring: '#e8e0d0', ringW: 1.2 }, dark: 0,
+  wing: { c: '#7486ae', marks: [['#5f74a6', 0.85, 0.1, 0.3, 0.5]] }, tail: { c: '#3360cc', len: 32, w0: 3.2, w1: 3.5, end: 'round', droop: -64 }, bill: { L: 0.34, D: 0.2, c: K } }) };
+
+// ───────────────────────── rare plumages (v12) ─────────────────────────
+// birdSVG(id, { morph }) redraws the bird in its rare look, over whatever plumage (male, female, seasonal) it wears:
+//   'leucistic' pale all over (the pigment washed out to cream; eyes, bill and legs keep their colour), the pattern a ghost
+//   'pied'      splashed with white: a white blaze on the face, patches on the body and wing (partial leucism)
+//   'yellow'    xanthochroism: every red or orange feather turned yellow (a yellow cardinal)
+//   'blue'      the budgerigar's blue morph (its existing 'blue' variant)
+export const BIRD_MORPHS = ['leucistic', 'pied', 'yellow', 'blue'];
+const PLUMAGE = ['body', 'marks', 'hc', 'hm', 'hback', 'crest', 'wing', 'tail', 'lining', 'band', 'face'];
+const HEX = /^#(?:[0-9a-f]{3}){1,2}$/i;
+function mapColors(v, fn) {
+  if (typeof v === 'string') return HEX.test(v) ? fn(v) : v;
+  if (Array.isArray(v)) return v.map((x) => mapColors(x, fn));
+  if (v && typeof v === 'object') { const o = {}; for (const k of Object.keys(v)) o[k] = mapColors(v[k], fn); return o; }
+  return v;
+}
+function hsl(h) {
+  const [r, g, b] = hex2rgb(h).map((x) => x / 255), mx = Math.max(r, g, b), mn = Math.min(r, g, b), l = (mx + mn) / 2;
+  if (mx === mn) return [0, 0, l];
+  const d = mx - mn, s = l > 0.5 ? d / (2 - mx - mn) : d / (mx + mn);
+  const hh = mx === r ? (g - b) / d + (g < b ? 6 : 0) : mx === g ? (b - r) / d + 2 : (r - g) / d + 4;
+  return [hh * 60, s, l];
+}
+function fromHsl(hh, s, l) {
+  const q = l < 0.5 ? l * (1 + s) : l + s - l * s, p = 2 * l - q;
+  const ch = (t) => { t = (t + 360) % 360 / 360; if (t < 1 / 6) return p + (q - p) * 6 * t; if (t < 0.5) return q; if (t < 2 / 3) return p + (q - p) * (2 / 3 - t) * 6; return p; };
+  return '#' + [ch(hh + 120), ch(hh), ch(hh - 120)].map((x) => Math.round(Math.max(0, Math.min(1, x)) * 255).toString(16).padStart(2, '0')).join('');
+}
+// leucistic: lift every colour most of the way to warm cream, keeping a little of its own hue and its lightness order
+const leuc = (h) => { const [hh, s, l] = hsl(h); return fromHsl(hh, Math.min(0.42, s * 0.5), 0.7 + 0.27 * l); };
+// xanthochroic: reds, pinks and oranges become yellow of the same strength; everything else is left alone
+const xanth = (h) => { const [hh, s, l] = hsl(h); return s > 0.28 && (hh >= 330 || hh <= 38) ? fromHsl(50, Math.min(1, s * 1.05), Math.min(0.72, Math.max(0.5, l + 0.06))) : h; };
+const PIED_W = '#f8f3e8';
+function morphCfg(c, morph, id) {
+  if (morph === 'leucistic' || morph === 'yellow') {
+    const fn = morph === 'leucistic' ? leuc : xanth, o = { ...c };
+    for (const k of PLUMAGE) if (o[k] !== undefined) o[k] = mapColors(o[k], fn);
+    if (morph === 'leucistic') o.dark = 0;                  // a pale head: the eye's light rim is not needed
+    return o;
+  }
+  if (morph === 'pied') {                                  // patches seeded by the species, so a pied bird always looks the same
+    const r = rngFrom(id + ':pied'), j = (a) => (r() - 0.5) * a;
+    const o = { ...c };
+    o.hm = [...(c.hm || []), [PIED_W, 0.35 + j(0.2), -0.35 + j(0.2), 0.42, 0.3, j(40)], [PIED_W, 0.62, 0.72 + j(0.1), 0.3, 0.24]];
+    o.marks = [...(c.marks || []), [PIED_W, 0.1 + j(0.3), 0.35 + j(0.2), 0.42, 0.3, j(50)], [PIED_W, -0.45 + j(0.2), -0.1 + j(0.3), 0.26, 0.22, j(50)]];
+    o.wing = { ...(c.wing || {}), marks: [...((c.wing && c.wing.marks) || []), [PIED_W, 0.45 + j(0.2), 0.15 + j(0.2), 0.28, 0.2, j(40)]] };
+    return o;
+  }
+  return c;
+}
 /** The extra looks a species can show: [{ id: 'f' | 'juv' | 'blue', label }]. Empty for species with one look. */
 export function birdVariants(speciesId) { return Object.entries(VARIANTS[speciesId] || {}).map(([id, v]) => ({ id, label: v.label })); }
 
@@ -1529,7 +1599,8 @@ function build(id, c0, pose, uid, flip, opts = {}) {
   NOPROPS = opts.props === false || !!opts.gift;
   const meta = BIRD_BY_ID[id];
   const V = opts.variant && VARIANTS[id] && VARIANTS[id][opts.variant];
-  const c = { ...DEF, ...c0, ...(SIG[id] || {}), ...(V ? V.o(c0) : {}) };
+  let c = { ...DEF, ...c0, ...(SIG[id] || {}), ...(V ? V.o(c0) : {}) };
+  if (opts.morph) c = morphCfg(c, opts.morph, id);
   const P = poseSpec(pose, c);
   const face = { ...(c.face || {}), ...(P.face || {}) };
   const hc = c.hc || c.body;
@@ -1970,7 +2041,9 @@ function unknownBird(id, size, flip) {
  * `gift: true` (optional, not in the base contract) draws the bird carrying its own keepsake in its bill.
  * An unknown species id warns once on the console and returns a dashed "?" placeholder (data-unknown="1").
  */
-export function birdSVG(speciesId, { pose = 'perch', size = 96, flip = false, gift = false, strict = false, edge, variant, props } = {}) {
+export function birdSVG(speciesId, { pose = 'perch', size = 96, flip = false, gift = false, strict = false, edge, variant, props, morph } = {}) {
+  if (morph === 'blue') { if (VARIANTS[speciesId] && VARIANTS[speciesId].blue) variant = 'blue'; morph = undefined; }   // the budgie's blue is its own look
+  if (morph && !BIRD_MORPHS.includes(morph)) { if (strict) throw new Error(`[bird art] unknown morph "${morph}"`); morph = undefined; }
   const cfg = hasBird(speciesId) ? SPECIES[speciesId] : null;
   if (!cfg) { unknownId('species', speciesId, strict); return unknownBird(speciesId, size, !!flip); }
   if (!BIRD_POSES.includes(pose)) { if (strict) throw new Error(`[bird art] unknown pose "${pose}"`); warnOnce('pose', pose); pose = 'perch'; }
@@ -1979,7 +2052,7 @@ export function birdSVG(speciesId, { pose = 'perch', size = 96, flip = false, gi
   const px = Number(size) || 96;
   LOD = px <= 56 ? 1 : 0;
   let inner;
-  try { inner = build(String(speciesId), cfg, pose, uid, !!flip, { gift, variant, props }); } finally { LOD = 0; }
+  try { inner = build(String(speciesId), cfg, pose, uid, !!flip, { gift, variant, props, morph }); } finally { LOD = 0; }
   // Built-in die-cut edge: a cream rim around the whole silhouette, so small sprites stay readable on any ground
   // even when the caller does not wrap them in `.sticker`. On by default up to 64px; `edge: true/false` forces it.
   if (edge ?? px <= 64) {
@@ -1987,7 +2060,7 @@ export function birdSVG(speciesId, { pose = 'perch', size = 96, flip = false, gi
     inner = `<filter id="${uid}E" x="-5%" y="-5%" width="110%" height="110%" color-interpolation-filters="sRGB"><feMorphology in="SourceAlpha" operator="dilate" radius="${f(r)}" result="d"/><feFlood flood-color="#fffaf0"/><feComposite in2="d" operator="in"/><feMerge><feMergeNode/><feMergeNode in="SourceGraphic"/></feMerge></filter><g filter="url(#${uid}E)">${inner}</g>`;
   }
   const vn = variant && VARIANTS[speciesId] && VARIANTS[speciesId][variant] ? variant : '';
-  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${VB} ${VB}" width="${size}" height="${size}" class="bird-art bird-art--${pose}" data-bird="${speciesId}" data-pose="${pose}"${vn ? ` data-variant="${vn}"` : ''} role="img" aria-label="${name}${vn ? ` (${VARIANTS[speciesId][vn].label})` : ''}">${inner}</svg>`;
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${VB} ${VB}" width="${size}" height="${size}" class="bird-art bird-art--${pose}" data-bird="${speciesId}" data-pose="${pose}"${vn ? ` data-variant="${vn}"` : ''}${morph ? ` data-morph="${morph}"` : ''} role="img" aria-label="${name}${vn ? ` (${VARIANTS[speciesId][vn].label})` : ''}${morph ? ` (${morph})` : ''}">${inner}</svg>`;
 }
 
 // ───────────────────────── keepsakes ─────────────────────────

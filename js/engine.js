@@ -10,10 +10,11 @@
 // on the state, so advancing in one big jump or in a thousand small steps gives the same result.
 import { BIRDS, BIRD_BY_ID, REGIONS } from './data/birds.js';
 import { EXPEDITIONS, EXPEDITION_BY_ID, EXPEDITION_BIRD_BY_ID } from './data/expeditions.js';
+import { REGION_CLIMATE, SEASON_BY_MONTH, SEASON_NAMES, MIGRANT_MONTHS, SEASON_LOOKS, RARE_LOOKS, RARE_LOOK_DEFAULT } from './data/seasons.js';
 import { ITEMS, ITEM_BY_ID, SEED_SIZES, SIZE_BY_ID, PANTRY_LEVELS, STREAM_TREATS, TREAT_BY_ID, STREAM_TREAT_MAX, STREAM_STAGES, STAGE_BY_ID,
   STREAM_VESSELS, VESSEL_BY_ID, VESSEL_MAX, STREAM_DECOR, DECOR_BY_ID, STREAM_LOCATIONS, LOCATION_BY_ID, CRITTER_BY_ID, STREAM_LAYERS, STREAM_STYLE_OF } from './data/items.js';
 
-export const VERSION = 11;
+export const VERSION = 12;
 const MIN = 60 * 1000, HOUR = 60 * MIN, DAY = 24 * HOUR;
 
 // ───────────────────────────── tuning ─────────────────────────────
@@ -168,6 +169,18 @@ export const TUNING = {
     legendFeathers: 3, completeFeathers: 5,
     logMax: 60,                          // expeditionLog keeps the latest this many
   },
+  // seasons (v12): the real calendar, per region (js/data/seasons.js)
+  season: {
+    straggler: 0.1,                      // a migrant out of its months still comes at this share of its rate (a few stay behind)
+    backAfterDays: 60,                   // a migrant's first visit after this long away, in its months, is "back for the season"
+  },
+  // rare plumages (v12): now and then a visitor is leucistic, pied, yellow or blue (one rare look per species)
+  rare: {
+    chance: [1 / 1500, 1 / 750, 1 / 330, 1 / 150, 1 / 70],   // per home visit, by rarity (rarer birds roll more often: they visit far less)
+    stayMult: 1.5,                       // a rare-look bird stays this much longer, so the player has a chance to see it
+    photoCoins: 25,                      // its first photo pays photoCoins x rarityCoin coins ...
+    photoFeathers: 2,                    // ... and this many golden feathers
+  },
   // away
   awayMs: 10 * MIN,
 };
@@ -307,6 +320,7 @@ export function migrate(saved) {
       itemId: onFeeder ? s.porch.feeder.itemId : s.porch.spots[v.spot], seedId: ITEM_BY_ID[v.seedId] ? v.seedId : 'mixed_seed',
       arrivedAt: Math.floor(num(v.arrivedAt, s.lastTick)), leaveAt: Math.floor(num(v.leaveAt, s.lastTick)), stay: 0, liked: !!v.liked, why: ['food', 'scatter', 'decor', 'local'].includes(v.why) ? v.why : 'food', photos: Math.floor(num(v.photos)), poseSeed: num(v.poseSeed) >>> 0 });
     const nv = s.visitors[s.visitors.length - 1];
+    if (v.morph && v.morph === rareLookOf(v.speciesId)) nv.morph = v.morph;   // v12: a rare-look visitor stays rare
     nv.stay = Math.max(1, Math.floor(num(v.stay, nv.leaveAt - nv.arrivedAt)));
   }
   s.cooldowns = {};
@@ -344,6 +358,15 @@ export function migrate(saved) {
     // saves from before female looks: every bird seen at home so far was drawn as the male
     const lk = e.looks && typeof e.looks === 'object' ? e.looks : null;
     ne.looks = { m: lk ? !!lk.m : !!ne.seenHome, f: lk ? !!lk.f && !!BIRD_BY_ID[id].female : false };
+    const sl = SEASON_LOOKS[id];                   // v12: a seasonal look (winter, eclipse) once it has visited in it
+    if (sl && lk && lk[sl.variant]) ne.looks[sl.variant] = true;
+    // v12: the species' rare look, once one has visited: {look, firstAt, seen, photo (its best photo, or null)}
+    const r = e.rare;
+    if (r && typeof r === 'object' && typeof r.firstAt === 'number' && isFinite(r.firstAt)) {
+      const ph = r.photo && typeof r.photo === 'object' && r.photo.speciesId === id && num(r.photo.quality) >= 1 ? { ...r.photo, morph: rareLookOf(id), quality: Math.min(5, Math.floor(num(r.photo.quality))) } : null;
+      ne.rare = { look: rareLookOf(id), firstAt: Math.min(Math.floor(r.firstAt), s.lastTick), seen: Math.max(1, Math.floor(num(r.seen, 1))), photo: ph };
+    } else delete ne.rare;
+    for (const p of ne.photos) if (p.morph && p.morph !== rareLookOf(id)) delete p.morph;
     s.journal[id] = ne;
   }
 
@@ -381,6 +404,9 @@ export function migrate(saved) {
   if (s.away) {
     s.away.expeditionSightings = Array.isArray(s.away.expeditionSightings) ? s.away.expeditionSightings.filter(id => EXPEDITION_BIRD_BY_ID[id]) : [];
     s.away.expeditionReady = s.away.expeditionReady === true;
+    s.away.rareVisits = Array.isArray(s.away.rareVisits) ? s.away.rareVisits.filter(x => x && BIRD_BY_ID[x.speciesId]).map(x => ({ speciesId: x.speciesId, morph: rareLookOf(x.speciesId), first: !!x.first })) : [];
+    s.away.migrantsBack = Array.isArray(s.away.migrantsBack) ? s.away.migrantsBack.filter(id => MIGRANT_MONTHS[id]) : [];
+    s.away.season = SEASON_NAMES[s.away.season] ? s.away.season : null;
   }
   s.stats = { ...base.stats };
   if (saved.stats && typeof saved.stats === 'object') for (const k of Object.keys(base.stats)) s.stats[k] = Math.max(0, num(saved.stats[k]));
@@ -750,10 +776,80 @@ function migrateChannel(saved, s, num) {
 function blankEntry() {
   return { seenHome: false, seenAway: false, visits: 0, firstSeenAt: null, firstSeenAwayAt: null, lastSeenAt: null, keepsakeAt: null, photos: [], photoCount: 0, bestQuality: 0, looks: { m: false, f: false } };
 }
-/** Which plumage a visiting bird wears: 'f' for a female of a species whose female looks different (bird.female), else ''.
- *  Derived from the bird's poseSeed, so it needs no extra save field and never touches the game's random stream. */
-export function lookOf(speciesId, poseSeed) {
-  return BIRD_BY_ID[speciesId]?.female && hashInt(poseSeed >>> 0, 0x5EED) / 4294967296 < T.femaleShare ? 'f' : '';
+/**
+ * Which plumage a visiting bird wears: 'f' for a female of a species whose female looks different (bird.female);
+ * with a time `t`, a seasonal look in its months ('w' winter, 'e' eclipse; see SEASON_LOOKS); else '' (the male, or
+ * the species' only look). Derived from the bird's poseSeed (and the month), so it needs no extra save field and never
+ * touches the game's random stream. Pass the visit's arrival time, so a bird never changes plumage mid-visit.
+ */
+export function lookOf(speciesId, poseSeed, t) {
+  const bird = BIRD_BY_ID[speciesId];
+  const female = !!bird?.female && hashInt(poseSeed >>> 0, 0x5EED) / 4294967296 < T.femaleShare;
+  if (female) return 'f';
+  const sl = t === undefined || t === null ? null : SEASON_LOOKS[speciesId];
+  if (sl && (sl.who === 'all' || sl.who === 'm') && hashInt(poseSeed >>> 0, 0x5EA5) / 4294967296 < sl.months[monthOf(t)]) return sl.variant;
+  return '';
+}
+/** The look a visitor (or a photo) wears: lookOf at the moment it arrived. */
+export function visitorLook(v) { return v ? lookOf(v.speciesId, v.poseSeed, v.arrivedAt) : ''; }
+/**
+ * The rare look a visit would roll from its poseSeed: 'leucistic' | 'pied' | 'yellow' | 'blue', or '' (almost always).
+ * The engine stores the result on the visitor as `morph` (it is only rolled once the opening is over).
+ */
+export function rareOf(speciesId, poseSeed) {
+  const bird = BIRD_BY_ID[speciesId];
+  if (!bird) return '';
+  return hashInt(poseSeed >>> 0, 0xA1B105) / 4294967296 < T.rare.chance[bird.rarity - 1] ? rareLookOf(speciesId) : '';
+}
+/** The one rare look a species can turn up in. */
+export function rareLookOf(speciesId) { return RARE_LOOKS[speciesId] || RARE_LOOK_DEFAULT; }
+
+// ───────────────────────────── the calendar (v12) ─────────────────────────────
+/** Calendar month 0..11 of a timestamp, in UTC (deterministic everywhere; a few hours at midnight on the 1st never matter). */
+export function monthOf(t) { return new Date(t).getUTCMonth(); }
+/** The first instant of the next calendar month after t (UTC). */
+function nextMonthAt(t) { const d = new Date(t); return Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + 1, 1); }
+/** The season id at a region: 'winter' | 'spring' | 'summer' | 'fall', or 'dry' | 'green' in the tropics. */
+export function seasonOf(regionId, t) {
+  return SEASON_BY_MONTH[REGION_CLIMATE[regionId] || 'north'][monthOf(t)];
+}
+/** A region's season for screens: {id, name, climate, month, next: {id, name, at}} (when the season next turns). */
+export function seasonInfo(regionId, t) {
+  const climate = REGION_CLIMATE[regionId] || 'north', id = seasonOf(regionId, t);
+  let at = t;
+  for (let i = 0; i < 12; i++) { at = nextMonthAt(at); if (seasonOf(regionId, at) !== id) break; }
+  const nid = seasonOf(regionId, at);
+  return { id, name: SEASON_NAMES[id], climate, month: monthOf(t), next: { id: nid, name: SEASON_NAMES[nid], at } };
+}
+/** 0..1: how much of a species is around this month (1 for every bird that is not a migrant). */
+export function presenceOf(speciesId, t) {
+  const m = MIGRANT_MONTHS[speciesId];
+  return m ? m[monthOf(t)] : 1;
+}
+/** The multiplier on a species' rate at t: its presence, never below the straggler share. */
+function seasonMult(bird, t) {
+  const m = MIGRANT_MONTHS[bird.id];
+  return m ? Math.max(T.season.straggler, m[monthOf(t)]) : 1;
+}
+/**
+ * A migrant's calendar for screens, or null for a bird that is here all year:
+ * {here: 0..1 now, away: true when out of its months, months: [12 weights], from, to (first and last month it is
+ * fully here, 0..11), back: when it is next fully here (ms; null while here), leaves: when it next starts to leave
+ * (ms; null while away)}.
+ */
+export function migrantInfo(speciesId, t) {
+  const m = MIGRANT_MONTHS[speciesId];
+  if (!m) return null;
+  const now = m[monthOf(t)];
+  const full = m.map(x => x >= 1);
+  let from = full.findIndex((x, i) => x && !full[(i + 11) % 12]), to = full.findIndex((x, i) => x && !full[(i + 1) % 12]);
+  let back = null, leaves = null, at = t;
+  for (let i = 0; i < 12; i++) {
+    at = nextMonthAt(at);
+    if (back === null && now < 1 && m[monthOf(at)] >= 1) back = at;
+    if (leaves === null && now >= 1 && m[monthOf(at)] < 1) leaves = at;
+  }
+  return { here: now, away: now === 0, months: m.slice(), from, to, back, leaves };
 }
 function entry(state, speciesId) { return (state.journal[speciesId] ||= blankEntry()); }
 
@@ -862,7 +958,8 @@ function poolRates(state, t, over) {
     if (!m) continue;
     const regular = bird.rarity <= T.regularMaxRarity;
     const eager = isInvited(state, bird) ? T.invite.eager : 1;   // a standing invitation: keen to see the place
-    const raw = T.visitsPerHour[bird.rarity - 1] * m * eager * (1 + T.reserve.bonus * (state.reserves[bird.region] || 0)) * (bird.rarity >= T.newPorchRarity ? fame : 1);
+    const raw = T.visitsPerHour[bird.rarity - 1] * m * eager * (1 + T.reserve.bonus * (state.reserves[bird.region] || 0)) * (bird.rarity >= T.newPorchRarity ? fame : 1)
+      * seasonMult(bird, t);                                     // migrants: mostly away outside their months (v12)
     if (regular) regSum += raw;
     rows.push({ bird, why, regular, liked, raw, base: 0, rate: 0 });
   }
@@ -1090,7 +1187,7 @@ function stagePool(state, stage, cells, t) {
     const roof = stage.roofOf && stage.roofOf.includes(bird.id) ? S.roofDraw : 1;
     const known = loc && loc.known && loc.known.includes(bird.id) ? (rare ? S.specialistRare : S.specialistDraw) : loc && loc.shun && loc.shun.includes(bird.id) ? S.shunDraw : 1;
     const rate = S.rate[bird.rarity - 1] * T.visitsPerHour[bird.rarity - 1] * Math.sqrt(food) * (1 + T.reserve.bonus * (state.reserves[bird.region] || 0))
-      * (rare ? rareBoost * fame : 1) * where * roof * known;
+      * (rare ? rareBoost * fame : 1) * where * roof * known * seasonMult(bird, t);
     rows.push({ bird, rate, food, favourite });
     total += rate;
   }
@@ -1475,7 +1572,7 @@ function reachable(state, bird) {
   return false;
 }
 function makeOffer(state, t) {
-  const list = state.homeList.filter(id => isEnabled(state, id)).map(id => BIRD_BY_ID[id]).filter(b => reachable(state, b));
+  const list = state.homeList.filter(id => isEnabled(state, id)).map(id => BIRD_BY_ID[id]).filter(b => reachable(state, b) && seasonMult(b, t) >= 0.5);
   if (!list.length) return null;
   const taken = new Set([...state.grants.offers, ...state.grants.active].map(g => g.type));
   // the best portrait the player's gear can honestly manage (a decent pose, a bit of luck) per rarity floor
@@ -1641,19 +1738,33 @@ function land(state, bird, why, place, phase, t, events) {
       stay = Math.round(stay);
       const v = { id: nextId(state, 'v'), speciesId: bird.id, spot: place.spot, perch: place.perch || 0, itemId, seedId: f.seedId, why,
         arrivedAt: t, leaveAt: t + stay, stay, liked: place.liked, photos: 0, poseSeed: Math.floor(rnd(state) * 4294967296) >>> 0 };
+      // a rare plumage (v12): rolled from the poseSeed once the scripted opening is over; it stays longer
+      const morph = phase ? '' : rareOf(bird.id, v.poseSeed);
+      if (morph) { v.morph = morph; v.stay = Math.round(stay * T.rare.stayMult); v.leaveAt = t + v.stay; }
       state.visitors.push(v);
       state.stats.visits++;
       const e = entry(state, bird.id);
       const first = !e.seenHome;
+      const lastSeen = e.lastSeenAt;
       e.visits++; e.lastSeenAt = t;
       if (first) { e.seenHome = true; e.firstSeenAt = t; }
-      const look = lookOf(bird.id, v.poseSeed);
+      const look = lookOf(bird.id, v.poseSeed, t);
       e.looks ||= { m: false, f: false };            // entries made before female looks (or by hand) get the field on first use
-      const newLook = !first && look === 'f' && !e.looks.f;
+      const newLook = !first && !!look && !e.looks[look];
       e.looks[look || 'm'] = true;
-      events.push({ type: 'birdArrived', at: t, speciesId: bird.id, visitorId: v.id, spot: v.spot, itemId, first, why, look });
+      events.push({ type: 'birdArrived', at: t, speciesId: bird.id, visitorId: v.id, spot: v.spot, itemId, first, why, look, ...(morph ? { morph } : {}) });
       if (first) events.push({ type: 'newSpecies', at: t, speciesId: bird.id, look });
       if (newLook) events.push({ type: 'newLook', at: t, speciesId: bird.id, look });
+      if (morph) {
+        const rareFirst = !e.rare;
+        e.rare ||= { look: morph, firstAt: t, seen: 0, photo: null };
+        e.rare.seen++;
+        events.push({ type: 'rareArrived', at: t, speciesId: bird.id, visitorId: v.id, morph, first: rareFirst, leaveAt: v.leaveAt });
+      }
+      // a migrant's first visit after a long time away, in its months: back for the season
+      if (!first && MIGRANT_MONTHS[bird.id] && presenceOf(bird.id, t) >= 0.5 && lastSeen !== null && t - lastSeen > T.season.backAfterDays * DAY) {
+        events.push({ type: 'migrantBack', at: t, speciesId: bird.id, awayMs: t - lastSeen });
+      }
       grantsOnVisit(state, bird.id, t, events);
       // every visitor uses up a little seed (eaten, kicked about, carried off)
       const left = seedAmount(state, t) - T.biteBySize[bird.size];
@@ -1672,8 +1783,15 @@ function photoScore(state, bird, pose, luck, auto) {
 function storePhoto(state, v, quality, pose, t, auto) {
   const e = entry(state, v.speciesId);
   const photo = { id: nextId(state, 'p'), speciesId: v.speciesId, at: t, pose, spot: v.spot, itemId: v.itemId, quality, timeOfDay: timeOfDay(t), auto };
-  const look = lookOf(v.speciesId, v.poseSeed);
+  const look = visitorLook(v);
   if (look) photo.look = look;
+  let rareFirst = false;
+  if (v.morph) {                                   // a rare look's best photo is kept on its own (it never crowds the album)
+    photo.morph = v.morph;
+    e.rare ||= { look: v.morph, firstAt: v.arrivedAt, seen: 1, photo: null };
+    rareFirst = !e.rare.photo;
+    if (rareFirst || quality > e.rare.photo.quality) e.rare.photo = { ...photo };
+  }
   const first = e.photoCount === 0;
   const isBest = quality > e.bestQuality;
   e.photoCount++; state.stats.photos++;
@@ -1682,7 +1800,13 @@ function storePhoto(state, v, quality, pose, t, auto) {
   const kept = e.photos.length <= T.photosKept || e.photos[e.photos.length - 1] !== photo;
   if (e.photos.length > T.photosKept) e.photos.length = T.photosKept;
   e.bestQuality = Math.max(e.bestQuality, quality);
-  return { photo, first, isBest, kept };
+  return { photo, first, isBest, kept, rareFirst };
+}
+/** The first photo of a species' rare look pays a bonus (coins by rarity and golden feathers). */
+function rareBonus(state, bird, photo, t, events) {
+  const reward = { coins: Math.round(T.rare.photoCoins * T.rarityCoin[bird.rarity - 1]), trinkets: 0, feathers: T.rare.photoFeathers };
+  gain(state, reward);
+  events.push({ type: 'rarePhoto', at: t, speciesId: bird.id, morph: photo.morph, photo, reward });
 }
 function discovery(state, bird, t, events) {
   const reward = { coins: Math.round(T.discoveryCoins * T.rarityCoin[bird.rarity - 1]), trinkets: 0, feathers: bird.rarity >= 4 ? 1 : 0 };
@@ -1722,6 +1846,7 @@ function depart(state, v, t, events, reason = 'left') {
     const res = storePhoto(state, v, photoScore(state, bird, pose, rnd(state), true), pose, t, true);
     events.push({ type: 'autoPhoto', at: t, speciesId: bird.id, photo: res.photo, first: res.first, isBest: res.isBest });
     if (res.first) discovery(state, bird, t, events);
+    if (res.rareFirst) rareBonus(state, bird, res.photo, t, events);
     grantsOnPhoto(state, res.photo, t, events);
   }
   events.push({ type: 'birdLeft', at: t, speciesId: bird.id, visitorId: v.id, spot: v.spot, reason });
@@ -1742,6 +1867,7 @@ function depart(state, v, t, events, reason = 'left') {
       gift.trinkets = 1 + (rnd(state) < 0.2 * bird.rarity ? 1 : 0) + (bird.rarity >= 4 ? 1 : 0) + (early ? 1 : 0);
     }
     if (rnd(state) < T.featherChance[r] * share) gift.feathers = 1;
+    if (v.morph && share >= 0.5) gift.feathers = Math.max(gift.feathers, 1);   // a rare-look bird that was not hurried off leaves a golden feather
     if (!e.keepsakeAt) {
       const chance = keepsakeVisitChance(state, bird, v, t) * share;
       if (chance > 0 && rnd(state) < chance) {
@@ -1781,6 +1907,7 @@ function nextEvent(state) {
   const need = footageNeed(state);
   if (need !== null) offer(state.lastTick + need, 'footage');
   offer(state.grants.nextOfferAt, 'grant');
+  offer(nextMonthAt(state.lastTick), 'month');               // the calendar turns a page (v12): migrants come and go
   const L = state.channel.live;
   if (L) {
     offer(L.nextAt, 'streamArrive');
@@ -1794,6 +1921,17 @@ function nextEvent(state) {
   }
   return best;
 }
+/**
+ * A new calendar month (v12). When a migrant's share of the month changes for a bird that could visit, the next arrival is
+ * redrawn from the new rates (arrivals are memoryless, so that is exact). When the home region's season changes, a
+ * `seasonTurned` event says so.
+ */
+function monthTurns(state, t, events) {
+  const before = t - 1;
+  if (state.homeList.some(id => MIGRANT_MONTHS[id] && isEnabled(state, id) && MIGRANT_MONTHS[id][monthOf(before)] !== MIGRANT_MONTHS[id][monthOf(t)])) scheduleArrival(state, t);
+  const was = seasonOf(state.homeRegion, before), now = seasonOf(state.homeRegion, t);
+  if (was !== now) events.push({ type: 'seasonTurned', at: t, regionId: state.homeRegion, season: now, from: was });
+}
 function accrue(state, dt) {
   if (dt <= 0 || !onAir(state)) return;
   state.channel.footageMs += dt;
@@ -1805,7 +1943,7 @@ function sync(state, t) {
 }
 function blankRecap(from, to) {
   return { from, to, visitCount: 0, visits: {}, newSpecies: [], coins: 0, trinkets: 0, feathers: 0, keepsakes: [], autoPhotos: [], giftsLost: 0, seedEmpty: false, sightings: [], tripReady: false, expeditionSightings: [], expeditionReady: false, milestones: [], grantsCompleted: [], subscribersGained: 0, streams: [],
-    streamGuests: 0, streamSpecies: {}, streamClips: [], onAir: null };
+    streamGuests: 0, streamSpecies: {}, streamClips: [], onAir: null, rareVisits: [], migrantsBack: [], season: null };
 }
 function addToRecap(r, events) {
   for (const ev of events) {
@@ -1822,6 +1960,9 @@ function addToRecap(r, events) {
       case 'expeditionSighting': (r.expeditionSightings ||= []).push(ev.speciesId); break;
       case 'expeditionReady': r.expeditionReady = true; break;
       case 'milestone': r.milestones.push(ev.subscribers); break;
+      case 'rareArrived': (r.rareVisits ||= []).push({ speciesId: ev.speciesId, morph: ev.morph, first: ev.first }); break;
+      case 'migrantBack': if (!(r.migrantsBack ||= []).includes(ev.speciesId)) r.migrantsBack.push(ev.speciesId); break;
+      case 'seasonTurned': r.season = ev.season; break;
       case 'grantComplete': r.grantsCompleted.push(ev.grantId); break;
       case 'streamGuest': r.streamGuests = (r.streamGuests || 0) + 1; (r.streamSpecies ||= {})[ev.speciesId] = (r.streamSpecies[ev.speciesId] || 0) + 1; break;
       case 'streamClip': (r.streamClips ||= []).push({ ...ev.clip }); r.streamClips.sort((a, b) => b.score - a.score || a.at - b.at); if (r.streamClips.length > 3) r.streamClips.length = 3; break;
@@ -1829,7 +1970,7 @@ function addToRecap(r, events) {
     }
   }
 }
-const recapHasNews = r => r.visitCount > 0 || r.coins > 0 || r.sightings.length > 0 || r.tripReady || (r.expeditionSightings || []).length > 0 || !!r.expeditionReady || r.seedEmpty || r.grantsCompleted.length > 0 || r.milestones.length > 0 || (r.streams || []).length > 0 || (r.streamGuests || 0) > 0;
+const recapHasNews = r => r.visitCount > 0 || (r.rareVisits || []).length > 0 || !!r.season || r.coins > 0 || r.sightings.length > 0 || r.tripReady || (r.expeditionSightings || []).length > 0 || !!r.expeditionReady || r.seedEmpty || r.grantsCompleted.length > 0 || r.milestones.length > 0 || (r.streams || []).length > 0 || (r.streamGuests || 0) > 0;
 
 /**
  * Simulate everything from state.lastTick to `now`, mutating state. Returns the events that happened.
@@ -1877,6 +2018,7 @@ export function advance(state, now) {
         case 'expEnd': state.expedition.ready = true; events.push({ type: 'expeditionReady', at: t, expeditionId: state.expedition.expeditionId }); break;
         case 'footage': for (const g of state.grants.active) if (g.type === 'footage') grantDone(g, t, events); break;
         case 'grant': grantTick(state, t, events); break;
+        case 'month': monthTurns(state, t, events); break;
         case 'streamArrive': streamArrive(state, t, events); break;
         case 'streamLeave': streamLeave(state, t, events); break;
         case 'streamHop': streamHop(state, t, events); break;
@@ -2115,6 +2257,7 @@ export const actions = {
     const res = storePhoto(state, v, quality, pose, now, false);
     events.push({ type: 'photoTaken', at: now, speciesId: bird.id, visitorId: v.id, photo: res.photo, first: res.first, isBest: res.isBest, kept: res.kept });
     if (res.first) discovery(state, bird, now, events);
+    if (res.rareFirst) rareBonus(state, bird, res.photo, now, events);
     addSubs(state, T.photoSubs * quality * bird.rarity * streamMult(state), now, events);
     grantsOnPhoto(state, res.photo, now, events);
     let spooked = false;
@@ -2123,7 +2266,7 @@ export const actions = {
       spooked = true; v.leaveAt = now + 1500;
       events.push({ type: 'birdSpooked', at: now, speciesId: bird.id, visitorId: v.id });
     }
-    return { photo: res.photo, quality, first: res.first, isBest: res.isBest, kept: res.kept, spooked, shotsLeft: T.maxShots - v.photos };
+    return { photo: res.photo, quality, first: res.first, isBest: res.isBest, kept: res.kept, rareFirst: res.rareFirst, spooked, shotsLeft: T.maxShots - v.photos };
   }),
 
   /** Show or hide a species on the home visiting list. Payload {speciesId, enabled}. */
@@ -2475,7 +2618,7 @@ export const actions = {
     const birds = BIRDS_IN[regionId];
     const missing = birds.filter(b => !state.homeList.includes(b.id));
     const seen = [];
-    const w = b => T.tripPickWeight[b.rarity - 1] * (guide && b.rarity >= 3 ? T.guide.rareBoost : 1);   // a guide finds the rarer birds
+    const w = b => T.tripPickWeight[b.rarity - 1] * (guide && b.rarity >= 3 ? T.guide.rareBoost : 1) * seasonMult(b, now);   // a guide finds the rarer birds; migrants are mostly away out of season
     if (missing.length) seen.push(pickWeighted(state, missing, w));   // guarantee: a not-yet-listed bird is always sighted
     while (seen.length < Math.min(T.tripSightings, birds.length)) seen.push(pickWeighted(state, birds.filter(b => !seen.includes(b)), w));
     for (let i = seen.length - 1; i > 0; i--) { const j = Math.floor(rnd(state) * (i + 1)); [seen[i], seen[j]] = [seen[j], seen[i]]; }
@@ -2501,7 +2644,7 @@ export const actions = {
     // guarantee (also for trips planned by an older version): a new bird is sighted while the region has any left
     const missing = BIRDS_IN[trip.regionId].filter(b => !state.homeList.includes(b.id));
     if (missing.length && !freshNow().length) {
-      const b = pickWeighted(state, missing, x => T.tripPickWeight[x.rarity - 1]);
+      const b = pickWeighted(state, missing, x => T.tripPickWeight[x.rarity - 1] * seasonMult(x, trip.startedAt));
       trip.sightings.push(b.id);
       const e = entry(state, b.id); if (!e.seenAway) { e.seenAway = true; e.firstSeenAwayAt = now; }
     }
@@ -2892,13 +3035,16 @@ export function birdStatus(state, speciesId) {
   const onHomeList = state.homeList.includes(speciesId);
   return { speciesId, bird, onHomeList, enabled: onHomeList && isEnabled(state, speciesId), known: e.seenHome || e.seenAway || onHomeList,
     seenHome: e.seenHome, seenAway: e.seenAway, visits: e.visits, firstSeenAt: e.firstSeenAt, firstSeenAwayAt: e.firstSeenAwayAt, lastSeenAt: e.lastSeenAt,
-    looks: { m: !!e.looks?.m, f: !!e.looks?.f }, female: !!bird.female,
+    looks: { m: !!e.looks?.m, f: !!e.looks?.f, ...(SEASON_LOOKS[speciesId] ? { [SEASON_LOOKS[speciesId].variant]: !!e.looks?.[SEASON_LOOKS[speciesId].variant] } : {}) }, female: !!bird.female,
+    seasonLook: SEASON_LOOKS[speciesId] ? { variant: SEASON_LOOKS[speciesId].variant, label: SEASON_LOOKS[speciesId].label, who: SEASON_LOOKS[speciesId].who, months: SEASON_LOOKS[speciesId].months.slice() } : null,
+    migrant: migrantInfo(speciesId, state.lastTick),
+    rareLook: rareLookOf(speciesId), rare: e.rare ? { look: e.rare.look, firstAt: e.rare.firstAt, seen: e.rare.seen, photo: e.rare.photo || null } : null,
     hasKeepsake: !!e.keepsakeAt, keepsakeAt: e.keepsakeAt, keepsakeVisits: typeof e.keepsakeVisits === 'number' ? e.keepsakeVisits : null, keepsakeMood: keepsakeOdds(state, speciesId).mood, photos: e.photos, bestPhoto: e.photos[0] || null, bestQuality: e.bestQuality, photoCount: e.photoCount,
     present: state.visitors.some(v => v.speciesId === speciesId) };
 }
 /** Journal progress counters, overall and per region. */
 export function journalCompletion(state) {
-  const blank = () => ({ total: 0, listed: 0, seenHome: 0, seenAway: 0, photographed: 0, keepsakes: 0, fiveStar: 0, pairs: 0, pairTotal: 0 });
+  const blank = () => ({ total: 0, listed: 0, seenHome: 0, seenAway: 0, photographed: 0, keepsakes: 0, fiveStar: 0, pairs: 0, pairTotal: 0, rare: 0, rarePhotos: 0, seasonLooks: 0, seasonLookTotal: 0 });
   const all = blank(), byRegion = {};
   for (const b of BIRDS) {
     const r = (byRegion[b.region] ||= blank());
@@ -2912,6 +3058,8 @@ export function journalCompletion(state) {
       if (e?.keepsakeAt) o.keepsakes++;
       if (e?.bestQuality >= 5) o.fiveStar++;
       if (b.female) { o.pairTotal++; if (e?.looks?.m && e?.looks?.f) o.pairs++; }
+      if (e?.rare) { o.rare++; if (e.rare.photo) o.rarePhotos++; }
+      if (SEASON_LOOKS[b.id]) { o.seasonLookTotal++; if (e?.looks?.[SEASON_LOOKS[b.id].variant]) o.seasonLooks++; }
     }
   }
   return { ...all, byRegion, homeComplete: !!state.homeRegion && byRegion[state.homeRegion].seenHome === byRegion[state.homeRegion].total, rosterComplete: all.listed === all.total, complete: all.seenHome === all.total };
