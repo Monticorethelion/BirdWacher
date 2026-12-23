@@ -37,10 +37,10 @@ Ideas, open questions and unbuilt plans. Nothing here is decided. When Monti app
 - **Second wave of new birds** (from the 2026-12-22 research, not approved): the 36 candidates left after the first
   wave of 24 (see [DECISIONS.md](DECISIONS.md), 2026-12-22, and the
   [research doc](https://claude.ai/artifact/QhU59okv1FS6Dnic7J1yVy)), maybe as seasonal visitors:
-  - Eastern Backyard: Red-bellied Woodpecker, American Robin, Rose-breasted Grosbeak, Indigo Bunting, Red-winged
-    Blackbird, White-throated Sparrow
-  - Pacific Coast: Northern Flicker, Rufous Hummingbird, Band-tailed Pigeon, Golden-crowned Sparrow, California
-    Scrub-Jay, Townsend's Warbler
+  - Eastern Backyard: Rose-breasted Grosbeak, Red-winged Blackbird, White-throated Sparrow (Red-bellied Woodpecker,
+    American Robin and Indigo Bunting were added 2026-12-23)
+  - Pacific Coast: Band-tailed Pigeon, Golden-crowned Sparrow, Townsend's Warbler (Northern Flicker, Rufous
+    Hummingbird and California Scrub-Jay were added 2026-12-23)
   - Desert Canyon: Inca Dove, Hooded Oriole, Gilded Flicker, Black-throated Sparrow, Abert's Towhee, Elf Owl
   - English Hedgerow: Coal Tit, Song Thrush, Dunnock, House Sparrow, Eurasian Nuthatch, Eurasian Jay
   - Rainforest Lodge: Rufous-tailed Hummingbird, Collared Aracari, Bananaquit, Hoffmann's Woodpecker, Golden-hooded

@@ -1171,6 +1171,11 @@ less, so the first trip is affordable inside the first session or two.
 
 ## Pacing (measured with `tools/sim.mjs`)
 
+**79 birds, second wave part 1** (same command, 2026-12-23): home region complete day 5.0 casual / 3.3 obsessive /
+6.5 neglectful; all 79 on the home list day 26.6 casual (25.2 .. 27.6), 23.2 obsessive (22.2 .. 24.3), not reached
+by neglectful in 70 days (as with 73); all keepsakes day 52.2 casual, 43.2 obsessive; every item day 18 casual. No
+tuning was changed: six more birds cost well under a day on the roster, about six days on the keepsakes.
+
 **1.6.0, 73 birds** (`node tools/sim.mjs all 70 1 eastern_backyard --runs 4`, 2026-12-22): home region complete day 4.2
 casual / 4.0 obsessive / 6.5 neglectful (as before); all 73 on the home list day 26.2 casual (23.0 .. 26.4), 22.2
 obsessive; all keepsakes day 46.2 casual, 42.0 obsessive; every item day 21 casual. No tuning was changed: the roster
