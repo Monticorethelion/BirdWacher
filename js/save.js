@@ -64,6 +64,10 @@ export function exportSave(state, storage = defaultStorage()) {
   if (storage) for (const k of EXTRA_KEYS) { const v = get(storage, k); if (typeof v === 'string' && v) extras[k] = v; }
   return JSON.stringify(Object.keys(extras).length ? { ...state, [EXTRAS_FIELD]: extras } : state);
 }
+/** The save text as stored, with the notes riding along as in an export. Text that is not a save stays as it is. */
+function withExtras(raw, storage) {
+  try { const v = JSON.parse(raw); return looksLikeSave(v) ? exportSave(v, storage) : raw; } catch { return raw; }
+}
 /** Only known keys, only strings, nothing huge. */
 function cleanExtras(x) {
   const out = {};
@@ -98,10 +102,10 @@ export function summarize(state) {
   };
 }
 
-/** Swap in an imported save (and its per-save notes, if it carried any). The save it replaces is kept under BACKUP_KEY. */
+/** Swap in an imported save (and its per-save notes, if it carried any). The save it replaces is kept under BACKUP_KEY, with its own notes. */
 export function writeImport(storage, state, extras) {
   const current = get(storage, SAVE_KEY);
-  if (current) put(storage, BACKUP_KEY, current);
+  if (current) put(storage, BACKUP_KEY, withExtras(current, storage));
   const ok = put(storage, SAVE_KEY, JSON.stringify(state));
   if (ok) for (const [k, v] of Object.entries(cleanExtras(extras))) put(storage, k, v);
   return ok;

@@ -211,6 +211,21 @@ test('export/import: the journal porch-notes ledger travels with the save to ano
   assert.deepEqual(junk.extras, {});
 });
 
+test('import and "Put this one back": the first game returns with its porch notes', () => {
+  const LEDGER = 'porchlight.journal.ledger';
+  const notes = (s, id) => JSON.stringify({ v: 1, game: s.createdAt, b: { [id]: { n: 12 } }, recap: null });
+  const mine = E.migrate(fixtureV3()), other = E.migrate({ ...fixtureV3(), createdAt: T0 + HOUR, coins: 5 });
+  const st = memoryStorage({ [SAVE_KEY]: JSON.stringify(mine), [LEDGER]: notes(mine, 'mourning_dove') });
+  assert.equal(writeImport(st, other, {}), true);
+  st.setItem(LEDGER, notes(other, 'blue_jay'));   // an hour in the other game
+  const kept = readImport(st.getItem(BACKUP_KEY));
+  assert.equal(writeImport(st, kept.state, kept.extras), true);
+  assert.equal(JSON.parse(st.getItem(SAVE_KEY)).coins, mine.coins);
+  assert.equal(st.getItem(LEDGER), notes(mine, 'mourning_dove'));
+  // and the other game's notes are in the copy kept now
+  assert.equal(readImport(st.getItem(BACKUP_KEY)).extras[LEDGER], notes(other, 'blue_jay'));
+});
+
 test('save upgrade: owned furniture, its spot and the feeder setup carry over', () => {
   const s = E.migrate(fixtureV1());
   assert.equal(s.owned.flower_box, 1);

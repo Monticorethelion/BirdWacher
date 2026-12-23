@@ -101,8 +101,10 @@ export function openSettings(ctx) {
           <div class="set-btns"><button class="btn berry" data-act="apply">Replace my porch</button><button class="btn secondary" data-act="cancel">Not now</button></div></div>`
       : `<p class="set-warn">${esc(r.error)}</p>`;
   }
+  const flush = () => { try { window.dispatchEvent(new Event('porchlight:flush')); } catch {} };   // the latest porch notes go into the copy
   function swapIn(next) {
     if (!next || !next.state) return;
+    flush();
     if (!store.replace(next.state, next.extras)) toast('Could not save that here (storage is full or blocked).');
   }
 
@@ -113,7 +115,7 @@ export function openSettings(ctx) {
   el.addEventListener('click', async e => {
     const b = e.target.closest('[data-act]'); if (!b) return;
     const act = b.dataset.act;
-    const text = () => { try { window.dispatchEvent(new Event('porchlight:flush')); } catch {} return exportSave(store.get()); };
+    const text = () => { flush(); return exportSave(store.get()); };
     if (act === 'close') sheet.close();
     else if (act === 'help') openHelp(() => document.querySelector('.hud-gear'));
     else if (act === 'copy') toast(await copyText(text(), out) ? 'Save copied. Paste it somewhere safe.' : 'Could not copy. Use "Show text" and copy it by hand.');
