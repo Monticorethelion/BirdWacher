@@ -732,7 +732,7 @@ function liveHTML(state, now) {
 /** One line of chat. `bird` is pictured beside it, in the look it wears on the cam. */
 function chatAdd(log, who, text, bird, cls = '', ago = '', art = '') {
   if (!log || !text) return;
-  const look = bird && bird.poseSeed !== undefined ? E.lookOf(bird.speciesId, bird.poseSeed) : '';
+  const look = bird && bird.poseSeed !== undefined ? E.lookOf(bird.speciesId, bird.poseSeed, bird.at) : '';
   const pic = art || (bird ? birdSVG(bird.speciesId, { size: 26, variant: look || undefined }) : '');
   const li = h(`<li class="st-cl ${cls}">${pic ? `<span class="st-nbird">${pic}</span>` : ''}<span><b>${esc(who)}</b> ${esc(text)}${ago ? ` <i class="st-ago">${esc(ago)}</i>` : ''}</span></li>`);
   log.appendChild(li);
