@@ -785,11 +785,16 @@ function blankEntry() {
 export function lookOf(speciesId, poseSeed, t) {
   const bird = BIRD_BY_ID[speciesId];
   const female = !!bird?.female && hashInt(poseSeed >>> 0, 0x5EED) / 4294967296 < T.femaleShare;
-  if (female) return 'f';
   const sl = t === undefined || t === null ? null : SEASON_LOOKS[speciesId];
-  if (sl && (sl.who === 'all' || sl.who === 'm') && hashInt(poseSeed >>> 0, 0x5EA5) / 4294967296 < sl.months[monthOf(t)]) return sl.variant;
+  const inSeason = !!sl && hashInt(poseSeed >>> 0, 0x5EA5) / 4294967296 < sl.months[monthOf(t)];
+  if (female) return inSeason && sl.fVariant ? sl.fVariant : 'f';
+  if (inSeason && (sl.who === 'all' || sl.who === 'm')) return sl.variant;
   return '';
 }
+/** Is this look one of the female's (her own, or her seasonal one such as the goldfinch's 'wf')? */
+export function femaleLook(look) { return look === 'f' || (!!look && Object.values(SEASON_LOOKS).some((sl) => sl.fVariant === look)); }
+/** The journal's name for a look: a female's seasonal look is filed as the female. */
+function journalLook(look) { return femaleLook(look) ? 'f' : look; }
 /** The look a visitor (or a photo) wears: lookOf at the moment it arrived. */
 export function visitorLook(v) { return v ? lookOf(v.speciesId, v.poseSeed, v.arrivedAt) : ''; }
 /**
@@ -1750,13 +1755,13 @@ function land(state, bird, why, place, phase, t, events) {
       const lastSeen = e.lastSeenAt;
       e.visits++; e.lastSeenAt = t;
       if (first) { e.seenHome = true; e.firstSeenAt = t; }
-      const look = lookOf(bird.id, v.poseSeed, t);
+      const look = lookOf(bird.id, v.poseSeed, t), jl = journalLook(look);
       e.looks ||= { m: false, f: false };            // entries made before female looks (or by hand) get the field on first use
-      const newLook = !first && !!look && !e.looks[look];
-      e.looks[look || 'm'] = true;
+      const newLook = !first && !!jl && !e.looks[jl];
+      e.looks[jl || 'm'] = true;
       events.push({ type: 'birdArrived', at: t, speciesId: bird.id, visitorId: v.id, spot: v.spot, itemId, first, why, look, ...(morph ? { morph } : {}) });
       if (first) events.push({ type: 'newSpecies', at: t, speciesId: bird.id, look });
-      if (newLook) events.push({ type: 'newLook', at: t, speciesId: bird.id, look });
+      if (newLook) events.push({ type: 'newLook', at: t, speciesId: bird.id, look: jl });
       if (morph) {
         const rareFirst = !e.rare;
         e.rare ||= { look: morph, firstAt: t, seen: 0, photo: null };

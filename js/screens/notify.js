@@ -411,7 +411,7 @@ export function install(ctx) {
         break;
       }
       // seasons and rare plumages (v12)
-      case 'rareArrived': say(`A rare look! A ${RARE_LOOK_NAMES[ev.morph].toLowerCase()} ${birdName(ev.speciesId)} is on the porch.${ev.first ? ' Quick, get its picture!' : ''}`, { key: 'rare:' + ev.visitorId, prio: 3, cooldown: 0 }); break;
+      case 'rareArrived': say(`✦ Something unusual is at the feeder: a ${RARE_LOOK_NAMES[ev.morph].toLowerCase()} ${birdName(ev.speciesId)}!${ev.first ? ' Quick, get its picture!' : ''}`, { key: 'rare:' + ev.visitorId, prio: 3, cooldown: 0 }); break;
       case 'rarePhoto': if (scr !== 'porch') say(`The trail cam caught the ${RARE_LOOK_NAMES[ev.morph].toLowerCase()} ${birdName(ev.speciesId)}! +${priceText(ev.reward)}`, { key: 'rarep:' + ev.speciesId, prio: 3 }); break;
       case 'migrantBack': say(`The ${birdName(ev.speciesId)} is back for the season!`, { key: 'back:' + ev.speciesId, prio: 3 }); break;
       case 'seasonTurned': say(seasonLine(ev.regionId, ev.season).replace(/<[^>]+>/g, ''), { key: 'season:' + ev.season, prio: 2, cooldown: 0 }); break;

@@ -4,7 +4,8 @@
 // the 1st never matter). Every table is keyed by species id; a species missing from a table simply has no entry.
 
 /** How each home region's year turns. 'north' and 'south' are the temperate hemispheres; 'tropic' has a dry season
- *  (December to April) and a green, rainy season (May to November), as on the Caribbean slope of Costa Rica. */
+ *  (December to April) and a green, rainy season (May to November): Costa Rica's "verano" and "invierno" as the Central
+ *  Valley and the Pacific side know them (the Caribbean slope is wet nearly all year, so the lodge is not placed there). */
 export const REGION_CLIMATE = {
   eastern_backyard: 'north',
   pacific_coast: 'north',
@@ -33,25 +34,28 @@ export const MIGRANT_MONTHS = {
   //                           J  F  M   A   M  J  J  A  S   O   N   D
   ruby_throated_hummingbird: [0, 0, 0, 0.5, 1, 1, 1, 1, 1, 0.5, 0, 0],      // arrives in April, gone south by late October
   baltimore_oriole:          [0, 0, 0, 0.5, 1, 1, 1, 1, 0.5, 0, 0, 0],      // first orioles at the jelly late April, gone by September
-  western_tanager:           [0, 0, 0, 0.5, 1, 1, 1, 1, 1, 0.3, 0, 0],      // spring passage in May, back through in August and September
+  western_tanager:           [0, 0, 0, 0.5, 1, 0.2, 0.2, 1, 1, 0.3, 0, 0],  // lowland yards see them on passage: May, then August and September
   black_headed_grosbeak:     [0, 0, 0, 0.5, 1, 1, 1, 1, 0.5, 0, 0, 0],      // April to August, then off to Mexico
   costas_hummingbird:        [0.5, 1, 1, 1, 1, 0.5, 0, 0, 0, 0, 0.3, 0.5], // nests in the desert in late winter and spring, leaves the summer heat
   varied_thrush:             [1, 1, 0.5, 0, 0, 0, 0, 0, 0, 0.5, 1, 1],      // comes down to lowland yards in the cold months
   phainopepla:               [1, 1, 1, 1, 0.5, 0, 0, 0, 0, 0.5, 1, 1],      // winters on desert mistletoe, summers in cooler canyons
-  bohemian_waxwing:          [1, 1, 0.5, 0, 0, 0, 0, 0, 0, 0, 0.5, 1],      // a winter irruption from Scandinavia, November to March
+  indigo_bunting:            [0, 0, 0, 0.3, 1, 1, 1, 1, 1, 0.4, 0, 0],      // (1.10.0 bird) May to September, winters in Central America
+  rufous_hummingbird:        [0, 0.3, 0.8, 1, 1, 1, 1, 1, 0.5, 0, 0, 0],    // (1.10.0 bird) first hummer back in early spring, heads south from late summer
+  bohemian_waxwing:          [1, 1, 0.5, 0, 0, 0, 0, 0, 0, 0.3, 1, 1],      // a winter irruption from Scandinavia, late October to March
 };
 
 /**
  * Seasonal plumage: the art variant a bird wears in some months, and the share of visitors that wear it per month.
  * `who`: 'm' = males only (a female keeps her own look), 'all' = every bird of the species.
+ * `fVariant` (optional): the females' own seasonal look, drawn in the same months; the journal files it as the female.
  */
 export const SEASON_LOOKS = {
   // males moult to a dull olive-brown with black wings and buff wingbars; bright again by April
-  american_goldfinch: { variant: 'w', label: 'winter', who: 'm', months: [1, 1, 1, 0.5, 0, 0, 0, 0, 0, 0.4, 1, 1] },
+  american_goldfinch: { variant: 'w', fVariant: 'wf', label: 'winter', who: 'm', months: [1, 1, 1, 0.5, 0, 0, 0, 0, 0, 0.4, 1, 1] },
   // fresh autumn feathers have white and buff tips (the "stars"), worn away by spring; the bill goes dark in winter
   common_starling: { variant: 'w', label: 'winter', who: 'all', months: [1, 0.8, 0.5, 0, 0, 0, 0, 0, 0.6, 1, 1, 1] },
   // after breeding many males moult to brown "eclipse" plumage (blue tail and wings, a black bill); older males may stay blue
-  splendid_fairywren: { variant: 'e', label: 'eclipse', who: 'm', months: [0, 0, 0.3, 0.6, 0.6, 0.6, 0.6, 0.3, 0, 0, 0, 0] },
+  splendid_fairywren: { variant: 'e', label: 'eclipse', who: 'm', months: [0, 0, 0.3, 0.6, 0.6, 0.6, 0.4, 0.2, 0, 0, 0, 0] },
 };
 
 /**

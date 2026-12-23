@@ -44,14 +44,17 @@ test('items: every fixed id exists once with the right category and a sane defin
   assert.ok(ITEM_BY_ID.tray_feeder.accepts.includes('mixed_seed'));
 });
 
-test('roster: 12 birds per region (Eastern Backyard has a 13th, the Carolina wren), 73 in all, with the rarity spread', () => {
-  assert.equal(BIRDS.length, 73);
+test('roster: 12 birds per region, 15 in the Pacific Coast and 16 in the Eastern Backyard (the second wave), 79 in all, with the rarity spread', () => {
+  assert.equal(BIRDS.length, 79);
   assert.equal(new Set(BIRDS.map(b => b.id)).size, BIRDS.length);
+  // every region: four 1s, three 2s, two 3s, two 4s, one 5 (the 2026-12-22 wave added a 1, 2, 3 and 4 to each);
+  // Eastern Backyard has one extra friendly regular (rarity 2, the Carolina wren); the second wave (2026-12-23) added a
+  // 1, 2 and 3 to the Eastern Backyard (robin, red-bellied woodpecker, indigo bunting) and the Pacific Coast (scrub-jay,
+  // flicker, rufous hummingbird)
+  const SPREAD = { eastern_backyard: [1, 1, 1, 1, 1, 2, 2, 2, 2, 2, 3, 3, 3, 4, 4, 5], pacific_coast: [1, 1, 1, 1, 1, 2, 2, 2, 2, 3, 3, 3, 4, 4, 5] };
   for (const r of REGIONS) {
     const rar = BIRDS.filter(b => b.region === r.id).map(b => b.rarity).sort();
-    // every region: four 1s, three 2s, two 3s, two 4s, one 5 (the 2026-12-22 wave added a 1, 2, 3 and 4 to each);
-    // Eastern Backyard has one extra friendly regular (rarity 2)
-    assert.deepEqual(rar, r.id === 'eastern_backyard' ? [1, 1, 1, 1, 2, 2, 2, 2, 3, 3, 4, 4, 5] : [1, 1, 1, 1, 2, 2, 2, 3, 3, 4, 4, 5], r.id);
+    assert.deepEqual(rar, SPREAD[r.id] || [1, 1, 1, 1, 2, 2, 2, 3, 3, 4, 4, 5], r.id);
   }
   assert.equal(BIRD_BY_ID.carolina_wren.region, 'eastern_backyard');
   assert.equal(BIRD_BY_ID.carolina_wren.rarity, 2);
@@ -77,7 +80,7 @@ test('createInitialState: no home yet, starter kit, nothing happens until a home
   assert.deepEqual(E.tripOptions(s), []);
 });
 
-test('chooseHome: sets the region, its home birds (12, or 13 in Eastern Backyard), the starter feeder with seed; rejects bad input', () => {
+test('chooseHome: sets the region, its home birds (12; 15 in the Pacific Coast, 16 in the Eastern Backyard), the starter feeder with seed; rejects bad input', () => {
   for (const r of REGIONS) {
     const s = E.createInitialState(T0, 3);
     assert.equal(E.actions.chooseHome(s, { regionId: 'atlantis' }, T0).error, 'unknown_region');
@@ -86,7 +89,7 @@ test('chooseHome: sets the region, its home birds (12, or 13 in Eastern Backyard
     assert.equal(res.ok, true);
     assert.equal(res.events[0].type, 'homeChosen');
     assert.equal(s.homeRegion, r.id);
-    assert.equal(s.homeList.length, r.id === 'eastern_backyard' ? 13 : 12);
+    assert.equal(s.homeList.length, { eastern_backyard: 16, pacific_coast: 15 }[r.id] || 12);
     assert.ok(s.homeList.every(id => BIRD_BY_ID[id].region === r.id));
     assert.equal(s.porch.feeder.itemId, 'tray_feeder');
     assert.equal(s.porch.feeder.seedId, 'mixed_seed');

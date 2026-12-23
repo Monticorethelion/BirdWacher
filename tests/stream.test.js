@@ -365,6 +365,7 @@ test('a dead layout: an honest forecast, and the viewers drift off instead of a 
   const s2 = channel(81);
   E.actions.setBirdVisible(s2, { speciesId: 'ruby_throated_hummingbird', enabled: false }, s2.lastTick);
   E.actions.setBirdVisible(s2, { speciesId: 'baltimore_oriole', enabled: false }, s2.lastTick);
+  for (const id of ['american_robin', 'red_bellied_woodpecker']) E.actions.setBirdVisible(s2, { speciesId: id, enabled: false }, s2.lastTick); // the other orange eaters
   const idle = E.streamForecast(s2, { spots: [{ seedId: 'mixed_seed', scoops: 2 }, { seedId: 'nectar', scoops: 2 }, { seedId: 'mixed_seed', scoops: 2 }, { seedId: 'mixed_seed', scoops: 2 }] });
   assert.deepEqual(idle.idleFoods, ['nectar']);
   assert.ok(idle.warnings.some(w => w.kind === 'idle' && /nectar/.test(w.text)));
@@ -529,7 +530,7 @@ test('a slow dish is explained by its real cause: slow to eat, or few birds want
   assert.doesNotMatch(w.text, /Few of my birds/);
   const nyjer = E.streamForecast(s, { spots: [{ seedId: 'mixed_seed', scoops: 1 }, { seedId: 'nyjer', scoops: 3 }, { seedId: 'sunflower', scoops: 1 }, { seedId: 'mixed_seed', scoops: 1 }, { seedId: 'sunflower', scoops: 1 }, { seedId: 'mixed_seed', scoops: 1 }] });
   const w2 = nyjer.warnings.find(x => x.kind === 'slow');
-  if (w2) assert.match(w2.text, /Few of my birds go for the nyjer \(only the American Goldfinch\)/);
+  if (w2) assert.match(w2.text, /Few of my birds go for the nyjer \(only the American Goldfinch and the Indigo Bunting\)/);
 });
 
 // ---------- the feeder cam (v8): vessels on two layers, decor, locations, critters ----------
@@ -735,8 +736,9 @@ test('feeder cam: each place brings its own cast (the birds it is known for come
   const deep = LOCATION_BY_ID.deep_forest.known, edge = LOCATION_BY_ID.woodland_edge.known;
   assert.ok(deep.includes('pileated_woodpecker') && deep.includes('blue_jay') && edge.includes('baltimore_oriole'));
   assert.ok(rate('deep_forest', 'pileated_woodpecker') > 4 * rate('backyard', 'pileated_woodpecker'), 'the woodpecker belongs to the deep forest');
-  // 1.8 before the 2026-12-22 birds; the forest's bigger cast (two nuthatches, the wren, the great tit...) shares its pull, so 1.7
-  assert.ok(rate('deep_forest', 'blue_jay') > 1.7 * rate('backyard', 'blue_jay'));
+  // 1.8 before the 2026-12-22 birds; the forest's bigger cast (two nuthatches, the wren, the great tit...) shares its pull, so 1.7;
+  // 1.6 since the 2026-12-23 birds: the red-bellied woodpecker, a suet-and-sunflower regular, crowds the jay at the forest's suet
+  assert.ok(rate('deep_forest', 'blue_jay') > 1.6 * rate('backyard', 'blue_jay'));
   assert.ok(rate('woodland_edge', 'baltimore_oriole') > 4 * rate('backyard', 'baltimore_oriole'), 'orioles at the woodland edge');
   const goldfinch = ['backyard', 'deep_forest'].map(l => rate(l, 'american_goldfinch'));
   assert.ok(goldfinch[1] < 0.5 * goldfinch[0], 'open-country birds keep out of the deep forest');

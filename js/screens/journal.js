@@ -111,7 +111,7 @@ function stars(q, cls = '') {
 /** One photographed moment: the bird in the pose it was shot in, against that hour's light.
  *  A photo of a female (p.look 'f') shows her plumage, as she looked on the porch. */
 function shotHTML(id, p, size) {
-  return `<span class="jr-shot" style="background:${shotBg(id, p)}">${p.look === 'f' ? '<b class="jr-fem" title="female">♀</b>' : ''}<i class="jr-ground" style="background:${groundCol(id)}"></i>${birdSVG(id, { pose: p.pose || 'perch', size, flip: hash01('f' + p.id) < 0.35, props: false, variant: p.look || undefined, morph: p.morph })}${p.morph ? '<b class="jr-rare-mark" title="rare look">✦</b>' : ''}${p.timeOfDay === 'night' ? '<i class="jr-night"></i>' : ''}</span>`;
+  return `<span class="jr-shot" style="background:${shotBg(id, p)}">${E.femaleLook(p.look) ? '<b class="jr-fem" title="female">♀</b>' : ''}<i class="jr-ground" style="background:${groundCol(id)}"></i>${birdSVG(id, { pose: p.pose || 'perch', size, flip: hash01('f' + p.id) < 0.35, props: false, variant: p.look || undefined, morph: p.morph })}${p.morph ? '<b class="jr-rare-mark" title="rare look">✦</b>' : ''}${p.timeOfDay === 'night' ? '<i class="jr-night"></i>' : ''}</span>`;
 }
 const MONTH_NAMES = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
 /** A migrant's line for its journal page (v12): "Here May to September · away now, back around May". */
@@ -1164,7 +1164,7 @@ export function mount(el, ctx) {
     const tagRow = `<div class="jr-tags">
       <span class="jr-chip" style="--c:${r.palette.accent}">${esc(r.name)}</span>
       ${seen ? `<span class="jr-chip">${RARITY_WORD[b.rarity]}</span>` : ''}
-      ${st.present ? '<span class="stamp jr-now">on the porch now</span>' : ''}
+      ${st.present ? (() => { const rv = state.visitors.find(v => v.speciesId === id && v.morph); return rv ? `<span class="stamp jr-now jr-now-rare">✦ a ${esc(RARE_LOOK_NAMES[rv.morph].toLowerCase())} one is on the porch now</span>` : '<span class="stamp jr-now">on the porch now</span>'; })() : ''}
       ${(seen || listed) && st.migrant ? `<span class="jr-chip jr-migrant">${esc(migrantWords(st.migrant))}</span>` : ''}
     </div>`;
 
@@ -1203,7 +1203,7 @@ export function mount(el, ctx) {
     // species whose female looks different: one page, two looks, a "pair seen" stamp once both have visited home
     // a male in his seasonal plumage (winter goldfinch, eclipse fairywren) is still the male of the pair
     const slm = st.seasonLook && st.seasonLook.who === 'm' ? st.seasonLook.variant : null;
-    const maleLook = st.looks.m ? undefined : slm && st.looks[slm] ? slm : undefined;
+    const maleLook = undefined;   // always the breeding male here; his winter or eclipse look has its own slot under "Through the year"
     const pairLooks = { m: st.looks.m || (!!slm && !!st.looks[slm]), f: st.looks.f };
     const pairBlock = st.female && st.seenHome ? `<h3 class="jr-sec">Male &amp; female ${pairLooks.m && pairLooks.f ? '<small class="stamp jr-pair">pair seen</small>' : ''}</h3>
       <div class="jr-looks">${[['m', '♂ male', maleLook], ['f', '♀ female', 'f']].map(([k, label, variant]) => `<div class="jr-look ${pairLooks[k] ? 'seen' : ''} ${k === 'm' ? 'picked' : ''}" data-look="${variant || ''}"${pairLooks[k] ? ` role="button" tabindex="0" aria-label="Show the ${label.slice(2)}"` : ''}>

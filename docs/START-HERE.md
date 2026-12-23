@@ -2,10 +2,15 @@
 
 **What it is:** a cozy idle birdwatching game for Android phones, in a scrapbook style. Put out a feeder on your
 porch, wait for birds, photograph them, run a bird-feeder livestream, and travel to bring new birds home.
-73 real species across 6 regions, plus 18 rare birds on 3 expeditions. Plain web code (no build step) wrapped as a signed Android app.
+79 real species across 6 regions, plus 18 rare birds on 3 expeditions. Plain web code (no build step) wrapped as a signed Android app.
 
 ## Status (2026-12-23)
 
+- **Version 1.10.0** (2026-12-23): the second wave of new birds, part 1 of 6: three each for the Eastern Backyard
+  (American Robin, Red-bellied Woodpecker, Indigo Bunting) and the Pacific Coast (Northern Flicker, Rufous
+  Hummingbird, California Scrub-Jay), 79 in all; four of them have female looks. Bathing birds now fluff up dry when
+  they are away from a bird bath or dust bath. No save change. Birder critic after 3 loops: 8.5/10 polish,
+  8.5/10 accuracy. See [DESIGN.md](DESIGN.md), "Regions and birds".
 - **Version 1.9.0** (2026-12-23): the third expedition, **New Zealand Sanctuary Island** (Tiritiri Matangi, a kiwi
   night walk at Tāwharanui, Arthur's Pass, Ulva Island, and a volunteer stint with Kākāpō Recovery on Whenua Hou;
   the legend is the Kākāpō, with Takahē, Hihi, Kākā, Kea and North Island Brown Kiwi). Ngāi Tahu, who run Kākāpō

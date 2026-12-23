@@ -317,7 +317,7 @@ test('finds: sightings appear during the expedition, first finds give keepsakes;
   assert.equal(s.expedition, null);
   assert.equal(f.events.at(-1).type, 'expeditionFinished');
   assert.deepEqual(s.expeditionLog.at(-1), { expeditionId: X, startedAt: T0, finishedAt: s.lastTick, sightings: seen, newFinds: seen, guide: true, clueGained: f.clueGained });
-  assert.equal(s.homeList.length, 13, 'the home list is untouched');
+  assert.equal(s.homeList.length, 16, 'the home list is untouched');
   assert.equal(s.stats.trips, TX.unlockTrips, 'expeditions do not count as regular trips');
   // play on until complete, counting rewards
   let souvenirs = f.souvenir ? 1 : 0, completions = f.completed ? 1 : 0, featherGain = s.feathers - feathers, footageFeathers = 0;

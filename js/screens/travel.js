@@ -276,10 +276,19 @@ function hookHTML(state, o) {
 
 /** "Winter there now" and, when some of its birds are migrants away for the season, who (v12). */
 function seasonLineHTML(state, regionId) {
-  const si = E.seasonInfo(regionId, state.lastTick);
-  const away = (BIRDS_BY_REGION[regionId] || []).filter(b => E.presenceOf(b.id, state.lastTick) === 0 && !state.homeList.includes(b.id));
-  const seen = away.filter(b => seenAway(state, b.id));
-  return `<p class="tv-season note">${esc(si.name)} there now${away.length ? ` &middot; ${seen.length === away.length ? `the ${seen.map(b => esc(b.name)).join(' and the ')} ${away.length === 1 ? 'is' : 'are'}` : `${away.length} of its birds ${away.length === 1 ? 'is' : 'are'}`} mostly away for the season` : ''}</p>`;
+  const t = state.lastTick, si = E.seasonInfo(regionId, t);
+  const birds = (BIRDS_BY_REGION[regionId] || []).filter(b => !state.homeList.includes(b.id));
+  // lead with the reason to go: migrants there in their own months (the ones still missing from home)
+  const inSeason = birds.filter(b => { const m = E.migrantInfo(b.id, t); return m && m.here >= 0.5; });
+  const away = birds.filter(b => E.presenceOf(b.id, t) === 0);
+  const names = (list) => list.map(b => `the ${esc(b.name)}`).join(' and ');
+  const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+  const backWord = (b) => { const m = E.migrantInfo(b.id, t); return m && m.back ? ` till ${MONTHS[E.monthOf(m.back)]}` : ''; };
+  const parts = [`${esc(si.name)} there now`];
+  if (inSeason.length) parts.push(`${inSeason.length > 2 ? `${inSeason.length} birds are` : `${names(inSeason)} ${inSeason.length === 1 ? 'is' : 'are'}`} in season`);
+  if (away.length === 1) parts.push(`the ${esc(away[0].name)} is away${backWord(away[0])}`);
+  else if (away.length) parts.push(`${away.length} birds are away for the season`);
+  return `<p class="tv-season note">${parts.join(' &middot; ')}</p>`;
 }
 function destCardHTML(state, o, i) {
   const r = o.region;
