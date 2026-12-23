@@ -252,8 +252,8 @@
 .tv-pass { position: relative; background: var(--cream) var(--grain); border-radius: 8px; box-shadow: var(--shadow-paper); overflow: hidden; border-top: 8px solid var(--accent); }
 .tv-pass-main { padding: 10px 14px 12px; }
 .tv-pass-kicker { font-family: var(--font-hand); text-transform: uppercase; letter-spacing: .14em; color: var(--pencil); margin: 0; font-size: 1.05rem; }
-.tv-pass-route { display: flex; align-items: center; gap: 8px; margin: 4px 0 8px; }
-.tv-pass-route > div { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.tv-pass-route { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 4px 0 8px; }
+.tv-pass-route > div { flex: 1 1 min-content; min-width: 0; display: flex; flex-direction: column; }
 .tv-pass-route > div:last-child { text-align: right; }
 .tv-pass-route b { font-family: var(--font-hand); font-size: 1.5rem; line-height: 1; }
 .tv-pass-arrow { font-size: 1.6rem; color: var(--accent); }
@@ -440,19 +440,19 @@ button.tv-slot:active { background: rgba(59,47,42,.08); }
 .tv-donebox[open] summary::after { content: '\2013'; }
 .tv-done-count { font: 700 1.1rem/1 var(--font-hand); background: var(--moss-fill); color: var(--cream); border-radius: 10px; padding: 2px 8px; }
 .tv-done-what { margin: 0 0 6px; font-size: .9rem; color: var(--ink-soft); line-height: 1.25; }
-.tv-done-row { display: flex; align-items: center; gap: 10px; padding: 8px 0; border-top: 1px dashed rgba(59,47,42,.22); }
+.tv-done-row { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; padding: 8px 0; border-top: 1px dashed rgba(59,47,42,.22); }
 .tv-done-stamp { position: relative; flex: 0 0 60px; height: 70px; padding: 4px; background: var(--cream); transform: rotate(-4deg);
   border: 3px dotted var(--paper); box-shadow: 0 1px 3px rgba(59,47,42,.3); }
 .tv-done-stamp img { width: 100%; height: 100%; object-fit: cover; display: block; border-bottom: 3px solid var(--accent); }
 .tv-done-stamp i { position: absolute; left: 4px; right: 4px; bottom: 6px; text-align: center; font: 700 .82rem/1 var(--font-hand); letter-spacing: -.01em; font-style: normal; color: var(--cream); text-shadow: 0 0 4px rgba(59,47,42,.8); }
-.tv-done-text { flex: 1; min-width: 0; display: flex; flex-direction: column; line-height: 1.2; }
+.tv-done-text { flex: 1 1 min-content; min-width: 0; display: flex; flex-direction: column; line-height: 1.2; }
 .tv-done-text b { font-family: var(--font-hand); font-size: 1.3rem; font-weight: 700; }
 .tv-done-text small { color: var(--ink-soft); font-size: .82rem; }
 .tv-done-text small svg { display: inline-block; width: 13px; height: 13px; vertical-align: -2px; }
 .tv-done-birds { display: flex; flex-wrap: wrap; }
 .tv-done-birds svg { width: 24px; height: 24px; margin-right: -4px; flex: none; }
 .tv-done-text small span { white-space: nowrap; }
-.tv-done-row .btn.small { min-height: 44px; flex: none; }
+.tv-done-row .btn.small { min-height: 44px; flex: none; margin-left: auto; }   /* drops below the text when there is no room beside it */
 
 /* reveal: backdrop from the first frame, the birds left behind */
 .tv-stage-bg { position: absolute; left: 50%; top: 8px; width: min(240px, 86%); height: 66%; translate: -50% 0; padding: 5px 5px 14px; background: var(--cream); box-shadow: var(--shadow-paper); rotate: -2deg; z-index: 0; }
