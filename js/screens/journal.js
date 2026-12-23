@@ -829,8 +829,11 @@ export function mount(el, ctx) {
     if (io) io.disconnect();
     if (!('IntersectionObserver' in window)) return;
     io = new IntersectionObserver(list => {
-      for (const it of list) if (it.isIntersecting) inView.add(it.target.dataset.id);
-    }, { root: el, threshold: 0.6 });
+      for (const it of list) {
+        it.target.classList.toggle('jr-away', !it.isIntersecting);   // its tags hold still until it is on screen
+        if (it.intersectionRatio >= 0.6) inView.add(it.target.dataset.id);
+      }
+    }, { root: el, threshold: [0, 0.6] });
     for (const n of body.querySelectorAll('.jr-entry')) io.observe(n);
   }
 

@@ -151,6 +151,8 @@
   background: radial-gradient(circle, var(--cream) 55%, #f6dc8c 56%, #f6dc8c 70%, #e2b648 71%); box-shadow: 0 2px 4px rgba(59,47,42,.35); }
 .jr-ks-ros::after { content: ''; position: absolute; inset: -3px; border-radius: 50%; border: 2px dotted #d4a32e; }
 .jr-ks-ros svg { width: 26px; height: 26px; position: relative; z-index: 1; }
+/* only what is on screen moves */
+.jr-away .jr-new, .jr-away .jr-ks-ros::before { animation-play-state: paused; }
 /* the glint is a ready-made highlight that fades in and out: opacity costs nothing to animate, a filter redraws every frame */
 .jr-ks-ros::before { content: ''; position: absolute; inset: 1px; z-index: 2; border-radius: 50%; background: radial-gradient(circle at 38% 34%, rgba(255,248,214,.95), rgba(255,243,184,.35) 45%, transparent 70%); opacity: 0; animation: jr-glint 3.2s ease-in-out infinite; }
 @keyframes jr-glint { 0%, 70%, 100% { opacity: 0; } 80% { opacity: .85; } }

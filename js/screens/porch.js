@@ -934,6 +934,7 @@ export function mount(el, ctx) {
     const f = s.porch.feeder;
     const loaded = opts.find(o => o.seedId === f.seedId) || opts[0];
     if (loaded && loaded.canRefill) return { opt: loaded, payload: { seedId: loaded.seedId, autoBuy: true } };
+    if (loaded && loaded.need < 1) return { opt: loaded, payload: null };   // full: a second tap must not swap the seed just poured
     const free = opts.find(o => o.seed.free && o.canRefill);
     if (free) return { opt: free, payload: { seedId: free.seedId, autoBuy: true }, fallback: true };
     return { opt: loaded, payload: null };
@@ -959,7 +960,8 @@ export function mount(el, ctx) {
     const f = root.querySelector('.pb-item.is-feeder');
     if (f && !reduceMotion()) { f.classList.remove('jiggle'); void f.offsetWidth; f.classList.add('jiggle'); }
     const spent = res.price && res.price.coins ? ` (${res.price.coins} coins)` : '';
-    note(res.flurry ? `Filled up${spent}. Hear that? Wings, already.` : `Topped up${spent}.`);
+    const poured = itemName(payload.seedId).toLowerCase();
+    note(res.flurry ? `Filled up with ${poured}${spent}. Hear that? Wings, already.` : `Topped up with ${poured}${spent}.`);
     update();
     return res;
   }
@@ -972,6 +974,7 @@ export function mount(el, ctx) {
   function setArranging(on) {
     arranging = on;
     root.classList.toggle('arranging', on);
+    for (const n of [birdsEl, yardEl, giftsEl]) n.inert = on;   // nothing in them answers a tap now, so the keyboard skips them too
     $('.pb-arrange').textContent = on ? 'Done' : 'Arrange';
     $('.pb-arrange').classList.toggle('sun', on);
     $('.pb-arrange').setAttribute('aria-pressed', on ? 'true' : 'false');

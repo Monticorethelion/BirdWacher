@@ -513,7 +513,7 @@ button.tv-slot:active { background: rgba(59,47,42,.08); }
 .tv-x-photo img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; display: block; }
 .tv-x-photo::after { content: ''; position: absolute; left: 0; right: 0; bottom: 0; height: 65%; pointer-events: none; background: linear-gradient(rgba(30,40,60,0), rgba(30,40,60,.68)); }
 .tv-x-photo .tv-dest-name { position: relative; z-index: 1; left: auto; right: auto; bottom: auto; margin: 0 8px 4px; }   /* a long name makes the picture taller, so it never runs under the tags */
-.tv-x-flag { position: absolute; z-index: 1; top: 6px; left: 6px; padding: 1px 8px 2px; background: var(--accent); color: #fffaf0; font: 700 1rem/1.2 var(--font-hand); letter-spacing: .08em; text-transform: uppercase; transform: rotate(-3deg); box-shadow: 0 1px 2px rgba(0,0,0,.3); }
+.tv-x-flag { position: absolute; z-index: 1; top: 6px; left: 6px; padding: 1px 8px 2px; background: color-mix(in srgb, var(--accent) 84%, var(--ink)); color: #fffaf0; font: 700 1rem/1.2 var(--font-hand); letter-spacing: .08em; text-transform: uppercase; transform: rotate(-3deg); box-shadow: 0 1px 2px rgba(0,0,0,.3); }
 .tv-front .tv-x-flag { left: auto; right: 8px; top: auto; bottom: 8px; }
 .tv-x-photo .tv-post { z-index: 2; }   /* if they meet at the largest text, the count stays whole */
 .tv-x-small { display: block; margin: 2px 0 0; font-size: .86rem; line-height: 1.22; color: var(--ink-soft); }

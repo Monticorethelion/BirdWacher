@@ -822,7 +822,7 @@
 .st-adv small { display: block; color: var(--moss-ink); font-weight: 700; font-size: .8125rem; }
 .st-adv .btn { min-height: 44px; flex: 0 0 auto; }
 .st-adv .st-ic { width: 14px; height: 14px; }
-.st-live .st-tvscreen { height: auto; background: none; }
+.st-live .st-tvscreen { height: auto; background: none; isolation: isolate; }   /* its labels stay inside it, under the tabs when it scrolls */
 .st-live .st-tvscreen .cam { border-radius: 6px; }
 .st-live .st-onair, .st-live .st-watch, .st-loctag { z-index: 7; }
 .st-live .st-watch { left: 70px; right: auto; top: 8px; bottom: auto; line-height: 1.55; }
