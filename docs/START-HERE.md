@@ -6,6 +6,12 @@ porch, wait for birds, photograph them, run a bird-feeder livestream, and travel
 
 ## Status (2026-12-23)
 
+- **Version 1.12.1** (2026-12-23): Remorce's second batch. Fixes the 1.11.0 Journal crash on expedition birds and
+  shows "Rare look" on ordinary birds (#25); railing birds clear of the porch swing (#21); livestream chat counts and
+  draws only birds on camera, in their real look (#15); grammar ("an American Robin", "1 coin") (#20); "Download
+  .json" saves a real file on Android through Android's own "save as" screen, plus large-text fixes (#16); and the
+  Studio set up one part at a time, with "Fill it for me" and a Backstage tab (#22, merged last on its own so it can
+  be reverted). No save change.
 - **Version 1.12.0** (2026-12-23): the second wave of new birds, part 2 of 6: three each for the Desert Canyon
   (Inca Dove, Hooded Oriole, Gilded Flicker) and the English Hedgerow (House Sparrow, Song Thrush, Eurasian Jay),
   85 in all; three of them have female looks. Dust-bathers now lie belly-down in the dust, and big birds holding an

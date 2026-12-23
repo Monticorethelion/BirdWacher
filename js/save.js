@@ -11,7 +11,7 @@ import * as engine from './engine.js';
 export const SAVE_KEY = 'porchlight.save.v1';
 export const BACKUP_KEY = 'porchlight.save.backup';
 export const CORRUPT_KEY = 'porchlight.save.corrupt';
-export const GAME_VERSION = '1.12.0';
+export const GAME_VERSION = '1.12.1';
 /**
  * Per-save notes kept by screens outside the engine state (the journal's porch-notes field log).
  * An export carries them under EXTRAS_FIELD so a save moved to another phone keeps its porch notes.
