@@ -1144,14 +1144,14 @@ test('expedition data: New Zealand Sanctuary Island, with its own fare, birds, g
   const xb = id => EXPEDITION_BIRD_BY_ID[id];
   assert.deepEqual(NX.birds.map(id => xb(id).name), ['Kākāpō', 'Takahē', 'Hihi', 'Kākā', 'Kea', 'North Island Brown Kiwi']);
   assert.deepEqual(NX.birds.map(id => xb(id).sci), ['Strigops habroptilus', 'Porphyrio hochstetteri', 'Notiomystis cincta', 'Nestor meridionalis', 'Nestor notabilis', 'Apteryx mantelli']);
-  assert.deepEqual(NX.birds.map(id => xb(id).find), [0.04, 0.9, 0.75, 0.55, 0.3, 0.25]);
+  assert.deepEqual(NX.birds.map(id => xb(id).find), [0.04, 0.9, 0.75, 0.55, 0.4, 0.25]);
   // the legend is heard (the boom), the rest spread the other three cameras as in the other places
   assert.deepEqual(NX.birds.map(id => xb(id).gear), ['parabolic_mic', null, null, 'zoom_lens', 'tripod', 'trail_cam']);
-  assert.deepEqual(NX.birds.map(id => fee(id).coins), [150, 15, 20, 25, 45, 55]);
+  assert.deepEqual(NX.birds.map(id => fee(id).coins), [150, 15, 20, 25, 35, 55]);
   // facts kept honest
   assert.match(xb('kakapo').funFact, /only flightless parrot/); assert.match(xb('kakapo').funFact, /rimu/);
   assert.match(xb('takahe').funFact, /1948/); assert.match(xb('takahe').funFact, /Murchison Mountains/);
-  assert.match(xb('hihi').funFact, /stitchbird/); assert.match(xb('hihi').funFact, /face to face/);
+  assert.match(xb('hihi').funFact, /stitchbird/); assert.match(xb('hihi').funFact, /kōkako/);
   assert.match(xb('north_island_brown_kiwi').funFact, /nostrils/);
   assert.match(xb('kea').funFact, /above the tree line/);
   for (const w of ['Tiritiri Matangi', 'Tāwharanui', 'Arthur\'s Pass', 'Ulva Island', 'Stewart Island']) assert.ok(NX.travelNote.includes(w), w);

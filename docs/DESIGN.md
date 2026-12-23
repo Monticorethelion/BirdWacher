@@ -117,12 +117,13 @@ explains that currency: where it comes from and what it buys (`js/help.js`).
   without the rackets, a buzzy call from the lek, a bare display twig, a drawing of the four-feathered tail, and a
   flicker of blue discs at first light. It brings home a carved gourd (a Peruvian mate burilado) with a hummingbird
   on it for the porch.
-- The third is **New Zealand Sanctuary Island**, island to island down the length of New Zealand, where the rarest
-  birds live only where the predators are gone: the ferry to Tiritiri Matangi in the Hauraki Gulf (bags checked for
+- The third is **New Zealand Sanctuary Island**, sanctuary to sanctuary down the length of New Zealand, where the rarest
+  birds thrive where the predators are gone: the ferry to Tiritiri Matangi in the Hauraki Gulf (bags checked for
   seeds and stowaway mice at the wharf; takahē grazing by the lighthouse, hihi at the sugar-water feeders), a kiwi
   night walk at Tāwharanui north of Auckland, the wet road over Arthur's Pass for kea, the water taxi to Ulva Island
-  off Stewart Island for kākā, and last a volunteer stint with the Kākāpō Recovery team on Whenua Hou, an island
-  nobody may land on without a permit. Takahē, Hihi, Kākā, Kea, North Island Brown Kiwi, and the legend, the
+  off Stewart Island / Rakiura for kākā, and last a volunteer stint with the Kākāpō Recovery team on Whenua Hou /
+  Codfish Island, an island nobody may land on without a permit (Ngāi Tahu and DOC have looked after the kākāpō
+  together since 1995, and the first clue says so). Takahē, Hihi, Kākā, Kea, North Island Brown Kiwi, and the legend, the
   **Kākāpō**, the world's only flightless parrot, which lives on a few predator-free islands and is out at night. The
   names are the ones New Zealanders use, with macrons. It costs 800 coins and a golden feather and takes 10 hours; a
   guide costs 80 trinkets. Its diary scraps: the island map and the roster (every bird has a name and a transmitter),

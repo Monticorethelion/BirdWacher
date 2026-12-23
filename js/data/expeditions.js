@@ -43,8 +43,8 @@ export const EXPEDITIONS = [
   {
     id: 'nz_sanctuary_island',
     name: 'New Zealand Sanctuary Island',
-    tagline: 'Scrubbed boots, island ferries, and birds that only live where the predators are gone.',
-    travelNote: 'Island to island down the length of New Zealand: the ferry to Tiritiri Matangi in the Hauraki Gulf, a kiwi night walk at Tāwharanui, the wet road over Arthur\'s Pass, the water taxi to Ulva Island off Stewart Island, and last a volunteer stint with a recovery team on an island nobody may land on without a permit. Boots scrubbed and bags checked for seeds and stowaway mice at every wharf.',
+    tagline: 'Scrubbed boots, island ferries, and birds that thrive where the predators are gone.',
+    travelNote: 'Sanctuary to sanctuary down the length of New Zealand: the ferry to Tiritiri Matangi in the Hauraki Gulf, a kiwi night walk at Tāwharanui, the wet road over Arthur\'s Pass, the water taxi to Ulva Island off Stewart Island / Rakiura, and last a volunteer stint with a recovery team on an island nobody may land on without a permit. Boots scrubbed and bags checked for seeds and stowaway mice at every wharf.',
     palette: { sky: '#cfe0e4', ground: '#5f7f4b', accent: '#2b5d8c' },
     fare: { coins: 800, feathers: 1 },
     durationMs: 10 * HOUR,
@@ -315,8 +315,8 @@ export const EXPEDITION_BIRDS = [
     legend: true,
     find: 0.04,
     gear: 'parabolic_mic',
-    blurb: 'Past midnight on the track, torch off, I heard it before I saw anything: a slow rustle, and a sound like someone muttering to themselves. Then a big moss-green parrot with a pale, whiskery owl face waddled out of the ferns, looked me up and down, and climbed the tree beside me like a very serious toddler. It smelled sweet and musty. The ranger had tears in her eyes, and she has worked with them for years.',
-    funFact: 'It is the world\'s only flightless parrot, and the heaviest. It can live for decades, and on its southern islands it breeds only in the years when the rimu trees fruit heavily.',
+    blurb: 'Past midnight on the track, torch off, I heard it before I saw anything: a slow rustle, and a sound like someone muttering to themselves. Then a big moss-green parrot with a pale, whiskery owl face waddled out of the ferns, looked me up and down, and climbed the tree beside me like a very serious toddler. It smelled sweet and musty. The ranger, who has known it for years, just grinned and whispered its name.',
+    funFact: 'It is the world\'s only flightless parrot, and the heaviest. It can live for more than fifty years, and on its southern islands it breeds only in the years when the rimu trees fruit heavily.',
     call: 'BOOM... BOOM... ching!',
     keepsake: {
       id: 'nest_minder_log_page',
@@ -325,7 +325,7 @@ export const EXPEDITION_BIRDS = [
     },
     // clue notes, one per clue in order (the nth clue gets clues[n - 1]); at least TUNING.expedition.pityClues of them
     clues: [
-      'The ranger spread a map of the island on the hut table. Only a handful of predator-free places have them, she said, mostly islands like this one: no rats, no stoats, no cats, and nobody lands without a permit. Every single one of them has a name and wears a little transmitter. I am on the roster, so I get to stay.',
+      'The ranger spread a map of Whenua Hou on the hut table. Only a handful of predator-free places have them, she said, mostly islands like this one: no rats, no stoats, no cats, and nobody lands without a permit. Ngāi Tahu and DOC have looked after them together since 1995, and every single one has a name and wears a little transmitter. I am on the roster, so I get to stay.',
       'Little crescent-shaped wads of chewed fibre hanging off the fern fronds along the track, as if someone had parked their chewing gum. Chews, the ranger said: it pulls a leaf through its beak, sucks out the goodness and leaves the rest hanging.',
       'A shallow bowl scraped into the earth on a ridge top, swept clean, with tracks worn out from it through the scrub like the spokes of a wheel. A male keeps it tidy for years, the ranger said, waiting for a good year.',
       'A sweet, musty smell on the track at dusk, a bit like honey kept in an old wooden box. The ranger sniffed the air and grinned: someone walked through here not long ago. That smell is also why the stoats found them so easily, she said, back when there were stoats.',
@@ -348,7 +348,7 @@ export const EXPEDITION_BIRDS = [
     legend: false,
     find: 0.9,
     gear: null,
-    blurb: 'Off the ferry, up the hill to the lighthouse, and there in the grass were two fat blue-and-green birds with huge red beaks, pulling up tussock and paying no attention at all to a whole school trip. They look as if they were built from a kit by someone who really loved red.',
+    blurb: 'Off the ferry, up the hill to the lighthouse, and there in the grass were two fat blue-and-green birds with huge red beaks, tearing up mouthfuls of grass and paying no attention at all to a whole school trip. They look as if they were built from a kit by someone who really loved red.',
     funFact: 'It was thought to be extinct for nearly fifty years, until Geoffrey Orbell and his party found it in the Murchison Mountains of Fiordland in 1948. It is the largest living rail in the world.',
     call: 'hoo... hoo... kreek!',
     keepsake: {
@@ -367,7 +367,7 @@ export const EXPEDITION_BIRDS = [
     find: 0.75,
     gear: null,
     blurb: 'At a sugar-water feeder in the bush, a little bird with a black head, white tufts sticking out behind its eyes like a tiny old professor, and a bright yellow band across its shoulders. It cocked its tail, said tzit! at a bellbird, and took over the feeder.',
-    funFact: 'Its English name, stitchbird, comes from its call. It was long thought to be a honeyeater, but it turned out to be the only member of a family of its own, and it is the only bird known to sometimes mate face to face.',
+    funFact: 'Its English name, stitchbird, comes from its sharp call. It was long thought to be a honeyeater, but it turned out to be the only member of a family of its own, and its nearest relatives are the tīeke and the kōkako.',
     call: 'tzit! tzit!',
     keepsake: {
       id: 'hihi_sketch',
@@ -384,7 +384,7 @@ export const EXPEDITION_BIRDS = [
     legend: false,
     find: 0.55,
     gear: 'zoom_lens',
-    blurb: 'On Ulva Island, a short water-taxi ride from Stewart Island, the treetops were full of chatter and long, liquid whistles. A big olive-brown parrot with a grey cap hung upside down from a branch, tore off a strip of bark for the grubs underneath, and flashed red-orange under its wings when it flew.',
+    blurb: 'On Ulva Island, a short water-taxi ride from Rakiura, the treetops were full of chatter and long, liquid whistles. A big olive-brown parrot with a grey cap hung upside down from a branch, tore off a strip of bark for the grubs underneath, and flashed red-orange under its wings when it flew.',
     funFact: 'It drinks tree sap and honeydew, licks nectar from flowers and digs grubs out of rotten wood with its strong beak. Its closest relative is the kea.',
     call: 'ka-aa! ka-aa!',
     keepsake: {
@@ -400,7 +400,7 @@ export const EXPEDITION_BIRDS = [
     expedition: 'nz_sanctuary_island',
     size: 'm',
     legend: false,
-    find: 0.3,
+    find: 0.4,
     gear: 'tripod',
     blurb: 'At the top of Arthur\'s Pass, in drizzle, an olive-green parrot with a long hooked beak walked up to my tripod, inspected the legs, and started taking them apart. When I shooed it, it flew up into the mist, and the undersides of its wings flashed orange like a struck match.',
     funFact: 'It lives in the mountains of the South Island and is one of the few parrots in the world that regularly spend time above the tree line. It is famously curious, and will happily pull apart rubber, zips and anything else left lying about.',

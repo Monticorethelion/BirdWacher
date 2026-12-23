@@ -859,8 +859,9 @@ version bump. The porch gives each place's souvenir its own spot on the rail (`S
 The third expedition is `nz_sanctuary_island`, "New Zealand Sanctuary Island" (2026-12): predator-free islands and
 sanctuaries down the length of New Zealand, from Tiritiri Matangi in the Hauraki Gulf (takahē by the lighthouse, hihi
 at the sugar-water feeders) and a kiwi night walk at Tāwharanui north of Auckland, over Arthur's Pass (kea) to Ulva
-Island off Stewart Island / Rakiura (kākā), and last a volunteer stint with Kākāpō Recovery on Whenua Hou (Codfish
-Island), which only permitted staff and volunteers may land on (the kākāpō as a rostered nest-minder, at night). Fare
+Island off Stewart Island / Rakiura (kākā), and last a volunteer stint with Kākāpō Recovery on Whenua Hou / Codfish
+Island, which only permitted staff and volunteers may land on (Ngāi Tahu and DOC have run Kākāpō Recovery together
+since 1995; the first clue says so) (the kākāpō as a rostered nest-minder, at night). Fare
 800 coins + 1 feather (400 coins and no feather once complete), 10 h (6 h with a guide), guide 80 trinkets. The same
 rules; only the data differ:
 
@@ -870,13 +871,14 @@ rules; only the data differ:
 | Takahē | 0.9 | — | 15 |
 | Hihi | 0.75 | — | 20 |
 | Kākā | 0.55 | zoom lens | 25 |
-| Kea | 0.3 | tripod | 45 |
+| Kea | 0.4 | tripod | 35 |
 | North Island Brown Kiwi | 0.25 | trail cam | 55 |
 
 (The takahē graze in the open by the Tiritiri lighthouse; the hihi come to the feeders most days; the kākā are up in
-the Ulva canopy; the kea are fewer at Arthur's Pass than they were, and come and go with the weather; the kiwi is a
+the Ulva canopy; the kea are likely at Arthur's Pass village and Death's Corner, though they come and go with the
+weather; the kiwi is a
 night-walk bird, hence the trail cam; the kākāpō's boom is what the parabolic mic is for. Before completion the best
-footage is again 295 < 800 coins.) The names are the ones New Zealanders use, with macrons. The kākāpō's scientific
+footage is 285 < 800 coins.) The names are the ones New Zealanders use, with macrons. The kākāpō's scientific
 name is `Strigops habroptilus`, the spelling of the New Zealand checklist (Birds New Zealand 2022) and NZ Birds Online
 (the 2023 Bulletin of Zoological Nomenclature note holds it is the valid one); IOC and eBird spell it `habroptila`.
 No keepsake is a native bird's feather (holding one needs a permit in New Zealand); the souvenir `carved_rimu_kakapo`
@@ -963,15 +965,16 @@ feeder (tested).
 
   | | new bird | legend: median / 90th / worst (on the 1st) | all six: median / 90th / 99th / worst (mean) | a revisit: average return vs fare |
   | --- | --- | --- | --- | --- |
-  | no gear, no guide | 59.9% | 7 / 8 / 8 (3.9%) | 7 / 8 / 8 / 8 (6.30) | 76 coins + 0.04 feathers vs 400 coins |
-  | parabolic mic only | 68.3% | 6 / 7 / 7 (5.5%) | 6 / 7 / 7 / 7 (5.43) | 78 coins + 0.06 feathers vs 400 coins |
-  | every camera, no guide | 62.0% | 6 / 7 / 7 (5.5%) | 6 / 7 / 7 / 7 (5.34) | 95 coins + 0.06 feathers vs 400 coins |
-  | no gear + guide | 55.6% | 5 / 8 / 8 (6.3%) | 5 / 8 / 8 / 8 (5.39) | 108 coins + 0.07 feathers vs 400 coins + 80 trinkets |
-  | every camera + guide | 57.5% | 4 / 7 / 7 (8.9%) | 4 / 7 / 7 / 7 (4.54) | 132 coins + 0.09 feathers vs 400 coins + 80 trinkets |
+  | no gear, no guide | 58.2% | 7 / 8 / 8 (3.9%) | 7 / 8 / 8 / 8 (6.29) | 76 coins + 0.04 feathers vs 400 coins |
+  | parabolic mic only | 66.6% | 6 / 7 / 7 (5.5%) | 6 / 7 / 7 / 7 (5.42) | 79 coins + 0.06 feathers vs 400 coins |
+  | every camera, no guide | 59.8% | 6 / 7 / 7 (5.5%) | 6 / 7 / 7 / 7 (5.33) | 95 coins + 0.06 feathers vs 400 coins |
+  | no gear + guide | 53.2% | 5 / 8 / 8 (6.3%) | 5 / 8 / 8 / 8 (5.38) | 110 coins + 0.07 feathers vs 400 coins + 80 trinkets |
+  | every camera + guide | 54.3% | 4 / 7 / 7 (8.9%) | 4 / 7 / 7 / 7 (4.51) | 133 coins + 0.09 feathers vs 400 coins + 80 trinkets |
 
-  The same numbers as the Andes, to the decimal: the two places have the same finds in the same order (0.04, 0.9,
-  0.75, 0.55, 0.3, 0.25) and the same seeds draw the same rolls, so only the fare differs, and a revisit pays back
-  the least of the three. No expedition brought neither a new bird nor a clue.
+  The legend's odds are the Andes' (same base chance, clue bonus and pity). The kea is easier than the Andes' fourth
+  bird (0.4, after a New Zealand birder's review: kea are likely at Arthur's Pass), so slightly fewer expeditions
+  bring a new bird once it is found early. A revisit pays back the least of the three. No expedition brought neither
+  a new bird nor a clue.
 
   At Hokkaido, loop 2's legend
   came on a schedule (pity on the 5th expedition, median 4, the same expedition that completed the set). Loop 3 made it

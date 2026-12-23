@@ -107,3 +107,5 @@ What the critics still want:
 
 - The shop's stream-treat note still says "One per stage spot. On a ★ spot a treat is a centrepiece". It should
   say one per nook, and a centrepiece on the ★ pedestal (`js/screens/shop.js:261`).
+- A bird on a back-row trellis seat (spot 3) can stand in front of the expedition souvenirs on the railing (seen
+  2026-12-23 with the carved owl and the gourd; the trellis's second seat could also cover the third souvenir).
