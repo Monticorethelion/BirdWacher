@@ -8,6 +8,7 @@ import { count, withA, withThe } from '../js/ui.js';
 import * as ui from '../js/ui.js';
 import { aBird, starsHTML } from '../js/screens/porch.js';
 import { newLookLine, seasonLookLine } from '../js/screens/notify.js';
+import * as notify from '../js/screens/notify.js';
 import { RARE_LOOK_NAMES, SEASON_LOOKS } from '../js/data/seasons.js';
 import { legendWords } from '../js/screens/xwords.js';
 import { guestPool, clipLine, clipCaption, layoutLine, grantTask } from '../js/screens/studio.js';
@@ -99,4 +100,10 @@ test('text: the call in the bubble over a tapped bird is never cut inside a word
   assert.equal(ui.shortCall('oh sweet canada-canada-canada'), 'oh sweet canada');
   assert.equal(ui.shortCall('kwink-kwink! twen-ty-EIGHT!'), 'kwink-kwink!');
   assert.equal(ui.shortCall('chirp!'), 'chirp!');
+});
+
+test('text: the notes about an expedition put "the" only in front of a place that takes one', () => {
+  assert.deepEqual(EXPEDITIONS.map(x => notify.expeditionPlace(x.id)), EXPEDITIONS.map(x => withThe(x.name)));
+  assert.equal(notify.expeditionPlace('nz_sanctuary_island'), 'New Zealand Sanctuary Island');
+  assert.equal(notify.expeditionPlace('hokkaido_marsh'), 'the Hokkaido Winter Marsh');
 });
