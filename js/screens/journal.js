@@ -1112,11 +1112,12 @@ export function mount(el, ctx) {
           <div class="jr-stat"><b>${ICONS.coin}${fee.coins}${fee.feathers ? `<small> + ${ICONS.feather}${fee.feathers}</small>` : ''}</b><span>if filmed again</span></div>
         </div>`;
     } else {
+      const sure = !b.legend && opt.missing?.every(x => x === id || x === opt.legend);   // the new bird of the next expedition can only be this one
       const help = gear ? `${row.gearOwned ? 'My' : 'A'} ${lc(gear.name)} ${row.gearOwned ? 'helps' : 'would help'} with this one.` : '';
       story = `<div class="jr-blurb paper lined tilt-l"><i class="tape"></i><p class="jr-pencil">${b.legend
         ? `${esc(legendWords(b.expedition).rumour)} ${opt.clues ? `I have ${opt.clues} clue${opt.clues === 1 ? '' : 's'}; at ${opt.pityAt} I'll find it for sure.` : esc(legendWords(b.expedition).hidden)}`
         : `Not found yet: something ${esc(hintLine(b))}. ${help}`}</p></div>
-        <p class="jr-xodds note">Next expedition: ${esc(chanceWord(row.chance))}${b.legend ? '' : '. Every expedition finds a new bird until the other five are found; only the legend can hide'}.</p>`;
+        <p class="jr-xodds note">Next expedition: ${esc(chanceWord(sure ? 1 : row.chance))}${b.legend ? '' : '. Every expedition finds a new bird until the other five are found; only the legend can hide'}.</p>`;
     }
     const keep = at && rec.keepsakes[b.keepsake.id] !== undefined
       ? `<div class="jr-keep"><span class="jr-keep-box">${expeditionKeepsakeSVG(b.keepsake.id, { size: 76 })}</span>

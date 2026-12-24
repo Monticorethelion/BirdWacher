@@ -86,3 +86,17 @@ test('a bird keeps its nickname when new birds come', () => {
   for (const b of BIRDS) assert.ok(journal.nickFor(b.id), b.id);
   assert.match(journal.nickFor('a_bird_of_a_later_version'), /^[A-Z]/);
 });
+
+test('the last ordinary bird of an expedition is sure to be found next time, and its page says so', () => {
+  for (const ex of EXPEDITIONS) {
+    const others = ex.birds.filter(id => id !== ex.legend), last = others.at(-1);
+    const next = missing => {
+      const s = game();
+      s.expeditions[ex.id] = { ...s.expeditions[ex.id], trips: 4, found: Object.fromEntries(others.filter(id => !missing.includes(id)).map(id => [id, T0])) };
+      return id => /Next expedition: ([^.]+)\./.exec(page(s, { expBird: id }))[1];
+    };
+    assert.equal(next([last])(last), 'sure this time', last);
+    assert.notEqual(next([last])(ex.legend), 'sure this time', ex.legend);
+    assert.notEqual(next(others.slice(-2))(last), 'sure this time', `${last}, when one more is missing`);
+  }
+});
