@@ -101,3 +101,17 @@ test('a screen left open follows a move made in another tab', () => {
     assert.equal(p.part('.pb-where').textContent, 'Outback Station', 'the name over the porch');
   }), { view: 'birds' }));
 });
+
+test('after a move the porch opens by itself, unless the player has closed the card', () => {
+  for (const [how, leave, ends] of [['waits', () => {}, ['porch']], ['taps beside the card', p => p.overlay.onclick({ target: p.overlay }), []], ['opens another screen', p => p.close(), []]]) {
+    const s = game();
+    open(travel, s, p => {
+      p.tap('[data-move]', { move: 'desert_canyon' });
+      p.tapCard('move');
+      assert.equal(s.homeRegion, 'desert_canyon');
+      leave(p); p.wait();
+      assert.deepEqual(p.went, ends, how);
+      assert.equal(p.overlay.children.length, 0, 'the card is gone');
+    });
+  }
+});

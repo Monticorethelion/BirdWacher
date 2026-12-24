@@ -1160,7 +1160,7 @@ export function mount(el, ctx) {
         }
         s2.el.querySelector('.tv-spon').appendChild(h(`<span class="stamp tv-stamp">Home sweet home</span>`));
         s2.el.querySelectorAll('button').forEach(b => { b.disabled = true; });
-        setTimeout(() => { if (s2.el.isConnected) s2.close(); ctx.go('porch'); }, 1300);
+        setTimeout(() => { if (s2.el.isConnected) { s2.close(); ctx.go('porch'); } }, 1300);   // the card is gone: I went somewhere else
       }
     });
   }
