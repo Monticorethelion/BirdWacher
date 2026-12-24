@@ -1710,6 +1710,11 @@ function groupHas(group, bird) {
   if (group.kind === 'diet') return bird.diet.includes(group.value);
   return false;
 }
+/** Are the birds a grant asks for on the home list, enough of them? */
+function grantFits(state, g) {
+  if (g.type === 'log_visits') return state.homeList.includes(g.params.speciesId);
+  return g.type !== 'photo_group' || state.homeList.filter(id => groupHas(g.params.group, BIRD_BY_ID[id])).length >= g.goal;
+}
 /** Can the player bring this bird in with what they already own (free mixed seed, an owned feeder, owned decor)? */
 function reachable(state, bird) {
   if (bird.night || bird.diet.includes('mixed_seed')) return true;   // owls come after dark whatever is out
@@ -2267,6 +2272,9 @@ export const actions = {
     for (const id of plan.gain) state.homeList.push(id);
     for (const id of plan.drop) delete state.hidden[id];
     if (state.homeList.every(id => state.hidden[id])) delete state.hidden[state.homeList[0]];
+    // grants for birds that left the list can't be finished any more. One with photos in it already stays, like a finished one
+    state.grants.offers = state.grants.offers.filter(g => grantFits(state, g));
+    state.grants.active = state.grants.active.filter(g => g.done || g.progress > 0 || grantFits(state, g));
     state.stats.moves = (state.stats.moves || 0) + 1;
     scheduleArrival(state, now);
     events.push({ type: 'homeMoved', at: now, from, regionId, gain: plan.gain, keep: plan.keep, drop: plan.drop, price: plan.price });
