@@ -2,7 +2,7 @@
 // mount(el, ctx) builds the scene once, then a 1 s store subscription diffs visitors / gifts / panel
 // in place (by visitorId and giftId), so animations and taps survive the tick.
 import * as E from '../engine.js';
-import { count, withA, withThe } from '../ui.js';
+import { count, shortCall, withA, withThe } from '../ui.js';
 import { ITEM_BY_ID } from '../data/items.js';
 import { BIRD_BY_ID, REGIONS } from '../data/birds.js';
 import { RARE_LOOK_NAMES, RARE_LOOK_NOTES, SEASON_LOOKS, SEASON_NOTES } from '../data/seasons.js';
@@ -651,7 +651,7 @@ export function mount(el, ctx) {
   function poke(el, speciesId) {
     if (reduceMotion()) return;
     el.classList.remove('hop'); void el.offsetWidth; el.classList.add('hop');
-    const call = ((BIRD_BY_ID[speciesId] && BIRD_BY_ID[speciesId].call) || 'chip!').split(/[,;.]/)[0].trim().slice(0, 18);
+    const call = shortCall(BIRD_BY_ID[speciesId]?.call);
     el.querySelectorAll('.pb-call').forEach(c => c.remove());
     const c = h(`<span class="pb-call ${el.classList.contains('flip') ? 'flip' : ''}" aria-hidden="true">${esc(call)}${/[!?]$/.test(call) ? '' : '!'}</span>`);
     el.appendChild(c);
