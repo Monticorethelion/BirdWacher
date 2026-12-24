@@ -118,7 +118,13 @@ function shotHTML(id, p, size) {
 const MONTH_NAMES = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
 /** A migrant's line for its journal page (v12): "Here May to September · away now, back around May". */
 function migrantWords(m) {
-  const span = m.from >= 0 && m.to >= 0 ? `here ${MONTH_NAMES[m.from]} to ${MONTH_NAMES[m.to]}` : 'comes and goes with the seasons';
+  const full = i => m.months[(i + 12) % 12] >= 1, spans = [];
+  for (let from = 0; from < 12; from++) {              // some pass through twice: May, then August and September
+    if (!full(from) || full(from - 1)) continue;
+    let to = from; while (full(to + 1) && to < from + 11) to++;
+    spans.push(MONTH_NAMES[from] + (to > from ? ` to ${MONTH_NAMES[to % 12]}` : ''));
+  }
+  const span = spans.length ? `here ${spans.join(' and ')}` : 'comes and goes with the seasons';
   if (m.here >= 1) return `${span} · here now`;
   if (m.back) return `${span} · ${m.here > 0 ? 'only a few around now' : 'away now'}, back around ${MONTH_NAMES[new Date(m.back).getUTCMonth()]}`;
   return span;

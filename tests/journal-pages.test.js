@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import * as E from '../js/engine.js';
 import { BIRDS } from '../js/data/birds.js';
 import { EXPEDITIONS } from '../js/data/expeditions.js';
-import { RARE_LOOK_NAMES } from '../js/data/seasons.js';
+import { MIGRANT_MONTHS, RARE_LOOK_NAMES } from '../js/data/seasons.js';
 import { mount } from '../js/screens/journal.js';
 import * as journal from '../js/screens/journal.js';
 
@@ -99,4 +99,12 @@ test('the last ordinary bird of an expedition is sure to be found next time, and
     assert.notEqual(next([last])(ex.legend), 'sure this time', ex.legend);
     assert.notEqual(next(others.slice(-2))(last), 'sure this time', `${last}, when one more is missing`);
   }
+});
+
+test('a migrant\'s page names every month it is here', () => {
+  const line = id => { const s = game(); s.journal[id] = { ...s.journal[id], seenHome: true, visits: 1, firstSeenAt: T0, photos: [], photoCount: 0 }; return /jr-migrant">([^<·]*?) ·/.exec(page(s, { speciesId: id }))[1]; };
+  assert.equal(line('western_tanager'), 'here May and August to September');
+  assert.equal(line('baltimore_oriole'), 'here May to August');
+  assert.equal(line('varied_thrush'), 'here November to February');
+  for (const id of Object.keys(MIGRANT_MONTHS)) assert.doesNotMatch(line(id), /(\b[A-Z]\w+) to \1/, id);
 });
