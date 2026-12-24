@@ -627,7 +627,7 @@ export function mount(el, ctx) {
     if (holding()) { el.classList.add('held'); held.push(v.id); }
     else if (animate && fromRect && fromRect.width && !reduceMotion()) flyFromRect(b, fromRect);
     else if (animate) el.classList.add(hash01(v.id + 'side') < 0.5 ? 'arrive-l' : 'arrive-r');
-    el.onclick = e => { e.stopPropagation(); if (arranging) return; poke(el, v.speciesId); setTimeout(() => openBirdCard(v.id), reduceMotion() ? 0 : 380); };
+    el.onclick = e => { e.stopPropagation(); if (arranging) return; poke(el, v.speciesId); setTimeout(() => { if (mounted) openBirdCard(v.id); }, reduceMotion() ? 0 : 380); };
     birdsEl.appendChild(el);
   }
   /** Hop down from the railing (fromRect, screen px) onto the bird's perch. */

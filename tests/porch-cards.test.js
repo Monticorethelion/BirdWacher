@@ -1,0 +1,51 @@
+// The cards that open on the porch: a tapped bird's, the feeder's and the ones for new keepsakes. Runs the real porch
+// against a stub of a page and reads the cards it opens.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import * as E from '../js/engine.js';
+import { mount } from '../js/screens/porch.js';
+
+const T0 = new Date(2027, 6, 15, 10).getTime();
+function game() {
+  const s = E.createInitialState(T0, 5);
+  assert.equal(E.actions.chooseHome(s, { regionId: 'eastern_backyard' }, T0).ok, true);
+  return s;
+}
+// ----- just enough of a page for the porch: a lookup finds the same element every time, and what is added is kept -----
+function element(html = '') {
+  const found = new Map(), el = {
+    html, added: [], dataset: {}, style: { setProperty() {} }, children: [], innerHTML: '', textContent: '', hidden: false, isConnected: true, offsetWidth: 100, className: '',
+    classList: { add() {}, remove() {}, toggle() {}, contains: () => false }, setAttribute() {}, getAttribute: () => '', hasAttribute: () => true, removeAttribute() {}, addEventListener() {}, removeEventListener() {}, remove() {}, focus() {},
+    appendChild(c) { el.added.push(c); return c; }, append(...c) { el.added.push(...c); }, insertAdjacentHTML() {}, animate: () => ({}), closest: () => null, contains: () => false,
+    querySelector: q => { if (!found.has(q)) found.set(q, element()); return found.get(q); }, querySelectorAll: () => [],
+    getBoundingClientRect: () => ({ left: 0, top: 0, right: 0, bottom: 0, width: 0, height: 0 }), parentElement: { children: [] },
+  };
+  return el;
+}
+/** Open the porch, let `play` use it, and return the cards that opened. The stub is there only meanwhile. */
+function cards(t, s, play) {
+  const overlay = element(), doc = { body: element(), hidden: false, activeElement: null, addEventListener() {}, removeEventListener() {}, getElementById: id => (id === 'overlay' ? overlay : null), querySelector: () => null, querySelectorAll: () => [],
+    createElement: () => { let made; return { set innerHTML(html) { made = element(html); }, get content() { return { firstElementChild: made }; } }; } };
+  const stub = { document: doc, MutationObserver: class { observe() {} disconnect() {} }, requestAnimationFrame: () => 0, cancelAnimationFrame() {}, matchMedia: () => ({ matches: true }) };
+  const before = Object.keys(stub).map(k => [k, globalThis[k]]);
+  Object.assign(globalThis, stub);
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  let changed = () => {}, open = true;
+  try {
+    const page = element();
+    const close = mount(page, { now: () => s.lastTick, toast() {}, go() {}, store: { get: () => s, subscribe: fn => { changed = fn; return () => {}; }, onEvent: () => () => {},
+      dispatch: (name, payload) => E.actions[name](s, payload, s.lastTick) } });
+    const leave = () => { if (open) close(); open = false; };
+    play({ porch: page.added[0], opened: overlay.added, wait: ms => t.mock.timers.tick(ms), changed: () => changed(s), leave });
+    leave();
+    return overlay.added;
+  } finally { t.mock.timers.reset(); for (const [k, v] of before) if (v === undefined) delete globalThis[k]; else globalThis[k] = v; }
+}
+
+test('a tapped bird opens its card, but not over another screen when the player has left the porch meanwhile', t => {
+  const s = game();
+  for (let i = 0; i < 500 && !s.visitors.length; i++) E.advance(s, s.lastTick + 60000);
+  const tap = porch => porch.querySelector('.pb-birds').added[0].onclick({ stopPropagation() {} });
+  assert.equal(cards(t, s, ({ porch, wait }) => { tap(porch); wait(400); }).length, 1);
+  assert.equal(cards(t, s, ({ porch, wait, leave }) => { tap(porch); leave(); wait(400); }).length, 0);
+});
