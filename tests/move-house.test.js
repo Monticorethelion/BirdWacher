@@ -115,3 +115,16 @@ test('after a move the porch opens by itself, unless the player has closed the c
     });
   }
 });
+
+test('a region with a finished trip to unpack is not "visiting right now"', () => {
+  const s = game();
+  const { endsAt } = act(s, 'startTrip', { regionId: 'pacific_coast' });
+  open(travel, s, ({ part, update }) => {
+    const says = () => [...part('.tv-move-wrap').innerHTML.matchAll(/<span class="tv-short">([^<]+)</g)].map(m => m[1]);
+    assert.deepEqual(says(), ["you're visiting right now"]);
+    E.advance(s, endsAt - 1); update();
+    assert.deepEqual(says(), ["you're visiting right now"]);
+    E.advance(s, endsAt); update();
+    assert.deepEqual(says(), ['unpack from your trip first'], 'the page was open when the trip ended');
+  });
+});

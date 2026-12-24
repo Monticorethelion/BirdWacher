@@ -415,7 +415,7 @@ function movesHTML(state) {
     <summary><span class="label">Move house</span><span class="note">make somewhere else home</span></summary>
     <p class="tv-res-what">Your porch, purse and journal come with you, and the new place's birds become your locals.</p>
     ${rows.map(o => {
-      const act = o.reason === 'trip_there' ? `<span class="tv-short">you're visiting right now</span>`
+      const act = o.reason === 'trip_there' ? `<span class="tv-short">${state.trip.ready ? 'unpack from your trip first' : "you're visiting right now"}</span>`
         : `<button class="btn small ${o.affordable ? '' : 'secondary'}" data-move="${o.regionId}">Look around</button>`;
       return `
       <div class="tv-res-row" style="--accent:${o.region.palette.accent}">
@@ -1080,7 +1080,7 @@ export function mount(el, ctx) {
     if (ke !== keys.exp) { keys.exp = ke; $('.tv-exp-wrap').innerHTML = expSectionHTML(s); }
     const kr = keyRes(s);
     if (kr !== keys.res) { keys.res = kr; $('.tv-res-wrap').innerHTML = reservesHTML(s); }
-    const km = `${s.homeRegion}|` + E.moveOptions(s).map(o => `${o.regionId}:${o.price.coins}:${o.reason}`).join(',');
+    const km = `${s.homeRegion}|${s.trip?.ready}|` + E.moveOptions(s).map(o => `${o.regionId}:${o.price.coins}:${o.reason}`).join(',');
     if (km !== keys.move) { keys.move = km; $('.tv-move-wrap').innerHTML = movesHTML(s); }
   }
 
