@@ -957,17 +957,17 @@ function scheduleNight(state, t) {
 /**
  * A night bird's visits in an average day (v13), for keepsake odds and journal hints: its night rate over the 9 night
  * hours and the twilight share over the 6 dusk and dawn hours (each visit counted with its stay and revisit pause), plus
- * the day roosts when an Owl Box it likes is out. Independent of the hour it is asked at.
+ * the day roosts when an Owl Box it likes is out. Independent of the hour it is asked at. `spots`: what if these were out.
  */
-function nightVisitsPerDay(state, bird) {
+export function nightVisitsPerDay(state, bird, spots = state.porch.spots) {
   if (!state.homeList.includes(bird.id) || !isEnabled(state, bird.id)) return 0;
-  const liked = likedPlaced(bird, state.porch.spots, state.upgrades);
+  const liked = likedPlaced(bird, spots, state.upgrades);
   const base = T.visitsPerHour[bird.rarity - 1] * T.night.draw * (1 + T.reserve.bonus * (state.reserves[bird.region] || 0)) * seasonMult(bird, state.lastTick);
   const stay = (T.night.stayMs[0] + T.night.stayMs[1]) / 2, pause = T.revisitMs[bird.rarity - 1];
   const lands = (r, st) => (r > 0 ? HOUR / (HOUR / r + st + pause) : 0);
   const night = base * (1 + T.likeBonus * liked);
   let n = 9 * lands(night, stay) + 6 * lands(night * T.night.twilight, stay);
-  if (state.porch.spots.includes('owl_box') && bird.likes.includes('owl_box')) n += 9 * lands(base * T.night.roost, (T.night.roostStayMs[0] + T.night.roostStayMs[1]) / 2);
+  if (spots.includes('owl_box') && bird.likes.includes('owl_box')) n += 9 * lands(base * T.night.roost, (T.night.roostStayMs[0] + T.night.roostStayMs[1]) / 2);
   return n;
 }
 /** A free night perch (0..night.perches-1), or -1. */
@@ -2145,6 +2145,8 @@ export function advance(state, now) {
       const nx = nextEvent(state);
       if (!nx || nx.t > now) break;
       const t = Math.max(nx.t, state.lastTick);
+      // read before the clock moves on: both can fall on this very moment, together (8 PM in New York is 0:00 UTC) or with another event
+      const bandAt = nextBandAt(state, state.lastTick), monthAt = nextMonthAt(state.lastTick);
       accrue(state, t - state.lastTick);
       state.lastTick = t;
       switch (nx.kind) {
@@ -2157,7 +2159,6 @@ export function advance(state, now) {
         }
         case 'arrive': arrive(state, t, events); break;
         case 'nightArrive': arriveNight(state, t, events); break;
-        case 'band': scheduleArrival(state, t); break;   // a new time of day: redraw both arrivals from the new rates
         case 'sighting': {
           const s = state.trip.plan.shift();
           state.trip.sightings.push(s.speciesId);
@@ -2176,7 +2177,6 @@ export function advance(state, now) {
         case 'expEnd': state.expedition.ready = true; events.push({ type: 'expeditionReady', at: t, expeditionId: state.expedition.expeditionId }); break;
         case 'footage': for (const g of state.grants.active) if (g.type === 'footage') grantDone(g, t, events); break;
         case 'grant': grantTick(state, t, events); break;
-        case 'month': monthTurns(state, t, events); break;
         case 'streamArrive': streamArrive(state, t, events); break;
         case 'streamLeave': streamLeave(state, t, events); break;
         case 'streamHop': streamHop(state, t, events); break;
@@ -2185,6 +2185,8 @@ export function advance(state, now) {
         case 'streamCritterGo': streamCritterGo(state, t, events); break;
         case 'streamQuiet': case 'streamCap': case 'streamScraps': endStream(state, t, events, nx.kind === 'streamCap' ? 'tired' : nx.kind === 'streamScraps' ? 'scraps' : 'quiet'); break;
       }
+      if (t === bandAt) scheduleArrival(state, t);   // a new time of day: redraw both arrivals from the new rates
+      if (t === monthAt) monthTurns(state, t, events);
     }
     accrue(state, now - state.lastTick);
   }
@@ -3499,7 +3501,7 @@ export function stageOptions(state) {
  *  kit: [{vessel, vesselId, owned, used (in this stage's slots), free, max, subs, price, canBuy, reason}],
  *  decor: [{decor, decorId, owned, price, canBuy}], decorSpots: [{index, layer, x, decorId}], sign,
  *  locations: [{location, locationId, unlocked, selected, subs, price, canUnlock, reason}], location,
- *  roofBirds: [speciesId] (species I have met, for a hopper roof)}
+ *  roofBirds: [speciesId] (species I have met, for a hopper roof; no owls, they never come to the stream)}
  */
 export function setupInfo(state, stageId) {
   const c = state.channel;
@@ -3529,7 +3531,7 @@ export function setupInfo(state, stageId) {
       return { location: l, locationId: l.id, unlocked, selected: c.location === l.id, subs: l.subs, price: l.price, canUnlock: c.started && !unlocked && !reason, reason };
     }),
     location: c.location,
-    roofBirds: Object.keys(state.journal).filter(id => BIRD_BY_ID[id] && (state.journal[id].seenHome || state.journal[id].seenAway)),
+    roofBirds: Object.keys(state.journal).filter(id => BIRD_BY_ID[id] && !BIRD_BY_ID[id].night && (state.journal[id].seenHome || state.journal[id].seenAway)),
   };
 }
 /** Stage neighbours of a spot (for the UI and tests): nooks side by side, vessel to vessel along a layer, back to front. */

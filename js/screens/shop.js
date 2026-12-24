@@ -112,6 +112,8 @@ function bringsInfo(state, it) {
   try {
     const sc = scenario(state, it);
     base = per(sc.base); alt = per(sc.alt); via = sc.via; seedName = sc.seedName; delta = sc.alt ? sc.delta : 0;
+    // the owls come by night and have their own rates (visits a day, only compared here)
+    for (const id of ap.listed) if (BIRD_BY_ID[id].night) { base[id] = E.nightVisitsPerDay(state, BIRD_BY_ID[id]); alt[id] = E.nightVisitsPerDay(state, BIRD_BY_ID[id], [...state.porch.spots, it.id]); }
   } catch {}
   const tag = id => {
     const b = base[id] || 0, a = alt[id] || 0;

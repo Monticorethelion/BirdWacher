@@ -2,7 +2,7 @@
 // install(ctx) is called once at startup by main.js. It shows friendly toasts for the important
 // moments (throttled, de-duplicated, never a flood) and the "While you were away" scrapbook page.
 import * as E from '../engine.js';
-import { count } from '../ui.js';
+import { count, withA } from '../ui.js';
 import { BIRDS, BIRD_BY_ID, REGIONS } from '../data/birds.js';
 import { EXPEDITION_BY_ID, EXPEDITION_BIRD_BY_ID } from '../data/expeditions.js';
 import { birdSVG } from '../art/bird.js';
@@ -23,6 +23,15 @@ function seasonLine(regionId, season) {
 }
 /** The note for a bird's first visit in its seasonal plumage (v12). */
 export const seasonLookLine = id => `${cap(aBird(id))} in ${SEASON_LOOKS[id].label} plumage! A new look for the journal.`;
+/** The note for a bird that comes in a look not seen before: `usualSeen` = its usual look (the male, the grey owl) has been here. */
+export function newLookLine(id, look, usualSeen) {
+  const sl = SEASON_LOOKS[id];
+  if (sl && look === sl.variant) return seasonLookLine(id);
+  const fm = BIRD_BY_ID[id].forms;   // a colour, not a sex: the red screech-owl
+  if (fm && look === fm.variant) return `${cap(withA(fm.label))} ${birdName(id)} is on the porch!${usualSeen ? ' Now you have seen both colours.' : ''}`;
+  // the first female of a species whose female looks different: worth a note, it fills the other half of its journal page
+  return `A female ${birdName(id)} is on the porch!${usualSeen ? ' Now you have seen the pair.' : ''}`;
+}
 const birdName = id => (BIRD_BY_ID[id] && BIRD_BY_ID[id].name) || 'a bird';
 const regionName = id => (REGIONS.find(r => r.id === id) || {}).name || 'far away';
 const xBirdName = id => (EXPEDITION_BIRD_BY_ID[id] && EXPEDITION_BIRD_BY_ID[id].name) || 'a rare bird';
@@ -418,10 +427,8 @@ export function install(ctx) {
         break;
       }
       case 'newLook': {
-        // the first female of a species whose female looks different: worth a note, it fills the other half of its journal page
-        const st = store.get(), e = st && st.journal[ev.speciesId], sl = SEASON_LOOKS[ev.speciesId];
-        if (sl && ev.look === sl.variant) say(seasonLookLine(ev.speciesId), { key: 'look:' + ev.speciesId + ev.look, prio: 2 });
-        else say(`A female ${birdName(ev.speciesId)} is on the porch!${e && e.looks && e.looks.m ? ' Now you have seen the pair.' : ''}`, { key: 'look:' + ev.speciesId, prio: 2 });
+        const st = store.get(), e = st && st.journal[ev.speciesId];
+        say(newLookLine(ev.speciesId, ev.look, !!(e && e.looks && e.looks.m)), { key: 'look:' + ev.speciesId + ev.look, prio: 2 });
         break;
       }
       // seasons and rare plumages (v12)

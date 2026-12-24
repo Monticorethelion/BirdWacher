@@ -84,9 +84,9 @@ export const store = {
   takeNotice() { const n = notice; notice = null; return n; },
   /** True when saving is switched off to protect an unreadable save. */
   get readOnly() { return readOnly; },
-  /** Replace the whole game with an imported (already migrated) state. The old save goes to the backup slot. */
-  replace(next, extras) {
-    if (!writeImport(storage(), next, extras)) return false;
+  /** Replace the whole game with an imported (already migrated) state. The old save goes to the backup slot, or to the one given. */
+  replace(next, extras, slot) {
+    if (!writeImport(storage(), next, extras, slot)) return false;
     readOnly = true;          // the pagehide/visibility save must not write the old state back over it
     location.reload();
     return true;
