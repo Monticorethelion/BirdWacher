@@ -339,13 +339,14 @@ function destCardHTML(state, o, i) {
   </article>`;
 }
 
-function doneCardHTML(state, o) {
+export function doneCardHTML(state, o) {
   const r = o.region;
   const trip = state.trip;
   const fi = fareInfo(state, o);
   const birds = BIRDS_BY_REGION[o.regionId] || [];
   let action;
   if (trip && trip.regionId === o.regionId) action = `<span class="stamp tv-here">${hereWord(trip)}</span>`;
+  else if (o.reason === 'invites_waiting') action = `<span class="tv-short">guests first</span>`;
   else if (trip || state.expedition || !o.affordable) action = '';
   else action = `<button class="btn secondary small" data-book="${o.regionId}" aria-label="Holiday: ${esc(r.name)}">Holiday</button>`;
   return `
