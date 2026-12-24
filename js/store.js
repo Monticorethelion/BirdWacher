@@ -14,6 +14,7 @@ let readOnly = false;      // set when an unreadable save could not be set aside
 let failing = false;       // the last save did not go through: storage is full or blocked
 let failedAt = 0;          // when that last happened; 0 again once a minute of saving has gone well
 let toldFailed = false;    // the player knows about this spell
+let replaced = false;      // another game has been put in, and the page is about to load again
 let outdated = false;      // another tab runs a newer version and reloading didn't bring it: this tab leaves the save alone
 let notice = null;         // 'upgraded' | 'corrupt' | 'corrupt-unsaved' | null, shown once by the shell
 
@@ -106,8 +107,9 @@ export const store = {
   get readOnly() { return readOnly; },
   /** Replace the whole game with an imported (already migrated) state. The old save goes to the backup slot, or to the one given. */
   replace(next, extras, slot) {
+    if (replaced) return true;   // a second tap before the page has loaded again: it would put the new game over the kept one
     if (!writeImport(storage(), next, extras, slot)) return false;
-    readOnly = true;          // the pagehide/visibility save must not write the old state back over it
+    replaced = readOnly = true;          // the pagehide/visibility save must not write the old state back over it
     location.reload();
     return true;
   },
