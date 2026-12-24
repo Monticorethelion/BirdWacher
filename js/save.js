@@ -53,8 +53,8 @@ function keepsOther(storage, save) {
 /**
  * Read the save from storage.
  * Returns {state, notice, readOnly}:
- *   notice: null | 'upgraded' | 'newer' | 'corrupt' | 'corrupt-unsaved'
- *   readOnly: true when the unreadable save could not be set aside (the caller must not overwrite it).
+ *   notice: null | 'upgraded' | 'newer' | 'newer-unsaved' | 'corrupt' | 'corrupt-unsaved'
+ *   readOnly: true when an unreadable or newer save could not be set aside (the caller must not overwrite it).
  */
 export function loadSave(storage, nowMs) {
   const raw = get(storage, SAVE_KEY);
@@ -66,14 +66,15 @@ export function loadSave(storage, nowMs) {
     return { state: engine.createInitialState(nowMs), notice: kept ? 'corrupt' : 'corrupt-unsaved', readOnly: !kept };
   }
   const oldVersion = typeof parsed.version === 'number' ? parsed.version : 0;
-  let notice = null;
+  let notice = null, readOnly = false;
   const newer = isNewer(raw);
   if (newer || oldVersion < engine.VERSION) {
     const slot = newer && !isNewer(get(storage, NEWER_KEY)) ? NEWER_KEY : keepsOther(storage, parsed) ? UPDATE_KEY : BACKUP_KEY;
     const kept = put(storage, slot, raw);
-    notice = !newer ? 'upgraded' : kept ? 'newer' : null;
+    notice = !newer ? 'upgraded' : kept ? 'newer' : 'newer-unsaved';
+    readOnly = newer && !kept;   // no room for the copy: the save itself stays as it is
   }
-  try { return { state: engine.migrate(parsed), notice, readOnly: false }; }
+  try { return { state: engine.migrate(parsed), notice, readOnly }; }
   catch (e) {
     const kept = put(storage, CORRUPT_KEY, raw);
     return { state: engine.createInitialState(nowMs), notice: kept ? 'corrupt' : 'corrupt-unsaved', readOnly: !kept };

@@ -290,6 +290,15 @@ test('a damaged journal entry or list does not pass for a newer version', () => 
   }
 });
 
+test('a newer save that cannot be set aside stays as it is, and the player hears why nothing is saved', () => {
+  const s = E.migrate(fixtureV3()), text = JSON.stringify({ ...s, homeList: [...s.homeList, 'moon_owl'] });
+  const full = memoryStorage({ [SAVE_KEY]: text }, { failWrites: true });
+  const r = loadSave(full, T0 + 20 * DAY);
+  assert.equal(r.readOnly, true);
+  assert.match(noticeText(r.notice), /no room/);
+  assert.equal(full.getItem(SAVE_KEY), text);
+});
+
 test('save upgrade: owned furniture, its spot and the feeder setup carry over', () => {
   const s = E.migrate(fixtureV1());
   assert.equal(s.owned.flower_box, 1);

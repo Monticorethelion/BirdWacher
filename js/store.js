@@ -15,6 +15,7 @@ let failing = false;       // the last save did not go through: storage is full 
 let failedAt = 0;          // when that last happened; 0 again once a minute of saving has gone well
 let toldFailed = false;    // the player knows about this spell
 let replaced = false;      // another game has been put in, and the page is about to load again
+let newerUnsaved = false;  // the save is from a newer version and there is no room to set it aside: leave it alone
 let outdated = false;      // another tab runs a newer version and reloading didn't bring it: this tab leaves the save alone
 let notice = null;         // 'upgraded' | 'corrupt' | 'corrupt-unsaved' | null, shown once by the shell
 
@@ -24,7 +25,7 @@ function load() {
   saved = stored();
   try { outdated = !!sessionStorage.getItem(RELOAD_KEY) && isNewer(saved); sessionStorage.removeItem(RELOAD_KEY); } catch {}   // still the old files (offline, or a cached answer)
   const r = loadSave(outdated ? { getItem: () => saved, setItem() {} } : storage(), now());   // read-only: no copy needed
-  readOnly = outdated || r.readOnly; notice = outdated ? 'outdated' : r.notice;
+  readOnly = outdated || r.readOnly; notice = outdated ? 'outdated' : r.notice; newerUnsaved = notice === 'newer-unsaved';
   if (notice === 'corrupt' || notice === 'corrupt-unsaved') console.info('save unreadable, starting fresh:', notice);
   return r.state;
 }
@@ -103,7 +104,9 @@ export const store = {
   takeFailing() { const tell = failing && !toldFailed; if (tell) toldFailed = true; return tell; },
   /** True when this tab has an older version than another one and so leaves the save alone. */
   get outdated() { return outdated; },
-  /** True when saving is switched off to protect an unreadable save. */
+  /** True when saving is switched off to protect a save from a newer version. */
+  get newerUnsaved() { return newerUnsaved; },
+  /** True when saving is switched off to protect a save. */
   get readOnly() { return readOnly; },
   /** Replace the whole game with an imported (already migrated) state. The old save goes to the backup slot, or to the one given. */
   replace(next, extras, slot) {
