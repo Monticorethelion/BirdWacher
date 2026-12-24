@@ -394,7 +394,7 @@ export function install(ctx) {
       const ks = [...(res.keepsakes || [])];
       setTimeout(() => {
         if (sh.el.isConnected) sh.close();
-        const next = () => { const k = ks.shift(); if (k) showKeepsakeReveal(k.speciesId, k.keepsakeId, { onDone: next, go: ctx.go }); };
+        const next = () => { const k = ks.shift(); if (k) showKeepsakeReveal(k.speciesId, k.keepsakeId, { onDone: next, go: ks.length ? null : ctx.go }); };   // only the last card leads to the journal
         next();
       }, ks.length ? 1100 : 1500);
     };

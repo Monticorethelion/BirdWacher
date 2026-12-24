@@ -1000,7 +1000,7 @@ export function mount(el, ctx) {
     if (res.feathers) setTimeout(() => flyToHud(r, 'feathers', res.feathers), 240);
   }
   function revealKeepsakes(list) {
-    const next = () => { const k = list.shift(); if (k) showKeepsakeReveal(k.speciesId, k.keepsakeId, { onDone: next, go: ctx.go }); };
+    const next = () => { const k = list.shift(); if (k) showKeepsakeReveal(k.speciesId, k.keepsakeId, { onDone: next, go: list.length ? null : ctx.go }); };   // the journal would hide the cards still to come: only the last one leads there
     next();
   }
   function collectOne(giftId, gel) {

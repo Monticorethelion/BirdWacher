@@ -3,6 +3,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as E from '../js/engine.js';
+import { BIRD_BY_ID } from '../js/data/birds.js';
 import { mount } from '../js/screens/porch.js';
 
 const T0 = new Date(2027, 6, 15, 10).getTime();
@@ -25,7 +26,7 @@ function element(html = '') {
 /** Open the porch, let `play` use it, and return the cards that opened. The stub is there only meanwhile. */
 function cards(t, s, play) {
   const overlay = element(), doc = { body: element(), hidden: false, activeElement: null, addEventListener() {}, removeEventListener() {}, getElementById: id => (id === 'overlay' ? overlay : null), querySelector: () => null, querySelectorAll: () => [],
-    createElement: () => { let made; return { set innerHTML(html) { made = element(html); }, get content() { return { firstElementChild: made }; } }; } };
+    createElement: tag => { let made; return tag !== 'template' ? element() : { set innerHTML(html) { made = element(html); }, get content() { return { firstElementChild: made }; } }; } };
   const stub = { document: doc, MutationObserver: class { observe() {} disconnect() {} }, requestAnimationFrame: () => 0, cancelAnimationFrame() {}, matchMedia: () => ({ matches: true }) };
   const before = Object.keys(stub).map(k => [k, globalThis[k]]);
   Object.assign(globalThis, stub);
@@ -48,4 +49,15 @@ test('a tapped bird opens its card, but not over another screen when the player 
   const tap = porch => porch.querySelector('.pb-birds').added[0].onclick({ stopPropagation() {} });
   assert.equal(cards(t, s, ({ porch, wait }) => { tap(porch); wait(400); }).length, 1);
   assert.equal(cards(t, s, ({ porch, wait, leave }) => { tap(porch); leave(); wait(400); }).length, 0);
+});
+
+test('every new keepsake is shown: only the last card leads to the journal', t => {
+  const s = game(), kinds = ['blue_jay', 'mourning_dove', 'american_robin'];
+  s.gifts = kinds.map((speciesId, i) => ({ id: 'g' + i, speciesId, at: T0, coins: 5, trinkets: 0, feathers: 0, keepsake: BIRD_BY_ID[speciesId].keepsake.id, itemId: null }));
+  const opened = cards(t, s, ({ porch, opened, wait }) => {
+    porch.querySelector('.pb-collect').onclick(); wait(600);
+    for (let i = 0; i < opened.length; i++) opened[i].querySelector('[data-act="ok"]').onclick();
+  });
+  assert.deepEqual(opened.map(c => kinds.findIndex(id => c.html.includes(`<h2>${BIRD_BY_ID[id].keepsake.name}</h2>`))), [0, 1, 2]);
+  assert.deepEqual(opened.map(c => c.html.includes('data-act="journal"')), [false, false, true]);
 });
