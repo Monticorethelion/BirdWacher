@@ -15,7 +15,7 @@ test('a pale bird keeps none of the dark feathers round its neck and on its thro
 });
 
 test('brown birds turn pale too: their brown is no orange that stays', () => {
-  for (const id of ['spinifex_pigeon', 'apostlebird', 'house_sparrow']) {
+  for (const id of ['spinifex_pigeon', 'apostlebird', 'house_sparrow', 'aberts_towhee', 'eurasian_nuthatch']) {
     const colours = svg => new Set(svg.match(/#[0-9a-f]{6}/g)), plain = colours(draw(id));
     for (const c of colours(draw(id, undefined, 'leucistic'))) {
       if (plain.has(c)) continue;   // eyes, bill and legs keep their colour

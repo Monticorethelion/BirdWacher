@@ -1681,7 +1681,7 @@ const leuc = leucOf(true);
 // Chestnut and rufous are melanin too (wrens, towhees, the oropendola's body, a quail's flanks, a kookaburra's tail).
 const LEUC_MELANIN = new Set(['ruby_throated_hummingbird', 'annas_hummingbird', 'costas_hummingbird', 'rufous_hummingbird', 'american_robin', 'eastern_bluebird',
   'carolina_wren', 'chestnut_backed_chickadee', 'cactus_wren', 'gambels_quail', 'laughing_kookaburra', 'montezuma_oropendola', 'spotted_towhee',
-  'black_headed_grosbeak', 'rufous_collared_sparrow', 'eurasian_wren', 'spinifex_pigeon', 'apostlebird', 'house_sparrow']);
+  'black_headed_grosbeak', 'rufous_collared_sparrow', 'eurasian_wren', 'spinifex_pigeon', 'apostlebird', 'house_sparrow', 'aberts_towhee', 'eurasian_nuthatch']);
 const LEUC_RUSTY_WING = new Set(['white_throated_sparrow']);   // melanin in the wing only: the yellow spot on its face stays
 // a saffron yellow, not mustard: full saturation and lifted, keeping the darker feathers a shade deeper
 const xanth = (h) => { const [hh, s, l] = hsl(h); return s > 0.28 && (hh >= 330 || hh <= 38) ? fromHsl(48, Math.max(0.86, Math.min(1, s * 1.05)), Math.min(0.74, 0.36 + l * 0.5)) : h; };
