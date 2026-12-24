@@ -61,3 +61,14 @@ test('every new keepsake is shown: only the last card leads to the journal', t =
   assert.deepEqual(opened.map(c => kinds.findIndex(id => c.html.includes(`<h2>${BIRD_BY_ID[id].keepsake.name}</h2>`))), [0, 1, 2]);
   assert.deepEqual(opened.map(c => c.html.includes('data-act="journal"')), [false, false, true]);
 });
+
+test('the feeder sheet carries the name of the feeder that hangs now', t => {
+  const s = game(), seen = [];
+  s.owned.tube_feeder = 1;
+  cards(t, s, ({ porch, opened, changed }) => {
+    porch.querySelector('.pb-jar').onclick(); seen.push(opened[0].dataset.title);
+    assert.equal(E.actions.placeItem(s, { itemId: 'tube_feeder', spot: 'feeder' }, s.lastTick).ok, true);
+    changed(); seen.push(opened[0].dataset.title);
+  });
+  assert.deepEqual(seen, ['Tray Feeder', 'Tube Feeder']);
+});

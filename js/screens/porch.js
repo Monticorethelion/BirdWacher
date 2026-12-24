@@ -1323,6 +1323,7 @@ export function mount(el, ctx) {
       const key = JSON.stringify([Math.round(fi.pct * 100), fi.itemId, fi.seedId, opts.map(o => [o.stock, o.buyCost, o.canRefill, Math.floor(o.need)]), feeders, s.coins]);
       if (key === lastKey) return;
       lastKey = key;
+      sh.el.setAttribute('aria-label', fi.item.name); sh.el.dataset.title = fi.item.name;   // the name at the top of a scrolled sheet follows a swap
       const loadedOpt = opts.find(o => o.loaded);
       const seedRows = opts.map(o => {
         const { bags, cost } = bagsBought(o, s.coins);
