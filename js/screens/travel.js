@@ -860,7 +860,7 @@ function expTripHTML(state, now, freshFrom, notes) {
   </article>`;
 }
 
-function expPermitHTML(state, o, guide) {
+export function expPermitHTML(state, o, guide) {
   const home = REGION[state.homeRegion];
   const ex = o.expedition;
   const dur = guide ? o.guideDurationMs : o.durationMs;
@@ -869,7 +869,7 @@ function expPermitHTML(state, o, guide) {
   const legendRow = o.legendFound ? null : chances.find(c => c.legend);
   const left = Math.floor(state.coins) - o.cost.coins;
   const promise = o.complete ? `A revisit: no new birds, but footage fees for every bird you film, ${esc(legendWords(o.expeditionId).revisit)}.`
-    : o.missing.some(id => id !== o.legend) ? 'At least one bird you haven\u2019t found yet. If the legend stays hidden, a clue for the diary.'
+    : o.missing.some(id => id !== o.legend) ? `At least one bird you haven\u2019t found yet.${o.legendFound ? '' : ' If the legend stays hidden, a clue for the diary.'}`
     : o.clues >= o.pityAt ? 'Enough clues: this time the legend shows itself.' : 'The legend, or a clue for the diary. Never home empty-handed.';
   return `
   <div class="tv-pass tv-xpass" style="--accent:${ex.palette.accent}">

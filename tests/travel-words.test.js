@@ -3,6 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as E from '../js/engine.js';
 import { BIRDS_BY_REGION } from '../js/data/birds.js';
+import { EXPEDITIONS } from '../js/data/expeditions.js';
 import * as travel from '../js/screens/travel.js';
 
 const T0 = Date.UTC(2027, 5, 1, 12);
@@ -26,4 +27,15 @@ test('a holiday is offered only when it can start', () => {
   assert.equal(c.starts, false);
   assert.ok(!c.html.includes('data-book'), 'no button');
   assert.match(words(c.html), /guests first$/);
+});
+
+const X = EXPEDITIONS[0], find = (s, ids, trips) => { s.expeditions[X.id] = { ...s.expeditions[X.id], trips, found: Object.fromEntries(ids.map(id => [id, T0])) }; };
+
+test('the permit promises a clue to the legend only until the legend is found', () => {
+  const permit = s => words(travel.expPermitHTML(s, E.expeditionOptions(s).find(o => o.expeditionId === X.id), false));
+  const s = game();
+  assert.match(permit(s), /haven’t found yet\. If the legend stays hidden, a clue for the diary\./);
+  find(s, [X.legend], 2);
+  assert.match(permit(s), /At least one bird you haven’t found yet\./);
+  assert.doesNotMatch(permit(s), /legend stays hidden|clue/);
 });
