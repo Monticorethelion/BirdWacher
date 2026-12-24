@@ -757,12 +757,12 @@ function expGearHTML(state, o, chances) {
     }).join('')}</div>`;
 }
 
-function expCardHTML(state, o) {
+export function expCardHTML(state, o) {
   const ex = o.expedition;
   const chances = E.expeditionChances(state, o.expeditionId, false) || [];
   const x = state.expedition;
   let action;
-  if (x && x.expeditionId === o.expeditionId) action = `<span class="stamp tv-here">You're there</span>`;
+  if (x && x.expeditionId === o.expeditionId) action = `<span class="stamp tv-here">${x.ready ? 'Trip over' : "You're there"}</span>`;
   else if (o.reason === 'trip_in_progress') action = `<button class="btn secondary small" disabled>Back from your trip first</button>`;
   else if (o.reason === 'expedition_in_progress') action = `<button class="btn secondary small" disabled>One expedition at a time</button>`;
   else if (o.reason === 'notes_unopened') action = `<button class="btn berry" data-act="xnotes">Open the field notes</button>`;
@@ -1018,7 +1018,7 @@ export function mount(el, ctx) {
     if (!s.homeRegion) return '';
     if (!E.expeditionsUnlocked(s)) return `locked|${s.stats.trips}`;
     const gear = ['trail_cam', 'zoom_lens', 'tripod', 'parabolic_mic'].map(id => (s.owned[id] ? 1 : 0)).join('');
-    return E.expeditionOptions(s).map(o => `${o.expeditionId}:${o.reason}:${o.affordable ? 1 : 0}:${o.guideAffordable ? 1 : 0}:${o.found.length}:${o.clues}:${o.pityAt}:${o.complete ? 1 : 0}:${o.trips}:${o.cost.coins}`).join(',') + '|' + gear + '|' + (s.expedition ? s.expedition.expeditionId : '');
+    return E.expeditionOptions(s).map(o => `${o.expeditionId}:${o.reason}:${o.affordable ? 1 : 0}:${o.guideAffordable ? 1 : 0}:${o.found.length}:${o.clues}:${o.pityAt}:${o.complete ? 1 : 0}:${o.trips}:${o.cost.coins}`).join(',') + '|' + gear + '|' + (s.expedition ? `${s.expedition.expeditionId}:${s.expedition.ready}` : '');
   }
   function keyRes(s) {
     return `${s.homeRegion}|` + E.reserveOptions(s).map(o => `${o.level}:${o.reason}`).join(',');

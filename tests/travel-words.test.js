@@ -50,3 +50,14 @@ test('the field notes speak of the very first expedition only when it was', () =
   find(s, [X.legend], 3);
   assert.match(line(), /^3 expeditions, and there it was/);
 });
+
+test('the stamp of an expedition says when it is over', () => {
+  const s = game();
+  s.feathers = 999;
+  const id = EXPEDITIONS[0].id, r = E.actions.startExpedition(s, { expeditionId: id }, T0);
+  assert.equal(r.ok, true, r.error);
+  const stamp = () => /class="stamp tv-here">([^<]+)</.exec(travel.expCardHTML(s, E.expeditionOptions(s).find(o => o.expeditionId === id)))[1];
+  assert.equal(stamp(), "You're there");
+  E.advance(s, s.expedition.endsAt);
+  assert.equal(stamp(), 'Trip over');
+});
