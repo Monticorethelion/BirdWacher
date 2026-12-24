@@ -108,3 +108,18 @@ test('a migrant\'s page names every month it is here', () => {
   assert.equal(line('varied_thrush'), 'here November to February');
   for (const id of Object.keys(MIGRANT_MONTHS)) assert.doesNotMatch(line(id), /(\b[A-Z]\w+) to \1/, id);
 });
+
+test('an owl\'s page speaks of "an owl box"', () => {
+  const owls = BIRDS.filter(b => b.likes.includes('owl_box')).map(b => b.id), said = new Set();
+  assert.ok(owls.length);
+  for (const id of owls) for (const owned of [false, true]) for (const visits of [0, 3]) {
+    const s = game();
+    s.homeList = [...new Set([...s.homeList, id])];
+    if (owned) s.owned.owl_box = 1;
+    if (visits) s.journal[id] = { ...s.journal[id], seenHome: true, visits, firstSeenAt: T0, photos: [], photoCount: 0 };
+    const html = page(s, { speciesId: id });
+    assert.doesNotMatch(html, /\ba owl/i, id);
+    for (const m of html.matchAll(/[^.>]*\ban owl box/gi)) said.add(m[0].trim());
+  }
+  assert.ok([...said].some(x => x.startsWith('I own an owl box')) && [...said].some(x => x.startsWith('The guidebook says it likes an owl box')), [...said].join(' | '));
+});

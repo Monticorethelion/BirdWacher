@@ -1,7 +1,7 @@
 // Journal screen: the birding scrapbook. Catalog by region, entry detail sheets, the show/hide
 // visiting list and the keepsake shadow boxes. Owned by the journal part.
 import * as E from '../engine.js';
-import { count } from '../ui.js';
+import { count, withA } from '../ui.js';
 import { REGIONS, BIRDS, BIRD_BY_ID, BIRDS_BY_REGION } from '../data/birds.js';
 import { EXPEDITIONS, EXPEDITION_BY_ID, EXPEDITION_BIRD_BY_ID } from '../data/expeditions.js';
 import { ITEM_BY_ID } from '../data/items.js';
@@ -154,7 +154,7 @@ function hintFor(state, id) {
   if (b.night) return 'only about after dark';
   if (food) return `fond of ${food}`;
   const like = b.likes && b.likes[0];
-  return like ? `likes a ${lc(itemName(like))}` : 'still a mystery';
+  return like ? `likes ${withA(lc(itemName(like)))}` : 'still a mystery';
 }
 /** A paper crescent moon for the "after dark" chip of night birds. */
 const MOON_ICON = '<svg viewBox="0 0 30 30" width="30" height="30" aria-hidden="true"><path d="M19 4.5a11 11 0 1 0 6.5 17.6A9 9 0 0 1 19 4.5z" fill="#f3e2a6" stroke="#6b5a2e" stroke-width="1.4" stroke-linejoin="round"/><circle cx="12" cy="17" r="1.6" fill="#d9c27e"/><circle cx="16" cy="23" r="1.1" fill="#d9c27e"/></svg>';
@@ -518,8 +518,8 @@ function porchNotes(state, id) {
   if (needs) {
     for (const l of needs.likes) {
       if (l.placed) continue;
-      if (l.owned) todo.push(`I own a ${lc(itemName(l.itemId))} it's meant to like. Put it out?`);
-      else todo.push(`The guidebook says it likes a ${lc(itemName(l.itemId))}. I don't have one yet.`);
+      if (l.owned) todo.push(`I own ${withA(lc(itemName(l.itemId)))} it's meant to like. Put it out?`);
+      else todo.push(`The guidebook says it likes ${withA(lc(itemName(l.itemId)))}. I don't have one yet.`);
       if (todo.length >= 2) break;
     }
     if (needs.night && todo.length < 3) todo.push('It hunts moths and mice after dark and wants no seed. The porch light draws the moths in.');
@@ -1281,7 +1281,7 @@ export function mount(el, ctx) {
         const tip = (odds.tips || [])[0];
         if (tip && st.seenHome) {
           if (tip.kind === 'food') hint += ` Its favourite is ${lc(itemName(tip.seedId))}.`;
-          else if (tip.kind === 'seat') hint += ` A ${lc(itemName(tip.itemId))} on the porch would help.`;
+          else if (tip.kind === 'seat') hint += ` ${withA(lc(itemName(tip.itemId))).replace('a', 'A')} on the porch would help.`;
           else if (tip.kind === 'upgrade') hint += ` Sprucing up the ${lc(itemName(tip.itemId))} would help.`;
         }
       } else if (!listed) hint = 'Bring it home from a trip first; keepsakes are left on your own porch.';
@@ -1468,7 +1468,7 @@ export function mount(el, ctx) {
       const odds = E.keepsakeOdds(state, id);
       hint = `It is ${MOOD_WORD[odds && odds.mood] || 'getting to know you'}.`;
       const tip = odds && (odds.tips || [])[0];
-      if (tip) hint += tip.kind === 'food' ? ` Its favourite food, ${lc(itemName(tip.seedId))}, would help.` : tip.kind === 'seat' ? ` A ${lc(itemName(tip.itemId))} on the porch would help.` : ` Sprucing up the ${lc(itemName(tip.itemId))} would help.`;
+      if (tip) hint += tip.kind === 'food' ? ` Its favourite food, ${lc(itemName(tip.seedId))}, would help.` : tip.kind === 'seat' ? ` ${withA(lc(itemName(tip.itemId))).replace('a', 'A')} on the porch would help.` : ` Sprucing up the ${lc(itemName(tip.itemId))} would help.`;
     } else if (st.onHomeList) hint = 'It is on your list but has not visited yet. Keepsakes come after a few visits.';
     else if (seen) hint = `You've seen it on a trip. Bring it home from the ${r.name} and let it visit for a while.`;
     else hint = `It belongs to a bird from the ${r.name} you haven't met yet.`;
