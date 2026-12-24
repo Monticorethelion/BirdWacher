@@ -123,3 +123,13 @@ test('an owl\'s page speaks of "an owl box"', () => {
   }
   assert.ok([...said].some(x => x.startsWith('I own an owl box')) && [...said].some(x => x.startsWith('The guidebook says it likes an owl box')), [...said].join(' | '));
 });
+
+test('a page quotes what a bird calls, not how its song is described', () => {
+  for (const b of BIRDS) {
+    const s = game();
+    s.journal[b.id] = { ...s.journal[b.id], seenHome: true, visits: 3, firstSeenAt: T0, photos: [{ id: 'p1', at: T0, pose: 'sing', quality: 3, itemId: null }], photoCount: 1 };
+    const quote = /Caught it mid-song[^"&]*(?:"|&quot;)(.*?)(?:"|&quot;), I/.exec(page(s, { speciesId: b.id }));
+    assert.ok(quote, `${b.id}: the note is there`);
+    assert.doesNotMatch(quote[1], /, an? /, b.id);
+  }
+});

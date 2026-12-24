@@ -256,7 +256,7 @@ function cluesFor(id) {
     : [`a flash of ${word}`, `a splash of ${word}`, `${word} somewhere on it`][Math.floor(r * 3)];
   const segs = String(b.call || '').split(/[,.!?…()]/).map(s => s.trim()).filter(Boolean);
   let call = segs[0] || '';
-  if (call.length < 7 && segs[1]) call += ', ' + segs[1];
+  if (call.length < 7 && segs[1] && !/^an? /.test(segs[1])) call += ', ' + segs[1];
   if (call.length > 18) { const cut = call.slice(0, 17); const k = Math.max(cut.lastIndexOf('-'), cut.lastIndexOf(' ')); call = (k > 6 ? cut.slice(0, k) : cut) + '…'; }
   clueCache[id] = { dabs: dabs.map(d => d.hex), colourLine, size: sizeWord[Math.floor(hash01('sz' + id) * sizeWord.length)], call };
   return clueCache[id];
