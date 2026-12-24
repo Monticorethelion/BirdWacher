@@ -39,3 +39,14 @@ test('the permit promises a clue to the legend only until the legend is found', 
   assert.match(permit(s), /At least one bird you haven’t found yet\./);
   assert.doesNotMatch(permit(s), /legend stays hidden|clue/);
 });
+
+test('the field notes speak of the very first expedition only when it was', () => {
+  const s = game(), res = { expeditionId: X.id, newFinds: [X.legend], sightings: [X.legend], keepsakes: [], coins: 0, feathers: 0, footage: [] };
+  const line = () => /tv-x-legendline">([^<]*)</.exec(travel.expResultHTML(s, res, { clues: 0 }))[1];
+  find(s, [X.legend], 1);
+  assert.match(line(), /^On my very first expedition, there it was/);
+  s.expeditions[EXPEDITIONS[1].id].trips = 6;
+  assert.match(line(), /^On my very first visit, there it was/);
+  find(s, [X.legend], 3);
+  assert.match(line(), /^3 expeditions, and there it was/);
+});

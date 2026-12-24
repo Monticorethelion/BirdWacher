@@ -904,7 +904,7 @@ export function expPermitHTML(state, o, guide) {
 }
 
 /** Coming home from an expedition: new finds with their keepsakes, the clue and its diary note, footage, the legend. */
-function expResultHTML(state, res, prev = {}) {
+export function expResultHTML(state, res, prev = {}) {
   const ex = EXPEDITION_BY_ID[res.expeditionId];
   const words = legendWords(ex.id, ex.name);
   const legendNew = res.newFinds.includes(ex.legend);
@@ -913,6 +913,7 @@ function expResultHTML(state, res, prev = {}) {
   const hero = heroId ? xb(heroId) : null;
   const rec = state.expeditions[res.expeditionId] || {};
   const opt = E.expeditionOptions(state).find(o => o.expeditionId === res.expeditionId) || {};
+  const firstEver = Object.values(state.expeditions).reduce((n, r) => n + (r.trips || 0), 0) <= 1;
   const legendFeathers = legendNew ? (XT.legendFeathers || 0) : 0, completeFeathers = res.completed ? (XT.completeFeathers || 0) : 0;
   const keepRow = id => {
     const b = xb(id);
@@ -935,7 +936,7 @@ function expResultHTML(state, res, prev = {}) {
         <span class="stamp tv-x-legendstamp">The legend!</span>
         <h2 class="tv-x-legendname">${esc(hero.name)}</h2>
         <p class="tv-sci">${esc(hero.sci)}</p>
-        <p class="tv-x-legendline">${rec.trips > 1 ? `${plural(rec.trips, 'expedition', 'expeditions')}${prev.clues ? ` and ${plural(prev.clues, 'clue', 'clues')} in the diary` : ''}, and` : 'On my very first expedition,'} there it was: ${esc(words.there)}.</p>
+        <p class="tv-x-legendline">${rec.trips > 1 ? `${plural(rec.trips, 'expedition', 'expeditions')}${prev.clues ? ` and ${plural(prev.clues, 'clue', 'clues')} in the diary` : ''}, and` : firstEver ? 'On my very first expedition,' : 'On my very first visit,'} there it was: ${esc(words.there)}.</p>
       </div>` : `
       <div class="tv-reveal-name">
         <h2>${esc(hero.name)}</h2>
