@@ -6,7 +6,7 @@ import { openSettings } from '../js/settings.js';
 
 const T0 = Date.UTC(2027, 0, 15, 12);
 
-test('the same file can be chosen again after "Not now"', async () => {
+test('the same file can be chosen again after "Not now", and a save from a newer version waits for the update', async () => {
   const s = E.createInitialState(T0, 7);
   E.actions.chooseHome(s, { regionId: 'eastern_backyard' }, T0);
   const parts = new Map();   // one element per selector
@@ -28,5 +28,10 @@ test('the same file can be chosen again after "Not now"', async () => {
       await tap('cancel');
       assert.equal(out.innerHTML, '');
     }
+    // a save with a bird that only a newer version knows: it would be dropped, so the save stays out
+    file.text = async () => JSON.stringify({ ...s, homeList: [...s.homeList, 'moon_owl'] });
+    await tap('file'); await picked;
+    assert.match(out.innerHTML, /Update the game first/);
+    assert.doesNotMatch(out.innerHTML, /Replace my porch/);
   } finally { for (const [k, d] of before) if (d) Object.defineProperty(globalThis, k, d); else delete globalThis[k]; }
 });

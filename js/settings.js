@@ -94,6 +94,7 @@ export function openSettings(ctx) {
 
   function check(text) {
     const r = readImport(text);
+    if (r.newer) Object.assign(r, { ok: false, error: 'That save is from a newer version of the game, and this one would lose the birds it doesn\'t know. Update the game first, then bring it in.' });
     pending = r.ok ? r : null;
     checkOut.innerHTML = r.ok
       ? `<div class="set-confirm">${summaryHTML(r.summary)}
