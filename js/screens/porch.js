@@ -290,14 +290,13 @@ export function mount(el, ctx) {
   const { store } = ctx;
   const now = () => ctx.now();
   const st = () => store.get();
-  const home = st().homeRegion || 'eastern_backyard';
-  const region = REGIONS.find(r => r.id === home);
+  const homeNow = () => st().homeRegion || 'eastern_backyard';   // read each time: another open tab can move house
 
   el.innerHTML = '';
   const root = h(`<div class="porch">
     <div class="porch-head">
       <div class="porch-head-text">
-        <div class="porch-title"><span class="label pb-where" role="heading" aria-level="1">${esc(region ? region.name : 'My porch')}</span><span class="note pb-when"></span></div>
+        <div class="porch-title"><span class="label pb-where" role="heading" aria-level="1"></span><span class="note pb-when"></span></div>
         <div class="note pb-status" aria-live="polite"></div>
       </div>
       <button class="btn secondary small pb-arrange">Arrange</button>
@@ -340,15 +339,16 @@ export function mount(el, ctx) {
     return list;
   }
   function renderPorch(force) {
-    const s = st(), tod = E.timeOfDay(now()), empty = E.feederInfo(s, now()).empty;
+    const s = st(), home = homeNow(), tod = E.timeOfDay(now()), empty = E.feederInfo(s, now()).empty;
     const season = E.seasonOf(home, now());
     const souv = porchSouvenirs(s);
     const roost = s.visitors.find(isRoost);
-    const key = JSON.stringify([tod, season, s.porch.feeder.itemId, s.porch.spots, s.upgrades, arranging, E.nextSpotPrice(s), empty, souv.map(x => x.souvenir.id), roost ? [roost.id, E.visitorLook(roost)] : null]);
+    const key = JSON.stringify([home, tod, season, s.porch.feeder.itemId, s.porch.spots, s.upgrades, arranging, E.nextSpotPrice(s), empty, souv.map(x => x.souvenir.id), roost ? [roost.id, E.visitorLook(roost)] : null]);
     if (key === porchKey && !force) return false;
     porchKey = key;
     root.dataset.time = tod;
     root.dataset.season = season;
+    $('.pb-where').textContent = REGIONS.find(r => r.id === home)?.name || 'My porch';
     $('.pb-when').textContent = '· ' + seasonWord(season) + ' ' + TOD_WORD[tod];
     const list = placedList(s);
     // layers, back to front: the view, birds crossing the sky, railing + boards, birds on the railing,
@@ -1302,7 +1302,7 @@ export function mount(el, ctx) {
       const photoTod = p.timeOfDay || E.timeOfDay(now());
       q('.pb-result').innerHTML = `<div class="pb-photo-row">
         <figure class="polaroid pb-polaroid${rareEv ? ' pb-rare-photo' : ''}">
-          <div class="pb-photo"><div class="pb-photo-bg">${backdropSVG(home, { timeOfDay: photoTod, season: p.season, porch: false })}</div>
+          <div class="pb-photo"><div class="pb-photo-bg">${backdropSVG(homeNow(), { timeOfDay: photoTod, season: p.season, porch: false })}</div>
             <div class="pb-photo-bird">${birdSVG(p.speciesId, { pose: p.pose, size: 120, props: false, bath: bathAt(p.itemId), variant: p.look || undefined, morph: p.morph })}</div></div>
           <figcaption>${starsHTML(p.quality)}</figcaption>${stamps.join('')}
         </figure>

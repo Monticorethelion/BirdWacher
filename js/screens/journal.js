@@ -612,6 +612,7 @@ export function mount(el, ctx) {
   let sigs = {};          // speciesId -> entrySig shown in the current view
   let lastPorch = '';
   let lastHead = '';
+  let lastHome = '';
   let sheet = null;       // { id, close, el, sig }
   const inView = new Set();
   let io = null;
@@ -1518,6 +1519,7 @@ export function mount(el, ctx) {
   function render() {
     const state = store.get();
     sigs = {};
+    lastHome = state.homeRegion;
     setTabs();
     if (view === 'birds') renderCatalog(state);
     else { if (io) { io.disconnect(); io = null; } if (view === 'list') renderList(state); else if (view === 'exp') renderExp(state); else renderShelf(state); }
@@ -1539,7 +1541,8 @@ export function mount(el, ctx) {
   function refreshNow(force) {
     const state = store.get();
     if (force) lastHead = '';
-    if (view === 'birds') updateCatalog(state);
+    if (state.homeRegion !== lastHome) render();   // another open tab moved house: home comes first on every page
+    else if (view === 'birds') updateCatalog(state);
     else if (view === 'list') updateList(state);
     else if (view === 'exp') updateExp(state);
     else updateShelf(state);

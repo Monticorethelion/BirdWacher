@@ -86,3 +86,18 @@ test('only birds from trips count as brought home after a move', () => {
   assert.equal(tally()[0], 1);
   assert.ok(rows['From around home'].includes(bird) && !rows['Brought home from trips']);
 });
+
+test('a screen left open follows a move made in another tab', () => {
+  const s = game();
+  s.homeList.push('galah');   // a bird from there already, so the reserves offer the same as before
+  const regions = part => [...part('.jr-body').innerHTML.matchAll(/<section class="jr-page[^>]* data-region="(\w+)"/g)].map(m => m[1]);
+  const marked = part => /<b>([^<]+) <span class="note">\(home\)/.exec(part('.tv-res-wrap').innerHTML)[1];
+  open(porch, s, p => open(journal, s, j => open(travel, s, t => {
+    const shows = () => ({ scenery: /^[a-z]+_[a-z]+?(?=dawn|day|dusk|night)/.exec(p.part('.pb-backdrop').dataset.key)[0], firstInJournal: regions(j.part)[0], homeReserve: marked(t.part) });
+    assert.deepEqual(shows(), { scenery: 'english_hedgerow', firstInJournal: 'english_hedgerow', homeReserve: 'English Hedgerow' });
+    act(s, 'moveHome', { regionId: 'outback_station' });
+    for (const screen of [p, j, t]) screen.update();
+    assert.deepEqual(shows(), { scenery: 'outback_station', firstInJournal: 'outback_station', homeReserve: 'Outback Station' });
+    assert.equal(p.part('.pb-where').textContent, 'Outback Station', 'the name over the porch');
+  }), { view: 'birds' }));
+});

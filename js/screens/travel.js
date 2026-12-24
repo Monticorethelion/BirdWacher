@@ -1019,7 +1019,7 @@ export function mount(el, ctx) {
     return E.expeditionOptions(s).map(o => `${o.expeditionId}:${o.reason}:${o.affordable ? 1 : 0}:${o.guideAffordable ? 1 : 0}:${o.found.length}:${o.clues}:${o.pityAt}:${o.complete ? 1 : 0}:${o.trips}:${o.cost.coins}`).join(',') + '|' + gear + '|' + (s.expedition ? s.expedition.expeditionId : '');
   }
   function keyRes(s) {
-    return E.reserveOptions(s).map(o => `${o.level}:${o.reason}`).join(',');
+    return `${s.homeRegion}|` + E.reserveOptions(s).map(o => `${o.level}:${o.reason}`).join(',');
   }
 
   /** The unopened field notes (state.expeditionNotes), with whether that expedition had a guide (from its log line). */
