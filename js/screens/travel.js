@@ -1006,7 +1006,7 @@ export function mount(el, ctx) {
     return t ? `${t.regionId}|${t.guide}|${t.ready || s.lastTick >= t.endsAt}|${t.sightings.length}|${wishes[t.regionId] || ''}` : '';
   }
   function keyDest(s) {
-    return E.tripOptions(s).map(o => `${o.regionId}:${o.cost}:${o.affordable ? 1 : 0}:${o.reason}:${o.owned.length}:${o.seenAway.join('.')}:${wishes[o.regionId] || ''}`).join(',') + '|' + (s.trip ? s.trip.regionId : '') + '|' + (s.expedition ? s.expedition.expeditionId : '');
+    return E.tripOptions(s).map(o => `${o.regionId}:${o.cost}:${o.affordable ? 1 : 0}:${o.reason}:${o.owned.length}:${o.seenAway.join('.')}:${wishes[o.regionId] || ''}`).join(',') + '|' + (s.trip ? `${s.trip.regionId}:${s.trip.ready}` : '') + '|' + (s.expedition ? s.expedition.expeditionId : '');
   }
   function keyXTrip(s, now, notes) {
     const x = s.expedition;

@@ -126,5 +126,6 @@ test('a region with a finished trip to unpack is not "visiting right now"', () =
     assert.deepEqual(says(), ["you're visiting right now"]);
     E.advance(s, endsAt); update();
     assert.deepEqual(says(), ['unpack from your trip first'], 'the page was open when the trip ended');
+    assert.equal(/class="stamp tv-here">([^<]+)</.exec(part('.tv-dest-wrap').innerHTML)[1], 'Trip over', 'the stamp on its card too');
   });
 });
