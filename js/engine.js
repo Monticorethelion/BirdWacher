@@ -3290,9 +3290,10 @@ export function tripCost(state, regionId) {
 export function tripBaseFare(state, regionId) {
   return round5((T.tripCostBase + T.tripCostPerDist * tripDistance(state, regionId)) * T.travel[regionId].rich);
 }
-/** Birds brought home from trips so far. */
+/** Birds on the home list that were brought home from a trip: [speciesId]. A bird kept from an earlier home was not. */
 export function tripBirds(state) {
-  return state.homeList.filter(id => BIRD_BY_ID[id].region !== state.homeRegion).length;
+  const brought = new Set(state.tripLog.map(x => x.speciesId));
+  return state.homeList.filter(id => brought.has(id));
 }
 /**
  * Standing invitations: trip birds on the home list (enabled) that have not visited the porch yet, oldest first.

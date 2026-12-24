@@ -888,7 +888,9 @@ export function mount(el, ctx) {
     const list = state.homeList.slice();
     const onCount = list.filter(id => isEnabled(state, id)).length;
     const homeIds = list.filter(id => BIRD_BY_ID[id] && BIRD_BY_ID[id].region === state.homeRegion);
-    const tripIds = list.filter(id => BIRD_BY_ID[id] && BIRD_BY_ID[id].region !== state.homeRegion);
+    const brought = E.tripBirds(state);
+    const awayIds = list.filter(id => BIRD_BY_ID[id] && BIRD_BY_ID[id].region !== state.homeRegion);
+    const tripIds = awayIds.filter(id => brought.includes(id)), keptIds = awayIds.filter(id => !brought.includes(id));
     const notListed = BIRDS.length - list.length;
     body.innerHTML = `<section class="jr-listpage paper lined">
       <i class="tape mint"></i>
@@ -898,6 +900,7 @@ export function mount(el, ctx) {
       <h3 class="jr-list-h">From around home</h3>
       <div class="jr-rows">${homeIds.map(id => rowHTML(state, id)).join('')}</div>
       ${tripIds.length ? `<h3 class="jr-list-h">Brought home from trips</h3><div class="jr-rows">${tripIds.map(id => rowHTML(state, id)).join('')}</div>` : ''}
+      ${keptIds.length ? `<h3 class="jr-list-h">From an earlier home</h3><div class="jr-rows">${keptIds.map(id => rowHTML(state, id)).join('')}</div>` : ''}
       <p class="jr-list-status" role="status" hidden></p>
       ${notListed ? `<p class="note jr-list-foot">${notListed} more bird${notListed === 1 ? '' : 's'} can join this list: every trip brings one home.</p>` : '<p class="note jr-list-foot">Every bird that can visit a porch is on your list. What a porch.</p>'}
     </section>`;

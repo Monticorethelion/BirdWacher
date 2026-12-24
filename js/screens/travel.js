@@ -139,10 +139,8 @@ export function badge(state) {
 
 // ───────────────────────── sections ─────────────────────────
 function headHTML(state) {
-  const home = state.homeRegion;
-  const homeCount = (BIRDS_BY_REGION[home] || []).length;
-  const brought = Math.max(0, state.homeList.length - homeCount);
-  const total = BIRDS.length - homeCount;
+  const brought = E.tripBirds(state).length;
+  const total = brought + BIRDS.length - state.homeList.length;   // and the birds still out there to bring home
   // Before the first trip, show the savings jar for the cheapest ticket so the wait has a visible goal.
   let jar = '';
   if (!state.trip && !(state.tripLog && state.tripLog.length)) {
@@ -163,7 +161,7 @@ function headHTML(state) {
     <p class="tv-rule">Spot birds abroad, <b>invite one home</b>, then lure it to your porch.</p>
     <div class="tv-tally">
       <span class="label">Brought home</span>
-      <span class="tv-bar"><i style="width:${(brought / total * 100).toFixed(1)}%"></i></span>
+      <span class="tv-bar"><i style="width:${(brought / (total || 1) * 100).toFixed(1)}%"></i></span>
       <b>${brought} / ${total}</b>
     </div>${jar}`;
 }
@@ -1036,7 +1034,7 @@ export function mount(el, ctx) {
     const s = beforeNotes(store.get()), now = ctx.now(), notes = pendingNotes();
     if (!s.homeRegion) return;
     const jarOn = !s.trip && !(s.tripLog && s.tripLog.length) && E.tripOptions(s).some(o => !o.affordable) && !E.tripOptions(s).some(o => o.affordable);
-    const kh = `${s.homeList.length}|${jarOn}|${jarOn ? Math.min(...E.tripOptions(s).map(o => o.cost)) : ''}`;
+    const kh = `${E.tripBirds(s).length}|${s.homeList.length}|${jarOn}|${jarOn ? Math.min(...E.tripOptions(s).map(o => o.cost)) : ''}`;
     if (kh !== keys.head) { keys.head = kh; $('.tv-head').innerHTML = headHTML(s); }
     else if (jarOn) {
       const cheapest = Math.min(...E.tripOptions(s).map(o => o.cost));
