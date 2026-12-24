@@ -395,14 +395,30 @@ const NICKNAMES = ['Pudding', 'Biscuit', 'Captain Crumb', 'Pip', 'Mrs. Fig', 'Si
   'Pickle', 'Mabel', 'Tuppence', 'Sprout', 'Fennel', 'Dumpling', 'Admiral', 'Teacup', 'Scone', 'Gus', 'Hazel', 'Pockets',
   'Little Lord Seed', 'Rosie', 'Bean', 'Duchess', 'Muffin', 'Old Tom', 'Kettle', 'Pepper', 'Wobble', 'Clover', 'Fudge',
   'Ziggy', 'Noodle', 'Peaches', 'Bartholomew', 'Crumpet', 'Twig', 'Maple'];
-const NICK_BY_ID = (() => {
-  const names = NICKNAMES.slice().sort((a, b) => hash01('nk' + a) - hash01('nk' + b));
-  return Object.fromEntries(BIRDS.map((b, i) => [b.id, names[i % names.length]]));
-})();
+// The first 114 birds in the order in which they got their nicknames. Leave this list and NICKNAMES as they are, or birds change their names.
+const NAMED = `
+  black_capped_chickadee mourning_dove american_goldfinch northern_cardinal blue_jay carolina_wren baltimore_oriole ruby_throated_hummingbird pileated_woodpecker
+  tufted_titmouse downy_woodpecker white_breasted_nuthatch eastern_bluebird american_robin red_bellied_woodpecker indigo_bunting white_throated_sparrow red_winged_blackbird
+  rose_breasted_grosbeak dark_eyed_junco house_finch chestnut_backed_chickadee stellers_jay annas_hummingbird acorn_woodpecker varied_thrush western_tanager spotted_towhee
+  bushtit red_breasted_nuthatch black_headed_grosbeak northern_flicker rufous_hummingbird california_scrub_jay golden_crowned_sparrow band_tailed_pigeon townsends_warbler
+  gambels_quail white_winged_dove lesser_goldfinch cactus_wren gila_woodpecker costas_hummingbird vermilion_flycatcher greater_roadrunner curve_billed_thrasher verdin
+  pyrrhuloxia phainopepla inca_dove hooded_oriole gilded_flicker black_throated_sparrow aberts_towhee european_robin blue_tit common_chaffinch european_goldfinch
+  long_tailed_tit great_spotted_woodpecker eurasian_bullfinch bohemian_waxwing eurasian_blackbird great_tit common_starling eurasian_wren house_sparrow song_thrush
+  eurasian_jay dunnock coal_tit eurasian_nuthatch rufous_collared_sparrow blue_gray_tanager clay_colored_thrush green_honeycreeper white_necked_jacobin lessons_motmot
+  keel_billed_toucan resplendent_quetzal passerinis_tanager great_kiskadee red_legged_honeycreeper montezuma_oropendola rufous_tailed_hummingbird bananaquit
+  collared_aracari buff_throated_saltator golden_hooded_tanager hoffmanns_woodpecker galah zebra_finch crested_pigeon budgerigar australian_magpie laughing_kookaburra
+  splendid_fairywren pink_cockatoo diamond_dove willie_wagtail apostlebird australian_ringneck cockatiel spinifex_pigeon crimson_chat yellow_throated_miner
+  spiny_cheeked_honeyeater mulga_parrot eastern_screech_owl western_screech_owl elf_owl tawny_owl black_and_white_owl australian_boobook`.trim().split(/\s+/);
+const NICK_ORDER = NICKNAMES.slice().sort((a, b) => hash01('nk' + a) - hash01('nk' + b));
+/** A bird's nickname. It depends on the bird's id alone, so it stays when birds are added. */
+export function nickFor(id) {
+  const at = NAMED.indexOf(id);
+  return NICK_ORDER[at < 0 ? Math.floor(hash01(id) * NICK_ORDER.length) : at % NICK_ORDER.length];
+}
 const NICK_AT = 8;
 function nicknameOf(state, id) {
   const e = entryOf(state, id);
-  return e && (e.visits || 0) >= NICK_AT ? NICK_BY_ID[id] : '';
+  return e && (e.visits || 0) >= NICK_AT ? nickFor(id) : '';
 }
 const POSE_WORD = { perch: 'perched', peck: 'pecking', sing: 'singing', fluff: 'all fluffed up', fly: 'taking off', sleep: 'dozing' };
 const TOD_LONG = { dawn: 'at dawn', day: 'in the middle of the day', dusk: 'at dusk', night: 'after dark' };
@@ -487,7 +503,7 @@ function porchNotes(state, id) {
   const unseen = Math.max(0, (e.visits || 0) - n);
   if (e.seenHome && unseen > 0 && unseen >= n) add(n ? `It came by ${unseen} more time${unseen === 1 ? '' : 's'} while I was out.` : `${unseen === 1 ? 'Its only visit' : `All ${unseen} of its visits`} so far came while I was out. Next time I'll take notes.`, 'away');
   // 11. The name I gave it, and the keepsake.
-  if ((e.visits || 0) >= NICK_AT) add(`After ${NICK_AT} visits I started calling it ${NICK_BY_ID[id]}.`, 'nick');
+  if ((e.visits || 0) >= NICK_AT) add(`After ${NICK_AT} visits I started calling it ${nickFor(id)}.`, 'nick');
   if (e.keepsakeAt) add(`Left me its ${lc(b.keepsake.name)} on ${fmtDate(e.keepsakeAt)}. It's on the shelf.`, 'keep');
 
   // "To try": things the guidebook says, kept apart from what I have seen.

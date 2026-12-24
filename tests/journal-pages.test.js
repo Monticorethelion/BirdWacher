@@ -7,6 +7,7 @@ import { BIRDS } from '../js/data/birds.js';
 import { EXPEDITIONS } from '../js/data/expeditions.js';
 import { RARE_LOOK_NAMES } from '../js/data/seasons.js';
 import { mount } from '../js/screens/journal.js';
+import * as journal from '../js/screens/journal.js';
 
 const T0 = Date.UTC(2027, 0, 15, 12);
 
@@ -72,4 +73,16 @@ test('an ordinary bird\'s page has its rare look, once it has visited home', () 
     assert.ok(html.includes(`jr-rare-stamp">${name}<`) && html.includes('no photo yet'), `${b.id}: the slot is filled`);
     assert.ok(html.indexOf('Rare look') < html.indexOf('Best photos'), `${b.id}: just above the photos`);
   }
+});
+
+test('a bird keeps its nickname when new birds come', () => {
+  // as in 1.18.0; the places of these birds in the list have moved with every wave of new birds
+  for (const [id, name] of [['northern_cardinal', 'Tuppence'], ['european_robin', 'Ziggy'], ['house_sparrow', 'Nutmeg'], ['great_kiskadee', 'The Professor'], ['galah', 'Peaches'], ['elf_owl', 'Bramble']]) {
+    const s = game();
+    s.journal[id] = { ...s.journal[id], seenHome: true, visits: 8, firstSeenAt: T0, photos: [], photoCount: 0 };
+    const html = page(s, { speciesId: id });
+    assert.ok(html.includes(`I started calling it ${name}.`) && html.includes(`known on the porch as "${name}"`), `${id} is ${name}`);
+  }
+  for (const b of BIRDS) assert.ok(journal.nickFor(b.id), b.id);
+  assert.match(journal.nickFor('a_bird_of_a_later_version'), /^[A-Z]/);
 });
