@@ -3520,7 +3520,7 @@ export function stageOptions(state) {
  *  kit: [{vessel, vesselId, owned, used (in this stage's slots), free, max, subs, price, canBuy, reason}],
  *  decor: [{decor, decorId, owned, price, canBuy}], decorSpots: [{index, layer, x, decorId}], sign,
  *  locations: [{location, locationId, unlocked, selected, subs, price, canUnlock, reason}], location,
- *  roofBirds: [speciesId] (species I have met, for a hopper roof; no owls, they never come to the stream)}
+ *  roofBirds: [speciesId] (species I have met, for a hopper roof; only birds that can come to the stream: on the home list, no owls)}
  */
 export function setupInfo(state, stageId) {
   const c = state.channel;
@@ -3550,7 +3550,7 @@ export function setupInfo(state, stageId) {
       return { location: l, locationId: l.id, unlocked, selected: c.location === l.id, subs: l.subs, price: l.price, canUnlock: c.started && !unlocked && !reason, reason };
     }),
     location: c.location,
-    roofBirds: Object.keys(state.journal).filter(id => BIRD_BY_ID[id] && !BIRD_BY_ID[id].night && (state.journal[id].seenHome || state.journal[id].seenAway)),
+    roofBirds: Object.keys(state.journal).filter(id => state.homeList.includes(id) && !BIRD_BY_ID[id].night && (state.journal[id].seenHome || state.journal[id].seenAway)),
   };
 }
 /** Stage neighbours of a spot (for the UI and tests): nooks side by side, vessel to vessel along a layer, back to front. */
