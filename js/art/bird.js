@@ -1646,7 +1646,7 @@ VARIANTS.splendid_fairywren.e = { label: 'eclipse', o: () => ({ band: null, body
 //   'yellow'    xanthochroism: every red or orange feather turned yellow (a yellow cardinal)
 //   'blue'      the budgerigar's blue morph (its existing 'blue' variant)
 export const BIRD_MORPHS = ['leucistic', 'pied', 'yellow', 'blue'];
-const PLUMAGE = ['body', 'marks', 'hc', 'hm', 'hback', 'crest', 'wing', 'tail', 'lining', 'band', 'face'];
+const PLUMAGE = ['body', 'marks', 'hc', 'hm', 'hlow', 'hback', 'merge', 'neck', 'ruff', 'crest', 'wing', 'tail', 'lining', 'band', 'face'];
 const HEX = /^#(?:[0-9a-f]{3}){1,2}$/i;
 function mapColors(v, fn) {
   if (typeof v === 'string') return HEX.test(v) ? fn(v) : v;
@@ -1681,7 +1681,7 @@ const leuc = leucOf(true);
 // Chestnut and rufous are melanin too (wrens, towhees, the oropendola's body, a quail's flanks, a kookaburra's tail).
 const LEUC_MELANIN = new Set(['ruby_throated_hummingbird', 'annas_hummingbird', 'costas_hummingbird', 'rufous_hummingbird', 'american_robin', 'eastern_bluebird',
   'carolina_wren', 'chestnut_backed_chickadee', 'cactus_wren', 'gambels_quail', 'laughing_kookaburra', 'montezuma_oropendola', 'spotted_towhee',
-  'black_headed_grosbeak', 'rufous_collared_sparrow', 'eurasian_wren']);
+  'black_headed_grosbeak', 'rufous_collared_sparrow', 'eurasian_wren', 'spinifex_pigeon', 'apostlebird', 'house_sparrow']);
 // a saffron yellow, not mustard: full saturation and lifted, keeping the darker feathers a shade deeper
 const xanth = (h) => { const [hh, s, l] = hsl(h); return s > 0.28 && (hh >= 330 || hh <= 38) ? fromHsl(48, Math.max(0.86, Math.min(1, s * 1.05)), Math.min(0.74, 0.36 + l * 0.5)) : h; };
 const PIED_W = '#f8f3e8';

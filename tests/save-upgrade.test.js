@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import * as E from '../js/engine.js';
 import { BIRD_BY_ID } from '../js/data/birds.js';
 import { STAGE_BY_ID, VESSEL_BY_ID } from '../js/data/items.js';
-import { SAVE_KEY, BACKUP_KEY, CORRUPT_KEY, loadSave, readImport, writeImport, exportSave, summarize } from '../js/save.js';
+import { SAVE_KEY, BACKUP_KEY, UPDATE_KEY, CORRUPT_KEY, loadSave, readImport, writeImport, exportSave, summarize } from '../js/save.js';
 
 const T0 = 1_790_000_000_000;
 const MIN = 60000, HOUR = 3600000, DAY = 24 * HOUR;
@@ -209,6 +209,49 @@ test('export/import: the journal porch-notes ledger travels with the save to ano
   assert.equal(readImport(exportSave(s, memoryStorage({}))).ok, true);
   const junk = readImport(JSON.stringify({ ...s, porchlightExtras: { 'porchlight.save.v1': 'x', 'porchlight.journal.ledger': 5 } }));
   assert.deepEqual(junk.extras, {});
+});
+
+test('import and "Put this one back": the first game returns with its porch notes', () => {
+  const LEDGER = 'porchlight.journal.ledger';
+  const notes = (s, id) => JSON.stringify({ v: 1, game: s.createdAt, b: { [id]: { n: 12 } }, recap: null });
+  const mine = E.migrate(fixtureV3()), other = E.migrate({ ...fixtureV3(), createdAt: T0 + HOUR, coins: 5 });
+  const st = memoryStorage({ [SAVE_KEY]: JSON.stringify(mine), [LEDGER]: notes(mine, 'mourning_dove') });
+  assert.equal(writeImport(st, other, {}), true);
+  st.setItem(LEDGER, notes(other, 'blue_jay'));   // an hour in the other game
+  const kept = readImport(st.getItem(BACKUP_KEY));
+  assert.equal(writeImport(st, kept.state, kept.extras), true);
+  assert.equal(JSON.parse(st.getItem(SAVE_KEY)).coins, mine.coins);
+  assert.equal(st.getItem(LEDGER), notes(mine, 'mourning_dove'));
+  // and the other game's notes are in the copy kept now
+  assert.equal(readImport(st.getItem(BACKUP_KEY)).extras[LEDGER], notes(other, 'blue_jay'));
+});
+
+test('an import that does not fit is refused, and nothing is changed', () => {
+  const LEDGER = 'porchlight.journal.ledger';
+  const mine = E.migrate(fixtureV3()), other = E.migrate({ ...fixtureV3(), createdAt: T0 + HOUR, coins: 5 });
+  const slots = { [SAVE_KEY]: JSON.stringify(mine), [LEDGER]: 'my notes', [BACKUP_KEY]: JSON.stringify(E.migrate(fixtureV2())) };
+  for (const full of [BACKUP_KEY, LEDGER, SAVE_KEY]) for (const kept of [true, false]) {
+    const st = memoryStorage(slots);
+    if (!kept) st.removeItem(BACKUP_KEY);
+    const before = [...st.map].sort(), put = st.setItem;
+    st.setItem = (k, v) => { if (k === full && v !== slots[k]) throw new Error('quota'); put(k, v); };   // the new text does not fit, the old one does
+    assert.equal(writeImport(st, other, { [LEDGER]: 'their notes' }), false, `no room for ${full}`);
+    assert.deepEqual([...st.map].sort(), before, `no room for ${full}`);
+  }
+});
+
+test('a game that an import replaced stays kept when the game is updated', () => {
+  const mine = E.migrate(fixtureV3()), other = { ...fixtureV2(), createdAt: T0 + HOUR, coins: 5 };
+  const st = memoryStorage({ [SAVE_KEY]: JSON.stringify(mine) });
+  writeImport(st, other, {});   // imported and played in an older version, then the update comes
+  const old = st.getItem(SAVE_KEY);
+  assert.equal(loadSave(st, T0 + 20 * DAY).notice, 'upgraded');
+  assert.equal(readImport(st.getItem(BACKUP_KEY)).state.createdAt, mine.createdAt, 'the game from before the import');
+  assert.equal(st.getItem(UPDATE_KEY), old, 'the text from before the update');
+  // putting one of them back leaves the other alone
+  const back = readImport(old);
+  assert.equal(writeImport(st, back.state, back.extras, UPDATE_KEY), true);
+  assert.equal(readImport(st.getItem(BACKUP_KEY)).state.createdAt, mine.createdAt);
 });
 
 test('save upgrade: owned furniture, its spot and the feeder setup carry over', () => {

@@ -6,7 +6,7 @@ import { EXPEDITIONS, EXPEDITION_BIRDS } from '../js/data/expeditions.js';
 import { STAGE_BY_ID } from '../js/data/items.js';
 import { count, withA, withThe } from '../js/ui.js';
 import { aBird, starsHTML } from '../js/screens/porch.js';
-import { seasonLookLine } from '../js/screens/notify.js';
+import { newLookLine, seasonLookLine } from '../js/screens/notify.js';
 import { RARE_LOOK_NAMES, SEASON_LOOKS } from '../js/data/seasons.js';
 import { legendWords } from '../js/screens/xwords.js';
 import { guestPool, clipLine, clipCaption, layoutLine, grantTask } from '../js/screens/studio.js';
@@ -71,6 +71,15 @@ test('live chat: "every dish has a customer" only when every dish has one', () =
   assert.ok(crowded.length === 5 && !said(crowded).has('every dish has a customer'));
   const one = stage.slots.map((_, k) => stage.slotSpots[k][0]);   // a bird at each vessel
   assert.ok(said(one).has('every dish has a customer'));
+});
+
+test('text: a new look says what it is: a female, or another colour of the same bird', () => {
+  assert.equal(newLookLine('northern_cardinal', 'f', true), 'A female Northern Cardinal is on the porch! Now you have seen the pair.');
+  assert.equal(newLookLine('northern_cardinal', 'f', false), 'A female Northern Cardinal is on the porch!');
+  assert.equal(newLookLine('american_goldfinch', 'w', true), seasonLookLine('american_goldfinch'));
+  const forms = BIRDS.filter(b => b.forms);
+  assert.ok(forms.length);
+  for (const b of forms) assert.equal(newLookLine(b.id, b.forms.variant, true), `A ${b.forms.label} ${b.name} is on the porch! Now you have seen both colours.`);
 });
 
 test('text: birds in a seasonal plumage or a rare look', () => {

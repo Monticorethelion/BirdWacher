@@ -6,6 +6,11 @@ porch, wait for birds, photograph them, run a bird-feeder livestream, and travel
 
 ## Status (2026-12-23)
 
+- **Version 1.18.1** (2026-12-24): Remorce's PR 34. "Download .json" on Android no longer closes the app and leaves an
+  empty file on a long game (the text waits in a temp file in the app's private cache); an import keeps both games
+  (new kept slot `porchlight.save.before-update`), a full phone leaves storage as it was, and "Put this one back" brings
+  its porch notes. Also the season note in every time zone, Studio fixes (sideways, Undo after "Try it", "Fill it for
+  me" reasons), true owl text in the Studio and Shop, and pale birds pale all over. No save change.
 - **Version 1.18.0** (2026-12-23): the second wave of new birds, part 6 of 6, the last of the backlog birds: three
   more each for the Rainforest Lodge (Buff-throated Saltator, Golden-hooded Tanager, Hoffmann's Woodpecker) and the
   Outback Station (Yellow-throated Miner, Spiny-cheeked Honeyeater, Mulga Parrot), 108 day birds and 114 in all.

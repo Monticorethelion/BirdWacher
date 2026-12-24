@@ -4,6 +4,7 @@ import android.app.Activity;
 import android.content.ActivityNotFoundException;
 import android.content.Intent;
 import android.net.Uri;
+import android.os.Bundle;
 import androidx.activity.result.ActivityResult;
 import com.getcapacitor.JSObject;
 import com.getcapacitor.Plugin;
@@ -11,7 +12,11 @@ import com.getcapacitor.PluginCall;
 import com.getcapacitor.PluginMethod;
 import com.getcapacitor.annotation.ActivityCallback;
 import com.getcapacitor.annotation.CapacitorPlugin;
+import java.io.File;
+import java.io.FileInputStream;
+import java.io.FileOutputStream;
 import java.io.IOException;
+import java.io.InputStream;
 import java.io.OutputStream;
 import java.nio.charset.StandardCharsets;
 
@@ -29,6 +34,12 @@ public class SaveFilePlugin extends Plugin {
             .addCategory(Intent.CATEGORY_OPENABLE)
             .setType("application/json")
             .putExtra(Intent.EXTRA_TITLE, call.getString("name", "porchlight-save.json"));
+        try (OutputStream out = new FileOutputStream(waiting())) {
+            out.write(call.getString("text", "").getBytes(StandardCharsets.UTF_8));
+        } catch (IOException e) {
+            call.reject("The save could not be written", e);
+            return;
+        }
         try {
             startActivityForResult(call, intent, "placeChosen");
         } catch (ActivityNotFoundException e) {
@@ -36,21 +47,36 @@ public class SaveFilePlugin extends Plugin {
         }
     }
 
+    /** `call` is null when Android ended the app while the player was choosing: the page that asked is gone, the text is not. */
     @ActivityCallback
     private void placeChosen(PluginCall call, ActivityResult result) {
-        if (call == null) return;
         Uri file = result.getData() == null ? null : result.getData().getData();
         if (result.getResultCode() != Activity.RESULT_OK || file == null) {
-            call.resolve(new JSObject().put("saved", false));
+            waiting().delete();
+            if (call != null) call.resolve(new JSObject().put("saved", false));
             return;
         }
-        try (OutputStream out = getContext().getContentResolver().openOutputStream(file, "wt")) {
+        try (InputStream in = new FileInputStream(waiting()); OutputStream out = getContext().getContentResolver().openOutputStream(file, "wt")) {
             if (out == null) throw new IOException("No file to write to");
-            out.write(call.getString("text", "").getBytes(StandardCharsets.UTF_8));
+            byte[] part = new byte[8192];
+            for (int n; (n = in.read(part)) > 0; ) out.write(part, 0, n);
         } catch (IOException | RuntimeException e) {
-            call.reject("The save could not be written", e);
+            if (call != null) call.reject("The save could not be written", e);
             return;
+        } finally {
+            waiting().delete();
         }
-        call.resolve(new JSObject().put("saved", true));
+        if (call != null) call.resolve(new JSObject().put("saved", true));
+    }
+
+    /** The save text, kept in the app's own cache until the player has picked a place. */
+    private File waiting() {
+        return new File(getContext().getCacheDir(), "save-to-write.json");
+    }
+
+    /** Android closes an app that hands it too much state, and Capacitor would hand it the whole save. So keep none. */
+    @Override
+    protected Bundle saveInstanceState() {
+        return null;
     }
 }

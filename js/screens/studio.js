@@ -624,15 +624,18 @@ const canUndo = state => undo && undo.length === state.channel.layout.length;
 function readyHTML(state) {
   return `<div class="st-ready"><button class="btn secondary" data-act="readymade">Fill it for me<small>from my pantry, nothing to buy</small></button>${canUndo(state) ? '<button class="btn small sun" data-act="undo">Undo</button>' : ''}</div>`;
 }
+/** The food out now can go on air: some bird eats it, and it is in the pantry or I can pay for it. */
+const canAir = (state, f) => !f.reason && (f.ready || E.canAfford(state, f.buyPrice));
 /**
  * A ready-made spread from what is in the pantry: each food in turn over as many nooks as the stock covers, the rest free
- * mixed seed, all weighed by the same forecast and score as its own advice. Null when what is out does as well or better.
+ * mixed seed, all weighed by the same forecast and score as its own advice. Null when what is out does as well or better,
+ * or when nothing can be laid out.
  */
 export function readyMade(state) {
   const st = E.setupInfo(state).stage, open = E.setupInfo(state).slots.flatMap(sl => (sl.vessel ? sl.spots : []));
   const score = f => (f.reason ? -Infinity : f.net + 0.3 * f.fans);
   const now = E.streamForecast(state);
-  let best = null, top = now.ready || (!now.reason && E.canAfford(state, now.buyPrice)) ? score(now) : -Infinity;
+  let best = null, top = canAir(state, now) ? score(now) : -Infinity;
   for (const it of ITEMS.filter(i => i.category === 'seed')) {
     for (const scoops of [2, E.TUNING.stream.maxScoops]) {
       const nooks = it.free ? open.length : Math.min(open.length, Math.floor((state.pantry[it.id] || 0) / (scoops * st.scoop)));
@@ -1279,6 +1282,7 @@ function cheapestFeederFor(seedId) {
 function comingNow(state) {
   const out = {};
   try { for (const r of E.ratePreview(state, {}).rows) if (r.perHour > 0.001) out[r.speciesId] = r; } catch {}
+  for (const id of state.homeList) if (BIRD_BY_ID[id].night && isOn(state, id)) out[id] = { speciesId: id, why: 'night' };   // an owl needs nothing but the dark
   return out;
 }
 /** Best and usual stars my camera bag manages (optionally with extra gear). */
@@ -1358,7 +1362,7 @@ export function attractSteps(state, speciesId) {
   for (const l of b.likes) {
     const it = ITEM_BY_ID[l]; if (!it || state.porch.spots.includes(l)) continue;
     if (state.owned[l]) steps.push({ kind: 'place', rank: 2.5, itemId: l, text: `Set out your ${it.name}: it can't resist one` });
-    else steps.push({ kind: 'decor', rank: 4 + (it.price.trinkets || 0) / 100, itemId: l, price: it.price, text: `A ${it.name} tempts it over now and then` });
+    else steps.push({ kind: 'decor', rank: 4 + (it.price.trinkets || 0) / 100, itemId: l, price: it.price, text: `${cap(withA(it.name))} tempts it over now and then` });
   }
   return steps.sort((a, c) => a.rank - c.rank);
 }
@@ -1395,13 +1399,14 @@ function groupWords(gp) {
 export function grantHelp(state, g, now, comes = comingNow(state)) {
   const p = g.params || {};
   const out = { ready: true, need: '', lines: [], birds: [], steps: [] };
-  const every = id => comes[id] ? fmtEvery(comes[id].perHour) : '';
+  const isNight = id => !!BIRD_BY_ID[id]?.night;
+  const every = id => !comes[id] ? '' : isNight(id) ? 'after dark' : fmtEvery(comes[id].perHour);
   if (g.type === 'log_visits') {
     const b = BIRD_BY_ID[p.speciesId];
     const c = comes[p.speciesId];
     out.birds = [{ id: p.speciesId, comes: !!c }];
     if (c) {
-      out.lines.push(`It comes to your porch now, ${every(p.speciesId)}.`);
+      out.lines.push(`It comes to your porch ${isNight(p.speciesId) ? '' : 'now, '}${every(p.speciesId)}.`);
       if (c.why !== 'food') { const fast = attractSteps(state, p.speciesId).filter(s => s.kind !== 'decor' && s.kind !== 'feeder').slice(0, 1); out.steps = fast.map(s => ({ ...s, text: `Faster: ${s.text.charAt(0).toLowerCase()}${s.text.slice(1)}` })); }
     } else {
       out.ready = false;
@@ -1447,6 +1452,7 @@ export function grantHelp(state, g, now, comes = comingNow(state)) {
     return needTag(out);   // the porch feeder plays no part in stream footage
   }
   let empty = false; try { empty = E.feederInfo(state, now).empty; } catch {}
+  if (g.type !== 'photo_group' && out.birds.some(x => x.comes && isNight(x.id))) empty = false;   // an owl comes without seed, and one is enough here
   if (empty) { out.lines.push('Your feeder is empty, so nobody is coming right now.'); out.steps.unshift({ kind: 'porch', text: 'Refill the feeder on the porch' }); }
   if (empty && out.ready) { out.ready = false; out.need = 'a feeder refill'; return out; }
   return needTag(out);
@@ -1658,6 +1664,7 @@ export function mount(el, ctx) {
       el.firstElementChild.classList.toggle('stepping', !!body.querySelector('.st-setup.step'));   // the picture takes the tabs' place at the top
       if (typed != null) { const i = body.querySelector('#st-name'); if (i) i.value = typed; }
       if (signTyped != null) { const i = body.querySelector('#st-sign'); if (i) i.value = signTyped; }
+      fitPin();
       el.scrollTop = y;
       chat.id = null;
     }
@@ -1761,7 +1768,7 @@ export function mount(el, ctx) {
   });
   /** Open one part of the setup; Done (or Android's Back) returns to where the page was. */
   let glanceY = 0;
-  const openStep = id => { glanceY = el.scrollTop; mode = id; render(true); fitPin(); el.scrollTop = body.offsetTop - el.firstElementChild.offsetTop; };
+  const openStep = id => { glanceY = el.scrollTop; mode = id; render(true); el.scrollTop = body.offsetTop - el.firstElementChild.offsetTop; };
   /** First tap on something that costs: ask. Second tap on the same thing: go ahead. */
   const sure = (key, b) => {
     if (asked === key) return true;
@@ -1805,8 +1812,9 @@ export function mount(el, ctx) {
     }
     if (act === 'readymade') {
       const s = ctx.store.get(), spots = readyMade(s);
-      if (!spots) { ctx.toast('What is out now does better'); return; }
-      const f0 = E.streamForecast(s); lastFc = f0.reason ? null : fcNums(f0);
+      const f0 = E.streamForecast(s);
+      if (!spots) { ctx.toast(canAir(s, f0) ? 'What is out now does better' : f0.rig.open.some(Boolean) ? 'Not enough in my pantry that my birds eat' : 'Put a vessel on the stage first'); return; }
+      lastFc = f0.reason ? null : fcNums(f0);
       confirmLive = false; undo = s.channel.layout.some(Boolean) ? s.channel.layout.slice() : null;
       editing = true; ctx.store.dispatch('setStreamLayout', { spots }); editing = false;
       refreshSetup(); return;
@@ -1869,7 +1877,7 @@ export function mount(el, ctx) {
       const f0 = E.streamForecast(ctx.store.get()); lastFc = f0.reason ? null : fcNums(f0);
       editing = true;
       if (a.vessels) ctx.store.dispatch('setStreamRig', { vessels: a.vessels });
-      if (a.spots) ctx.store.dispatch('setStreamLayout', { spots: a.spots });
+      if (a.spots) { undo = ctx.store.get().channel.layout.slice(); ctx.store.dispatch('setStreamLayout', { spots: a.spots }); }
       editing = false;
       refreshSetup(); return;
     }
