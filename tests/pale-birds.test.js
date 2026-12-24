@@ -24,3 +24,14 @@ test('brown birds turn pale too: their brown is no orange that stays', () => {
     }
   }
 });
+
+test('a pale white-throated sparrow has no rusty shoulder, but keeps its yellow spot', () => {
+  const pale = draw('white_throated_sparrow', undefined, 'leucistic');
+  for (const c of ['#b87d53', '#be8a60']) assert.ok(!pale.includes(c), `rust ${c}`);
+  assert.ok(pale.includes('#e9cc64'), 'the yellow spot');
+});
+
+test('the edge line of a pale bird\'s head fades with the head', () => {
+  assert.ok(draw('cockatiel').includes('#c9a21c'));
+  assert.ok(!draw('cockatiel', undefined, 'leucistic').includes('#c9a21c'));
+});
