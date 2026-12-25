@@ -2480,10 +2480,10 @@ function santaHatSVG(R, { lift = 0, dx = 0.1, deep = false } = {}) {
   const tip = [-1.02, -1.3];
   const capD = `M${P(0.86, -0.3)}`
     + `C${P(0.98, -0.72)} ${P(0.5, -0.96)} ${P(0.3, -1.3)}`          // the front: round at the base, pinching in
-    + `C${P(0.16, -1.58)} ${P(-0.3, -1.78)} ${P(-0.7, -1.62)}`       // over the bend
-    + `C${P(-0.84, -1.56)} ${P(-0.96, -1.44)} ${P(...tip)}`          // down to the point
-    + `C${P(-0.7, -1.38)} ${P(-0.44, -1.24)} ${P(-0.4, -1.0)}`       // back under the bend
-    + `C${P(-0.4, -0.74)} ${P(-0.94, -0.64)} ${P(-0.86, -0.3)}Z`;    // and the back's belly down to the band
+    + `C${P(0.16, -1.5)} ${P(-0.3, -1.68)} ${P(-0.7, -1.55)}`        // over the bend
+    + `C${P(-0.84, -1.5)} ${P(-0.96, -1.42)} ${P(...tip)}`           // down to the point
+    + `C${P(-0.76, -1.3)} ${P(-0.6, -1.18)} ${P(-0.56, -0.98)}`      // back under the bend, only a little hollow
+    + `C${P(-0.54, -0.76)} ${P(-0.9, -0.62)} ${P(-0.86, -0.3)}Z`;    // and the back's belly down to the band
   // the fur band: a soft rounded roll arched over the crown
   const bandD = `M${P(-1.02, -0.34)}C${P(-1.08, -0.6)} ${P(-0.6, -0.66)} ${P(0, -0.66)}C${P(0.6, -0.66)} ${P(1.08, -0.6)} ${P(1.02, -0.34)}`
     + `C${P(1.1, -0.1)} ${P(0.98, 0.02)} ${P(0.84, 0)}C${P(0.4, -0.12)} ${P(-0.4, -0.12)} ${P(-0.84, 0)}C${P(-0.98, 0.02)} ${P(-1.1, -0.1)} ${P(-1.02, -0.34)}Z`;
