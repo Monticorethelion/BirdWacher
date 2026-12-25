@@ -1363,19 +1363,26 @@ function nyBanner(k, year, [ax, bx]) {
   k.raw(sp);
 }
 function nyTinselSwag(k, a, b, sag) {
-  // a gold and silver tinsel rope in one soft swag: a gold core, a halo of short foil strands, bright streaks along it
-  const pts = []; for (let i = 0; i <= 28; i++) { const t = i / 28; pts.push([a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t + sag * 4 * t * (1 - t)]); }
-  k.line(pts.map(([x, y]) => [x + 0.8, y + 2]), '#1f1820', 4.6, { smooth: true, o: 0.18 });
-  k.line(pts, nyC(k, NY_GOLD[0], 0.35), 3.2, { smooth: true });
+  // a dense twist of gold and silver foil in one shallow swag: two foil bands twisted round each other inside a thick
+  // halo of short foil strands, bright flecks on the strands and a few white glints along it
+  const N = 40, pts = []; for (let i = 0; i <= N; i++) { const t = i / N; pts.push([a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t + sag * 4 * t * (1 - t)]); }
+  k.line(pts.map(([x, y]) => [x + 0.8, y + 2.4]), '#1f1820', 7, { smooth: true, o: 0.16 });
   let s = '';
   pts.forEach(([x, y], i) => {
-    for (let j = 0; j < 7; j++) {
-      const an = (i * 1.9 + j * 0.9) % (Math.PI * 2), r = 3.4 + ((i * 3 + j) % 4) * 0.9, c = (i + j) % 3 === 0 ? NY_SILVER[(i + j) % 2 ? 1 : 2] : NY_GOLD[1 + ((i + j) % 2)];
-      s += `<path d="M${f(x)} ${f(y)}l${f(Math.cos(an) * r)} ${f(Math.sin(an) * r)}" stroke="${nyC(k, c, 0.35)}" stroke-width="1" stroke-linecap="round"/>`;
+    for (let j = 0; j < 12; j++) {
+      const an = (i * 2.3 + j * 0.53) % (Math.PI * 2), r = 3.6 + ((i * 5 + j * 3) % 5) * 0.8, sil = (i + j) % 3 === 0;
+      const c = sil ? NY_SILVER[1 + ((i + j) % 2)] : NY_GOLD[(i * 3 + j) % 3];
+      s += `<path d="M${f(x)} ${f(y)}l${f(Math.cos(an) * r)} ${f(Math.sin(an) * r)}" stroke="${nyC(k, c, 0.3)}" stroke-width="1.1" stroke-linecap="round"/>`;
+      if ((i * 7 + j) % 9 === 0) s += `<circle cx="${f(x + Math.cos(an) * r)}" cy="${f(y + Math.sin(an) * r)}" r=".75" fill="#fffbea"/>`;
     }
   });
   k.raw(`<g fill="none">${s}</g>`);
-  k.line(pts.map(([x, y]) => [x - 0.4, y - 1]), '#fff6d0', 0.7, { smooth: true, o: 0.7 });
+  // the twist: gold and silver bands crossing every few pixels
+  const band = (ph, col) => k.line(pts.map(([x, y], i) => [x, y + Math.sin(i * 1.3 + ph) * 1.6]), nyC(k, col, 0.3), 1.7, { smooth: true });
+  band(0, NY_GOLD[2]); band(Math.PI, NY_SILVER[2]);
+  let g = '';
+  for (let i = 4; i < N; i += 9) g += nyGlint(pts[i][0], pts[i][1] - 1, 3.2, '#ffffff');
+  k.raw(g);
   return pts;
 }
 function nyBeam(k, ends, lit, rid) {
