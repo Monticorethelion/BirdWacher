@@ -14,6 +14,21 @@ Ideas, open questions and unbuilt plans. Nothing here is decided. When Monti app
 
 ## Ideas
 
+- **Holidays, the rest of the list** (Monti liked Claude's list on 2026-12-25 with the changes in
+  [DECISIONS.md](DECISIONS.md); Christmas is built, the others are to come in date order). Proposed lengths:
+  New Year (December 27 to January 1, fireworks shared with the Fourth), Lunar New Year (15 days, red lanterns),
+  Valentine's Day (3 days, a heart garland), Easter (Good Friday to Easter Monday, painted eggs), Pride (all of June,
+  all three US homes), Fourth of July (July 3 to 5, fireworks on the 4th, all three US homes), Halloween (the week up to
+  October 31), Day of the Dead (November 1 and 2, Desert Canyon), Diwali (5 days, oil lamps), Hanukkah (8 nights, one
+  more candle each night, a switch that starts off), Thanksgiving (a week, harvest display, US homes), May Day and
+  Bonfire Night (3 days each, English Hedgerow), Wattle Day (a week from September 1, Outback; Australia Day skipped),
+  World Migratory Bird Day (second Saturdays of May and October, paper bird garlands, Rainforest Lodge, no country
+  named). Motion ideas, all approved by Monti ("All", 2026-12-25): lights that twinkle (built),
+  a bird in a tiny Santa hat, heart petals drifting (Valentine's), an egg that wobbles when tapped (Easter), a rainbow
+  pinwheel or flag in the breeze (Pride), flickering flames (Hanukkah, Diwali), marigold petals and monarchs (Day of
+  the Dead), tumbling leaves (Thanksgiving), bats at dusk, a flickering pumpkin and a rare witch across the moon
+  (Halloween), a paper dragon gliding past (Lunar New Year), sparklers and distant fireworks (Bonfire Night), a big
+  flock crossing the sky (Migratory Bird Day). Big ones stay rare and pass behind the porch like the birds.
 - **Random trip pick** (Monti's original idea, 2026-11-29): "Sessions on vacation could randomly select a bird you
   saw and add it to your home list." The game uses a player pick instead (decided 2026-12-19). The engine still
   supports a random pick, so this could come back as an option.

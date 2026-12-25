@@ -5,6 +5,20 @@ clearly asked for or approved are here; ideas and open questions live in [BACKLO
 
 ## 2026-12-25
 
+- **Holiday decorations on the porch:** "Can we include holiday decorations on the porches? I'm thinking it would be
+  nice to have some Christmas lights. We could also do other holidays celebrated in the regions. So major holidays
+  plus regional." On Claude's proposed list: "Let's use pride and 4th of July for all US locations. How long should
+  each holiday last? I'm thinking 12 days of Christmas. New year's and fourth of July could use similar fireworks.
+  Hanukkah could be a toggle option." For the lodge: "I'm hesitant to specify costa Rica, so maybe we find a new
+  general regional holiday or just leave our regional if necessary." Dates: "Christmas should be the 12 days before
+  and up till Christmas and the 26th. New year's can take over on the 27th through the first. I like the ideas though
+  and would love to start on Christmas". Christmas (December 13 to 26) built in 1.21.0; the rest is in
+  [BACKLOG.md](BACKLOG.md), "Holidays". Claude's choices, not Monti's: the start on the 13th (read as 12 days before
+  the 25th), each home's own Christmas dress, and the switch per holiday in Settings.
+- **Santa and a preview:** "Maybe a little Santa flying by on the evening of the 24th and into the early morning of
+  the 25th. Maybe like 6pm to 6am." Built in 1.21.0, with a holiday preview in Settings so the fly-by can be seen
+  outside its window (Monti's message asked for a way to check it after the window had passed). Fireworks for the
+  Fourth of July and New Year come with those holidays.
 - **More porch views per region:** "I would like to make a bunch more porch views pet [per] region. Different styles of
   porch views based on views in the region. Eastern backyard could have a forest view, maybe a coastal view. Moving
   house could offer different views in the same region. The goal is to match views to any players general

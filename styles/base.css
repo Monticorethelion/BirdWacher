@@ -274,3 +274,15 @@ p, li, .note, figcaption { text-wrap: pretty; }
 .set-warn { margin: 8px 0; padding: 6px 10px; border: 1px solid var(--berry); border-radius: 4px; background: rgba(200,85,61,.08); font-size: 1rem; }
 .set-confirm { margin-top: 6px; }
 .set-ver { text-align: center; margin: 4px 0 0; }
+.set-hols .note { margin: 4px 0 8px; }
+.set-hol { display: flex; align-items: center; gap: 10px; width: 100%; margin: 6px 0 0; padding: 8px 10px; border: 1px solid var(--kraft); border-radius: 6px; font: inherit; color: var(--ink); text-align: left; cursor: pointer; }
+.set-hol.on { background: rgba(160,208,184,.55); }
+.set-hol.off { background: rgba(240,168,160,.3); }
+.set-hol-text { display: flex; flex-direction: column; flex: 1; }
+.set-hol-text b { font-family: var(--font-hand); font-size: 1.45rem; line-height: 1.05; }
+.set-hol-text small { font-size: .92rem; color: var(--ink-soft); }
+.set-prev { margin-top: 12px; padding-top: 8px; border-top: 1px dashed var(--kraft); }
+.set-prev-h { font-family: var(--font-hand); font-size: 1.4rem; }
+.set-prev-row { margin: 6px 0 0; }
+.set-prev-row > b { font-family: var(--font-hand); font-size: 1.2rem; }
+.set-hol-state { font-family: var(--font-hand); font-size: 1.3rem; min-width: 2.2em; text-align: center; }
