@@ -600,11 +600,15 @@ export function mount(el, ctx) {
     const sr = scene.getBoundingClientRect(), br = boxEl.getBoundingClientRect();
     return br.height > 0 ? Math.max(0, (sr.top - br.top) / br.height) : 0.04;
   }
+  // Christmas: about one visitor in four comes in a tiny Santa hat (the same bird keeps it for its whole visit)
+  function christmasOn() { const pv = getPreview(); return pv ? pv.holiday === 'christmas' : E.holidayOf(st(), now())?.id === 'christmas'; }
+  const hatOf = (v) => (v && christmasOn() && hash01(v.id + 'santahat') < 0.25 ? 'santa' : undefined);
   function drawPose(b, v, pose) {
-    if (b.pose === pose && b.drawnFlip === b.flip) return;
-    b.pose = pose; b.drawnFlip = b.flip;
+    const hat = hatOf(v);
+    if (b.pose === pose && b.drawnFlip === b.flip && b.drawnHat === hat) return;
+    b.pose = pose; b.drawnFlip = b.flip; b.drawnHat = hat;
     if (isRoost(v)) { b.art.innerHTML = ''; b.el.dataset.pose = pose; b.el.classList.add('roost'); return; }   // the owl box draws the face in its door
-    b.art.innerHTML = birdSVG(v.speciesId, { pose, size: 64, flip: b.flip, props: false, bath: bathAt(v.itemId), variant: b.look || undefined, morph: b.morph });
+    b.art.innerHTML = birdSVG(v.speciesId, { pose, size: 64, flip: b.flip, props: false, bath: bathAt(v.itemId), variant: b.look || undefined, morph: b.morph, hat });
     b.el.dataset.pose = pose;
     // over the dust bath a fluttering bird hangs a little higher, so its wingtips stay clear of the dish
     if (bathAt(v.itemId) === 'dust') b.el.dataset.bath = 'dust'; else delete b.el.dataset.bath;
@@ -691,7 +695,7 @@ export function mount(el, ctx) {
           const tx = br.left + (box.left + box.w / 2) * br.width, ty = br.top + (box.top + box.h) * br.height;
           const dx = tx - (from.left + from.width / 2), dy = ty - from.bottom, sc = box.w * br.width / from.width;
           yardReserve.set(b.speciesId, x);
-          b.art.innerHTML = birdSVG(b.speciesId, { pose: 'fly', size: 64, flip: dx < 0, variant: b.look || undefined, morph: b.morph });
+          b.art.innerHTML = birdSVG(b.speciesId, { pose: 'fly', size: 64, flip: dx < 0, variant: b.look || undefined, morph: b.morph, hat: b.drawnHat });
           const a = b.el.querySelector('.pb-bird-move').animate([
             { transform: 'none' }, { transform: `translate(${dx * 0.5}px, ${dy * 0.5 - 40}px) scale(${(1 + sc) / 2})`, offset: 0.5 },
             { transform: `translate(${dx}px, ${dy}px) scale(${sc})` }], { duration: 900, easing: 'cubic-bezier(.4,.2,.5,1)', fill: 'forwards' });
@@ -1305,7 +1309,7 @@ export function mount(el, ctx) {
         return;
       }
       const pose = E.visitorPose(v2, t);
-      if (pose !== lastPose) { lastPose = pose; q('.pb-card-bird-art').innerHTML = birdSVG(v2.speciesId, { pose, size: 132, props: false, bath: bathAt(v2.itemId), variant: E.visitorLook(v2) || undefined, morph: v2.morph }); }
+      if (pose !== lastPose) { lastPose = pose; q('.pb-card-bird-art').innerHTML = birdSVG(v2.speciesId, { pose, size: 132, props: false, bath: bathAt(v2.itemId), variant: E.visitorLook(v2) || undefined, morph: v2.morph, hat: hatOf(v2) }); }
       const stay = `${stayWords(v2.leaveAt - t)} · ${whyWords(v2)}${v2.liked ? ` · loves the ${itemName(v2.itemId).toLowerCase()}` : ''}`;
       if (q('.pb-card-stay').textContent !== stay) q('.pb-card-stay').textContent = stay;
       const o = E.photoOdds(s2, v2, t);

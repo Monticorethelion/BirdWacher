@@ -378,6 +378,7 @@ regional."). Christmas comes first; the rest of the agreed list follows in date 
 - **Santa on Christmas Eve.** From 6 PM on December 24 to 6 AM on December 25 (phone time; Monti's window) Santa's
   sleigh and four reindeer, the lead one with a glowing red nose, cross the sky every minute or two, far off and behind
   the porch frame like the birds. Not with reduced motion, and not with Christmas switched off.
+- **A bird in a tiny Santa hat.** While Christmas is up, about one visitor in four wears a little red Santa hat for its whole visit (on the porch and on its card; owls and photos stay as they are).
 - **Settings, "Holiday decorations":** a switch per holiday (Christmas on by default). The save keeps only choices
   that differ from the default (`holidays`, an optional field; no save version change).
 - **Preview on the porch** (Settings): show any holiday at dawn, day, dusk or night right away, or "Christmas Eve, with

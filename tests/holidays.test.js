@@ -148,3 +148,17 @@ test('holidays: a preview is scenery only and never saved', () => {
   setPreview(null);
   assert.equal(getPreview(), null);
 });
+
+test('holidays: a Christmas visitor can wear a tiny Santa hat, in every pose, and without it the bird is as before', async () => {
+  const { birdSVG, BIRD_POSES } = await import('../js/art/bird.js');
+  const { BIRDS } = await import('../js/data/birds.js');
+  const strip = (s) => s.replace(/\bpb[0-9a-z]+/g, 'pb#');
+  for (const b of BIRDS) for (const pose of BIRD_POSES) {
+    if (b.night) continue;   // owls keep their own art and ignore the hat
+    const plain = birdSVG(b.id, { pose, size: 64, props: false });
+    assert.ok(strip(birdSVG(b.id, { pose, size: 64, props: false, hat: undefined })) === strip(plain), `${b.id} ${pose}: no hat, no change`);
+    const hat = birdSVG(b.id, { pose, size: 64, props: false, hat: 'santa' });
+    assert.ok(!/NaN|undefined/.test(hat), `${b.id} ${pose}: clean`);
+    if (pose !== 'sleep') assert.ok(hat.includes('class="bird-hat"'), `${b.id} ${pose}: wears it`);
+  }
+});
