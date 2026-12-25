@@ -1266,7 +1266,7 @@ const NY_GOLD = ['#9a7420', '#d4a43a', '#f6dc8a'], NY_SILVER = ['#7e8292', '#c3c
 const NY_PIN_Y = 25;
 // the banner's two ends, centred on the opening; a home whose sun or moon sits further left than usual (the Pacific
 // coast) slides the set left so its right-hand spiral clears the moon
-const nyEnds = (rid) => { const dx = Math.min(0, (REGION[rid]?.sunX || 304) - 304); return [96 + dx, 260 + dx]; };
+const nyEnds = (rid) => { const dx = Math.min(0, (REGION[rid]?.sunX || 304) - 304) * 1.2; return [90 + dx, 266 + dx]; };
 // after dark the metal takes only a touch of the night tint, so the gold and silver still catch the light
 const nyC = (k, c, amt = 1) => (k.tod === 'night' ? mix(c, '#2c3160', 0.12 * amt) : k.tod === 'dusk' ? mix(c, '#5b4060', 0.06 * amt) : c);
 const nyGlint = (x, y, r, col) => `<path d="M${f(x)} ${f(y - r)}Q${f(x + r * 0.16)} ${f(y - r * 0.16)} ${f(x + r)} ${f(y)}Q${f(x + r * 0.16)} ${f(y + r * 0.16)} ${f(x)} ${f(y + r)}Q${f(x - r * 0.16)} ${f(y + r * 0.16)} ${f(x - r)} ${f(y)}Q${f(x - r * 0.16)} ${f(y - r * 0.16)} ${f(x)} ${f(y - r)}Z" fill="${col}"/>`;
@@ -1305,7 +1305,7 @@ function nyPom(k, x, y, r, cols) {
 }
 function nyBanner(k, year, [ax, bx]) {
   // the year being welcomed, the hero piece: black swallowtail flags with big gold digits and a fringe of gold glitter
-  const chars = year ? String(year).split('') : ['*', '*', '*', '*'], ay = NY_PIN_Y + 4, sag = 14, fw = 37, fh = 48;
+  const chars = year ? String(year).split('') : ['*', '*', '*', '*'], ay = NY_PIN_Y + 4, sag = 14, fw = 41, fh = 53;
   const at = (t) => [ax + (bx - ax) * t, ay + sag * 4 * t * (1 - t)];
   const tw = []; for (let i = 0; i <= 20; i++) tw.push(at(i / 20));
   k.line(tw, nyC(k, '#c9b07a'), 1, { smooth: true });
@@ -1323,22 +1323,24 @@ function nyBanner(k, year, [ax, bx]) {
       const u = ((q * 37) % 16) / 15, px = -fw / 2 + 2 + u * (fw - 4), edge = px < 0 ? h - 2 - (h - nt) * ((px + fw / 2) / (fw / 2)) : h - 2 - (h - nt) * ((fw / 2 - px) / (fw / 2)), py = edge - 1 - ((q * 13) % 7) * 0.9;
       g += `<circle cx="${f(px)}" cy="${f(py)}" r="${f(0.45 + ((q * 5) % 3) * 0.25)}" fill="${q % 3 ? gold : goldL}"/>`;
     }
-    if (ch === '*') g += nyGlint(0, 18, 9, gold);
+    if (ch === '*') g += nyGlint(0, 21, 10, gold);
     else {
-      const txt = (dx, dy, fill, extra = '') => `<text x="${f(dx)}" y="${f(33 + dy)}" text-anchor="middle" font-family="Georgia, 'Times New Roman', serif" font-size="33" font-weight="700" fill="${fill}"${extra}>${ch}</text>`;
+      const txt = (dx, dy, fill, extra = '') => `<text x="${f(dx)}" y="${f(37 + dy)}" text-anchor="middle" font-family="Georgia, 'Times New Roman', serif" font-size="37" font-weight="700" fill="${fill}"${extra}>${ch}</text>`;
       g += txt(0.8, 1, goldD) + txt(0, 0, gold) + txt(-0.5, -0.6, 'none', ` stroke="${goldL}" stroke-width=".55" opacity=".85"`);
     }
     k.raw(g + `<circle cx="0" cy="2.4" r="1.1" fill="${goldD}"/></g>`);
   });
   // sparkle: gold and white glints and soft dots clustered round the banner, thinning out away from it
-  const cx = (ax + bx) / 2, cy = ay + 36; let sp = '';
+  const cx = (ax + bx) / 2, cy = ay + 40; let sp = '';
   if (k.tod === 'night' || k.tod === 'dusk') k.glow(cx, cy, 80, '#ffe7a0', 0.18);
-  for (let i = 0; i < 26; i++) {
-    const a = i * 2.39996, rr = 0.55 + (i / 26) * 0.6, x = cx + Math.cos(a) * (bx - ax) * 0.62 * rr, y = cy + Math.sin(a) * 46 * rr;
-    if (Math.abs(x - cx) < (bx - ax) / 2 + 2 && y > ay - 2 && y < ay + 60) continue;   // not on the flags
-    const fade = 1 - (i / 26) * 0.6;
-    sp += i % 3 === 0 ? nyGlint(x, y, 1.6 + (i % 4) * 0.7, i % 2 ? '#ffffff' : goldL) : `<circle cx="${f(x)}" cy="${f(y)}" r="${f(0.7 + (i % 3) * 0.35)}" fill="${i % 2 ? '#fff6dc' : goldL}" opacity="${f(0.5 * fade + 0.25)}"/>`;
+  for (let i = 0; i < 48; i++) {
+    const a = i * 2.39996, rr = 0.5 + (i / 48) * 0.65, x = cx + Math.cos(a) * (bx - ax) * 0.64 * rr, y = cy + Math.sin(a) * 52 * rr;
+    if (Math.abs(x - cx) < (bx - ax) / 2 + 2 && y > ay - 2 && y < ay + 66) continue;   // not on the flags
+    const fade = 1 - (i / 48) * 0.6;
+    sp += i % 2 === 0 ? nyGlint(x, y, (1.8 + (i % 5) * 0.8) * (0.6 + fade * 0.4), i % 4 ? goldL : '#ffffff') : `<circle cx="${f(x)}" cy="${f(y)}" r="${f(0.8 + (i % 3) * 0.4)}" fill="${i % 3 ? '#fff6dc' : goldL}" opacity="${f(0.55 * fade + 0.3)}"/>`;
   }
+  // a glint catching the top corners of a few flags
+  for (const [t, side] of [[0.125, -1], [0.375, 1], [0.625, -1], [0.875, 1]]) { const [x, y] = at(t); sp += nyGlint(x + side * fw * 0.48, y + 1, 2.6, '#ffffff'); }
   k.raw(sp);
 }
 function nyBeam(k, ends, lit, rid) {

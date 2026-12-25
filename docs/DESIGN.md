@@ -384,8 +384,8 @@ regional."). Christmas comes first; the rest of the agreed list follows in date 
   focuses on the 2027 banner. Keep some white string lights involved."). The same at every home: white string lights
   in small scallops along the beam (clear glass by day, glowing at dusk and night, in place of the warm porch lights),
   the year banner in the middle (black swallowtail flags with big gold digits and a fringe of gold glitter; from
-  December 27 it shows next year) hung from a gold and a silver tissue pom-pom, gold and white glints clustered round
-  it, and a pair of thin gold and silver spirals either side. A loose swag of small white lights on the railing; the
+  December 27 it shows next year) hung from a gold and a silver tissue pom-pom, gold and white glints and soft dots
+  clustered round it, thinning out away from it, and a pair of thin gold and silver spirals either side. A loose swag of small white lights on the railing; the
   floor stays clear (no confetti, no balloons: Monti, "They might be better left out"). The set is centred on the
   opening; at the Pacific coast, whose moon sits further left, it slides left, and a spiral above the sun or moon
   stops short of it. After dark the gold and silver take only a touch of the night tint.
@@ -394,7 +394,8 @@ regional."). Christmas comes first; the rest of the agreed list follows in date 
   half hour either side of midnight on New Year's Eve (often two at once), and in quick volleys in the first three
   minutes of the new year. Each shell rises as a spark with a wavy tail, then bursts in cut paper: three kinds
   (a starburst of narrow strips from a hollow heart with a star at each tip, willow, ring) in gold and white with a
-  touch of silver. No glow or haze: they stay crisp paper, and fade in steps. They burst
+  touch of silver. A burst keeps its full colour as it drifts and shrinks, then winks out in two quick steps, so it
+  never turns grey over the night sky. No glow or haze: they stay crisp paper, and fade in steps. They burst
   in the open sky, higher out to the left and lower under the banner, clear of the rosettes and the moon
   (`js/art/fireworks.js`, to be shared with the Fourth of July). Not with reduced motion.
 - **Settings, "Holiday decorations":** one "All holidays" switch (Monti: "Add the general option to turn off holiday

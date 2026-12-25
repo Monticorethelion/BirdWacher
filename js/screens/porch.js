@@ -983,7 +983,9 @@ export function mount(el, ctx) {
       trail.remove();
       if (!mounted) return;
       skyEl.appendChild(el);
-      const a = el.animate([{ transform: 'scale(.12)', opacity: 1 }, { transform: 'scale(.9)', opacity: 1, offset: 0.35 }, { transform: 'scale(.97) translateY(3%)', opacity: 1, offset: 0.7, easing: 'steps(3, end)' }, { transform: 'scale(.92) translateY(6%)', opacity: 0 }], { duration: 1800, easing: 'cubic-bezier(.2,.7,.3,1)' });
+      // it keeps its full gold and white as it drifts and shrinks, then winks out in two quick steps (a half-faded burst
+      // over the night sky reads as grey)
+      const a = el.animate([{ transform: 'scale(.12)', opacity: 1 }, { transform: 'scale(.9)', opacity: 1, offset: 0.35 }, { transform: 'scale(.96) translateY(4%)', opacity: 1, offset: 0.86, easing: 'steps(2, end)' }, { transform: 'scale(.9) translateY(6%)', opacity: 0 }], { duration: 1800, easing: 'cubic-bezier(.2,.7,.3,1)' });
       a.onfinish = () => el.remove();
     };
   }
