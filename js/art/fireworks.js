@@ -1,8 +1,8 @@
 // Porchlight Birds — fireworks over the porch (New Year's Eve and New Year's night; the Fourth of July will share them).
-// One burst is a small SVG: a ring of cut-paper sparks round a bright heart, in one or two colours. The porch screen launches
+// One burst is a small SVG: a ring of cut-paper sparks, in one or two colours. The porch screen launches
 // them into the sky layer (behind the porch frame, like the birds) and animates them with the Web Animations API.
 //   fireworkSVG({ seed, colors, kind }) -> SVG string, viewBox -50 -50 100 100
-//     kind 'peony' (round, sparks ending in dots), 'willow' (long drooping trails) or 'ring' (a thin hoop of dots)
+//     kind 'peony' (narrow strips from a hollow heart, a star at each tip), 'willow' (long drooping trails) or 'ring' (a thin hoop of dots)
 //   FIREWORK_COLORS.new_year -> the palettes a holiday's bursts pick from
 
 export const FIREWORK_COLORS = {
@@ -40,14 +40,17 @@ export function fireworkSVG({ seed = 1, colors = FIREWORK_COLORS.new_year[0], ki
       under += `<circle cx="${f(x)}" cy="${f(y)}" r="4.4"/>`; s += `<circle cx="${f(x)}" cy="${f(y)}" r="3.2" fill="${col}"/>`;
       if (i % 3 === 0) { const x2 = ca * 24, y2 = sa * 24; under += `<circle cx="${f(x2)}" cy="${f(y2)}" r="3"/>`; s += `<circle cx="${f(x2)}" cy="${f(y2)}" r="2" fill="${c2 || c1}"/>`; }
     } else {
-      // a peony petal: narrow at the heart, widest two-thirds out, rounded at the tip, with a dot beyond it
-      const L = 28 + r() * 10, w = 4.2, b = 9;
+      // a peony: narrow paper strips tapering out from a hollow heart, gaps between them, a little star at each tip
+      const L = 30 + r() * 8, w = 2.2, b = 13;
       const P = (t, o) => `${f(ca * t + px * o)} ${f(sa * t + py * o)}`;
-      const d = `M${P(b, 0)}Q${P(L * 0.62, w * 1.3)} ${P(L, 0)}Q${P(L * 0.62, -w * 1.3)} ${P(b, 0)}Z`;
-      under += `<path d="${d}"/><circle cx="${f(ca * (L + 6))}" cy="${f(sa * (L + 6))}" r="3.6"/>`;
-      s += `<path d="${d}" fill="${col}"/><circle cx="${f(ca * (L + 6))}" cy="${f(sa * (L + 6))}" r="2.4" fill="${c2 || c1}"/>`;
+      const d = `M${P(b, -w * 0.5)}L${P(L * 0.55, -w)}L${P(L, 0)}L${P(L * 0.55, w)}L${P(b, w * 0.5)}Z`;
+      const st = []; for (let q = 0; q < 10; q++) { const rr = q % 2 ? 1.6 : 3.8, aa = a + q * Math.PI / 5; st.push(`${f(ca * (L + 5) + Math.cos(aa) * rr)} ${f(sa * (L + 5) + Math.sin(aa) * rr)}`); }
+      const sd = `M${st.join('L')}Z`;
+      under += `<path d="${d}"/><path d="${sd}"/>`;
+      s += `<path d="${d}" fill="${col}"/><path d="${sd}" fill="${c2 || c1}"/>`;
     }
   }
+  const heart = kind === 'peony' ? '' : `<circle r="7.4"/>`, core = kind === 'peony' ? `<circle r="2.6" fill="${c2 || c1}"/>` : `<circle r="6" fill="#fffbe8"/><circle r="3" fill="${c1}" opacity=".5"/>`;
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="-50 -50 100 100" width="100%" height="100%" aria-hidden="true" class="firework-art">`
-    + `<circle r="24" fill="${c1}" opacity=".18"/><g fill="${edge}" stroke="${edge}" stroke-width="2.4" stroke-linejoin="round" opacity=".9">${under}<circle r="7.4"/></g>${s}<circle r="6" fill="#fffbe8"/><circle r="3" fill="${c1}" opacity=".5"/></svg>`;
+    + `<g fill="${edge}" stroke="${edge}" stroke-width="2.4" stroke-linejoin="round" opacity=".9">${under}${heart}</g>${s}${core}</svg>`;
 }

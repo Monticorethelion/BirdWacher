@@ -210,11 +210,11 @@
 .pb-santa { position: absolute; left: 0; width: 37%; aspect-ratio: 224 / 88; pointer-events: none; z-index: 2; filter: drop-shadow(0 0 6px rgba(255,236,180,.45)); }
 .pb-santa svg { width: 100%; height: 100%; display: block; }
 /* fireworks (New Year), far off in the sky behind the porch frame */
-.pb-firework { position: absolute; aspect-ratio: 1; pointer-events: none; z-index: 1; filter: drop-shadow(0 0 4px rgba(255,236,190,.45)); }
+.pb-firework { position: absolute; aspect-ratio: 1; pointer-events: none; z-index: 1; }
 .pb-firework svg { width: 100%; height: 100%; display: block; }
 .pb-fw-trail { position: absolute; width: 10px; height: 40px; margin-left: -5px; margin-top: -3px; pointer-events: none; z-index: 1; }
 .pb-fw-trail svg { width: 100%; height: 100%; display: block; }
-.pb-fw-glow { position: absolute; width: 70%; aspect-ratio: 1; transform: translate(-50%, -50%); pointer-events: none; z-index: 0; opacity: 0; }
+.pb-fw-glow { position: absolute; width: 22%; border-radius: 50%; aspect-ratio: 1; transform: translate(-50%, -50%); pointer-events: none; z-index: 0; opacity: 0; }
 .porch[data-time="night"] .pb-santa { filter: brightness(.76) saturate(.7) drop-shadow(0 0 5px rgba(255,236,180,.35)); }
 .porch[data-time="dusk"] .pb-santa { filter: brightness(.9) saturate(.88) drop-shadow(0 0 5px rgba(255,236,180,.35)); }
 /* holiday lights twinkle slowly, each bulb out of step (the groups come from js/art/scenery.js) */

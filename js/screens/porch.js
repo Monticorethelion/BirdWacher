@@ -955,21 +955,21 @@ export function mount(el, ctx) {
   }
   function fwTick() {
     const fw = fireworksNow(), finale = fw && fw.finale;
-    fwTimer = setTimeout(fwTick, !fw ? 30000 : finale ? 380 + hash01('fwt' + fwN) * 420 : (fw.busy ? 700 : 2400) + hash01('fwt' + fwN) * (fw.busy ? 1100 : 3600));
+    fwTimer = setTimeout(fwTick, !fw ? 30000 : finale ? 900 + hash01('fwt' + fwN) * 500 : (fw.busy ? 700 : 2400) + hash01('fwt' + fwN) * (fw.busy ? 1100 : 3600));
     if (!fw || !mounted || document.hidden || reduceMotion()) return;
     burst(fw.holiday);
     // when it is busy, a second (and at midnight a third) burst goes up beside the first, so they overlap
     if (fw.busy && hash01('fw2' + fwN) < (finale ? 0.9 : 0.5)) setTimeout(() => mounted && burst(fw.holiday), 180 + hash01('fwd' + fwN) * 320);
-    if (finale && hash01('fw3' + fwN) < 0.5) setTimeout(() => mounted && burst(fw.holiday), 420 + hash01('fwe' + fwN) * 300);
+    if (finale && hash01('fw3' + fwN) < 0.25) setTimeout(() => mounted && burst(fw.holiday), 420 + hash01('fwe' + fwN) * 300);
   }
   function burst(holiday) {
     const n = fwN++, pal = FIREWORK_COLORS[holiday] || FIREWORK_COLORS.new_year;
     const colors = pal[Math.floor(hash01('fwc' + n) * pal.length)], kind = FIREWORK_KINDS[Math.floor(hash01('fwk' + n) * FIREWORK_KINDS.length)];
     // across the open sky left of the moon and the feeder bracket (the right third), each at its own height under the
     // year banner and the porch lights. Bigger as the year turns.
-    const box = skyEl.getBoundingClientRect(), hFrac = box.height ? box.width / box.height : 0.7, big = fireworksNow()?.finale ? 1.3 : 1;
-    const w = (15 + hash01('fws' + n) * 10) * big, ccx = 9 + hash01('fwx' + n) * 52;
-    const ccy = 20 + hash01('fwy' + n) * 8;
+    const box = skyEl.getBoundingClientRect(), hFrac = box.height ? box.width / box.height : 0.7, big = fireworksNow()?.finale ? 1.15 : 1;
+    const w = (10 + hash01('fws' + n) * 12) * big, ccx = 8 + hash01('fwx' + n) * 48;
+    const ccy = 14 + Math.min(1, Math.max(0, (ccx - 14) / 14)) * 9 + hash01('fwy' + n) * 2;   // high in the open sky out to the left, lower under the banner
     const x = ccx - w / 2, y = ccy - (w * hFrac) / 2, cy = ccy;
     const trail = h(`<span class="pb-fw-trail" aria-hidden="true" style="left:${(x + w / 2).toFixed(1)}%;top:${cy.toFixed(1)}%">${fireworkTrailSVG(colors[0], 'fwt' + n)}</span>`);
     const el = h(`<span class="pb-firework" aria-hidden="true" style="left:${x.toFixed(1)}%;top:${y.toFixed(1)}%;width:${w.toFixed(1)}%">${fireworkSVG({ seed: n + holiday, colors, kind })}</span>`);
@@ -983,11 +983,11 @@ export function mount(el, ctx) {
       trail.remove();
       if (!mounted) return;
       skyEl.appendChild(el);
-      // a soft glow of the burst's colour washes the sky round it for a moment
-      const glow = h(`<span class="pb-fw-glow" aria-hidden="true" style="left:${(x + w / 2).toFixed(1)}%;top:${cy.toFixed(1)}%;background:radial-gradient(closest-side, ${colors[0]}66, ${colors[0]}22 55%, transparent)"></span>`);
+      // a faint flat paper circle of the burst's colour behind it for a moment
+      const glow = h(`<span class="pb-fw-glow" aria-hidden="true" style="left:${(x + w / 2).toFixed(1)}%;top:${cy.toFixed(1)}%;width:${(w * 1.1).toFixed(1)}%;background:${colors[0]}1f"></span>`);
       skyEl.insertBefore(glow, skyEl.firstChild);
-      glow.animate([{ opacity: 0 }, { opacity: 1, offset: 0.15 }, { opacity: 0 }], { duration: 1400, easing: 'ease-out' }).onfinish = () => glow.remove();
-      const a = el.animate([{ transform: 'scale(.12)', opacity: 1 }, { transform: 'scale(.9)', opacity: 1, offset: 0.35 }, { transform: 'scale(1) translateY(6%)', opacity: 0 }], { duration: 1800, easing: 'cubic-bezier(.2,.7,.3,1)' });
+      glow.animate([{ opacity: 0 }, { opacity: 1, offset: 0.15 }, { opacity: 0 }], { duration: 1400, easing: 'steps(4, end)' }).onfinish = () => glow.remove();
+      const a = el.animate([{ transform: 'scale(.12)', opacity: 1 }, { transform: 'scale(.9)', opacity: 1, offset: 0.35 }, { transform: 'scale(.97) translateY(3%)', opacity: 1, offset: 0.7, easing: 'steps(3, end)' }, { transform: 'scale(.92) translateY(6%)', opacity: 0 }], { duration: 1800, easing: 'cubic-bezier(.2,.7,.3,1)' });
       a.onfinish = () => el.remove();
     };
   }

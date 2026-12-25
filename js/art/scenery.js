@@ -1253,39 +1253,66 @@ function luminarias(k, lit) {
   }
 }
 
-// New Year (December 27 to January 1): crepe streamers twisted along the beam with curly ends and a ribbon in swags,
-// a pennant banner with the year, a paper-chain garland on the railing and cut-paper confetti on the boards (no
+// New Year (December 27 to January 1): paper rosettes along the beam holding a pennant banner with the year between
+// two crepe swags, a paper-chain garland on the railing and cut-paper confetti on the boards (no
 // balloons: Monti, "They might be better left out"). The warm porch lights stay. The same at every home (fireworks on the last nights are the porch screen's: js/art/fireworks.js).
 const NY_COLS = ['#e6b84e', '#c9ccd4', '#3f9a9a', '#e48aa8', '#3f4f8f'];
-function nyStreamers(k) {
-  // two crepe-paper ribbons twisted round each other high on the beam, above where the porch lights hang, each with a
-  // darker paper edge so they still read at night; curly ends drop at the light strand's high points
-  const x0 = 10, x1 = POST_X - 2, n = 72, cy = (t) => 17 + Math.abs(Math.sin(t * Math.PI * 3)) * 3.5;
-  const ribbon = (ph, col) => {
-    const p = []; for (let i = 0; i <= n; i++) { const t = i / n; p.push([x0 + t * (x1 - x0), cy(t) + Math.sin(t * Math.PI * 30 + ph) * 2.4]); }
-    k.line(p, mix(col, '#2d2826', 0.4), 4.4, { smooth: true, sh: true }); k.line(p, col, 3, { smooth: true });
-    k.line(p.map(([x, y]) => [x, y - 0.8]), mix(col, '#ffffff', 0.45), 0.8, { smooth: true, o: 0.6 });
+// the beam: four paper rosettes pinned along it. The year banner hangs between the middle two, a pink crepe swag on
+// each side of it, one big curl of ribbon under each outer rosette. After dark the warm porch lights run along the beam
+// face above all of it, tucked under the rosettes.
+// The set is centred on the opening; a home whose sun or moon sits left of x 280 (the Pacific coast) slides it left
+// so the banner clears the moon.
+const NY_PIN_Y = 27, NY_HANG = NY_PIN_Y + 9;
+const nyPins = (rid) => { const sx = REGION[rid]?.sunX || 300, dx = Math.min(0, sx - 280); return [40, 120, 236, 316].map((x) => x + dx); };
+function nyBeam(k, pins) {
+  const n = 40, swag = (a, b) => {
+    const sw = []; for (let i = 0; i <= n; i++) { const t = i / n; sw.push([a + (b - a) * t, NY_HANG + Math.pow(Math.sin(t * Math.PI), 1.2) * 22]); }
+    k.line(sw, mix('#e48aa8', '#2d2826', 0.4), 7, { smooth: true, sh: true }); k.line(sw, '#e48aa8', 5.4, { smooth: true });
+    k.line(sw.map(([x, y], i) => [x, y + Math.sin(i * 1.7) * 0.8]), mix('#e48aa8', '#ffffff', 0.45), 0.8, { smooth: true, o: 0.7 });
   };
-  // one loose pink ribbon drooping in deep swags well below the porch lights, so the beam doesn't knot up
-  [['#e48aa8', 0, 70]].forEach(([col, off, dip]) => {
-    const p = []; for (let i = 0; i <= n; i++) { const t = i / n, x = x0 + 4 + t * (x1 - x0 - 8), u = (t * 2 + off) % 1; p.push([x, 27 + Math.pow(Math.sin(u * Math.PI), 1.4) * (dip - 27)]); }
-    k.line(p, mix(col, '#2d2826', 0.4), 4.6, { smooth: true, sh: true }); k.line(p, col, 3.2, { smooth: true });
-    k.line(p.map(([x, y]) => [x, y - 0.7]), mix(col, '#ffffff', 0.45), 0.7, { smooth: true, o: 0.6 });
+  swag(pins[0], pins[1]); swag(pins[2], pins[3]);
+  [[pins[0], ['#e6b84e', '#3f9a9a']], [pins[3], ['#3f9a9a', '#e48aa8']]].forEach(([x, cols]) => {
+    // two narrow corkscrew ribbons dropping from the rosette, each twist with a light edge
+    cols.forEach((col, j) => {
+      const sx = x + (j ? 3.4 : -3.4), len = j ? 30 : 38, turns = j ? 3.5 : 4.5, pts = [];
+      for (let i = 0; i <= 48; i++) { const u = i / 48, a = u * Math.PI * 2 * turns + j * 1.6; pts.push([sx + Math.sin(a) * 3.2, NY_HANG - 2 + u * len]); }
+      k.line(pts, mix(col, '#2d2826', 0.4), 2.8, { smooth: true }); k.line(pts, col, 1.8, { smooth: true });
+      for (let i = 0; i < turns; i++) { const y = NY_HANG - 2 + ((i + 0.25 + j * 0.25) / turns) * len; k.line([[sx - 1.6, y - 0.6], [sx + 1.6, y + 0.6]], mix(col, '#ffffff', 0.6), 0.8, { o: 0.8 }); }
+    });
   });
-  ribbon(0, '#3f9a9a'); ribbon(Math.PI, '#e6b84e');
-  for (let j = 1; j <= 5; j++) {
-    const t = j / 6 * 0.96 + 0.02, x = x0 + t * (x1 - x0), y = cy(t) + 2;
-    for (const [dx, col, len] of [[-2.4, NY_COLS[(j * 2) % 5], 15], [2.6, NY_COLS[(j * 2 + 3) % 5], 11]]) {
-      const pts = []; for (let i = 0; i <= 12; i++) { const u = i / 12; pts.push([x + dx + Math.sin(u * Math.PI * 3 + j) * 2.6 * (0.5 + u), y + u * len]); }
-      k.line(pts, mix(col, '#2d2826', 0.4), 3, { smooth: true }); k.line(pts, col, 1.9, { smooth: true });
-    }
-  }
 }
-function nyBanner(k, year) {
+function nyLights(k) {
+  // the warm porch lights, in small scallops along the beam face, above the banner and swags
+  const pts = [], n = 40, x0 = 12, x1 = POST_X - 6, sc = 8, cols = ['#ffe08a', '#ffc27a', '#fff0b8', '#ffd0a0'], bulbs = [];
+  for (let i = 0; i <= n; i++) { const t = i / n; pts.push([x0 + t * (x1 - x0), 20 + Math.abs(Math.sin(t * Math.PI * sc)) * 6]); }
+  for (let i = 0; i < sc; i++) { const t = (i + 0.5) / sc; bulbs.push([x0 + t * (x1 - x0), 26]); }
+  for (let i = 0; i <= sc; i++) { const t = i / sc; if (i && i < sc) bulbs.push([x0 + t * (x1 - x0), 20]); }
+  k.line(pts, '#2d2826', 1, { raw: true, smooth: true });
+  for (const [x, y] of bulbs) k.glow(x, y + 5, k.tod === 'night' ? 15 : 12, '#ffe39a', k.tod === 'night' ? 0.65 : 0.45);
+  bulbs.forEach(([x, y], i) => k.raw(`<rect x="${f(x - 1.4)}" y="${f(y)}" width="2.8" height="2.4" fill="#2d2826"/><ellipse cx="${f(x)}" cy="${f(y + 5.6)}" rx="3" ry="3.8" fill="${cols[i % 4]}"/><ellipse cx="${f(x - 0.9)}" cy="${f(y + 4.6)}" rx="1" ry="1.4" fill="#fffbe8" opacity=".8"/>`));
+}
+function nyRosettes(k, pins) {
+  // pleated paper fans, each with a button in the middle and a cream cut edge
+  const cols = [['#e6b84e', '#e48aa8'], ['#3f9a9a', '#e6b84e'], ['#e48aa8', '#3f4f8f'], ['#3f4f8f', '#e6b84e']];
+  pins.forEach((x, j) => {
+    const y = NY_PIN_Y, r = 15, pl = 20, [c, bc] = cols[j % cols.length], cd = mix(c, '#2d2826', 0.22);
+    let edge = '', pleats = '';
+    for (let i = 0; i < pl; i++) {
+      const a0 = (i / pl) * Math.PI * 2, a1 = ((i + 1) / pl) * Math.PI * 2, am = (a0 + a1) / 2;
+      const p0 = [x + Math.cos(a0) * r, y + Math.sin(a0) * r], p1 = [x + Math.cos(a1) * r, y + Math.sin(a1) * r], pm = [x + Math.cos(am) * (r + 1.6), y + Math.sin(am) * (r + 1.6)];
+      const d = `M${f(x)} ${f(y)}L${f(p0[0])} ${f(p0[1])}Q${f(pm[0])} ${f(pm[1])} ${f(p1[0])} ${f(p1[1])}Z`;
+      edge += `<path d="${d}"/>`; pleats += `<path d="${d}" fill="${i % 2 ? cd : c}"/>`;
+    }
+    k.raw(`<g transform="translate(1.4 2)" fill="#1f1820" opacity=".22">${edge}</g>`
+      + `<g fill="#fff6e2" stroke="#fff6e2" stroke-width="2.4" stroke-linejoin="round">${edge}</g>${pleats}`
+      + `<circle cx="${f(x)}" cy="${f(y)}" r="4.6" fill="#fff6e2"/><circle cx="${f(x)}" cy="${f(y)}" r="3.6" fill="${bc}"/><circle cx="${f(x - 1.1)}" cy="${f(y - 1.1)}" r="1" fill="#ffffff" opacity=".7"/>`);
+  });
+}
+function nyBanner(k, year, pins) {
   // the year being welcomed, one cut-paper pennant per digit on a loop of twine from the beam, the hero piece; it
   // keeps its colours at night (the porch lights fall on it)
   const chars = year ? String(year).split('') : ['*', '*', '*', '*'], cols = ['#e6b84e', '#3f9a9a', '#e48aa8', '#3f4f8f'];
-  const ax = 56, bx = 186, ay = 30, sag = 30, fw = 26, fh = 32;   // under the beam, left of every home's moon
+  const [, ax, bx] = pins, ay = NY_HANG, sag = 16, fw = 25, fh = 31;   // hung between the middle two rosettes, left of every home's moon
   const at = (t) => [ax + (bx - ax) * t, ay + sag * 4 * t * (1 - t)];
   const tw = []; for (let i = 0; i <= 20; i++) tw.push(at(i / 20));
   k.line(tw, '#8a7a6a', 0.9, { smooth: true });
@@ -1302,14 +1329,16 @@ function nyBanner(k, year) {
   });
 }
 function nyChain(k, rail) {
-  const pins = GARLAND_PINS[rail] || [4, 68, 132, 196, 260, 324, 388], y0 = RAIL_Y + 6, sag = GARLAND_PINS[rail] ? 13 : 10;
+  // a paper chain in big links (teal, pink and gold), in a scallop between each pair of pins
+  const pins = GARLAND_PINS[rail] || [4, 68, 132, 196, 260, 324, 388], y0 = RAIL_Y + 6, sag = GARLAND_PINS[rail] ? 14 : 12, cc = ['#3f9a9a', '#e48aa8', '#e6b84e'];
   for (let s = 0; s < pins.length - 1; s++) {
-    const a = pins[s], b = pins[s + 1], links = Math.max(6, Math.round((b - a) / 7));
+    const a = pins[s], b = pins[s + 1], links = Math.max(4, Math.round((b - a) / 11));
     for (let i = 0; i < links; i++) {
       const t = (i + 0.5) / links, x = a + (b - a) * t, y = y0 + sag * 4 * t * (1 - t), ang = Math.atan2(sag * 4 * (1 - 2 * t), b - a) * 180 / Math.PI;
-      const c = NY_COLS[(i + s) % NY_COLS.length];
-      k.raw(`<g transform="translate(${f(x)} ${f(y)}) rotate(${f(ang + (i % 2 ? 0 : 90) * 0)})">`
-        + (i % 2 ? `<ellipse cx="0" cy="0" rx="4.4" ry="1.6" fill="none" stroke="${k.T(c)}" stroke-width="1.8"/>` : `<ellipse cx="0" cy="0" rx="4.2" ry="2.8" fill="none" stroke="${k.T(c)}" stroke-width="1.6"/>`)
+      const c = k.T(cc[(i + s) % 3]), cd = k.T(mix(cc[(i + s) % 3], '#2d2826', 0.35));
+      k.raw(`<g transform="translate(${f(x)} ${f(y)}) rotate(${f(ang)})">`
+        + (i % 2 ? `<ellipse cx="0" cy=".5" rx="6.6" ry="2.4" fill="none" stroke="${cd}" stroke-width="3.2"/><ellipse cx="0" cy="0" rx="6.6" ry="2.4" fill="none" stroke="${c}" stroke-width="2.4"/>`
+          : `<ellipse cx="0" cy=".5" rx="6.2" ry="4.4" fill="none" stroke="${cd}" stroke-width="3.2"/><ellipse cx="0" cy="0" rx="6.2" ry="4.4" fill="none" stroke="${c}" stroke-width="2.4"/>`)
         + `</g>`);
     }
   }
@@ -1320,27 +1349,37 @@ function nyChain(k, rail) {
   }
 }
 function nyConfetti(k) {
-  // big cut-paper pieces (strips, stars, dots, curls) drifted against the posts and the rug's edge, a few strays between
+  // big cut-paper pieces (strips, stars, dots, curls) round the front of the rug, a few by the posts, two streamers
   const star = (x, y, r, c, rot) => { const st = []; for (let i = 0; i < 10; i++) { const rr = i % 2 ? r * 0.45 : r, a = -Math.PI / 2 + rot + i * Math.PI / 5; st.push(`${f(x + Math.cos(a) * rr)} ${f(y + Math.sin(a) * rr)}`); } return `<path d="M${st.join('L')}Z" fill="${k.T(c)}"/>`; };
   const piece = (x, y, i) => {
     const c = NY_COLS[i % NY_COLS.length], rot = k.rnd() * 180, kind = i % 4;
-    if (kind === 0) return `<rect x="${f(x - 5)}" y="${f(y - 2)}" width="10" height="4" rx=".6" fill="${k.T(c)}" transform="rotate(${f(rot)} ${f(x)} ${f(y)})"/>`;
-    if (kind === 1) return star(x, y, 5.4, c, rot / 57);
-    if (kind === 2) return `<circle cx="${f(x)}" cy="${f(y)}" r="3" fill="${k.T(c)}"/>`;
+    if (kind === 0) return `<rect x="${f(x - 6)}" y="${f(y - 2.4)}" width="12" height="4.8" rx=".7" fill="${k.T(c)}" transform="rotate(${f(rot)} ${f(x)} ${f(y)})"/>`;
+    if (kind === 1) return star(x, y, 6.4, c, rot / 57);
+    if (kind === 2) return `<circle cx="${f(x)}" cy="${f(y)}" r="3.8" fill="${k.T(c)}"/>`;
     return `<path d="M${f(x - 6)} ${f(y)}c2 -4.4 4 4.4 6 0s4 4.4 6 0" fill="none" stroke="${k.T(c)}" stroke-width="2.2" stroke-linecap="round" transform="rotate(${f(rot)} ${f(x)} ${f(y)})"/>`;
   };
   let out = '';
-  const drift = (cx, cy, spread, count, i0) => { for (let i = 0; i < count; i++) out += piece(cx + (k.rnd() - 0.5) * spread, cy + (k.rnd() - 0.5) * spread * 0.35, i0 + i); };
-  drift(POST_X - 12, FLOOR_Y + 12, 30, 9, 1);    // against the corner post
-  drift(22, FLOOR_Y + 12, 30, 6, 3);             // against the left post
-  drift(W * 0.5, FLOOR_Y + 66, 120, 7, 2);       // along the near edge of the rug
-  for (let i = 0; i < 6; i++) out += piece(30 + k.rnd() * (W - 60), FLOOR_Y + 28 + k.rnd() * 90, i);
+  // 14 big pieces in a loose arc round the front of the rug, a few by the posts, and two curled streamers
+  for (let i = 0; i < 14; i++) { const t = (i + 0.5) / 14, a = Math.PI * (0.06 + 0.88 * t); out += piece(W / 2 - Math.cos(a) * 150 + (k.rnd() - 0.5) * 14, FLOOR_Y + 52 + Math.sin(a) * 46 + (k.rnd() - 0.5) * 10, i); }
+  for (let i = 0; i < 3; i++) out += piece(POST_X - 14 + k.rnd() * 10, FLOOR_Y + 8 + k.rnd() * 10, i + 2);
+  for (let i = 0; i < 2; i++) out += piece(16 + k.rnd() * 10, FLOOR_Y + 8 + k.rnd() * 10, i + 5);
+  for (const [x, y, c, dir] of [[96, FLOOR_Y + 40, '#e48aa8', 1], [W - 104, FLOOR_Y + 44, '#3f9a9a', -1]]) {
+    // a flat paper streamer unrolled from a tight coil, lying on the boards, with a soft contact shadow
+    const tail = []; for (let i = 0; i <= 16; i++) { const u = i / 16; tail.push([x + dir * (8 + u * 30), y + 3 + Math.sin(u * Math.PI * 1.6) * 3]); }
+    const d = 'M' + tail.map(([px, py]) => `${f(px)} ${f(py)}`).join('L');
+    out += `<path d="${d}" transform="translate(.8 1.8)" fill="none" stroke="#1f1820" stroke-opacity=".2" stroke-width="4.6" stroke-linecap="round"/>`
+      + `<ellipse cx="${f(x + 0.8)}" cy="${f(y + 2.4)}" rx="7" ry="5.4" fill="#1f1820" opacity=".2"/>`
+      + `<path d="${d}" fill="none" stroke="${k.T(c)}" stroke-width="4.2" stroke-linecap="round"/>`
+      + `<path d="${d}" transform="translate(0 -1.2)" fill="none" stroke="${k.T(mix(c, '#ffffff', 0.45))}" stroke-width=".8" stroke-linecap="round"/>`
+      + `<ellipse cx="${f(x)}" cy="${f(y)}" rx="6.6" ry="5.2" fill="${k.T(mix(c, '#2d2826', 0.2))}"/>`
+      + `<path d="M${f(x)} ${f(y)}m-1.2 0a1.2 1 0 1 1 2.4 0a2.6 2.2 0 1 1 -5.2 0a4 3.4 0 1 1 8 0" fill="none" stroke="${k.T(mix(c, '#ffffff', 0.35))}" stroke-width="1.2"/>`;
+  }
   // a soft paper edge round the pieces, so they read as cut paper and not crumbs
   k.raw(`<g style="filter:drop-shadow(0 0 .6px #fff6e2) drop-shadow(.8px 1.2px 0 rgba(31,24,32,.22))">${out}</g>`);
 }
 const NEW_YEAR = {
   floor: (dk, rid) => { nyChain(dk, REGION[rid]?.porch.rail); nyConfetti(dk); },
-  frame: (dk, rid, lit, year) => { nyStreamers(dk); nyBanner(dk, year); return false; },   // the warm porch lights stay
+  frame: (dk, rid, lit, year) => { const P = nyPins(rid); if (lit) nyLights(dk); nyBeam(dk, P); nyBanner(dk, year, P); nyRosettes(dk, P); return true; },   // its own warm porch lights, above the banner
 };
 
 export const HOLIDAY_ART = { christmas: CHRISTMAS, new_year: NEW_YEAR };
