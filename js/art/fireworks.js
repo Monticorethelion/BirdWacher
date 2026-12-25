@@ -41,7 +41,7 @@ export function fireworkSVG({ seed = 1, colors = FIREWORK_COLORS.new_year[0], ki
       if (i % 3 === 0) { const x2 = ca * 24, y2 = sa * 24; under += `<circle cx="${f(x2)}" cy="${f(y2)}" r="3"/>`; s += `<circle cx="${f(x2)}" cy="${f(y2)}" r="2" fill="${c2 || c1}"/>`; }
     } else {
       // a peony: narrow paper strips tapering out from a hollow heart, gaps between them, a little star at each tip
-      const L = 32 + r() * 8, w = 1.5, b = 6;
+      const L = 32 + r() * 8, w = 2, b = 6;
       const P = (t, o) => `${f(ca * t + px * o)} ${f(sa * t + py * o)}`;
       const d = `M${P(b, -w * 0.5)}L${P(L * 0.55, -w)}L${P(L, 0)}L${P(L * 0.55, w)}L${P(b, w * 0.5)}Z`;
       const st = []; for (let q = 0; q < 10; q++) { const rr = q % 2 ? 1.6 : 3.8, aa = a + q * Math.PI / 5; st.push(`${f(ca * (L + 5) + Math.cos(aa) * rr)} ${f(sa * (L + 5) + Math.sin(aa) * rr)}`); }

@@ -383,12 +383,15 @@ regional."). Christmas comes first; the rest of the agreed list follows in date 
   and gold (Monti: "Let's go with a silver and gold look like sparkles. Keep hanging items simple and make sure it all
   focuses on the 2027 banner. Keep some white string lights involved."). The same at every home: white string lights
   in small scallops along the beam (clear glass by day, glowing at dusk and night, in place of the warm porch lights),
-  the year banner in the middle (black swallowtail flags trimmed in silver, with big gold digits and a fringe of glitter; from
+  the year banner in the middle on a gold cord (black swallowtail flags trimmed in silver foil, with big gold-foil digits
+  and a fringe of glitter; from
   December 27 it shows next year) hung from a gold and a silver tissue pom-pom, gold and white glints and soft dots
   clustered round it, thinning out away from it, and a pair of thin gold and silver spirals either side. A loose swag of small white lights on the railing; the
   floor stays clear (no confetti, no balloons: Monti, "They might be better left out"). The set is centred on the
   opening; at the Pacific coast, whose moon sits further left, it slides left, and a spiral above the sun or moon
   stops short of it. After dark the gold and silver take only a touch of the night tint.
+  For shine (Monti: "Do shine now") the gold and silver are foil gradients with a bright band and a darker fold,
+  the pom-poms have a sheen, and a few glints round the banner twinkle slowly (not with reduced motion).
 - **Fireworks** (Monti: "Fireworks for 4th of July and new years") on December 31 and January 1 from 5 PM to 5 AM
   (the porch's dusk and night), bursting far off in the sky behind the porch frame every few seconds, faster in the
   half hour either side of midnight on New Year's Eve (often two at once), and in quick volleys in the first three

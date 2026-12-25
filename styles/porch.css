@@ -601,3 +601,7 @@
 @keyframes pb-moth-flap { from { transform: scaleX(1); } to { transform: scaleX(.45); } }
 .pb-bird.roost .pb-bird-art { visibility: hidden; }   /* the owl box draws the dozing owl in its doorway; the button stays as the tap target */
 @media (prefers-reduced-motion: reduce) { .pb-moth, .pb-moth svg { animation: none; } }
+/* New Year: a few glints round the year banner twinkle slowly (js/art/scenery.js nyTwinkle) */
+.ny-twinkle { transform-box: fill-box; transform-origin: center; animation: ny-glint-twinkle 3.6s ease-in-out infinite; }
+@keyframes ny-glint-twinkle { 0%, 100% { opacity: .35; transform: scale(.6); } 45% { opacity: 1; transform: scale(1.15); } 60% { opacity: .9; transform: scale(1); } }
+@media (prefers-reduced-motion: reduce) { .ny-twinkle { animation: none; } }
