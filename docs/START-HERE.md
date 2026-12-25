@@ -4,8 +4,12 @@
 porch, wait for birds, photograph them, run a bird-feeder livestream, and travel to bring new birds home.
 114 real species across 6 regions (6 of them owls that come at night), plus 18 rare birds on 3 expeditions. Plain web code (no build step) wrapped as a signed Android app.
 
-## Status (2026-12-23)
+## Status (2026-12-25)
 
+- **Version 1.19.0** (2026-12-25): male and female nicknames. A species whose female looks different now has a
+  nickname for him and another for her, and the player can rename any bird from its journal page (or name it before
+  the porch does). The porch's bird card shows the visiting bird's own name. Names are kept in the save (an optional
+  `nick` field on journal entries, no save version change).
 - **Version 1.18.1** (2026-12-24): Remorce's PR 34. "Download .json" on Android no longer closes the app and leaves an
   empty file on a long game (the text waits in a temp file in the app's private cache); an import keeps both games
   (new kept slot `porchlight.save.before-update`), a full phone leaves storage as it was, and "Put this one back" brings

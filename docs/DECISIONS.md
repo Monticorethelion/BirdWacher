@@ -3,6 +3,15 @@
 What Monti decided, newest first, and why. Quotes are Monti's own words from the project chat. Only things Monti
 clearly asked for or approved are here; ideas and open questions live in [BACKLOG.md](BACKLOG.md).
 
+## 2026-12-25
+
+- **Male and female nicknames:** "Bird nicknames stay static even with male and female birds. Make and female should
+  get unique nicknames and the player should have the option to rename them as they see fit." Built in 1.19.0 (see
+  [DESIGN.md](DESIGN.md), "Nicknames"). These parts are Claude's choices, not yet confirmed by Monti: the old nickname
+  stays with the male, except the seven that read as a she (Mabel, Rosie, Clementine, Hazel, Peaches, Mrs. Fig,
+  Duchess), which go to the female while he gets a new name; look-alike pairs keep one name; any bird can be named
+  once it has visited home, even before the porch names it at 8 visits; renaming is on the bird's journal page.
+
 ## 2026-12-23
 
 - **Keepsakes may take longer as birds are added:** on Claude's card "Should keepsake collection take longer now

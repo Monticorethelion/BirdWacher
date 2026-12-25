@@ -160,6 +160,17 @@
 /* the keepsake rosette sits on the bottom-right corner: the last line of the caption keeps clear of it */
 .jr-entry[data-ks] .jr-nick, .jr-entry[data-ks] .jr-pol .jr-cap:last-child, .jr-entry[data-ks] .jr-sk-note { padding-inline: 24px; }
 .jr-nick.big { text-align: center; font-size: 1.2rem; margin: -2px 0 2px; }
+/* the names it goes by, and a pencilled "rename" under them; the editor opens in their place */
+.jr-nick { overflow-wrap: anywhere; }
+.jr-nickrow { display: flex; flex-direction: column; align-items: center; gap: 0; margin: -2px 0 4px; }
+.jr-nickrow .jr-nick.big { margin: 0; }
+.jr-nick-sex { font-family: var(--font-body, inherit); font-size: .9em; color: var(--ink-soft); }
+.jr-rename { min-height: 44px; padding: 4px 14px; border: 0; background: none; font: 1.1rem var(--font-hand); color: var(--pencil); text-decoration: underline dotted; text-underline-offset: 4px; cursor: pointer; }
+.jr-rename::before { content: '✎ '; text-decoration: none; display: inline-block; }
+.jr-nickedit { width: 100%; max-width: 340px; display: flex; flex-direction: column; gap: 8px; padding: 8px 4px; }
+.jr-nickfield { display: flex; flex-direction: column; gap: 2px; }
+.jr-nickhint { margin: 0; font-size: 1rem; line-height: 1.1; }
+.jr-nickedit .row { justify-content: center; }
 .jr-off { position: absolute; left: -4px; bottom: -6px; z-index: 3; width: 26px; height: 26px; padding: 3px; border-radius: 50%; background: var(--paper-light); color: var(--ink-soft); box-shadow: var(--shadow-paper); }
 .jr-off svg { width: 100%; height: 100%; }
 .jr-entry:has(.jr-off) .jr-pol, .jr-entry:has(.jr-off) .jr-sk-paper { opacity: .72; }
