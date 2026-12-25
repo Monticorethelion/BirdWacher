@@ -342,7 +342,7 @@ export function mount(el, ctx) {
     const season = E.seasonOf(home, now());
     const souv = porchSouvenirs(s);
     const roost = s.visitors.find(isRoost);
-    const key = JSON.stringify([tod, season, s.porch.feeder.itemId, s.porch.spots, s.upgrades, arranging, E.nextSpotPrice(s), empty, souv.map(x => x.souvenir.id), roost ? [roost.id, E.visitorLook(roost)] : null]);
+    const key = JSON.stringify([tod, season, s.homeView, s.porch.feeder.itemId, s.porch.spots, s.upgrades, arranging, E.nextSpotPrice(s), empty, souv.map(x => x.souvenir.id), roost ? [roost.id, E.visitorLook(roost)] : null]);
     if (key === porchKey && !force) return false;
     porchKey = key;
     root.dataset.time = tod;
@@ -351,9 +351,10 @@ export function mount(el, ctx) {
     const list = placedList(s);
     // layers, back to front: the view, birds crossing the sky, railing + boards, birds on the railing,
     // the porch frame (posts, beam, eave), then placed items and the porch birds
-    if (backdropEl.dataset.key !== home + tod + season) {
-      backdropEl.innerHTML = backdropSVG(home, { timeOfDay: tod, season, porch: false, foreground: false }); backdropEl.dataset.key = home + tod + season;
-      $('.pb-sfx').innerHTML = seasonFxSVG(home, { season, timeOfDay: tod });   // snow, petals, leaves or rain drifting past
+    const view = E.homeViewOf(s) || home;   // the porch view the player picked (scenery only)
+    if (backdropEl.dataset.key !== view + tod + season) {
+      backdropEl.innerHTML = backdropSVG(home, { timeOfDay: tod, season, view, porch: false, foreground: false }); backdropEl.dataset.key = view + tod + season;
+      $('.pb-sfx').innerHTML = seasonFxSVG(home, { season, timeOfDay: tod, view });   // snow, petals, leaves or rain drifting past
     }
     const layers = porchLayersSVG({ regionId: home, timeOfDay: tod, season, items: list });
     porchEl.innerHTML = layers.floor; frameEl.innerHTML = layers.frame;
@@ -1298,7 +1299,7 @@ export function mount(el, ctx) {
       const photoTod = p.timeOfDay || E.timeOfDay(now());
       q('.pb-result').innerHTML = `<div class="pb-photo-row">
         <figure class="polaroid pb-polaroid${rareEv ? ' pb-rare-photo' : ''}">
-          <div class="pb-photo"><div class="pb-photo-bg">${backdropSVG(home, { timeOfDay: photoTod, season: p.season, porch: false })}</div>
+          <div class="pb-photo"><div class="pb-photo-bg">${backdropSVG(home, { timeOfDay: photoTod, season: p.season, view: E.homeViewOf(st()), porch: false })}</div>
             <div class="pb-photo-bird">${birdSVG(p.speciesId, { pose: p.pose, size: 120, props: false, bath: bathAt(p.itemId), variant: p.look || undefined, morph: p.morph })}</div></div>
           <figcaption>${starsHTML(p.quality)}</figcaption>${stamps.join('')}
         </figure>

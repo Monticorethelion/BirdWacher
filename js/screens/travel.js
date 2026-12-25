@@ -11,22 +11,41 @@ import { birdSVG, signaturePose } from '../art/bird.js';
 import { expeditionBirdSVG, expeditionSceneSVG, expeditionKeepsakeSVG, souvenirSVG } from '../art/expedition.js';
 import { itemSVG } from '../art/items.js';
 import { backdropSVG } from '../art/scenery.js';
+import { VIEWS_BY_REGION, VIEW_BY_ID } from '../data/views.js';
 import { ICONS } from '../art/icons.js';
 import { chanceWord, hintWord, hintLine, beforeNotes, shortName, legendWords } from './xwords.js';
 import { h, esc, openSheet, fmtNum, fmtDuration, hash01 } from '../ui.js';
 
 // ───────────────────────── shared bits ─────────────────────────
 const IMG = new Map();
-/** A region's scenery (no porch) as a cached image URL, cheap to show many times. */
-export function postcardImage(regionId, season) {
-  const key = regionId + '|' + (season || '');
+/** A region's scenery (no porch) as a cached image URL, cheap to show many times. view: one of its porch views. */
+export function postcardImage(regionId, season, view) {
+  const key = regionId + '|' + (season || '') + '|' + (view && view !== regionId ? view : '');
   if (IMG.has(key)) return IMG.get(key);
-  const svg = backdropSVG(regionId, { timeOfDay: 'day', season, porch: false });
+  const svg = backdropSVG(regionId, { timeOfDay: 'day', season, view, porch: false });
   let url;
   try { url = URL.createObjectURL(new Blob([svg], { type: 'image/svg+xml' })); }
   catch { url = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg); }
   IMG.set(key, url);
   return url;
+}
+
+/**
+ * The porch-view picker: one small taped photo per view of a region, the selected one pressed. Used when choosing a
+ * home, when moving house, and on the "Porch view" panel. Each button carries data-view; the caller handles taps.
+ */
+export function viewPickerHTML(regionId, selectedId, { season, label = 'Pick the view from your porch' } = {}) {
+  const views = VIEWS_BY_REGION[regionId] || [];
+  const sel = views.some(v => v.id === selectedId) ? selectedId : regionId;
+  return `<div class="vw-pick" role="radiogroup" aria-label="${esc(label)}">
+    ${views.map((v, i) => `
+    <button type="button" class="vw-card${v.id === sel ? ' on' : ''}" role="radio" aria-checked="${v.id === sel}" data-view="${v.id}" style="--tilt:${tilt(v.id, 1.4)}deg">
+      <span class="vw-photo"><img alt="" src="${postcardImage(regionId, season, v.id)}" loading="lazy"></span>
+      <span class="vw-name">${esc(v.name)}</span>
+      ${v.id === sel ? '<i class="vw-tick" aria-hidden="true">✓</i>' : ''}
+    </button>`).join('')}
+  </div>
+  <p class="vw-blurb note" aria-live="polite">${esc((VIEW_BY_ID[sel] || {}).blurb || '')}</p>`;
 }
 
 const REGION = Object.fromEntries(REGIONS.map(r => [r.id, r]));
@@ -407,6 +426,18 @@ function reservesHTML(state) {
   </details>`;
 }
 
+let viewOpen = false;
+function viewPanelHTML(state, season) {
+  if (!state.homeRegion) return '';
+  const cur = E.homeViewOf(state);
+  return `
+  <details class="tv-res tv-view paper" ${viewOpen ? 'open' : ''}>
+    <summary><span class="label">Porch view</span><span class="note">${esc((VIEW_BY_ID[cur] || {}).name || '')} · free to change</span></summary>
+    <p class="tv-res-what">Pick what you see past the railing. It's free, and nothing else changes: same birds, same porch.</p>
+    ${viewPickerHTML(state.homeRegion, cur, { season, label: 'The view from your porch' })}
+  </details>`;
+}
+
 let moveOpen = false;
 function movesHTML(state) {
   const rows = E.moveOptions(state).sort((a, b) => E.tripDistance(state, a.regionId) - E.tripDistance(state, b.regionId));
@@ -432,11 +463,13 @@ function movesHTML(state) {
 function moveBirdsHTML(ids) {
   return `<div class="tv-move-birds">${ids.map(id => `<span title="${esc(bName(id))}">${bird(id, 44)}</span>`).join('')}</div>`;
 }
-function moveSheetHTML(state, o) {
+function moveSheetHTML(state, o, viewId, season) {
   const old = REGION[state.homeRegion];
   return `
   <div class="tv-spon tv-move-sheet" style="--accent:${o.region.palette.accent}">
     <p class="label">Move to ${esc(o.region.name)}?</p>
+    <p class="tv-move-q">Which view from the new porch?</p>
+    <div class="tv-move-views">${viewPickerHTML(o.regionId, viewId, { season, label: 'The view from the new porch' })}</div>
     ${o.gain.length ? `<p><b>${plural(o.gain.length, 'new local joins', 'new locals join')}</b> your list:</p>${moveBirdsHTML(o.gain)}`
       : `<p>Every bird from here is already on your list. They would all become locals.</p>`}
     ${o.keep.length ? `<p>${plural(o.keep.length, 'bird', 'birds')} from ${esc(old.name)} that you've seen at the porch ${o.keep.length === 1 ? 'stays' : 'stay'} on your list.</p>` : ''}
@@ -993,11 +1026,12 @@ export function mount(el, ctx) {
     <section class="tv-dest-wrap"></section>
     <section class="tv-exp-wrap"></section>
     <section class="tv-res-wrap"></section>
+    <section class="tv-view-wrap"></section>
     <section class="tv-move-wrap"></section>
   </div>`);
   el.appendChild(root);
   const $ = sel => root.querySelector(sel);
-  const keys = { head: '', trip: '', xtrip: '', dest: '', exp: '', res: '', inv: '', move: '' };
+  const keys = { head: '', trip: '', xtrip: '', dest: '', exp: '', res: '', inv: '', move: '', view: '' };
   let sheet = null, sightCount = -1, xCount = -1;
 
   function keyTrip(s) {
@@ -1083,6 +1117,9 @@ export function mount(el, ctx) {
     if (kr !== keys.res) { keys.res = kr; $('.tv-res-wrap').innerHTML = reservesHTML(s); }
     const km = `${s.homeRegion}|` + E.moveOptions(s).map(o => `${o.regionId}:${o.price.coins}:${o.reason}`).join(',');
     if (km !== keys.move) { keys.move = km; $('.tv-move-wrap').innerHTML = movesHTML(s); }
+    const season = s.homeRegion ? E.seasonOf(s.homeRegion, ctx.now()) : null;
+    const kv = `${s.homeRegion}|${E.homeViewOf(s)}|${season}`;
+    if (kv !== keys.view) { keys.view = kv; $('.tv-view-wrap').innerHTML = viewPanelHTML(s, season); }
   }
 
   function openBooking(regionId) {
@@ -1146,14 +1183,23 @@ export function mount(el, ctx) {
   function openMove(regionId) {
     const o = E.moveOptions(store.get()).find(x => x.regionId === regionId);
     if (!o) return;
-    sheet = openSheet(moveSheetHTML(store.get(), o), { center: true, label: 'Move house', onClose: () => { sheet = null; } });
+    let viewId = regionId;   // the new region's classic view unless another is picked
+    const season = E.seasonOf(regionId, ctx.now());
+    sheet = openSheet(moveSheetHTML(store.get(), o, viewId, season), { center: true, label: 'Move house', onClose: () => { sheet = null; } });
     sheet.el.classList.add('tv-sheet');
     const s2 = sheet;
     s2.el.addEventListener('click', e => {
+      const pick = e.target.closest('[data-view]');
+      if (pick && !pick.closest('[disabled]')) {
+        viewId = pick.dataset.view;
+        s2.el.querySelector('.tv-move-views').innerHTML = viewPickerHTML(regionId, viewId, { season, label: 'The view from the new porch' });
+        s2.el.querySelector(`.tv-move-views [data-view="${viewId}"]`)?.focus();
+        return;
+      }
       const act = e.target.closest('[data-act]')?.dataset.act;
       if (act === 'cancel') s2.close();
       else if (act === 'move') {
-        const res = store.dispatch('moveHome', { regionId });
+        const res = store.dispatch('moveHome', { regionId, viewId });
         if (!res.ok) {
           s2.el.querySelector('.tv-spon-have').textContent = res.error === 'cannot_afford' ? 'Not quite enough saved up for the move yet.'
             : res.error === 'trip_there' ? 'You are visiting there right now. Come home from the trip first.' : 'The movers did not turn up. Try again?';
@@ -1372,9 +1418,17 @@ export function mount(el, ctx) {
     if (sp) openSponsor(sp.dataset.sponsor);
     const mv = e.target.closest('[data-move]');
     if (mv) openMove(mv.dataset.move);
+    const vw = e.target.closest('.tv-view [data-view]');
+    if (vw) {
+      const res = store.dispatch('setView', { viewId: vw.dataset.view });
+      if (res.ok) ctx.toast(`The porch now looks out on the ${(VIEW_BY_ID[vw.dataset.view] || {}).name.toLowerCase()}.`);
+      else if (res.error !== 'same_view') ctx.toast('The view would not change. Try again?');
+      root.querySelector(`.tv-view [data-view="${vw.dataset.view}"]`)?.focus();
+    }
   });
   root.addEventListener('toggle', e => {
     if (e.target.matches('.tv-move')) moveOpen = e.target.open;
+    else if (e.target.matches('.tv-view')) viewOpen = e.target.open;
     else if (e.target.matches('.tv-res')) reservesOpen = e.target.open;
     if (e.target.matches('.tv-donebox')) doneOpen = e.target.open;
     if (e.target.matches('.tv-x-kit')) kitOpen = e.target.open;

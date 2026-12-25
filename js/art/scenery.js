@@ -51,6 +51,7 @@
 // Everything is deterministic (seeded per region), self-contained, ids unique per call.
 
 import { ITEM_MOUNT, ITEM_ANCHOR } from './items.js';
+import { VIEW_ART_MODULES } from './views/index.js';
 
 const W = 390, H = 560;
 const RAIL_Y = 344, FLOOR_Y = 428;
@@ -179,7 +180,7 @@ const REGION = {
 };
 
 // ───────────────────────── paper kit ─────────────────────────
-function kit(seed, tod, season = null, rid = null, { stainAt = 1, grade = true } = {}) {
+function kit(seed, tod, season = null, rid = null, { stainAt = 1, grade = true, sid = null } = {}) {
   // the random stream is swappable: seasonal additions draw from their own stream (k.seasonal), so a season
   // never shifts where anything in the base scene lands
   let cur = rngFrom(seed), srnd = null;
@@ -192,7 +193,8 @@ function kit(seed, tod, season = null, rid = null, { stainAt = 1, grade = true }
   const glows = {};
   const J = (a) => (rnd() - 0.5) * 2 * a;
   // seasons: a palette grade (map + hue rules, for the plants and the ground) and a light stain; both off without a season
-  const SS = season && rid ? SEASON_ART[rid]?.[season] || null : null;
+  // a porch view other than the region's classic one (sid) has its own recipes; see viewSeasonArt
+  const SS = season && rid ? (sid ? viewSeasonArt(sid, season) : SEASON_ART[rid]?.[season]) || null : null;
   const gradeFn = SS && (SS.map || SS.rules) ? makeGrade(SS) : null;
   const stainFn = SS?.stain ? (c) => mix(c, SS.stain[0], SS.stain[1] * stainAt) : null;
   let G = grade ? gradeFn : null;
@@ -216,7 +218,7 @@ function kit(seed, tod, season = null, rid = null, { stainAt = 1, grade = true }
     o.push(s);
   };
   const k = {
-    rnd, J, T, tod, m, uid, season: SS ? season : null, rid, ss: SS,
+    rnd, J, T, tod, m, uid, season: SS ? season : null, rid, ss: SS, sid: sid || rid, hz: (sid ? VIEW_ART[sid].R : REGION[rid] || REGION.eastern_backyard).hz,
     /** the palette grade on or off (the porch kit grades only what grows beside it) */
     grading(on) { const was = !!G; G = on ? gradeFn : null; return was; },
     /** draw seasonal additions: their own random stream, chosen colours (no grade) */
@@ -1122,7 +1124,7 @@ function makeGrade({ map = {}, rules = [] }) {
     return r;
   };
 }
-const seasonArt = (k) => (k.season ? SEASON_ART[k.rid]?.[k.season] : null);
+const seasonArt = (k) => (k.season ? k.ss : null);
 /** a named part of a scene: left out in seasons that hide it, followed by that season's layer of the same name */
 function part(k, name, fn) {
   const sa = seasonArt(k);
@@ -1132,7 +1134,7 @@ function part(k, name, fn) {
 /** a seasonal layer at a named point of the scene (nothing without a season) */
 function at(k, name) {
   const fn = seasonArt(k)?.at?.[name];
-  if (fn) k.seasonal(() => fn(k, REGION[k.rid].hz));
+  if (fn) k.seasonal(() => fn(k, k.hz));
 }
 function besideSeason(k, kind) {
   const was = k.grading(!!k.ss && k.ss.besideGrade !== false);
@@ -1772,11 +1774,13 @@ export const SEASON_FX_CSS = '.season-fx .sfx-fall{animation:sfx-fall var(--t,10
  * properties, so CSS alone animates it (SEASON_FX_CSS); with no animation the bits rest where they are drawn. A season
  * with nothing falling gives an empty overlay.
  */
-export function seasonFxSVG(regionId, { season, timeOfDay = 'day', style = true } = {}) {
+export function seasonFxSVG(regionId, { season, timeOfDay = 'day', view, style = true } = {}) {
   const rid = pickRegion(regionId), tod = pickTime(timeOfDay), sea = pickSeason(rid, season);
-  const spec = sea ? FX_SPEC[rid][sea] : null;
+  const vid = pickView(rid, view), vfx = vid && sea ? VIEW_ART[vid].fx : null;
+  // a view may set its own falling things for a season (null: nothing falls there); otherwise the region's
+  const spec = !sea ? null : vfx && sea in vfx ? vfx[sea] : FX_SPEC[rid][sea];
   const m = MOOD[tod], tint = (c) => mix(mix(c, m.c1, m.a1 * 0.7), m.c2, m.a2 * 0.7);
-  const rnd = rngFrom(`${rid}|${sea}|fx`);
+  const rnd = rngFrom(vid ? `${vid}|${sea}|fx` : `${rid}|${sea}|fx`);
   let body = '';
   if (spec) {
     const n = Math.min(spec.n, 38);
@@ -1809,21 +1813,30 @@ const FRAME_MARK = '<!--pb:frame-->';
 const svgOpen = (cls, extra = '') => `<svg xmlns="http://www.w3.org/2000/svg" class="${cls}" viewBox="0 0 ${W} ${H}" width="100%" height="100%" preserveAspectRatio="xMidYMax slice" aria-hidden="true"${extra}>`;
 const pickTime = (t) => (TIMES_OF_DAY.includes(t) ? t : 'day');
 const pickRegion = (r) => (REGION[r] ? r : 'eastern_backyard');
+const pickView = (rid, v) => (v && v !== rid && VIEW_ART[v]?.region === rid ? v : null);
 
-export function backdropSVG(regionId, { timeOfDay = 'day', season, porch: withPorch = true, foreground: withFg = !withPorch, rail = true, lights, lamps, items, hooks } = {}) {
-  const rid = pickRegion(regionId), tod = pickTime(timeOfDay), R = REGION[rid], sea = pickSeason(rid, season);
-  const k = kit(rid, tod, sea, rid);
+export function backdropSVG(regionId, { timeOfDay = 'day', season, view, porch: withPorch = true, foreground: withFg = !withPorch, rail = true, lights, lamps, items, hooks } = {}) {
+  const rid = pickRegion(regionId), tod = pickTime(timeOfDay), sea = pickSeason(rid, season);
+  // view: one of the region's other porch views (js/data/views.js); the classic view, an unknown id or another
+  // region's view all draw the region's own scene exactly as before
+  const vid = pickView(rid, view), V = vid ? VIEW_ART[vid] : null;
+  const R = V ? V.R : REGION[rid];
+  const k = V ? kit(vid, tod, sea, rid, { sid: vid }) : kit(rid, tod, sea, rid);
   sky(k, R);
   at(k, 'back');
-  SCENE[rid](k, R);
+  (V ? V.scene : SCENE[rid])(k, R);
   at(k, 'front');
   // night: a soft veil so the ground sits back behind the porch
   if (tod === 'night') k.raw(`<rect x="-8" y="${R.hz + 40}" width="${W + 16}" height="${H}" fill="#0f1530" opacity=".1"/>`);
-  if (!withPorch && withFg) foreground(k, R);
+  if (!withPorch && withFg) {
+    // what grows beside the porch belongs to the region (its seasons too), whichever view is beyond it
+    if (V) { const kf = kit(vid + ':fg', tod, sea, rid); foreground(kf, REGION[rid]); const o = kf.out(); k.raw((o.defs ? `<defs>${o.defs}</defs>` : '') + o.body); }
+    else foreground(k, R);
+  }
   fibres(k);
-  if (withPorch) { const kp = porchKit(rid, tod, sea); porch(kp, R, { rail, lights, lamps, items, hooks }); const p = kp.out(); k.raw((p.defs ? `<defs>${p.defs}</defs>` : '') + p.body.replace(FRAME_MARK, '')); }
+  if (withPorch) { const kp = porchKit(rid, tod, sea); porch(kp, REGION[rid], { rail, lights, lamps, items, hooks }); const p = kp.out(); k.raw((p.defs ? `<defs>${p.defs}</defs>` : '') + p.body.replace(FRAME_MARK, '')); }
   const { defs, body } = k.out();
-  return `${svgOpen('backdrop-art', ` data-region="${rid}" data-time="${tod}"${seaAttr(sea)} style="display:block"`)}${defs ? `<defs>${defs}</defs>` : ''}${body.replace(FRAME_MARK, '')}</svg>`;
+  return `${svgOpen('backdrop-art', ` data-region="${rid}" data-time="${tod}"${seaAttr(sea)}${vid ? ` data-view="${vid}"` : ''} style="display:block"`)}${defs ? `<defs>${defs}</defs>` : ''}${body.replace(FRAME_MARK, '')}</svg>`;
 }
 const porchKit = (rid, tod, sea) => kit(rid + ':porch', tod, sea, rid, { stainAt: 0.5, grade: false });
 const seaAttr = (sea) => (sea ? ` data-season="${sea}"` : '');
@@ -2277,4 +2290,43 @@ export function camPlaceLight(locationId = 'backyard', timeOfDay = 'day') {
     overlay: 'radial-gradient(ellipse at 85% 0%, rgba(255,226,150,.32), rgba(255,226,150,0) 60%), linear-gradient(rgba(255,236,180,.08), rgba(255,236,180,.08))',
   };
   return { filter: 'none', overlay: 'radial-gradient(ellipse at 30% 0%, rgba(255,252,236,.14), rgba(255,252,236,0) 60%)' };
+}
+
+// ───────────────────────── other porch views ─────────────────────────
+// Each region's two extra views (js/data/views.js) are drawn by js/art/views/<region>.js. Each of those files exports
+// a function that takes the paper kit's helpers (below) and returns, per view id:
+//   { R: { hz, sky, skyMix, clouds, sunX, sunY, dawnX, duskX },   the sky and horizon, as in REGION
+//     scene(k, R),                                               draws everything between the sky and the porch
+//     seasons: { winter: recipe, ... },                          same recipe shape as SEASON_ART (see above); a recipe
+//                                                                takes the region's sky, stain and rules for that season
+//                                                                unless it sets its own (or says inherit: false)
+//     fx: { season: { kind, n, cols } | null } }                 falling things; a season left out uses the region's
+// The porch itself (railing, eave, what grows beside it) stays the region's, with the region's seasons.
+const VIEW_ART = {};
+const VIEW_SEASON_CACHE = new Map();
+function viewSeasonArt(sid, season) {
+  const key = sid + '|' + season;
+  if (VIEW_SEASON_CACHE.has(key)) return VIEW_SEASON_CACHE.get(key);
+  const V = VIEW_ART[sid], own = V?.seasons?.[season];
+  let r = null;
+  if (own) {
+    const base = own.inherit === false ? {} : SEASON_ART[V.region]?.[season] || {};
+    r = { sky: base.sky, skyTop: base.skyTop, stain: base.stain, rules: base.rules, ...own };
+  }
+  VIEW_SEASON_CACHE.set(key, r);
+  return r;
+}
+/** The view ids that have their own art (each region's classic view is the region's id and is not listed). */
+export const SCENERY_VIEWS = [];
+const VIEW_KIT = {
+  W, H, RAIL_Y, FLOOR_Y, BEAM_Y, POST_X, FEEDER_HOOK, mix, rngFrom, bumps, star,
+  fir, saguaro, tuft, tuftTall, windowGlow, fireflies, rock, leafCut, frond, roundTree, hydrangea, stalkFlower,
+  part, at, snowCol, along, snowOn, capPeaks, bareTree, snowFir, breaker, litter, crown, flowerSpike, daisy, blackberries,
+};
+for (const [region, make] of VIEW_ART_MODULES) {
+  for (const [id, V] of Object.entries(make(VIEW_KIT))) {
+    if (!V || typeof V.scene !== 'function' || !V.R) throw new Error(`porch view ${id}: needs R and scene`);
+    VIEW_ART[id] = { ...V, region };
+    SCENERY_VIEWS.push(id);
+  }
 }
