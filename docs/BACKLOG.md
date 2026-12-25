@@ -23,7 +23,7 @@ Ideas, open questions and unbuilt plans. Nothing here is decided. When Monti app
   more candle each night, a switch that starts off), Thanksgiving (a week, harvest display, US homes), May Day and
   Bonfire Night (3 days each, English Hedgerow), Wattle Day (a week from September 1, Outback; Australia Day skipped),
   World Migratory Bird Day (second Saturdays of May and October, paper bird garlands, Rainforest Lodge, no country
-  named). Motion ideas, which Monti answered with "Ask if them" (read as "all of them"): lights that twinkle (built),
+  named). Motion ideas, all approved by Monti ("All", 2026-12-25): lights that twinkle (built),
   a bird in a tiny Santa hat, heart petals drifting (Valentine's), an egg that wobbles when tapped (Easter), a rainbow
   pinwheel or flag in the breeze (Pride), flickering flames (Hanukkah, Diwali), marigold petals and monarchs (Day of
   the Dead), tumbling leaves (Thanksgiving), bats at dusk, a flickering pumpkin and a rare witch across the moon

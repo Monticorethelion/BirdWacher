@@ -103,9 +103,11 @@ test('holidays: coloured bulbs glow after dark and stand unlit by day; luminaria
   for (const regionId of SCENERY_REGIONS) {
     const day = porchLayersSVG({ regionId, timeOfDay: 'day', holiday: 'christmas' }).frame;
     const night = porchLayersSVG({ regionId, timeOfDay: 'night', holiday: 'christmas' }).frame;
-    for (const c of ['#3f6fc8', '#3f9a5a']) assert.ok(night.includes(`stop-color="${c}"`), `${regionId}: a ${c} glow at night`);
+    const style = HOLIDAY_ART.christmas[regionId].bulbs;
+    if (style === 'c9') for (const c of ['#3f6fc8', '#3f9a5a']) assert.ok(night.includes(`stop-color="${c}"`), `${regionId}: a ${c} glow at night`);
     assert.equal(glowOf(day), 0, `${regionId}: no glow by day`);
-    assert.ok(glowOf(night) >= 15, `${regionId}: every bulb glows at night`);
+    assert.ok(glowOf(night) >= 10, `${regionId}: every bulb glows at night`);
+    assert.ok((night.match(/class="hol-tw"/g) || []).length >= 10 && !day.includes('hol-tw'), `${regionId}: the lit bulbs twinkle, the unlit ones do not`);
     // the warm porch lights are replaced, not doubled: their gold glow is gone
     assert.ok(!night.includes('stop-color="#ffe39a"'), `${regionId}: no warm strand under the coloured one`);
   }

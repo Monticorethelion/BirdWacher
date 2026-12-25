@@ -207,8 +207,10 @@
 .pb-flyby { position: absolute; left: 0; width: 7.5%; aspect-ratio: 1; pointer-events: none; opacity: .9; z-index: 2; }
 .pb-flyby svg { width: 100%; height: 100%; display: block; }
 /* Christmas Eve: Santa's sleigh, far off in the sky (behind the porch frame, like the birds) */
-.pb-santa { position: absolute; left: 0; width: 34%; aspect-ratio: 200 / 64; pointer-events: none; z-index: 2; filter: drop-shadow(0 0 6px rgba(255,236,180,.45)); }
+.pb-santa { position: absolute; left: 0; width: 37%; aspect-ratio: 224 / 88; pointer-events: none; z-index: 2; filter: drop-shadow(0 0 6px rgba(255,236,180,.45)); }
 .pb-santa svg { width: 100%; height: 100%; display: block; }
+.porch[data-time="night"] .pb-santa { filter: brightness(.76) saturate(.7) drop-shadow(0 0 5px rgba(255,236,180,.35)); }
+.porch[data-time="dusk"] .pb-santa { filter: brightness(.9) saturate(.88) drop-shadow(0 0 5px rgba(255,236,180,.35)); }
 /* holiday lights twinkle slowly, each bulb out of step (the groups come from js/art/scenery.js) */
 .porch .hol-tw { animation: pb-bulb-twinkle 3.6s ease-in-out infinite; }
 @keyframes pb-bulb-twinkle { 0%, 100% { opacity: 1; } 45% { opacity: .5; } 60% { opacity: .85; } }

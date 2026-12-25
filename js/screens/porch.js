@@ -389,7 +389,8 @@ export function mount(el, ctx) {
     const mothsEl = $('.pb-moths');
     mothsEl.innerHTML = '';
     if (dark) {
-      const spots = [[0.3, 0.07], [0.58, 0.06], [0.82, 0.075]];
+      const mothY = holiday ? 0.04 : 0;   // below a holiday strand, not in among its bulbs
+      const spots = [[0.3, 0.07 + mothY], [0.58, 0.06 + mothY], [0.82, 0.075 + mothY]];
       for (const p of list) if (p.id === 'lantern') { const pl = placements[p.spot]; spots.push([pl.left + pl.width * 0.5, pl.top + pl.height * 0.42], [pl.left + pl.width * 0.5, pl.top + pl.height * 0.42]); }
       spots.slice(0, tod === 'night' ? 7 : 4).forEach(([x, y], i) => {
         const r = hash01('moth' + i + x);
@@ -926,7 +927,7 @@ export function mount(el, ctx) {
   }
   function santaPass() {
     const ltr = hash01('santad' + santaN++) < 0.6;
-    const el = h(`<span class="pb-santa" aria-hidden="true" style="top:${(6 + hash01('santay' + santaN) * 10).toFixed(1)}%">${santaSVG({ flip: !ltr })}</span>`);
+    const el = h(`<span class="pb-santa" aria-hidden="true" style="top:${(15 + hash01('santay' + santaN) * 6).toFixed(1)}%">${santaSVG({ flip: !ltr })}</span>`);
     skyEl.appendChild(el);
     const w = skyEl.clientWidth, x = f => `translateX(${((ltr ? -0.36 + 1.42 * f : 1.06 - 1.42 * f) * w).toFixed(1)}px)`;
     const a = el.animate([{ transform: `${x(0)} translateY(18px)` }, { transform: `${x(0.35)} translateY(-4px)`, offset: 0.35 }, { transform: `${x(0.7)} translateY(6px)`, offset: 0.7 }, { transform: `${x(1)} translateY(-16px)` }],
