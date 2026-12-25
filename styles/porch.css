@@ -63,11 +63,6 @@
 .pb-item.is-feeder { animation: pb-sway 6s ease-in-out infinite; transform-origin: 50% 3%; }
 .pb-item.jiggle { animation: pb-jiggle .7s cubic-bezier(.3,1.6,.5,1); }
 .pb-item.plop { animation: pb-plop .5s cubic-bezier(.3,1.7,.5,1); }
-.pb-tier {
-  position: absolute; left: 50%; bottom: -4px; transform: translateX(-50%) rotate(-3deg);
-  font-size: 12px; line-height: 1; color: var(--tier-ink); background: var(--cream); border-radius: 3px;
-  padding: 1px 4px; box-shadow: var(--shadow-paper); letter-spacing: 1px; pointer-events: none;
-}
 @keyframes pb-sway { 0%, 100% { transform: rotate(-1.1deg); } 50% { transform: rotate(1.1deg); } }
 @keyframes pb-jiggle { 20% { transform: rotate(-5deg); } 45% { transform: rotate(4deg); } 70% { transform: rotate(-2deg); } }
 @keyframes pb-plop { from { transform: translateY(-14%) scale(.85); opacity: .3; } }

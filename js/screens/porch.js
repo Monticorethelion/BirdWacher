@@ -393,12 +393,13 @@ export function mount(el, ctx) {
       if (dark) for (const a of lanterns) { const d = Math.hypot(a.x - pl.anchor.x, (a.y - pl.anchor.y) * H / W); warm = Math.max(warm, 1 - d / 0.35); }
       const tier = p.spot === 'feeder' ? 0 : (s.upgrades[p.id] || 0);
       const occ = p.id === 'owl_box' && roost && roost.spot === p.spot ? { occupant: roost.speciesId, pose: 'sleep', variant: E.visitorLook(roost) || undefined } : {};
-      let art = itemSVG(p.id, { size: Math.round(pl.width * W), placed: true, timeOfDay: tod, warm: Math.max(0, warm), ...occ });
+      let art = itemSVG(p.id, { size: Math.round(pl.width * W), placed: true, timeOfDay: tod, warm: Math.max(0, warm), tier, ...occ });
       if (p.spot === 'feeder' && empty) art = emptyFeederArt(art);
-      const b = h(`<button class="pb-item ${p.spot === 'feeder' ? 'is-feeder' : ''}" data-spot="${p.spot}" data-item="${p.id}" aria-label="${esc(itemName(p.id))}"
+      // a fixed-up piece shows its level in its own art (itemSVG tier), so no badge sits on the porch; the name says it
+      const b = h(`<button class="pb-item ${p.spot === 'feeder' ? 'is-feeder' : ''}" data-spot="${p.spot}" data-item="${p.id}" aria-label="${esc(itemName(p.id))}${tier ? `, ${esc(E.upgradeInfo(s, p.id).tierName.toLowerCase())}` : ''}"
         style="left:${pl.left * 100}%;top:${pl.top * 100}%;width:${pl.width * 100}%;height:${pl.height * 100}%;z-index:${pl.z * 10}">
         ${art}
-        ${tier ? `<span class="pb-tier" aria-label="upgrade tier ${tier}"${tierLift(pl)}>${'✦'.repeat(tier)}</span>` : ''}${arranging && p.spot !== 'feeder' ? `<span class="pb-no" aria-hidden="true">${p.spot + 1}</span>` : ''}</button>`);
+        ${arranging && p.spot !== 'feeder' ? `<span class="pb-no" aria-hidden="true">${p.spot + 1}</span>` : ''}</button>`);
       b.onclick = e => { e.stopPropagation(); p.spot === 'feeder' ? openFeederSheet() : openItemCard(p.spot); };
       itemsEl.appendChild(b);
     }
@@ -428,11 +429,6 @@ export function mount(el, ctx) {
     return true;
   }
 
-  /** A piece standing at the very front of the boards: its tier tag tucks up inside the print's bottom edge. */
-  function tierLift(pl) {
-    const over = pl.top + pl.height + 0.008 - 0.968;   // the tag hangs ~0.8% below the piece; keep it above 96.8%
-    return over > 0 ? ` style="bottom:${((over / pl.height) * 100).toFixed(1)}%"` : '';
-  }
   // ── birds ──
   function perchPoint(v, mirror = false) {
     if (v.spot === 'night') { const p = NIGHT_PERCH[(v.perch || 0) % NIGHT_PERCH.length]; return { x: p.x, y: p.y, flip: mirror ? !p.flip : p.flip, row: 1 }; }
@@ -1375,7 +1371,7 @@ export function mount(el, ctx) {
       const where = at != null ? `<span class="pb-tag">now in spot ${at + 1}</span>` : '';
       const word = at == null ? 'Place' : current ? 'Swap' : 'Move here';
       const fresh = prev.newToJournal.length ? `<span class="pb-tag new">${prev.newToJournal.length} not seen yet</span>` : '';
-      return `<div class="pb-row"><span class="pb-row-icon sticker">${itemSVG(id, { size: 44 })}</span>
+      return `<div class="pb-row"><span class="pb-row-icon sticker">${itemSVG(id, { size: 44, tier })}</span>
         <div class="pb-row-text"><b>${esc(it.name)}</b>${tier ? ` <span class="pb-tier-inline">${'✦'.repeat(tier)}</span>` : ''} ${where}
           <div class="pb-minis">${prev.listed.length ? miniBirds(prev.listed, 5) : '<span class="note">none of your birds care for it yet</span>'}${fresh}</div>
           ${prev.elsewhere ? `<div class="note pb-small">+${prev.elsewhere} far-off bird${prev.elsewhere > 1 ? 's' : ''} like it too</div>` : ''}</div>
@@ -1424,7 +1420,7 @@ export function mount(el, ctx) {
       const others = [];
       for (let i = 0; i < s.porch.spots.length; i++) if (i !== spot) others.push(i);
       sh.el.querySelector('.pb-itemcard').innerHTML = `
-        <div class="pb-feeder-top"><span class="sticker pb-itemcard-art">${itemSVG(id, { size: 84 })}</span>
+        <div class="pb-feeder-top"><span class="sticker pb-itemcard-art">${itemSVG(id, { size: 84, tier: up ? up.tier : 0 })}</span>
           <div><h2>${esc(it.name)}</h2><div class="note">spot ${spot + 1} · ${tierLine}</div><p class="pb-small">${esc(it.desc || '')}</p></div></div>
         ${sitter ? `<p class="pb-small note">${esc(cap(aBird(sitter.speciesId)))} is sitting on it. Moving it will send the bird off early.</p>` : ''}
         <h3 class="pb-h">Who likes it</h3>

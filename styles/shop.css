@@ -106,7 +106,7 @@
 .sh-chpay ul { margin: 4px 0 0; padding-left: 18px; }
 .sh-chpay li { line-height: 1.2; margin: 2px 0; }
 
-.sh-tier { color: var(--tier-ink); font-size: 1.05rem; line-height: 1; letter-spacing: 1px; vertical-align: middle; }   /* the same marks as on the porch; ★ is for photos */
+.sh-tier { color: var(--tier-ink); font-size: 1.05rem; line-height: 1; letter-spacing: 1px; vertical-align: middle; }   /* the level marks in lists (on the porch the piece's own art shows it); ★ is for photos */
 .sh-tier i { font-style: normal; color: rgba(59,47,42,.28); }
 
 /* porch tab */
