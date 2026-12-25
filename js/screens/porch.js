@@ -963,12 +963,14 @@ export function mount(el, ctx) {
   }
   function burst(holiday) {
     const n = fwN++, pal = FIREWORK_COLORS[holiday] || FIREWORK_COLORS.new_year;
-    const colors = pal[Math.floor(hash01('fwc' + n) * pal.length)], kind = FIREWORK_KINDS[Math.floor(hash01('fwk' + n) * FIREWORK_KINDS.length)];
+    let colors = pal[Math.floor(hash01('fwc' + n) * pal.length)]; const kind = FIREWORK_KINDS[Math.floor(hash01('fwk' + n) * FIREWORK_KINDS.length)];
     // across the open sky left of the moon and the feeder bracket (the right third), each at its own height under the
     // year banner and the porch lights. Bigger as the year turns.
     const box = skyEl.getBoundingClientRect(), hFrac = box.height ? box.width / box.height : 0.7, big = fireworksNow()?.finale ? 1.1 : 1;
     // high on either side of the year banner, taking turns: below the spirals out to the left, or below its right end short of the moon
-    const left = n % 2 === 0, w = (11 + hash01('fws' + n) * 6) * big;
+    // New Year's: the left ones big and gold, the right ones smaller and silver-white, so two never look alike
+    const left = n % 2 === 0, ny = holiday === 'new_year', w = (ny ? (left ? 15 + hash01('fws' + n) * 4 : 9 + hash01('fws' + n) * 3) : 11 + hash01('fws' + n) * 6) * big;
+    if (ny) colors = left ? (hash01('fwg' + n) < 0.5 ? ['#ffd76a', '#fff6dc'] : ['#f2c75a', '#ffffff']) : ['#ffffff', '#dfe3ee'];
     const ccx = left ? 10 + hash01('fwx' + n) * 8 : 54 + hash01('fwx' + n) * 8, ccy = left ? 21 + hash01('fwy' + n) * 3 : 25 + hash01('fwy' + n) * 3;
     const x = ccx - w / 2, y = ccy - (w * hFrac) / 2, cy = ccy;
     const trail = h(`<span class="pb-fw-trail" aria-hidden="true" style="left:${(x + w / 2).toFixed(1)}%;top:${cy.toFixed(1)}%">${fireworkTrailSVG(colors[0], 'fwt' + n)}</span>`);

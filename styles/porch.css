@@ -211,7 +211,9 @@
 .pb-santa svg { width: 100%; height: 100%; display: block; }
 /* fireworks (New Year), far off in the sky behind the porch frame */
 .pb-firework { position: absolute; aspect-ratio: 1; pointer-events: none; z-index: 1; filter: drop-shadow(0 0 2px rgba(255, 236, 180, .55)); }
-.pb-firework svg { width: 100%; height: 100%; display: block; }
+.pb-firework svg { position: relative; width: 100%; height: 100%; display: block; }
+/* a soft round glow behind each burst */
+.pb-firework::before { content: ''; position: absolute; inset: 8%; border-radius: 50%; background: radial-gradient(circle, rgba(255, 244, 205, .6) 0%, rgba(255, 236, 180, .24) 42%, rgba(255, 236, 180, 0) 70%); }
 .pb-fw-trail { position: absolute; width: 10px; height: 40px; margin-left: -5px; margin-top: -3px; pointer-events: none; z-index: 1; }
 .pb-fw-trail svg { width: 100%; height: 100%; display: block; }
 .porch[data-time="night"] .pb-santa { filter: brightness(.76) saturate(.7) drop-shadow(0 0 5px rgba(255,236,180,.35)); }
