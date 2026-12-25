@@ -517,7 +517,6 @@ export default function views(h) {
         strokes(k, [[[248, SHORE - 1.2], [290, SHORE - 2], [338, SHORE - 1]]], '#f4f8f6', 1.6, 0.9);
         strokes(k, [[[256, SHORE - 6], [290, SHORE - 6.6]], [[302, SHORE - 5.6], [334, SHORE - 6]]], SEA_L, 0.9, 0.8);
       });
-      at(k, 'surf');
       for (const [y0, a] of [[SHORE + 14, 2], [SHORE + 26, 2.6], [SHORE + 38, 1.8]]) k.line(along(-10, W + 10, 16, (x) => y0 + Math.sin(x / 47 + y0) * a), SHINGLE_D, 1.2, { smooth: true, o: 0.55 });
       dots(k, scatter(k, 50, -6, W + 6, SHORE + 2, SHORE + 12), SHINGLE_D, 1.6, 0.8);
       dots(k, scatter(k, 110, -6, W + 6, SHORE + 8, HUT_BASE), PEB, 1.7, 0.7);

@@ -240,12 +240,10 @@ export default function views(h) {
         creekPath(k, 0.45, '#b4ccc6', 0.7);
         for (const [x, y, w] of [[188, 280, 8], [134, 292, 10], [92, 304, 12], [48, 314, 10], [104, 296, 7]]) rock(k, x, y, w, w * 0.5, '#8a8f84');
       });
-      at(k, 'creek');
       // Pacific rhododendron under the big trees
       part(k, 'rhodo', () => {
         for (const [x, y] of RW.rhodo) for (let i = 0; i < 6; i++) leafCut(k, x, y, 12 + k.rnd() * 3, -165 + i * 30 + k.J(6), i % 2 ? RHODO : mix(RHODO, '#7f9a6a', 0.3), null, 0.34, { so: 0.12, sh: i % 3 === 0 });
       });
-      at(k, 'rhodo');
       // the nurse log, mossy, with seedlings growing out of it
       part(k, 'log', () => {
         const [[x1, y1], [x2, y2]] = RW.log;
@@ -255,7 +253,6 @@ export default function views(h) {
         k.blob(x1, y1, 6, 9, '#c69a74', { n: 9 }); k.blob(x1, y1, 3, 5, '#a87a58', { n: 7, sh: false });
         for (const [t, hh] of [[0.3, 16], [0.55, 11], [0.75, 14]]) { const sx = x1 + (x2 - x1) * t, sy = y1 + (y2 - y1) * t - 8; fir(k, sx, sy, hh, 4.6, '#3f6a4a', 4); }
       });
-      at(k, 'log');
       for (const [x, y, s] of [[40, hz + 70, 1.15], [250, hz + 86, 1], [108, hz + 54, 0.8], [350, hz + 84, 1.1], [292, hz + 52, 0.7]]) swordFern(k, x, y, s);
       at(k, 'floor');
       // the near floor, behind and below the railing: deep needle duff, sorrel carpets, a fallen giant, sword ferns
@@ -506,7 +503,6 @@ export default function views(h) {
         k.poly([[226, hz + 70], [250, hz + 70], [256, hz + 54], [240, hz + 54]], '#a8896a', { jit: 0.3, so: 0.18 });
         for (let i = 1; i < 5; i++) { const t = i / 5; k.line([[226 + 14 * t, hz + 70 - 16 * t], [250 + 6 * t, hz + 70 - 16 * t]], '#86684e', 0.7, { o: 0.7 }); }
       });
-      at(k, 'dock');
       part(k, 'canoe', () => {
         k.cut([[258, hz + 56, 1], [272, hz + 60], [302, hz + 60], [314, hz + 54, 1], [300, hz + 56], [272, hz + 57]], '#c8553d', { jit: 0.3, so: 0.14 });
         k.line([[262, hz + 56.4], [310, hz + 54.6]], '#f2e6cc', 1, { o: 0.9 });

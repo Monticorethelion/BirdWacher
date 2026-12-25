@@ -199,7 +199,6 @@ export default function views(h) {
       part(k, 'cottons', () => {
         for (const [x, r] of [[192, 8], [206, 10], [222, 9], [236, 7], [318, 9], [332, 11], [348, 8], [376, 10], [392, 8], [-2, 9], [14, 10], [30, 8]]) k.blob(x, hz + 4 - r * 0.6, r, r * 0.8, x % 3 ? COT : COT_L, { n: 9, lump: 0.14, so: 0.08 });
       });
-      at(k, 'cottons');
       // the town ground and the far row of flat roofs
       k.torn((x) => hz + 10 + Math.sin(x / 70) * 1.6, GROUND_F, { jag: 1, so: 0.08 });
       farTown(k, hz + 18);
@@ -268,7 +267,6 @@ export default function views(h) {
         strokes(k, PV_LEAF.filter((_, i) => i % 3 !== 0).map((P) => [P]), PV, 2.6);
         strokes(k, PV_LEAF.filter((_, i) => i % 3 === 0).map((P) => [P]), PV_L, 2.2);
       });
-      at(k, 'paloverde');
       // the neighbour's adobe across the lane: viga ends, a turquoise door, a chile ristra, a lantern
       const N = NEAR;
       k.cut([[240, 342, 1], [240, 330], [243, 327], [N.x, 327], [N.x, 342, 1]], '#cf9a68', { jit: 0.4, so: 0.14 });
@@ -283,7 +281,6 @@ export default function views(h) {
       // a velvet mesquite by the lane, then yard plants: prickly pear, agave, chamisa
       part(k, 'mesq', () => mesquite(k, 226, 318, 0.8, 9));
       part(k, 'chamisa', () => { for (const [x, y, rx, ry] of YARD.cham) shrub(k, x, y, rx, ry, CHAM, CHAM_L); });
-      at(k, 'chamisa');
       for (const [x, y, s] of YARD.agaves) agave(k, x, y, s);
       for (const [x, y, s] of YARD.pears) pear(k, x, y, s);
       // fishhook barrel cactus: ribbed, leaning south, a crown of yellow fruit
@@ -555,21 +552,16 @@ export default function views(h) {
       strokes(k, scatter(k, 34, 0, W, hz + 10, hz + 40), SAGE_D, 2.6, 0.7);
       for (const [x, y, w, hh] of [[118, hz + 12, 12, 6], [6, hz + 16, 10, 5], [40, hz + 14, 8, 4]]) rock(k, x, y, w, hh, '#ab9d86');
       part(k, 'farTrees', () => { for (const [x, r] of [[196, 8], [208, 10], [250, 8], [264, 10], [280, 8], [300, 9]]) k.blob(x, hz + 6 - r * 0.6, r, r * 0.8, x % 3 ? COTC : COTC_L, { n: 9, lump: 0.14, so: 0.08 }); });
-      at(k, 'farTrees');
       // the mesquite bosque on the far bank: low velvet mesquites, many-trunked and spreading
       part(k, 'bosque', () => { for (const [x, y, s, v] of MESQS) mesquite(k, x, y, s, v); });
-      at(k, 'bosque');
       // the gallery forest along the creek: an Arizona sycamore against the red rock, two Fremont cottonwoods
       sycTrunk(k);
       part(k, 'sycamore', () => clumps(k, GALLERY.syc.crown, [SYC, SYC_L], mix(SYC_L, '#f0f0c0', 0.3)));
-      at(k, 'sycamore');
       cotTrunk(k, GALLERY.cot2, 0.62, '#8e8270');
       cotTrunk(k, GALLERY.cot, 1, '#8a7e6c');
       part(k, 'cottonwood', () => { clumps(k, GALLERY.cot2.crown, [COTC_L, COTC], mix(COTC_L, '#e8f0a0', 0.3)); clumps(k, GALLERY.cot.crown, [COTC, COTC_L, COTC_D], mix(COTC_L, '#e8f0a0', 0.3)); });
-      at(k, 'cottonwood');
       // the creek: a sandy margin, the water with the far bank's trees mirrored dark in it and the sky in its middle
       part(k, 'creek', () => dryBed(k));
-      at(k, 'creek');
       // seep willow where the creek comes out from under the cottonwoods
       shrub(k, 212, 251, 12, 6.4, '#7f9a5a', '#98b06a'); shrub(k, 194, 254, 7, 4, '#88a262', '#9cb46e');
       // the near bank: sand and river cobbles, deer grass, seep willow, a desert willow leaning in from the left
@@ -592,7 +584,6 @@ export default function views(h) {
       k.line([[196, 468], [214, 452], [222, 446]], '#d8d0c0', 3, { smooth: true }); k.line([[236, 472], [250, 460]], '#d8d0c0', 2.2);
       k.line([[156, 476], [240, 472]], '#b8ae9c', 1.2, { o: 0.7 });
       part(k, 'willow', () => desertWillow(k));
-      at(k, 'willow');
       part(k, 'grass', () => grassClumps(k, [...GRASSES, ...[128, 170, 236, 300, 356].map((x) => [x, nearBank(x) + 3, 0.8])], GRASS, GRASS_L));
       at(k, 'near');
     },

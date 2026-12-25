@@ -561,7 +561,6 @@ export default function views(h) {
         strokes(k, Array.from({ length: 30 }, () => { const a = Math.PI * (1 + k.rnd()), d = Math.sqrt(k.rnd()); return [[gx + Math.cos(a) * 58 * d, gb - 38 + Math.sin(a) * 14 * d]]; }), '#86b064', 2, 0.8);
         strokes(k, Array.from({ length: 18 }, () => [[gx - 60 + k.rnd() * 120, gb - 30 + k.rnd() * 6]]), '#3a6634', 2.2, 0.7);
       });
-      at(k, 'guanacaste');
       // the farmhouse: cream walls, turquoise trim, a red tin roof and a deep veranda
       part(k, 'house', () => {
         const [hx, hy] = HOUSE, w = 54;
@@ -578,7 +577,6 @@ export default function views(h) {
         k.line([[hx + 44, hy - 27], [hx + 44, hy - 33]], '#8a8478', 2);
         if (k.lit) k.glow(hx + 27, hy - 4, 26, '#ffd890', tod === 'night' ? 0.4 : 0.28);
       });
-      at(k, 'house');
       canopy(k, (x) => 292, 300, 330, 7, 10, ['#4f8a4e', '#5a9656'], { light: '#7aaa66', sh: true, flat: 0.7 });
       k.line([[314, 304], [314, 296]], '#6e5a48', 2);
       // cattle grazing
@@ -602,7 +600,6 @@ export default function views(h) {
         for (const [dx, dy, rx, ry, c] of [[-13, -22, 13, 7, GUAN], [13, -23, 13, 7, GUAN], [0, -27, 15, 8, GUAN_L], [-4, -31, 9, 5, mix(GUAN_L, '#a8cc7c', 0.3)]]) k.blob(tx + dx, tb + dy, rx, ry, c, { lump: 0.18, n: 10, so: 0.14, sh: dy > -30 });
         strokes(k, Array.from({ length: 10 }, () => [[tx - 22 + k.rnd() * 44, tb - 28 + k.rnd() * 10]]), '#3a6634', 2, 0.6);
       });
-      at(k, 'shadeTree');
       cow(k, 300, 337, 1.55, -1);
       // fence line B running toward the porch, posts growing as they come closer
       for (const dy of [-0.3, -0.6, -0.85]) k.line(fenceB.map(([x, y, hh]) => [x, y + dy * hh]), '#6a6460', 0.6, { o: 0.75 });
