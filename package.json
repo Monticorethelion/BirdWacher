@@ -1,6 +1,6 @@
 {
   "name": "porchlight-birds",
-  "version": "1.22.2",
+  "version": "1.23.0",
   "private": true,
   "type": "module",
   "description": "A cozy scrapbook birdwatching idle game (phone-first PWA, no build step).",

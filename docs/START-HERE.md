@@ -6,6 +6,10 @@ porch, wait for birds, photograph them, run a bird-feeder livestream, and travel
 
 ## Status (2026-12-25)
 
+- **Version 1.23.0** (2026-12-25): three more holidays on the porch, every home: Valentine's Day (a paper heart
+  garland, heart petals drifting past), Lunar New Year (red paper lanterns that glow at night, a rare paper dragon) and
+  Easter (painted eggs, tap the big one to make it wobble, a spring wreath). Easter and Lunar New Year move each year
+  and are worked out on the phone. No save version change.
 - **Version 1.22.2** (2026-12-25): a bird in a holiday hat keeps the hat in its photos, also after the holiday
   (Monti: "Santa hats are not making their way into pictures either ... players might expect to see that in the
   photo"). Older photos look as before. No save version change.

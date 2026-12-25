@@ -37,6 +37,7 @@
 /* back to front: the view, birds crossing the sky, railing + boards, birds on the railing, the porch frame
    (posts, beam, eave). Each is its own stacking layer; items (z 10-50), spots and porch birds go above. */
 .pb-box > .pb-sfx { z-index: 1; }   /* the season drifting past (snow, petals, leaves, rain): in front of the view, behind the porch */
+.pb-box > .pb-hfx { z-index: 1; }   /* a holiday's drifting things (Valentine's petals) */
 .pb-box > .pb-sky { z-index: 1; }
 .pb-box > .pb-porch { z-index: 2; }
 .pb-box > .pb-yard { z-index: 3; }
@@ -47,7 +48,7 @@
    the birds), and let taps through to the piece a bird sits on */
 .arranging .pb-birds { z-index: 100; }
 .arranging .pb-bird { pointer-events: none; }
-.pb-backdrop svg, .pb-porch svg, .pb-frame svg, .pb-sfx svg { width: 100%; height: 100%; display: block; }
+.pb-backdrop svg, .pb-porch svg, .pb-frame svg, .pb-sfx svg, .pb-hfx svg { width: 100%; height: 100%; display: block; }
 .porch .pb-arrange {
   flex: 0 0 auto; min-height: 44px; min-width: 88px; white-space: nowrap; margin-bottom: 2px;
   transform: rotate(2deg); box-shadow: 0 3px 0 rgba(59,47,42,.3), var(--shadow-paper);
@@ -209,6 +210,13 @@
 /* Christmas Eve: Santa's sleigh, far off in the sky (behind the porch frame, like the birds) */
 .pb-santa { position: absolute; left: 0; width: 37%; aspect-ratio: 224 / 88; pointer-events: none; z-index: 2; filter: drop-shadow(0 0 6px rgba(255,236,180,.45)); }
 .pb-santa svg { width: 100%; height: 100%; display: block; }
+.pb-dragon { position: absolute; left: 0; width: 46%; aspect-ratio: 250 / 90; pointer-events: none; z-index: 2; filter: drop-shadow(0 1px 1px rgba(31,24,32,.25)); }
+.pb-dragon svg { width: 100%; height: 100%; display: block; }
+.porch[data-time="night"] .pb-dragon { filter: brightness(.8) saturate(.8); }
+.porch[data-time="dusk"] .pb-dragon { filter: brightness(.92) saturate(.9); }
+/* the tap target over Easter's centre egg (the egg itself wobbles in the frame layer) */
+.pb-holtap { position: absolute; padding: 0; border: 0; background: none; border-radius: 50%; pointer-events: auto; cursor: pointer; }
+.pb-frame .hol-wobble { transform-box: view-box; }
 /* fireworks (New Year), far off in the sky behind the porch frame */
 .pb-firework { position: absolute; aspect-ratio: 1; pointer-events: none; z-index: 1; filter: drop-shadow(0 0 2px rgba(255, 236, 180, .55)); }
 .pb-firework svg { position: relative; width: 100%; height: 100%; display: block; }
@@ -466,7 +474,7 @@
 
 @media (prefers-reduced-motion: reduce) {
   .nt-note.in, .nt-note.out, .pb-empty-note, .pb-sparkles, .pb-item svg, .pb-bird.hop, .pb-ybird.hop, .pb-ybird .pb-bird-bob { animation: none !important; }
-  .pb-flyby, .pb-santa, .pb-firework, .pb-fw-trail { display: none; }
+  .pb-flyby, .pb-santa, .pb-dragon, .pb-firework, .pb-fw-trail { display: none; }
   .porch .hol-tw { animation: none !important; }
   .pb-item.is-feeder, .pb-bird-bob, .pb-bird-art, .pb-spot, .pb-refill.nudge, .pb-reveal-rays, .pb-gift.keepsake svg { animation: none !important; }
   .pb-bird { transition: none; }

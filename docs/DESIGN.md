@@ -406,6 +406,26 @@ regional."). Christmas comes first; the rest of the agreed list follows in date 
   never turns grey over the night sky. Apart from that soft glow they stay crisp paper, and fade in steps. They burst
   in the open sky, higher out to the left and lower under the banner, clear of the rosettes and the moon
   (`js/art/fireworks.js`, to be shared with the Fourth of July). Not with reduced motion.
+- **The rest of the year, batch 1** (Monti: "Let's implement the other holidays and hats too please"; on the first
+  pictures: "Holidays look pretty good"). Each keeps to what Monti chose for New Year's: one clear piece in the middle
+  of the beam (centred like the year banner, sliding left where the sun sits further left), at most one small piece on
+  the post, nothing on the floor, real materials. Lengths are Claude's, from the list Monti answered. Every home.
+  - **Valentine's Day, February 13 to 15:** a twine garland of five cut-paper hearts in reds, pinks and cream, the big
+    middle one on a white paper doily with a scalloped, pierced edge; a heart of twigs tied with a red bow on the post.
+    A few heart-shaped petals drift past (`holidayFxSVG`, in its own layer in front of the view). Porch lights as usual.
+  - **Lunar New Year, its first fifteen days** (to the lantern festival): three round red paper lanterns with gold caps
+    and long gold tassels, the middle one bigger, with a gold paper-cut window flower; a red diamond with a gold paper-cut
+    flower on the post. The lanterns glow at dusk and night in place of the warm porch lights. Every few minutes (rare)
+    a red and gold paper dragon with a pearl glides across the sky behind the porch (`js/art/dragon.js`); its preview
+    sends one every 15 seconds. Where Valentine's Day falls inside it (as in 2027), the hearts show for their three days
+    and then the lanterns come back.
+  - **Easter, Good Friday to Easter Monday:** seven painted eggs on twine (bands, zigzags, dots), the big middle one
+    painted in bands like a pysanka; tap it and it wobbles on its string. A spring wreath of willow twigs with daffodils,
+    pink tulips and two eggs on the post.
+  - Dates that move are worked out on the phone with no network: Easter Sunday by the Gregorian computus, Lunar New Year
+    from a table of its first day in China for 2026 to 2050, checked against two published tables (not shown after 2050).
+  - Each change was kept only if a fresh critic, shown the version before and after unlabelled, picked it (scores 6.5,
+    6.5 and 7 out of 10). The lanterns on one shared cord were tried and dropped.
 - **Settings, "Holiday decorations":** one "All holidays" switch (Monti: "Add the general option to turn off holiday
   decorations"; on by default), and under it, while it is on, a switch per holiday (Christmas on by default). With it
   off there are no decorations, hats, Santa or fireworks; the previews still work. The save keeps only choices that
