@@ -2298,8 +2298,9 @@ export function camPlaceLight(locationId = 'backyard', timeOfDay = 'day') {
 //   { R: { hz, sky, skyMix, clouds, sunX, sunY, dawnX, duskX },   the sky and horizon, as in REGION
 //     scene(k, R),                                               draws everything between the sky and the porch
 //     seasons: { winter: recipe, ... },                          same recipe shape as SEASON_ART (see above); a recipe
-//                                                                takes the region's sky, stain and rules for that season
-//                                                                unless it sets its own (or says inherit: false)
+//                                                                takes the region's sky tint and light stain for that
+//                                                                season unless it sets its own (or says inherit: false);
+//                                                                its palette grade (map, rules) is always its own
 //     fx: { season: { kind, n, cols } | null } }                 falling things; a season left out uses the region's
 // The porch itself (railing, eave, what grows beside it) stays the region's, with the region's seasons.
 const VIEW_ART = {};
@@ -2311,7 +2312,7 @@ function viewSeasonArt(sid, season) {
   let r = null;
   if (own) {
     const base = own.inherit === false ? {} : SEASON_ART[V.region]?.[season] || {};
-    r = { sky: base.sky, skyTop: base.skyTop, stain: base.stain, rules: base.rules, ...own };
+    r = { sky: base.sky, skyTop: base.skyTop, stain: base.stain, ...own };
   }
   VIEW_SEASON_CACHE.set(key, r);
   return r;
