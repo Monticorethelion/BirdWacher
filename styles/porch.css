@@ -227,6 +227,10 @@
 .pb-frame .hol-flicker { animation: hol-flicker 2.6s steps(1, end) infinite; }
 .pb-frame .hol-flame { transform-box: view-box; animation: hol-flame .9s ease-in-out infinite alternate; }
 @keyframes hol-flicker { 0%, 100% { opacity: 1; } 18% { opacity: .86; } 22% { opacity: 1; } 51% { opacity: .9; } 56% { opacity: 1; } 80% { opacity: .82; } 84% { opacity: 1; } }
+/* Bonfire Night: a lit sparkler, two sets of sparks taking turns so it crackles */
+.pb-frame .hol-crackle { animation: hol-crackle .34s steps(1, end) infinite; }
+.pb-frame .hol-crackle-b { animation-delay: -.17s; }
+@keyframes hol-crackle { 0% { opacity: 1; } 50% { opacity: 0; } }
 @keyframes hol-flame { from { transform: scale(1, 1) skewX(-4deg); } to { transform: scale(.88, 1.12) skewX(4deg); } }
 /* Halloween fly-bys: bats flapping across at dusk and night, and (rare) a witch across the moon */
 .pb-bats { position: absolute; left: 0; width: 34%; aspect-ratio: 120 / 50; pointer-events: none; z-index: 2; }
@@ -496,7 +500,7 @@
 @media (prefers-reduced-motion: reduce) {
   .nt-note.in, .nt-note.out, .pb-empty-note, .pb-sparkles, .pb-item svg, .pb-bird.hop, .pb-ybird.hop, .pb-ybird .pb-bird-bob { animation: none !important; }
   .pb-flyby, .pb-santa, .pb-dragon, .pb-flock, .pb-bats, .pb-witch, .pb-firework, .pb-fw-trail { display: none; }
-  .porch .hol-tw, .porch .hol-sway, .porch .hol-turn, .porch .hol-flicker, .porch .hol-flame { animation: none !important; }
+  .porch .hol-tw, .porch .hol-sway, .porch .hol-turn, .porch .hol-flicker, .porch .hol-flame, .porch .hol-crackle { animation: none !important; }
   .pb-item.is-feeder, .pb-bird-bob, .pb-bird-art, .pb-spot, .pb-refill.nudge, .pb-reveal-rays, .pb-gift.keepsake svg { animation: none !important; }
   .pb-bird { transition: none; }
 }

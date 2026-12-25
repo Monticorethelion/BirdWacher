@@ -153,11 +153,12 @@ export const HOLIDAYS = [
   {
     id: 'hanukkah', name: 'Hanukkah',
     blurb: 'A garland of blue and white paper stars and a menorah on a shelf, one more candle lit each of the eight nights. Off until you turn it on.',
-    dates: (y) => { const a = hanukkahFirstCandle(y); return [a, shift(y, a, 7)]; }, regions: 'all', defaultOn: false, rank: 2,
+    dates: (y) => { const a = hanukkahFirstCandle(y); return [a, shift(y, a, 7)]; }, regions: 'all', defaultOn: false, rank: 0,
   },
 ];
 export const HOLIDAY_BY_ID = Object.fromEntries(HOLIDAYS.map(h => [h.id, h]));
-// which wins where two meet: those with a rank first, lowest first (New Year over Hanukkah over Christmas; Bonfire Night
+// which wins where two meet: those with a rank first, lowest first (Hanukkah, which a player only sees after switching it
+// on, keeps all eight nights over New Year and Christmas, New Year's fireworks still going up on its nights; Bonfire Night
 // over Diwali), then the rest in the order above
 const BY_RANK = HOLIDAYS.map((h, i) => [h, i]).sort((a, b) => (a[0].rank ?? 99) - (b[0].rank ?? 99) || a[1] - b[1]).map(([h]) => h);
 
@@ -261,8 +262,17 @@ export function santaFlying(regionId, t, prefs) {
  *  { holiday, busy, finale } (busy: the half hour either side of midnight on New Year's Eve; finale: the first three
  *  minutes of the new year, when the fireworks come in volleys) or null. */
 export function fireworksOn(regionId, t, prefs) {
-  const h = holidayOn(regionId, t, prefs);
-  if (!h || !(h.fireworks || h.fireworksNights)) return null;
+  // the fireworks belong to their night, not to the porch's dress: the holiday on the porch first, then any other of the
+  // home's switched-on holidays that is also on tonight (New Year's go up over a porch dressed for Hanukkah)
+  const shown = holidayOn(regionId, t, prefs);
+  if (!shown) return null;
+  for (const h of [shown, ...BY_RANK.filter((x) => x !== shown && (x.regions === 'all' || x.regions.includes(regionId)) && holidayWanted(x, prefs) && holidayInRange(x, t))]) {
+    const fw = fireworksFor(h, t); if (fw) return fw;
+  }
+  return null;
+}
+function fireworksFor(h, t) {
+  if (!(h.fireworks || h.fireworksNights)) return null;
   const d = new Date(t), hr = d.getHours(), m = d.getMonth() + 1, day = d.getDate();
   if (hr >= 5 && hr < 17) return null;
   if (h.fireworksNights) {   // one night: from dusk on the day into the small hours of the next

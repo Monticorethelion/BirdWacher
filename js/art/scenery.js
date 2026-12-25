@@ -1928,7 +1928,7 @@ export function witchSVG({ flip = false } = {}) {
 const BONFIRE_NIGHT = {
   floor: () => {},
   frame: (dk, rid, lit) => {
-    // an old tin storm lantern with a candle, hung on a hook from the middle of the beam, lit after dark
+    // an old tin storm lantern with a candle, hung on a hook from the middle of the beam, lit after dark, and sparklers
     const [ax, bx] = nyEnds(rid), mx = (ax + bx) / 2, y0 = NY_PIN_Y + 4, top = y0 + 32, w = 32, h = 44, glow = lit;
     dk.line([[mx, y0], [mx, top - 6]], nyC(dk, '#4a4440'), 1);
     dk.raw(`<path d="M${P(mx - 10, top)}Q${P(mx, top - 16)} ${P(mx + 10, top)}" fill="none" stroke="${nyC(dk, '#4a4440')}" stroke-width="1.5"/>`);
@@ -1943,6 +1943,27 @@ const BONFIRE_NIGHT = {
       + [-1, 1].map((s) => `<path d="M${P(mx + s * (w / 2 - 1), top + 5)}L${P(mx + s * (w / 2 - 1), top + h - 5)}" stroke="${nyC(dk, '#3a3430')}" stroke-width="3.2"/><path d="M${P(mx + s * (w / 2 - 1.6), top + 6)}L${P(mx + s * (w / 2 - 1.6), top + h - 6)}" stroke="${tinL}" stroke-width=".7" opacity=".7"/>`).join('')
       + `<path d="M${P(mx - w / 2 - 1, top + 5)}L${P(mx + w / 2 + 1, top + 5)}" stroke="${nyC(dk, '#3a3430')}" stroke-width="1.4"/>`);
     pin(dk, mx, y0);
+    // a little tin pail of sand on a shelf on the post with three sparklers stood in it; after dusk one is lit and crackles
+    const sx = POST_X - 10, sy = 124, px = sx + 5, sparkOn = dk.tod === 'dusk' || dk.tod === 'night';
+    dk.rect(sx - 4, sy, POST_W / 2 + 18, 3.2, nyC(dk, '#8a6440'), { jit: 0.1 });
+    dk.line([[sx + 2, sy + 3], [POST_X + 1, sy + 12]], nyC(dk, '#6e4e32'), 1.6);
+    const wires = [[-3.2, -26, -8], [0.4, -30, 2], [3.4, -24, 10]];   // [foot x, height, lean] of each sparkler
+    let sp = '';
+    wires.forEach(([fx, ht, lean], i) => {
+      const tx = px + fx + lean * 0.3, ty = sy - 9 + ht * 0.62;
+      sp += `<path d="M${P(px + fx, sy - 7)}L${P(tx, ty)}" stroke="${nyC(dk, '#7a7a7a')}" stroke-width=".7"/>`;
+      if (!(sparkOn && i === 1)) sp += `<path d="M${P(px + fx + (tx - px - fx) * 0.45, sy - 7 + (ty - sy + 7) * 0.45)}L${P(tx, ty)}" stroke="${nyC(dk, '#5a5450')}" stroke-width="1.6" stroke-linecap="round"/>`;
+    });
+    dk.raw(sp + `<path d="M${P(px - 6, sy - 9)}L${P(px + 6, sy - 9)}L${P(px + 5, sy)}L${P(px - 5, sy)}Z" fill="${nyC(dk, '#9a9890')}" stroke="${nyC(dk, '#4a4844')}" stroke-width=".5"/>`
+      + `<path d="M${P(px - 6, sy - 9)}L${P(px + 6, sy - 9)}" stroke="${nyC(dk, '#c8c6bc')}" stroke-width=".9"/><path d="M${P(px - 5.6, sy - 5)}L${P(px + 5.6, sy - 5)}" stroke="${nyC(dk, '#6a6862')}" stroke-width=".5"/>`);
+    if (sparkOn) {
+      const [, ht, lean] = wires[1], cx = px + 0.4 + lean * 0.3, cy = sy - 9 + ht * 0.62;
+      dk.glow(cx, cy, 22, '#fff0b0', 0.55);
+      const rays = (seed, n, r0, r1) => { const rnd = rngFrom('spark' + seed); let d = ''; for (let i = 0; i < n; i++) { const a = rnd() * Math.PI * 2, a1 = r0 + rnd() * (r1 - r0); d += `M${P(cx + Math.cos(a) * 1.2, cy + Math.sin(a) * 1.2)}L${P(cx + Math.cos(a) * a1, cy + Math.sin(a) * a1)}`; if (rnd() < 0.5) { const b = a + (rnd() - 0.5) * 1.2; d += `M${P(cx + Math.cos(a) * a1 * 0.7, cy + Math.sin(a) * a1 * 0.7)}L${P(cx + Math.cos(a) * a1 * 0.7 + Math.cos(b) * 2.4, cy + Math.sin(a) * a1 * 0.7 + Math.sin(b) * 2.4)}`; } } return d; };
+      dk.raw(`<g class="hol-crackle"><path d="${rays(1, 14, 5, 9)}" stroke="#fff6d0" stroke-width=".55" stroke-linecap="round"/><path d="${rays(2, 8, 3, 6)}" stroke="#ffd060" stroke-width=".7" stroke-linecap="round"/></g>`
+        + `<g class="hol-crackle hol-crackle-b"><path d="${rays(3, 14, 5, 9)}" stroke="#fff6d0" stroke-width=".55" stroke-linecap="round"/><path d="${rays(4, 8, 3, 6)}" stroke="#ffd060" stroke-width=".7" stroke-linecap="round"/></g>`
+        + `<circle cx="${f(cx)}" cy="${f(cy)}" r="1.5" fill="#ffffff"/>`);
+    }
     return false;
   },
 };
@@ -1978,6 +1999,29 @@ const THANKSGIVING = {
     return false;
   },
 };
+/** Bonfire Night: a bonfire far off in the view, glowing after dusk with its flames dancing and a few sparks rising; set
+ *  in open ground in each of the English Hedgerow's views (a field, the village green, the beach) */
+const BONFIRE_SPOT = { english_hedgerow: [92, 204], hedgerow_village: [312, 262], hedgerow_seaside: [62, 310] };
+function bonfireFxSVG(timeOfDay, view) {
+  const tod = pickTime(timeOfDay);
+  if (tod !== 'dusk' && tod !== 'night') return '';
+  const [x, y] = BONFIRE_SPOT[view] || BONFIRE_SPOT.english_hedgerow, s = 1;
+  const flame = (dx, h, w, c) => `M${P(x + dx - w, y - 1)}Q${P(x + dx - w * 0.8, y - h * 0.6)} ${P(x + dx, y - h)}Q${P(x + dx + w * 0.8, y - h * 0.6)} ${P(x + dx + w, y - 1)}Z`;
+  const rnd = rngFrom('bonfire|sparks');
+  let sparks = '';
+  for (let i = 0; i < 6; i++) { const dx = (rnd() - 0.5) * 8, t = 1.6 + rnd() * 1.4; sparks += `<circle class="bn-spark" cx="${f(x + dx)}" cy="${f(y - 8)}" r="${f(0.5 + rnd() * 0.4)}" fill="#ffd27a" style="--t:${f(t)}s;--d:-${f(rnd() * t)}s;--x:${f((rnd() - 0.4) * 10)}px"/>`; }
+  const css = `.bn-fire{transform-box:fill-box;transform-origin:50% 100%;animation:bn-fire .7s ease-in-out infinite alternate}.bn-fire2{animation-duration:.53s;animation-delay:-.3s}`
+    + `@keyframes bn-fire{from{transform:scale(1,1) skewX(-5deg)}to{transform:scale(.86,1.16) skewX(5deg)}}`
+    + `.bn-spark{animation:bn-spark var(--t) linear var(--d) infinite}@keyframes bn-spark{from{transform:translate(0,0);opacity:1}to{transform:translate(var(--x),-22px);opacity:0}}`
+    + `@media (prefers-reduced-motion: reduce){.bn-fire,.bn-spark{animation:none}}`;
+  void s;
+  return `${svgOpen('season-fx', ' style="display:block;pointer-events:none"')}<style>${css}</style>`
+    + `<defs><radialGradient id="bnGlow"><stop offset="0" stop-color="#ffb04a" stop-opacity=".55"/><stop offset=".45" stop-color="#ff8a2a" stop-opacity=".22"/><stop offset="1" stop-color="#ff8a2a" stop-opacity="0"/></radialGradient></defs>`
+    + `<ellipse cx="${f(x)}" cy="${f(y - 5)}" rx="30" ry="22" fill="url(#bnGlow)"/>`
+    + `<path d="M${P(x - 7, y)}L${P(x + 6, y - 2.4)}M${P(x + 7, y)}L${P(x - 6, y - 2.4)}M${P(x - 4, y + 0.6)}L${P(x + 1, y - 6)}M${P(x + 4, y + 0.6)}L${P(x - 1, y - 6)}" stroke="#2a1c16" stroke-width="1.5" stroke-linecap="round"/>`
+    + `<path class="bn-fire" d="${flame(0, 13, 4.6, 0)}" fill="#ff8a2a"/><path class="bn-fire bn-fire2" d="${flame(0.4, 8.5, 2.8, 0)}" fill="#ffd45a"/>`
+    + sparks + `</svg>`;
+}
 /** Thanksgiving's tumbling leaves (an overlay like the Valentine petals) */
 function leavesFxSVG(timeOfDay) {
   const tod = pickTime(timeOfDay), m = MOOD[tod], tint = (c) => mix(mix(c, m.c1, m.a1 * 0.7), m.c2, m.a2 * 0.7);
@@ -2044,8 +2088,9 @@ export function holidayTapSpot(regionId, holiday) {
  * holidayFxSVG(holiday, { timeOfDay }) -> an overlay like seasonFxSVG's for things a holiday sends drifting past
  * (Valentine's Day: a few heart-shaped petals), or '' when it has none. Same viewBox, classes and CSS (SEASON_FX_CSS).
  */
-export function holidayFxSVG(holiday, { timeOfDay = 'day' } = {}) {
+export function holidayFxSVG(holiday, { timeOfDay = 'day', view } = {}) {
   if (holiday === 'day_of_the_dead') return deadFxSVG(timeOfDay);
+  if (holiday === 'bonfire_night') return bonfireFxSVG(timeOfDay, view);
   if (holiday === 'thanksgiving') return leavesFxSVG(timeOfDay);
   if (holiday !== 'valentines') return '';
   const tod = pickTime(timeOfDay), m = MOOD[tod], tint = (c) => mix(mix(c, m.c1, m.a1 * 0.7), m.c2, m.a2 * 0.7);

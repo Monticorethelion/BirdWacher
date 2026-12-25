@@ -7,7 +7,7 @@ porch, wait for birds, photograph them, run a bird-feeder livestream, and travel
 ## Status (2026-12-25)
 
 - **Version 1.26.0** (2026-12-25): three more holidays: Bonfire Night at the English Hedgerow (a tin storm lantern,
-  small fireworks over the village), Thanksgiving at the three US homes (a bundle of dried corn, tumbling leaves) and
+  sparklers, a bonfire far off, small fireworks over the village), Thanksgiving at the three US homes (a bundle of dried corn, tumbling leaves) and
   Hanukkah at every home behind a switch that starts off (a paper star garland, a menorah that lights one more candle
   each night). No save version change.
 - **Version 1.25.0** (2026-12-25): four autumn holidays: Wattle Day at the Outback Station (golden wattle), the Day

@@ -371,7 +371,7 @@ export function mount(el, ctx) {
     }
     const layers = porchLayersSVG({ regionId: home, timeOfDay: tod, season, holiday, year: newYearOf(now()), night: pv ? 8 : hanukkahNight(now()) || 8, items: list });
     porchEl.innerHTML = layers.floor; frameEl.innerHTML = layers.frame;
-    $('.pb-hfx').innerHTML = holidayFxSVG(holiday, { timeOfDay: tod });   // Valentine's petals drifting past
+    $('.pb-hfx').innerHTML = holidayFxSVG(holiday, { timeOfDay: tod, view });   // Valentine's petals drifting past
     // Easter: tap the painted egg in the middle of the garland and it wobbles on its string
     const tap = holidayTapSpot(home, holiday);
     if (tap) {

@@ -403,7 +403,11 @@ test('holidays: Bonfire Night, Thanksgiving and Hanukkah: dates worked out on th
   assert.equal(on('eastern_backyard', 2026, 12, 5, hk), 'hanukkah');
   assert.equal(on('eastern_backyard', 2027, 12, 24), 'christmas');
   assert.equal(on('eastern_backyard', 2027, 12, 24, hk), 'hanukkah', 'turned on, Hanukkah wins its nights over Christmas');
-  assert.equal(on('eastern_backyard', 2027, 12, 28, hk), 'new_year', 'and New Year wins over Hanukkah');
+  assert.equal(on('eastern_backyard', 2027, 12, 28, hk), 'hanukkah', 'and keeps all eight nights over New Year');
+  assert.equal(on('eastern_backyard', 2028, 1, 1, hk), 'new_year');
+  assert.equal(on('eastern_backyard', 2027, 12, 28), 'new_year', 'switched off, New Year as usual');
+  assert.equal(fireworksOn('eastern_backyard', local(2027, 12, 31, 23), hk)?.holiday, 'new_year', "New Year's fireworks over a Hanukkah porch");
+  assert.equal(fireworksOn('eastern_backyard', local(2027, 12, 30, 23), hk), null);
   assert.equal(on('english_hedgerow', 2029, 11, 3), 'diwali'); assert.equal(on('english_hedgerow', 2029, 11, 4), 'bonfire_night', 'Bonfire Night over Diwali');
   assert.equal(on('eastern_backyard', 2029, 11, 4), 'diwali');
   assert.equal(on('pacific_coast', 2026, 11, 26), 'thanksgiving'); assert.equal(on('english_hedgerow', 2026, 11, 26), null);
@@ -424,5 +428,9 @@ test('holidays: batch 4 dresses its porches cleanly; the menorah lights one more
   }
   const flames = (night) => (porchLayersSVG({ regionId: 'eastern_backyard', holiday: 'hanukkah', night }).frame.match(/class="hol-flame"/g) || []).length;
   assert.equal(flames(1), 2, 'night one: one candle and the helper'); assert.equal(flames(5), 6); assert.equal(flames(8), 9); assert.equal(flames(undefined), 9, 'all eight by default (the preview)');
+  for (const view of ['english_hedgerow', 'hedgerow_village', 'hedgerow_seaside']) { const b = holidayFxSVG('bonfire_night', { timeOfDay: 'night', view }); assertClean(b, 'bonfire ' + view); assert.ok(b.includes('bn-fire'), 'a bonfire out in the view after dark'); }
+  assert.equal(holidayFxSVG('bonfire_night', { timeOfDay: 'day' }), '', 'not by day');
+  assert.ok(porchLayersSVG({ regionId: 'english_hedgerow', timeOfDay: 'night', holiday: 'bonfire_night' }).frame.includes('hol-crackle'), 'a lit sparkler after dark');
+  assert.ok(!porchLayersSVG({ regionId: 'english_hedgerow', timeOfDay: 'day', holiday: 'bonfire_night' }).frame.includes('hol-crackle'));
   const fx = holidayFxSVG('thanksgiving', { timeOfDay: 'dusk' }); assertClean(fx, 'leaves'); assert.equal((fx.match(/class="sfx-fall"/g) || []).length, 9);
 });
