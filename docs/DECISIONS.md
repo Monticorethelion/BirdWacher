@@ -9,6 +9,8 @@ clearly asked for or approved are here; ideas and open questions live in [BACKLO
   (Valentine's Day, Lunar New Year, Easter): "Holidays look pretty good". Built in date order, in batches; batch 1 in
   1.23.0. Lengths are Claude's from the list Monti answered. Where Valentine's Day falls during Lunar New Year, the
   hearts show for their three days and then the lanterns come back (told to Monti in the project chat, no objection).
+- **The Lunar New Year dragon's head redrawn:** "Redraw the head. Looks like a Carp". Now a parade dragon's head; the body
+  is unchanged (in 1.23.0).
 - **Hats in photos:** "Santa hats are not making their way into pictures either. Not a huge deal but players might
   expect to see that in the photo". Built in 1.22.2: the photo keeps the hat the bird wore when it was taken, also
   after the holiday. Keeping it after the holiday, and party hats too, is how the request was read, not Monti's words.

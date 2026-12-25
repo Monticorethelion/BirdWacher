@@ -15,7 +15,7 @@ Ideas, open questions and unbuilt plans. Nothing here is decided. When Monti app
 ## Ideas
 
 - **Holidays, the rest of the list** (Monti liked Claude's list on 2026-12-25 with the changes in
-  [DECISIONS.md](DECISIONS.md); Christmas, New Year, Valentine's Day, Lunar New Year and Easter are built (1.23.0, with the heart petals, the paper dragon and the wobbling egg), the others are to come in date order). Proposed lengths:
+  [DECISIONS.md](DECISIONS.md); Christmas, New Year, Valentine's Day, Lunar New Year and Easter are built (1.23.0, with the heart petals, the paper dragon and the wobbling egg); May Day, World Migratory Bird Day, Pride and the Fourth of July with their hats in 1.24.0; the others are to come in date order). Proposed lengths:
   New Year (December 27 to January 1, fireworks; built in 1.22.0), Lunar New Year (15 days, red lanterns),
   Valentine's Day (3 days, a heart garland), Easter (Good Friday to Easter Monday, painted eggs), Pride (all of June,
   all three US homes), Fourth of July (July 3 to 5, fireworks on the 4th, all three US homes), Halloween (the week up to

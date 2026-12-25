@@ -426,6 +426,30 @@ regional."). Christmas comes first; the rest of the agreed list follows in date 
     from a table of its first day in China for 2026 to 2050, checked against two published tables (not shown after 2050).
   - Each change was kept only if a fresh critic, shown the version before and after unlabelled, picked it (scores 6.5,
     6.5 and 7 out of 10). The lanterns on one shared cord were tried and dropped.
+- **Batch 2, late spring and summer**, at the homes Monti named or picked from Claude's list. Lengths are Claude's.
+  - **May Day, April 30 to May 2, English Hedgerow:** a May garland, three hoops bound crosswise into a ball and wound
+    with greenery, hawthorn blossom, cowslips and bluebells, hung from a pink ribbon, with six ribbons streaming from its
+    foot that sway in the breeze; a posy of bluebells and cowslips tied with a ribbon on the post.
+  - **World Migratory Bird Day, the second weekend of May and of October, Rainforest Lodge** (a holiday no country owns;
+    Monti: "I'm hesitant to specify costa Rica"): a mobile of five cut-paper swallows in flight on a bleached driftwood
+    branch, each turning slowly on its thread. Every few minutes (rare) a big loose flock crosses the sky behind the
+    porch; its preview sends one every 15 seconds.
+  - **Pride, all of June, the three US homes** (Monti: "Let's use pride and 4th of July for all US locations"): a
+    rainbow windsock on a swivel, an open cloth tube in six bands with six long streamers stirring in the breeze; a
+    rainbow ribbon rosette on the post.
+  - **Fourth of July, July 3 to 5, the three US homes:** a pleated half-round fan of bunting (a blue band of white stars,
+    then white, red, white and red, with a rosette at the top) that hangs in front of the porch lights; a red, white and
+    blue rosette on the post. Fireworks in red, white and blue on the night of the Fourth, from 5 PM into the small hours
+    of the 5th (Monti: "New year's and fourth of July could use similar fireworks"), busiest from 9 to 11 PM.
+  - Settings lists only the holidays the player's home keeps (switches and previews).
+  - **Hats** (Monti's picks: "Flower crown seems nice. Price rainbow bow is good. 4th of July top hat is good. Explorer
+    hat is good"), on about one visitor in four during their holiday at its homes, kept in photos like the Santa hat: a
+    crown of hawthorn blossom and buttercups with a bluebell sprig at the back (May Day), a rainbow ribbon bow (Pride), a
+    small star-spangled top hat (Fourth of July) and a little pith helmet with a peaked brim (World Migratory Bird Day).
+    The witch hat (Monti: "Witch hat is good too") is drawn and comes with Halloween.
+  - Critic scores: Fourth of July 8, the bird mobile 7.5, Pride 7 (after the open mouth won its unlabelled pick),
+    May Day 6.5 (the third hoop won; flowers on the inner hoops and leafy hoops each lost); hats: top hat 8.5, witch hat
+    8, flower crown 7.5 (a tidier band of five lost), rainbow bow 7, pith helmet 7 (a wider brim, then a peaked one, won).
 - **Settings, "Holiday decorations":** one "All holidays" switch (Monti: "Add the general option to turn off holiday
   decorations"; on by default), and under it, while it is on, a switch per holiday (Christmas on by default). With it
   off there are no decorations, hats, Santa or fireworks; the previews still work. The save keeps only choices that

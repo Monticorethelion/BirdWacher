@@ -33,6 +33,8 @@ export function easterSunday(y) {
   return [month, day];
 }
 /** [month, day] moved by n days within year y */
+/** The second Saturday of a month in year y, [month, day]. */
+export function secondSaturday(y, m) { const first = new Date(y, m - 1, 1).getDay(); return [m, 1 + ((6 - first + 7) % 7) + 7]; }
 function shift(y, [m, d], n) { const t = new Date(y, m - 1, d + n); return [t.getMonth() + 1, t.getDate()]; }
 
 export const HOLIDAYS = [
@@ -65,6 +67,31 @@ export const HOLIDAYS = [
     blurb: 'Painted eggs on twine (tap the big one) and a spring wreath, Good Friday to Easter Monday.',
     dates: (y) => { const e = easterSunday(y); return [shift(y, e, -2), shift(y, e, 1)]; }, regions: 'all', defaultOn: true,
   },
+  // Batch 2: the late spring and summer ones, at the homes Monti named ("Let's use pride and 4th of July for all US
+  // locations"; regional ones from Claude's list, which Monti liked). Rainforest Lodge's is World Migratory Bird Day, a
+  // holiday no country owns (Monti: "I'm hesitant to specify costa Rica").
+  {
+    id: 'may_day', name: 'May Day',
+    blurb: 'A May garland of hawthorn blossom, cowslips and bluebells with ribbons streaming from it, April 30 to May 2.',
+    from: [4, 30], to: [5, 2], regions: ['english_hedgerow'], defaultOn: true,
+  },
+  {
+    id: 'migratory_bird_day', name: 'World Migratory Bird Day',
+    blurb: 'A mobile of paper birds on a driftwood branch, the second weekend of May and of October. Now and then a big flock passes over.',
+    ranges: (y) => [[secondSaturday(y, 5), shift(y, secondSaturday(y, 5), 1)], [secondSaturday(y, 10), shift(y, secondSaturday(y, 10), 1)]],
+    regions: ['rainforest_lodge'], defaultOn: true,
+  },
+  {
+    id: 'pride', name: 'Pride',
+    blurb: 'A rainbow windsock with its streamers stirring in the breeze and a rainbow rosette on the post, all of June.',
+    from: [6, 1], to: [6, 30], regions: ['eastern_backyard', 'pacific_coast', 'desert_canyon'], defaultOn: true,
+  },
+  {
+    id: 'fourth_of_july', name: 'Fourth of July',
+    blurb: 'A pleated fan of red, white and blue bunting and a rosette on the post, July 3 to 5. Fireworks on the night of the Fourth.',
+    from: [7, 3], to: [7, 5], regions: ['eastern_backyard', 'pacific_coast', 'desert_canyon'], defaultOn: true,
+    fireworksNights: [[7, 4]],   // from dusk on the 4th into the small hours of the 5th
+  },
 ];
 export const HOLIDAY_BY_ID = Object.fromEntries(HOLIDAYS.map(h => [h.id, h]));
 
@@ -75,13 +102,16 @@ export function holidayDay(t) {
 }
 const key = (m, d) => m * 100 + d;
 /** The holiday's [from, to] in year y: fixed dates, or worked out for that year (dates(y); null when unknown). */
-export function holidayDates(h, y) { return h.dates ? h.dates(y) : [h.from, h.to]; }
+export function holidayDates(h, y) { return h.ranges ? h.ranges(y)[0] : h.dates ? h.dates(y) : [h.from, h.to]; }
+/** Every [from, to] of the holiday in year y (a holiday may come twice a year, like World Migratory Bird Day). */
+export function holidayRanges(h, y) { if (h.ranges) return h.ranges(y); const r = holidayDates(h, y); return r ? [r] : []; }
 /** True when time t (local date) is one of the holiday's days, ends included. */
 export function holidayInRange(h, t) {
-  const { month, day } = holidayDay(t), x = key(month, day), r = holidayDates(h, new Date(t).getFullYear());
-  if (!r) return false;
-  const a = key(...r[0]), b = key(...r[1]);
-  return a <= b ? x >= a && x <= b : x >= a || x <= b;
+  const { month, day } = holidayDay(t), x = key(month, day);
+  return holidayRanges(h, new Date(t).getFullYear()).some((r) => {
+    const a = key(...r[0]), b = key(...r[1]);
+    return a <= b ? x >= a && x <= b : x >= a || x <= b;
+  });
 }
 /** One switch for every holiday's decorations, hats, Santa and fireworks at once (Monti: "Add the general option to turn
  *  off holiday decorations"). On by default; the save keeps {all: false} only while it is off. */
@@ -118,11 +148,20 @@ export function pickHolidayPrefs(saved) {
 export const HATS = [
   { id: 'santa', holiday: 'christmas', from: [12, 16], to: [12, 30] },
   { id: 'party', holiday: 'new_year', from: [12, 31], to: [1, 1] },
+  // Monti's picks for later holidays (2026-12-25): "Flower crown seems nice. Price rainbow bow is good. 4th of July top
+  // hat is good. Explorer hat is good"; "Witch hat is good too". Each for its holiday's own days and homes.
+  { id: 'flower_crown', holiday: 'may_day' },
+  { id: 'explorer_hat', holiday: 'migratory_bird_day' },
+  { id: 'rainbow_bow', holiday: 'pride' },
+  { id: 'top_hat', holiday: 'fourth_of_july' },
 ];
 /** The hats birds may wear at time t: a list of hat ids ([] when none). */
 export function hatsOn(regionId, t, prefs) {
   if (!regionId) return [];
-  return HATS.filter(h => HOLIDAY_BY_ID[h.holiday] && holidayWanted(HOLIDAY_BY_ID[h.holiday], prefs) && holidayInRange(h, t)).map(h => h.id);
+  return HATS.filter((h) => {
+    const hol = HOLIDAY_BY_ID[h.holiday];
+    return hol && (hol.regions === 'all' || hol.regions.includes(regionId)) && holidayWanted(hol, prefs) && holidayInRange(h.from ? h : hol, t);
+  }).map(h => h.id);
 }
 
 // the same string hash as hash01 in js/ui.js (kept here so the engine needn't load the UI)
@@ -151,9 +190,13 @@ export function santaFlying(regionId, t, prefs) {
  *  minutes of the new year, when the fireworks come in volleys) or null. */
 export function fireworksOn(regionId, t, prefs) {
   const h = holidayOn(regionId, t, prefs);
-  if (!h || !h.fireworks) return null;
+  if (!h || !(h.fireworks || h.fireworksNights)) return null;
   const d = new Date(t), hr = d.getHours(), m = d.getMonth() + 1, day = d.getDate();
   if (hr >= 5 && hr < 17) return null;
+  if (h.fireworksNights) {   // one night: from dusk on the day into the small hours of the next
+    const prev = new Date(d.getFullYear(), d.getMonth(), d.getDate() - 1), on = h.fireworksNights.some(([fm, fd]) => (hr >= 17 ? fm === m && fd === day : fm === prev.getMonth() + 1 && fd === prev.getDate()));
+    return on ? { holiday: h.id, busy: hr >= 21 && hr < 23, finale: false } : null;
+  }
   if (!h.fireworks.some(([fm, fd]) => fm === m && fd === day)) return null;
   const busy = (m === 12 && day === 31 && hr === 23 && d.getMinutes() >= 30) || (m === 1 && day === 1 && hr === 0 && d.getMinutes() < 30);
   const finale = m === 1 && day === 1 && hr === 0 && d.getMinutes() < 3;   // the first minutes of the year: a volley
