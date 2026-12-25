@@ -965,11 +965,11 @@ export function mount(el, ctx) {
   function burst(holiday) {
     const n = fwN++, pal = FIREWORK_COLORS[holiday] || FIREWORK_COLORS.new_year;
     const colors = pal[Math.floor(hash01('fwc' + n) * pal.length)], kind = FIREWORK_KINDS[Math.floor(hash01('fwk' + n) * FIREWORK_KINDS.length)];
-    // anywhere across the sky, each at its own height, under the year banner and the porch lights; under the moon
-    // (the right third) they burst a little lower so they never cover it. Bigger as the year turns.
+    // across the open sky left of the moon and the feeder bracket (the right third), each at its own height under the
+    // year banner and the porch lights. Bigger as the year turns.
     const box = skyEl.getBoundingClientRect(), hFrac = box.height ? box.width / box.height : 0.7, big = fireworksNow()?.finale ? 1.3 : 1;
-    const w = (15 + hash01('fws' + n) * 10) * big, ccx = 10 + hash01('fwx' + n) * 80;
-    const ccy = ccx > 54 ? 27 + hash01('fwy' + n) * 3 : 20 + hash01('fwy' + n) * 8;
+    const w = (15 + hash01('fws' + n) * 10) * big, ccx = 9 + hash01('fwx' + n) * 52;
+    const ccy = 20 + hash01('fwy' + n) * 8;
     const x = ccx - w / 2, y = ccy - (w * hFrac) / 2, cy = ccy;
     const trail = h(`<span class="pb-fw-trail" aria-hidden="true" style="left:${(x + w / 2).toFixed(1)}%;top:${cy.toFixed(1)}%">${fireworkTrailSVG(colors[0], 'fwt' + n)}</span>`);
     const el = h(`<span class="pb-firework" aria-hidden="true" style="left:${x.toFixed(1)}%;top:${y.toFixed(1)}%;width:${w.toFixed(1)}%">${fireworkSVG({ seed: n + holiday, colors, kind })}</span>`);
