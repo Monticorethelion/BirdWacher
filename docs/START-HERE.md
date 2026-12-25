@@ -6,6 +6,10 @@ porch, wait for birds, photograph them, run a bird-feeder livestream, and travel
 
 ## Status (2026-12-25)
 
+- **Version 1.22.1** (2026-12-25): New Year's redrawn in silver and gold (Monti: "Let's go with a silver and gold
+  look like sparkles"): a black and gold year banner as the focus, white string lights on the beam and the railing,
+  thin gold and silver spirals, gold and white fireworks, nothing on the floor. Settings has one "All holidays"
+  switch that turns every holiday off. No save version change.
 - **Version 1.22.0** (2026-12-25): **New Year** on the porch from December 27 to January 1 (streamers, a year banner,
   a paper chain and confetti) with fireworks on New Year's Eve and New Year's night, and about one visitor in four
   comes in a hat: a Santa hat from December 16 to 30, a party hat on December 31 and January 1. Both have a switch and a preview in Settings. No save change. See

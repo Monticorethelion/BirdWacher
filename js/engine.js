@@ -11,7 +11,7 @@
 import { BIRDS, BIRD_BY_ID, REGIONS } from './data/birds.js';
 import { EXPEDITIONS, EXPEDITION_BY_ID, EXPEDITION_BIRD_BY_ID } from './data/expeditions.js';
 import { VIEW_BY_ID, VIEWS_BY_REGION, pickViewId } from './data/views.js';
-import { HOLIDAY_BY_ID, holidayOn, pickHolidayPrefs } from './data/holidays.js';
+import { HOLIDAY_BY_ID, ALL_HOLIDAYS, holidayOn, pickHolidayPrefs } from './data/holidays.js';
 import { REGION_CLIMATE, SEASON_BY_MONTH, SEASON_NAMES, MIGRANT_MONTHS, SEASON_LOOKS, RARE_LOOKS, RARE_LOOK_DEFAULT } from './data/seasons.js';
 import { ITEMS, ITEM_BY_ID, SEED_SIZES, SIZE_BY_ID, PANTRY_LEVELS, STREAM_TREATS, TREAT_BY_ID, STREAM_TREAT_MAX, STREAM_STAGES, STAGE_BY_ID,
   STREAM_VESSELS, VESSEL_BY_ID, VESSEL_MAX, STREAM_DECOR, DECOR_BY_ID, STREAM_LOCATIONS, LOCATION_BY_ID, CRITTER_BY_ID, STREAM_LAYERS, STREAM_STYLE_OF } from './data/items.js';
@@ -2305,11 +2305,11 @@ export const actions = {
   }),
 
   /**
-   * Turn a holiday's porch decorations on or off. Payload {holidayId, on}. Free, looks only; works before a home is
+   * Turn a holiday's porch decorations on or off. Payload {holidayId, on}; holidayId 'all' is the one switch for every holiday. Free, looks only; works before a home is
    * chosen too. The save keeps only choices that differ from the holiday's default.
    */
   setHoliday: action((state, { holidayId, on }, now, events) => {
-    if (!HOLIDAY_BY_ID[holidayId]) return fail('unknown_holiday');
+    if (!HOLIDAY_BY_ID[holidayId] && holidayId !== ALL_HOLIDAYS.id) return fail('unknown_holiday');
     if (typeof on !== 'boolean') return fail('bad_choice');
     state.holidays = pickHolidayPrefs({ ...(state.holidays || {}), [holidayId]: on });
     events.push({ type: 'holidayChanged', at: now, holidayId, on });

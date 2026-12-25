@@ -32,6 +32,14 @@ clearly asked for or approved are here; ideas and open questions live in [BACKLO
 - **New Year's look:** "Let's push new years up a bit. Balloons are very small in comparison with everything else,
   which might be a good decision so they aren't huge and dominate the frame. They might be better left out." The
   balloons are gone; the year banner is bigger and the fireworks spread across the sky (Claude's polish).
+  Then "Let's push new years at least to 7", and after seeing the colourful paper version: "The decorations look a lot
+  like toys. Let's go with a silver and gold look like sparkles. Keep hanging items simple and make sure it all focuses
+  on the 2027 banner. Keep some white string lights involved." (with two reference pictures of gold and black party
+  kits). Monti confirmed the plan ("Assumed correctly"): a black and gold year banner, white string lights, a few thin
+  gold and silver spirals; the pink swags, coloured rosettes, coloured paper chain and floor confetti go; the fireworks
+  turn gold, silver and white; balloons stay out and the party hats stay as they are.
+- **One switch for every holiday:** "Add the general option to turn off holiday decorations". Settings has an "All
+  holidays" switch above the per-holiday ones; off means no decorations, hats, Santa or fireworks.
 - **More porch views per region:** "I would like to make a bunch more porch views pet [per] region. Different styles of
   porch views based on views in the region. Eastern backyard could have a forest view, maybe a coastal view. Moving
   house could offer different views in the same region. The goal is to match views to any players general

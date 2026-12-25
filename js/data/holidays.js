@@ -12,6 +12,7 @@
 //   holidayInRange(h, t) -> true when t falls on one of the holiday's days
 //   holidayWanted(h, prefs) -> the player's choice for that holiday, else its default
 //   holidayOn(regionId, t, prefs) -> the holiday to decorate for at that home and time, or null
+//   ALL_HOLIDAYS, holidaysAllOn(prefs) -> the one switch for every holiday at once (prefs.all === false turns them all off)
 //   pickHolidayPrefs(saved) -> what a save keeps: known ids with a choice that differs from the default, or null
 //   HATS, hatsOn(regionId, t, prefs) -> the hats visiting birds may wear at time t ('santa', 'party')
 //
@@ -26,7 +27,7 @@ export const HOLIDAYS = [
   },
   {
     id: 'new_year', name: 'New Year',
-    blurb: 'Streamers along the beam, a banner for the new year and a paper chain on the railing, December 27 to January 1. Fireworks on the last two nights.',
+    blurb: 'A black and gold banner for the new year, white string lights and gold and silver spirals, December 27 to January 1. Fireworks on the last two nights.',
     from: [12, 27], to: [1, 1], regions: 'all', defaultOn: true,
     fireworks: [[12, 31], [1, 1]],   // dusk and night on these days (and the small hours of the 1st), busiest round midnight
   },
@@ -44,8 +45,13 @@ export function holidayInRange(h, t) {
   const { month, day } = holidayDay(t), x = key(month, day), a = key(...h.from), b = key(...h.to);
   return a <= b ? x >= a && x <= b : x >= a || x <= b;
 }
-/** The player's choice for a holiday (state.holidays), else its default. */
+/** One switch for every holiday's decorations, hats, Santa and fireworks at once (Monti: "Add the general option to turn
+ *  off holiday decorations"). On by default; the save keeps {all: false} only while it is off. */
+export const ALL_HOLIDAYS = { id: 'all', name: 'All holidays', blurb: 'Decorations, hats, Santa and fireworks. Turn this off to keep the porch plain all year.', defaultOn: true };
+export function holidaysAllOn(prefs) { return !(prefs && typeof prefs === 'object' && prefs.all === false); }
+/** The player's choice for a holiday (state.holidays), else its default; nothing while every holiday is switched off. */
 export function holidayWanted(h, prefs) {
+  if (!holidaysAllOn(prefs)) return false;
   const v = prefs && typeof prefs === 'object' ? prefs[h.id] : undefined;
   return typeof v === 'boolean' ? v : !!h.defaultOn;
 }
@@ -62,6 +68,7 @@ export function holidayOn(regionId, t, prefs) {
 export function pickHolidayPrefs(saved) {
   if (!saved || typeof saved !== 'object' || Array.isArray(saved)) return null;
   const out = {};
+  if (saved.all === false) out.all = false;
   for (const h of HOLIDAYS) if (typeof saved[h.id] === 'boolean' && saved[h.id] !== !!h.defaultOn) out[h.id] = saved[h.id];
   return Object.keys(out).length ? out : null;
 }

@@ -379,20 +379,37 @@ regional."). Christmas comes first; the rest of the agreed list follows in date 
   sleigh and four reindeer, the lead one with a glowing red nose, cross the sky every minute or two, far off and behind
   the porch frame like the birds. Not with reduced motion, and not with Christmas switched off.
 - **Holiday hats.** From December 16 to 30 (Monti: "the last half of December", with no overlap) about one visitor in four wears a little red Santa hat for its whole visit, and on December 31 and January 1 a paper party hat instead (a striped cone with a paper tuft, one of four colourings per species). Each goes with its holiday's switch, and a preview shows its holiday's hat. The Santa hat is shown on the porch and on the bird's card; owls and photos stay as they are. It has a cream paper edge, goes a deeper crimson on red birds, sits forward on crested birds so the crest still shows, and is one plain shape, like a chocolate kiss bent over once, with a pom-pom on the point and a white fur band along the bottom, and no lines inside the red (Monti: "Santa hat should be one bent hershey kiss shape with pompom and fur lining on the hat"). The hat sits on the highest point of the head in every pose (Monti: "make sure the hat stays on top of their head when the move around"). It stays upright, except that when the head is thrown back (like the kookaburra laughing) it tips back toward the tail with it (Monti: "The hats should tilt back and left on top of the kookaburra pose"). It leans forward a little to peck and squashes in a fluff.
-- **New Year, December 27 to January 1** (Monti: "New year's can take over on the 27th through the first"). The same
-  at every home: crepe streamers twisted along the beam with curly ends and a pink ribbon drooping in swags below the
-  lights, a pennant banner with the year being welcomed (from December 27 it shows next year), no balloons (Monti: "They
-  might be better left out"), a paper chain with gold stars on the railing and cut-paper
-  confetti drifted against the posts and the rug. The warm porch lights stay.
+- **New Year, December 27 to January 1** (Monti: "New year's can take over on the 27th through the first"), in silver
+  and gold (Monti: "Let's go with a silver and gold look like sparkles. Keep hanging items simple and make sure it all
+  focuses on the 2027 banner. Keep some white string lights involved."). The same at every home: white string lights
+  in small scallops along the beam (clear glass by day, glowing at dusk and night, in place of the warm porch lights),
+  the year banner in the middle on a gold cord (black swallowtail flags trimmed in silver foil, with big gold-foil digits
+  and a fringe of glitter; from
+  December 27 it shows next year) hung from a gold and a silver pleated paper-fan rosette, gold and white glints and soft dots
+  clustered round it, thinning out away from it, and a pair of thin gold and silver spirals either side. A loose swag of small white lights on the railing; the
+  floor stays clear (no confetti, no balloons: Monti, "They might be better left out"). The set is centred on the
+  opening; at the Pacific coast, whose moon sits further left, it slides left, and a spiral above the sun or moon
+  stops short of it. After dark the gold and silver take only a touch of the night tint.
+  For shine (Monti: "Do shine now") the gold and silver are foil gradients with a bright band and a darker fold,
+  the rosettes have a bright edge, and a few glints round the banner twinkle slowly (not with reduced motion).
+  From each rosette a dense twist of gold and silver tinsel with white glints swags out to the beam's corner, behind
+  the lights. (Monti: "Do a few rounds, starting from the original(shine) and only make one change at a time." Each
+  change was kept only if a fresh critic, shown the version before and after unlabelled, picked it: the tinsel, then
+  denser foil tinsel, then the paper-fan rosettes in place of petal pom-poms, then the fireworks below. A warm glow
+  behind the banner was tried and dropped, because it greyed the black flags.)
 - **Fireworks** (Monti: "Fireworks for 4th of July and new years") on December 31 and January 1 from 5 PM to 5 AM
   (the porch's dusk and night), bursting far off in the sky behind the porch frame every few seconds, faster in the
   half hour either side of midnight on New Year's Eve (often two at once), and in quick volleys in the first three
-  minutes of the new year. Each shell rises as a spark with a wavy tail, then bursts in cut-paper petals: three kinds
-  (round, willow, ring) in party colours with no white or grey, so a fading burst stays coloured, and each burst
-  washes the sky round it in a soft glow of its colour
+  minutes of the new year. Each shell rises as a spark with a wavy tail, then bursts in cut paper: three kinds
+  (a starburst of thin rays from a bright flash with a star at each tip, or a willow). For New Year's the ones on the
+  left are big and gold, the ones on the right small and silver-white, each with a soft round glow behind it, one or two at a time, taking turns below the spirals out to the left and below the banner's right end. A burst keeps its full colour as it drifts and shrinks, then winks out in two quick steps, so it
+  never turns grey over the night sky. Apart from that soft glow they stay crisp paper, and fade in steps. They burst
+  in the open sky, higher out to the left and lower under the banner, clear of the rosettes and the moon
   (`js/art/fireworks.js`, to be shared with the Fourth of July). Not with reduced motion.
-- **Settings, "Holiday decorations":** a switch per holiday (Christmas on by default). The save keeps only choices
-  that differ from the default (`holidays`, an optional field; no save version change).
+- **Settings, "Holiday decorations":** one "All holidays" switch (Monti: "Add the general option to turn off holiday
+  decorations"; on by default), and under it, while it is on, a switch per holiday (Christmas on by default). With it
+  off there are no decorations, hats, Santa or fireworks; the previews still work. The save keeps only choices that
+  differ from the default (`holidays`, an optional field, `{all: false}` while everything is off; no save version change).
 - **Preview on the porch** (Settings): show any holiday at dawn, day, dusk or night right away, or "Christmas Eve, with
   Santa", which sends the sleigh over every 15 seconds. Scenery only (the birds keep the real time), never saved; a
   bar on the porch says what is shown and "Done" goes back to the real day.
