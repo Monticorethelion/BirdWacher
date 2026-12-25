@@ -5,6 +5,10 @@ clearly asked for or approved are here; ideas and open questions live in [BACKLO
 
 ## 2026-12-25
 
+- **Hints at other homes' holidays:** "Can we drop some hints if there are holidays going on in other places? Maybe in
+  the travel tab it says something about active holidays or upcoming ones? Ideally there are some descriptions about
+  them that are tasteful and informative but also short". Built in 1.27.0. The 30-day window, the wording of each
+  holiday's description and showing Hanukkah while it is off are Claude's.
 - **The rest of the holidays now:** "Let's implement the other holidays and hats too please", then on the first three
   (Valentine's Day, Lunar New Year, Easter): "Holidays look pretty good". Built in date order, in batches; batch 1 in
   1.23.0. Lengths are Claude's from the list Monti answered. Where Valentine's Day falls during Lunar New Year, the

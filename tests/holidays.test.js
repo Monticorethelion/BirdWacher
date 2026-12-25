@@ -434,3 +434,55 @@ test('holidays: batch 4 dresses its porches cleanly; the menorah lights one more
   assert.ok(!porchLayersSVG({ regionId: 'english_hedgerow', timeOfDay: 'day', holiday: 'bonfire_night' }).frame.includes('hol-crackle'));
   const fx = holidayFxSVG('thanksgiving', { timeOfDay: 'dusk' }); assertClean(fx, 'leaves'); assert.equal((fx.match(/class="sfx-fall"/g) || []).length, 9);
 });
+
+// Hints on the Travel desk at holidays other homes keep (1.27.0; Monti: "Can we drop some hints if there are holidays
+// going on in other places? Maybe in the travel tab it says something about active holidays or upcoming ones?").
+test('holiday hints: other homes\' holidays on now or soon, never the home\'s own, each with a short "about"', async () => {
+  const { holidayHints } = await import('../js/data/holidays.js');
+  for (const h of HOLIDAYS) {
+    assert.ok(typeof h.about === 'string' && h.about.length > 40 && h.about.length <= 190, `${h.id}: a short about`);
+    assert.doesNotMatch(h.about, /undefined|TODO/);
+  }
+  const ids = (r, t, p) => holidayHints(r, t, p).map((x) => `${x.holiday.id}${x.now ? '*' : ''}`);
+  // June at the hedgerow: Pride is on in the US homes, the Fourth of July is three weeks off
+  assert.deepEqual(ids('english_hedgerow', local(2027, 6, 10)), ['pride*', 'fourth_of_july']);
+  // the same day in the US: those are on the porch already, so nothing to hint at but the next of the rest
+  assert.deepEqual(ids('eastern_backyard', local(2027, 6, 10)), ['wattle_day']);
+  // late October in the outback: the Day of the Dead, Bonfire Night and Thanksgiving coming (Halloween and Diwali are everywhere)
+  assert.deepEqual(ids('outback_station', local(2027, 10, 28)), ['day_of_the_dead', 'bonfire_night', 'thanksgiving']);
+  const p = holidayHints('outback_station', local(2027, 10, 28))[0];
+  assert.deepEqual(p.regions, ['desert_canyon']);
+  assert.equal(p.inDays, 4);
+  assert.equal(p.from, new Date(2027, 10, 1).getTime());
+  assert.equal(p.to, new Date(2027, 10, 2).getTime());
+  // Hanukkah starts off, so it is hinted at everywhere until the player chooses
+  const hk = holidayHints('pacific_coast', local(2027, 12, 26)).find((x) => x.holiday.id === 'hanukkah');
+  assert.ok(hk && hk.now && hk.regions === 'all');
+  assert.ok(!holidayHints('pacific_coast', local(2027, 12, 26), { hanukkah: true }).some((x) => x.holiday.id === 'hanukkah'), 'switched on: on the porch already');
+  assert.ok(!holidayHints('pacific_coast', local(2027, 12, 26), { hanukkah: false }).some((x) => x.holiday.id === 'hanukkah'), 'switched off: the player chose');
+  // every holiday switched off: no hints at all
+  assert.deepEqual(holidayHints('english_hedgerow', local(2027, 6, 10), { all: false }), []);
+  // never empty while holidays are on: with nothing within the month, the next one is named
+  for (const r of SCENERY_REGIONS) for (let m = 1; m <= 12; m++) assert.ok(holidayHints(r, local(2027, m, 15)).length >= 1, `${r} in month ${m}`);
+});
+
+test('holiday hints on the Travel desk: names, places, dates and the about line, nothing unfilled', async () => {
+  const { holidaysHTML } = await import('../js/screens/travel.js');
+  const s = E.createInitialState(local(2027, 6, 10), 7);
+  s.homeRegion = 'english_hedgerow';
+  const html = holidaysHTML(s, local(2027, 6, 10));
+  assert.match(html, /Holidays elsewhere/);
+  assert.match(html, /<b>Pride<\/b>.*On now/s);
+  assert.match(html, /At Eastern Backyard, Pacific Coast and Desert Canyon &middot; till June 30/);
+  assert.match(html, /<b>Fourth of July<\/b>.*in 23 days/s);
+  assert.match(html, /July 3 to 5/);
+  assert.match(html, /Stonewall/);
+  assert.match(html, /Move house/);
+  assert.doesNotMatch(html, /undefined|null|NaN/);
+  s.holidays = { all: false };
+  assert.equal(holidaysHTML(s, local(2027, 6, 10)), '', 'hidden while every holiday is off');
+  s.holidays = null; s.homeRegion = 'pacific_coast';
+  const hk = holidaysHTML(s, local(2027, 12, 26));
+  assert.match(hk, /Everywhere, but off on your porch/);
+  assert.match(hk, /Turn it on in Settings/);
+});

@@ -787,3 +787,17 @@ button.tv-slot:active { background: rgba(59,47,42,.08); }
 @media (max-height: 700px) {
   .ob-views .vw-photo { aspect-ratio: 1; }
 }
+
+/* ---------- holidays elsewhere: hints at holidays other homes keep (1.27.0) ---------- */
+.tv-hol { position: relative; margin: 16px 4px 4px; padding: 12px 12px 8px; }
+.tv-hol > .label { font-size: 1.2rem; margin: 0 0 6px; }
+.tv-hol-row { padding: 8px 0 6px; border-top: 1px dashed rgba(59,47,42,.18); }
+.tv-hol > .label + .tv-hol-row { border-top: 0; padding-top: 2px; }
+.tv-hol-top { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
+.tv-hol-top b { font: 700 1.3rem/1.05 var(--font-hand); }
+.tv-hol-on { flex: none; font-size: .9rem; padding: 0 6px; border-color: var(--moss); color: var(--moss-ink); }
+.tv-hol-soon { flex: none; font-size: .9rem; white-space: nowrap; }
+.tv-hol-where { margin: 1px 0 3px; font-size: .88rem; line-height: 1.2; }
+.tv-hol-about { margin: 0; font-size: .92rem; line-height: 1.3; }
+.tv-hol-tip { margin: 3px 0 0; font-size: .85rem; font-style: italic; }
+.tv-hol-foot { margin: 6px 0 0; padding-top: 6px; border-top: 1px dashed rgba(59,47,42,.18); font-size: .85rem; line-height: 1.25; }
