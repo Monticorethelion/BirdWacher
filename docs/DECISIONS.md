@@ -5,6 +5,9 @@ clearly asked for or approved are here; ideas and open questions live in [BACKLO
 
 ## 2026-12-25
 
+- **Hats in photos:** "Santa hats are not making their way into pictures either. Not a huge deal but players might
+  expect to see that in the photo". Built in 1.22.2: the photo keeps the hat the bird wore when it was taken, also
+  after the holiday. Keeping it after the holiday, and party hats too, is how the request was read, not Monti's words.
 - **Holiday decorations on the porch:** "Can we include holiday decorations on the porches? I'm thinking it would be
   nice to have some Christmas lights. We could also do other holidays celebrated in the regions. So major holidays
   plus regional." On Claude's proposed list: "Let's use pride and 4th of July for all US locations. How long should
