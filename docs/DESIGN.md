@@ -132,6 +132,14 @@ explains that currency: where it comes from and what it buys (`js/help.js`).
   see you off and leave their gifts. The old home becomes a trip destination. You can't move to the region you are
   visiting on a trip right now. Seasons follow the new home's calendar.
 
+- **Porch views (1.20.0):** each home region has three views from the porch: its classic one and two more
+  (`js/data/views.js`). A view is only the scenery past the railing; the porch itself, the birds, prices, seasons and
+  luck stay the region's. The view is picked on the "Make this home" page and in the Move house sheet (default: the
+  new region's classic view), and changed any time, free, in the Travel screen's "Porch view" panel (`setView`).
+  The save keeps `homeView` (null = the classic view; a view of another region is ignored). Art: one file per region
+  in `js/art/views/`, registered at the bottom of `js/art/scenery.js`; every view has its own season recipes and
+  falling things, and keeps the two calm zones (top left under the beam, behind the feeder).
+
 ## Expeditions
 
 - Special trips to places that are nobody's home, to look for extremely rare birds. They open after your fifth trip.

@@ -10,6 +10,7 @@
 // on the state, so advancing in one big jump or in a thousand small steps gives the same result.
 import { BIRDS, BIRD_BY_ID, REGIONS } from './data/birds.js';
 import { EXPEDITIONS, EXPEDITION_BY_ID, EXPEDITION_BIRD_BY_ID } from './data/expeditions.js';
+import { VIEW_BY_ID, VIEWS_BY_REGION, pickViewId } from './data/views.js';
 import { REGION_CLIMATE, SEASON_BY_MONTH, SEASON_NAMES, MIGRANT_MONTHS, SEASON_LOOKS, RARE_LOOKS, RARE_LOOK_DEFAULT } from './data/seasons.js';
 import { ITEMS, ITEM_BY_ID, SEED_SIZES, SIZE_BY_ID, PANTRY_LEVELS, STREAM_TREATS, TREAT_BY_ID, STREAM_TREAT_MAX, STREAM_STAGES, STAGE_BY_ID,
   STREAM_VESSELS, VESSEL_BY_ID, VESSEL_MAX, STREAM_DECOR, DECOR_BY_ID, STREAM_LOCATIONS, LOCATION_BY_ID, CRITTER_BY_ID, STREAM_LAYERS, STREAM_STYLE_OF } from './data/items.js';
@@ -241,6 +242,7 @@ export function createInitialState(now = 0, seed) {
     rng: (seed === undefined ? hashInt(now % 2147483647, Math.floor(now / 2147483647)) : seed) >>> 0,
     nextId: 1,
     homeRegion: null,
+    homeView: null,                  // the porch view (js/data/views.js): null = the region's classic view. Scenery only.
     openingUntil: 0,                 // ms; the "settling in" opening runs until then (set by chooseHome)
     coins: T.start.coins, trinkets: T.start.trinkets, feathers: T.start.feathers,
     owned: { tray_feeder: 1, phone_cam: 1 },
@@ -289,6 +291,7 @@ export function migrate(saved) {
   s.rng = num(saved.rng, base.rng) >>> 0;
   s.nextId = Math.max(1, Math.floor(num(saved.nextId, 1)));
   s.homeRegion = REGION_BY_ID[saved.homeRegion] ? saved.homeRegion : null;
+  s.homeView = pickViewId(s.homeRegion, saved.homeView);   // a view of another region (or none) is the classic view
   // a missing or corrupt purse is 0 once the game is under way (never a free top-up to the starting purse);
   // only a save that never chose a home gets the starting purse back
   for (const c of ['coins', 'trinkets', 'feathers']) s[c] = Math.max(0, Math.floor(num(saved[c], s.homeRegion ? 0 : base[c])));
@@ -2236,11 +2239,12 @@ function flush(state, pred, now, events) {
 }
 
 export const actions = {
-  /** Pick where home is. Payload {regionId}. Once only. */
-  chooseHome: action((state, { regionId }, now, events) => {
+  /** Pick where home is. Payload {regionId, viewId?} (viewId: one of that region's porch views; default the classic). Once only. */
+  chooseHome: action((state, { regionId, viewId }, now, events) => {
     if (state.homeRegion) return fail('already_home');
     if (!REGION_BY_ID[regionId]) return fail('unknown_region');
     state.homeRegion = regionId;
+    state.homeView = pickViewId(regionId, viewId);
     state.rng = hashInt(state.rng, REGIONS.findIndex(r => r.id === regionId) + 1);   // every home gets its own opening rhythm
     state.homeList = BIRDS_IN[regionId].map(b => b.id);
     state.hidden = {};
@@ -2257,8 +2261,9 @@ export const actions = {
    * Move house to another region. Payload {regionId}. The porch (feeder, furniture, pantry, stream), purse and journal
    * come along; the new region's birds all join the list as locals; the old home's birds stay or go by TUNING.move.keep
    * and the old home becomes a trip destination. Birds on the porch at the time see you off (they leave their gifts).
+   * viewId (optional): which of the new region's porch views; default its classic view.
    */
-  moveHome: action((state, { regionId }, now, events) => {
+  moveHome: action((state, { regionId, viewId }, now, events) => {
     if (!state.homeRegion) return fail('no_home');
     if (!REGION_BY_ID[regionId]) return fail('unknown_region');
     if (regionId === state.homeRegion) return fail('home_region');
@@ -2270,6 +2275,7 @@ export const actions = {
     for (const v of state.visitors.slice()) depart(state, v, now, events, 'moved');
     state.waiting = [];
     state.homeRegion = regionId;
+    state.homeView = pickViewId(regionId, viewId);
     state.homeList = state.homeList.filter(id => !plan.drop.includes(id));
     for (const id of plan.gain) state.homeList.push(id);
     for (const id of plan.drop) delete state.hidden[id];
@@ -2278,6 +2284,21 @@ export const actions = {
     scheduleArrival(state, now);
     events.push({ type: 'homeMoved', at: now, from, regionId, gain: plan.gain, keep: plan.keep, drop: plan.drop, price: plan.price });
     return { from, regionId, gain: plan.gain, keep: plan.keep, drop: plan.drop, price: plan.price };
+  }),
+
+  /**
+   * Change the view from the porch to another of the home region's views. Payload {viewId} (the region's own id is its
+   * classic view). Free, and nothing else changes: same birds, same porch, same everything.
+   */
+  setView: action((state, { viewId }, now, events) => {
+    if (!state.homeRegion) return fail('no_home');
+    const v = VIEW_BY_ID[viewId];
+    if (!v || v.region !== state.homeRegion) return fail('unknown_view');
+    const from = state.homeView || state.homeRegion;
+    if (from === v.id) return fail('same_view');
+    state.homeView = pickViewId(state.homeRegion, v.id);
+    events.push({ type: 'viewChanged', at: now, from, viewId: v.id });
+    return { from, viewId: v.id };
   }),
 
   /** Buy an item. Payload {itemId, qty?, size?} (qty and size only for seed: size 'bag' | 'sack' | 'crate'). */
@@ -3374,6 +3395,15 @@ export function moveOptions(state) {
     const reason = state.trip && state.trip.regionId === r.id ? 'trip_there' : !affordable ? 'cannot_afford' : null;
     return { ...plan, region: r, affordable, available: !reason, reason };
   });
+}
+// ───────────── porch views ─────────────
+/** The porch view to draw: state.homeView, or the home region's classic view (its region id); null with no home. */
+export function homeViewOf(state) { return state.homeRegion ? state.homeView || state.homeRegion : null; }
+/** The home region's porch views in display order, each `{...view, current}`. Changing among them is free (setView). */
+export function viewOptions(state, regionId = state.homeRegion) {
+  if (!regionId) return [];
+  const cur = regionId === state.homeRegion ? homeViewOf(state) : regionId;
+  return (VIEWS_BY_REGION[regionId] || []).map(v => ({ ...v, current: v.id === cur }));
 }
 /** The trip in progress (or null): timing plus what has been sighted so far. */
 export function tripStatus(state, now = state.lastTick) {

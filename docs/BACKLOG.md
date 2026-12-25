@@ -90,6 +90,15 @@ Ideas, open questions and unbuilt plans. Nothing here is decided. When Monti app
 
 ## Critic leftovers (latest round of each part)
 
+**Porch views (1.20.0)**, final critic after 3 loops (out of 10), then a polish pass on the shapes it flagged (not
+re-scored): Hardwood woods 6.5, Salt marsh shore 8, Redwood grove 7, Mountain lake 7.5, Adobe town 7.5, Cottonwood
+creek 7, Village green 7, Seaside 7.5, Jungle river 7, Volcano view 7, Gum creek 7.5, Bush coast 7.5. Leftovers:
+woods' middle trees still a little toy-like and the band busy; redwoods have no open sky and spring is close to
+summer; the desert monsoon clouds touch the top-left toy zone; village and seaside crowd their buildings into a band
+with an empty lower meadow; jungle river water still reads a little flat; outback creek gum and coast headland fill
+part of the top-left zone; a "bush coast" is a loose fit for an "outback station" region (Monti may prefer another
+theme). The new views run 100-180 KB per SVG with a season, at or above the classic views' top.
+
 Latest scores, ours vs benchmark, out of 10:
 
 | Part | Score | Benchmark |

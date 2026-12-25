@@ -6,6 +6,15 @@ porch, wait for birds, photograph them, run a bird-feeder livestream, and travel
 
 ## Status (2026-12-25)
 
+- **Version 1.20.0** (2026-12-25): **porch views**. Every home region has two new views from the porch beside the one
+  it always had, 18 in all, each with its own seasons: Eastern Backyard (Hardwood woods, Salt marsh shore), Pacific
+  Coast (Redwood grove, Mountain lake), Desert Canyon (Adobe town, Cottonwood creek), English Hedgerow (Village green,
+  Seaside), Rainforest Lodge (Jungle river, Volcano view) and Outback Station (Gum creek, Bush coast). You pick one
+  when you choose a home or move house, and can change it any time for free on the Travel screen ("Porch view").
+  A view is scenery only: birds, prices and seasons stay the region's. Current players keep the view they have. No
+  save version change (an optional `homeView` field). Birds flying past stay behind the porch and everything on it
+  in every view (tested). Built over 3 builder and critic loops per region, then a final critic and a polish pass:
+  final scores 6.5 to 8 of 10 (see [BACKLOG.md](BACKLOG.md)). See [DESIGN.md](DESIGN.md), "Porch views".
 - **Version 1.19.0** (2026-12-25): male and female nicknames. A species whose female looks different now has a
   nickname for him and another for her, and the player can rename any bird from its journal page (or name it before
   the porch does). The porch's bird card shows the visiting bird's own name. Names are kept in the save (an optional
