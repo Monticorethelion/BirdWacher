@@ -23,7 +23,9 @@ clearly asked for or approved are here; ideas and open questions live in [BACKLO
   Maybe a little bit of curve backwards. More recognizable than the curvy s looking hat right now." With a picture:
   "This might even be too much. But this idea. Don't get complicated with it", then "can we move the pompous up and
   back a little, and draw a little line like the attached picture to separate the parts of the hat visually" and
-  "Redraw the whole thing vs making minor corrections please." Dates: "Christmas hats should last for the last half
+  "Redraw the whole thing vs making minor corrections please." Then: "Santa hat should be one bent hershey kiss shape
+  with pompom and fur lining on the hat. Right now it's a blob with weirdly placed lines inside it. Redraw again
+  please" (built that way). Dates: "Christmas hats should last for the last half
   of December", and on New Year hats: "Let's do new year's hats from the 31st through the 1st. No overlapping hats".
   Built: Santa hats December 16 to 30, paper party hats December 31 and January 1. The party hat's look (a striped
   cone with a paper tuft) is Claude's.
