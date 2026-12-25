@@ -1362,8 +1362,26 @@ function nyBanner(k, year, [ax, bx]) {
   for (const [j, [x, y, r]] of [[ax - 4, ay + 46, 3.4], [bx + 6, ay + 40, 3.8], [cx - 30, ay + fh + 18, 2.8], [cx + 34, ay + fh + 14, 3]].entries()) sp += nyTwinkle(x, y, r, j % 2 ? '#fff3c0' : '#ffffff', 0.6 + j * 1.1);
   k.raw(sp);
 }
+function nyTinselSwag(k, a, b, sag) {
+  // a gold and silver tinsel rope in one soft swag: a gold core, a halo of short foil strands, bright streaks along it
+  const pts = []; for (let i = 0; i <= 28; i++) { const t = i / 28; pts.push([a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t + sag * 4 * t * (1 - t)]); }
+  k.line(pts.map(([x, y]) => [x + 0.8, y + 2]), '#1f1820', 4.6, { smooth: true, o: 0.18 });
+  k.line(pts, nyC(k, NY_GOLD[0], 0.35), 3.2, { smooth: true });
+  let s = '';
+  pts.forEach(([x, y], i) => {
+    for (let j = 0; j < 7; j++) {
+      const an = (i * 1.9 + j * 0.9) % (Math.PI * 2), r = 3.4 + ((i * 3 + j) % 4) * 0.9, c = (i + j) % 3 === 0 ? NY_SILVER[(i + j) % 2 ? 1 : 2] : NY_GOLD[1 + ((i + j) % 2)];
+      s += `<path d="M${f(x)} ${f(y)}l${f(Math.cos(an) * r)} ${f(Math.sin(an) * r)}" stroke="${nyC(k, c, 0.35)}" stroke-width="1" stroke-linecap="round"/>`;
+    }
+  });
+  k.raw(`<g fill="none">${s}</g>`);
+  k.line(pts.map(([x, y]) => [x - 0.4, y - 1]), '#fff6d0', 0.7, { smooth: true, o: 0.7 });
+  return pts;
+}
 function nyBeam(k, ends, lit, rid) {
   const [ax, bx] = ends, R = REGION[rid] || {}, sx = R.sunX || 304, sy = R.sunY || 80;
+  // gold and silver tinsel swagged from each beam corner to the banner's pom-poms, behind the white lights
+  for (const [a, b] of [[[12, 17], [ax - 4, NY_PIN_Y + 4]], [[bx + 4, NY_PIN_Y + 4], [POST_X - 4, 17]]]) if (b[0] - a[0] > 24) nyTinselSwag(k, a, b, 18);
   nyLights(k, lit);
   // a spiral above the sun or moon stops short of it
   const nySpiral = (k2, x, y0, len, cols, turns) => nySpiralAt(k2, x, y0, Math.abs(x - sx) < 40 ? Math.min(len, Math.max(14, sy - 36 - y0)) : len, cols, Math.abs(x - sx) < 40 ? Math.max(1.5, turns * 0.45) : turns);
