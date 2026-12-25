@@ -338,8 +338,11 @@ function sky(k, R) {
     const ph = rnd() * 6, amp = 4 + rnd() * 3;
     k.torn((x) => hz * t + Math.sin(x / 80 + ph) * amp, mix(cols[i + 2], cols[i + 1], 0.25), { raw: true, jag: 1.6, rimW: 1.4, so: 0.04, o: 0.5 });
   });
-  // sun / moon
-  if (tod === 'night') {
+  // sun / moon (a view under trees can ask for R.softSun: only the glow of the light, never a disc or a moon)
+  if (R.softSun) {
+    if (tod === 'night') for (let i = 0; i < 12; i++) k.dot(rnd() * W, 40 + rnd() * (hz - 60), 0.7 + rnd() * 0.7, '#fdf6dc', { raw: true, o: 0.4 + rnd() * 0.3 });
+    else k.glow(tod === 'day' ? R.sunX || 290 : tod === 'dawn' ? R.dawnX || 96 : R.duskX || 286, tod === 'day' ? R.sunY || 66 : hz - 40, 130, tod === 'dusk' ? '#ffc56e' : '#fff6d8', tod === 'day' ? 0.35 : 0.45);
+  } else if (tod === 'night') {
     for (let i = 0; i < 30; i++) {
       const x = rnd() * W, y = 50 + rnd() * (hz - 70), big = i % 5 === 0;
       if (big) k.raw(`<path d="${star(x, y, 3.6 + rnd() * 2.2, rnd() * 72)}" fill="#fdf3c9" opacity="${f(0.8 + rnd() * 0.2)}"/>`);
