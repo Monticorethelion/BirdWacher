@@ -378,6 +378,19 @@ regional."). Christmas comes first; the rest of the agreed list follows in date 
 - **Santa on Christmas Eve.** From 6 PM on December 24 to 6 AM on December 25 (phone time; Monti's window) Santa's
   sleigh and four reindeer, the lead one with a glowing red nose, cross the sky every minute or two, far off and behind
   the porch frame like the birds. Not with reduced motion, and not with Christmas switched off.
+- **Holiday hats.** From December 16 to 30 (Monti: "the last half of December", with no overlap) about one visitor in four wears a little red Santa hat for its whole visit, and on December 31 and January 1 a paper party hat instead (a striped cone with a paper tuft, one of four colourings per species). Each goes with its holiday's switch, and a preview shows its holiday's hat. The Santa hat is shown on the porch and on the bird's card; owls and photos stay as they are. It has a cream paper edge, goes a deeper crimson on red birds, sits forward on crested birds so the crest still shows, and is one plain shape, like a chocolate kiss bent over once, with a pom-pom on the point and a white fur band along the bottom, and no lines inside the red (Monti: "Santa hat should be one bent hershey kiss shape with pompom and fur lining on the hat"). The hat sits on the highest point of the head in every pose (Monti: "make sure the hat stays on top of their head when the move around"). It stays upright, except that when the head is thrown back (like the kookaburra laughing) it tips back toward the tail with it (Monti: "The hats should tilt back and left on top of the kookaburra pose"). It leans forward a little to peck and squashes in a fluff.
+- **New Year, December 27 to January 1** (Monti: "New year's can take over on the 27th through the first"). The same
+  at every home: crepe streamers twisted along the beam with curly ends and a pink ribbon drooping in swags below the
+  lights, a pennant banner with the year being welcomed (from December 27 it shows next year), no balloons (Monti: "They
+  might be better left out"), a paper chain with gold stars on the railing and cut-paper
+  confetti drifted against the posts and the rug. The warm porch lights stay.
+- **Fireworks** (Monti: "Fireworks for 4th of July and new years") on December 31 and January 1 from 5 PM to 5 AM
+  (the porch's dusk and night), bursting far off in the sky behind the porch frame every few seconds, faster in the
+  half hour either side of midnight on New Year's Eve (often two at once), and in quick volleys in the first three
+  minutes of the new year. Each shell rises as a spark with a wavy tail, then bursts in cut-paper petals: three kinds
+  (round, willow, ring) in party colours with no white or grey, so a fading burst stays coloured, and each burst
+  washes the sky round it in a soft glow of its colour
+  (`js/art/fireworks.js`, to be shared with the Fourth of July). Not with reduced motion.
 - **Settings, "Holiday decorations":** a switch per holiday (Christmas on by default). The save keeps only choices
   that differ from the default (`holidays`, an optional field; no save version change).
 - **Preview on the porch** (Settings): show any holiday at dawn, day, dusk or night right away, or "Christmas Eve, with

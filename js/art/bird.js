@@ -8,6 +8,7 @@
 //   signaturePose(speciesId)                                        -> the pose where that species does its own thing
 //   birdSVG(id, { props: false }) leaves out the bird's own branch, wire or snag (and hanging poses) so it sits on the porch.
 //   birdSVG(id, { gift: true }) draws the bird carrying its keepsake. Unknown ids warn and return a dashed "?" placeholder.
+//   birdSVG(id, { hat: 'santa' | 'party' }) puts a tiny Santa hat on its head (Christmas visitors on the porch).
 //
 // On top of the shared six-pose rig every species has a signature layer (see SIG): woodpeckers cling to a snag and
 // hammer, hummingbirds hover on blurred wings, some birds hang upside down, others stride, hop, fan a tail or crest,
@@ -2463,6 +2464,64 @@ const WING_FLY = [[-0.04, -0.34], [0.3, -0.5], [0.68, -0.42], [0.92, -0.24], [1.
 const WING_HUM = [[0, -0.2], [0.45, -0.34], [0.86, -0.2], [1.02, 0.04, 1], [0.6, 0.3], [0.2, 0.34], [0, 0.22]];
 const hhOf = (a, b, t) => Math.hypot(a * Math.sin(t * D2R), b * Math.cos(t * D2R));
 
+// A tiny Santa hat in head space (unit = head radius, +x toward the bill, -y up): set back on the crown at a jaunty
+// angle, its red tip flopping down behind the head, a white fur band and pompom. lift: sits a little higher on a crest.
+// a tiny Santa hat in head space (unit R, +x toward the bill, -y up), drawn in its own hat space and set on the crown.
+// One plain shape, like a chocolate kiss bent over once: a round base that narrows to a point, the point flopped back
+// with a pom-pom on it, and a white fur band along the bottom (Monti: "one bent hershey kiss shape with pompom and fur
+// lining on the hat"). No lines inside the red. A cream paper edge round it keeps it apart from any plumage; on a red
+// bird the cloth goes a deeper crimson. A crested bird wears it pushed forward (opts: { lift, dx, deep })
+function santaHatSVG(R, { lift = 0, dx = 0.1, deep = false } = {}) {
+  const S = 0.86, cx = dx - 0.12, cy = -0.44;
+  const X = (u) => (u * S + cx) * R, Y = (v) => (v * S + cy - lift) * R;
+  const P = (u, v) => `${f(X(u))} ${f(Y(v))}`;
+  const red = deep ? '#a31d2a' : '#d42f2a', fur = '#fbf6ec', line = '#5a463a', edge = '#fffaf0';
+  // the kiss: up the front with a full belly, narrowing into the point, which bends over the top and down the back
+  const tip = [-1.02, -1.3];
+  const capD = `M${P(0.86, -0.3)}`
+    + `C${P(0.98, -0.72)} ${P(0.5, -0.96)} ${P(0.3, -1.3)}`          // the front: round at the base, pinching in
+    + `C${P(0.16, -1.5)} ${P(-0.3, -1.68)} ${P(-0.7, -1.55)}`        // over the bend
+    + `C${P(-0.84, -1.5)} ${P(-0.96, -1.42)} ${P(...tip)}`           // down to the point
+    + `C${P(-0.76, -1.3)} ${P(-0.6, -1.18)} ${P(-0.56, -0.98)}`      // back under the bend, only a little hollow
+    + `C${P(-0.54, -0.76)} ${P(-0.9, -0.62)} ${P(-0.86, -0.3)}Z`;    // and the back's belly down to the band
+  // the fur band: a soft rounded roll arched over the crown
+  const bandD = `M${P(-1.02, -0.34)}C${P(-1.08, -0.6)} ${P(-0.6, -0.66)} ${P(0, -0.66)}C${P(0.6, -0.66)} ${P(1.08, -0.6)} ${P(1.02, -0.34)}`
+    + `C${P(1.1, -0.1)} ${P(0.98, 0.02)} ${P(0.84, 0)}C${P(0.4, -0.12)} ${P(-0.4, -0.12)} ${P(-0.84, 0)}C${P(-0.98, 0.02)} ${P(-1.1, -0.1)} ${P(-1.02, -0.34)}Z`;
+  const pc = [tip[0] - 0.06, tip[1] + 0.06], pr = 0.3 * S * R;
+  const ew = f(Math.max(1.8, R * 0.18)), lw = f(Math.max(0.6, R * 0.055));
+  return `<g class="bird-hat" stroke-linejoin="round">`
+    + `<g fill="${edge}" stroke="${edge}" stroke-width="${ew}"><path d="${capD}"/><path d="${bandD}"/><circle cx="${f(X(pc[0]))}" cy="${f(Y(pc[1]))}" r="${f(pr)}"/></g>`
+    + `<path d="${capD}" fill="${red}" stroke="${line}" stroke-width="${lw}"/>`
+    + `<circle cx="${f(X(pc[0]))}" cy="${f(Y(pc[1]))}" r="${f(pr)}" fill="${fur}" stroke="${line}" stroke-width="${lw}"/>`
+    + `<path d="${bandD}" fill="${fur}" stroke="${line}" stroke-width="${lw}"/>`
+    + `</g>`;
+}
+// a paper party hat for New Year in head space: a striped cone set a little back on the crown with a paper tuft on the
+// point, in one of four party colourings (picked by the species, so every bird of a kind matches) (opts: { lift, dx, id })
+const PARTY_COLS = [['#f2b632', '#e8506a'], ['#3f9a9a', '#f2b632'], ['#e8506a', '#fff2d0'], ['#5a6fd0', '#f2b632']];
+function partyHatSVG(R, { lift = 0, dx = 0.1, id = '' } = {}) {
+  let hsh = 7; for (const ch of String(id)) hsh = (hsh * 31 + ch.charCodeAt(0)) >>> 0;
+  const [c1, c2] = PARTY_COLS[hsh % PARTY_COLS.length], line = '#5a463a', edge = '#fffaf0';
+  const X = (u) => (u + dx - 0.1) * R, Y = (v) => (v - lift) * R, P = ([u, v]) => `${f(X(u))} ${f(Y(v))}`;
+  const bl = [-0.66, -0.74], br = [0.44, -0.84], ap = [-0.32, -1.84];
+  const at = (a, t) => [a[0] + (ap[0] - a[0]) * t, a[1] + (ap[1] - a[1]) * t];
+  const cone = `M${P(bl)}L${P(ap)}L${P(br)}Q${P([-0.1, -0.68])} ${P(bl)}Z`;
+  // two diagonal stripes, each a band between the cone's sides
+  let stripes = '';
+  for (const [t1, t2] of [[0.18, 0.32], [0.5, 0.64]]) stripes += `<path d="M${P(at(bl, t1))}L${P(at(br, t1 + 0.1))}L${P(at(br, t2 + 0.1))}L${P(at(bl, t2))}Z" fill="${c2}"/>`;
+  // the paper tuft on the point: a little fan of cut strips
+  let tuft = '';
+  for (let i = 0; i < 5; i++) { const a = -Math.PI / 2 + (i - 2) * 0.42, l = 0.28; tuft += `<path d="M${P(ap)}L${P([ap[0] + Math.cos(a) * l, ap[1] + Math.sin(a) * l])}" stroke="${i % 2 ? c1 : c2}" stroke-width="${f(R * 0.13)}" stroke-linecap="round"/>`; }
+  const ew = f(Math.max(1.8, R * 0.18)), lw = f(Math.max(0.6, R * 0.055));
+  return `<g class="bird-hat" stroke-linejoin="round">`
+    + `<g fill="${edge}" stroke="${edge}" stroke-width="${ew}"><path d="${cone}"/></g>`
+    + tuft
+    + `<path d="${cone}" fill="${c1}"/>${stripes}<path d="${cone}" fill="none" stroke="${line}" stroke-width="${lw}"/>`
+    + `<path d="M${P(at(bl, 0.08))}L${P(at(bl, 0.86))}" stroke="#ffffff" stroke-width="${f(R * 0.08)}" stroke-linecap="round" opacity=".35"/>`
+    + `</g>`;
+}
+// a body colour that a red hat would vanish into
+function reddish(hex) { const m = /^#?([0-9a-f]{6})$/i.exec(hex || ''); if (!m) return false; const n = parseInt(m[1], 16), r = n >> 16, g = (n >> 8) & 255, b = n & 255; return r > 150 && g < 110 && b < 110; }
 function build(id, c0, pose, uid, flip, opts = {}) {
   RND = rngFrom(id);
   CUID = uid; PN = 0;
@@ -2753,6 +2812,18 @@ function build(id, c0, pose, uid, flip, opts = {}) {
   if (P.blush && !c.dark && !c.noBlush) H += `<ellipse cx="${f(0.2 * R)}" cy="${f(0.34 * R)}" rx="${f(0.2 * R)}" ry="${f(0.13 * R)}" fill="#f0817a" opacity=".42"/>`; // noBlush: a species whose face patch must stay clean (default off)
   if (front) H += bill;
   H += eyeSVG(c.eye, R, P.eye, c.dark, P.eye === 'open' ? face : {});
+  if ((opts.hat === 'santa' || opts.hat === 'party') && !P.tuck) {
+    // the hat stays upright on top of the head whatever the head does: its seat goes to the point of the crown that is
+    // highest in the scene right now (not the head's own top, which slides to the back when a bird throws its head
+    // back to sing), and it is turned back level. It answers the pose: tipped forward to peck, squashed in a fluff; a
+    // little bigger than life so it reads at porch size
+    const m = P.flipHead ? -1 : 1, d = 0.6 * R;
+    // a head thrown back (bill up) takes the hat back with it part of the way, tipped back and toward the tail (Monti)
+    const tipBack = headRot < 0 ? 0.55 : 0, rest = headRot * (1 - tipBack), th = (rest * Math.PI) / 180;
+    const poseLean = pose === 'peck' ? 14 : 0, sq = pose === 'fluff' ? ' scale(1.1 .86)' : '';
+    const seat = `translate(${f(-Math.sin(th) * d * m)} ${f(-Math.cos(th) * d)}) rotate(${f(-rest * m + poseLean)})`;
+    H += `<g transform="${seat} scale(1.12)${sq} translate(0 ${f(d)})">${opts.hat === 'party' ? partyHatSVG(R, { lift: c.crest ? 0.12 : 0, dx: c.crest ? 0.3 : 0.1, id }) : santaHatSVG(R, { lift: c.crest ? 0.12 : 0, dx: c.crest ? 0.3 : 0.1, deep: reddish(c.body) || reddish(hc) })}</g>`;
+  }   // a holiday hat for a visitor (porch only)
   const headT = `translate(${f(hx)} ${f(hy)}) rotate(${f(headRot)})${P.tuck || P.flipHead ? ' scale(-1 1)' : ''}`;
   const headG = `<g transform="${headT}">${H}</g>`;
   if (c.hlow && !P.tuck && !P.sink) out += `<clipPath id="${uid}hl"><use href="#${uid}bs" transform="${bodyT}"/></clipPath><g clip-path="url(#${uid}hl)"><g transform="${headT}">${c.hlow.filter((m) => !(m.off && (m.off.includes(pose) || offNp(m) || (P.flipHead && m.off.includes('flip'))))).map((m) => markSVG(hsp, m)).join('')}</g></g>`; // hlow: head-space marks carried on down over the body under the head (clipped to the body), so a throat patch can hang below the round head with a straight lower edge and move with the head; a mark's off: the poses that hide it, 'flip' also whenever the head is turned round (a nape patch that would land on the throat) (default none)
@@ -3054,7 +3125,7 @@ function unknownBird(id, size, flip) {
  * species fluffs in its puddle or sand only there; elsewhere without props (a feeder, the cam's dishes) it fluffs up dry.
  * An unknown species id warns once on the console and returns a dashed "?" placeholder (data-unknown="1").
  */
-export function birdSVG(speciesId, { pose = 'perch', size = 96, flip = false, gift = false, strict = false, edge, variant, props, morph, bath } = {}) {
+export function birdSVG(speciesId, { pose = 'perch', size = 96, flip = false, gift = false, strict = false, edge, variant, props, morph, bath, hat } = {}) {
   if (morph === 'blue') { if (VARIANTS[speciesId] && VARIANTS[speciesId].blue) variant = 'blue'; morph = undefined; }   // the budgie's blue is its own look
   if (morph && !BIRD_MORPHS.includes(morph)) { if (strict) throw new Error(`[bird art] unknown morph "${morph}"`); morph = undefined; }
   if (isOwl(speciesId)) return owlSVG(speciesId, { pose, size, flip, gift, variant, props, morph, edge, strict });
@@ -3067,7 +3138,7 @@ export function birdSVG(speciesId, { pose = 'perch', size = 96, flip = false, gi
   LOD = px <= 56 ? 1 : 0;
   let inner;
   try {
-    inner = build(String(speciesId), cfg, pose, uid, !!flip, { gift, variant, props, morph, bath });
+    inner = build(String(speciesId), cfg, pose, uid, !!flip, { gift, variant, props, morph, bath, hat });
     if (pose === 'sleep' && props !== false && !gift && SIG[speciesId] && SIG[speciesId].huddle) {
       // a roosting huddle (Inca dove): one more dove beside it and one sitting on top of the pair, a little pyramid; the
       // three are drawn smaller so the stack fits the box, the front bird keeps its Zs

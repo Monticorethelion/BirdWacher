@@ -6,6 +6,11 @@ porch, wait for birds, photograph them, run a bird-feeder livestream, and travel
 
 ## Status (2026-12-25)
 
+- **Version 1.22.0** (2026-12-25): **New Year** on the porch from December 27 to January 1 (streamers, a year banner,
+  a paper chain and confetti) with fireworks on New Year's Eve and New Year's night, and about one visitor in four
+  comes in a hat: a Santa hat from December 16 to 30, a party hat on December 31 and January 1. Both have a switch and a preview in Settings. No save change. See
+  [DESIGN.md](DESIGN.md), "Holidays".
+
 - **Version 1.21.0** (2026-12-25): **holiday decorations**, starting with Christmas. From December 13 to 26 by the
   phone's date every porch gets coloured bulbs along the beam (they twinkle after dark), a wreath on the corner post
   and greenery with bows on the railing, each home its own way (holly in England, a chile wreath and luminarias in the

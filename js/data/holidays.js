@@ -13,15 +13,22 @@
 //   holidayWanted(h, prefs) -> the player's choice for that holiday, else its default
 //   holidayOn(regionId, t, prefs) -> the holiday to decorate for at that home and time, or null
 //   pickHolidayPrefs(saved) -> what a save keeps: known ids with a choice that differs from the default, or null
+//   HATS, hatsOn(regionId, t, prefs) -> the hats visiting birds may wear at time t ('santa', 'party')
 //
 // Monti's dates (2026-12-25): Christmas runs the 12 days before Christmas, Christmas Day and the 26th (December 13
-// to 26); New Year takes over on the 27th and runs through January 1 (to come).
+// to 26); New Year takes over on the 27th and runs through January 1, with fireworks on its last two nights.
 
 export const HOLIDAYS = [
   {
     id: 'christmas', name: 'Christmas',
     blurb: 'Coloured lights along the beam, a wreath on the post and greenery on the railing, December 13 to 26.',
     from: [12, 13], to: [12, 26], regions: 'all', defaultOn: true,
+  },
+  {
+    id: 'new_year', name: 'New Year',
+    blurb: 'Streamers along the beam, a banner for the new year and a paper chain on the railing, December 27 to January 1. Fireworks on the last two nights.',
+    from: [12, 27], to: [1, 1], regions: 'all', defaultOn: true,
+    fireworks: [[12, 31], [1, 1]],   // dusk and night on these days (and the small hours of the 1st), busiest round midnight
   },
 ];
 export const HOLIDAY_BY_ID = Object.fromEntries(HOLIDAYS.map(h => [h.id, h]));
@@ -59,6 +66,20 @@ export function pickHolidayPrefs(saved) {
   return Object.keys(out).length ? out : null;
 }
 
+/** Hats some visiting birds wear (about one in four, picked in js/screens/porch.js), never two kinds at once: a Santa
+ *  hat in the last half of December up to the 30th, then a paper party hat on December 31 and January 1 (Monti,
+ *  2026-12-25: "Christmas hats should last for the last half of December"; "Let's do new year's hats from the 31st
+ *  through the 1st. No overlapping hats"). Each goes with its holiday's switch. */
+export const HATS = [
+  { id: 'santa', holiday: 'christmas', from: [12, 16], to: [12, 30] },
+  { id: 'party', holiday: 'new_year', from: [12, 31], to: [1, 1] },
+];
+/** The hats birds may wear at time t: a list of hat ids ([] when none). */
+export function hatsOn(regionId, t, prefs) {
+  if (!regionId) return [];
+  return HATS.filter(h => HOLIDAY_BY_ID[h.holiday] && holidayWanted(HOLIDAY_BY_ID[h.holiday], prefs) && holidayInRange(h, t)).map(h => h.id);
+}
+
 /** Christmas Eve: Santa's sleigh crosses the sky now and then from 6 PM on December 24 to 6 AM on December 25, by the
  *  phone's clock (Monti, 2026-12-25), wherever Christmas decorations are on. */
 export const SANTA_WINDOW = { holiday: 'christmas', from: [12, 24, 18], to: [12, 25, 6] };
@@ -68,4 +89,19 @@ export function santaFlying(regionId, t, prefs) {
   const d = new Date(t), m = d.getMonth() + 1, day = d.getDate(), hr = d.getHours();
   const [fm, fd, fh] = SANTA_WINDOW.from, [tm, td, th] = SANTA_WINDOW.to;
   return (m === fm && day === fd && hr >= fh) || (m === tm && day === td && hr < th);
+}
+
+/** Fireworks over the porch at time t: on a holiday's fireworks days, at dusk and night by the phone's clock (5 PM to
+ *  5 AM, the porch's own dusk and night), wherever that holiday's decorations are on. Returns
+ *  { holiday, busy, finale } (busy: the half hour either side of midnight on New Year's Eve; finale: the first three
+ *  minutes of the new year, when the fireworks come in volleys) or null. */
+export function fireworksOn(regionId, t, prefs) {
+  const h = holidayOn(regionId, t, prefs);
+  if (!h || !h.fireworks) return null;
+  const d = new Date(t), hr = d.getHours(), m = d.getMonth() + 1, day = d.getDate();
+  if (hr >= 5 && hr < 17) return null;
+  if (!h.fireworks.some(([fm, fd]) => fm === m && fd === day)) return null;
+  const busy = (m === 12 && day === 31 && hr === 23 && d.getMinutes() >= 30) || (m === 1 && day === 1 && hr === 0 && d.getMinutes() < 30);
+  const finale = m === 1 && day === 1 && hr === 0 && d.getMinutes() < 3;   // the first minutes of the year: a volley
+  return { holiday: h.id, busy, finale };
 }

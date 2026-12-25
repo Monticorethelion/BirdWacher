@@ -19,6 +19,19 @@ clearly asked for or approved are here; ideas and open questions live in [BACKLO
   the 25th. Maybe like 6pm to 6am." Built in 1.21.0, with a holiday preview in Settings so the fly-by can be seen
   outside its window (Monti's message asked for a way to check it after the window had passed). Fireworks for the
   Fourth of July and New Year come with those holidays.
+- **Holiday hats:** on the Santa hat's look: "Keep a triangular classic look without the over the back style please.
+  Maybe a little bit of curve backwards. More recognizable than the curvy s looking hat right now." With a picture:
+  "This might even be too much. But this idea. Don't get complicated with it", then "can we move the pompous up and
+  back a little, and draw a little line like the attached picture to separate the parts of the hat visually" and
+  "Redraw the whole thing vs making minor corrections please." Then: "Santa hat should be one bent hershey kiss shape
+  with pompom and fur lining on the hat. Right now it's a blob with weirdly placed lines inside it. Redraw again
+  please" (built that way). Dates: "Christmas hats should last for the last half
+  of December", and on New Year hats: "Let's do new year's hats from the 31st through the 1st. No overlapping hats".
+  Built: Santa hats December 16 to 30, paper party hats December 31 and January 1. The party hat's look (a striped
+  cone with a paper tuft) is Claude's.
+- **New Year's look:** "Let's push new years up a bit. Balloons are very small in comparison with everything else,
+  which might be a good decision so they aren't huge and dominate the frame. They might be better left out." The
+  balloons are gone; the year banner is bigger and the fireworks spread across the sky (Claude's polish).
 - **More porch views per region:** "I would like to make a bunch more porch views pet [per] region. Different styles of
   porch views based on views in the region. Eastern backyard could have a forest view, maybe a coastal view. Moving
   house could offer different views in the same region. The goal is to match views to any players general

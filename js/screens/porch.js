@@ -17,7 +17,10 @@ import { note, recentRecap } from './notify.js';
 import { beforeNotes } from './xwords.js';
 import { nickFor } from './nicknames.js';
 import { santaSVG } from '../art/santa.js';
-import { HOLIDAY_BY_ID, santaFlying } from '../data/holidays.js';
+import { HOLIDAY_BY_ID, santaFlying, fireworksOn, hatsOn } from '../data/holidays.js';
+import { fireworkSVG, fireworkTrailSVG, FIREWORK_COLORS, FIREWORK_KINDS } from '../art/fireworks.js';
+// the year New Year's decorations welcome: from December 27 it is next year, on January 1 this one
+const newYearOf = (t) => { const d = new Date(t); return d.getFullYear() + (d.getMonth() === 11 ? 1 : 0); };
 import { getPreview, setPreview } from '../preview.js';
 
 const W = 390, H = 560;
@@ -351,7 +354,7 @@ export function mount(el, ctx) {
     showPreviewBar(pv);
     const souv = porchSouvenirs(s);
     const roost = s.visitors.find(isRoost);
-    const key = JSON.stringify([tod, season, holiday, !!pv, s.homeView, s.porch.feeder.itemId, s.porch.spots, s.upgrades, arranging, E.nextSpotPrice(s), empty, souv.map(x => x.souvenir.id), roost ? [roost.id, E.visitorLook(roost)] : null]);
+    const key = JSON.stringify([tod, season, holiday, newYearOf(now()), !!pv, s.homeView, s.porch.feeder.itemId, s.porch.spots, s.upgrades, arranging, E.nextSpotPrice(s), empty, souv.map(x => x.souvenir.id), roost ? [roost.id, E.visitorLook(roost)] : null]);
     if (key === porchKey && !force) return false;
     porchKey = key;
     root.dataset.time = tod;
@@ -365,7 +368,7 @@ export function mount(el, ctx) {
       backdropEl.innerHTML = backdropSVG(home, { timeOfDay: tod, season, view, porch: false, foreground: false }); backdropEl.dataset.key = view + tod + season;
       $('.pb-sfx').innerHTML = seasonFxSVG(home, { season, timeOfDay: tod, view });   // snow, petals, leaves or rain drifting past
     }
-    const layers = porchLayersSVG({ regionId: home, timeOfDay: tod, season, holiday, items: list });
+    const layers = porchLayersSVG({ regionId: home, timeOfDay: tod, season, holiday, year: newYearOf(now()), items: list });
     porchEl.innerHTML = layers.floor; frameEl.innerHTML = layers.frame;
     // expedition souvenirs (each legend's keepsake: the carved owl, the carved gourd) stand at the left of the railing, each in its own place
     for (const x of souv) {
@@ -600,11 +603,17 @@ export function mount(el, ctx) {
     const sr = scene.getBoundingClientRect(), br = boxEl.getBoundingClientRect();
     return br.height > 0 ? Math.max(0, (sr.top - br.top) / br.height) : 0.04;
   }
+  // Christmas: about one visitor in four comes in a tiny Santa hat (the same bird keeps it for its whole visit)
+  // about one visitor in four wears a holiday hat: a Santa hat from December 16 to 30, a party hat on December 31 and
+  // January 1 (js/data/holidays.js HATS); a preview shows its holiday's hat
+  function hatsNow() { const pv = getPreview(); if (pv) return pv.holiday === 'christmas' ? ['santa'] : pv.holiday === 'new_year' ? ['party'] : []; return hatsOn(home, now(), st().holidays); }
+  const hatOf = (v) => { const hs = v ? hatsNow() : []; if (!hs.length || hash01(v.id + 'santahat') >= 0.25) return undefined; return hs[Math.floor(hash01(v.id + 'hatkind') * hs.length)]; };
   function drawPose(b, v, pose) {
-    if (b.pose === pose && b.drawnFlip === b.flip) return;
-    b.pose = pose; b.drawnFlip = b.flip;
+    const hat = hatOf(v);
+    if (b.pose === pose && b.drawnFlip === b.flip && b.drawnHat === hat) return;
+    b.pose = pose; b.drawnFlip = b.flip; b.drawnHat = hat;
     if (isRoost(v)) { b.art.innerHTML = ''; b.el.dataset.pose = pose; b.el.classList.add('roost'); return; }   // the owl box draws the face in its door
-    b.art.innerHTML = birdSVG(v.speciesId, { pose, size: 64, flip: b.flip, props: false, bath: bathAt(v.itemId), variant: b.look || undefined, morph: b.morph });
+    b.art.innerHTML = birdSVG(v.speciesId, { pose, size: 64, flip: b.flip, props: false, bath: bathAt(v.itemId), variant: b.look || undefined, morph: b.morph, hat });
     b.el.dataset.pose = pose;
     // over the dust bath a fluttering bird hangs a little higher, so its wingtips stay clear of the dish
     if (bathAt(v.itemId) === 'dust') b.el.dataset.bath = 'dust'; else delete b.el.dataset.bath;
@@ -691,7 +700,7 @@ export function mount(el, ctx) {
           const tx = br.left + (box.left + box.w / 2) * br.width, ty = br.top + (box.top + box.h) * br.height;
           const dx = tx - (from.left + from.width / 2), dy = ty - from.bottom, sc = box.w * br.width / from.width;
           yardReserve.set(b.speciesId, x);
-          b.art.innerHTML = birdSVG(b.speciesId, { pose: 'fly', size: 64, flip: dx < 0, variant: b.look || undefined, morph: b.morph });
+          b.art.innerHTML = birdSVG(b.speciesId, { pose: 'fly', size: 64, flip: dx < 0, variant: b.look || undefined, morph: b.morph, hat: b.drawnHat });
           const a = b.el.querySelector('.pb-bird-move').animate([
             { transform: 'none' }, { transform: `translate(${dx * 0.5}px, ${dy * 0.5 - 40}px) scale(${(1 + sc) / 2})`, offset: 0.5 },
             { transform: `translate(${dx}px, ${dy}px) scale(${sc})` }], { duration: 900, easing: 'cubic-bezier(.4,.2,.5,1)', fill: 'forwards' });
@@ -936,17 +945,66 @@ export function mount(el, ctx) {
   }
   santaTimer = setTimeout(santaTick, getPreview()?.santa ? 800 : 6000);
 
+  // ── fireworks: New Year's Eve and New Year's night at dusk and after dark (busiest round midnight), bursting far off
+  // in the sky behind the porch frame. A preview of the holiday at dusk or night shows them too. ──
+  let fwTimer = null, fwN = 0;
+  function fireworksNow() {
+    const pv = getPreview();
+    if (pv) return HOLIDAY_BY_ID[pv.holiday]?.fireworks && (pv.timeOfDay === 'dusk' || pv.timeOfDay === 'night') ? { holiday: pv.holiday, busy: true, finale: pv.timeOfDay === 'night' } : null;
+    return fireworksOn(home, now(), st().holidays);
+  }
+  function fwTick() {
+    const fw = fireworksNow(), finale = fw && fw.finale;
+    fwTimer = setTimeout(fwTick, !fw ? 30000 : finale ? 380 + hash01('fwt' + fwN) * 420 : (fw.busy ? 700 : 2400) + hash01('fwt' + fwN) * (fw.busy ? 1100 : 3600));
+    if (!fw || !mounted || document.hidden || reduceMotion()) return;
+    burst(fw.holiday);
+    // when it is busy, a second (and at midnight a third) burst goes up beside the first, so they overlap
+    if (fw.busy && hash01('fw2' + fwN) < (finale ? 0.9 : 0.5)) setTimeout(() => mounted && burst(fw.holiday), 180 + hash01('fwd' + fwN) * 320);
+    if (finale && hash01('fw3' + fwN) < 0.5) setTimeout(() => mounted && burst(fw.holiday), 420 + hash01('fwe' + fwN) * 300);
+  }
+  function burst(holiday) {
+    const n = fwN++, pal = FIREWORK_COLORS[holiday] || FIREWORK_COLORS.new_year;
+    const colors = pal[Math.floor(hash01('fwc' + n) * pal.length)], kind = FIREWORK_KINDS[Math.floor(hash01('fwk' + n) * FIREWORK_KINDS.length)];
+    // across the open sky left of the moon and the feeder bracket (the right third), each at its own height under the
+    // year banner and the porch lights. Bigger as the year turns.
+    const box = skyEl.getBoundingClientRect(), hFrac = box.height ? box.width / box.height : 0.7, big = fireworksNow()?.finale ? 1.3 : 1;
+    const w = (15 + hash01('fws' + n) * 10) * big, ccx = 9 + hash01('fwx' + n) * 52;
+    const ccy = 20 + hash01('fwy' + n) * 8;
+    const x = ccx - w / 2, y = ccy - (w * hFrac) / 2, cy = ccy;
+    const trail = h(`<span class="pb-fw-trail" aria-hidden="true" style="left:${(x + w / 2).toFixed(1)}%;top:${cy.toFixed(1)}%">${fireworkTrailSVG(colors[0], 'fwt' + n)}</span>`);
+    const el = h(`<span class="pb-firework" aria-hidden="true" style="left:${x.toFixed(1)}%;top:${y.toFixed(1)}%;width:${w.toFixed(1)}%">${fireworkSVG({ seed: n + holiday, colors, kind })}</span>`);
+    skyEl.appendChild(trail);
+    const rise = (box.height || 400) * 0.26, wob = (hash01('fww' + n) - 0.5) * 10;
+    const t = trail.animate([
+      { transform: `translate(${(-wob).toFixed(1)}px, ${rise.toFixed(0)}px)`, opacity: 0 },
+      { transform: `translate(${(wob * 0.6).toFixed(1)}px, ${(rise * 0.45).toFixed(0)}px)`, opacity: 1, offset: 0.45 },
+      { transform: 'translate(0, 0)', opacity: 0.9 }], { duration: 560, easing: 'cubic-bezier(.3,.6,.4,1)' });
+    t.onfinish = () => {
+      trail.remove();
+      if (!mounted) return;
+      skyEl.appendChild(el);
+      // a soft glow of the burst's colour washes the sky round it for a moment
+      const glow = h(`<span class="pb-fw-glow" aria-hidden="true" style="left:${(x + w / 2).toFixed(1)}%;top:${cy.toFixed(1)}%;background:radial-gradient(closest-side, ${colors[0]}66, ${colors[0]}22 55%, transparent)"></span>`);
+      skyEl.insertBefore(glow, skyEl.firstChild);
+      glow.animate([{ opacity: 0 }, { opacity: 1, offset: 0.15 }, { opacity: 0 }], { duration: 1400, easing: 'ease-out' }).onfinish = () => glow.remove();
+      const a = el.animate([{ transform: 'scale(.12)', opacity: 1 }, { transform: 'scale(.9)', opacity: 1, offset: 0.35 }, { transform: 'scale(1) translateY(6%)', opacity: 0 }], { duration: 1800, easing: 'cubic-bezier(.2,.7,.3,1)' });
+      a.onfinish = () => el.remove();
+    };
+  }
+  fwTimer = setTimeout(fwTick, 1500);
+
   // ── the preview bar: what is being previewed, and Done to go back to the real day ──
   function showPreviewBar(pv) {
     const bar = $('.pb-preview'); if (!bar) return;
     bar.hidden = !pv;
     if (pv) $('.pb-preview-text').textContent = `Previewing ${pv.santa ? 'Christmas Eve' : HOLIDAY_BY_ID[pv.holiday]?.name || 'no holiday'}, ${TOD_WORD[pv.timeOfDay] || pv.timeOfDay}`;
   }
-  $('.pb-preview-done').onclick = () => { setPreview(null); skyEl.querySelectorAll('.pb-santa').forEach(n => n.remove()); };
+  $('.pb-preview-done').onclick = () => { setPreview(null); skyEl.querySelectorAll('.pb-santa, .pb-firework, .pb-fw-trail, .pb-fw-glow').forEach(n => n.remove()); };
   const onPreview = () => {
     renderPorch(true);
     const pv = getPreview();
     if (pv && pv.santa) { clearTimeout(santaTimer); santaTimer = setTimeout(santaTick, 800); }
+    clearTimeout(fwTimer); fwTimer = setTimeout(fwTick, 600);
   };
   window.addEventListener('porchlight:preview', onPreview);
 
@@ -1305,7 +1363,7 @@ export function mount(el, ctx) {
         return;
       }
       const pose = E.visitorPose(v2, t);
-      if (pose !== lastPose) { lastPose = pose; q('.pb-card-bird-art').innerHTML = birdSVG(v2.speciesId, { pose, size: 132, props: false, bath: bathAt(v2.itemId), variant: E.visitorLook(v2) || undefined, morph: v2.morph }); }
+      if (pose !== lastPose) { lastPose = pose; q('.pb-card-bird-art').innerHTML = birdSVG(v2.speciesId, { pose, size: 132, props: false, bath: bathAt(v2.itemId), variant: E.visitorLook(v2) || undefined, morph: v2.morph, hat: hatOf(v2) }); }
       const stay = `${stayWords(v2.leaveAt - t)} · ${whyWords(v2)}${v2.liked ? ` · loves the ${itemName(v2.itemId).toLowerCase()}` : ''}`;
       if (q('.pb-card-stay').textContent !== stay) q('.pb-card-stay').textContent = stay;
       const o = E.photoOdds(s2, v2, t);
@@ -1658,7 +1716,7 @@ export function mount(el, ctx) {
     if (ro) ro.disconnect();
     if (fitter) fitter.disconnect();
     document.removeEventListener('keydown', onKey);
-    clearTimeout(skyTimer); clearTimeout(hushTagTimer); clearTimeout(santaTimer);
+    clearTimeout(skyTimer); clearTimeout(hushTagTimer); clearTimeout(santaTimer); clearTimeout(fwTimer);
     window.removeEventListener('porchlight:preview', onPreview);
     if (porchHooks.collectAll === collectAll) porchHooks.collectAll = null;
     if (sheet) { try { sheet.close(); } catch {} }
