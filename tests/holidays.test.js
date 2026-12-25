@@ -157,10 +157,22 @@ test('holidays: a Christmas visitor can wear a tiny Santa hat, in every pose, an
     if (b.night) continue;   // owls keep their own art and ignore the hat
     const plain = birdSVG(b.id, { pose, size: 64, props: false });
     assert.ok(strip(birdSVG(b.id, { pose, size: 64, props: false, hat: undefined })) === strip(plain), `${b.id} ${pose}: no hat, no change`);
-    const hat = birdSVG(b.id, { pose, size: 64, props: false, hat: 'santa' });
-    assert.ok(!/NaN|undefined/.test(hat), `${b.id} ${pose}: clean`);
-    if (pose !== 'sleep') assert.ok(hat.includes('class="bird-hat"'), `${b.id} ${pose}: wears it`);
+    for (const kind of ['santa', 'party']) {
+      const hat = birdSVG(b.id, { pose, size: 64, props: false, hat: kind });
+      assert.ok(!/NaN|undefined/.test(hat), `${b.id} ${pose} ${kind}: clean`);
+      if (pose !== 'sleep') assert.ok(hat.includes('class="bird-hat"'), `${b.id} ${pose} ${kind}: wears it`);
+    }
   }
+});
+
+test('holidays: Santa hats from December 16 to 30, party hats on December 31 and January 1, never both', async () => {
+  const { hatsOn } = await import('../js/data/holidays.js');
+  const r = 'eastern_backyard', at = (y, m, d) => new Date(y, m - 1, d, 12).getTime();
+  const want = [[12, 15, []], [12, 16, ['santa']], [12, 25, ['santa']], [12, 30, ['santa']], [12, 31, ['party']], [1, 1, ['party']], [1, 2, []]];
+  for (const [m, d, hats] of want) assert.deepEqual(hatsOn(r, at(m === 1 ? 2027 : 2026, m, d), null), hats, `${m}/${d}`);
+  assert.deepEqual(hatsOn(r, at(2026, 12, 20), { christmas: false }), [], 'not with Christmas switched off');
+  assert.deepEqual(hatsOn(r, at(2026, 12, 31), { new_year: false }), [], 'not with New Year switched off');
+  assert.deepEqual(hatsOn(null, at(2026, 12, 20), null), [], 'no home, no hats');
 });
 
 test('holidays: New Year takes over on December 27 and runs through January 1, with fireworks on its last two evenings', async () => {

@@ -13,6 +13,7 @@
 //   holidayWanted(h, prefs) -> the player's choice for that holiday, else its default
 //   holidayOn(regionId, t, prefs) -> the holiday to decorate for at that home and time, or null
 //   pickHolidayPrefs(saved) -> what a save keeps: known ids with a choice that differs from the default, or null
+//   HATS, hatsOn(regionId, t, prefs) -> the hats visiting birds may wear at time t ('santa', 'party')
 //
 // Monti's dates (2026-12-25): Christmas runs the 12 days before Christmas, Christmas Day and the 26th (December 13
 // to 26); New Year takes over on the 27th and runs through January 1, with fireworks on its last two nights.
@@ -63,6 +64,20 @@ export function pickHolidayPrefs(saved) {
   const out = {};
   for (const h of HOLIDAYS) if (typeof saved[h.id] === 'boolean' && saved[h.id] !== !!h.defaultOn) out[h.id] = saved[h.id];
   return Object.keys(out).length ? out : null;
+}
+
+/** Hats some visiting birds wear (about one in four, picked in js/screens/porch.js), never two kinds at once: a Santa
+ *  hat in the last half of December up to the 30th, then a paper party hat on December 31 and January 1 (Monti,
+ *  2026-12-25: "Christmas hats should last for the last half of December"; "Let's do new year's hats from the 31st
+ *  through the 1st. No overlapping hats"). Each goes with its holiday's switch. */
+export const HATS = [
+  { id: 'santa', holiday: 'christmas', from: [12, 16], to: [12, 30] },
+  { id: 'party', holiday: 'new_year', from: [12, 31], to: [1, 1] },
+];
+/** The hats birds may wear at time t: a list of hat ids ([] when none). */
+export function hatsOn(regionId, t, prefs) {
+  if (!regionId) return [];
+  return HATS.filter(h => HOLIDAY_BY_ID[h.holiday] && holidayWanted(HOLIDAY_BY_ID[h.holiday], prefs) && holidayInRange(h, t)).map(h => h.id);
 }
 
 /** Christmas Eve: Santa's sleigh crosses the sky now and then from 6 PM on December 24 to 6 AM on December 25, by the

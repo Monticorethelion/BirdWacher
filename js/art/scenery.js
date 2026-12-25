@@ -1263,12 +1263,12 @@ function nyStreamers(k) {
   const x0 = 10, x1 = POST_X - 2, n = 72, cy = (t) => 17 + Math.abs(Math.sin(t * Math.PI * 3)) * 3.5;
   const ribbon = (ph, col) => {
     const p = []; for (let i = 0; i <= n; i++) { const t = i / n; p.push([x0 + t * (x1 - x0), cy(t) + Math.sin(t * Math.PI * 30 + ph) * 2.4]); }
-    k.line(p, mix(col, '#2d2826', 0.4), 5.4, { smooth: true, sh: true }); k.line(p, col, 3.8, { smooth: true });
+    k.line(p, mix(col, '#2d2826', 0.4), 4.4, { smooth: true, sh: true }); k.line(p, col, 3, { smooth: true });
     k.line(p.map(([x, y]) => [x, y - 0.8]), mix(col, '#ffffff', 0.45), 0.8, { smooth: true, o: 0.6 });
   };
   // one loose pink ribbon drooping in deep swags well below the porch lights, so the beam doesn't knot up
-  [['#e48aa8', 0.5, 64]].forEach(([col, off, dip]) => {
-    const p = []; for (let i = 0; i <= n; i++) { const t = i / n, x = x0 + 4 + t * (x1 - x0 - 8), u = (t * 3 + off) % 1; p.push([x, 27 + Math.pow(Math.sin(u * Math.PI), 1.4) * (dip - 27)]); }
+  [['#e48aa8', 0, 70]].forEach(([col, off, dip]) => {
+    const p = []; for (let i = 0; i <= n; i++) { const t = i / n, x = x0 + 4 + t * (x1 - x0 - 8), u = (t * 2 + off) % 1; p.push([x, 27 + Math.pow(Math.sin(u * Math.PI), 1.4) * (dip - 27)]); }
     k.line(p, mix(col, '#2d2826', 0.4), 4.6, { smooth: true, sh: true }); k.line(p, col, 3.2, { smooth: true });
     k.line(p.map(([x, y]) => [x, y - 0.7]), mix(col, '#ffffff', 0.45), 0.7, { smooth: true, o: 0.6 });
   });
@@ -1282,9 +1282,10 @@ function nyStreamers(k) {
   }
 }
 function nyBanner(k, year) {
-  // the year being welcomed, one cut-paper pennant per digit on a loop of twine from the beam, left of centre
+  // the year being welcomed, one cut-paper pennant per digit on a loop of twine from the beam, the hero piece; it
+  // keeps its colours at night (the porch lights fall on it)
   const chars = year ? String(year).split('') : ['*', '*', '*', '*'], cols = ['#e6b84e', '#3f9a9a', '#e48aa8', '#3f4f8f'];
-  const ax = 38, bx = 140, ay = 30, sag = 22, fw = 19, fh = 24;
+  const ax = 56, bx = 186, ay = 30, sag = 30, fw = 26, fh = 32;   // under the beam, left of every home's moon
   const at = (t) => [ax + (bx - ax) * t, ay + sag * 4 * t * (1 - t)];
   const tw = []; for (let i = 0; i <= 20; i++) tw.push(at(i / 20));
   k.line(tw, '#8a7a6a', 0.9, { smooth: true });
@@ -1292,11 +1293,11 @@ function nyBanner(k, year) {
     const t = (i + 0.5) / chars.length, [x, y] = at(t), ang = (0.5 - t) * -9, c = cols[i % cols.length];
     let g = `<g transform="translate(${f(x)} ${f(y)}) rotate(${f(ang)})">`
       + `<path d="M${f(-fw / 2 + 1.4)} 1.4H${f(fw / 2 + 1.4)}V${f(fh + 1.4)}L1.4 ${f(fh - 5 + 1.4)}L${f(-fw / 2 + 1.4)} ${f(fh + 1.4)}Z" fill="#1f1820" opacity=".2"/>`
-      + `<path d="M${f(-fw / 2 - 1.2)} -1.2H${f(fw / 2 + 1.2)}V${f(fh + 1.6)}L0 ${f(fh - 5 + 1)}L${f(-fw / 2 - 1.2)} ${f(fh + 1.6)}Z" fill="${k.T('#fff6e2')}"/>`
-      + `<path d="M${f(-fw / 2)} 0H${f(fw / 2)}V${f(fh)}L0 ${f(fh - 5)}L${f(-fw / 2)} ${f(fh)}Z" fill="${k.T(c)}"/>`
-      + `<circle cx="0" cy="1.8" r=".9" fill="#8a7a6a"/>`;
-    if (ch === '*') { const st = []; for (let q = 0; q < 10; q++) { const r = q % 2 ? 2.4 : 5.4, a = -Math.PI / 2 + q * Math.PI / 5; st.push(`${f(Math.cos(a) * r)} ${f(10 + Math.sin(a) * r)}`); } g += `<path d="M${st.join('L')}Z" fill="${k.T('#fff6e2')}"/>`; }
-    else g += `<text x="0" y="15.6" text-anchor="middle" font-family="'Trebuchet MS', 'Segoe UI', Roboto, sans-serif" font-size="16" font-weight="700" fill="${k.T('#fff8ea')}">${ch}</text>`;
+      + `<path d="M${f(-fw / 2 - 1.2)} -1.2H${f(fw / 2 + 1.2)}V${f(fh + 1.6)}L0 ${f(fh - 5 + 1)}L${f(-fw / 2 - 1.2)} ${f(fh + 1.6)}Z" fill="#fff6e2"/>`
+      + `<path d="M${f(-fw / 2)} 0H${f(fw / 2)}V${f(fh)}L0 ${f(fh - 5)}L${f(-fw / 2)} ${f(fh)}Z" fill="${c}"/>`
+      + `<circle cx="0" cy="2.2" r="1.1" fill="#8a7a6a"/>`;
+    if (ch === '*') { const st = []; for (let q = 0; q < 10; q++) { const r = q % 2 ? 3.2 : 7, a = -Math.PI / 2 + q * Math.PI / 5; st.push(`${f(Math.cos(a) * r)} ${f(13 + Math.sin(a) * r)}`); } g += `<path d="M${st.join('L')}Z" fill="#fff6e2"/>`; }
+    else g += `<text x="0" y="21.4" text-anchor="middle" font-family="'Trebuchet MS', 'Segoe UI', Roboto, sans-serif" font-size="21" font-weight="700" fill="#fff8ea">${ch}</text>`;
     k.raw(g + '</g>');
   });
 }

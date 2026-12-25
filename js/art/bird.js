@@ -8,7 +8,7 @@
 //   signaturePose(speciesId)                                        -> the pose where that species does its own thing
 //   birdSVG(id, { props: false }) leaves out the bird's own branch, wire or snag (and hanging poses) so it sits on the porch.
 //   birdSVG(id, { gift: true }) draws the bird carrying its keepsake. Unknown ids warn and return a dashed "?" placeholder.
-//   birdSVG(id, { hat: 'santa' }) puts a tiny Santa hat on its head (Christmas visitors on the porch).
+//   birdSVG(id, { hat: 'santa' | 'party' }) puts a tiny Santa hat on its head (Christmas visitors on the porch).
 //
 // On top of the shared six-pose rig every species has a signature layer (see SIG): woodpeckers cling to a snag and
 // hammer, hummingbirds hover on blurred wings, some birds hang upside down, others stride, hop, fan a tail or crest,
@@ -2519,6 +2519,30 @@ function santaHatSVG(R, { lift = 0, dx = 0.1, deep = false } = {}) {
     + `<path d="M${P(-0.92, yb(-0.92) - 0.1)}C${P(-0.4, yb(0) - 0.1 + 0.02)} ${P(0.4, yb(0) - 0.1 + 0.02)} ${P(0.92, yb(0.92) - 0.1)}" fill="none" stroke="${furS}" stroke-width="${f(R * 0.12)}" stroke-linecap="round" opacity=".8"/>`
     + `</g>`;
 }
+// a paper party hat for New Year in head space: a striped cone set a little back on the crown with a paper tuft on the
+// point, in one of four party colourings (picked by the species, so every bird of a kind matches) (opts: { lift, dx, id })
+const PARTY_COLS = [['#f2b632', '#e8506a'], ['#3f9a9a', '#f2b632'], ['#e8506a', '#fff2d0'], ['#5a6fd0', '#f2b632']];
+function partyHatSVG(R, { lift = 0, dx = 0.1, id = '' } = {}) {
+  let hsh = 7; for (const ch of String(id)) hsh = (hsh * 31 + ch.charCodeAt(0)) >>> 0;
+  const [c1, c2] = PARTY_COLS[hsh % PARTY_COLS.length], line = '#5a463a', edge = '#fffaf0';
+  const X = (u) => (u + dx - 0.1) * R, Y = (v) => (v - lift) * R, P = ([u, v]) => `${f(X(u))} ${f(Y(v))}`;
+  const bl = [-0.66, -0.74], br = [0.44, -0.84], ap = [-0.32, -1.84];
+  const at = (a, t) => [a[0] + (ap[0] - a[0]) * t, a[1] + (ap[1] - a[1]) * t];
+  const cone = `M${P(bl)}L${P(ap)}L${P(br)}Q${P([-0.1, -0.68])} ${P(bl)}Z`;
+  // two diagonal stripes, each a band between the cone's sides
+  let stripes = '';
+  for (const [t1, t2] of [[0.18, 0.32], [0.5, 0.64]]) stripes += `<path d="M${P(at(bl, t1))}L${P(at(br, t1 + 0.1))}L${P(at(br, t2 + 0.1))}L${P(at(bl, t2))}Z" fill="${c2}"/>`;
+  // the paper tuft on the point: a little fan of cut strips
+  let tuft = '';
+  for (let i = 0; i < 5; i++) { const a = -Math.PI / 2 + (i - 2) * 0.42, l = 0.28; tuft += `<path d="M${P(ap)}L${P([ap[0] + Math.cos(a) * l, ap[1] + Math.sin(a) * l])}" stroke="${i % 2 ? c1 : c2}" stroke-width="${f(R * 0.13)}" stroke-linecap="round"/>`; }
+  const ew = f(Math.max(1.8, R * 0.18)), lw = f(Math.max(0.6, R * 0.055));
+  return `<g class="bird-hat" stroke-linejoin="round">`
+    + `<g fill="${edge}" stroke="${edge}" stroke-width="${ew}"><path d="${cone}"/></g>`
+    + tuft
+    + `<path d="${cone}" fill="${c1}"/>${stripes}<path d="${cone}" fill="none" stroke="${line}" stroke-width="${lw}"/>`
+    + `<path d="M${P(at(bl, 0.08))}L${P(at(bl, 0.86))}" stroke="#ffffff" stroke-width="${f(R * 0.08)}" stroke-linecap="round" opacity=".35"/>`
+    + `</g>`;
+}
 // a body colour that a red hat would vanish into
 function reddish(hex) { const m = /^#?([0-9a-f]{6})$/i.exec(hex || ''); if (!m) return false; const n = parseInt(m[1], 16), r = n >> 16, g = (n >> 8) & 255, b = n & 255; return r > 150 && g < 110 && b < 110; }
 function build(id, c0, pose, uid, flip, opts = {}) {
@@ -2811,11 +2835,11 @@ function build(id, c0, pose, uid, flip, opts = {}) {
   if (P.blush && !c.dark && !c.noBlush) H += `<ellipse cx="${f(0.2 * R)}" cy="${f(0.34 * R)}" rx="${f(0.2 * R)}" ry="${f(0.13 * R)}" fill="#f0817a" opacity=".42"/>`; // noBlush: a species whose face patch must stay clean (default off)
   if (front) H += bill;
   H += eyeSVG(c.eye, R, P.eye, c.dark, P.eye === 'open' ? face : {});
-  if (opts.hat === 'santa' && !P.tuck) { // the hat stays mostly upright when the head tips back, so it never lies down the back
+  if ((opts.hat === 'santa' || opts.hat === 'party') && !P.tuck) { // the hat stays mostly upright when the head tips back, so it never lies down the back
     // it answers the pose: tipped forward to peck, squashed down in a fluff; a little bigger than life so it reads at porch size
     const poseLean = pose === 'peck' ? 14 : 0, sq = pose === 'fluff' ? ' scale(1.1 .86)' : '';
     const lean = f(-headRot * 0.75 * (P.flipHead ? -1 : 1) + poseLean), ay = f(-0.6 * R);
-    H += `<g transform="rotate(${lean} 0 ${ay}) translate(0 ${ay}) scale(1.12)${sq} translate(0 ${f(0.6 * R)})">${santaHatSVG(R, { lift: c.crest ? 0.12 : 0, dx: c.crest ? 0.3 : 0.1, deep: reddish(c.body) || reddish(hc) })}</g>`;
+    H += `<g transform="rotate(${lean} 0 ${ay}) translate(0 ${ay}) scale(1.12)${sq} translate(0 ${f(0.6 * R)})">${opts.hat === 'party' ? partyHatSVG(R, { lift: c.crest ? 0.12 : 0, dx: c.crest ? 0.3 : 0.1, id }) : santaHatSVG(R, { lift: c.crest ? 0.12 : 0, dx: c.crest ? 0.3 : 0.1, deep: reddish(c.body) || reddish(hc) })}</g>`;
   }   // a tiny Santa hat for a Christmas visitor (porch only)
   const headT = `translate(${f(hx)} ${f(hy)}) rotate(${f(headRot)})${P.tuck || P.flipHead ? ' scale(-1 1)' : ''}`;
   const headG = `<g transform="${headT}">${H}</g>`;

@@ -17,7 +17,7 @@ import { note, recentRecap } from './notify.js';
 import { beforeNotes } from './xwords.js';
 import { nickFor } from './nicknames.js';
 import { santaSVG } from '../art/santa.js';
-import { HOLIDAY_BY_ID, santaFlying, fireworksOn } from '../data/holidays.js';
+import { HOLIDAY_BY_ID, santaFlying, fireworksOn, hatsOn } from '../data/holidays.js';
 import { fireworkSVG, fireworkTrailSVG, FIREWORK_COLORS, FIREWORK_KINDS } from '../art/fireworks.js';
 // the year New Year's decorations welcome: from December 27 it is next year, on January 1 this one
 const newYearOf = (t) => { const d = new Date(t); return d.getFullYear() + (d.getMonth() === 11 ? 1 : 0); };
@@ -604,8 +604,10 @@ export function mount(el, ctx) {
     return br.height > 0 ? Math.max(0, (sr.top - br.top) / br.height) : 0.04;
   }
   // Christmas: about one visitor in four comes in a tiny Santa hat (the same bird keeps it for its whole visit)
-  function christmasOn() { const pv = getPreview(); return pv ? pv.holiday === 'christmas' : E.holidayOf(st(), now())?.id === 'christmas'; }
-  const hatOf = (v) => (v && christmasOn() && hash01(v.id + 'santahat') < 0.25 ? 'santa' : undefined);
+  // about one visitor in four wears a holiday hat: a Santa hat from December 16 to 30, a party hat on December 31 and
+  // January 1 (js/data/holidays.js HATS); a preview shows its holiday's hat
+  function hatsNow() { const pv = getPreview(); if (pv) return pv.holiday === 'christmas' ? ['santa'] : pv.holiday === 'new_year' ? ['party'] : []; return hatsOn(home, now(), st().holidays); }
+  const hatOf = (v) => { const hs = v ? hatsNow() : []; if (!hs.length || hash01(v.id + 'santahat') >= 0.25) return undefined; return hs[Math.floor(hash01(v.id + 'hatkind') * hs.length)]; };
   function drawPose(b, v, pose) {
     const hat = hatOf(v);
     if (b.pose === pose && b.drawnFlip === b.flip && b.drawnHat === hat) return;
@@ -963,10 +965,12 @@ export function mount(el, ctx) {
   function burst(holiday) {
     const n = fwN++, pal = FIREWORK_COLORS[holiday] || FIREWORK_COLORS.new_year;
     const colors = pal[Math.floor(hash01('fwc' + n) * pal.length)], kind = FIREWORK_KINDS[Math.floor(hash01('fwk' + n) * FIREWORK_KINDS.length)];
-    // in the open sky left of the moon and the balloons, each at its own height: left edge 2-43% of the width, top 3-17%
-    const w = 15 + hash01('fws' + n) * 11, x = 2 + hash01('fwx' + n) * (60 - w - 2), y = 3 + hash01('fwy' + n) * 14;
-    const box = skyEl.getBoundingClientRect(), hFrac = box.height ? box.width / box.height : 0.7;
-    const cy = y + (w * hFrac) / 2;
+    // anywhere across the sky, each at its own height, under the year banner and the porch lights; under the moon
+    // (the right third) they burst a little lower so they never cover it. Bigger as the year turns.
+    const box = skyEl.getBoundingClientRect(), hFrac = box.height ? box.width / box.height : 0.7, big = fireworksNow()?.finale ? 1.3 : 1;
+    const w = (15 + hash01('fws' + n) * 10) * big, ccx = 10 + hash01('fwx' + n) * 80;
+    const ccy = ccx > 54 ? 27 + hash01('fwy' + n) * 3 : 20 + hash01('fwy' + n) * 8;
+    const x = ccx - w / 2, y = ccy - (w * hFrac) / 2, cy = ccy;
     const trail = h(`<span class="pb-fw-trail" aria-hidden="true" style="left:${(x + w / 2).toFixed(1)}%;top:${cy.toFixed(1)}%">${fireworkTrailSVG(colors[0], 'fwt' + n)}</span>`);
     const el = h(`<span class="pb-firework" aria-hidden="true" style="left:${x.toFixed(1)}%;top:${y.toFixed(1)}%;width:${w.toFixed(1)}%">${fireworkSVG({ seed: n + holiday, colors, kind })}</span>`);
     skyEl.appendChild(trail);
