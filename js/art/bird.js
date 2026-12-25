@@ -2475,8 +2475,8 @@ function santaHatSVG(R, { lift = 0, dx = 0.1, deep = false } = {}) {
   const red = deep ? '#a31d2a' : '#cf2f2a', redD = deep ? '#5e0f18' : '#8f1f1c', fur = '#f3e4c6', furD = '#6e5a48', edge = '#fffaf0';   // a cream brim with a dark edge, so it never melts into a white face
   // the simple classic hat: a wide fur brim, and a red cone that rises from it and curves back to a pom-pom at the tip
   const tip = [-1.08, -1.1];
-  const cone = `M${p(-0.78, -0.72)}C${p(-0.6, -1.0)} ${p(-0.82, -1.06)} ${p(...tip)}C${p(-0.66, -1.42)} ${p(-0.22, -1.74)} ${p(0.08, -1.74)}C${p(0.3, -1.6)} ${p(0.46, -1.1)} ${p(0.56, -0.72)}Z`;
-  const shadeD = `M${p(-0.78, -0.72)}C${p(-0.6, -1.0)} ${p(-0.82, -1.06)} ${p(...tip)}C${p(-0.72, -1.2)} ${p(-0.44, -1.1)} ${p(-0.3, -0.72)}Z`;
+  const cone = `M${p(-0.86, -0.74)}L${p(tip[0] + 0.02, tip[1] + 0.08)}L${p(...tip)}C${p(-0.66, -1.42)} ${p(-0.22, -1.74)} ${p(0.08, -1.74)}C${p(0.3, -1.6)} ${p(0.46, -1.1)} ${p(0.56, -0.72)}Z`;
+  const shadeD = `M${p(-0.86, -0.74)}L${p(tip[0] + 0.02, tip[1] + 0.08)}L${p(...tip)}C${p(-0.84, -1.22)} ${p(-0.6, -1.14)} ${p(-0.4, -0.74)}Z`;
   const brim = `M${p(-1.0, -0.74)}C${p(-0.5, -0.96)} ${p(0.24, -0.96)} ${p(0.7, -0.74)}C${p(0.8, -0.56)} ${p(0.74, -0.4)} ${p(0.62, -0.36)}C${p(0.16, -0.54)} ${p(-0.5, -0.54)} ${p(-0.94, -0.36)}C${p(-1.08, -0.42)} ${p(-1.1, -0.62)} ${p(-1.0, -0.74)}Z`;
   const pom = [(tip[0] - 0.06 + dx) * R, (tip[1] + 0.04 - lift) * R, 0.3 * R];
   const ew = f(Math.max(1.6, R * 0.16));
