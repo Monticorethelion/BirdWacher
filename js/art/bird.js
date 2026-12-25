@@ -2812,12 +2812,16 @@ function build(id, c0, pose, uid, flip, opts = {}) {
   if (P.blush && !c.dark && !c.noBlush) H += `<ellipse cx="${f(0.2 * R)}" cy="${f(0.34 * R)}" rx="${f(0.2 * R)}" ry="${f(0.13 * R)}" fill="#f0817a" opacity=".42"/>`; // noBlush: a species whose face patch must stay clean (default off)
   if (front) H += bill;
   H += eyeSVG(c.eye, R, P.eye, c.dark, P.eye === 'open' ? face : {});
-  if ((opts.hat === 'santa' || opts.hat === 'party') && !P.tuck) { // the hat stays mostly upright when the head tips back, so it never lies down the back
-    // it answers the pose: tipped forward to peck, squashed down in a fluff; a little bigger than life so it reads at porch size
+  if ((opts.hat === 'santa' || opts.hat === 'party') && !P.tuck) {
+    // the hat stays upright on top of the head whatever the head does: its seat goes to the point of the crown that is
+    // highest in the scene right now (not the head's own top, which slides to the back when a bird throws its head
+    // back to sing), and it is turned back level. It answers the pose: tipped forward to peck, squashed in a fluff; a
+    // little bigger than life so it reads at porch size
+    const m = P.flipHead ? -1 : 1, th = (headRot * Math.PI) / 180, d = 0.6 * R;
     const poseLean = pose === 'peck' ? 14 : 0, sq = pose === 'fluff' ? ' scale(1.1 .86)' : '';
-    const lean = f(-headRot * 0.75 * (P.flipHead ? -1 : 1) + poseLean), ay = f(-0.6 * R);
-    H += `<g transform="rotate(${lean} 0 ${ay}) translate(0 ${ay}) scale(1.12)${sq} translate(0 ${f(0.6 * R)})">${opts.hat === 'party' ? partyHatSVG(R, { lift: c.crest ? 0.12 : 0, dx: c.crest ? 0.3 : 0.1, id }) : santaHatSVG(R, { lift: c.crest ? 0.12 : 0, dx: c.crest ? 0.3 : 0.1, deep: reddish(c.body) || reddish(hc) })}</g>`;
-  }   // a tiny Santa hat for a Christmas visitor (porch only)
+    const seat = `translate(${f(-Math.sin(th) * d * m)} ${f(-Math.cos(th) * d)}) rotate(${f(-headRot * m + poseLean)})`;
+    H += `<g transform="${seat} scale(1.12)${sq} translate(0 ${f(d)})">${opts.hat === 'party' ? partyHatSVG(R, { lift: c.crest ? 0.12 : 0, dx: c.crest ? 0.3 : 0.1, id }) : santaHatSVG(R, { lift: c.crest ? 0.12 : 0, dx: c.crest ? 0.3 : 0.1, deep: reddish(c.body) || reddish(hc) })}</g>`;
+  }   // a holiday hat for a visitor (porch only)
   const headT = `translate(${f(hx)} ${f(hy)}) rotate(${f(headRot)})${P.tuck || P.flipHead ? ' scale(-1 1)' : ''}`;
   const headG = `<g transform="${headT}">${H}</g>`;
   if (c.hlow && !P.tuck && !P.sink) out += `<clipPath id="${uid}hl"><use href="#${uid}bs" transform="${bodyT}"/></clipPath><g clip-path="url(#${uid}hl)"><g transform="${headT}">${c.hlow.filter((m) => !(m.off && (m.off.includes(pose) || offNp(m) || (P.flipHead && m.off.includes('flip'))))).map((m) => markSVG(hsp, m)).join('')}</g></g>`; // hlow: head-space marks carried on down over the body under the head (clipped to the body), so a throat patch can hang below the round head with a straight lower edge and move with the head; a mark's off: the poses that hide it, 'flip' also whenever the head is turned round (a nape patch that would land on the throat) (default none)
