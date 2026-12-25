@@ -73,3 +73,19 @@ test('an ordinary bird\'s page has its rare look, once it has visited home', () 
     assert.ok(html.indexOf('Rare look') < html.indexOf('Best photos'), `${b.id}: just above the photos`);
   }
 });
+
+test('a bird\'s page shows his name and hers, and offers to rename them once they have visited home', async () => {
+  const { porchName, NICK_AT } = await import('../js/screens/nicknames.js');
+  const s = game(), id = 'northern_cardinal';
+  assert.ok(!page(s, { speciesId: id }).includes('data-rename'), 'not met yet: nothing to name');
+  const e = s.journal[id] = { ...s.journal[id], seenHome: true, visits: 2, firstSeenAt: T0, photos: [], photoCount: 0, looks: { m: true, f: false } };
+  let html = page(s, { speciesId: id });
+  assert.ok(html.includes('data-rename') && html.includes('>Give him a nickname<') && !html.includes('known on the porch'), 'can name him, no name yet');
+  e.visits = NICK_AT; e.looks.f = true;
+  html = page(s, { speciesId: id });
+  assert.ok(html.includes(`known on the porch as "${porchName(id, 'm')}"`) && html.includes(`"${porchName(id, 'f')}"`) && html.includes('>Rename<'), 'both names, and Rename');
+  assert.ok(html.includes(`calling him ${porchName(id, 'm')} and her ${porchName(id, 'f')}.`), 'the porch note names both');
+  e.nick = { f: 'Rosa' };
+  html = page(s, { speciesId: id });
+  assert.ok(html.includes('"Rosa"') && html.includes(`I call him ${porchName(id, 'm')} and her Rosa.`), 'my own name for her');
+});

@@ -4,7 +4,7 @@
 porch, wait for birds, photograph them, run a bird-feeder livestream, and travel to bring new birds home.
 114 real species across 6 regions (6 of them owls that come at night), plus 18 rare birds on 3 expeditions. Plain web code (no build step) wrapped as a signed Android app.
 
-## Status (2026-12-23)
+## Status (2026-12-25)
 
 - **Version 1.20.0** (2026-12-25): **porch views**. Every home region has two new views from the porch beside the one
   it always had, 18 in all, each with its own seasons: Eastern Backyard (Hardwood woods, Salt marsh shore), Pacific
@@ -15,6 +15,10 @@ porch, wait for birds, photograph them, run a bird-feeder livestream, and travel
   save version change (an optional `homeView` field). Birds flying past stay behind the porch and everything on it
   in every view (tested). Built over 3 builder and critic loops per region, then a final critic and a polish pass:
   final scores 6.5 to 8 of 10 (see [BACKLOG.md](BACKLOG.md)). See [DESIGN.md](DESIGN.md), "Porch views".
+- **Version 1.19.0** (2026-12-25): male and female nicknames. A species whose female looks different now has a
+  nickname for him and another for her, and the player can rename any bird from its journal page (or name it before
+  the porch does). The porch's bird card shows the visiting bird's own name. Names are kept in the save (an optional
+  `nick` field on journal entries, no save version change).
 - **Version 1.18.2** (2026-12-25): the star tag under fixed-up porch pieces is gone. Each of the 19 furniture pieces and
   toys now shows its level in its own art, in three small steps (Spruced up, Hand-painted, Heirloom): for example
   the pinwheel gets a brass pin, then painted dots and a slightly bigger head, then streamers; the rocking chair a

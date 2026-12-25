@@ -7,6 +7,7 @@ import { VIEWS, VIEWS_BY_REGION, VIEW_BY_ID, viewOf, pickViewId } from '../js/da
 import { REGIONS } from '../js/data/birds.js';
 import * as E from '../js/engine.js';
 import { viewPickerHTML } from '../js/screens/travel.js';
+import { SAVE_KEY, loadSave, exportSave, readImport } from '../js/save.js';
 
 const T0 = Date.UTC(2027, 0, 5, 12);
 const norm = (s) => s.replace(/\b(pbs|cb|cn|cs)\d+/g, '$1#');
@@ -152,6 +153,36 @@ test('save: the view survives a save and load; older saves and bad values get th
   assert.equal(E.migrate(old).homeView, null, 'a save from before views');
   for (const bad of ['eastern_woods', 'rainforest_lodge', 42, {}, 'x']) assert.equal(E.migrate({ ...old, homeView: bad }).homeView, null, String(bad));
   assert.equal(E.migrate({ ...old, homeRegion: undefined, homeView: 'rainforest_volcano' }).homeView, null, 'no home, no view');
+});
+
+test('save: the player\'s own bird names and the chosen view both survive saving, loading, import, a view change and a move', () => {
+  const s = E.createInitialState(T0, 13);
+  assert.ok(E.actions.chooseHome(s, { regionId: 'eastern_backyard', viewId: 'eastern_shore' }, T0).ok);
+  const id = 'northern_cardinal';
+  s.journal[id] = { ...(s.journal[id] || {}), seenHome: true, visits: 9, firstSeenAt: T0, photos: [], photoCount: 0, looks: { m: true, f: true } };
+  assert.ok(E.actions.renameBird(s, { speciesId: id, sex: 'm', name: 'Big Red' }, T0).ok);
+  assert.ok(E.actions.renameBird(s, { speciesId: id, sex: 'f', name: 'Rosa' }, T0).ok);
+  const check = (st, view, why) => {
+    assert.equal(st.homeView, view, why + ': view');
+    assert.deepEqual(st.journal[id].nick, { m: 'Big Red', f: 'Rosa' }, why + ': names');
+  };
+  // stored and read back the way the app does it
+  const store = new Map();
+  const storage = { getItem: (k) => (store.has(k) ? store.get(k) : null), setItem: (k, v) => store.set(k, String(v)), removeItem: (k) => store.delete(k) };
+  storage.setItem(SAVE_KEY, JSON.stringify(s));
+  const loaded = loadSave(storage, T0 + 1000);
+  check(loaded.state, 'eastern_shore', 'load');
+  // copied to another phone
+  const imp = readImport(exportSave(loaded.state, storage));
+  assert.ok(imp.ok);
+  check(imp.state, 'eastern_shore', 'import');
+  // a view change keeps the names, a move keeps them and takes the new region's view
+  const t = imp.state;
+  assert.ok(E.actions.setView(t, { viewId: 'eastern_woods' }, t.lastTick).ok);
+  check(t, 'eastern_woods', 'setView');
+  t.coins = 1e6;
+  assert.ok(E.actions.moveHome(t, { regionId: 'pacific_coast', viewId: 'pacific_mountain' }, t.lastTick).ok);
+  check(E.migrate(JSON.parse(JSON.stringify(t))), 'pacific_mountain', 'move, then save and load');
 });
 
 test('screens: the picker shows each view of the region once, the chosen one pressed', () => {
