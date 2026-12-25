@@ -412,10 +412,18 @@ export default function views(h) {
   // a fat cushion of sea thrift, pink in late spring
   const thrift = (k, x, y, s, flower) => { k.blob(x, y, 4 * s, 2.2 * s, '#6f8a4e', { n: 7, sh: false }); if (flower) dots(k, [[x - 2 * s, y - 2 * s], [x + 0.4 * s, y - 2.8 * s], [x + 2.4 * s, y - 1.8 * s], [x - 0.8 * s, y - 1 * s]], '#e88aa8', 2.4 * s); };
   const gorse = (k, x, y, r, bloom) => { k.blob(x, y, r, r * 0.62, GORSE, { lump: 0.2, n: 10, so: 0.14 }); k.blob(x - r * 0.2, y - r * 0.2, r * 0.6, r * 0.3, GORSE_L, { lump: 0.2, n: 8, sh: false }); if (bloom) dots(k, Array.from({ length: Math.round(r * bloom) }, () => [x + k.J(r * 0.8), y - r * 0.1 + k.J(r * 0.4)]), '#f2c832', 1.8); };
-  // a clump of bracken: two or three arching fronds, each a curved stem with tapering leaflets
-  const bracken = (k, spots, cols) => spots.forEach(([x, y, s], i) => {
-    const n = 2 + (i % 2);
-    for (let f = 0; f < n; f++) { const a = n === 2 ? [-52, -128][f] : [-44, -90, -136][f]; frond(k, x + (f - (n - 1) / 2) * 2 * s, y, (f === 1 && n === 3 ? 13 : 17 + k.rnd() * 4) * s, a + k.J(6), cols[(i + f) % cols.length], 0.5); }
+  // autumn bracken lying down: a low, soft russet drift tinting the turf, a few fine fronds arching over it
+  const brackenDrift = (k, spots, cols) => spots.forEach(([x, y, s], i) => {
+    for (const [dx, dy, rx, ry, c, o] of [[0, 0, 26, 4.2, 2, 0.45], [-5, -1, 18, 3, 0, 0.5], [7, 0.6, 12, 2.4, 1, 0.45]]) k.blob(x + dx * s, y + dy * s, rx * s, ry * s, cols[c], { lump: 0.35, n: 12, sh: false, o });
+    const arcs = [], pin = [];
+    [[-20, 0.6, 15, 4], [-8, -0.6, 14, 5.4], [2, 0.4, -13, 4.6], [12, 0.8, -12, 3.6], [-14, 1.4, -10, 3]].slice(0, 3 + (i % 3)).forEach(([dx, dy, L, H]) => {
+      const P = [];
+      for (let q = 0; q <= 6; q++) { const t = q / 6; P.push([x + (dx + L * t) * s, y + dy * s - H * s * Math.sin(Math.PI * (0.08 + t * 0.8))]); }
+      arcs.push(P);
+      for (let q = 1; q < 6; q++) { const [px, py] = P[q], l = 1.6 * s * (1 - q / 7); pin.push([[px - l * 0.5, py + l * 0.3], [px, py], [px + l * 0.5, py + l * 0.3]]); }
+    });
+    const path = (L, c, w, o) => k.raw(`<path d="${L.map((P) => 'M' + P.map(([a, b]) => `${a.toFixed(1)} ${b.toFixed(1)}`).join('L')).join('')}" fill="none" stroke="${k.T(c)}" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round" opacity="${o}"/>`);
+    path(arcs, mix(cols[1], '#d8a060', 0.3), (1.4 * s).toFixed(2), 0.9); path(pin, cols[1], (0.8 * s).toFixed(2), 0.8);
   });
   const GORSES = [[30, 164 + CL, 8], [60, 168 + CL, 6], [98, 182 + CL, 7], [386, 226, 6], [20, 398, 16], [352, 384, 18], [80, 520, 20], [330, 512, 22]];
   const THRIFT = [[8, 160 + CL], [44, 163 + CL], [80, 172 + CL], [112, 192 + CL], [16, 372], [64, 362], [120, 380], [290, 366], [330, 356], [380, 360], [200, 372], [250, 392], [150, 360], [36, 440], [356, 450]];
@@ -653,7 +661,7 @@ export default function views(h) {
             strokes(k, [[[250, SHORE - 1.6], [292, SHORE - 2.6], [338, SHORE - 1.6]]], '#f6f8f6', 1.8, 0.85);
           },
           // the bracken gone russet on the cliff top and the bank
-                    bank(k) { bracken(k, [[28, 336], [122, 333], [302, 338], [60, 424], [334, 432], [30, 524], [128, 504], [366, 538]].map(([x, y]) => [x, y, 0.9 + (y - BANK_Y) / 300]), ['#b0602e', '#c47a3a', '#9a5226']); },
+          bank(k) { brackenDrift(k, [[28, 336], [122, 333], [302, 338], [60, 424], [334, 432], [30, 524], [128, 504], [366, 538]].map(([x, y]) => [x, y, 0.9 + (y - BANK_Y) / 300]), ['#a8703e', '#b47c46', '#98643a']); },
         },
       },
     },

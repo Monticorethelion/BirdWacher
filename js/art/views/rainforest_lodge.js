@@ -171,7 +171,11 @@ export default function views(h) {
       // the far bank's forest wall: tall, big crowns, hazier toward the right where the river runs off
       const far = (x) => farBank(x) - 40 - 8 * g(x, 30, 40) + Math.sin(x / 31) * 3;
       k.torn((x) => far(x) + 6, mix(CAN2, HAZE, 0.25), { jag: 1.4, so: 0.06 });
-      canopy(k, far, -8, W + 8, 13, 22, (x) => (x > 236 ? mix([CAN1, CAN2, CAN3][Math.floor(k.rnd() * 3)], HAZE, 0.32) : [CAN1, CAN2, CAN3][Math.floor(k.rnd() * 3)]), { light: (x) => (x > 236 ? mix(CAN_L, HAZE, 0.3) : CAN_L), step: 0.8 });
+      canopy(k, far, -8, W + 8, 13, 22, (x) => (x > 236 ? mix([CAN1, CAN2, CAN3][Math.floor(k.rnd() * 3)], HAZE, 0.32 + 0.14 * g(x, 296, 70)) : [CAN1, CAN2, CAN3][Math.floor(k.rnd() * 3)]), { light: (x) => (x > 236 ? mix(CAN_L, mix(CAN1, HAZE, 0.42), 0.3 + 0.4 * g(x, 296, 70)) : CAN_L), step: 0.8 });
+      // a veil of humid haze over the forest behind the feeder, so its crowns sit back
+      { const id = `${k.uid}hv`, c = k.T(fogC(k, HAZE));
+        k.def(`<radialGradient id="${id}"><stop offset="0" stop-color="${c}" stop-opacity=".34"/><stop offset=".6" stop-color="${c}" stop-opacity=".22"/><stop offset="1" stop-color="${c}" stop-opacity="0"/></radialGradient>`);
+        k.raw(`<ellipse cx="300" cy="212" rx="86" ry="40" fill="url(#${id})"/>`); }
       at(k, 'canopy');
       // the ceiba standing out of the forest wall: a tall column, horizontal limbs, a wide flat crown in separate
       // clumps with sky between them
@@ -194,7 +198,7 @@ export default function views(h) {
       // the bank itself: low dark shrubs overhanging the water, little palms, a strangler fig's lattice of roots
       k.torn((x) => farBank(x) - 10 + Math.sin(x / 17) * 2, BANK, { jag: 1.6, so: 0.08, bottom: farBank(0) + 12 });
       canopy(k, (x) => farBank(x) - 8, -8, 64, 7, 12, [BANK, BANK_D, '#4a8a5c'], { light: '#5f9a6a', flat: 0.7 });
-      canopy(k, (x) => farBank(x) - 8, 122, W + 8, 7, 12, (x) => (x > 236 ? mix(BANK, HAZE, 0.22) : [BANK, BANK_D, '#4a8a5c'][Math.floor(k.rnd() * 3)]), { light: (x) => (x > 236 ? mix('#5f9a6a', HAZE, 0.2) : '#5f9a6a'), flat: 0.7, step: 1 });
+      canopy(k, (x) => farBank(x) - 8, 122, W + 8, 7, 12, (x) => (x > 236 ? mix(BANK, HAZE, 0.3) : [BANK, BANK_D, '#4a8a5c'][Math.floor(k.rnd() * 3)]), { light: (x) => (x > 236 ? mix('#5f9a6a', mix(BANK, HAZE, 0.3), 0.5) : '#5f9a6a'), flat: 0.7, step: 1 });
       for (const [x, hh, s] of [[18, 34, 0.55], [232, 28, 0.46], [124, 22, 0.42]]) palm(k, x, farBank(x) - 4, hh, s, '#4f9064', -3, '#8a8070');
       // the ceiba's trunk and its buttresses: separate plank fins flaring out to the waterline, deep shade between
       part(k, 'buttress', () => {
@@ -229,36 +233,48 @@ export default function views(h) {
         k.torn((x) => farBank(x), `url(#${id})`, { step: 9, raw: true, rim: false, jag: 0.5, so: 0.06 });
         // the mirror of the forest wall: crisp crown shapes upside down, deepest under the ceiba
         const depth = (x) => 15 + Math.sin(x / 9) ** 2 * 5 + Math.sin(x / 3.7) ** 2 * 1.6 + 16 * g(x, CEIBA[0] - 4, 40) + 8 * g(x, 56, 14) + 6 * g(x, 104, 10);
-        k.raw(`<path d="M-8 ${r1(farBank(-8))}${along2(-8, W + 8, 6, (x) => farBank(x) + 0.5).map(([x, y]) => `L${r1(x)} ${r1(y)}`).join('')}${along2(-8, W + 8, 4, (x) => farBank(x) + depth(x)).reverse().map(([x, y]) => `L${r1(x)} ${r1(y)}`).join('')}Z" fill="${k.T(MIRROR)}" opacity=".88"/>`);
+        const mid = `${k.uid}wm`, mc = k.T(MIRROR);
+        k.def(`<linearGradient id="${mid}" x1="0" y1="228" x2="0" y2="272" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="${mc}" stop-opacity=".9"/><stop offset=".3" stop-color="${mc}" stop-opacity=".78"/><stop offset=".62" stop-color="${mc}" stop-opacity=".42"/><stop offset="1" stop-color="${mc}" stop-opacity=".12"/></linearGradient>`);
+        const mirror = (dq, wob) => k.raw(`<path d="M-8 ${r1(farBank(-8))}${along2(-8, W + 8, 6, (x) => farBank(x) + 0.5).map(([x, y]) => `L${r1(x)} ${r1(y)}`).join('')}${along2(-8, W + 8, 4, (x) => farBank(x) + depth(x) * dq + Math.sin(x / 2.3 + wob) * 1.2).reverse().map(([x, y]) => `L${r1(x)} ${r1(y)}`).join('')}Z" fill="url(#${mid})" opacity=".75"/>`);
+        mirror(1.08, 0); mirror(0.72, 2);
         // the ceiba's pale trunk and the cecropia shivering in it
         strokes(k, [[[CEIBA[0], farBank(CEIBA[0]) + 3], [CEIBA[0] + 0.4, farBank(CEIBA[0]) + 15]], [[57, farBank(57) + 2], [58, farBank(57) + 12]]], mix(SKYW, '#a49482', 0.5), 3.2, 0.7);
         // the sheen: bright streaks of sky across the middle of the river
         const sc = k.T(mix(SKYW, '#fbfaf0', 0.55));
-        for (const [y0, hh, ph, x0, x1] of [[268, 5, 0, -8, 230], [262, 4, 2, 250, W + 8], [286, 3, 4, 40, 300]]) {
-          const top = along2(x0, x1, 10, (x) => y0 - (x > 200 ? (x - 200) * 0.05 : 0) + Math.sin(x / 37 + ph) * 1.4);
-          const bot = along2(x0, x1, 10, (x) => y0 + hh * Math.sin(Math.PI * (x - x0) / (x1 - x0)) ** 0.5 - (x > 200 ? (x - 200) * 0.05 : 0) + Math.sin(x / 37 + ph) * 1.4).reverse();
-          k.raw(`<path d="M${[...top, ...bot].map(([x, y]) => `${r1(x)} ${r1(y)}`).join('L')}Z" fill="${sc}" opacity=".75"/>`);
+        // (each sheen is a loose run of short lens-shaped flecks with gaps, so it shimmers instead of lying flat)
+        const fl = [];
+        for (const [y0, hh, ph, x0, x1] of [[266, 4.4, 0, -8, 230], [261, 3.6, 2, 250, W + 8], [285, 3, 4, 40, 300], [274, 2.4, 1, 120, 360]]) {
+          let x = x0 + k.rnd() * 8;
+          while (x < x1) {
+            const l = 7 + k.rnd() * 20, env = Math.sin(Math.PI * Math.min(1, Math.max(0, (x - x0) / (x1 - x0)))) ** 0.5, th = hh * env * (0.5 + k.rnd() * 0.6);
+            const y = y0 - (x > 200 ? (x - 200) * 0.05 : 0) + Math.sin(x / 37 + ph) * 1.4 + k.J(hh * 0.8);
+            if (th > 0.5) fl.push(`M${r1(x)} ${r1(y)}q${r1(l / 2)} ${r1(-th)} ${r1(l)} 0q${r1(-l / 2)} ${r1(th * 0.7)} ${r1(-l)} 0Z`);
+            x += l + 3 + k.rnd() * 12;
+          }
         }
+        k.raw(`<path d="${fl.join('')}" fill="${sc}" opacity=".62"/>`);
       }
       // ripples: dark ones cutting the bright sky reflection, pale ones on the brown near water, farther apart and
       // longer toward the viewer (perspective); glints of sun
       const dark = [], pale = [], glints = [];
-      for (let i = 0; i < 15; i++) {
-        const t = i / 14, y = farBank(200) + 22 + t * t * 72 + t * 6, len = 14 + t * 44;
-        for (let j = 0; j < 3; j++) {
-          const x = -8 + k.rnd() * (W + 16), yy = y + (x > 200 ? -(x - 200) * 0.04 : 0) + k.J(1);
-          if (yy > nearBank(x) - 5 || yy > nearBank(x + len) - 5) continue;
-          (yy < 292 ? dark : pale).push([[x, yy], [x + len * (0.3 + k.rnd() * 0.25), yy - 0.8], [x + len * (0.6 + k.rnd() * 0.5), yy + k.J(0.6)]]);
-        }
-        if (i % 3 === 1) { const x = 20 + k.rnd() * 330; glints.push([[x, y], [x + 5 + t * 10, y]]); }
+      // (each ripple is a short wavelet, a little arc or a pair of them, scattered loosely, never in rows)
+      const wav = (x, y, l, n) => { const P = [[x, y]]; for (let q = 1; q <= n * 2; q++) P.push([x + l * q / (n * 2), y + (q % 2 ? -1 : 0.25) * (0.45 + l * 0.035)]); return P; };
+      for (let i = 0; i < 46; i++) {
+        const t = k.rnd(), y = farBank(200) + 18 + t * t * 76 + t * 6, len = 5 + t * 14 + k.rnd() * 6;
+        const x = -8 + k.rnd() * (W + 16), yy = y + (x > 200 ? -(x - 200) * 0.04 : 0);
+        if (yy > nearBank(x) - 5 || yy > nearBank(x + len) - 5) continue;
+        (yy < 292 ? dark : pale).push(wav(x, yy, len, k.rnd() < 0.4 ? 2 : 1));
+        if (k.rnd() < 0.35) (yy < 292 ? dark : pale).push(wav(x + len * (0.4 + k.rnd() * 0.5), yy + 2 + k.rnd() * 2, len * 0.6, 1));
       }
-      strokes(k, Array.from({ length: 12 }, (_, i) => { const x = -8 + i * 34 + k.J(10), y = farBank(x) + 6 + k.rnd() * 12; return [[x, y], [x + 10 + k.rnd() * 16, y]]; }), mix(SKYW, '#ffffff', 0.3), 1, 0.5);
-      strokes(k, dark, mix(MIRROR, WATER_D, 0.5), 1.1, 0.55); strokes(k, pale, WATER_L, 1.2, 0.7); strokes(k, glints, '#fffbe8', 1.6, 0.9);
+      // glints of sun: clusters of tiny dashes under the sun's side
+      for (let i = 0; i < 16; i++) { const x = 200 + k.J(120) + k.J(40), y = 252 + k.rnd() * 60; if (y > nearBank(x) - 6) continue; const l = 2 + k.rnd() * 5; glints.push([[x, y], [x + l, y + k.J(0.3)]]); }
+      strokes(k, Array.from({ length: 16 }, (_, i) => { const x = -8 + i * 25 + k.J(10), y = farBank(x) + 8 + k.rnd() * 14, l = 4 + k.rnd() * 9; return [[x, y], [x + l * 0.5, y - 0.6], [x + l, y + k.J(0.4)]]; }), mix(SKYW, '#ffffff', 0.3), 0.9, 0.45);
+      strokes(k, dark, mix(MIRROR, WATER_D, 0.5), 1, 0.5); strokes(k, pale, WATER_L, 1.1, 0.6); strokes(k, glints, '#fffbe8', 1.5, 0.85);
       // snags standing in the current (it runs right to left): a dead branch, a pale V of wake trailing downstream
       const vee = (x, y, l) => [[x - l, y - l * 0.12], [x - l * 0.45, y - l * 0.05], [x, y], [x - l * 0.45, y + l * 0.06], [x - l, y + l * 0.15]];
       const snags = [[92, 276, 30], [214, 302, 34], [36, 312, 30], [326, 271, 22]];
       strokes(k, snags.map(([x, y]) => [[x, y + 1], [x + 1.4, y - 8], [x + 4, y - 12]]).concat(snags.map(([x, y]) => [[x + 1.2, y - 6], [x - 3, y - 10]])), '#4a3a2c', 1.6);
-      strokes(k, snags.map(([x, y, l]) => vee(x, y + 1, l)), '#f4f1e2', 1.3, 0.85);
+      strokes(k, snags.map(([x, y, l]) => vee(x, y + 1, l * 0.7)), '#f4f1e2', 1.1, 0.6);
       strokes(k, snags.map(([x, y]) => [[x + 1, y + 1.4], [x + 6, y + 1]]), '#f4f1e2', 1.6, 0.9);
       // a floating log with a turtle sunning on it
       part(k, 'log', () => {
@@ -338,9 +354,8 @@ export default function views(h) {
       tufts(k, 8, 0, W, 466, 556, 1.5, '#5a9050', 1.4);
       leafLitter(k, 28, 0, W, 344, 556, ['#b8904a', '#8a6a3a', '#c8a85a', '#6f8a46'], 2.6);
       for (const [x, y, w] of [[190, 400, 18], [42, 492, 22], [250, 516, 16]]) rock(k, x, y, w, w * 0.5, '#7f8478');
-      // ferns, a fallen palm frond gone brown, little white and yellow weeds in the grass
+      // ferns, little white and yellow weeds in the grass
       for (const [x, y, s] of [[86, 414, 1], [222, 392, 0.85], [370, 444, 1.15], [130, 506, 1.3], [204, 548, 1.5]]) strokes(k, [-156, -124, -92, -60, -28].map((a, i) => fr(k, x, y, 24 * s, a, i % 2 ? '#4f9a5a' : '#3f8a4e', 0.3, { n: 4 })), '#2f6a3e', 0.7, 0.7);
-      strokes(k, [fr(k, 168, 452, 64, 14, '#a8925e', 0.06, { n: 7, w: 0.16 }), fr(k, 330, 506, 54, 170, '#9a8456', 0.05, { n: 6, w: 0.16 })], '#7a6440', 1.2);
       strokes(k, scatter(k, 26, 0, W, 350, 556), '#f2efe0', 2.4, 0.9); strokes(k, scatter(k, 14, 0, W, 350, 556), '#f2d050', 2.4, 0.9);
       at(k, 'near');
       // the near side: a tall palm framing the left, taro and heliconia at the foot of the porch
@@ -470,6 +485,9 @@ export default function views(h) {
       k.dot(X(15.6), Y(-9.8), 1.1 * s, dark); k.dot(X(14), Y(-12.4), 0.5 * s, dark);
     }
   };
+  // the dry season's flowering trees by night: pulled toward the dark olive of the night foliage, so the blue night stain
+  // turns them a deep grey-green instead of a muddy purple
+  const bloomV = (k, c) => (k.tod === 'night' ? mix(c, '#485e38', 0.86) : bloom(k, c));
   const volcano = {
     R: { hz: VH, sky: ['#8cc4dc', '#a8d4e2', '#c8e4e2', '#e6f0dc'], skyMix: ['#c4dccc', 0.1], clouds: 1, sunX: 330, sunY: 72, dawnX: 360, duskX: 44 },
     scene(k, R) {
@@ -491,9 +509,14 @@ export default function views(h) {
       // the flank away from the sun in shade (west by day and at dawn, east at dusk); at dawn and dusk the shade is
       // deeper and the sunny flank catches warm light, so the cone keeps its shape in the low light
       const tw = tod === 'dawn' || tod === 'dusk', westShade = tod !== 'dusk';
-      const flank = (west) => [...prof.filter(([x]) => (west ? x <= PX : x >= PX)), west ? [PX + 4, VH + 2] : [W + 8, VH + 2], west ? [-8, VH + 2] : [PX - 4, VH + 2]];
-      k.poly(flank(westShade), '#2e3e48', { sh: false, jit: 0.2, o: tw ? 0.3 : 0.18 });
-      if (tw) k.poly(flank(!westShade), tod === 'dawn' ? '#ffe0b0' : '#ffb070', { raw: true, sh: false, jit: 0.2, o: 0.14 });
+      // (a soft-edged wash over the whole cone, feathered across the ridge line, never a hard vertical split)
+      const flankWash = (west, col, o, raw = false) => {
+        const id = `${k.uid}fw${west ? 'w' : 'e'}${raw ? 'l' : 'd'}`, c = raw ? col : k.T(col), a = west ? PX - 64 : PX + 64, b = west ? PX + 22 : PX - 22;
+        k.def(`<linearGradient id="${id}" gradientUnits="userSpaceOnUse" x1="${a}" y1="0" x2="${b}" y2="0"><stop offset="0" stop-color="${c}" stop-opacity="${o}"/><stop offset=".45" stop-color="${c}" stop-opacity="${r1(o * 0.62 * 100) / 100}"/><stop offset=".78" stop-color="${c}" stop-opacity="${r1(o * 0.22 * 100) / 100}"/><stop offset="1" stop-color="${c}" stop-opacity="0"/></linearGradient>`);
+        k.raw(`<path d="M${prof.map(([x, y]) => `${r1(x)} ${r1(y)}`).join('L')}L${W + 8} ${VH + 2}L-8 ${VH + 2}Z" fill="url(#${id})"/>`);
+      };
+      flankWash(westShade, '#2e3e48', tw ? 0.3 : 0.18);
+      if (tw) flankWash(!westShade, tod === 'dawn' ? '#ffe0b0' : '#ffb070', 0.14, true);
       // a darker edge along the skyline so the cone keeps its outline in haze and low light
       k.line(prof.filter(([x]) => x > -8 && x < W + 8 && cone(x) < VH - 6), mix(SLOPE_D, '#2a3a38', 0.4), 1.4, { o: 0.45 });
       // gullies and ribs radiating down from the crater; an old lava flow, half grown over, down the west side
@@ -506,8 +529,9 @@ export default function views(h) {
       strokes(k, gul, ASH_D, 1.3, 0.75); strokes(k, rib, ASH_L, 1, 0.6);
       // the old lava flow: a dark tongue down the west flank, and below the treeline the paler green of young forest on it
       const lv = (t, u) => { const y = PY + 6 + t * 96, d = dT(y) * 0.36; return [PX - d + u * (2 + t * 7), y]; };
-      const tongue = (ts, col, o) => k.poly([...ts.map((t) => lv(t, -1)), ...[...ts].reverse().map((t) => lv(t, 1))], col, { sh: false, jit: 0.4, o });
-      tongue([0, 0.15, 0.3, 0.47], '#625c56', 0.85);
+      const tongue = (ts, col, o, wq = 1) => k.poly([...ts.map((t) => lv(t, -wq)), ...[...ts].reverse().map((t) => lv(t, wq))], col, { sh: false, jit: 0.4, o });
+      // stepped in three thin layers, widest and faintest outside, so its edges fade into the ash
+      tongue([0.02, 0.15, 0.3, 0.47], '#625c56', 0.22, 1.5); tongue([0.05, 0.15, 0.3, 0.44], '#625c56', 0.26, 1); tongue([0.1, 0.2, 0.3, 0.4], '#625c56', 0.24, 0.5);
       // the forest on the slopes: a ragged treeline, fingers of forest climbing the ravines, darker ravines below
       { const G = group(); for (let x = PX - dT(176) - 6; x < PX + dT(176) + 6; x += 4 + k.rnd() * 4) G.add(mix(SLOPE, x > PX ? '#a8c8b0' : SLOPE_D, 0.2 + Math.round(k.rnd()) * 0.2), [x, TREELINE(x) + 3 + k.J(1.5), 3 + k.rnd() * 2, 2.2 + k.rnd()]); G.draw(k); }
       // dark creases: ravines running down the flanks from the treeline to the foot
@@ -600,7 +624,7 @@ export default function views(h) {
         for (const [dx, dy, rx, ry, c] of [[-13, -22, 13, 7, GUAN], [13, -23, 13, 7, GUAN], [0, -27, 15, 8, GUAN_L], [-4, -31, 9, 5, mix(GUAN_L, '#a8cc7c', 0.3)]]) k.blob(tx + dx, tb + dy, rx, ry, c, { lump: 0.18, n: 10, so: 0.14, sh: dy > -30 });
         strokes(k, Array.from({ length: 10 }, () => [[tx - 22 + k.rnd() * 44, tb - 28 + k.rnd() * 10]]), '#3a6634', 2, 0.6);
       });
-      cow(k, 300, 337, 1.55, -1);
+      cow(k, 296, 336, 1.24, -1, false);
       // fence line B running toward the porch, posts growing as they come closer
       for (const dy of [-0.3, -0.6, -0.85]) k.line(fenceB.map(([x, y, hh]) => [x, y + dy * hh]), '#6a6460', 0.6, { o: 0.75 });
       for (const [x, y, hh, sp, , s] of fenceB) post(k, x, y, hh, sp, s);
@@ -644,7 +668,7 @@ export default function views(h) {
           house(k) {
             // a pink roble de sabana flowering in the fence line, a golden cortez on the far rise
             for (const [x, b, r, c0, l0] of [[220, 318, 15, '#e47aae', '#f6b8d4'], [356, 298, 12, '#f2c81e', '#f8e478'], [28, 296, 11, '#e88ab8', '#f8c4dc']]) {
-              const c = bloom(k, c0), l = bloom(k, l0);
+              const c = bloomV(k, c0), l = bloomV(k, l0);
               k.line([[x, b], [x - 1, b - r * 1.4]], '#6e5a48', 2);
               [[-r * 0.5, r * 0.15, 0.62], [r * 0.5, r * 0.1, 0.62], [0, -r * 0.18, 0.72]].forEach(([dx, dy, q], i) => k.blob(x + dx, b - r * 1.6 + dy, r * q, r * q * 0.72, c, { lump: 0.2, n: 7, so: 0.12, sh: i === 2 }));
               strokes(k, Array.from({ length: 10 }, () => { const a = k.rnd() * 6.28, d = Math.sqrt(k.rnd()) * r * 0.8; return [[x + Math.cos(a) * d, b - r * 1.6 + Math.sin(a) * d * 0.5]]; }), l, 2.2);
@@ -652,8 +676,8 @@ export default function views(h) {
             }
           },
           // poró in flower: the sprouted posts bare of most leaves and crowned with orange
-          fenceA(k) { const G = group(); for (const [x, y, hh, sp] of fenceA) if (sp) { sproutTop(k, x, y, hh, 1, ['#6a9a52'], 2, G); sproutTop(k, x, y + 1.6, hh, 1, ['#f06a2a', '#e8502a', '#f4904a'].map((c) => bloom(k, c)), 4, G); } G.draw(k); },
-          fenceB(k) { const G = group(); for (const [x, y, hh, sp, , s] of fenceB) if (sp) { sproutTop(k, x, y, hh, s, ['#6a9a52'], 2, G); sproutTop(k, x, y + 1.6 * s, hh, s, ['#f06a2a', '#e8502a', '#f4904a'].map((c) => bloom(k, c)), 5, G); } G.draw(k); },
+          fenceA(k) { const G = group(); for (const [x, y, hh, sp] of fenceA) if (sp) { sproutTop(k, x, y, hh, 1, ['#6a9a52'], 2, G); sproutTop(k, x, y + 1.6, hh, 1, ['#f06a2a', '#e8502a', '#f4904a'].map((c) => bloomV(k, c)), 4, G); } G.draw(k); },
+          fenceB(k) { const G = group(); for (const [x, y, hh, sp, , s] of fenceB) if (sp) { sproutTop(k, x, y, hh, s, ['#6a9a52'], 2, G); sproutTop(k, x, y + 1.6 * s, hh, s, ['#f06a2a', '#e8502a', '#f4904a'].map((c) => bloomV(k, c)), 5, G); } G.draw(k); },
         },
       },
       // the rains: the summit wrapped in cloud, showers drifting across the hills, the lake grey, the pasture deep green

@@ -41,8 +41,22 @@ export default function views(h) {
   };
   // gum leaves, bark strips and twigs littering red sand
   const litterBits = (k, n, x0, x1, y0, y1, cols) => cols.forEach((c, j) => strokes(k, Array.from({ length: Math.round(n / cols.length) }, () => { const x = x0 + k.rnd() * (x1 - x0), y = y0 + k.rnd() * (y1 - y0), a = k.rnd() * Math.PI, l = 2 + k.rnd() * 3; return [[x - Math.cos(a) * l, y - Math.sin(a) * l * 0.5], [x + Math.cos(a) * l, y + Math.sin(a) * l * 0.5]]; }), c, 1.4 + j * 0.3, 0.8));
-  // paper daisies (everlastings): pink, white and yellow dots with a gold eye
-  const everlastings = (k, spots, r, cols) => { cols.forEach((c, j) => dots(k, spots.filter((_, i) => i % cols.length === j), c, Math.max(2, r * 2))); if (r > 2.2) dots(k, spots.filter((_, i) => i % 3 === 0), '#c8901e', 2); };
+  // a drift of everlastings: one colour to a patch, as they really come up, thick in the middle and thinning out, on a
+  // faint wash of their colour over the sand
+  const daisyDrift = (k, cx, cy, rx, ry, n, col, r, wash = 0.16) => {
+    k.blob(cx, cy, rx * 0.95, ry * 0.9, col, { lump: 0.3, n: 12, sh: false, o: wash });
+    k.blob(cx + k.J(rx * 0.1), cy, rx * 0.55, ry * 0.5, col, { lump: 0.3, n: 10, sh: false, o: wash });
+    const P = [], Q = [];
+    for (let i = 0; i < n; i++) { const a = k.rnd() * 6.28, d = Math.pow(k.rnd(), 0.7); (i % 3 ? P : Q).push([cx + Math.cos(a) * d * rx, cy + Math.sin(a) * d * ry]); }
+    dots(k, P, col, Math.max(1.6, r * 1.6)); dots(k, Q, mix(col, '#ffffff', 0.25), Math.max(2, r * 2.1));
+    if (r > 2) dots(k, Q.filter((_, i) => i % 2 === 0), '#c8901e', 1.4);
+  };
+  // a single paper daisy seen close: a ring of papery petals round a gold eye
+  const paperDaisy = (k, x, y, r, col) => {
+    strokes(k, [[[x, y + r * 0.4], [x + 0.6, y + r * 3.2]]], '#7a8a5a', 0.9);
+    strokes(k, Array.from({ length: 9 }, (_, i) => { const a = i / 9 * 6.28 + 0.2; return [[x + Math.cos(a) * r * 0.35, y + Math.sin(a) * r * 0.25], [x + Math.cos(a) * r, y + Math.sin(a) * r * 0.7]]; }), col, Math.max(1.4, r * 0.42));
+    k.dot(x, y, r * 0.38, '#d89a1e');
+  };
   // Sturt's desert pea: a mat of grey leaves, and blood-red pea flowers in rings, each with a glossy black boss
   const desertPea = (k, x, y, s) => {
     k.blob(x, y, 12 * s, 3.2 * s, '#8c9878', { n: 8, lump: 0.25, sh: false });
@@ -346,15 +360,15 @@ export default function views(h) {
       spring: {
         map: { [SPIN]: '#c8c070', [SPIN_D]: '#a0a048', [GRASSB]: '#b8b45e', [CROWN]: '#8aa07a', [CROWN_L]: '#a0b688' },
         at: {
-          farSpin(k, hz) { const F = []; for (const [cx, cy, rx, ry, n] of [[70, hz + 24, 60, 5, 22], [320, hz + 30, 60, 6, 22], [170, hz + 40, 30, 4, 10]]) { k.blob(cx, cy, rx, ry, '#e8d0b8', { lump: 0.2, n: 12, sh: false, o: 0.45 }); for (let i = 0; i < n; i++) { const a = k.rnd() * 6.28, d = Math.sqrt(k.rnd()); F.push([cx + Math.cos(a) * d * rx, cy + Math.sin(a) * d * ry]); } } everlastings(k, F, 1.2, ['#f09ac0', '#fbf6ea', '#f6d034', '#f09ac0']); },
+          farSpin(k, hz) { for (const [cx, cy, rx, ry, n, c] of [[46, hz + 24, 36, 4, 16, '#f09ac0'], [104, hz + 26, 26, 3.4, 10, '#fbf6ea'], [300, hz + 30, 34, 5, 16, '#f6d034'], [350, hz + 28, 24, 4, 10, '#f09ac0'], [170, hz + 40, 26, 3.6, 10, '#fbf6ea']]) daisyDrift(k, cx, cy, rx, ry, n, c, 1.1, 0.24); },
           farCrowns(k) { campfire(k); dots(k, MULGAS.flatMap(([x, y, s]) => Array.from({ length: 6 }, () => [x + k.J(18 * s), y - 30 * s + k.J(6 * s)])), '#f2d23a', 2.2); },
           nearSpin(k) {
-            const C = [[40, 332, 50, 9, 18], [186, 340, 50, 7, 14], [300, 350, 70, 10, 20], [110, 412, 70, 14, 20], [260, 470, 80, 16, 20], [60, 520, 60, 14, 16]];
-            const F = [];
-            for (const [cx, cy, rx, ry, n] of C) for (let i = 0; i < n; i++) { const a = k.rnd() * 6.28, d = Math.pow(k.rnd(), 0.8); F.push([cx + Math.cos(a) * d * rx * 1.4, cy + Math.sin(a) * d * ry * 1.6]); }
-            for (let i = 0; i < 30; i++) { const x = k.rnd() * W; F.push([x, nearBank(x) + 6 + k.rnd() * (560 - nearBank(x))]); }
-            everlastings(k, F, 2.6, ['#f09ac0', '#fbf6ea', '#f6d034', '#e878a8', '#fbf6ea']);
+            // drifts of one colour each (pink, white, yellow), bigger and looser toward the porch
+            for (const [cx, cy, rx, ry, n, c, r] of [[46, 326, 44, 7, 34, '#f09ac0', 1.6], [150, 318, 30, 5, 20, '#fbf6ea', 1.4], [210, 338, 40, 7, 26, '#f6d034', 1.6], [318, 342, 50, 8, 34, '#fbf6ea', 1.7], [368, 316, 26, 5, 16, '#f09ac0', 1.4],
+              [96, 392, 60, 12, 40, '#e878a8', 2], [270, 410, 60, 12, 38, '#f6d034', 2], [40, 470, 50, 14, 30, '#fbf6ea', 2.3], [220, 480, 70, 16, 40, '#f09ac0', 2.4], [350, 520, 46, 14, 26, '#f6d034', 2.4], [110, 536, 50, 12, 26, '#fbf6ea', 2.5]]) daisyDrift(k, cx, cy, rx, ry, n, c, r);
             for (const [x, y, s] of [[226, 352, 1.1], [92, 366, 1.2], [330, 400, 1.6], [180, 500, 1.9]]) desertPea(k, x, y, s);
+            // a few clear everlastings in front
+            for (const [x, y, r, c] of [[34, 338, 3.4, '#f09ac0'], [56, 342, 3, '#f6b8d4'], [262, 340, 3.2, '#fbf6ea'], [290, 344, 3.6, '#fbf6ea'], [372, 334, 3, '#f09ac0'], [150, 446, 4.4, '#f6d034'], [300, 470, 4.6, '#fbf6ea'], [60, 506, 5, '#f09ac0']]) paperDaisy(k, x, y, r, c);
           },
         },
       },

@@ -97,20 +97,37 @@ export default function views(h) {
       return;
     }
     if (t === 'p') {
-      // tulip poplar: tall, narrow and high-crowned
-      k.blob(x, y - r * 0.2, r * 0.72 * J(), r * 1.04 * J(), c, { lump: 0.16, n: 12, so: 0.12 });
-      blobs(k, [[x - r * 0.24, y - r * 0.64, r * 0.34, r * 0.44], [x + r * 0.2, y + r * 0.2, r * 0.3, r * 0.3]], l);
+      // tulip poplar: tall and high-crowned, the crown broken into a top mass and two lower clusters on short limbs,
+      // with sky between them
+      strokes(k, [[[x, y + r * 0.6], [x - r * 0.5, y + r * 0.3]], [[x, y + r * 0.35], [x + r * 0.42, y + r * 0.1]], [[x, y + r * 0.1], [x - r * 0.2, y - r * 0.3]]], '#8a8276', 1.3);
+      clumpCrown(k, x + r * 0.05, y - r * 0.38, r * 0.54, r * 0.66, c, l, 6, 0.4);
+      blobs(k, [[x - r * 0.5, y + r * 0.28, r * 0.34, r * 0.22, 9, 0.26], [x - r * 0.32, y + r * 0.2, r * 0.22, r * 0.18, 8, 0.24], [x + r * 0.44, y + r * 0.06, r * 0.3, r * 0.22, 9, 0.26]], c, { sh: true, so: 0.12 });
+      blobs(k, [[x - r * 0.56, y + r * 0.2, r * 0.16, r * 0.09, 7, 0.2], [x + r * 0.4, y - r * 0.02, r * 0.14, r * 0.08, 7, 0.2]], l);
       return;
     }
     if (t === 'r') {
-      // red maple: an upright oval
-      k.blob(x, y - r * 0.1, r * 0.86 * J(), r * 1.0 * J(), c, { lump: 0.18, n: 10, so: 0.12 });
-      blobs(k, [[x + r * 0.2, y - r * 0.45, r * 0.42, r * 0.4]], l);
+      // red maple: upright, uneven
+      clumpCrown(k, x, y - r * 0.1, r * 0.84, r * 0.94, c, l, 6, 0.3);
       return;
     }
-    // sugar maple: round and dense
-    k.blob(x, y, r * 1.02 * J(), r * 0.86 * J(), c, { lump: 0.16, n: 11, so: 0.12 });
-    blobs(k, [[x - r * 0.28, y - r * 0.3, r * 0.56, r * 0.36]], l);
+    // sugar maple: broad and dense, lumpy at the edge
+    clumpCrown(k, x, y, r * 0.98, r * 0.82, c, l, 7, 0.2);
+  }
+  // a crown as a cluster of leaf clumps of uneven size around a core (one cut of paper), lit clumps up on the left.
+  // Its own hash for the jitter, so the base drawing's random stream is untouched
+  const hr = (n) => { const v = Math.sin(n * 12.9898) * 43758.5453; return v - Math.floor(v); };
+  function clumpCrown(k, x, y, rx, ry, c, l, n, skew) {
+    const L = [[x, y + ry * 0.06, rx * 0.74, ry * 0.72, 11, 0.2]], Lt = [];
+    for (let i = 0; i < n; i++) {
+      const u = hr(x * 3.1 + i * 7.7), v = hr(y * 1.7 + i * 5.3);
+      const a = -Math.PI / 2 + (i / (n - 1) - 0.5) * Math.PI * 1.5 + (u - 0.5) * 0.5 + skew * 0.3, d = 0.5 + v * 0.22;
+      const cx = x + Math.cos(a) * rx * d, cy = y + Math.sin(a) * ry * d, q = 0.3 + u * 0.2;
+      L.push([cx, cy, rx * q * 1.1, ry * q * 0.8, 9, 0.22]);
+      if (Math.cos(a) < 0.35 && Math.sin(a) < 0.2 && i % 2 === 0) Lt.push([cx - rx * q * 0.18, cy - ry * q * 0.25, rx * q * 0.62, ry * q * 0.42, 8, 0.25]);
+    }
+    // a clump hanging low on one side so no two crowns sit like balls
+    L.push([x + (skew > 0.25 ? -1 : 1) * rx * 0.55, y + ry * 0.5, rx * 0.34, ry * 0.24, 8, 0.24]);
+    blobs(k, L, c, { sh: true, so: 0.12 }); blobs(k, Lt, l);
   }
   // a trunk: flared at the foot, shaded right and lit left; the old ones get ridged bark and a fork into the crown
   function trunk(k, x, w, c, lean, top, b, calm) {
@@ -147,38 +164,25 @@ export default function views(h) {
     strokes(k, B[0], col, Math.max(2, w * 0.8)); strokes(k, B[1], col, 1.3); strokes(k, B[2], col, 0.8); strokes(k, B[3], col, 0.5, 0.75);
     if (snow) strokes(k, S, snowCol(k), 1.2);
   }
-  // the white pine: ragged, uneven tiers of needle tufts on long upswept limbs, one side heavier, a gap here and there
-  // [down from the top, reach left, reach right, tuft size]
+  // the hemlock over the hollow: soft drooping tiers of flat sprays, wider and heavier on one side, the leader nodding
+  // at the top as hemlocks do. [down from the top, reach left, reach right, droop at the tips, tier depth]
   const PINE_AT = [168, 258, 118];
-  const PINE_TIERS = [[8, 4, 6, 2.8], [19, 9, 14, 3.4], [30, 17, 4, 3.8], [41, 10, 21, 4.2], [54, 23, 12, 4.6], [65, 6, 25, 4.6], [78, 27, 17, 5], [92, 16, 26, 4.8]];
-  const pineTufts = (x, base, ht) => {
-    const out = [], top = base - ht;
-    PINE_TIERS.forEach(([dy, L, Rr, s], i) => {
-      for (const [side, reach] of [[-1, L], [1, Rr]]) {
-        if (!reach) continue;
-        const n = Math.max(1, Math.round(reach / 11));
-        for (let j = 0; j < n; j++) {
-          const t = (j + 1) / n, tx = x + side * (reach * t - s * 0.5), ty = top + dy - t * t * 3 + ((i + j) % 2 ? 1.2 : -0.8);
-          out.push([tx, ty, s * (1.7 - 0.35 * t), s * (0.95 - 0.2 * t), side, j === n - 1]);
-        }
-      }
-      out.push([x + (i % 2 ? 1.5 : -1.5), top + dy + 0.5, s * 1.2, s * 0.8, i % 2 ? 1 : -1, false]);
-    });
-    return out;
+  const PINE_TIERS = [[5, 4, 6, 3, 8], [14, 9, 12, 5, 10], [24, 14, 9, 7, 11], [34, 12, 18, 8, 12], [45, 20, 14, 9, 13], [56, 15, 23, 10, 13], [68, 25, 19, 11, 14], [81, 20, 28, 12, 14], [94, 28, 22, 12, 13]];
+  // each tier's outline: up-arched from the trunk, drooping out to soft tips, a ragged lower fringe
+  const tierPts = (x, top, [dy, L, Rr, d, th], i) => {
+    const ty = top + dy, P = [[x, ty - 1.5]];
+    P.push([x + Rr * 0.4, ty + d * 0.15], [x + Rr * 0.82, ty + d * 0.6], [x + Rr, ty + d + 1, 1], [x + Rr * 0.8, ty + d + th * 0.3], [x + Rr * 0.55, ty + th * 0.75 + (i % 2) * 1.5], [x + Rr * 0.28, ty + th * 0.95]);
+    P.push([x, ty + th * 0.8], [x - L * 0.28, ty + th * 0.95], [x - L * 0.55, ty + th * 0.72 + ((i + 1) % 2) * 1.5], [x - L * 0.8, ty + d + th * 0.3], [x - L, ty + d + 1, 1], [x - L * 0.82, ty + d * 0.6], [x - L * 0.4, ty + d * 0.15]);
+    return P;
   };
   function whitePine(k, x, base, ht) {
-    k.line([[x, base], [x + 1, base - ht * 0.5], [x - 1, base - ht + 4]], '#5b4a3e', 3, { sh: true, smooth: true });
-    const top = base - ht, limbs = [];
-    PINE_TIERS.forEach(([dy, L, Rr]) => { for (const [s, r] of [[-1, L], [1, Rr]]) if (r) limbs.push([[x, top + dy + 2], [x + s * r, top + dy - 3]]); });
-    strokes(k, limbs, '#5b4a3e', 1.1);
-    const D = [], Lt = [];
-    pineTufts(x, base, ht).forEach(([tx, ty, rx, ry, s, tip], i) => {
-      D.push([tx, ty, rx, ry, 7, 0.38]);
-      if (tip) D.push([tx + s * rx * 0.7, ty - ry * 0.6, rx * 0.5, ry * 0.8, 6, 0.35]);
-      if (i % 3 !== 1) Lt.push([tx - s * 1.4, ty - ry * 0.5, rx * 0.55, ry * 0.4, 6, 0.3]);
-    });
-    D.push([x - 1, top + 3, 2.8, 5.4, 7, 0.3]);
-    blobs(k, D, PINE, { sh: true }); blobs(k, Lt, PINE_L);
+    const top = base - ht;
+    k.line([[x, base], [x + 1, base - ht * 0.5], [x, top + 6]], '#5b4a3e', 3, { sh: true, smooth: true });
+    // the nodding leader
+    k.line([[x, top + 8], [x + 0.5, top + 2], [x + 2.2, top - 0.6]], PINE, 1.6, { smooth: true });
+    PINE_TIERS.forEach((T, i) => k.cut(tierPts(x, top, T, i), i % 2 ? PINE : HEM, { jit: 0.5, so: 0.14 }));
+    // soft light along the top of each tier
+    blobs(k, PINE_TIERS.flatMap(([dy, L, Rr, d]) => [[x - L * 0.45, top + dy + d * 0.3, L * 0.32, 1.5, 7, 0.3], [x + Rr * 0.45, top + dy + d * 0.3, Rr * 0.32, 1.5, 7, 0.3]]), PINE_L);
   }
   function dogwood(k, x, base, cols, { flowers = null, berries = false, s = 1 } = {}) {
     k.line([[x, base], [x - 1, base - 16 * s]], '#6b5444', 2.2 * s, { sh: true });
@@ -236,16 +240,16 @@ export default function views(h) {
   const LAUREL_AT = [[346, 290, 20], [374, 286, 18], [396, 292, 16], [328, 296, 12]];
   const LOGAT = [[216, 337], [310, 329]];
   // the big old tree close by on the left: a full trunk with ridged bark and roots, forking into two limbs under its crown
-  const NEAR_LEAF = [[-6, 152, 28, 20], [34, 146, 28, 17], [74, 150, 22, 13], [6, 176, 22, 12], [52, 170, 18, 10], [96, 152, 12, 7], [20, 132, 18, 9]];
+  const NEAR_LEAF = [[-6, 174, 28, 19], [34, 168, 27, 16], [72, 172, 21, 12], [6, 196, 22, 11], [52, 192, 18, 10], [92, 174, 12, 7], [18, 156, 17, 8]];
   function nearTree(k) {
-    k.cut([[-8, 346, 1], [2, 336], [12, 322], [16, 290], [18, 240], [19, 206, 1], [41, 206, 1], [42, 250], [44, 300], [48, 326], [58, 336], [74, 345, 1]], BIG_T, { jit: 0.5, so: 0.2 });
-    ribbon(k, [[25, 214], [14, 190], [2, 168], [-8, 150], [-18, 136]], 15, 8, BIG_T, { jit: 0.4, so: 0.18 });
-    ribbon(k, [[34, 214], [44, 192], [56, 172], [70, 156], [90, 144]], 11, 3.5, BIG_T, { jit: 0.4, so: 0.18 });
-    ribbon(k, [[48, 186], [64, 180], [82, 178]], 4, 1.4, BIG_T, { sh: false, jit: 0.3 });
-    k.line([[36, 214], [38, 270], [40, 320], [52, 338]], '#463e38', 6, { o: 0.6, smooth: true });
-    k.line([[22, 214], [20, 270], [16, 320], [8, 336]], '#857868', 4, { o: 0.55, smooth: true });
+    k.cut([[-8, 346, 1], [2, 336], [12, 322], [16, 290], [18, 250], [19, 226, 1], [41, 226, 1], [42, 262], [44, 300], [48, 326], [58, 336], [74, 345, 1]], BIG_T, { jit: 0.5, so: 0.2 });
+    ribbon(k, [[25, 234], [14, 212], [2, 192], [-8, 176], [-18, 164]], 15, 8, BIG_T, { jit: 0.4, so: 0.18 });
+    ribbon(k, [[34, 234], [44, 214], [56, 196], [70, 182], [88, 172]], 11, 3.5, BIG_T, { jit: 0.4, so: 0.18 });
+    ribbon(k, [[48, 206], [64, 200], [82, 198]], 4, 1.4, BIG_T, { sh: false, jit: 0.3 });
+    k.line([[36, 234], [38, 280], [40, 320], [52, 338]], '#463e38', 6, { o: 0.6, smooth: true });
+    k.line([[22, 234], [20, 280], [16, 320], [8, 336]], '#857868', 4, { o: 0.55, smooth: true });
     const seg = [];
-    for (let i = 0; i < 26; i++) { const u = 17 + k.rnd() * 24, y0 = 200 + k.rnd() * 120, L = 10 + k.rnd() * 18; seg.push([[u, y0], [u + k.J(1), y0 + L]]); }
+    for (let i = 0; i < 26; i++) { const u = 17 + k.rnd() * 24, y0 = 222 + k.rnd() * 100, L = 10 + k.rnd() * 16; seg.push([[u, y0], [u + k.J(1), y0 + L]]); }
     strokes(k, seg, '#433a34', 1.1, 0.7);
     blobs(k, [[30, 332, 12, 3], [62, 340, 8, 2], [4, 340, 7, 2]], MOSS);
   }
@@ -263,7 +267,10 @@ export default function views(h) {
       k.torn((x) => canTop(hz, x) + 14 + bumps(x, 22, 5, 9), FARD, { jag: 1, so: 0.1 });
       // the woods' shady inside, a sunlit opening deeper in behind the feeder, the floor
       k.torn((x) => hz + 2 + Math.sin(x / 60) * 2, SHADE, { jag: 1, so: 0.1, rimW: 1, step: 9 });
-      for (const [rx, ry, o] of [[66, 40, 0.3], [50, 30, 0.35], [34, 22, 0.4], [18, 14, 0.4]]) blobs(k, [[298, hz + 36 + (40 - ry) * 0.3, rx, ry, 12, 0.18]], GLADE, { o });
+      // the opening: far crowns standing in the sun, a few slim trunks under them, all pale and low in contrast
+      blobs(k, [[256, hz + 20, 16, 10], [276, hz + 12, 20, 12], [300, hz + 17, 22, 11], [324, hz + 13, 17, 10], [340, hz + 24, 14, 9], [266, hz + 34, 17, 8], [292, hz + 36, 24, 9], [318, hz + 38, 18, 8], [286, hz + 25, 14, 9]].map((p) => [...p, 9, 0.3]), GLADE, { o: 0.34 });
+      for (const [x, w, y0] of [[263, 1.6, 26], [281, 2.2, 30], [296, 1.4, 34], [309, 2, 30], [331, 1.6, 28]]) k.rect(x, hz + y0, w, 58 - y0, '#b6ae9e', { sh: false, jit: 0.2, o: 0.4 });
+      blobs(k, [[272, hz + 9, 12, 6], [298, hz + 12, 14, 6], [322, hz + 9, 10, 5], [288, hz + 30, 12, 4]].map((p) => [...p, 8, 0.3]), GLADE, { o: 0.3 });
       k.torn((x) => hz + 64 + Math.sin(x / 70 + 1) * 2.4, FLOOR, { jag: 1.2 });
       // a pale row of trunks deep in the woods, unevenly spaced (only a couple behind the feeder)
       const back = [];
@@ -284,7 +291,7 @@ export default function views(h) {
         trunk(k, x, w, c, lean, cy + cr * 0.3, b + k.J(2), calm);
         part(k, 'crowns', () => crownCut(k, x + lean, cy, cr, t));
       }
-      // a hemlock in the left woods and a tall white pine over the hollow, both evergreen
+      // a young spruce-shaped hemlock in the left woods and an old hemlock over the hollow, both evergreen
       fir(k, 84, hz + 72, 92, 18, HEM, 6);
       at(k, 'hemlock');
       whitePine(k, ...PINE_AT);
@@ -385,8 +392,8 @@ export default function views(h) {
           // spicebush and saplings in the understory: just a scribble of grey twigs now
           under(k) { const tw = []; for (const [x, y, r] of UNDERS) for (let i = 0; i < 7; i++) { const x0 = x + k.J(r * 0.7), a = -Math.PI / 2 + k.J(0.6), l = r * (0.5 + k.rnd() * 0.5); tw.push([[x0, y + r * 0.4], [x0 + Math.cos(a) * l, y + r * 0.4 + Math.sin(a) * l]]); } strokes(k, tw, '#8a7c78', 0.7, 0.7); },
           hemlock(k, hz) { snowFir(k, 84, hz + 72, 92, 18, '#2f4a3d'); },
-          // soft caps of snow on each tuft, not one sheet
-          pine(k) { const [x, base, ht] = PINE_AT, L = []; pineTufts(x, base, ht).forEach(([tx, ty, rx, ry, s], i) => { if (i % 3 === 2) return; L.push([tx + s * k.rnd() * rx * 0.3, ty - ry * 0.6, rx * (0.35 + k.rnd() * 0.3), ry * 0.32 + k.rnd() * 0.5, 7, 0.4]); }); blobs(k, L, snowCol(k), { o: 0.9 }); },
+          // soft caps of snow along each tier, not one sheet
+          pine(k) { const [x, base, ht] = PINE_AT, top = base - ht; blobs(k, PINE_TIERS.flatMap(([dy, L, Rr, d], i) => [[x - L * 0.42, top + dy + d * 0.25 - 0.8, L * (0.3 + (i % 3) * 0.05), 1.6, 7, 0.35], [x + Rr * 0.42, top + dy + d * 0.25 - 0.8, Rr * (0.3 + ((i + 1) % 3) * 0.05), 1.6, 7, 0.35]]), snowCol(k), { o: 0.92 }); },
           redbud(k, hz) { bareCrown(k, 82, hz + 80, 46, 2.2, '#5b4a3e', true, 'm'); },
           dogwood(k, hz) { bareCrown(k, 132, hz + 82, 40, 2.2, '#6b5444', true, 'o'); for (let i = 0; i < 6; i++) k.dot(120 + k.rnd() * 24, hz + 52 + k.rnd() * 12, 1, '#c03028'); },
           wall(k, hz) { const wy = hz + 86; snowOn(k, along(-6, 122, 9, () => wy - 8), 3.4); snowOn(k, along(178, W + 6, 9, () => wy - 8), 3.4); },
@@ -401,19 +408,19 @@ export default function views(h) {
           laurel(k) { blobs(k, LAUREL_AT.map(([x, y, r]) => [x + k.J(2), y - r * 0.5, r * 0.7, r * 0.18, 9, 0.3]), snowCol(k)); },
           // the big tree's two limbs bare, twigs reaching up from them, snow along their tops
           near(k) {
-            bareCrown(k, -14, 140, 50, 3.2, BIG_T, true, 'o', 4, -Math.PI / 2 - 0.3);
-            bareCrown(k, 88, 145, 40, 2.4, BIG_T, true, 'm', 3, -Math.PI / 2 + 0.6);
-            bareCrown(k, 54, 172, 34, 2, BIG_T, true, 'm', 3, -Math.PI / 2 + 0.2);
-            bareCrown(k, 80, 178, 24, 1.4, BIG_T, true, 'm', 3, -Math.PI / 2 + 0.9);
-            snowOn(k, [[-18, 130], [-6, 144], [6, 162], [16, 184]], 2, { so: 0.05, under: 0.6 });
-            snowOn(k, [[42, 186], [56, 166], [70, 151], [90, 140]], 1.8, { so: 0.05, under: 0.6 });
+            bareCrown(k, -14, 164, 40, 3.2, BIG_T, true, 'o', 4, -Math.PI / 2 - 0.3);
+            bareCrown(k, 86, 170, 32, 2.4, BIG_T, true, 'm', 3, -Math.PI / 2 + 0.6);
+            bareCrown(k, 54, 194, 28, 2, BIG_T, true, 'm', 3, -Math.PI / 2 + 0.2);
+            bareCrown(k, 80, 198, 20, 1.4, BIG_T, true, 'm', 3, -Math.PI / 2 + 0.9);
+            snowOn(k, [[-18, 158], [-6, 170], [6, 186], [16, 206]], 2, { so: 0.05, under: 0.6 });
+            snowOn(k, [[42, 208], [56, 190], [70, 177], [88, 168]], 1.8, { so: 0.05, under: 0.6 });
             blobs(k, [[30, 330, 14, 2.4, 8]], snowCol(k));
           },
         },
       },
       spring: {
         map: {
-          [FAR]: '#b6cc98', [FARD]: '#a8c28a', [MAPLE]: '#a8c46e', [MAPLE_L]: '#bcd47e', [RMAPLE]: '#b8806a', [RMAPLE_L]: '#c89a7a',
+          [FAR]: '#b6cc98', [FARD]: '#a8c28a', [MAPLE]: '#a8c46e', [MAPLE_L]: '#bcd47e', [RMAPLE]: '#bc705e', [RMAPLE_L]: '#cc8a72',
           [OAK]: '#b4be7c', [OAK_L]: '#c6cc8c', [POPLAR]: '#a6d07e', [POPLAR_L]: '#bee08e', [ZONE]: '#bcd29e', [ZONE_L]: '#c4d8a4', [GLADE]: '#d2e4ae',
           [SHADE]: '#6e8e58', [FLOOR]: '#7e9e62', [PINE]: '#40624f', [PINE_L]: '#557a60', [HEM]: '#3a5a48', [NEAR]: '#9cba68', [NEAR_L]: '#b2cc7c', [UNDER]: '#a4c47e', [UNDER_L]: '#d8d27a',
           [LAUREL]: '#3f6446', [LAUREL_L]: '#57795a', [LITTER]: '#a08858',
@@ -570,10 +577,13 @@ export default function views(h) {
       if (mode === 'bloom') for (let i = 0; i < 30; i++) { const a = k.rnd() * 6.28, d = Math.sqrt(k.rnd()); k.dot(x + Math.cos(a) * d * r, y - r * 0.3 + Math.sin(a) * d * r * 0.5, 1.3 + k.rnd() * 0.7, '#fbf8f2'); }
       return;
     }
+    // a low, twiggy dune shrub: a few stems showing at the foot, an uneven mound of small leafy clumps, taller in the middle
     const leaf = mode === 'fruit' ? ['#9a6a4a', '#b07a50'] : [PLUM, PLUM_L];
-    k.blob(x, y, r, r * 0.6, leaf[0], { lump: 0.2, n: 10, so: 0.14 });
-    k.blob(x + r * 0.2, y - r * 0.26, r * 0.6, r * 0.3, leaf[1], { lump: 0.2, n: 8, sh: false });
-    if (mode === 'fruit') for (let i = 0; i < 7; i++) k.dot(x - r * 0.7 + i * r * 0.24, y - r * 0.1 + (i % 2) * 2, 1.5, '#5a2a5a');
+    for (const dx of [-0.6, -0.2, 0.25, 0.6]) k.line([[x + dx * r * 0.4, y + r * 0.34], [x + dx * r, y - r * 0.1]], '#5b4a44', 1);
+    const C = [[-0.72, 0.06, 0.34, 0.3], [-0.38, -0.2, 0.4, 0.38], [0.05, -0.34, 0.42, 0.42], [0.44, -0.14, 0.38, 0.34], [0.76, 0.1, 0.28, 0.26], [-0.1, 0.1, 0.5, 0.3]];
+    C.forEach(([dx, dy, rx, ry]) => k.blob(x + dx * r, y + dy * r, rx * r, ry * r, leaf[0], { lump: 0.26, n: 8, so: 0.12, sh: dx > 0.3 }));
+    C.slice(1, 4).forEach(([dx, dy, rx, ry]) => k.blob(x + dx * r - r * 0.06, y + dy * r - ry * r * 0.35, rx * r * 0.55, ry * r * 0.38, leaf[1], { lump: 0.24, n: 7, sh: false }));
+    if (mode === 'fruit') for (let i = 0; i < 8; i++) k.dot(x - r * 0.7 + i * r * 0.2, y - r * 0.24 + (i % 3) * 2.4 - Math.abs(i - 3.5) * -0.4, 1.5, '#5a2a5a');
   }
   const grassClump = (k, x, y, s, col, colD) => { s *= 1.45; grassFan(k, x - 4 * s, y + 1, s * 0.85, colD, 8, 84); grassFan(k, x + 3 * s, y, s, col, 9, 66); };
   const GRASS = [[10, 318, 1], [42, 322, 0.9], [76, 314, 1.1], [124, 320, 1], [206, 316, 0.9], [276, 314, 1], [350, 320, 1.1], [384, 322, 0.9]];
