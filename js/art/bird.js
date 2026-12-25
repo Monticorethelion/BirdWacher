@@ -3073,7 +3073,12 @@ function build(id, c0, pose, uid, flip, opts = {}) {
     if (hang && P.flipHead) { nx = tB[0] + facing * 4; ny = tB[1] - 13; } // upright head on a hanging bird: shout up and out over the bill
     else if (P.callAt) { nx = tB[0] + facing * P.callAt[0] * R * s; ny = tB[1] + P.callAt[1] * R * s; } // callAt [ahead, down] (head radii from the bill tip): where a bowing crested bird's call goes, clear of its crest (default: over the head when bowing)
     else if (!hang && dy > 0.45) { nx = hB[0] + facing * R * s * 0.3; ny = hB[1] - R * s * 1.5; } // bowing, bill down: the song rises up over the head, not into the face
-    nx = Math.max(facing > 0 ? 10 : 28, Math.min(facing > 0 ? 92 : 110, nx)); ny = Math.max(24, Math.min(104, ny));
+    // the marks need about 18 units of room ahead of where they start. A bill near the edge of the box leaves none, and
+    // pulling the marks straight back laid them over the bird's own face (the blue jay's shout lines across its eyes):
+    // lift them by as much as they are pulled back, so they rise up and away above the bill instead
+    const nxIn = Math.max(facing > 0 ? 10 : 28, Math.min(facing > 0 ? 92 : 110, nx));
+    if (!hang) ny -= Math.abs(nx - nxIn);
+    nx = nxIn; ny = Math.max(P.call === 'gurgle' ? 30 : 24, Math.min(104, ny)); // the gurgle's notes climb highest, so it needs the most headroom
     svg += callSVG(P.call, nx, ny, facing, c.callInk); // callInk: the call marks drawn in the plain dark motion-line ink (default the purple-and-red call colours)
   }
   if (pose === 'sleep' && !opts.noZ) {
