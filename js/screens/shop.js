@@ -196,7 +196,7 @@ function cardHTML(state, row, wants) {
     <span class="sh-hole"></span>
     ${st ? `<span class="sh-status ${st.cls}">${esc(st.text)}</span>` : ''}
     ${want ? `<span class="sh-want" title="${esc(want)}">wanted for a grant</span>` : ''}
-    <span class="sh-art sticker">${itemSVG(it.id, { size: 60 })}</span>
+    <span class="sh-art sticker">${itemSVG(it.id, { size: 60, tier: owned ? row.tier || 0 : 0 })}</span>
     <span class="sh-name">${esc(it.name)}</span>
     <span class="sh-desc">${esc(firstSentence(it.desc))}</span>
     ${extra}
@@ -288,7 +288,7 @@ function porchHTML(state) {
     const u = E.upgradeInfo(state, r.id);
     const can = u.nextPrice && E.canAfford(state, u.nextPrice);
     return `<div class="sh-uprow" data-item="${r.id}">
-      <span class="sticker sh-upart">${itemSVG(r.id, { size: 52 })}</span>
+      <span class="sticker sh-upart">${itemSVG(r.id, { size: 52, tier: u.tier })}</span>
       <span class="grow"><b class="sh-upname">${esc(r.item.name)}</b>${tierStars(u.tier)}<span class="note">${u.tierName ? esc(u.tierName) : 'plain'}${u.nextTierName ? ` → ${esc(u.nextTierName)}` : ''}</span></span>
       ${u.nextPrice ? `<button class="btn small ${can ? 'sun' : 'secondary'}" data-act="upgrade" data-id="${r.id}" ${can ? '' : 'disabled'}>Fix up · ${priceHTML(u.nextPrice, 'inbtn')}</button>` : `<span class="stamp">heirloom</span>`}
     </div>`;
@@ -391,7 +391,7 @@ function openDetail(ctx, itemId) {
     root.innerHTML = `
       <button class="sheet-x" data-act="close" aria-label="Close">${ICONS.close}</button>
       <div class="sh-head">
-        <span class="sh-bigart sticker ${receipt ? 'hop' : ''}">${itemSVG(it.id, { size: 112 })}</span>
+        <span class="sh-bigart sticker ${receipt ? 'hop' : ''}">${itemSVG(it.id, { size: 112, tier: row.owned ? row.tier || 0 : 0 })}</span>
         <div class="grow"><h2>${esc(it.name)}</h2><p class="sh-hand">${esc(it.desc)}</p>
         ${decor && row.owned ? tierStars(row.tier) : ''}</div>
       </div>

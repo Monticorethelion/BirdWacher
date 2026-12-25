@@ -10,6 +10,12 @@ porch, wait for birds, photograph them, run a bird-feeder livestream, and travel
   nickname for him and another for her, and the player can rename any bird from its journal page (or name it before
   the porch does). The porch's bird card shows the visiting bird's own name. Names are kept in the save (an optional
   `nick` field on journal entries, no save version change).
+- **Version 1.18.2** (2026-12-25): the star tag under fixed-up porch pieces is gone. Each of the 19 furniture pieces and
+  toys now shows its level in its own art, in three small steps (Spruced up, Hand-painted, Heirloom): for example
+  the pinwheel gets a brass pin, then painted dots and a slightly bigger head, then streamers; the rocking chair a
+  knitted throw, then painted flowers, then a gilded rail. The pieces keep their size and perches. The Shop and the
+  piece's card show the upgraded look and still name the level. No save change. Fresh critic over 3 loops: 6 → 6.5
+  → 6.5/10, then a polish pass on its must-fix points (not re-scored).
 - **Version 1.18.1** (2026-12-24): Remorce's PR 34. "Download .json" on Android no longer closes the app and leaves an
   empty file on a long game (the text waits in a temp file in the app's private cache); an import keeps both games
   (new kept slot `porchlight.save.before-update`), a full phone leaves storage as it was, and "Put this one back" brings

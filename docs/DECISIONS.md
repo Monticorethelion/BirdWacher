@@ -11,6 +11,13 @@ clearly asked for or approved are here; ideas and open questions live in [BACKLO
   stays with the male, except the seven that read as a she (Mabel, Rosie, Clementine, Hazel, Peaches, Mrs. Fig,
   Duchess), which go to the female while he gets a new name; look-alike pairs keep one name; any bird can be named
   once it has visited home, even before the porch names it at 8 visits; renaming is on the bird's journal page.
+- **Porch upgrades show in the piece itself, not as a star tag:** "the star icon on trinkets on the porch is bright
+  white background with the star icon and looks out of place. Either remove the star and white background entirely
+  or figure out how to include it without [intruding on] the space." Then: "what if the actual item for a change
+  rather than increasing stars? Small regular pinwheel at first becomes a bit bigger and more exciting, then
+  eventually gets streamers or something. Changes should be small and not dominate the space, but visual difference
+  feels nice". The ✦ tag is gone from the porch; each of the 19 pieces gets three small art steps (1.18.2). Lists and
+  cards still name the level.
 
 ## 2026-12-23
 

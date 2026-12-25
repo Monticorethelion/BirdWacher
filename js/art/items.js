@@ -3,7 +3,7 @@
 // slightly wobbly scissor-cut edges, a soft offset shadow under every layer, the odd piece of
 // patterned paper (gingham, dots, stripes), stitched and pencil details, hand-lettered labels.
 //
-//   itemSVG(itemId, { size = 96, timeOfDay, placed, outline, shadow, warm, lit, occupant, pose, variant })
+//   itemSVG(itemId, { size = 96, timeOfDay, placed, outline, shadow, warm, lit, occupant, pose, variant, tier })
 //       -> SVG string (transparent background, 120x120 viewBox). With only { size } it is the plain
 //          daylight icon for shops and lists (wrap it in `.sticker` from base.css for the die-cut rim).
 //          For an item PLACED IN THE PORCH SCENE pass { placed: true, timeOfDay } and do NOT add
@@ -21,6 +21,8 @@
 //                       pose 'sleep' (eyes shut, dozing by day; default) or 'perch' (awake, looking out);
 //                       variant e.g. 'r' for the red Eastern Screech-Owl. OWL_BOX_DOOR = the door { x, y, r }
 //                       as fractions of the box (for a tap target).
+//            tier       furniture and toys only: the fix-up level 0..3 (Spruced up, Hand-painted, Heirloom), drawn
+//                       into the piece itself in small steps (see TIER); other items ignore it
 //   ITEM_IDS            -> every id this module can draw
 //   ITEM_MOUNT[itemId]  -> 'hang' (hangs from a hook: all feeders, chime, swing, hanging toys) or
 //                          'floor' (stands on the boards); undefined for seed and camera gear
@@ -722,19 +724,23 @@ DRAW.mini_swing = (k) => {
   k.dot(60, 112, 2.4, C.woodD);
 };
 
-DRAW.pinwheel = (k) => {
+DRAW.pinwheel = (k, opt = {}) => {
   const st = k.pat('stripes', C.W, C.red, 7, 0);
   k.P([[57, 50], [63, 50], [65, 114], [59, 114]], st, { st: C.redD, tf: 'rotate(3 60 80)' });
   const d = k.pat('dots', C.sky, C.W, 6);
   const fills = [C.red, C.sun, d, C.teal];
-  for (let i = 0; i < 4; i++) {
-    k.G(`rotate(${i * 90 + 8} 60 44)`, () => {
-      k.S([[60, 44, 1], [60, 6, 1], [86, 22, 1]], shade(i === 2 ? C.sky : fills[i], -0.18), { sx: 0, sy: 0.1, sh: false });
-      k.S([[60, 44, 1], [61, 22], [60, 6, 1], [76, 12], [86, 20, 1], [72, 30]], fills[i], { st: i === 2 ? C.skyD : undefined });
-    });
-  }
-  k.E(60, 44, 5.5, 5.5, C.W);
-  k.dot(60, 44, 2, C.iron);
+  const blades = () => {
+    for (let i = 0; i < 4; i++) {
+      k.G(`rotate(${i * 90 + 8} 60 44)`, () => {
+        k.S([[60, 44, 1], [60, 6, 1], [86, 22, 1]], shade(i === 2 ? C.sky : fills[i], -0.18), { sx: 0, sy: 0.1, sh: false });
+        k.S([[60, 44, 1], [61, 22], [60, 6, 1], [76, 12], [86, 20, 1], [72, 30]], fills[i], { st: i === 2 ? C.skyD : undefined });
+      });
+    }
+    k.E(60, 44, 5.5, 5.5, C.W);
+    k.dot(60, 44, 2, C.iron);
+  };
+  // a fixed-up pinwheel has a slightly bigger head (its brass pin, painted edges and streamers are in TIER.pinwheel)
+  if (opt.tier) k.G(`translate(60 44) scale(${PINWHEEL_SCALE[opt.tier]}) translate(-60 -44)`, blades); else blades();
 };
 
 DRAW.dust_bath = (k) => {
@@ -976,6 +982,285 @@ DRAW.parabolic_mic = (k) => {
   k.L([[110, 24], [118, 50], [110, 76]], C.gold, 4.4, { sh: true, edge: true });
 };
 
+// ───────────────────────── fix-up levels: the upgrade shows in the piece itself ─────────────────────────
+// A furniture piece or toy that has been fixed up with trinkets (tier 1 'Spruced up', 2 'Hand-painted', 3 'Heirloom')
+// wears it in its own art: small touches that add up, never a badge. Each level keeps the ones before it. They are
+// drawn after the piece (so the plain piece is byte-identical at tier 0) and stay clear of where birds stand
+// (ITEM_PERCH / ITEM_PERCH2) and inside the 120 box, so the piece keeps its size and place on the porch.
+const RIB = ['#c8553d', '#f2c14e', '#5f9ea0', '#eba59c', '#9ec4de'];
+/** a small tied bow: two loops, a knot and two short tails */
+function bow(k, x, y, s = 1, col = C.red) {
+  const d = shade(col, -0.3);
+  k.L([[x - 0.6 * s, y + 1], [x - 2.4 * s, y + 6.5 * s], [x - 1.4 * s, y + 9 * s]], col, 1.8 * s, { edge: true });
+  k.L([[x + 0.6 * s, y + 1], [x + 2.6 * s, y + 6 * s], [x + 3.6 * s, y + 8.5 * s]], col, 1.8 * s, { edge: true });
+  k.S([[x, y, 1], [x - 5 * s, y - 3.6 * s], [x - 6 * s, y + 1.4 * s], [x - 1.5 * s, y + 1, 1]], col, { st: d, sw: 0.6 });
+  k.S([[x, y, 1], [x + 5 * s, y - 3.6 * s], [x + 6 * s, y + 1.4 * s], [x + 1.5 * s, y + 1, 1]], col, { st: d, sw: 0.6 });
+  k.E(x, y, 1.6 * s, 1.5 * s, shade(col, -0.12), { sh: false, st: d, sw: 0.5 });
+}
+/** a ribbon streamer from (x, y), waving down and to one side */
+function streamer(k, x, y, len, dir, col, w = 2.4) {
+  const pts = [];
+  for (let i = 0; i <= 5; i++) { const t = i / 5; pts.push([x + dir * len * 0.42 * t + Math.sin(t * 5.2) * 2.6 * dir, y + len * t]); }
+  k.L(pts, col, w, { edge: true, sh: true });
+  const [ex, ey] = pts[5];
+  k.S([[ex - w * 0.9, ey - 1, 1], [ex + w * 0.9, ey - 1, 1], [ex + w * 0.7, ey + 2.6, 1], [ex, ey + 1.2, 1], [ex - w * 0.7, ey + 2.6, 1]], col, { sh: false, sw: 0.5 });
+}
+/** a sprig of ivy along points, leaves alternating */
+function ivy(k, pts, n = 5, s = 1) {
+  k.L(pts, C.mossD, 1.2 * s);
+  for (let i = 0; i < n; i++) {
+    const t = (i + 0.5) / n, j = Math.min(pts.length - 2, Math.floor(t * (pts.length - 1))), u = t * (pts.length - 1) - j;
+    const x = pts[j][0] + (pts[j + 1][0] - pts[j][0]) * u, y = pts[j][1] + (pts[j + 1][1] - pts[j][1]) * u;
+    const a = Math.atan2(pts[j + 1][1] - pts[j][1], pts[j + 1][0] - pts[j][0]) * 180 / Math.PI + (i % 2 ? 70 : -70);
+    leaf(k, x, y, 7.5 * s, a, i % 2 ? C.moss : C.leaf);
+  }
+}
+/** a tiny painted five-dot flower (paint, not paper: no shadow, no rim) */
+function dab(k, x, y, r, petal = C.W, centre = C.sun) {
+  for (let i = 0; i < 5; i++) { const a = (i / 5) * Math.PI * 2 - Math.PI / 2; k.dot(f(x + Math.cos(a) * r), f(y + Math.sin(a) * r), f(r * 0.62), petal); }
+  k.dot(f(x), f(y), f(r * 0.5), centre);
+}
+function star5(k, x, y, r, fill = C.sun) {
+  const pts = [];
+  for (let i = 0; i < 10; i++) { const a = -Math.PI / 2 + i * Math.PI / 5, rr = i % 2 ? r * 0.45 : r; pts.push([x + Math.cos(a) * rr, y + Math.sin(a) * rr, 1]); }
+  k.S(pts, fill, { sh: false, sw: 0.4 });
+}
+
+const TIER = {};
+TIER.pinwheel = (k, t) => {
+  // the head itself grows a little at each level (drawn in DRAW.pinwheel); here: a brass pin and stitched edges,
+  // then painted dots, then streamers
+  const s = PINWHEEL_SCALE[t];
+  if (t >= 3) { streamer(k, 61, 45, 50, 1.25, C.red, 2.6); streamer(k, 61, 45, 42, 1.6, C.sun, 2.4); streamer(k, 61, 45, 56, 0.8, C.teal, 2.2); }
+  k.G(`translate(60 44) scale(${s}) translate(-60 -44)`, () => {
+    for (let i = 0; i < 4; i++) k.G(`rotate(${i * 90 + 8} 60 44)`, () => {
+      k.stitch([[61, 23], [60.5, 8], [74, 13.5], [83, 20]], C.W, 0.9);
+      if (t >= 2) { k.dot(68, 20, 2.2, C.W, { o: 0.95 }); k.dot(64.5, 13, 1.5, C.W, { o: 0.95 }); }
+    });
+  });
+  k.E(60, 44, 6.4 * s, 6.4 * s, C.gold, { st: '#8a5a12' }); k.dot(60, 44, 2.2, '#fbe29a'); k.dot(59, 43, 0.9, '#ffffff');
+};
+const PINWHEEL_SCALE = [1, 1.06, 1.12, 1.15];
+
+TIER.rocking_chair = (k, t) => {
+  if (t >= 1) { // a knitted throw folded over the arm
+    const st = k.pat('stripes', '#e9c46a', '#f4e7c8', 4, 90);
+    k.S([[68, 44, 1], [84, 42.6, 1], [85.5, 50], [84, 70, 1], [69, 71.5, 1], [67, 56]], st, { st: '#b58b2e', sw: 0.6 });
+    k.L([[68, 47], [84.6, 45.5]], '#b58b2e', 0.8, { o: 0.7 });
+    for (let x = 70; x <= 83; x += 2.6) k.L([[x, 71.2 - (x - 69) * 0.1], [x - 0.3, 74.8 - (x - 69) * 0.1]], '#e9c46a', 1.1, { smooth: false });
+  }
+  if (t >= 2) { // painted flowers along the crest rail, below where a bird stands on it, and a painted line on the rocker
+    dab(k, 31, 19, 2.2, C.W, C.red); dab(k, 41, 15.4, 2.4, '#f4c2ba', C.sun); dab(k, 51, 14.2, 2.2, C.W, C.red);
+    k.L([[24, 25], [31, 21], [36, 18.5]], C.W, 0.7, { o: 0.75 }); k.L([[45, 15], [49, 14.5]], C.W, 0.7, { o: 0.75 });
+    k.L([[14, 105], [36, 111.5], [62, 111]], C.W, 0.8, { o: 0.7, dash: '3 2.5' });
+  }
+  if (t >= 3) { // heirloom: the crest rail and the rocker tips gilded
+    k.L([[19, 25.4], [24.6, 14.6], [42, 8.8], [59.6, 9.8], [65, 19.4]], C.gold, 2.4);
+    k.L([[24.6, 14.6], [42, 8.8], [59.6, 9.8]], '#fbe29a', 0.8, { o: 0.9 });
+    for (const [x, y] of [[10, 103], [106, 96], [26, 101], [112, 93]]) k.dot(x, y, 2.8, C.gold, { st: '#8a5a12', sw: 0.6 });
+  }
+};
+TIER.porch_swing = (k, t) => {
+  if (t >= 1) { // a third little cushion, sage stripes
+    const st = k.pat('stripes', '#a7c4a0', C.W, 5, 80);
+    k.S([[74, 52, 1], [86, 50], [96, 53, 1], [96, 69, 1], [85, 71], [73, 68, 1]], st, { st: C.mossD, tf: 'rotate(6 85 60)' });
+  }
+  if (t >= 2) { // a painted vine along the seat's front
+    k.L([[16, 93], [36, 91.6], [60, 93.6], [84, 91.6], [104, 93]], '#6f8f5b', 0.9);
+    for (const x of [24, 48, 72, 96]) dab(k, x, 92.6, 1.4, C.W, C.red);
+    k.L([[17, 42.6], [103, 42.6]], '#6f8f5b', 0.9);
+    for (let i = 0; i < 8; i++) dab(k, 20 + i * 11.4, 42.6, 2.2, i % 2 ? C.W : '#f4c2ba', i % 2 ? C.red : C.sun);
+    for (const x of [36, 60, 84]) k.dot(x, 92.4, 1.1, C.moss);
+  }
+  if (t >= 3) { // flowers wound up both chains
+    for (const x of [18, 102]) for (let i = 0; i < 4; i++) {
+      const y = 22 + i * 13;
+      leaf(k, x, y + 5, 7.5, x < 60 ? -150 + i * 10 : -30 - i * 10, C.moss);
+      flower(k, x + (i % 2 ? 1.8 : -1.8), y, 4.2, [C.W, C.pink, C.sun, C.W][i], i === 2 ? C.red : C.sun, 5);
+    }
+  }
+};
+TIER.flower_box = (k, t) => {
+  if (t >= 1) { // a fresh coat of butter-yellow on the rim and two more blooms
+    k.P([[10, 77], [110, 77], [104, 107], [16, 107]], '#a9d3b5', { sh: false }); k.L([[14, 90], [106, 90]], '#7fb08e', 0.9, { smooth: false });
+    for (let x = 22; x <= 98; x += 12.6) k.E(x, 80.5, 5.6, 4.6, C.W, { sh: false, sw: 0.5 });
+    k.S([[60, 104, 1], [51, 95], [55, 90], [60, 94, 1], [65, 90], [69, 95]], C.red, { sw: 0.5 });
+    k.R(7, 69, 106, 8, '#f3d27a', { r: 2 }); k.L([[12, 71.4], [108, 71.4]], '#fbe9b5', 1, { o: 0.9 });
+    flower(k, 36, 54, 6.5, C.sky, C.sun, 6); flower(k, 72, 52, 6.5, C.W, C.sun, 7);
+  }
+  if (t >= 2) { for (const x of [24, 38, 82, 96]) dab(k, x, 97.5, 2.4, C.W, C.sun); k.L([[18, 86], [102, 86]], C.W, 0.8, { o: 0.7, dash: '2 2' }); }
+  if (t >= 3) { // ivy spilling over both ends of the box
+    ivy(k, [[16, 74], [11, 84], [13, 96], [9, 106]], 4, 1.05);
+    ivy(k, [[100, 75], [106, 86], [104, 98]], 3, 1.05);
+  }
+};
+TIER.bird_bath = (k, t) => {
+  if (t >= 1) { // a row of glossy blue tiles round the bowl and petals floating in the clean water
+    for (let i = 0; i < 9; i++) { const x = 22 + i * 9.5, y = 51 + Math.sin((i / 8) * Math.PI) * 4.6; k.R(x - 3, y - 2.6, 6, 5.2, i % 2 ? C.teal : C.sky, { sh: false, sw: 0.5, r: 1 }); }
+    k.E(48, 41.5, 4.4, 2.2, C.pink, { sh: false, sw: 0.5, rot: -20 }); k.E(74, 40, 4, 2, C.W, { sh: false, sw: 0.5, rot: 25 });
+  }
+  if (t >= 2) { // a carved band of leaves round the pedestal
+    for (const [x, y, a] of [[53, 85, -60], [60, 83, -90], [67, 85, -120], [55, 92, -70], [65, 92, -110]]) leaf(k, x, y, 6.5, a, '#8f8a7a');
+    for (const x of [26, 94]) k.dot(x, 47.6, 2, C.gold, { st: '#8a5a12', sw: 0.5 });
+  }
+  if (t >= 3) { // a water lily in the bowl and ivy up the pedestal
+    k.E(64, 41.5, 7.5, 2.8, C.moss, { sh: false, sw: 0.5 }); k.L([[64, 41.5], [70, 40.6]], C.mossD, 0.6);
+    flower(k, 62, 39.2, 3.6, '#f6c9d8', C.sun, 6);
+    ivy(k, [[50, 100], [54, 90], [64, 82], [66, 72]], 4, 0.95);
+  }
+};
+TIER.lantern = (k, t) => {
+  if (t >= 1) bow(k, 46, 15, 1, C.red);
+  if (t >= 2) { k.L([[35, 89.6], [85, 89.6]], C.gold, 2.6, { smooth: false }); k.L([[37, 31], [60, 22], [83, 31]], C.gold, 2.2); for (const x of [36, 84]) k.dot(x, 33, 2.2, C.gold); }
+  if (t >= 3) { // a sprig of greenery and little white flowers tucked on the cap
+    for (const [x, y, a] of [[60, 18, 195], [60, 18, -15], [61, 17, -55], [59, 17, 235], [60, 18, 160], [60, 18, 20]]) leaf(k, x, y, 10.5, a, a % 40 ? C.leaf : C.moss);
+    flower(k, 56, 17, 2.8, C.W, C.sun, 5); flower(k, 64.4, 17.6, 2.8, C.W, C.sun, 5); flower(k, 60, 14, 2.6, C.W, C.sun, 5);
+  }
+};
+TIER.wind_chime = (k, t) => {
+  if (t >= 1) { // the top disc painted teal, brass caps on the tubes
+    k.E(60, 20, 31, 6.5, C.teal); k.L([[38, 19], [82, 19]], '#8cc4c4', 1, { o: 0.9 });
+    for (const x of [35, 47, 73, 85]) k.R(x - 4.8, 29.6, 9.6, 4.6, C.gold, { r: 1.2, sw: 0.6, st: '#8a5a12' });
+  }
+  if (t >= 2) { for (const [x, c] of [[37, C.red], [48.5, C.sun], [71.5, C.sun], [83, C.red]]) dab(k, x, 20.6, 2, C.W, c); dab(k, 60, 60, 3.4, C.W, C.red); }
+  if (t >= 3) for (const [x, n] of [[29.5, 5], [90.5, 4]]) { // strings of glass beads off the ends
+    k.L([[x, 21], [x, 23 + n * 5.4]], C.kraftD, 0.8, { smooth: false });
+    for (let i = 0; i < n; i++) k.E(x, 25 + i * 5.4, 2.2, 2.4, [C.sky, C.pink, C.sun, C.teal, '#cfe6ee'][i], { sw: 0.5 });
+  }
+};
+TIER.rain_barrel = (k, t) => {
+  if (t >= 1) { k.S([[18, 44, 1], [60, 48], [102, 44, 1], [103, 52, 1], [60, 56], [17, 52, 1]], '#b8733d', { sh: false }); k.S([[17.5, 82, 1], [60, 86], [102.5, 82, 1], [101, 90, 1], [60, 94], [19, 90, 1]], '#b8733d', { sh: false }); k.L([[22, 46.4], [60, 50], [98, 46.4]], '#e0a874', 0.9, { o: 0.9 }); k.L([[22, 84.4], [60, 88], [98, 84.4]], '#e0a874', 0.9, { o: 0.9 });
+    k.E(70, 27, 7.4, 2.8, C.moss, { sh: false, sw: 0.5 }); k.L([[70, 27], [76.6, 25.8]], C.mossD, 0.7); for (const [x, y] of [[30, 49.5], [90, 49.5], [30, 87.5], [90, 87.5], [60, 52], [60, 90]]) k.dot(x, y, 2, C.gold, { st: '#8a5a12', sw: 0.5 }); }
+  if (t >= 2) { dab(k, 34, 68, 3, C.W, C.red); dab(k, 86, 68, 3, C.W, C.red); dab(k, 42, 74, 2, C.sun, C.red); dab(k, 78, 74, 2, C.sun, C.red); }
+  if (t >= 3) { // a morning glory rooted at the foot, climbing the barrel and over the hoops
+    ivy(k, [[29, 106], [25, 96], [22.5, 84], [21.6, 70], [23, 56], [27.6, 44], [33, 36]], 6, 0.85);
+    flower(k, 22.6, 72, 3.4, '#7da7d9', C.W, 5); flower(k, 26, 50, 3.2, '#7da7d9', C.W, 5); flower(k, 24, 92, 3, '#b48ad0', C.W, 5);
+  }
+};
+TIER.potted_fern = (k, t) => {
+  if (t >= 1) { k.R(31, 63, 58, 11, '#8fbfcf', { r: 3 }); k.L([[35, 65.6], [85, 65.6]], '#cfe6ee', 1.1, { o: 0.9 }); } // the rim glazed sky blue
+  if (t >= 2) { for (const x of [48, 60, 72]) dab(k, x, 99, 2.6, C.W, C.sun); k.L([[42, 105], [78, 105]], C.W, 0.8, { o: 0.7, dash: '2 2' }); }
+  if (t >= 3) { // a matching blue saucer and a little clay snail on the rim
+    k.E(60, 108.5, 27, 3.6, '#6fa3b8', { sh: false }); k.L([[36, 107.6], [84, 107.6]], '#cfe6ee', 1, { o: 0.9 });
+    k.S([[29, 64, 1], [36, 63.6], [39, 62, 1], [38, 64.6, 1], [29.6, 65.4, 1]], '#d9c3a0', { sw: 0.5 });
+    k.E(34, 60, 4.2, 4, '#e8857a', { sw: 0.5 }); k.L([[34, 60], [35, 59], [35.6, 60.4]], '#a23f2c', 0.6);
+    k.L([[38.6, 62], [39.6, 59]], '#a99070', 0.5);
+  }
+};
+TIER.trellis = (k, t) => {
+  if (t >= 1) { // the arch repainted cream, the top rose put back over it, and two more blooms
+    k.S([[12, 29, 1], [29, 12], [60, 4], [91, 12], [108, 29, 1], [100, 32, 1], [88, 20], [60, 13], [32, 20], [20, 32, 1]], C.cream, { st: C.kraftD });
+    k.L([[80, 32], [84, 25], [88, 18]], C.mossD, 2.8);
+    flower(k, 84, 24, 8.5, C.red, C.sun, 6);
+    flower(k, 26, 82, 6.5, C.pink, C.sun, 6); flower(k, 76, 62, 7, C.W, C.sun, 6);
+  }
+  if (t >= 2) { // a heart painted where the lattice crosses, and painted dots on the posts
+    k.S([[60, 105.6, 1], [53.6, 99], [56, 95.2], [60, 98.4, 1], [64, 95.2], [66.4, 99]], C.red, { sh: false, sw: 0.5, st: C.redD });
+    for (const y of [50, 72, 94]) { k.dot(18.5, y, 1.8, C.W); k.dot(101.5, y, 1.8, C.W); }
+  }
+  if (t >= 3) { // a brass finial on the arch, and the sign's heart gilded
+    k.R(57.6, 1, 4.8, 4, C.cream, { st: C.kraftD, sw: 0.6 });
+    k.E(60, -1.8, 4, 4, C.gold, { st: '#8a5a12', sw: 0.6 }); k.dot(58.8, -3, 1.1, '#fbe29a');
+    for (const x of [15, 98]) k.R(x, 20, 7, 3.4, C.gold, { sh: false, sw: 0.5 });
+    k.S([[60, 105.6, 1], [53.6, 99], [56, 95.2], [60, 98.4, 1], [64, 95.2], [66.4, 99]], C.gold, { sh: false, sw: 0.6, st: '#8a5a12' });
+  }
+};
+TIER.welcome_mat = (k, t) => {
+  if (t >= 1) { // a gold border painted round the lettering panel
+    k.raw(`<path d="M27.6 61.8H92.4L100.6 90.2H19.4Z" fill="none" stroke="${C.gold}" stroke-width="4" stroke-linejoin="round"/><path d="M27.6 61.8H92.4L100.6 90.2H19.4Z" fill="none" stroke="#8a5a12" stroke-width=".5" stroke-linejoin="round" stroke-dasharray="2 2"/>`);
+  }
+  if (t >= 2) for (const [x, y, c] of [[20.5, 59.5, C.sun], [99.5, 59.5, C.sun], [15, 92.6, C.sky], [105, 92.6, C.sky]]) flower(k, x, y, 6, c, C.red, 5);
+  if (t >= 3) // gold lettering, inked round the edge
+    k.raw(`<text x="60" y="84" font-family="${FONT}" font-weight="700" font-size="26" text-anchor="middle" letter-spacing="1" fill="${C.gold}" stroke="${C.ink}" stroke-width=".9" paint-order="stroke">hello</text>`);
+};
+TIER.mirror_bell = (k, t) => {
+  if (t >= 1) { k.L([[22, 76], [98, 76]], C.teal, 4.4, { edge: true }); k.dot(20, 76, 4, C.gold, { st: '#8a5a12' }); k.dot(100, 76, 4, C.gold, { st: '#8a5a12' }); }
+  if (t >= 2) for (const [x, y, c] of [[38, 24, C.W], [82, 24, C.W], [38, 56, C.pink], [82, 56, C.pink]]) dab(k, x, y, 2.6, c, C.red);
+  if (t >= 3) { // the frame gilded all round (the painted flowers stay on it)
+    k.raw(`<circle cx="60" cy="40" r="23.6" fill="none" stroke="${C.gold}" stroke-width="7"/><circle cx="60" cy="40" r="23.6" fill="none" stroke="#fbe29a" stroke-width="1.2" stroke-dasharray="2.4 3"/><circle cx="60" cy="40" r="27.1" fill="none" stroke="#8a5a12" stroke-width=".8"/><circle cx="60" cy="40" r="20.1" fill="none" stroke="#8a5a12" stroke-width=".8"/>`);
+    for (const [x, y, c] of [[38, 24, C.W], [82, 24, C.W], [38, 56, C.pink], [82, 56, C.pink]]) dab(k, x, y, 2.6, c, C.red);
+  }
+};
+TIER.rope_perch = (k, t) => {
+  if (t >= 1) { // coloured yarn wrapped round the rope, and two more beads
+    for (const [x, y, a, c] of [[20.6, 50, 0, C.teal], [99.4, 50, 0, C.red], [27, 64, -28, C.sun], [93, 64, 28, C.sun]]) k.G(`rotate(${a} ${x} ${y})`, () => { k.R(x - 5.4, y - 3.4, 10.8, 6.8, c, { r: 1.5, sw: 0.6 }); k.L([[x - 5, y - 1], [x + 5, y - 1]], shade(c, -0.25), 0.7, { o: 0.8 }); k.L([[x - 5, y + 1.4], [x + 5, y + 1.4]], shade(c, -0.25), 0.7, { o: 0.8 }); });
+    k.E(36.6, 72, 5, 4.4, C.pink); k.E(83.4, 72, 5, 4.4, C.sky);
+  }
+  if (t >= 2) { for (let x = 16; x <= 104; x += 8) k.R(x, 9.6, 3.6, 6.3, C.red, { sh: false, st: 0 }); }
+  if (t >= 3) { streamer(k, 13, 15, 24, -0.4, C.teal, 2.2); streamer(k, 107, 15, 24, 0.4, C.pink, 2.2); }
+};
+TIER.pinecone_puzzle = (k, t) => {
+  if (t >= 1) { k.L([[60, 9], [60, 19]], C.red, 3, { edge: true, smooth: false }); bow(k, 60, 19, 1, C.red); k.dot(16, 82, 4, C.gold, { st: '#8a5a12', sw: 0.6 }); k.dot(104, 82, 4, C.gold, { st: '#8a5a12', sw: 0.6 }); } // hung on a red ribbon, brass knobs on the bar
+  if (t >= 2) { for (let x = 22; x <= 98; x += 7) if (x < 34 || x > 86) k.R(x - 1.6, 80.2, 3.2, 3.6, C.red, { sh: false, st: 0 }); }
+  if (t >= 2) for (const [x, y] of [[54.3, 28], [65.7, 28], [48.5, 38], [71.5, 38], [43, 49], [77, 49], [37.5, 60], [82.5, 60], [43, 71], [77, 71], [48.5, 81], [71.5, 81], [54.3, 91], [65.7, 91]]) k.dot(x, y + 5.6, 1.7, C.gold, { st: '#8a5a12', sw: 0.4 });
+  if (t >= 3) { // holly at the top and a red tassel under the tip
+    for (const [x, y, a] of [[52, 24, 200], [68, 24, -20]]) leaf(k, x, y, 10, a, C.mossD);
+    for (const [x, y] of [[50, 26.6], [53.4, 28], [70, 26.6]]) k.dot(x, y, 2, C.red, { st: C.redD, sw: 0.5 });
+    k.E(60, 104.6, 3, 2.4, C.gold, { sw: 0.5 });
+    k.S([[57.4, 106, 1], [62.6, 106, 1], [64.4, 117, 1], [55.6, 117, 1]], C.red, { sw: 0.5 });
+    k.L([[58.6, 108], [57.6, 116]], C.redD, 0.5, { smooth: false }); k.L([[61.4, 108], [62.4, 116]], C.redD, 0.5, { smooth: false });
+  }
+};
+TIER.mini_swing = (k, t) => {
+  if (t >= 1) { // the seat painted teal, bows where the strings tie on
+    k.R(12, 83, 96, 8.5, C.teal, { r: 4 }); k.L([[18, 85], [102, 85]], '#8cc4c4', 1, { o: 0.9 });
+    if (t < 3) { bow(k, 22, 81, 0.8, C.red); bow(k, 98, 81, 0.8, C.red); }
+  }
+  if (t >= 2) for (let x = 17; x <= 99; x += 8) k.raw(`<path d="M${x} 89.4l2 -3.4l2 3.4l2 -3.4" fill="none" stroke="${x % 16 === 1 ? C.W : C.sun}" stroke-width="1.6" stroke-linejoin="round"/>`);
+  if (t >= 3) for (const [x, c] of [[22, C.sun], [98, C.pink]]) { // bigger bows with long ribbon tails where the strings meet the seat
+    const dir = x < 60 ? -1 : 1;
+    k.L([[x - 0.6, 82], [x - 2 - dir, 92], [x - dir * 2, 101]], c, 2, { edge: true, sh: true });
+    k.L([[x + 0.6, 82], [x + 2 - dir, 91], [x + 2.6 - dir * 2, 98]], c, 2, { edge: true, sh: true });
+    bow(k, x, 81, 1.05, c);
+  }
+};
+TIER.dust_bath = (k, t) => {
+  if (t >= 1) { // a cream band painted round the dish, raked lines in the sand; the tag tied back on over the band
+    k.L([[12, 84], [28, 92.6], [60, 96.4], [92, 92.6], [108, 84]], C.cream, 5, { o: 0.95 });
+    for (const [x, y] of [[46, 72.6], [62, 70.6], [76, 72.6]]) k.L([[x - 7, y + 1.2], [x, y - 0.8], [x + 7, y + 1.2]], '#a98b4c', 1.1, { o: 0.9 });
+  }
+  if (t >= 2) for (const [x, y] of [[18, 87.6], [26, 91.4], [34, 93.8], [86, 93.8], [94, 91.4], [102, 87.6]]) dab(k, x, y, 1.7, C.teal, C.red);
+  if (t >= 3) for (const [x, y] of [[26, 84], [94, 84]]) { // smooth river pebbles set in the rim
+    k.E(x - 3.4, y + 0.6, 4.2, 3, '#c9c5b8', { sw: 0.5 }); k.E(x + 3, y - 0.4, 3.6, 2.6, '#8f9a9a', { sw: 0.5 }); k.E(x, y + 3, 3, 2.2, '#f1ece0', { sw: 0.5 });
+    k.dot(x - 4.6, y - 0.4, 0.9, '#ffffff', { o: 0.7 }); k.dot(x + 2, y - 1.4, 0.8, '#ffffff', { o: 0.7 });
+  }
+  if (t >= 1) {
+    k.L([[45, 84], [40, 80.5]], C.kraftD, 1.1); k.L([[75, 83], [80, 80]], C.kraftD, 1.1);
+    k.R(43, 83, 34, 13, t >= 3 ? '#f1d489' : C.kraft, { r: 2, tf: 'rotate(-4 60 89.5)', st: t >= 3 ? '#8a5a12' : undefined });
+    k.T(60, 93.6, 'dust', 11, C.ink, { rot: -4 });
+  }
+};
+TIER.nest_box = (k, t) => {
+  if (t >= 1) ivy(k, [[56, 113], [52, 104], [56, 96], [52, 90]], 4, 0.85);
+  if (t >= 2) { dab(k, 42, 58, 2.6, C.W, C.sun); dab(k, 78, 58, 2.6, C.W, C.sun); dab(k, 44, 76, 2, C.pink, C.sun); for (let x = 30; x <= 90; x += 6) if (Math.abs(x - 60) > 4) k.dot(x, 50 + Math.abs(x - 60) * 0.12, 1, C.W, { o: 0.9 }); }
+  if (t >= 3) {
+    k.raw(`<circle cx="60" cy="62" r="11.4" fill="none" stroke="${C.gold}" stroke-width="2"/><circle cx="60" cy="62" r="11.4" fill="none" stroke="#8a5a12" stroke-width=".5" opacity=".7"/>`);
+    for (const [x, y, c] of [[22, 48, C.W], [32, 40.6, C.pink], [88, 40.6, C.W], [98, 48, C.pink]]) flower(k, x, y, 3.2, c, C.sun, 5);
+  }
+};
+TIER.wool_ball = (k, t) => {
+  if (t >= 1) { const a = -0.35; k.L([[60 - 31 * Math.cos(a), 64 + 6], [60, 64 + 14], [60 + 31 * Math.cos(a), 64 - 2]], C.teal, 2.4); k.L([[33, 54], [56, 42], [84, 44]], C.teal, 1.8); }
+  if (t >= 2) { // knitting needles stuck in the top
+    for (const [x1, y1, x2, y2] of [[66, 50, 92, 24], [72, 54, 98, 34]]) { k.L([[x1, y1], [x2, y2]], '#c9a878', 2, { edge: true, smooth: false, sh: true }); k.E(x2, y2, 3, 3, x1 === 66 ? C.red : C.sun, { sw: 0.5 }); }
+  }
+  if (t >= 3) { // a pompom where the cord ties on, and one finishing the loose end
+    for (const [x, y, r, c] of [[60, 33, 5, C.sun], [86, 117, 3.8, C.teal]]) { k.E(x, y, r, r, c, { sw: 0.5 }); k.dots(x - r * 0.7, y - r * 0.7, r * 1.4, r * 1.4, 6, [shade(c, -0.2), shade(c, 0.3)], 0.6); }
+  }
+};
+TIER.owl_box = (k, t) => {
+  if (t >= 1) { // a sprig of pine and a cone tucked on the roof's front edge
+    for (const [x, y, a] of [[22, 38.6, 160], [24, 38, -150], [26, 37.6, 200]]) { k.L([[x, y], [x + Math.cos(a * Math.PI / 180) * 9, y + Math.sin(a * Math.PI / 180) * 9]], C.mossD, 2.4); }
+    k.E(29.6, 41, 2.6, 3.6, '#6e4b33', { sw: 0.5 });
+  }
+  if (t >= 2) { star5(k, 72, 64, 3.4, C.cream); star5(k, 34, 62, 2.6, C.cream); star5(k, 60, 82, 2.4, C.sun); for (const [x, y] of [[44, 70], [66, 74], [81, 70], [48, 85], [30, 70]]) k.dot(x, y, 1.1, C.cream); }
+  if (t >= 3) { // a little lantern hung close under the roof's front corner
+    k.L([[21, 39.6], [21, 42.6]], C.iron, 1, { smooth: false });
+    k.R(17.4, 42.6, 7.2, 1.8, C.iron, { r: 0.8 }); k.R(18.2, 44.4, 5.6, 7.4, '#fbe6a6', { st: C.iron, sw: 0.9 }); k.R(17.4, 51.8, 7.2, 1.8, C.iron, { r: 0.8 });
+    k.S([[21, 46, 1], [22.1, 48.4], [21, 50.4], [19.9, 48.4]], C.orange, { sh: false, sw: 0.4 });
+    if (k.lit) k.light(`<circle cx="21" cy="48" r="10" fill="#ffd98a" opacity=".28"/><rect x="18.2" y="44.4" width="5.6" height="7.4" fill="#fff1bf" opacity=".9"/><path d="M21 46L22.1 48.4L21 50.4L19.9 48.4Z" fill="#f59a3a"/>`);
+  }
+};
+
 // ───────────────────────── public API ─────────────────────────
 export const ITEM_IDS = Object.keys(DRAW);
 
@@ -1053,12 +1338,14 @@ function rimColour(tod, warm) {
   return '#' + base.map((v, i) => Math.round(Math.min(255, v * p.sc + p.off[i] * 255)).toString(16).padStart(2, '0')).join('');
 }
 
-export function itemSVG(itemId, { size = 96, timeOfDay = 'day', placed = false, outline = placed, shadow = placed, warm = 0, lit, occupant, pose, variant } = {}) {
+export function itemSVG(itemId, { size = 96, timeOfDay = 'day', placed = false, outline = placed, shadow = placed, warm = 0, lit, occupant, pose, variant, tier = 0 } = {}) {
   const id = String(itemId);
   const tod = ITEM_TIMES.includes(timeOfDay) ? timeOfDay : 'day';
   const dark = tod === 'dusk' || tod === 'night';
   const k = kit(id, lit ?? dark);
-  (DRAW[itemId] || unknownItem)(k, { occupant, pose, variant, px: size * DOOR.r * 2 / VB });
+  const lvl = TIER[id] ? Math.max(0, Math.min(3, Math.floor(+tier) || 0)) : 0;
+  (DRAW[itemId] || unknownItem)(k, { occupant, pose, variant, px: size * DOOR.r * 2 / VB, tier: lvl });
+  if (lvl) TIER[id](k, lvl);
   const { defs, body, under, over } = k.out();
   const mat = stainMatrix(tod, warm);
   let extra = '', pre = '', inner = body;

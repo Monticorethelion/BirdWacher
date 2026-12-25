@@ -108,6 +108,8 @@ explains that currency: where it comes from and what it buys (`js/help.js`).
 - **Camera gear:** phone (starter), point-and-shoot, zoom lens, tripod, trail cam, streaming kit, parabolic mic.
 - **Decor upgrades:** furniture and toys can be upgraded three times with trinkets (Spruced up, Hand-painted,
   Heirloom). Upgrades bring their birds more often, keep them longer, and raise keepsake odds.
+  The level shows in the piece's own art on the porch (for example the pinwheel: a brass pin and stitched edges, then
+  painted dots and a bigger head, then streamers), never as a badge; lists and cards still name it.
 - **Pantry:** holds bought seed. It grows from Kitchen shelf to Seed bins, Potting shed and Seed barn. Seed comes in
   bags, sacks (cheaper) and crates (cheapest).
 - **Currencies:** coins (seed, feeders, travel), trinkets (furniture, toys, upgrades, guides, decor), golden
