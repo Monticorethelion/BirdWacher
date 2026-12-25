@@ -349,3 +349,43 @@ test('holidays: batch 2 dresses its porches cleanly, with the hats drawn and the
   }
   assert.ok(!birdSVG('northern_cardinal', { pose: 'perch', size: 80, hat: 'nope' }).includes('bird-hat'), 'an unknown hat draws nothing');
 });
+
+test('holidays: Wattle Day, the Day of the Dead, Diwali and Halloween: dates, homes, who wins where they meet', async () => {
+  const { holidayDates, hatsOn } = await import('../js/data/holidays.js');
+  const on = (r, y, m, d) => holidayOn(r, local(y, m, d), null)?.id || null;
+  assert.equal(on('outback_station', 2027, 9, 1), 'wattle_day'); assert.equal(on('outback_station', 2027, 9, 8), null); assert.equal(on('english_hedgerow', 2027, 9, 3), null);
+  assert.deepEqual(holidayDates(HOLIDAY_BY_ID.diwali, 2026), [[11, 6], [11, 10]], 'five days round the main day');
+  assert.deepEqual(holidayDates(HOLIDAY_BY_ID.diwali, 2031), [[11, 12], [11, 16]]);
+  assert.equal(holidayDates(HOLIDAY_BY_ID.diwali, 2044), null, 'past the table: not shown');
+  assert.equal(on('english_hedgerow', 2026, 11, 8), 'diwali');
+  assert.equal(on('eastern_backyard', 2028, 10, 28), 'halloween');
+  // 2027: Diwali (October 27 to 31) inside the Halloween week: Diwali wins its days, but October 31 is Halloween
+  assert.equal(on('pacific_coast', 2027, 10, 26), 'halloween');
+  assert.equal(on('pacific_coast', 2027, 10, 27), 'diwali');
+  assert.equal(on('pacific_coast', 2027, 10, 30), 'diwali');
+  assert.equal(on('pacific_coast', 2027, 10, 31), 'halloween');
+  assert.equal(holidayOn('pacific_coast', local(2027, 10, 31), { halloween: false })?.id, 'diwali', 'Halloween switched off: Diwali');
+  assert.equal(on('desert_canyon', 2032, 11, 1), 'day_of_the_dead', 'the Day of the Dead over Diwali at the canyon');
+  assert.equal(on('eastern_backyard', 2032, 11, 1), 'diwali');
+  assert.equal(on('outback_station', 2026, 11, 1), null);
+  assert.deepEqual(hatsOn('english_hedgerow', local(2028, 10, 29), null), ['witch_hat']);
+});
+
+test('holidays: batch 3 dresses its porches cleanly, with its motion', async () => {
+  const { holidayFxSVG, batsSVG, witchSVG, moonSpot } = await import('../js/art/scenery.js');
+  const homes = { wattle_day: ['outback_station'], day_of_the_dead: ['desert_canyon'], diwali: SCENERY_REGIONS, halloween: SCENERY_REGIONS };
+  for (const [holiday, regions] of Object.entries(homes)) for (const regionId of regions) for (const timeOfDay of TIMES_OF_DAY) {
+    const what = `${holiday} ${regionId} ${timeOfDay}`, season = seasonsFor(regionId)[0];
+    const plain = porchLayersSVG({ regionId, timeOfDay, season }), L = porchLayersSVG({ regionId, timeOfDay, season, holiday });
+    assertClean(L.frame, what + ' frame'); assertClean(L.floor, what + ' floor');
+    assert.ok(L.frame.length > plain.frame.length + 3000, `${what}: decorations on the beam`);
+    assert.ok(norm(L.floor) === norm(plain.floor), `${what}: nothing on the floor or the railing`);
+    if (timeOfDay === 'night') assert.ok(L.frame.includes('#ffe39a'), `${what}: the porch lights stay`);
+    if (timeOfDay === 'night' && (holiday === 'diwali' || holiday === 'halloween')) assert.ok(L.frame.includes('hol-flicker'), `${what}: its lantern flickers after dark`);
+  }
+  const fx = holidayFxSVG('day_of_the_dead', { timeOfDay: 'day' });
+  assertClean(fx, 'marigold petals'); assert.equal((fx.match(/class="sfx-fall"/g) || []).length, 10); assert.equal((fx.match(/class="hol-drift"/g) || []).length, 3, 'three monarchs by day');
+  assert.equal((holidayFxSVG('day_of_the_dead', { timeOfDay: 'night' }).match(/class="hol-drift"/g) || []).length, 0, 'no butterflies at night');
+  for (const flip of [false, true]) { assertClean(batsSVG({ flip, seed: 2 }), 'bats'); assertClean(witchSVG({ flip }), 'witch'); }
+  const m = moonSpot('pacific_coast'); assert.ok(m.x > 0.4 && m.x < 0.8 && m.y > 0.05 && m.y < 0.3);
+});

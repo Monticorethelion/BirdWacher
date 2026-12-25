@@ -1753,6 +1753,175 @@ const FOURTH_OF_JULY = {
   },
 };
 
+// ── Batch 3: Wattle Day (Outback Station), the Day of the Dead (Desert Canyon), Diwali and Halloween (every home) ──
+/** a sprig of golden wattle: a grey-green stem with narrow phyllodes and clusters of fluffy round yellow flowers */
+function wattleSprig(k, x, y, len, ang, seed = 0) {
+  const a = (ang * Math.PI) / 180, ex = x + Math.cos(a) * len, ey = y + Math.sin(a) * len;
+  k.line([[x, y], [(x + ex) / 2 + Math.sin(a) * 3, (y + ey) / 2 - Math.cos(a) * 3], [ex, ey]], nyC(k, '#6f7a52'), 1.1, { smooth: true });
+  for (let i = 1; i <= 5; i++) { const t = i / 6, px = x + (ex - x) * t, py = y + (ey - y) * t, sd = i % 2 ? 1 : -1; leafCut(k, px, py, 9, ang + sd * 38, '#7f9a6a', '#b5c49a', 0.16, { jit: 0.1, so: 0.1, sx: 0.4, sy: 0.6 }); }
+  let balls = '';
+  for (let i = 0; i < 9; i++) { const t = 0.35 + ((i * 37 + seed * 13) % 60) / 100, sd = ((i + seed) % 3) - 1, px = x + (ex - x) * t + Math.sin(a) * sd * 4, py = y + (ey - y) * t - Math.cos(a) * sd * 4; const r = 2 + ((i + seed) % 3) * 0.5; balls += `<circle cx="${f(px + 0.4)}" cy="${f(py + 0.7)}" r="${f(r)}" fill="#1f1820" opacity=".16"/><circle cx="${f(px)}" cy="${f(py)}" r="${f(r)}" fill="${nyC(k, i % 3 ? '#f4c62a' : '#f8d850')}" stroke="${nyC(k, '#d49a12')}" stroke-width=".35" stroke-dasharray=".6 .5"/>`; }
+  k.raw(balls);
+}
+const WATTLE_DAY = {
+  floor: () => {},
+  frame: (dk, rid) => {
+    // a generous bunch of golden wattle hung head-down from the middle of the beam to dry, tied with twine and a bow
+    const [ax, bx] = nyEnds(rid), mx = (ax + bx) / 2, y0 = NY_PIN_Y + 4, ty = y0 + 14;
+    dk.line([[mx, y0], [mx, ty]], nyC(dk, '#b89a6e'), 1, { sh: true });
+    const sprigs = [[-150, 44], [-120, 52], [-100, 60], [-80, 58], [-60, 52], [-30, 44], [-132, 40], [-48, 40], [-90, 46]];
+    sprigs.forEach(([ang, len], i) => wattleSprig(dk, mx + (i % 3 - 1) * 1.2, ty + 2, len, -ang, i));
+    dk.rect(mx - 3.2, ty - 1, 6.4, 5, nyC(dk, '#c9ab7a'), { jit: 0.2, sh: false });
+    for (const yy of [ty + 0.6, ty + 2.6]) dk.line([[mx - 3.4, yy], [mx + 3.4, yy]], nyC(dk, '#8a6c46'), 0.6);
+    bow(dk, mx, ty + 1, 0.6, '#3f7a4a');
+    pin(dk, mx, y0);
+    return false;
+  },
+};
+
+// Day of the Dead: papel picado, cut tissue-paper flags in bright colours on a string across the middle of the beam, and
+// a marigold garland on the post
+const PICADO = ['#e0407a', '#f0902a', '#7a4ac8', '#2aa0a0', '#f2c43a', '#e04a3a', '#4a8ad8'];
+function picadoFlag(k, x, y, w, h, col, i) {
+  const id = `${k.uid}pp${i}`, d = mix(col, '#2a1a20', 0.25);
+  // a scalloped bottom edge, and holes cut in a pattern: a flower in the middle, a border of little diamonds
+  let edge = `M${P(x, y)}L${P(x + w, y)}L${P(x + w, y + h)}`; for (let j = 6; j > 0; j--) edge += `Q${P(x + (j - 0.5) * w / 6, y + h + 2.4)} ${P(x + (j - 1) * w / 6, y + h)}`; edge += 'Z';
+  let holes = '';
+  const cx = x + w / 2, cy = y + h * 0.52;
+  for (let p = 0; p < 6; p++) { const a = (p / 6) * Math.PI * 2; holes += `<ellipse cx="${f(cx + Math.cos(a) * w * 0.15)}" cy="${f(cy + Math.sin(a) * w * 0.15)}" rx="${f(w * 0.08)}" ry="${f(w * 0.045)}" transform="rotate(${f((a * 180) / Math.PI)} ${f(cx + Math.cos(a) * w * 0.15)} ${f(cy + Math.sin(a) * w * 0.15)})"/>`; }
+  holes += `<circle cx="${f(cx)}" cy="${f(cy)}" r="${f(w * 0.06)}"/>`;
+  for (let j = 0; j < 5; j++) { const hx = x + w * (0.15 + j * 0.175), hy = y + h * 0.15; holes += `<path d="M${P(hx, hy - 1.3)}L${P(hx + 1.3, hy)}L${P(hx, hy + 1.3)}L${P(hx - 1.3, hy)}Z"/>`; }
+  for (const sx of [0.14, 0.86]) holes += `<path d="M${P(x + w * sx, y + h * 0.4)}l1.4 3l-1.4 3l-1.4 -3Z"/>`;
+  k.raw(`<mask id="${id}"><rect x="${f(x - 2)}" y="${f(y - 2)}" width="${f(w + 4)}" height="${f(h + 6)}" fill="#fff"/><g fill="#000">${holes}</g></mask>`
+    + `<path d="${edge}" transform="translate(1 1.6)" fill="#1f1820" opacity=".16" mask="url(#${id})"/>`
+    + `<path d="${edge}" fill="${nyC(k, col)}" stroke="${nyC(k, d)}" stroke-width=".35" mask="url(#${id})"/>`);
+}
+function marigold(k, x, y, s) {
+  let p = '';
+  for (let r = 0; r < 3; r++) for (let i = 0; i < 9; i++) { const a = (i / 9) * Math.PI * 2 + r * 0.35, rr = s * (0.5 - r * 0.14); p += `<circle cx="${f(x + Math.cos(a) * rr)}" cy="${f(y + Math.sin(a) * rr)}" r="${f(s * 0.22)}" fill="${nyC(k, ['#e8742a', '#f0902a', '#f6b03a'][r])}"/>`; }
+  k.raw(`<circle cx="${f(x + 0.5)}" cy="${f(y + 0.9)}" r="${f(s * 0.68)}" fill="#1f1820" opacity=".16"/>` + p + `<circle cx="${f(x)}" cy="${f(y)}" r="${f(s * 0.14)}" fill="${nyC(k, '#c8561a')}"/>`);
+}
+/** a ruffled pom-pom marigold head seen side on: rings of frilled petals, darker inside */
+function ruffledMarigold(k, x, y, s, col) {
+  const d = mix(col, '#8a2a10', 0.35), l = mix(col, '#fff0b0', 0.3);
+  let p = `<circle cx="${f(x + 0.6)}" cy="${f(y + 1)}" r="${f(s * 0.55)}" fill="#1f1820" opacity=".18"/>`;
+  for (let r = 0; r < 3; r++) { const rr = s * (0.52 - r * 0.15); let dd = ''; for (let i = 0; i <= 20; i++) { const a = (i / 20) * Math.PI * 2, q = rr * (i % 2 ? 0.84 : 1.04); dd += `${i ? 'L' : 'M'}${P(x + Math.cos(a) * q, y + Math.sin(a) * q * 0.92)}`; } p += `<path d="${dd}Z" fill="${nyC(k, [col, mix(col, d, 0.4), l][r])}" stroke="${nyC(k, d)}" stroke-width=".35"/>`; }
+  k.raw(p + `<circle cx="${f(x)}" cy="${f(y)}" r="${f(s * 0.08)}" fill="${nyC(k, d)}"/>`);
+}
+const DAY_OF_THE_DEAD = {
+  afterLights: true,   // the flags hang in front of the porch lights
+  floor: () => {},
+  frame: (dk, rid) => {
+    const [ax, bx] = nyEnds(rid), y0 = NY_PIN_Y + 3, n = 7, pts = swagPts([ax - 6, y0], [bx + 6, y0], 9, 28);
+    dk.line(pts, nyC(dk, '#f6f0e6'), 0.7, { smooth: true });
+    for (let i = 0; i < n; i++) { const t = (i + 0.5) / n, [x, y] = atSwag(pts, t), w = 24, h = 28; dk.raw(`<g class="hol-sway" style="transform-origin:${f(x)}px ${f(y)}px;--hd:-${f(i * 0.6)}s;--ht:${f(3.4 + (i % 3) * 0.4)}s">`); picadoFlag(dk, x - w / 2, y, w, h, PICADO[i % PICADO.length], i); dk.raw('</g>'); }
+    for (const x of [ax - 6, bx + 6]) pin(dk, x, y0);
+    // a short garland of marigolds hung down the post
+    const cx = POST_X + POST_W / 2;
+    pin(dk, cx, 88);
+    const bottom = RAIL_Y - 4, n2 = Math.round((bottom - 96) / 7.5) + 1, step = (bottom - 96) / (n2 - 1);
+    for (let i = 0; i < n2; i++) ruffledMarigold(dk, cx + (i % 2 ? 2 : -2), 96 + i * step, 10.5, i % 2 ? '#f2a42a' : '#e8682a');
+    return false;
+  },
+};
+
+// Diwali: an akash kandil, a paper star lantern with long paper tails, at the middle of the beam, glowing from inside at
+// dusk and night; a small brass oil lamp hanging on the post, its flame flickering
+function starPts(cx, cy, r1, r2, n = 8) { const p = []; for (let i = 0; i < n * 2; i++) { const a = -Math.PI / 2 + (i * Math.PI) / n, r = i % 2 ? r2 : r1; p.push([cx + Math.cos(a) * r, cy + Math.sin(a) * r]); } return p; }
+const DIWALI_ART = {
+  floor: () => {},
+  frame: (dk, rid, lit) => {
+    const [ax, bx] = nyEnds(rid), mx = (ax + bx) / 2, y0 = NY_PIN_Y + 4, cy = y0 + 40, R = 28, glow = lit;
+    dk.line([[mx, y0], [mx, cy - R]], nyC(dk, '#c8322a'), 1, { sh: true });
+    // the tails: strips of gold and magenta paper hanging below
+    const tails = ['#d9a93a', '#c8327a', '#f0902a', '#d9a93a', '#c8327a'];
+    tails.forEach((c, i) => streamer(dk, mx - 10 + i * 5, cy + R * 0.55, 36 + ((i * 7) % 3) * 7, c, i, 2.8));
+    if (glow) dk.glow(mx, cy, 70, '#ffb84a', dk.tod === 'night' ? 0.55 : 0.4);
+    const outer = starPts(mx, cy, R, R * 0.56), inner = starPts(mx, cy, R * 0.6, R * 0.34);
+    const dO = 'M' + outer.map(([x, y]) => P(x, y)).join('L') + 'Z', dI = 'M' + inner.map(([x, y]) => P(x, y)).join('L') + 'Z';
+    const paper = glow ? '#ffb02e' : '#e8562a', paper2 = glow ? '#ffe08a' : '#f2c43a';
+    dk.raw(`<path d="${dO}" transform="translate(1.2 2)" fill="#1f1820" opacity=".18"/>`
+      + `<g class="${glow ? 'hol-flicker' : ''}"><path d="${dO}" fill="${glow ? paper : nyC(dk, paper)}" stroke="${nyC(dk, '#8a2a1a')}" stroke-width=".7"/>`
+      + `<path d="${dI}" fill="${glow ? paper2 : nyC(dk, paper2)}" stroke="${nyC(dk, '#b8661a')}" stroke-width=".5"/></g>`
+      // each point folded down its ridge: one half in shade, so the star reads as folded paper
+      + outer.map(([x, y], i) => i % 2 ? '' : `<path d="M${P(mx, cy)}L${P(x, y)}L${P(...outer[(i + 1) % outer.length])}Z" fill="#5a1a10" opacity="${glow ? '.16' : '.22'}"/><path d="M${P(mx, cy)}L${P(x, y)}" stroke="${glow ? '#fff2c0' : nyC(dk, '#fbe0a0')}" stroke-width=".6" opacity=".7"/>`).join(''));
+    pin(dk, mx, y0);
+    // a clay oil lamp on a little wooden shelf on the post, its flame flickering
+    const sx = POST_X - 10, sy = 124;
+    dk.rect(sx - 4, sy, POST_W / 2 + 18, 3.2, nyC(dk, '#8a6440'), { jit: 0.1 });
+    dk.line([[sx + 2, sy + 3], [POST_X + 1, sy + 12]], nyC(dk, '#6e4e32'), 1.6);
+    const lx = sx + 6, ly = sy;
+    if (glow) dk.glow(lx, ly - 6, 30, '#ffc060', 0.6);
+    dk.raw(`<path d="M${P(lx - 9, ly - 4)}Q${P(lx - 5, ly - 2.6)} ${P(lx - 3, ly - 5)}L${P(lx + 7, ly - 5)}Q${P(lx + 7, ly)} ${P(lx + 1, ly)}L${P(lx - 3, ly)}Q${P(lx - 7, ly - 0.6)} ${P(lx - 9, ly - 4)}Z" fill="${nyC(dk, '#b8562a')}" stroke="${nyC(dk, '#6e2e14')}" stroke-width=".5"/>`
+      + `<path d="M${P(lx - 3, ly - 5)}L${P(lx + 7, ly - 5)}" stroke="${nyC(dk, '#f2c43a')}" stroke-width=".9"/><path d="M${P(lx - 1, ly - 2.4)}L${P(lx + 5, ly - 2.4)}" stroke="${nyC(dk, '#f2c43a')}" stroke-width=".6" stroke-dasharray="1 1"/>`
+      + `<g class="hol-flame" style="transform-origin:${f(lx - 8)}px ${f(ly - 4)}px"><path d="M${P(lx - 8, ly - 14)}Q${P(lx - 4.6, ly - 8)} ${P(lx - 8, ly - 4.4)}Q${P(lx - 11.4, ly - 8)} ${P(lx - 8, ly - 14)}Z" fill="#ffb02e"/><path d="M${P(lx - 8, ly - 10.5)}Q${P(lx - 6.4, ly - 7)} ${P(lx - 8, ly - 5)}Q${P(lx - 9.6, ly - 7)} ${P(lx - 8, ly - 10.5)}Z" fill="#fff2b0"/></g>`);
+    return false;
+  },
+};
+
+// Halloween: a round paper pumpkin lantern with a cut face at the middle of the beam, lit from inside after dark (its
+// light flickers), and two cut-paper bats hung on threads either side
+function paperBat(k, x, y, s, rot = 0) {
+  const d = 'M0 -.08C.1 -.14 .18 -.1 .22 -.02C.3 -.16 .44 -.2 .56 -.12C.5 -.04 .52 .06 .48 .12C.4 .06 .32 .08 .28 .16C.2 .08 .1 .1 0 .14C-.1 .1 -.2 .08 -.28 .16C-.32 .08 -.4 .06 -.48 .12C-.52 .06 -.5 -.04 -.56 -.12C-.44 -.2 -.3 -.16 -.22 -.02C-.18 -.1 -.1 -.14 0 -.08Z';
+  const night = k.tod === 'night' || k.tod === 'dusk';   // after dark a bat is cut from a lighter grey paper, so it stays apart from the night sky
+  k.raw(`<g transform="translate(${P(x, y)}) rotate(${f(rot)}) scale(${f(s)})"><path d="${d}" transform="translate(.03 .05)" fill="#1f1820" opacity=".2"/><path d="${d}" fill="${night ? '#4a4258' : nyC(k, '#2a2430')}" stroke="${nyC(k, '#5a4a60')}" stroke-width="${f(0.5 / s)}"/>`
+    + `<path d="M-.06 -.09L-.05 -.17L-.02 -.1ZM.06 -.09L.05 -.17L.02 -.1Z" fill="${nyC(k, '#2a2430')}"/><circle cx="-.03" cy="-.04" r=".016" fill="#f2c43a"/><circle cx=".03" cy="-.04" r=".016" fill="#f2c43a"/></g>`);
+}
+const HALLOWEEN = {
+  floor: () => {},
+  frame: (dk, rid, lit) => {
+    const [ax, bx] = nyEnds(rid), mx = (ax + bx) / 2, y0 = NY_PIN_Y + 4, cy = y0 + 32, R = 21, glow = lit;
+    dk.line([[mx, y0], [mx, cy - R * 0.8]], nyC(dk, '#3a3430'), 0.9, { sh: true });
+    // the bats on their threads
+    for (const [u, drop, s, r] of [[-0.62, 26, 28, -10], [0.6, 40, 24, 12]]) { const x = mx + u * (bx - ax) / 2; pin(dk, x, y0); dk.line([[x, y0], [x, y0 + drop]], nyC(dk, '#d8d0c4'), 0.5); dk.raw(`<g class="hol-sway" style="transform-origin:${f(x)}px ${f(y0)}px;--ht:4.2s;--hd:-${f(u * 2 + 2)}s">`); paperBat(dk, x, y0 + drop + 2, s, r); dk.raw('</g>'); }
+    if (glow) dk.raw(`<g class="hol-flicker">`), dk.glow(mx, cy, 64, '#ffa040', dk.tod === 'night' ? 0.5 : 0.38), dk.raw('</g>');
+    // the pumpkin: a squat orange paper ball in ribs, a green-black cap and a curl of stem
+    const body = `<ellipse cx="${f(mx)}" cy="${f(cy)}" rx="${f(R * 1.12)}" ry="${f(R * 0.9)}"/>`;
+    dk.raw(`<ellipse cx="${f(mx + 1.2)}" cy="${f(cy + 2)}" rx="${f(R * 1.12)}" ry="${f(R * 0.9)}" fill="#1f1820" opacity=".18"/>`
+      + `<g fill="${glow ? '#f59a2e' : nyC(dk, '#e8742a')}" stroke="${nyC(dk, '#a8481a')}" stroke-width=".7">${body}</g>`);
+    // ribbed like a real paper lantern: lobes in turn lighter and in shade, with a highlight on the near ones
+    { const us = [-1, -0.72, -0.4, 0, 0.4, 0.72, 1], lobe = (a, b) => `M${P(mx + a * R * 0.5, cy - R * 0.86)}Q${P(mx + a * R * 1.3, cy)} ${P(mx + a * R * 0.5, cy + R * 0.86)}L${P(mx + b * R * 0.5, cy + R * 0.86)}Q${P(mx + b * R * 1.3, cy)} ${P(mx + b * R * 0.5, cy - R * 0.86)}Z`;
+      for (let i = 0; i < us.length - 1; i++) dk.raw(`<path d="${lobe(us[i], us[i + 1])}" fill="${i % 2 ? '#7a2a0a' : '#fff0c0'}" opacity="${i % 2 ? (glow ? 0.12 : 0.16) : (glow ? 0.2 : 0.14)}"/>`);
+      for (const u of us.slice(1, -1)) dk.raw(`<path d="M${P(mx + u * R * 0.5, cy - R * 0.86)}Q${P(mx + u * R * 1.3, cy)} ${P(mx + u * R * 0.5, cy + R * 0.86)}" fill="none" stroke="${nyC(dk, '#a8481a')}" stroke-width=".7"/>`); }
+    // the cut face, lit from inside after dark
+    const face = glow ? '#fff0a0' : nyC(dk, '#3a2418');
+    dk.raw(`<path d="M${P(mx - 11, cy - 4)}L${P(mx - 5, cy - 10)}L${P(mx - 3, cy - 2)}ZM${P(mx + 11, cy - 4)}L${P(mx + 5, cy - 10)}L${P(mx + 3, cy - 2)}ZM${P(mx - 1.6, cy)}L${P(mx, cy - 3)}L${P(mx + 1.6, cy)}Z`
+      + `M${P(mx - 13, cy + 4)}Q${P(mx, cy + 15)} ${P(mx + 13, cy + 4)}L${P(mx + 8, cy + 6)}L${P(mx + 6, cy + 9)}L${P(mx + 3, cy + 6.5)}L${P(mx, cy + 9.5)}L${P(mx - 3, cy + 6.5)}L${P(mx - 6, cy + 9)}L${P(mx - 8, cy + 6)}Z" fill="${face}" class="${glow ? 'hol-flicker' : ''}"/>`);
+    dk.raw(`<path d="M${P(mx - 7, cy - R * 0.82)}Q${P(mx, cy - R * 1.02)} ${P(mx + 7, cy - R * 0.82)}L${P(mx + 4, cy - R * 0.72)}L${P(mx - 4, cy - R * 0.72)}Z" fill="${nyC(dk, '#3a4a2a')}"/>`
+      + `<path d="M${P(mx, cy - R * 0.92)}q1 -5 5 -5" fill="none" stroke="${nyC(dk, '#5a6a3a')}" stroke-width="1.6" stroke-linecap="round"/>`);
+    pin(dk, mx, y0);
+    return false;
+  },
+};
+/** Halloween's fly-bys: a few bats flapping across at dusk and night, or (rare, at night) a witch on her broom
+ *  (viewBox 0 0 120 50, heading right; flip heads left). Their wings flap in CSS (hol-flap). */
+/** Where the night moon sits on a home's porch, as fractions of the scene ({x, y}) (Halloween's witch crosses it). */
+export function moonSpot(regionId) { const R = REGION[regionId] || REGION.eastern_backyard; return { x: ((R.sunX || 282) - 4) / W, y: (R.sunY || 80) / H }; }
+export function batsSVG({ flip = false, seed = 1 } = {}) {
+  const r = rngFrom('bats|' + seed);
+  let s = '';
+  for (let i = 0; i < 4; i++) {
+    const x = 18 + i * 26 + (r() - 0.5) * 10, y = 18 + (r() - 0.5) * 22, w = 7 + r() * 3;
+    // a bat: a small body with two ears, each wing a stretched arm whose trailing edge dips in three scallops
+    const wing = (sd) => `M${P(x + sd * w * 0.12, y - w * 0.04)}Q${P(x + sd * w * 0.5, y - w * 0.62)} ${P(x + sd * w * 1.1, y - w * 0.36)}`
+      + `Q${P(x + sd * w * 0.98, y - w * 0.06)} ${P(x + sd * w * 0.86, y + w * 0.12)}Q${P(x + sd * w * 0.74, y - w * 0.04)} ${P(x + sd * w * 0.56, y + w * 0.08)}Q${P(x + sd * w * 0.42, y - w * 0.04)} ${P(x + sd * w * 0.26, y + w * 0.14)}Z`;
+    s += `<g class="hol-flap" style="transform-origin:${f(x)}px ${f(y)}px;animation-delay:-${f(r() * 0.3)}s" fill="#2a2430"><path d="${wing(-1)}"/><path d="${wing(1)}"/>`
+      + `<ellipse cx="${f(x)}" cy="${f(y + w * 0.04)}" rx="${f(w * 0.17)}" ry="${f(w * 0.26)}"/><path d="M${P(x - w * 0.13, y - w * 0.12)}L${P(x - w * 0.1, y - w * 0.38)}L${P(x - w * 0.02, y - w * 0.16)}ZM${P(x + w * 0.13, y - w * 0.12)}L${P(x + w * 0.1, y - w * 0.38)}L${P(x + w * 0.02, y - w * 0.16)}Z"/></g>`;
+  }
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 50" width="100%" height="100%" aria-hidden="true"><g${flip ? ' transform="translate(120 0) scale(-1 1)"' : ''}>${s}</g></svg>`;
+}
+export function witchSVG({ flip = false } = {}) {
+  // a black cut-paper silhouette: a witch in a pointed hat on a broom, her cloak streaming behind, a cat on the bristles
+  const s = '<path d="M8 34L100 26" stroke="#2a2430" stroke-width="2.2" stroke-linecap="round"/>'
+    + '<path d="M2 30Q8 28 14 33Q8 40 1 40Q5 36 2 30Z" fill="#2a2430"/>'
+    + '<path d="M18 30Q16 26 19 24Q22 22 21 27Q21 29 18 30Z" fill="#2a2430"/><path d="M18.5 24.6L18 21.5L20 23.6ZM20.6 23.4L21.6 20.8L22 23.8Z" fill="#2a2430"/>'
+    + '<path d="M44 30Q38 14 52 10Q62 9 64 20Q66 28 60 30Z" fill="#2a2430"/>'
+    + '<path d="M50 12Q30 14 20 22Q34 20 46 22Z" fill="#2a2430"/>'
+    + '<circle cx="60" cy="9" r="4.4" fill="#2a2430"/><path d="M48 5.6Q60 2.6 74 4.4Q61 6.6 48 5.6Z" fill="#2a2430"/><path d="M55 4.6Q57 -4 52 -11Q61 -4 64 4Z" fill="#2a2430"/>'
+    + '<path d="M62 22L74 27L72 29L60 26Z" fill="#2a2430"/><path d="M57 29L62 38L65 37" stroke="#2a2430" stroke-width="2" fill="none" stroke-linecap="round"/>';
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="-2 -12 108 54" width="100%" height="100%" aria-hidden="true"><g${flip ? ' transform="translate(104 0) scale(-1 1)"' : ''}>${s}</g></svg>`;
+}
+
 /** Where a holiday's tappable piece sits, as fractions of the scene ({x, y, r}), or null: Easter's centre egg. */
 export function holidayTapSpot(regionId, holiday) {
   if (holiday !== 'easter' || !REGION[regionId]) return null;
@@ -1764,6 +1933,7 @@ export function holidayTapSpot(regionId, holiday) {
  * (Valentine's Day: a few heart-shaped petals), or '' when it has none. Same viewBox, classes and CSS (SEASON_FX_CSS).
  */
 export function holidayFxSVG(holiday, { timeOfDay = 'day' } = {}) {
+  if (holiday === 'day_of_the_dead') return deadFxSVG(timeOfDay);
   if (holiday !== 'valentines') return '';
   const tod = pickTime(timeOfDay), m = MOOD[tod], tint = (c) => mix(mix(c, m.c1, m.a1 * 0.7), m.c2, m.a2 * 0.7);
   const rnd = rngFrom('valentines|fx'), cols = ['#e0707e', '#c8323c', '#f3d9d2', '#e89aa2'];
@@ -1775,7 +1945,29 @@ export function holidayFxSVG(holiday, { timeOfDay = 'day' } = {}) {
   return `${svgOpen('season-fx', ' style="display:block;pointer-events:none"')}<style>${SEASON_FX_CSS}</style>${body}</svg>`;
 }
 
-export const HOLIDAY_ART = { christmas: CHRISTMAS, new_year: NEW_YEAR, valentines: VALENTINES, lunar_new_year: LUNAR_NEW_YEAR_ART, easter: EASTER, may_day: MAY_DAY, migratory_bird_day: MIGRATORY_BIRD_DAY, pride: PRIDE, fourth_of_july: FOURTH_OF_JULY };
+// the Day of the Dead's drifting things: marigold petals and, by day, a few monarch butterflies fluttering slowly across
+const MONARCH = 'M0 0C-.1 -.3 -.5 -.42 -.56 -.2C-.6 -.02 -.3 .04 -.1 .02C-.32 .1 -.4 .34 -.2 .38C-.06 .4 0 .2 0 .06C0 .2 .06 .4 .2 .38C.4 .34 .32 .1 .1 .02C.3 .04 .6 -.02 .56 -.2C.5 -.42 .1 -.3 0 0Z';
+function deadFxSVG(timeOfDay) {
+  const tod = pickTime(timeOfDay), m = MOOD[tod], tint = (c) => mix(mix(c, m.c1, m.a1 * 0.7), m.c2, m.a2 * 0.7);
+  const rnd = rngFrom('day_of_the_dead|fx'), cols = ['#e8742a', '#f0902a', '#f6b03a'];
+  let body = '';
+  for (let i = 0; i < 10; i++) {
+    const x = rnd() * W, y = rnd() * (H - 40), t = 13 + rnd() * 8, dx = (rnd() - 0.3) * 80, s = 5 + rnd() * 3;
+    body += `<g class="sfx-fall" style="--d:-${f(rnd() * t)}s;--t:${f(t)}s;--x:${f(dx)}px;--y:${f(y)}px"><g transform="translate(${f(x)} ${f(y)}) scale(${f(s)})"><ellipse class="sfx-spin" rx=".5" ry=".28" fill="${tint(cols[i % 3])}"/></g></g>`;
+  }
+  if (tod !== 'night') for (let i = 0; i < 3; i++) {
+    const x = 40 + rnd() * 300, y = 120 + rnd() * 160, t = 24 + rnd() * 10;
+    body += `<g class="hol-drift" style="--d:-${f(rnd() * t)}s;--t:${f(t)}s"><g transform="translate(${f(x)} ${f(y)}) scale(16)"><path class="hol-wing" d="${MONARCH}" fill="${tint('#e8842a')}" stroke="${tint('#2a2024')}" stroke-width=".06"/><path d="M0 -.04L0 .2" stroke="${tint('#2a2024')}" stroke-width=".07"/></g></g>`;
+  }
+  const css = '.season-fx .hol-drift{animation:hol-drift var(--t,26s) ease-in-out var(--d,0s) infinite alternate}'
+    + '.season-fx .hol-wing{transform-box:fill-box;transform-origin:center;animation:hol-wing .45s ease-in-out infinite alternate}'
+    + '@keyframes hol-drift{0%{transform:translate(-60px,10px)}50%{transform:translate(20px,-24px)}100%{transform:translate(90px,6px)}}'
+    + '@keyframes hol-wing{from{transform:scaleX(1)}to{transform:scaleX(.35)}}'
+    + '@media (prefers-reduced-motion:reduce){.season-fx .hol-drift,.season-fx .hol-wing{animation:none}}';
+  return `${svgOpen('season-fx', ' style="display:block;pointer-events:none"')}<style>${SEASON_FX_CSS}${css}</style>${body}</svg>`;
+}
+
+export const HOLIDAY_ART = { christmas: CHRISTMAS, new_year: NEW_YEAR, valentines: VALENTINES, lunar_new_year: LUNAR_NEW_YEAR_ART, easter: EASTER, may_day: MAY_DAY, migratory_bird_day: MIGRATORY_BIRD_DAY, pride: PRIDE, fourth_of_july: FOURTH_OF_JULY, wattle_day: WATTLE_DAY, day_of_the_dead: DAY_OF_THE_DEAD, diwali: DIWALI_ART, halloween: HALLOWEEN };
 
 function holidayFloor(k, hol) {
   const art = HOLIDAY_ART[hol];

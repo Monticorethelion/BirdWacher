@@ -452,6 +452,26 @@ regional."). Christmas comes first; the rest of the agreed list follows in date 
     May Day 6.5 (the third hoop won; flowers on the inner hoops and leafy hoops each lost); hats: top hat 8.5, witch hat
     8, flower crown 7.5 (a tidier band of five lost), rainbow bow 7, the pith helmet it replaced 7; the birdwatcher's hat 6.5 to 7 (a brim drooping all round won 7 to 6
     over a flatter one; a round crown lost 6 to 6.5 to the dented one).
+- **Batch 3, early autumn** (lengths and homes from Claude's list, which Monti liked):
+  - **Wattle Day, September 1 to 7, Outback Station:** a generous bunch of golden wattle (fluffy yellow flower balls,
+    grey-green leaves) hung head-down from the middle of the beam to dry, tied with twine and a green bow.
+  - **Day of the Dead, November 1 and 2, Desert Canyon:** papel picado, seven cut tissue-paper flags in bright colours
+    with a flower and a border of diamonds cut out, on a string in front of the porch lights, each stirring a little; a
+    garland of ruffled marigolds in orange and gold down the post to the railing. Marigold petals drift past, and by day
+    three monarch butterflies flutter slowly across.
+  - **Diwali, its five days (two either side of the main day), every home:** an akash kandil, a folded paper star
+    lantern with paper tails, glowing from inside at dusk and night with a flicker; a clay oil lamp on a little shelf on
+    the post, its flame flickering. Dates from a table of the main day for 2026 to 2043 (2026 to 2035 checked against
+    two published lists, the rest from one; not shown after 2043).
+  - **Halloween, October 25 to 31, every home:** a ribbed paper pumpkin lantern with a cut face, lit from inside after
+    dark with a flicker, and two cut-paper bats on threads that sway (in lighter grey paper after dark). At dusk and
+    night a few bats flap across the sky every minute or two; at night, rarely (every quarter hour or so at most), a
+    witch on her broom crosses at the height of the moon. Some visitors wear the witch hat.
+  - Where they meet, the shorter holiday wins its days, as Valentine's Day does: the Day of the Dead over Diwali at
+    Desert Canyon, Diwali over the Halloween week (as in 2027); but October 31 itself is always Halloween.
+  - Critic scores after one-change-at-a-time unlabelled picks: Wattle Day 7.5, Day of the Dead 7.5 (the fuller marigold
+    garland won), Diwali 7 (the folded star won), Halloween 7 (the ribbed pumpkin won), the fly-bys 7 (bats with ears
+    and scalloped wings, a wider witch's brim).
 - **Settings, "Holiday decorations":** one "All holidays" switch (Monti: "Add the general option to turn off holiday
   decorations"; on by default), and under it, while it is on, a switch per holiday (Christmas on by default). With it
   off there are no decorations, hats, Santa or fireworks; the previews still work. The save keeps only choices that

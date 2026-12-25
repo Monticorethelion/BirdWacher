@@ -25,6 +25,10 @@
 const LUNAR_NEW_YEAR = { 2026: [2, 17], 2027: [2, 6], 2028: [1, 26], 2029: [2, 13], 2030: [2, 3], 2031: [1, 23], 2032: [2, 11], 2033: [1, 31],
   2034: [2, 19], 2035: [2, 8], 2036: [1, 28], 2037: [2, 15], 2038: [2, 4], 2039: [1, 24], 2040: [2, 12], 2041: [2, 1], 2042: [1, 22],
   2043: [2, 10], 2044: [1, 30], 2045: [2, 17], 2046: [2, 6], 2047: [1, 26], 2048: [2, 14], 2049: [2, 2], 2050: [1, 23] };
+// Diwali (Lakshmi Puja, the main day) for 2026 to 2043: 2026 to 2035 matched across two published lists, 2036 to 2043
+// from one (not shown after 2043).
+const DIWALI = { 2026: [11, 8], 2027: [10, 29], 2028: [10, 17], 2029: [11, 5], 2030: [10, 26], 2031: [11, 14], 2032: [11, 2], 2033: [10, 22],
+  2034: [11, 10], 2035: [10, 30], 2036: [10, 19], 2037: [11, 7], 2038: [10, 27], 2039: [10, 17], 2040: [11, 4], 2041: [10, 25], 2042: [11, 12], 2043: [11, 1] };
 /** Easter Sunday of a year, [month, day]. */
 export function easterSunday(y) {
   const a = y % 19, b = Math.floor(y / 100), c = y % 100, d = Math.floor(b / 4), e = b % 4, f = Math.floor((b + 8) / 25), g = Math.floor((b - f + 1) / 3);
@@ -92,6 +96,30 @@ export const HOLIDAYS = [
     from: [7, 3], to: [7, 5], regions: ['eastern_backyard', 'pacific_coast', 'desert_canyon'], defaultOn: true,
     fireworksNights: [[7, 4]],   // from dusk on the 4th into the small hours of the 5th
   },
+  // Batch 3: early autumn. Where two meet, the shorter wins its days (as Valentine's Day does inside Lunar New Year):
+  // the Day of the Dead over Diwali at Desert Canyon, Diwali over the Halloween week; but October 31 itself is always
+  // Halloween (wins).
+  {
+    id: 'wattle_day', name: 'Wattle Day',
+    blurb: 'A bunch of golden wattle tied with twine, the first week of September.',
+    from: [9, 1], to: [9, 7], regions: ['outback_station'], defaultOn: true,
+  },
+  {
+    id: 'day_of_the_dead', name: 'Day of the Dead',
+    blurb: 'Papel picado in bright cut tissue paper and a marigold garland, with marigold petals and monarchs drifting past, November 1 and 2.',
+    from: [11, 1], to: [11, 2], regions: ['desert_canyon'], defaultOn: true,
+  },
+  {
+    id: 'diwali', name: 'Diwali',
+    blurb: 'A paper star lantern that glows at night and a little clay oil lamp with a flickering flame, for the five days of Diwali.',
+    dates: (y) => (DIWALI[y] ? [shift(y, DIWALI[y], -2), shift(y, DIWALI[y], 2)] : null), regions: 'all', defaultOn: true,
+  },
+  {
+    id: 'halloween', name: 'Halloween',
+    blurb: 'A pumpkin lantern that flickers after dark and two paper bats, the week up to October 31. Bats at dusk, and now and then a witch across the moon.',
+    from: [10, 25], to: [10, 31], regions: 'all', defaultOn: true,
+    wins: [[10, 31]],   // these days it shows even over a holiday listed before it
+  },
 ];
 export const HOLIDAY_BY_ID = Object.fromEntries(HOLIDAYS.map(h => [h.id, h]));
 
@@ -126,6 +154,11 @@ export function holidayWanted(h, prefs) {
 /** The holiday the porch at this home is dressed for at time t, or null. The first match in HOLIDAYS wins. */
 export function holidayOn(regionId, t, prefs) {
   if (!regionId) return null;
+  const { month, day } = holidayDay(t);
+  for (const h of HOLIDAYS) {
+    if (!h.wins || !h.wins.some(([m, d]) => m === month && d === day)) continue;
+    if ((h.regions === 'all' || h.regions.includes(regionId)) && holidayWanted(h, prefs) && holidayInRange(h, t)) return h;
+  }
   for (const h of HOLIDAYS) {
     if (h.regions !== 'all' && !h.regions.includes(regionId)) continue;
     if (holidayWanted(h, prefs) && holidayInRange(h, t)) return h;
@@ -154,6 +187,7 @@ export const HATS = [
   { id: 'birder_hat', holiday: 'migratory_bird_day' },   // Monti swapped the pith helmet first drawn for a soft birdwatcher's hat ("Swap it")
   { id: 'rainbow_bow', holiday: 'pride' },
   { id: 'top_hat', holiday: 'fourth_of_july' },
+  { id: 'witch_hat', holiday: 'halloween' },
 ];
 /** The hats birds may wear at time t: a list of hat ids ([] when none). */
 export function hatsOn(regionId, t, prefs) {

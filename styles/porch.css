@@ -223,6 +223,17 @@
 .pb-frame .hol-sway { animation: hol-sway var(--ht, 3.6s) ease-in-out var(--hd, 0s) infinite alternate; }
 .pb-frame .hol-turn { animation: hol-turn var(--ht, 6s) ease-in-out var(--hd, 0s) infinite alternate; }
 @keyframes hol-sway { from { transform: rotate(-5deg); } to { transform: rotate(5deg); } }
+/* lantern light that flickers (Diwali's star lantern, Halloween's pumpkin) and a small flame (Diwali's oil lamp) */
+.pb-frame .hol-flicker { animation: hol-flicker 2.6s steps(1, end) infinite; }
+.pb-frame .hol-flame { transform-box: view-box; animation: hol-flame .9s ease-in-out infinite alternate; }
+@keyframes hol-flicker { 0%, 100% { opacity: 1; } 18% { opacity: .86; } 22% { opacity: 1; } 51% { opacity: .9; } 56% { opacity: 1; } 80% { opacity: .82; } 84% { opacity: 1; } }
+@keyframes hol-flame { from { transform: scale(1, 1) skewX(-4deg); } to { transform: scale(.88, 1.12) skewX(4deg); } }
+/* Halloween fly-bys: bats flapping across at dusk and night, and (rare) a witch across the moon */
+.pb-bats { position: absolute; left: 0; width: 34%; aspect-ratio: 120 / 50; pointer-events: none; z-index: 2; }
+.pb-bats svg, .pb-witch svg { width: 100%; height: 100%; display: block; }
+.pb-bats .hol-flap { transform-box: view-box; animation: hol-flap .28s ease-in-out infinite alternate; }
+@keyframes hol-flap { from { transform: scaleY(1); } to { transform: scaleY(-.5); } }
+.pb-witch { position: absolute; left: 0; width: 26%; aspect-ratio: 108 / 54; pointer-events: none; z-index: 2; }
 @keyframes hol-turn { from { transform: rotate(-4deg) scaleX(1); } 50% { transform: rotate(0deg) scaleX(.82); } to { transform: rotate(4deg) scaleX(1); } }
 /* World Migratory Bird Day: a big flock far off behind the porch */
 .pb-flock { position: absolute; left: 0; width: 60%; aspect-ratio: 300 / 80; pointer-events: none; z-index: 2; opacity: .85; }
@@ -484,8 +495,8 @@
 
 @media (prefers-reduced-motion: reduce) {
   .nt-note.in, .nt-note.out, .pb-empty-note, .pb-sparkles, .pb-item svg, .pb-bird.hop, .pb-ybird.hop, .pb-ybird .pb-bird-bob { animation: none !important; }
-  .pb-flyby, .pb-santa, .pb-dragon, .pb-flock, .pb-firework, .pb-fw-trail { display: none; }
-  .porch .hol-tw, .porch .hol-sway, .porch .hol-turn { animation: none !important; }
+  .pb-flyby, .pb-santa, .pb-dragon, .pb-flock, .pb-bats, .pb-witch, .pb-firework, .pb-fw-trail { display: none; }
+  .porch .hol-tw, .porch .hol-sway, .porch .hol-turn, .porch .hol-flicker, .porch .hol-flame { animation: none !important; }
   .pb-item.is-feeder, .pb-bird-bob, .pb-bird-art, .pb-spot, .pb-refill.nudge, .pb-reveal-rays, .pb-gift.keepsake svg { animation: none !important; }
   .pb-bird { transition: none; }
 }

@@ -8,7 +8,7 @@ import { BIRD_BY_ID, REGIONS } from '../data/birds.js';
 import { RARE_LOOK_NAMES, RARE_LOOK_NOTES, SEASON_LOOKS, SEASON_NOTES } from '../data/seasons.js';
 import { EXPEDITIONS, EXPEDITION_BIRD_BY_ID } from '../data/expeditions.js';
 import { souvenirSVG } from '../art/expedition.js';
-import { backdropSVG, porchLayersSVG, porchPlacement, PORCH_ANCHORS, seasonFxSVG, holidayFxSVG, flockSVG, holidayTapSpot } from '../art/scenery.js';
+import { backdropSVG, porchLayersSVG, porchPlacement, PORCH_ANCHORS, seasonFxSVG, holidayFxSVG, flockSVG, batsSVG, witchSVG, moonSpot, holidayTapSpot } from '../art/scenery.js';
 import { itemSVG, ITEM_PERCH, ITEM_PERCH2, camBirdW, OWL_BOX_DOOR } from '../art/items.js';
 import { birdSVG, birdAnchor, birdHeldReach, keepsakeSVG } from '../art/bird.js';
 import { h, esc, openSheet, fmtNum, fmtDuration, hash01, shortfall, reduceMotion } from '../ui.js';
@@ -1000,6 +1000,38 @@ export function mount(el, ctx) {
   }
   flockTimer = setTimeout(flockTick, getPreview() ? 900 : 12000);
 
+  // ── Halloween: a few bats flap across at dusk and after dark, every minute or two; and at night, rarely (every quarter
+  // hour or so), a witch on her broom crosses the sky at the height of the moon. A preview sends them more often. ──
+  let batTimer = null, batN = 0, witchAt = 0;
+  function halloweenTod() {
+    const pv = getPreview();
+    if (pv) return pv.holiday === 'halloween' ? pv.timeOfDay : null;
+    return E.holidayOf(st(), now())?.id === 'halloween' ? E.timeOfDay(now()) : null;
+  }
+  function batTick() {
+    const pv = getPreview(), tod = halloweenTod();
+    batTimer = setTimeout(batTick, pv ? 9000 : 60000 + hash01('bat' + batN) * 60000);
+    if (!mounted || document.hidden || reduceMotion() || !(tod === 'dusk' || tod === 'night')) return;
+    const witchDue = tod === 'night' && (pv ? batN % 2 === 1 : now() - witchAt > 900000 && hash01('witch' + batN) < 0.3);
+    if (witchDue) { witchAt = now(); witchPass(); batN++; } else batsPass();
+  }
+  function crossSky(el, ltr, ms, bob, over = 0.4) {
+    skyEl.appendChild(el);
+    const w = skyEl.clientWidth, x = f => `translateX(${((ltr ? -over + (1 + 2 * over) * f : 1 + over - (1 + 2 * over) * f) * w).toFixed(1)}px)`;
+    const a = el.animate([{ transform: `${x(0)} translateY(${bob}px)` }, { transform: `${x(0.5)} translateY(${-bob}px)`, offset: 0.5 }, { transform: `${x(1)} translateY(${bob * 0.5}px)` }], { duration: ms, easing: 'linear' });
+    a.onfinish = () => el.remove();
+  }
+  function batsPass() {
+    const ltr = hash01('batd' + batN++) < 0.5;
+    crossSky(h(`<span class="pb-bats" aria-hidden="true" style="top:${(12 + hash01('baty' + batN) * 16).toFixed(1)}%">${batsSVG({ flip: !ltr, seed: batN })}</span>`), ltr, 7000 + hash01('batt' + batN) * 3000, 14);
+  }
+  function witchPass() {
+    // at the moon's height (the moon sits where the sun does by day)
+    const ltr = hash01('witchd' + batN) < 0.5, top = Math.max(4, moonSpot(home).y * 100 - 6);
+    crossSky(h(`<span class="pb-witch" aria-hidden="true" style="top:${top.toFixed(1)}%">${witchSVG({ flip: !ltr })}</span>`), ltr, 9000, 4, 0.3);
+  }
+  batTimer = setTimeout(batTick, getPreview() ? 900 : 15000);
+
   // ── fireworks: New Year's Eve and New Year's night at dusk and after dark (busiest round midnight), bursting far off
   // in the sky behind the porch frame. A preview of the holiday at dusk or night shows them too. ──
   let fwTimer = null, fwN = 0;
@@ -1054,13 +1086,14 @@ export function mount(el, ctx) {
     bar.hidden = !pv;
     if (pv) $('.pb-preview-text').textContent = `Previewing ${pv.santa ? 'Christmas Eve' : HOLIDAY_BY_ID[pv.holiday]?.name || 'no holiday'}, ${TOD_WORD[pv.timeOfDay] || pv.timeOfDay}`;
   }
-  $('.pb-preview-done').onclick = () => { setPreview(null); skyEl.querySelectorAll('.pb-santa, .pb-dragon, .pb-flock, .pb-firework, .pb-fw-trail').forEach(n => n.remove()); };
+  $('.pb-preview-done').onclick = () => { setPreview(null); skyEl.querySelectorAll('.pb-santa, .pb-dragon, .pb-flock, .pb-bats, .pb-witch, .pb-firework, .pb-fw-trail').forEach(n => n.remove()); };
   const onPreview = () => {
     renderPorch(true);
     const pv = getPreview();
     if (pv && pv.santa) { clearTimeout(santaTimer); santaTimer = setTimeout(santaTick, 800); }
     if (pv && pv.holiday === 'lunar_new_year') { clearTimeout(dragonTimer); dragonTimer = setTimeout(dragonTick, 900); }
     if (pv && pv.holiday === 'migratory_bird_day') { clearTimeout(flockTimer); flockTimer = setTimeout(flockTick, 900); }
+    if (pv && pv.holiday === 'halloween') { clearTimeout(batTimer); batTimer = setTimeout(batTick, 900); }
     clearTimeout(fwTimer); fwTimer = setTimeout(fwTick, 600);
   };
   window.addEventListener('porchlight:preview', onPreview);
@@ -1773,7 +1806,7 @@ export function mount(el, ctx) {
     if (ro) ro.disconnect();
     if (fitter) fitter.disconnect();
     document.removeEventListener('keydown', onKey);
-    clearTimeout(skyTimer); clearTimeout(hushTagTimer); clearTimeout(santaTimer); clearTimeout(dragonTimer); clearTimeout(flockTimer); clearTimeout(fwTimer);
+    clearTimeout(skyTimer); clearTimeout(hushTagTimer); clearTimeout(santaTimer); clearTimeout(dragonTimer); clearTimeout(flockTimer); clearTimeout(batTimer); clearTimeout(fwTimer);
     window.removeEventListener('porchlight:preview', onPreview);
     if (porchHooks.collectAll === collectAll) porchHooks.collectAll = null;
     if (sheet) { try { sheet.close(); } catch {} }
