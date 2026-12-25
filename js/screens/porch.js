@@ -955,12 +955,11 @@ export function mount(el, ctx) {
   }
   function fwTick() {
     const fw = fireworksNow(), finale = fw && fw.finale;
-    fwTimer = setTimeout(fwTick, !fw ? 30000 : finale ? 900 + hash01('fwt' + fwN) * 500 : (fw.busy ? 700 : 2400) + hash01('fwt' + fwN) * (fw.busy ? 1100 : 3600));
+    fwTimer = setTimeout(fwTick, !fw ? 30000 : finale ? 1100 + hash01('fwt' + fwN) * 500 : (fw.busy ? 1300 : 2400) + hash01('fwt' + fwN) * (fw.busy ? 900 : 3600));
     if (!fw || !mounted || document.hidden || reduceMotion()) return;
     burst(fw.holiday);
-    // when it is busy, a second (and at midnight a third) burst goes up beside the first, so they overlap
-    if (fw.busy && hash01('fw2' + fwN) < (finale ? 0.9 : 0.5)) setTimeout(() => mounted && burst(fw.holiday), 180 + hash01('fwd' + fwN) * 320);
-    if (finale && hash01('fw3' + fwN) < 0.25) setTimeout(() => mounted && burst(fw.holiday), 420 + hash01('fwe' + fwN) * 300);
+    // when it is busy, now and then a second burst goes up on the other side (one or two in the sky at a time)
+    if (fw.busy && hash01('fw2' + fwN) < (finale ? 0.6 : 0.35)) setTimeout(() => mounted && burst(fw.holiday), 180 + hash01('fwd' + fwN) * 320);
   }
   function burst(holiday) {
     const n = fwN++, pal = FIREWORK_COLORS[holiday] || FIREWORK_COLORS.new_year;
@@ -968,8 +967,9 @@ export function mount(el, ctx) {
     // across the open sky left of the moon and the feeder bracket (the right third), each at its own height under the
     // year banner and the porch lights. Bigger as the year turns.
     const box = skyEl.getBoundingClientRect(), hFrac = box.height ? box.width / box.height : 0.7, big = fireworksNow()?.finale ? 1.1 : 1;
-    const w = (12 + hash01('fws' + n) * 9) * big, ccx = 10 + hash01('fwx' + n) * 48;
-    const ccy = 19 + Math.min(1, Math.max(0, (ccx - 14) / 14)) * 4 + hash01('fwy' + n) * 2;   // clear of the rosettes out to the left, lower under the banner
+    // high on either side of the year banner, taking turns: below the spirals out to the left, or below its right end short of the moon
+    const left = n % 2 === 0, w = (11 + hash01('fws' + n) * 6) * big;
+    const ccx = left ? 10 + hash01('fwx' + n) * 8 : 54 + hash01('fwx' + n) * 8, ccy = left ? 21 + hash01('fwy' + n) * 3 : 25 + hash01('fwy' + n) * 3;
     const x = ccx - w / 2, y = ccy - (w * hFrac) / 2, cy = ccy;
     const trail = h(`<span class="pb-fw-trail" aria-hidden="true" style="left:${(x + w / 2).toFixed(1)}%;top:${cy.toFixed(1)}%">${fireworkTrailSVG(colors[0], 'fwt' + n)}</span>`);
     const el = h(`<span class="pb-firework" aria-hidden="true" style="left:${x.toFixed(1)}%;top:${y.toFixed(1)}%;width:${w.toFixed(1)}%">${fireworkSVG({ seed: n + holiday, colors, kind })}</span>`);

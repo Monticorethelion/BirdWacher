@@ -1275,9 +1275,9 @@ function nyLights(k, lit) {
   const pts = [], n = 48, x0 = 12, x1 = POST_X - 6, sc = 10, bulbs = [];
   for (let i = 0; i <= n; i++) { const t = i / n; pts.push([x0 + t * (x1 - x0), 16 + Math.abs(Math.sin(t * Math.PI * sc)) * 5]); }
   for (let i = 0; i < sc; i++) { const t = (i + 0.5) / sc; bulbs.push([x0 + t * (x1 - x0), 21]); bulbs.push([x0 + (i + 0.22) / sc * (x1 - x0), 18.6]); bulbs.push([x0 + (i + 0.78) / sc * (x1 - x0), 18.6]); }
-  k.line(pts, '#2d2826', 0.9, { raw: true, smooth: true });
+  k.line(pts, lit ? '#2d2826' : '#d6cfc4', 0.9, { raw: true, smooth: true });
   if (lit) for (const [x, y] of bulbs) k.glow(x, y + 4, k.tod === 'night' ? 11 : 9, '#f4f2ff', k.tod === 'night' ? 0.55 : 0.4);
-  k.raw(bulbs.map(([x, y]) => `<rect x="${f(x - 1)}" y="${f(y)}" width="2" height="1.8" fill="#2d2826"/><ellipse cx="${f(x)}" cy="${f(y + 4)}" rx="2.2" ry="2.8" fill="${lit ? '#fbfaff' : '#e9ecf2'}" ${lit ? '' : 'stroke="#b9bfcc" stroke-width=".5"'}/><circle cx="${f(x - 0.6)}" cy="${f(y + 3.2)}" r=".7" fill="#ffffff"/>`).join(''));
+  k.raw(bulbs.map(([x, y]) => `<rect x="${f(x - 1)}" y="${f(y)}" width="2" height="1.8" fill="${lit ? '#2d2826' : '#bdb5a8'}"/><ellipse cx="${f(x)}" cy="${f(y + 4)}" rx="2.2" ry="2.8" fill="${lit ? '#fbfaff' : '#fbfcff'}" ${lit ? '' : 'stroke="#d3d8e2" stroke-width=".4"'}/><circle cx="${f(x - 0.6)}" cy="${f(y + 3.2)}" r=".7" fill="#ffffff"/>`).join(''));
 }
 function nySpiralAt(k, x, y0, len, cols, turns) {
   // a thin hanging foil spiral: a narrow ribbon twisting down, light on the faces turned to us, tapering to a point
@@ -1285,9 +1285,9 @@ function nySpiralAt(k, x, y0, len, cols, turns) {
   let s = '';
   for (let i = 0; i < n; i++) {
     const u0 = i / n, u1 = (i + 1) / n, a0 = u0 * turns * Math.PI * 2, a1 = u1 * turns * Math.PI * 2;
-    const w = (u) => 4.6 * (1 - u * 0.55), face = Math.cos((a0 + a1) / 2);
+    const w = (u) => 5.4 * (1 - u * 0.5), face = Math.cos((a0 + a1) / 2);
     const p0 = [x + Math.sin(a0) * w(u0), y0 + u0 * len], p1 = [x + Math.sin(a1) * w(u1), y0 + u1 * len];
-    s += `<path d="M${f(p0[0])} ${f(p0[1])}L${f(p1[0])} ${f(p1[1])}" stroke="${face > 0.35 ? l : face > -0.35 ? m : d}" stroke-width="${f(1.9 * (1 - u0 * 0.4))}" stroke-linecap="round"/>`;
+    s += `<path d="M${f(p0[0])} ${f(p0[1])}L${f(p1[0])} ${f(p1[1])}" stroke="${face > 0.35 ? l : face > -0.35 ? m : d}" stroke-width="${f(2.8 * (1 - u0 * 0.4))}" stroke-linecap="round"/>`;
   }
   k.raw(`<path d="M${f(x)} ${f(y0 - 3)}V${f(y0)}" stroke="#8a7a6a" stroke-width=".6"/><g fill="none">${s}</g>`);
 }
@@ -1304,24 +1304,25 @@ function nyPom(k, x, y, r, cols) {
   k.raw(s + `<circle cx="${f(x - r * 0.2)}" cy="${f(y - r * 0.24)}" r="${f(r * 0.22)}" fill="${l}" opacity=".9"/>`);
 }
 function nyBanner(k, year, [ax, bx]) {
-  // the year being welcomed, the hero piece: black swallowtail flags with big gold digits and a fringe of gold glitter
+  // the year being welcomed, the hero piece: black swallowtail flags trimmed in silver, with big gold digits and a fringe
+  // of gold glitter
   const chars = year ? String(year).split('') : ['*', '*', '*', '*'], ay = NY_PIN_Y + 4, sag = 14, fw = 41, fh = 53;
   const at = (t) => [ax + (bx - ax) * t, ay + sag * 4 * t * (1 - t)];
   const tw = []; for (let i = 0; i <= 20; i++) tw.push(at(i / 20));
   k.line(tw, nyC(k, '#c9b07a'), 1, { smooth: true });
-  const ink = nyC(k, NY_INK, 0.4), [gd, gm, gl] = NY_GOLD, gold = nyC(k, gm, 0.35), goldL = nyC(k, gl, 0.35), goldD = nyC(k, gd, 0.35);
+  const ink = nyC(k, NY_INK, 0.4), [gd, gm, gl] = NY_GOLD, gold = nyC(k, gm, 0.35), goldL = nyC(k, gl, 0.35), goldD = nyC(k, gd, 0.35), silver = nyC(k, NY_SILVER[1], 0.35), silverL = nyC(k, NY_SILVER[2], 0.35);
   chars.forEach((ch, i) => {
     const t = (i + 0.5) / chars.length, [x, y] = at(t), ang = (0.5 - t) * -8, h = fh, nt = fh - 7;
     const flag = (o, w) => `M${f(-fw / 2 - o)} ${f(-o)}H${f(fw / 2 + o)}V${f(h + o)}L0 ${f(nt + o * 0.4)}L${f(-fw / 2 - o)} ${f(h + o)}Z`;
     let g = `<g transform="translate(${f(x)} ${f(y)}) rotate(${f(ang)})">`
       + `<path d="${flag(0)}" transform="translate(1.4 1.8)" fill="#1f1820" opacity=".25"/>`
-      + `<path d="${flag(1.1)}" fill="${goldD}"/><path d="${flag(0)}" fill="${ink}"/>`
+      + `<path d="${flag(1.5)}" fill="${silver}"/><path d="${flag(0.5)}" fill="${silverL}" opacity=".55"/><path d="${flag(0)}" fill="${ink}"/>`
       + `<path d="M${f(-fw / 2)} ${f(h * 0.5)}L${f(-fw / 2 + 9)} 0H${f(-fw / 2 + 15)}L${f(-fw / 2)} ${f(h * 0.82)}Z" fill="#ffffff" opacity=".07"/>`
-      + `<path d="M${f(-fw / 2 + 2)} 2.2H${f(fw / 2 - 2)}" stroke="${gold}" stroke-width=".7" opacity=".8"/>`;
+      + `<path d="M${f(-fw / 2 + 2.4)} 2.6H${f(fw / 2 - 2.4)}" stroke="${silverL}" stroke-width=".7" opacity=".8"/>`;
     // gold glitter gathered along the bottom edge
     for (let q = 0; q < 16; q++) {
       const u = ((q * 37) % 16) / 15, px = -fw / 2 + 2 + u * (fw - 4), edge = px < 0 ? h - 2 - (h - nt) * ((px + fw / 2) / (fw / 2)) : h - 2 - (h - nt) * ((fw / 2 - px) / (fw / 2)), py = edge - 1 - ((q * 13) % 7) * 0.9;
-      g += `<circle cx="${f(px)}" cy="${f(py)}" r="${f(0.45 + ((q * 5) % 3) * 0.25)}" fill="${q % 3 ? gold : goldL}"/>`;
+      g += `<circle cx="${f(px)}" cy="${f(py)}" r="${f(0.45 + ((q * 5) % 3) * 0.25)}" fill="${q % 4 === 0 ? silverL : q % 3 ? gold : goldL}"/>`;
     }
     if (ch === '*') g += nyGlint(0, 21, 10, gold);
     else {
@@ -1334,10 +1335,10 @@ function nyBanner(k, year, [ax, bx]) {
   const cx = (ax + bx) / 2, cy = ay + 40; let sp = '';
   if (k.tod === 'night' || k.tod === 'dusk') k.glow(cx, cy, 80, '#ffe7a0', 0.18);
   for (let i = 0; i < 48; i++) {
-    const a = i * 2.39996, rr = 0.5 + (i / 48) * 0.65, x = cx + Math.cos(a) * (bx - ax) * 0.64 * rr, y = cy + Math.sin(a) * 52 * rr;
+    const a = i * 2.39996, rr = 0.62 + (i / 48) * 0.3, x = cx + Math.cos(a) * (bx - ax) * 0.62 * rr, y = cy + Math.sin(a) * 50 * rr;
     if (Math.abs(x - cx) < (bx - ax) / 2 + 2 && y > ay - 2 && y < ay + 66) continue;   // not on the flags
     const fade = 1 - (i / 48) * 0.6;
-    sp += i % 2 === 0 ? nyGlint(x, y, (1.8 + (i % 5) * 0.8) * (0.6 + fade * 0.4), i % 4 ? goldL : '#ffffff') : `<circle cx="${f(x)}" cy="${f(y)}" r="${f(0.8 + (i % 3) * 0.4)}" fill="${i % 3 ? '#fff6dc' : goldL}" opacity="${f(0.55 * fade + 0.3)}"/>`;
+    sp += i % 2 === 0 ? nyGlint(x, y, (1.8 + (i % 5) * 0.8) * (0.6 + fade * 0.4), i % 4 === 0 ? '#ffffff' : i % 4 === 2 ? silverL : goldL) : `<circle cx="${f(x)}" cy="${f(y)}" r="${f(0.8 + (i % 3) * 0.4)}" fill="${i % 3 ? '#fff6dc' : goldL}" opacity="${f(0.55 * fade + 0.3)}"/>`;
   }
   // a glint catching the top corners of a few flags
   for (const [t, side] of [[0.125, -1], [0.375, 1], [0.625, -1], [0.875, 1]]) { const [x, y] = at(t); sp += nyGlint(x + side * fw * 0.48, y + 1, 2.6, '#ffffff'); }
@@ -1348,8 +1349,8 @@ function nyBeam(k, ends, lit, rid) {
   nyLights(k, lit);
   // a spiral above the sun or moon stops short of it
   const nySpiral = (k2, x, y0, len, cols, turns) => nySpiralAt(k2, x, y0, Math.abs(x - sx) < 40 ? Math.min(len, Math.max(14, sy - 36 - y0)) : len, cols, Math.abs(x - sx) < 40 ? Math.max(1.5, turns * 0.45) : turns);
-  nySpiral(k, ax - 17, NY_PIN_Y + 2, 46, NY_GOLD, 4.5); nySpiral(k, ax - 27, NY_PIN_Y + 2, 32, NY_SILVER, 3.5);
-  nySpiral(k, bx + 17, NY_PIN_Y + 2, 46, NY_SILVER, 4.5); nySpiral(k, bx + 27, NY_PIN_Y + 2, 32, NY_GOLD, 3.5);
+  nySpiral(k, ax - 25, NY_PIN_Y + 2, 48, NY_SILVER, 4.5); nySpiral(k, ax - 37, NY_PIN_Y + 2, 34, NY_GOLD, 3.5);
+  nySpiral(k, bx + 25, NY_PIN_Y + 2, 48, NY_GOLD, 4.5); nySpiral(k, bx + 37, NY_PIN_Y + 2, 34, NY_SILVER, 3.5);
 }
 function nyRailLights(k, rail) {
   // a loose swag of small white string lights along the railing, glowing at dusk and night
@@ -1360,16 +1361,16 @@ function nyRailLights(k, rail) {
     for (let i = s ? 1 : 0; i <= 14; i++) { const t = i / 14; pts.push([a + (b - a) * t, y0 + sag * 4 * t * (1 - t)]); }
     for (let i = 1; i < 6; i++) { const t = i / 6; bulbs.push([a + (b - a) * t, y0 + sag * 4 * t * (1 - t)]); }
   }
-  k.line(pts, '#3a3430', 0.8, { smooth: true });
+  k.line(pts, lit ? '#3a3430' : '#d6cfc4', 0.8, { smooth: true });
   if (lit) for (const [x, y] of bulbs) k.glow(x, y + 2.6, k.tod === 'night' ? 9 : 7, '#f4f2ff', k.tod === 'night' ? 0.5 : 0.35);
-  k.raw(bulbs.map(([x, y]) => `<ellipse cx="${f(x)}" cy="${f(y + 2.6)}" rx="1.8" ry="2.3" fill="${lit ? '#fbfaff' : '#e9ecf2'}" ${lit ? '' : 'stroke="#b9bfcc" stroke-width=".5"'}/><circle cx="${f(x - 0.5)}" cy="${f(y + 2)}" r=".6" fill="#ffffff"/>`).join(''));
+  k.raw(bulbs.map(([x, y]) => `<ellipse cx="${f(x)}" cy="${f(y + 2.6)}" rx="1.8" ry="2.3" fill="#fbfcff" ${lit ? '' : 'stroke="#d3d8e2" stroke-width=".4"'}/><circle cx="${f(x - 0.5)}" cy="${f(y + 2)}" r=".6" fill="#ffffff"/>`).join(''));
 }
 const NEW_YEAR = {
   floor: (dk, rid) => { nyRailLights(dk, REGION[rid]?.porch.rail); },
   frame: (dk, rid, lit, year) => {
     const ends = nyEnds(rid);
     nyBeam(dk, ends, lit, rid); nyBanner(dk, year, ends);
-    nyPom(dk, ends[0], NY_PIN_Y + 2, 12, NY_GOLD); nyPom(dk, ends[1], NY_PIN_Y + 2, 12, NY_SILVER);
+    nyPom(dk, ends[0] - 7, NY_PIN_Y + 3, 17, NY_GOLD); nyPom(dk, ends[1] + 7, NY_PIN_Y + 3, 17, NY_SILVER);
     return true;   // its own white string lights in place of the warm porch lights
   },
 };
