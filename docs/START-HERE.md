@@ -7,7 +7,7 @@ porch, wait for birds, photograph them, run a bird-feeder livestream, and travel
 ## Status (2026-12-25)
 
 - **Version 1.24.0** (2026-12-25): four more holidays with their hats: May Day at the English Hedgerow (a May garland,
-  flower crowns), World Migratory Bird Day at the Rainforest Lodge (a paper bird mobile, a rare flock, pith helmets),
+  flower crowns), World Migratory Bird Day at the Rainforest Lodge (a paper bird mobile, a rare flock, soft birdwatcher's hats),
   Pride (a rainbow windsock, rainbow bows) and the Fourth of July (bunting, top hats, red, white and blue fireworks) at
   the three US homes. Settings shows only the home's own holidays. No save version change.
 - **Version 1.23.0** (2026-12-25): three more holidays on the porch, every home: Valentine's Day (a paper heart

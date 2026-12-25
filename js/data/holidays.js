@@ -151,7 +151,7 @@ export const HATS = [
   // Monti's picks for later holidays (2026-12-25): "Flower crown seems nice. Price rainbow bow is good. 4th of July top
   // hat is good. Explorer hat is good"; "Witch hat is good too". Each for its holiday's own days and homes.
   { id: 'flower_crown', holiday: 'may_day' },
-  { id: 'explorer_hat', holiday: 'migratory_bird_day' },
+  { id: 'birder_hat', holiday: 'migratory_bird_day' },   // Monti swapped the pith helmet first drawn for a soft birdwatcher's hat ("Swap it")
   { id: 'rainbow_bow', holiday: 'pride' },
   { id: 'top_hat', holiday: 'fourth_of_july' },
 ];

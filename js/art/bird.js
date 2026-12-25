@@ -9,7 +9,7 @@
 //   birdSVG(id, { props: false }) leaves out the bird's own branch, wire or snag (and hanging poses) so it sits on the porch.
 //   birdSVG(id, { gift: true }) draws the bird carrying its keepsake. Unknown ids warn and return a dashed "?" placeholder.
 //   birdSVG(id, { hat }) puts a tiny holiday hat on its head (visitors on the porch and in their photos): 'santa' | 'party' |
-//     'flower_crown' | 'rainbow_bow' | 'top_hat' | 'explorer_hat' | 'witch_hat' (see HAT_ART; an unknown id draws no hat).
+//     'flower_crown' | 'rainbow_bow' | 'top_hat' | 'birder_hat' | 'witch_hat' (see HAT_ART; an unknown id draws no hat).
 //
 // On top of the shared six-pose rig every species has a signature layer (see SIG): woodpeckers cling to a snag and
 // hammer, hummingbirds hover on blurred wings, some birds hang upside down, others stride, hop, fan a tail or crest,
@@ -2575,19 +2575,24 @@ function witchHatSVG(R, o = {}) {
     + `<path d="${brim}" fill="#3d2a55" stroke="${HAT_INK}" stroke-width="${lw}"/>`);
 }
 
-// World Migratory Bird Day at the rainforest lodge: a tiny khaki explorer's pith helmet: a rounded dome with a button on
-// top and a darker band, and a short brim that slopes down all round (opts: { lift, dx, uid })
-function explorerHatSVG(R, o = {}) {
-  const { P, k } = hatFrame(R, o, -0.1, -0.8, 0.86, -6), { lw } = hatW(R), cid = (o.uid || 'pb') + 'eH';
-  const dome = hatPath(P, [[-0.54, -0.04], [0, -0.74, 'c', -0.6, -0.5, -0.36, -0.74], [0.54, -0.04, 'c', 0.36, -0.74, 0.6, -0.5]]);
-  const brim = hatPath(P, [[-0.9, 0.24], [0, -0.12, 'c', -0.72, -0.04, -0.38, -0.12], [1.22, 0.4, 'c', 0.46, -0.12, 0.98, -0.02], [0.1, 0.04, 'c', 0.96, 0.24, 0.5, 0.04], [-0.9, 0.24, 'c', -0.38, 0.04, -0.72, 0.12]]);   // a wide brim drooping like an umbrella, peaked and longer over the bill   // a wide brim drooping front and back like an umbrella
-  const [bu, bv] = [0, -0.76];
-  return hatWrap(R, `<path d="${dome}"/><path d="${brim}"/><circle cx="${P(bu, bv).split(' ')[0]}" cy="${P(bu, bv).split(' ')[1]}" r="${f(0.08 * k)}"/>`,
-    `<clipPath id="${cid}"><path d="${dome}"/></clipPath>`
-    + `<circle cx="${P(bu, bv).split(' ')[0]}" cy="${P(bu, bv).split(' ')[1]}" r="${f(0.08 * k)}" fill="#c4a66c" stroke="${HAT_INK}" stroke-width="${lw}"/>`
-    + `<path d="${dome}" fill="#dcc690"/><g clip-path="url(#${cid})"><path d="M${P(-0.7, -0.2)}L${P(0.7, -0.2)}L${P(0.7, 0)}L${P(-0.7, 0)}Z" fill="#76603f"/></g>`
-    + `<path d="${dome}" fill="none" stroke="${HAT_INK}" stroke-width="${lw}"/>`
-    + `<path d="${brim}" fill="#cdb47c" stroke="${HAT_INK}" stroke-width="${lw}"/>`);
+// World Migratory Bird Day at the rainforest lodge: a soft, floppy birdwatcher's hat in faded sage cotton: a rounded
+// crown with a dent in the top, a darker band with a small feather tucked in at the back, and a wide brim that droops
+// at the front and back, stitched in rings (opts: { lift, dx, uid })
+function birderHatSVG(R, o = {}) {
+  const { P, k } = hatFrame(R, o, -0.1, -0.8, 0.86, -6), { lw } = hatW(R), cid = (o.uid || 'pb') + 'bH';
+  const crown = hatPath(P, [[-0.5, -0.04], [-0.36, -0.6, 'c', -0.56, -0.3, -0.52, -0.52], [0.02, -0.6, 'c', -0.22, -0.68, -0.1, -0.56], [0.4, -0.58, 'c', 0.14, -0.66, 0.32, -0.68], [0.5, -0.04, 'c', 0.52, -0.46, 0.54, -0.26]]);
+  const brim = hatPath(P, [[-1.0, 0.2], [0, -0.1, 'c', -0.8, -0.02, -0.4, -0.1], [1.06, 0.24, 'c', 0.42, -0.1, 0.88, -0.02], [0.1, 0.1, 'c', 0.9, 0.36, 0.5, 0.16], [-1.0, 0.2, 'c', -0.4, 0.06, -0.84, 0.34]]);
+  const stitch = hatPath(P, [[-0.84, 0.17], [0, -0.02, 'c', -0.64, 0.02, -0.32, -0.04], [0.9, 0.2, 'c', 0.36, -0.02, 0.74, 0.04]]);
+  const feather = hatPath(P, [[-0.34, -0.14], [-0.86, -0.66, 'c', -0.5, -0.36, -0.66, -0.56], [-0.4, -0.24, 'c', -0.82, -0.5, -0.6, -0.32]]);
+  const quill = `M${P(-0.34, -0.14)}Q${P(-0.6, -0.36)} ${P(-0.84, -0.64)}`;
+  return hatWrap(R, `<path d="${crown}"/><path d="${brim}"/><path d="${feather}"/>`,
+    `<clipPath id="${cid}"><path d="${crown}"/></clipPath>`
+    + `<path d="${feather}" fill="#e9e1cf" stroke="${HAT_INK}" stroke-width="${lw}"/><path d="${quill}" fill="none" stroke="#6b5a44" stroke-width="${f(Math.max(0.4, 0.03 * k))}"/>`
+    + `<path d="M${P(-0.7, -0.62)}L${P(-0.86, -0.66)}L${P(-0.76, -0.52)}Z" fill="#4a4036"/>`
+    + `<path d="${crown}" fill="#a4a876"/><g clip-path="url(#${cid})"><path d="M${P(-0.7, -0.22)}L${P(0.7, -0.22)}L${P(0.7, 0)}L${P(-0.7, 0)}Z" fill="#5e6040"/><path d="M${P(-0.04, -0.6)}Q${P(0.02, -0.4)} ${P(0.06, -0.24)}" fill="none" stroke="#7e8456" stroke-width="${f(Math.max(0.4, 0.03 * k))}"/></g>`
+    + `<path d="${crown}" fill="none" stroke="${HAT_INK}" stroke-width="${lw}"/>`
+    + `<path d="${brim}" fill="#94995f" stroke="${HAT_INK}" stroke-width="${lw}"/>`
+    + `<path d="${stitch}" fill="none" stroke="#c8c99a" stroke-width="${f(Math.max(0.35, 0.025 * k))}" stroke-dasharray="${f(0.05 * k)} ${f(0.04 * k)}"/>`);
 }
 
 // Pride: a small hair bow of rainbow ribbon on top of the head toward the back, tipped a little: two rounded loops and
@@ -2639,7 +2644,7 @@ const HAT_ART = {
   flower_crown: flowerCrownSVG,
   rainbow_bow: rainbowBowSVG,
   top_hat: topHatSVG,
-  explorer_hat: explorerHatSVG,
+  birder_hat: birderHatSVG,
   witch_hat: witchHatSVG,
 };
 function build(id, c0, pose, uid, flip, opts = {}) {

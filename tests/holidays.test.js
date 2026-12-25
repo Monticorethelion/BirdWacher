@@ -318,7 +318,7 @@ test('holidays: May Day, World Migratory Bird Day, Pride and the Fourth of July 
   // hats go with their holiday's days and homes
   assert.deepEqual(hatsOn('english_hedgerow', local(2027, 5, 1), null), ['flower_crown']);
   assert.deepEqual(hatsOn('eastern_backyard', local(2027, 5, 1), null), []);
-  assert.deepEqual(hatsOn('rainforest_lodge', local(2027, 10, 10), null), ['explorer_hat']);
+  assert.deepEqual(hatsOn('rainforest_lodge', local(2027, 10, 10), null), ['birder_hat']);
   assert.deepEqual(hatsOn('desert_canyon', local(2027, 6, 12), null), ['rainbow_bow']);
   assert.deepEqual(hatsOn('pacific_coast', local(2027, 7, 4), null), ['top_hat']);
   assert.deepEqual(hatsOn('pacific_coast', local(2027, 7, 4), { fourth_of_july: false }), [], 'off with its switch');
@@ -343,7 +343,7 @@ test('holidays: batch 2 dresses its porches cleanly, with the hats drawn and the
   assert.ok(porchLayersSVG({ regionId: 'english_hedgerow', holiday: 'may_day' }).frame.includes('class="hol-sway"'), 'May ribbons sway');
   assert.ok(porchLayersSVG({ regionId: 'rainforest_lodge', holiday: 'migratory_bird_day' }).frame.includes('class="hol-turn"'), 'paper birds turn');
   for (const flip of [false, true]) assertClean(flockSVG({ flip, seed: 3 }), 'flock');
-  for (const hat of ['flower_crown', 'rainbow_bow', 'top_hat', 'explorer_hat', 'witch_hat']) {
+  for (const hat of ['flower_crown', 'rainbow_bow', 'top_hat', 'birder_hat', 'witch_hat']) {
     const s = birdSVG('northern_cardinal', { pose: 'perch', size: 80, hat });
     assertClean(s, hat); assert.ok(s.includes('class="bird-hat"'), `${hat} drawn`);
   }

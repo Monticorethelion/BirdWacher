@@ -445,11 +445,12 @@ regional."). Christmas comes first; the rest of the agreed list follows in date 
   - **Hats** (Monti's picks: "Flower crown seems nice. Price rainbow bow is good. 4th of July top hat is good. Explorer
     hat is good"), on about one visitor in four during their holiday at its homes, kept in photos like the Santa hat: a
     crown of hawthorn blossom and buttercups with a bluebell sprig at the back (May Day), a rainbow ribbon bow (Pride), a
-    small star-spangled top hat (Fourth of July) and a little pith helmet with a peaked brim (World Migratory Bird Day).
+    small star-spangled top hat (Fourth of July) and a soft, floppy birdwatcher's hat in sage cotton with a feather in
+    its band (World Migratory Bird Day; it replaced a pith helmet, which some link with colonial times: Monti, "Swap it").
     The witch hat (Monti: "Witch hat is good too") is drawn and comes with Halloween.
   - Critic scores: Fourth of July 8, the bird mobile 7.5, Pride 7 (after the open mouth won its unlabelled pick),
     May Day 6.5 (the third hoop won; flowers on the inner hoops and leafy hoops each lost); hats: top hat 8.5, witch hat
-    8, flower crown 7.5 (a tidier band of five lost), rainbow bow 7, pith helmet 7 (a wider brim, then a peaked one, won).
+    8, flower crown 7.5 (a tidier band of five lost), rainbow bow 7, the pith helmet it replaced 7.
 - **Settings, "Holiday decorations":** one "All holidays" switch (Monti: "Add the general option to turn off holiday
   decorations"; on by default), and under it, while it is on, a switch per holiday (Christmas on by default). With it
   off there are no decorations, hats, Santa or fireworks; the previews still work. The save keeps only choices that
