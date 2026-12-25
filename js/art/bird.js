@@ -2466,32 +2466,57 @@ const hhOf = (a, b, t) => Math.hypot(a * Math.sin(t * D2R), b * Math.cos(t * D2R
 
 // A tiny Santa hat in head space (unit = head radius, +x toward the bill, -y up): set back on the crown at a jaunty
 // angle, its red tip flopping down behind the head, a white fur band and pompom. lift: sits a little higher on a crest.
-// a tiny Santa hat in head space (unit R, +x toward the bill, -y up), set a little forward on the crown so it never
-// looks slid down the nape when the head tips back to sing. A cream paper edge round it keeps it apart from any
-// plumage; on a red bird the cloth goes a deeper crimson. A crested bird wears it pushed forward, so the crest tip
-// still shows behind it (opts: { lift, dx, deep })
+// a tiny Santa hat in head space (unit R, +x toward the bill, -y up), drawn in its own hat space and set on the crown:
+// a fluffy white fur band, a red cap that rises to a soft peak and flops back to a fluffy pom-pom, and a fold line where
+// it bends. A cream paper edge round it keeps it apart from any plumage; on a red bird the cloth goes a deeper crimson.
+// A crested bird wears it pushed forward, so the crest still shows behind it (opts: { lift, dx, deep })
 function santaHatSVG(R, { lift = 0, dx = 0.1, deep = false } = {}) {
-  const p = (x, y) => `${f((x + dx) * R)} ${f((y - lift) * R)}`;
-  const red = deep ? '#a31d2a' : '#cf2f2a', redD = deep ? '#5e0f18' : '#8f1f1c', fur = '#f3e4c6', furD = '#6e5a48', edge = '#fffaf0';   // a cream brim with a dark edge, so it never melts into a white face
-  // the simple classic hat: a wide fur brim, and a red cone that rises from it and curves back to a pom-pom at the tip
-  const tip = [-1.2, -1.26];
-  const cone = `M${p(-0.86, -0.74)}L${p(tip[0] + 0.02, tip[1] + 0.08)}L${p(...tip)}C${p(-0.74, -1.54)} ${p(-0.24, -1.76)} ${p(0.08, -1.74)}C${p(0.3, -1.6)} ${p(0.46, -1.1)} ${p(0.56, -0.72)}Z`;
-  // the drooping back half sits a shade darker, parted from the crown by a fold line running down to the brim
-  const shadeD = `M${p(-0.86, -0.74)}L${p(tip[0] + 0.02, tip[1] + 0.08)}L${p(...tip)}C${p(-0.9, -1.46)} ${p(-0.62, -1.6)} ${p(-0.4, -1.62)}C${p(-0.5, -1.32)} ${p(-0.5, -1.0)} ${p(-0.44, -0.76)}Z`;
-  const fold = `M${p(-0.4, -1.62)}C${p(-0.5, -1.32)} ${p(-0.5, -1.0)} ${p(-0.44, -0.76)}`;
-  const brim = `M${p(-1.0, -0.74)}C${p(-0.5, -0.96)} ${p(0.24, -0.96)} ${p(0.7, -0.74)}C${p(0.8, -0.56)} ${p(0.74, -0.4)} ${p(0.62, -0.36)}C${p(0.16, -0.54)} ${p(-0.5, -0.54)} ${p(-0.94, -0.36)}C${p(-1.08, -0.42)} ${p(-1.1, -0.62)} ${p(-1.0, -0.74)}Z`;
-  const pom = [(tip[0] - 0.04 + dx) * R, (tip[1] + 0.02 - lift) * R, 0.3 * R];
-  const ew = f(Math.max(1.6, R * 0.16));
-  return `<g class="bird-hat">`
+  const S = 0.86, cx = dx - 0.12, cy = -0.44;
+  const X = (u) => (u * S + cx) * R, Y = (v) => (v * S + cy - lift) * R;
+  const P = (u, v) => `${f(X(u))} ${f(Y(v))}`;
+  const red = deep ? '#a31d2a' : '#d42f2a', redD = deep ? '#5e0f18' : '#7e1a18', redL = deep ? '#c8404a' : '#ec5a48';
+  const fur = '#fbf6ec', furS = '#dcd0bc', line = '#5a463a', edge = '#fffaf0';
+  // fluffy outline: little outward bumps along a closed loop of points (clockwise on screen)
+  const fluff = (pts, bump) => {
+    let d = `M${P(...pts[0])}`;
+    for (let i = 1; i <= pts.length; i++) { const [u, v] = pts[i % pts.length]; d += `A${f(bump * S * R)} ${f(bump * S * R)} 0 0 1 ${P(u, v)}`; }
+    return d + 'Z';
+  };
+  // the fur band, arched over the crown
+  const yb = (u) => -0.1 * (1 - u * u), yt = (u) => yb(u) - 0.42;
+  const band = [];
+  for (let i = 0; i <= 6; i++) { const u = -1 + i / 3; band.push([u, yt(u)]); }        // top edge, back to front
+  band.push([1.06, (yt(1) + yb(1)) / 2]);                                                 // front end
+  for (let i = 6; i >= 0; i--) { const u = -1 + i / 3; band.push([u, yb(u)]); }         // bottom edge, front to back
+  band.push([-1.06, (yt(-1) + yb(-1)) / 2]);                                              // back end
+  const bandD = fluff(band, 0.2);
+  // the cap: up the front to a soft peak, over and down the back to the tip, and back along the underside to the band
+  const tip = [-1.34, -0.8], peak = [0.02, -1.52];
+  const c1 = [[0.7, -0.9], [0.42, -1.48]], c2 = [[-0.42, -1.56], [-0.92, -1.26]];
+  const capD = `M${P(0.8, yt(0.8) + 0.06)}C${P(...c1[0])} ${P(...c1[1])} ${P(...peak)}C${P(...c2[0])} ${P(...c2[1])} ${P(...tip)}C${P(-1.12, -0.68)} ${P(-0.96, -0.6)} ${P(-0.84, yt(-0.84) + 0.06)}Z`;
+  // the fold: where the back of the cap bends over, a point a third of the way down the back edge (de Casteljau)
+  const t = 0.34, L = (a, b) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t];
+  const q0 = L(peak, c2[0]), q1 = L(c2[0], c2[1]), q2 = L(c2[1], tip), r0 = L(q0, q1), r1 = L(q1, q2), fp = L(r0, r1);
+  const foldBase = [-0.46, yt(-0.46) + 0.04];
+  const foldC = [[fp[0] - 0.2, fp[1] + 0.34], [foldBase[0] - 0.08, foldBase[1] - 0.36]];
+  const shadeD = `M${P(...fp)}C${P(...r1)} ${P(...q2)} ${P(...tip)}C${P(-1.12, -0.68)} ${P(-0.96, -0.6)} ${P(-0.84, yt(-0.84) + 0.06)}L${P(...foldBase)}C${P(...foldC[1])} ${P(...foldC[0])} ${P(...fp)}Z`;
+  const foldD = `M${P(...fp)}C${P(...foldC[0])} ${P(...foldC[1])} ${P(...foldBase)}`;
+  // the pom-pom, hanging off the tip
+  const pc = [tip[0] - 0.12, tip[1] + 0.04], pr = 0.34, pom = [];
+  for (let i = 0; i < 8; i++) { const a = (i / 8) * Math.PI * 2; pom.push([pc[0] + Math.cos(a) * pr, pc[1] + Math.sin(a) * pr]); }
+  const pomD = fluff(pom, 0.16);
+  const ew = f(Math.max(1.8, R * 0.18)), lw = f(Math.max(0.6, R * 0.055));
+  return `<g class="bird-hat" stroke-linejoin="round">`
     // the paper edge: the whole hat drawn once fat in cream, under everything
-    + `<g fill="${edge}" stroke="${edge}" stroke-width="${ew}" stroke-linejoin="round"><path d="${cone}"/><path d="${brim}"/><circle cx="${f(pom[0])}" cy="${f(pom[1])}" r="${f(pom[2])}"/></g>`
-    + `<path d="${cone}" fill="${red}" stroke="${redD}" stroke-width=".8" stroke-linejoin="round"/>`
-    + `<path d="${shadeD}" fill="${redD}" opacity=".3"/>`
-    + `<path d="${fold}" fill="none" stroke="${redD}" stroke-width="${f(Math.max(0.9, R * 0.09))}" stroke-linecap="round"/>`
-    + `<path d="${brim}" fill="${fur}" stroke="${furD}" stroke-width=".7" stroke-linejoin="round"/>`
-    + `<path d="M${p(-0.9, -0.44)}C${p(-0.5, -0.6)} ${p(0.16, -0.6)} ${p(0.6, -0.42)}" fill="none" stroke="#c9b48e" stroke-width="${f(R * 0.1)}" stroke-linecap="round" opacity=".6"/>`
-    + `<circle cx="${f(pom[0])}" cy="${f(pom[1])}" r="${f(pom[2])}" fill="${fur}" stroke="${furD}" stroke-width=".7"/>`
-    + `<circle cx="${f(pom[0] + pom[2] * 0.25)}" cy="${f(pom[1] + pom[2] * 0.3)}" r="${f(pom[2] * 0.55)}" fill="#c9b48e" opacity=".5"/>`
+    + `<g fill="${edge}" stroke="${edge}" stroke-width="${ew}"><path d="${capD}"/><path d="${bandD}"/><path d="${pomD}"/></g>`
+    + `<path d="${capD}" fill="${red}" stroke="${line}" stroke-width="${lw}"/>`
+    + `<path d="${shadeD}" fill="${redD}" opacity=".32"/>`
+    + `<path d="M${P(0.6, -0.78)}C${P(0.52, -1.06)} ${P(0.36, -1.3)} ${P(0.14, -1.4)}" fill="none" stroke="${redL}" stroke-width="${f(R * 0.1)}" stroke-linecap="round" opacity=".7"/>`
+    + `<path d="${foldD}" fill="none" stroke="${redD}" stroke-width="${lw}" stroke-linecap="round"/>`
+    + `<path d="${pomD}" fill="${fur}" stroke="${line}" stroke-width="${lw}"/>`
+    + `<circle cx="${f(X(pc[0] + 0.07))}" cy="${f(Y(pc[1] + 0.09))}" r="${f(pr * 0.5 * S * R)}" fill="${furS}" opacity=".6"/>`
+    + `<path d="${bandD}" fill="${fur}" stroke="${line}" stroke-width="${lw}"/>`
+    + `<path d="M${P(-0.92, yb(-0.92) - 0.1)}C${P(-0.4, yb(0) - 0.1 + 0.02)} ${P(0.4, yb(0) - 0.1 + 0.02)} ${P(0.92, yb(0.92) - 0.1)}" fill="none" stroke="${furS}" stroke-width="${f(R * 0.12)}" stroke-linecap="round" opacity=".8"/>`
     + `</g>`;
 }
 // a body colour that a red hat would vanish into
