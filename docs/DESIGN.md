@@ -385,20 +385,25 @@ regional."). Christmas comes first; the rest of the agreed list follows in date 
   in small scallops along the beam (clear glass by day, glowing at dusk and night, in place of the warm porch lights),
   the year banner in the middle on a gold cord (black swallowtail flags trimmed in silver foil, with big gold-foil digits
   and a fringe of glitter; from
-  December 27 it shows next year) hung from a gold and a silver tissue pom-pom, gold and white glints and soft dots
+  December 27 it shows next year) hung from a gold and a silver pleated paper-fan rosette, gold and white glints and soft dots
   clustered round it, thinning out away from it, and a pair of thin gold and silver spirals either side. A loose swag of small white lights on the railing; the
   floor stays clear (no confetti, no balloons: Monti, "They might be better left out"). The set is centred on the
   opening; at the Pacific coast, whose moon sits further left, it slides left, and a spiral above the sun or moon
   stops short of it. After dark the gold and silver take only a touch of the night tint.
   For shine (Monti: "Do shine now") the gold and silver are foil gradients with a bright band and a darker fold,
-  the pom-poms have a sheen, and a few glints round the banner twinkle slowly (not with reduced motion).
+  the rosettes have a bright edge, and a few glints round the banner twinkle slowly (not with reduced motion).
+  From each rosette a dense twist of gold and silver tinsel with white glints swags out to the beam's corner, behind
+  the lights. (Monti: "Do a few rounds, starting from the original(shine) and only make one change at a time." Each
+  change was kept only if a fresh critic, shown the version before and after unlabelled, picked it: the tinsel, then
+  denser foil tinsel, then the paper-fan rosettes in place of petal pom-poms, then the fireworks below. A warm glow
+  behind the banner was tried and dropped, because it greyed the black flags.)
 - **Fireworks** (Monti: "Fireworks for 4th of July and new years") on December 31 and January 1 from 5 PM to 5 AM
   (the porch's dusk and night), bursting far off in the sky behind the porch frame every few seconds, faster in the
   half hour either side of midnight on New Year's Eve (often two at once), and in quick volleys in the first three
   minutes of the new year. Each shell rises as a spark with a wavy tail, then bursts in cut paper: three kinds
-  (a starburst of thin rays from a bright flash with a star at each tip, or a willow) in gold and white with a touch
-  of silver, one or two at a time, taking turns below the spirals out to the left and below the banner's right end. A burst keeps its full colour as it drifts and shrinks, then winks out in two quick steps, so it
-  never turns grey over the night sky. No glow or haze: they stay crisp paper, and fade in steps. They burst
+  (a starburst of thin rays from a bright flash with a star at each tip, or a willow). For New Year's the ones on the
+  left are big and gold, the ones on the right small and silver-white, each with a soft round glow behind it, one or two at a time, taking turns below the spirals out to the left and below the banner's right end. A burst keeps its full colour as it drifts and shrinks, then winks out in two quick steps, so it
+  never turns grey over the night sky. Apart from that soft glow they stay crisp paper, and fade in steps. They burst
   in the open sky, higher out to the left and lower under the banner, clear of the rosettes and the moon
   (`js/art/fireworks.js`, to be shared with the Fourth of July). Not with reduced motion.
 - **Settings, "Holiday decorations":** one "All holidays" switch (Monti: "Add the general option to turn off holiday
