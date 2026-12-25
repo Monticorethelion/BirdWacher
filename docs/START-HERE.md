@@ -6,6 +6,11 @@ porch, wait for birds, photograph them, run a bird-feeder livestream, and travel
 
 ## Status (2026-12-25)
 
+- **Version 1.22.3** (2026-12-25): song marks fixed (Monti: "let's check bird singing lines. They appear to be
+  backwards"). A bird facing left drew its notes, coos and shout lines the wrong way round, back over its own head;
+  now they leave the bill the same way as on a bird facing right. And where a long bill reaches the edge of the
+  drawing (the blue jay, doves, thrashers), the marks rise above the bill instead of being pushed back over the
+  face. No save version change.
 - **Version 1.22.2** (2026-12-25): a bird in a holiday hat keeps the hat in its photos, also after the holiday
   (Monti: "Santa hats are not making their way into pictures either ... players might expect to see that in the
   photo"). Older photos look as before. No save version change.
