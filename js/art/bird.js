@@ -3063,7 +3063,10 @@ function build(id, c0, pose, uid, flip, opts = {}) {
     const tB = toBox(tipG[0], tipG[1]);
     let dx = tB[0] - hB[0], dy = tB[1] - hB[1];
     const dl = Math.hypot(dx, dy) || 1; dx /= dl; dy /= dl;
-    const sx = dx >= -0.2 ? (flip ? -1 : 1) : (flip ? 1 : -1);
+    // dx is in the box, after the mirror, so a bird facing left has its bill at -x: read it in the bird's own frame
+    // (fw) to tell a bill pointing forward from one thrown back, then send the marks the way the bill points on screen
+    const fw = flip ? -1 : 1;
+    const sx = dx * fw >= -0.2 ? fw : -fw;
     const facing = hang ? (dx >= 0 ? 1 : -1) : sx;
     const off = hang ? 15 : 7;
     let nx = tB[0] + dx * off + facing * (hang ? 6 : 2), ny = tB[1] + dy * off - (hang ? -3 : 5);

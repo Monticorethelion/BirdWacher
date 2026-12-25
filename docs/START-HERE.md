@@ -6,6 +6,9 @@ porch, wait for birds, photograph them, run a bird-feeder livestream, and travel
 
 ## Status (2026-12-25)
 
+- **Version 1.22.2** (2026-12-25): song marks fixed on birds facing left (Monti: "let's check bird singing lines.
+  They appear to be backwards"). A bird facing left drew its notes, coos and shout lines the wrong way round, back
+  over its own head; now they leave the bill the same way as on a bird facing right. No save version change.
 - **Version 1.22.1** (2026-12-25): New Year's redrawn in silver and gold (Monti: "Let's go with a silver and gold
   look like sparkles"): a black and gold year banner as the focus, white string lights on the beam and the railing,
   thin gold and silver spirals, gold and white fireworks, nothing on the floor. Settings has one "All holidays"
