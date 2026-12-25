@@ -210,7 +210,7 @@
 /* Christmas Eve: Santa's sleigh, far off in the sky (behind the porch frame, like the birds) */
 .pb-santa { position: absolute; left: 0; width: 37%; aspect-ratio: 224 / 88; pointer-events: none; z-index: 2; filter: drop-shadow(0 0 6px rgba(255,236,180,.45)); }
 .pb-santa svg { width: 100%; height: 100%; display: block; }
-.pb-dragon { position: absolute; left: 0; width: 46%; aspect-ratio: 250 / 90; pointer-events: none; z-index: 2; filter: drop-shadow(0 1px 1px rgba(31,24,32,.25)); }
+.pb-dragon { position: absolute; left: 0; width: 48%; aspect-ratio: 264 / 96; pointer-events: none; z-index: 2; filter: drop-shadow(0 1px 1px rgba(31,24,32,.25)); }
 .pb-dragon svg { width: 100%; height: 100%; display: block; }
 .porch[data-time="night"] .pb-dragon { filter: brightness(.8) saturate(.8); }
 .porch[data-time="dusk"] .pb-dragon { filter: brightness(.92) saturate(.9); }

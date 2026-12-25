@@ -416,7 +416,7 @@ regional."). Christmas comes first; the rest of the agreed list follows in date 
   - **Lunar New Year, its first fifteen days** (to the lantern festival): three round red paper lanterns with gold caps
     and long gold tassels, the middle one bigger, with a gold paper-cut window flower; a red diamond with a gold paper-cut
     flower on the post. The lanterns glow at dusk and night in place of the warm porch lights. Every few minutes (rare)
-    a red and gold paper dragon with a pearl glides across the sky behind the porch (`js/art/dragon.js`); its preview
+    a red and gold paper dragon with a pearl glides across the sky behind the porch (`js/art/dragon.js`; its head redrawn as a parade dragon's after Monti: "Redraw the head. Looks like a Carp": open jaws with teeth, a long snout with a curled nose, a big eye under a heavy gold brow, branching horns, long whiskers, a beard and a flowing mane over the neck); its preview
     sends one every 15 seconds. Where Valentine's Day falls inside it (as in 2027), the hearts show for their three days
     and then the lanterns come back.
   - **Easter, Good Friday to Easter Monday:** seven painted eggs on twine (bands, zigzags, dots), the big middle one
