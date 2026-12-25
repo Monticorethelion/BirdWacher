@@ -214,7 +214,6 @@
 .pb-firework svg { width: 100%; height: 100%; display: block; }
 .pb-fw-trail { position: absolute; width: 10px; height: 40px; margin-left: -5px; margin-top: -3px; pointer-events: none; z-index: 1; }
 .pb-fw-trail svg { width: 100%; height: 100%; display: block; }
-.pb-fw-glow { position: absolute; width: 22%; border-radius: 50%; aspect-ratio: 1; transform: translate(-50%, -50%); pointer-events: none; z-index: 0; opacity: 0; }
 .porch[data-time="night"] .pb-santa { filter: brightness(.76) saturate(.7) drop-shadow(0 0 5px rgba(255,236,180,.35)); }
 .porch[data-time="dusk"] .pb-santa { filter: brightness(.9) saturate(.88) drop-shadow(0 0 5px rgba(255,236,180,.35)); }
 /* holiday lights twinkle slowly, each bulb out of step (the groups come from js/art/scenery.js) */
@@ -465,7 +464,7 @@
 
 @media (prefers-reduced-motion: reduce) {
   .nt-note.in, .nt-note.out, .pb-empty-note, .pb-sparkles, .pb-item svg, .pb-bird.hop, .pb-ybird.hop, .pb-ybird .pb-bird-bob { animation: none !important; }
-  .pb-flyby, .pb-santa, .pb-firework, .pb-fw-trail, .pb-fw-glow { display: none; }
+  .pb-flyby, .pb-santa, .pb-firework, .pb-fw-trail { display: none; }
   .porch .hol-tw { animation: none !important; }
   .pb-item.is-feeder, .pb-bird-bob, .pb-bird-art, .pb-spot, .pb-refill.nudge, .pb-reveal-rays, .pb-gift.keepsake svg { animation: none !important; }
   .pb-bird { transition: none; }

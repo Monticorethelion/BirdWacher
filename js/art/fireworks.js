@@ -50,7 +50,7 @@ export function fireworkSVG({ seed = 1, colors = FIREWORK_COLORS.new_year[0], ki
       s += `<path d="${d}" fill="${col}"/><path d="${sd}" fill="${c2 || c1}"/>`;
     }
   }
-  const heart = kind === 'peony' ? '' : `<circle r="7.4"/>`, core = kind === 'peony' ? `<circle r="2.6" fill="${c2 || c1}"/>` : `<circle r="6" fill="#fffbe8"/><circle r="3" fill="${c1}" opacity=".5"/>`;
+  const heart = '', core = `<circle r="1.8" fill="#fffbe8"/>`;   // only a tiny bright spark where it burst
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="-50 -50 100 100" width="100%" height="100%" aria-hidden="true" class="firework-art">`
     + `<g fill="${edge}" stroke="${edge}" stroke-width="2.4" stroke-linejoin="round" opacity=".9">${under}${heart}</g>${s}${core}</svg>`;
 }

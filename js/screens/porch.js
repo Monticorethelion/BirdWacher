@@ -967,9 +967,9 @@ export function mount(el, ctx) {
     const colors = pal[Math.floor(hash01('fwc' + n) * pal.length)], kind = FIREWORK_KINDS[Math.floor(hash01('fwk' + n) * FIREWORK_KINDS.length)];
     // across the open sky left of the moon and the feeder bracket (the right third), each at its own height under the
     // year banner and the porch lights. Bigger as the year turns.
-    const box = skyEl.getBoundingClientRect(), hFrac = box.height ? box.width / box.height : 0.7, big = fireworksNow()?.finale ? 1.15 : 1;
-    const w = (10 + hash01('fws' + n) * 12) * big, ccx = 8 + hash01('fwx' + n) * 48;
-    const ccy = 14 + Math.min(1, Math.max(0, (ccx - 14) / 14)) * 9 + hash01('fwy' + n) * 2;   // high in the open sky out to the left, lower under the banner
+    const box = skyEl.getBoundingClientRect(), hFrac = box.height ? box.width / box.height : 0.7, big = fireworksNow()?.finale ? 1.1 : 1;
+    const w = (14 + hash01('fws' + n) * 12) * big, ccx = 10 + hash01('fwx' + n) * 48;
+    const ccy = 18 + Math.min(1, Math.max(0, (ccx - 14) / 14)) * 7 + hash01('fwy' + n) * 2;   // clear of the rosettes out to the left, lower under the banner
     const x = ccx - w / 2, y = ccy - (w * hFrac) / 2, cy = ccy;
     const trail = h(`<span class="pb-fw-trail" aria-hidden="true" style="left:${(x + w / 2).toFixed(1)}%;top:${cy.toFixed(1)}%">${fireworkTrailSVG(colors[0], 'fwt' + n)}</span>`);
     const el = h(`<span class="pb-firework" aria-hidden="true" style="left:${x.toFixed(1)}%;top:${y.toFixed(1)}%;width:${w.toFixed(1)}%">${fireworkSVG({ seed: n + holiday, colors, kind })}</span>`);
@@ -983,10 +983,6 @@ export function mount(el, ctx) {
       trail.remove();
       if (!mounted) return;
       skyEl.appendChild(el);
-      // a faint flat paper circle of the burst's colour behind it for a moment
-      const glow = h(`<span class="pb-fw-glow" aria-hidden="true" style="left:${(x + w / 2).toFixed(1)}%;top:${cy.toFixed(1)}%;width:${(w * 1.1).toFixed(1)}%;background:${colors[0]}1f"></span>`);
-      skyEl.insertBefore(glow, skyEl.firstChild);
-      glow.animate([{ opacity: 0 }, { opacity: 1, offset: 0.15 }, { opacity: 0 }], { duration: 1400, easing: 'steps(4, end)' }).onfinish = () => glow.remove();
       const a = el.animate([{ transform: 'scale(.12)', opacity: 1 }, { transform: 'scale(.9)', opacity: 1, offset: 0.35 }, { transform: 'scale(.97) translateY(3%)', opacity: 1, offset: 0.7, easing: 'steps(3, end)' }, { transform: 'scale(.92) translateY(6%)', opacity: 0 }], { duration: 1800, easing: 'cubic-bezier(.2,.7,.3,1)' });
       a.onfinish = () => el.remove();
     };
@@ -999,7 +995,7 @@ export function mount(el, ctx) {
     bar.hidden = !pv;
     if (pv) $('.pb-preview-text').textContent = `Previewing ${pv.santa ? 'Christmas Eve' : HOLIDAY_BY_ID[pv.holiday]?.name || 'no holiday'}, ${TOD_WORD[pv.timeOfDay] || pv.timeOfDay}`;
   }
-  $('.pb-preview-done').onclick = () => { setPreview(null); skyEl.querySelectorAll('.pb-santa, .pb-firework, .pb-fw-trail, .pb-fw-glow').forEach(n => n.remove()); };
+  $('.pb-preview-done').onclick = () => { setPreview(null); skyEl.querySelectorAll('.pb-santa, .pb-firework, .pb-fw-trail').forEach(n => n.remove()); };
   const onPreview = () => {
     renderPorch(true);
     const pv = getPreview();

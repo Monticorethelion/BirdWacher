@@ -6,6 +6,10 @@ porch, wait for birds, photograph them, run a bird-feeder livestream, and travel
 
 ## Status (2026-12-25)
 
+- **Version 1.22.1** (2026-12-25): New Year's look polished (Monti: "Let's push new years at least to 7"): four paper
+  rosettes on the beam hold the year banner in the middle between two crepe swags, the porch lights run above them,
+  starburst fireworks without the glow, a bigger paper chain, confetti in loose clusters with two curls of paper ribbon,
+  and every piece toned down after dark. Critic scores 6, 6, 6.5, 6. No save change.
 - **Version 1.22.0** (2026-12-25): **New Year** on the porch from December 27 to January 1 (streamers, a year banner,
   a paper chain and confetti) with fireworks on New Year's Eve and New Year's night, and about one visitor in four
   comes in a hat: a Santa hat from December 16 to 30, a party hat on December 31 and January 1. Both have a switch and a preview in Settings. No save change. See
