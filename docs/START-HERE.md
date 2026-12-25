@@ -6,6 +6,9 @@ porch, wait for birds, photograph them, run a bird-feeder livestream, and travel
 
 ## Status (2026-12-25)
 
+- **Version 1.22.2** (2026-12-25): a bird in a holiday hat keeps the hat in its photos, also after the holiday
+  (Monti: "Santa hats are not making their way into pictures either ... players might expect to see that in the
+  photo"). Older photos look as before. No save version change.
 - **Version 1.22.1** (2026-12-25): New Year's redrawn in silver and gold (Monti: "Let's go with a silver and gold
   look like sparkles"): a black and gold year banner as the focus, white string lights on the beam and the railing,
   thin gold and silver spirals, gold and white fireworks, nothing on the floor. Settings has one "All holidays"

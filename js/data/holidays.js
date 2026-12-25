@@ -73,7 +73,7 @@ export function pickHolidayPrefs(saved) {
   return Object.keys(out).length ? out : null;
 }
 
-/** Hats some visiting birds wear (about one in four, picked in js/screens/porch.js), never two kinds at once: a Santa
+/** Hats some visiting birds wear (about one in four, picked by visitorHat below), never two kinds at once: a Santa
  *  hat in the last half of December up to the 30th, then a paper party hat on December 31 and January 1 (Monti,
  *  2026-12-25: "Christmas hats should last for the last half of December"; "Let's do new year's hats from the 31st
  *  through the 1st. No overlapping hats"). Each goes with its holiday's switch. */
@@ -85,6 +85,15 @@ export const HATS = [
 export function hatsOn(regionId, t, prefs) {
   if (!regionId) return [];
   return HATS.filter(h => HOLIDAY_BY_ID[h.holiday] && holidayWanted(HOLIDAY_BY_ID[h.holiday], prefs) && holidayInRange(h, t)).map(h => h.id);
+}
+
+// the same string hash as hash01 in js/ui.js (kept here so the engine needn't load the UI)
+const hash01 = (str) => { let x = 2166136261; for (let i = 0; i < str.length; i++) { x ^= str.charCodeAt(i); x = Math.imul(x, 16777619); } return ((x >>> 0) % 10000) / 10000; };
+/** The hat one visitor wears at time t, or undefined: about one visitor in four, picked by its id, so the same bird
+ *  keeps the same hat all visit. `hats` overrides the hats on offer (a preview). Its photos keep the hat. */
+export function visitorHat(visitorId, regionId, t, prefs, hats = hatsOn(regionId, t, prefs)) {
+  if (!visitorId || !hats.length || hash01(visitorId + 'santahat') >= 0.25) return undefined;
+  return hats[Math.floor(hash01(visitorId + 'hatkind') * hats.length)];
 }
 
 /** Christmas Eve: Santa's sleigh crosses the sky now and then from 6 PM on December 24 to 6 AM on December 25, by the
