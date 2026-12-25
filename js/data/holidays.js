@@ -4,9 +4,10 @@
 // (or, for one that starts off, on) in Settings, "Holiday decorations"; the save keeps only what differs from the
 // default (state.holidays, an optional field: { holidayId: true | false }).
 //
-//   HOLIDAYS          [{ id, name, blurb, from: [month, day], to: [month, day] | dates: (year) => [from, to] | null, regions, defaultOn }]
+//   HOLIDAYS          [{ id, name, about, blurb, from: [month, day], to: [month, day] | dates: (year) => [from, to] | null, regions, defaultOn }]
 //                     months 1..12; a range whose end comes before its start runs over New Year (Dec 27 to Jan 1);
-//                     regions: 'all' or a list of home region ids
+//                     regions: 'all' or a list of home region ids; about: what the holiday is (the Travel desk's hints),
+//                     blurb: what goes up on the porch (Settings)
 //   HOLIDAY_BY_ID     { id: holiday }
 //   holidayDay(t)     -> { month, day } of the phone's local date at time t (ms)
 //   holidayInRange(h, t) -> true when t falls on one of the holiday's days
@@ -14,6 +15,7 @@
 //   holidayOn(regionId, t, prefs) -> the holiday to decorate for at that home and time, or null
 //   ALL_HOLIDAYS, holidaysAllOn(prefs) -> the one switch for every holiday at once (prefs.all === false turns them all off)
 //   pickHolidayPrefs(saved) -> what a save keeps: known ids with a choice that differs from the default, or null
+//   holidayHints(homeRegion, t, prefs) -> holidays kept at other homes, on now or coming soon (the Travel desk)
 //   HATS, hatsOn(regionId, t, prefs) -> the hats visiting birds may wear at time t ('santa', 'party')
 //
 // Monti's dates (2026-12-25): Christmas runs the 12 days before Christmas, Christmas Day and the 26th (December 13
@@ -62,11 +64,13 @@ function shift(y, [m, d], n) { const t = new Date(y, m - 1, d + n); return [t.ge
 export const HOLIDAYS = [
   {
     id: 'christmas', name: 'Christmas',
+    about: "The Christian feast of Jesus's birth on December 25, now kept far and wide with lights, evergreens and presents.",
     blurb: 'Coloured lights along the beam, a wreath on the post and greenery on the railing, December 13 to 26.',
     from: [12, 13], to: [12, 26], regions: 'all', defaultOn: true, rank: 3,
   },
   {
     id: 'new_year', name: 'New Year',
+    about: "The turn of the calendar year: a countdown, fireworks at midnight and a fresh page for the year ahead.",
     blurb: 'A black and gold banner for the new year, white string lights and gold and silver spirals, December 27 to January 1. Fireworks on the last two nights.',
     from: [12, 27], to: [1, 1], regions: 'all', defaultOn: true, rank: 1,
     fireworks: [[12, 31], [1, 1]],   // dusk and night on these days (and the small hours of the 1st), busiest round midnight
@@ -76,16 +80,19 @@ export const HOLIDAYS = [
   // meet (as in 2027, when the new year's fifteen days run to February 20).
   {
     id: 'valentines', name: "Valentine's Day",
+    about: "The feast of St Valentine on February 14, a day for cards, flowers and small kindnesses to the people you love.",
     blurb: "A garland of paper hearts with a doily in the middle, and a few heart petals drifting past, February 13 to 15.",
     from: [2, 13], to: [2, 15], regions: 'all', defaultOn: true,
   },
   {
     id: 'lunar_new_year', name: 'Lunar New Year',
+    about: "The new year of the lunar calendar, kept across East and Southeast Asia and beyond with family reunions, red lanterns and dragon dances, ending at the Lantern Festival.",
     blurb: 'Red paper lanterns with gold tassels for the fifteen days of the new year, from its first day to the lantern festival. Now and then a paper dragon glides by.',
     dates: (y) => (LUNAR_NEW_YEAR[y] ? [LUNAR_NEW_YEAR[y], shift(y, LUNAR_NEW_YEAR[y], 14)] : null), regions: 'all', defaultOn: true,
   },
   {
     id: 'easter', name: 'Easter',
+    about: "The Christian feast of Jesus's resurrection, on the Sunday after the first full moon from March 21. Painted eggs stand for new life.",
     blurb: 'Painted eggs on twine (tap the big one) and a spring wreath, Good Friday to Easter Monday.',
     dates: (y) => { const e = easterSunday(y); return [shift(y, e, -2), shift(y, e, 1)]; }, regions: 'all', defaultOn: true,
   },
@@ -94,22 +101,26 @@ export const HOLIDAYS = [
   // holiday no country owns (Monti: "I'm hesitant to specify costa Rica").
   {
     id: 'may_day', name: 'May Day',
+    about: "An old English welcome to summer on May 1, with garlands of hawthorn (\"may\") blossom, maypoles and Morris dancers in village greens.",
     blurb: 'A May garland of hawthorn blossom, cowslips and bluebells with ribbons streaming from it, April 30 to May 2.',
     from: [4, 30], to: [5, 2], regions: ['english_hedgerow'], defaultOn: true,
   },
   {
     id: 'migratory_bird_day', name: 'World Migratory Bird Day',
+    about: "A worldwide day, run with the UN's wildlife treaties, for the birds that cross borders and the stopover places they need on the way. Marked twice a year, in May and October.",
     blurb: 'A mobile of paper birds on a driftwood branch, the second weekend of May and of October. Now and then a big flock passes over.',
     ranges: (y) => [[secondSaturday(y, 5), shift(y, secondSaturday(y, 5), 1)], [secondSaturday(y, 10), shift(y, secondSaturday(y, 10), 1)]],
     regions: ['rainforest_lodge'], defaultOn: true,
   },
   {
     id: 'pride', name: 'Pride',
+    about: "A month of marches, parties and remembrance by LGBTQ+ people and their friends, held in June for the 1969 Stonewall uprising in New York.",
     blurb: 'A rainbow windsock with its streamers stirring in the breeze and a rainbow rosette on the post, all of June.',
     from: [6, 1], to: [6, 30], regions: ['eastern_backyard', 'pacific_coast', 'desert_canyon'], defaultOn: true,
   },
   {
     id: 'fourth_of_july', name: 'Fourth of July',
+    about: "Independence Day in the United States, for the Declaration of Independence of July 4, 1776: parades, cookouts and fireworks.",
     blurb: 'A pleated fan of red, white and blue bunting and a rosette on the post, July 3 to 5. Fireworks on the night of the Fourth.',
     from: [7, 3], to: [7, 5], regions: ['eastern_backyard', 'pacific_coast', 'desert_canyon'], defaultOn: true,
     fireworksNights: [[7, 4]],   // from dusk on the 4th into the small hours of the 5th
@@ -119,21 +130,25 @@ export const HOLIDAYS = [
   // Halloween (wins).
   {
     id: 'wattle_day', name: 'Wattle Day',
+    about: "Australia's day for its national flower, the golden wattle, which blooms as winter turns to spring. People wear a sprig of it on September 1.",
     blurb: 'A bunch of golden wattle tied with twine, the first week of September.',
     from: [9, 1], to: [9, 7], regions: ['outback_station'], defaultOn: true,
   },
   {
     id: 'day_of_the_dead', name: 'Day of the Dead',
+    about: "Día de Muertos, from Mexico: families welcome back the spirits of loved ones with home altars (ofrendas), marigolds, candles and their favourite foods.",
     blurb: 'Papel picado in bright cut tissue paper and a marigold garland, with marigold petals and monarchs drifting past, November 1 and 2.',
     from: [11, 1], to: [11, 2], regions: ['desert_canyon'], defaultOn: true,
   },
   {
     id: 'diwali', name: 'Diwali',
+    about: "The festival of lights kept by Hindus, Sikhs and Jains, celebrating light over darkness with oil lamps, rangoli patterns, sweets and fireworks.",
     blurb: 'A paper star lantern that glows at night and a little clay oil lamp with a flickering flame, for the five days of Diwali.',
     dates: (y) => (DIWALI[y] ? [shift(y, DIWALI[y], -2), shift(y, DIWALI[y], 2)] : null), regions: 'all', defaultOn: true,
   },
   {
     id: 'halloween', name: 'Halloween',
+    about: "All Hallows' Eve, with roots in the Celtic festival of Samhain: carved lanterns, costumes and trick-or-treating on the night of October 31.",
     blurb: 'A pumpkin lantern that flickers after dark and two paper bats, the week up to October 31. Bats at dusk, and now and then a witch across the moon.',
     from: [10, 25], to: [10, 31], regions: 'all', defaultOn: true,
     wins: [[10, 31]],   // these days it shows even over a holiday listed before it
@@ -141,17 +156,20 @@ export const HOLIDAYS = [
   // Batch 4: late autumn and winter. Bonfire Night (three days) wins over Diwali at the hedgerow, as the shorter does.
   {
     id: 'bonfire_night', name: 'Bonfire Night',
+    about: "Guy Fawkes Night in Britain, recalling the failed 1605 plot to blow up Parliament, with bonfires and fireworks.",
     blurb: 'An old tin storm lantern with a candle, and fireworks far off after dark, November 4 to 6.',
     from: [11, 4], to: [11, 6], regions: ['english_hedgerow'], defaultOn: true, rank: 4,
     fireworksNights: [[11, 4], [11, 5], [11, 6]],
   },
   {
     id: 'thanksgiving', name: 'Thanksgiving',
+    about: "A US harvest holiday on the fourth Thursday of November, when families gather for a big shared meal and give thanks.",
     blurb: 'Ears of dried corn tied in a bundle with oak leaves, and leaves tumbling past, the week of Thanksgiving.',
     dates: (y) => { const t = thanksgiving(y); return [shift(y, t, -3), shift(y, t, 3)]; }, regions: ['eastern_backyard', 'pacific_coast', 'desert_canyon'], defaultOn: true,
   },
   {
     id: 'hanukkah', name: 'Hanukkah',
+    about: "The Jewish festival of lights: eight nights recalling the rededication of the Temple in Jerusalem, with one more candle lit on the menorah each night.",
     blurb: 'A garland of blue and white paper stars and a menorah on a shelf, one more candle lit each of the eight nights. Off until you turn it on.',
     dates: (y) => { const a = hanukkahFirstCandle(y); return [a, shift(y, a, 7)]; }, regions: 'all', defaultOn: false, rank: 0,
   },
@@ -211,6 +229,44 @@ export function pickHolidayPrefs(saved) {
   if (saved.all === false) out.all = false;
   for (const h of HOLIDAYS) if (typeof saved[h.id] === 'boolean' && saved[h.id] !== !!h.defaultOn) out[h.id] = saved[h.id];
   return Object.keys(out).length ? out : null;
+}
+
+/** Hints at holidays the player's own porch doesn't keep (Monti, 2026-12-25: "Can we drop some hints if there are
+ *  holidays going on in other places? Maybe in the travel tab it says something about active holidays or upcoming
+ *  ones"). Holidays of other homes only (Pride at the hedgerow, May Day in the US), plus an every-home holiday that starts
+ *  off (Hanukkah) while the player hasn't chosen either way. Nothing while every holiday is switched off.
+ *  Returns [{ holiday, regions, now, from, to, inDays }] sorted soonest first: from/to are local midnights (ms) of its
+ *  first and last day; now: on today; inDays: days until it starts (0 when on). Those on now and those starting within
+ *  `soonDays`; when there are none, the next one to come (within a year), so the desk always has something to hint at. */
+export function holidayHints(homeRegion, t, prefs, soonDays = 30) {
+  if (!holidaysAllOn(prefs)) return [];
+  const d = new Date(t), today = new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
+  const out = [];
+  for (const h of HOLIDAYS) {
+    let regions;
+    if (h.regions === 'all') {
+      if (h.defaultOn || (prefs && typeof prefs[h.id] === 'boolean')) continue;   // already on the porch, or a choice made
+      regions = 'all';
+    } else {
+      if (homeRegion && h.regions.includes(homeRegion)) continue;
+      regions = h.regions.slice();
+    }
+    // the soonest of its runs that hasn't ended yet (last year's run may still be going over New Year)
+    let best = null;
+    for (const y of [d.getFullYear() - 1, d.getFullYear(), d.getFullYear() + 1]) {
+      for (const [[fm, fd], [tm, td]] of holidayRanges(h, y)) {
+        const from = new Date(y, fm - 1, fd).getTime(), to = new Date(y + (key(tm, td) < key(fm, fd) ? 1 : 0), tm - 1, td).getTime();
+        if (to < today) continue;
+        if (!best || from < best.from) best = { from, to };
+      }
+    }
+    if (!best) continue;
+    const inDays = Math.max(0, Math.round((best.from - today) / 864e5));
+    out.push({ holiday: h, regions, now: best.from <= today, from: best.from, to: best.to, inDays });
+  }
+  out.sort((a, b) => a.inDays - b.inDays || a.from - b.from);
+  const shown = out.filter((x) => x.inDays <= soonDays);
+  return shown.length ? shown : out.filter((x) => x.inDays <= 366).slice(0, 1);
 }
 
 /** Hats some visiting birds wear (about one in four, picked by visitorHat below), never two kinds at once: a Santa

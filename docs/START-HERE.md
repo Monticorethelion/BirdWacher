@@ -6,6 +6,11 @@ porch, wait for birds, photograph them, run a bird-feeder livestream, and travel
 
 ## Status (2026-12-25)
 
+- **Version 1.27.0** (2026-12-25): the Travel desk hints at holidays kept at other homes. A "Holidays elsewhere" card
+  lists those on now and those starting within a month (or, when none are, the next one), with where, when and a
+  short line on what each holiday is; destination cards add "Pride on now" or "Bonfire Night in 3 days". Hanukkah is
+  hinted at everywhere until the player turns it on or off. Nothing shows while every holiday is switched off. No save
+  version change.
 - **Version 1.26.0** (2026-12-25): three more holidays: Bonfire Night at the English Hedgerow (a tin storm lantern,
   sparklers, a bonfire far off, small fireworks over the village), Thanksgiving at the three US homes (a bundle of dried corn, tumbling leaves) and
   Hanukkah at every home behind a switch that starts off (a paper star garland, a menorah that lights one more candle

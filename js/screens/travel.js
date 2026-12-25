@@ -12,6 +12,7 @@ import { expeditionBirdSVG, expeditionSceneSVG, expeditionKeepsakeSVG, souvenirS
 import { itemSVG } from '../art/items.js';
 import { backdropSVG } from '../art/scenery.js';
 import { VIEWS_BY_REGION, VIEW_BY_ID } from '../data/views.js';
+import { holidayHints } from '../data/holidays.js';
 import { ICONS } from '../art/icons.js';
 import { chanceWord, hintWord, hintLine, beforeNotes, shortName, legendWords } from './xwords.js';
 import { h, esc, openSheet, fmtNum, fmtDuration, hash01 } from '../ui.js';
@@ -156,6 +157,43 @@ export function badge(state) {
 }
 
 // ───────────────────────── sections ─────────────────────────
+const MONTH_NAMES = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+const dayKey = t => { const d = new Date(t); return `${d.getFullYear()}-${d.getMonth()}-${d.getDate()}`; };
+const soonWord = n => (n <= 0 ? 'today' : n === 1 ? 'tomorrow' : `in ${n} days`);
+/** "June 1 to 30", "April 30 to May 2", "November 1 and 2", "May 8" */
+function dayRange(from, to) {
+  const a = new Date(from), b = new Date(to), am = MONTH_NAMES[a.getMonth()], bm = MONTH_NAMES[b.getMonth()];
+  if (from === to) return `${am} ${a.getDate()}`;
+  const sep = b.getDate() - a.getDate() === 1 && a.getMonth() === b.getMonth() ? 'and' : 'to';
+  return a.getMonth() === b.getMonth() ? `${am} ${a.getDate()} ${sep} ${b.getDate()}` : `${am} ${a.getDate()} to ${bm} ${b.getDate()}`;
+}
+const andList = list => (list.length < 2 ? list.join('') : `${list.slice(0, -1).join(', ')} and ${list.at(-1)}`);
+
+/** Holidays kept at other homes (and one that starts off, like Hanukkah), on now or coming soon, each with a few words
+ *  on what it is. The porch only dresses for its own home's holidays, so this is where a player hears of the rest. */
+export function holidaysHTML(state, now) {
+  const hints = holidayHints(state.homeRegion, now, state.holidays);
+  if (!hints.length) return '';
+  const regional = hints.some(x => x.regions !== 'all');
+  const rows = hints.map(x => {
+    const where = x.regions === 'all' ? 'Everywhere, but off on your porch' : `At ${andList(x.regions.map(id => esc(REGION[id] ? REGION[id].name : id)))}`;
+    const when = x.now ? (x.to === x.from ? 'today' : `till ${dayRange(x.to, x.to)}`) : `${dayRange(x.from, x.to)}`;
+    return `
+      <div class="tv-hol-row${x.now ? ' now' : ''}">
+        <div class="tv-hol-top"><b>${esc(x.holiday.name)}</b><span class="${x.now ? 'stamp tv-hol-on' : 'note tv-hol-soon'}">${x.now ? 'On now' : soonWord(x.inDays)}</span></div>
+        <p class="tv-hol-where note">${where} &middot; ${when}</p>
+        <p class="tv-hol-about">${esc(x.holiday.about || '')}</p>
+        ${x.regions === 'all' ? '<p class="tv-hol-tip note">Turn it on in Settings to see it on your porch.</p>' : ''}
+      </div>`;
+  }).join('');
+  return `
+  <div class="tv-hol paper tilt-l">
+    <i class="tape blue"></i>
+    <p class="label">Holidays elsewhere</p>
+    ${rows}
+    ${regional ? '<p class="tv-hol-foot note">Each porch dresses up for its own home\'s holidays. Move house and theirs come with you.</p>' : ''}
+  </div>`;
+}
 function headHTML(state) {
   const home = state.homeRegion;
   const homeCount = (BIRDS_BY_REGION[home] || []).length;
@@ -310,6 +348,10 @@ function seasonLineHTML(state, regionId) {
   if (inSeason.length) parts.push(`${inSeason.length > 2 ? `${inSeason.length} birds are` : `${names(inSeason)} ${inSeason.length === 1 ? 'is' : 'are'}`} in season`);
   if (away.length === 1) parts.push(`the ${esc(away[0].name)} is away${backWord(away[0])}`);
   else if (away.length) parts.push(`${away.length} birds are away for the season`);
+  // a holiday kept there and not at home: on now, or within the week (the "Holidays elsewhere" card says more)
+  for (const x of holidayHints(state.homeRegion, t, state.holidays, 7)) {
+    if (x.regions !== 'all' && x.regions.includes(regionId)) parts.push(`${esc(x.holiday.name)} ${x.now ? 'on now' : soonWord(x.inDays)}`);
+  }
   return `<p class="tv-season note">${parts.join(' &middot; ')}</p>`;
 }
 function destCardHTML(state, o, i) {
@@ -1024,6 +1066,7 @@ export function mount(el, ctx) {
     <section class="tv-xtrip-wrap"></section>
     <section class="tv-inv-wrap"></section>
     <section class="tv-dest-wrap"></section>
+    <section class="tv-hol-wrap"></section>
     <section class="tv-exp-wrap"></section>
     <section class="tv-res-wrap"></section>
     <section class="tv-view-wrap"></section>
@@ -1031,7 +1074,7 @@ export function mount(el, ctx) {
   </div>`);
   el.appendChild(root);
   const $ = sel => root.querySelector(sel);
-  const keys = { head: '', trip: '', xtrip: '', dest: '', exp: '', res: '', inv: '', move: '', view: '' };
+  const keys = { head: '', trip: '', xtrip: '', dest: '', hol: '', exp: '', res: '', inv: '', move: '', view: '' };
   let sheet = null, sightCount = -1, xCount = -1;
 
   function keyTrip(s) {
@@ -1039,7 +1082,7 @@ export function mount(el, ctx) {
     return t ? `${t.regionId}|${t.guide}|${t.ready || s.lastTick >= t.endsAt}|${t.sightings.length}|${wishes[t.regionId] || ''}` : '';
   }
   function keyDest(s) {
-    return E.tripOptions(s).map(o => `${o.regionId}:${o.cost}:${o.affordable ? 1 : 0}:${o.reason}:${o.owned.length}:${o.seenAway.join('.')}:${wishes[o.regionId] || ''}`).join(',') + '|' + (s.trip ? s.trip.regionId : '') + '|' + (s.expedition ? s.expedition.expeditionId : '');
+    return E.tripOptions(s).map(o => `${o.regionId}:${o.cost}:${o.affordable ? 1 : 0}:${o.reason}:${o.owned.length}:${o.seenAway.join('.')}:${wishes[o.regionId] || ''}`).join(',') + '|' + (s.trip ? s.trip.regionId : '') + '|' + (s.expedition ? s.expedition.expeditionId : '') + '|' + dayKey(s.lastTick) + '|' + JSON.stringify(s.holidays || null);
   }
   function keyXTrip(s, now, notes) {
     const x = s.expedition;
@@ -1111,6 +1154,8 @@ export function mount(el, ctx) {
     if (ki !== keys.inv) { keys.inv = ki; $('.tv-inv-wrap').innerHTML = invitesHTML(s, now); }
     const kd = keyDest(s);
     if (kd !== keys.dest) { keys.dest = kd; $('.tv-dest-wrap').innerHTML = destHTML(s); }
+    const kho = `${s.homeRegion}|${dayKey(now)}|${JSON.stringify(s.holidays || null)}`;
+    if (kho !== keys.hol) { keys.hol = kho; $('.tv-hol-wrap').innerHTML = holidaysHTML(s, now); }
     const ke = keyExp(s);
     if (ke !== keys.exp) { keys.exp = ke; $('.tv-exp-wrap').innerHTML = expSectionHTML(s); }
     const kr = keyRes(s);
