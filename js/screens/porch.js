@@ -8,7 +8,7 @@ import { BIRD_BY_ID, REGIONS } from '../data/birds.js';
 import { RARE_LOOK_NAMES, RARE_LOOK_NOTES, SEASON_LOOKS, SEASON_NOTES } from '../data/seasons.js';
 import { EXPEDITIONS, EXPEDITION_BIRD_BY_ID } from '../data/expeditions.js';
 import { souvenirSVG } from '../art/expedition.js';
-import { backdropSVG, porchLayersSVG, porchPlacement, PORCH_ANCHORS, seasonFxSVG, holidayFxSVG, holidayTapSpot } from '../art/scenery.js';
+import { backdropSVG, porchLayersSVG, porchPlacement, PORCH_ANCHORS, seasonFxSVG, holidayFxSVG, flockSVG, holidayTapSpot } from '../art/scenery.js';
 import { itemSVG, ITEM_PERCH, ITEM_PERCH2, camBirdW, OWL_BOX_DOOR } from '../art/items.js';
 import { birdSVG, birdAnchor, birdHeldReach, keepsakeSVG } from '../art/bird.js';
 import { h, esc, openSheet, fmtNum, fmtDuration, hash01, shortfall, reduceMotion } from '../ui.js';
@@ -977,12 +977,35 @@ export function mount(el, ctx) {
   }
   dragonTimer = setTimeout(dragonTick, getPreview() ? 900 : 9000);
 
+  // ── World Migratory Bird Day: now and then a big flock crosses the sky far off, a long loose skein of small birds.
+  // Rare like the dragon; a preview of the day sends one every quarter minute. ──
+  let flockTimer = null, flockN = 0;
+  function flockDue() {
+    const pv = getPreview();
+    if (pv) return pv.holiday === 'migratory_bird_day';
+    return E.holidayOf(st(), now())?.id === 'migratory_bird_day';
+  }
+  function flockTick() {
+    flockTimer = setTimeout(flockTick, getPreview() ? 15000 : 120000 + hash01('flock' + flockN) * 180000);
+    if (mounted && !document.hidden && !reduceMotion() && flockDue()) flockPass();
+  }
+  function flockPass() {
+    const ltr = hash01('flockd' + flockN++) < 0.5;
+    const el = h(`<span class="pb-flock" aria-hidden="true" style="top:${(14 + hash01('flocky' + flockN) * 10).toFixed(1)}%">${flockSVG({ flip: !ltr, seed: flockN })}</span>`);
+    skyEl.appendChild(el);
+    const w = skyEl.clientWidth, x = f => `translateX(${((ltr ? -0.65 + 1.7 * f : 1.05 - 1.7 * f) * w).toFixed(1)}px)`;
+    const a = el.animate([{ transform: `${x(0)} translateY(8px)` }, { transform: `${x(0.5)} translateY(-6px)`, offset: 0.5 }, { transform: `${x(1)} translateY(4px)` }],
+      { duration: 22000 + hash01('flockt' + flockN) * 6000, easing: 'linear' });
+    a.onfinish = () => el.remove();
+  }
+  flockTimer = setTimeout(flockTick, getPreview() ? 900 : 12000);
+
   // ── fireworks: New Year's Eve and New Year's night at dusk and after dark (busiest round midnight), bursting far off
   // in the sky behind the porch frame. A preview of the holiday at dusk or night shows them too. ──
   let fwTimer = null, fwN = 0;
   function fireworksNow() {
     const pv = getPreview();
-    if (pv) return HOLIDAY_BY_ID[pv.holiday]?.fireworks && (pv.timeOfDay === 'dusk' || pv.timeOfDay === 'night') ? { holiday: pv.holiday, busy: true, finale: pv.timeOfDay === 'night' } : null;
+    if (pv) { const ph = HOLIDAY_BY_ID[pv.holiday]; return ph && (ph.fireworks || ph.fireworksNights) && (pv.timeOfDay === 'dusk' || pv.timeOfDay === 'night') ? { holiday: pv.holiday, busy: true, finale: !!ph.fireworks && pv.timeOfDay === 'night' } : null; }
     return fireworksOn(home, now(), st().holidays);
   }
   function fwTick() {
@@ -1031,12 +1054,13 @@ export function mount(el, ctx) {
     bar.hidden = !pv;
     if (pv) $('.pb-preview-text').textContent = `Previewing ${pv.santa ? 'Christmas Eve' : HOLIDAY_BY_ID[pv.holiday]?.name || 'no holiday'}, ${TOD_WORD[pv.timeOfDay] || pv.timeOfDay}`;
   }
-  $('.pb-preview-done').onclick = () => { setPreview(null); skyEl.querySelectorAll('.pb-santa, .pb-dragon, .pb-firework, .pb-fw-trail').forEach(n => n.remove()); };
+  $('.pb-preview-done').onclick = () => { setPreview(null); skyEl.querySelectorAll('.pb-santa, .pb-dragon, .pb-flock, .pb-firework, .pb-fw-trail').forEach(n => n.remove()); };
   const onPreview = () => {
     renderPorch(true);
     const pv = getPreview();
     if (pv && pv.santa) { clearTimeout(santaTimer); santaTimer = setTimeout(santaTick, 800); }
     if (pv && pv.holiday === 'lunar_new_year') { clearTimeout(dragonTimer); dragonTimer = setTimeout(dragonTick, 900); }
+    if (pv && pv.holiday === 'migratory_bird_day') { clearTimeout(flockTimer); flockTimer = setTimeout(flockTick, 900); }
     clearTimeout(fwTimer); fwTimer = setTimeout(fwTick, 600);
   };
   window.addEventListener('porchlight:preview', onPreview);
@@ -1749,7 +1773,7 @@ export function mount(el, ctx) {
     if (ro) ro.disconnect();
     if (fitter) fitter.disconnect();
     document.removeEventListener('keydown', onKey);
-    clearTimeout(skyTimer); clearTimeout(hushTagTimer); clearTimeout(santaTimer); clearTimeout(dragonTimer); clearTimeout(fwTimer);
+    clearTimeout(skyTimer); clearTimeout(hushTagTimer); clearTimeout(santaTimer); clearTimeout(dragonTimer); clearTimeout(flockTimer); clearTimeout(fwTimer);
     window.removeEventListener('porchlight:preview', onPreview);
     if (porchHooks.collectAll === collectAll) porchHooks.collectAll = null;
     if (sheet) { try { sheet.close(); } catch {} }

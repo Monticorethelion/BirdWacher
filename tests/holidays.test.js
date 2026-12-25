@@ -42,7 +42,7 @@ test('holidays: every home gets Christmas unless the player turned it off; no ho
     assert.ok(HOLIDAY_ART.christmas.homes[r], `${r}: has its own Christmas dress`);
   }
   assert.equal(holidayOn(null, local(2026, 12, 20), null), null);
-  for (const h of HOLIDAYS) assert.ok(h.name && h.blurb && ((h.from && h.to) || typeof h.dates === 'function'), h.id);
+  for (const h of HOLIDAYS) assert.ok(h.name && h.blurb && ((h.from && h.to) || typeof h.dates === 'function' || typeof h.ranges === 'function'), h.id);
 });
 
 test('holidays: the save keeps only choices that differ from the default, through migrate, export and import', () => {
@@ -118,7 +118,11 @@ test('holidays: coloured bulbs glow after dark and stand unlit by day; luminaria
 
 test('holidays: the Settings card has a switch per holiday that shows the saved choice, under the one switch for them all', () => {
   const on = holidaysCardHTML({ holidays: null }), off = holidaysCardHTML({ holidays: { christmas: false } });
-  assert.equal((on.match(/role="switch"/g) || []).length, HOLIDAYS.length + 1);
+  const everyHome = HOLIDAYS.filter(h => h.regions === 'all');
+  assert.equal((on.match(/role="switch"/g) || []).length, everyHome.length + 1, 'no home yet: only the every-home holidays');
+  const us = holidaysCardHTML({ holidays: null, homeRegion: 'pacific_coast' });
+  assert.ok(us.includes('data-holiday="pride"') && us.includes('data-holiday="fourth_of_july"') && !us.includes('data-holiday="may_day"'), 'a home sees its own holidays, switches and previews');
+  assert.equal((us.match(/role="switch"/g) || []).length, everyHome.length + 3);
   assert.match(on, /data-holiday="christmas"[^>]*aria-checked="true"/);
   assert.match(off, /data-holiday="christmas"[^>]*aria-checked="false"/);
 });
@@ -141,7 +145,7 @@ test('holidays: a preview is scenery only and never saved', () => {
   assert.equal(getPreview(), null);
   assert.deepEqual(setPreview({ holiday: 'christmas', timeOfDay: 'night', santa: true }), { holiday: 'christmas', timeOfDay: 'night', santa: true });
   assert.equal(getPreview().santa, true);
-  const t = local(2026, 7, 4), s = E.createInitialState(t);
+  const t = local(2026, 8, 4), s = E.createInitialState(t);
   E.actions.chooseHome(s, { regionId: 'pacific_coast' }, t);
   assert.equal(E.holidayOf(s, t), null, 'the real day is untouched');
   assert.ok(!('preview' in s) && !exportSave(s).includes('preview'));
@@ -299,4 +303,49 @@ test('holidays: Valentine\'s, Lunar New Year and Easter dress every porch cleanl
   assertClean(fx, 'valentine petals'); assert.equal((fx.match(/class="sfx-fall"/g) || []).length, 9);
   assert.equal(holidayFxSVG('easter'), '');
   for (const flip of [false, true]) assertClean(dragonSVG({ flip, phase: 2 }), 'dragon');
+});
+
+test('holidays: May Day, World Migratory Bird Day, Pride and the Fourth of July come at their own homes, with their hats and fireworks', async () => {
+  const { secondSaturday, hatsOn, fireworksOn } = await import('../js/data/holidays.js');
+  for (const [y, m, d] of [[2027, 5, 8], [2027, 10, 9], [2028, 5, 13], [2026, 5, 9], [2026, 10, 10]]) assert.deepEqual(secondSaturday(y, m), [m, d], `second Saturday ${y}-${m}`);
+  const on = (r, y, m, d, h = 12) => holidayOn(r, local(y, m, d, h), null)?.id || null;
+  assert.equal(on('english_hedgerow', 2027, 4, 29), null); assert.equal(on('english_hedgerow', 2027, 4, 30), 'may_day'); assert.equal(on('english_hedgerow', 2027, 5, 2), 'may_day');
+  assert.equal(on('eastern_backyard', 2027, 5, 1), null, 'May Day is the hedgerow\'s');
+  assert.equal(on('rainforest_lodge', 2027, 5, 7), null); assert.equal(on('rainforest_lodge', 2027, 5, 8), 'migratory_bird_day'); assert.equal(on('rainforest_lodge', 2027, 5, 9), 'migratory_bird_day'); assert.equal(on('rainforest_lodge', 2027, 5, 10), null);
+  assert.equal(on('rainforest_lodge', 2027, 10, 9), 'migratory_bird_day', 'and again in October'); assert.equal(on('outback_station', 2027, 10, 9), null);
+  for (const r of ['eastern_backyard', 'pacific_coast', 'desert_canyon']) { assert.equal(on(r, 2027, 6, 1), 'pride'); assert.equal(on(r, 2027, 6, 30), 'pride'); assert.equal(on(r, 2027, 7, 3), 'fourth_of_july'); assert.equal(on(r, 2027, 7, 6), null); }
+  for (const r of ['english_hedgerow', 'rainforest_lodge', 'outback_station']) { assert.equal(on(r, 2027, 6, 15), null, `no Pride at ${r}`); assert.equal(on(r, 2027, 7, 4), null); }
+  // hats go with their holiday's days and homes
+  assert.deepEqual(hatsOn('english_hedgerow', local(2027, 5, 1), null), ['flower_crown']);
+  assert.deepEqual(hatsOn('eastern_backyard', local(2027, 5, 1), null), []);
+  assert.deepEqual(hatsOn('rainforest_lodge', local(2027, 10, 10), null), ['birder_hat']);
+  assert.deepEqual(hatsOn('desert_canyon', local(2027, 6, 12), null), ['rainbow_bow']);
+  assert.deepEqual(hatsOn('pacific_coast', local(2027, 7, 4), null), ['top_hat']);
+  assert.deepEqual(hatsOn('pacific_coast', local(2027, 7, 4), { fourth_of_july: false }), [], 'off with its switch');
+  // fireworks: the night of the Fourth only, from dusk into the small hours of the 5th
+  const fw = (m, d, h) => fireworksOn('eastern_backyard', local(2027, m, d, h), null)?.holiday || null;
+  assert.equal(fw(7, 4, 3), null, 'not the night before'); assert.equal(fw(7, 4, 12), null); assert.equal(fw(7, 4, 21), 'fourth_of_july'); assert.equal(fw(7, 5, 1), 'fourth_of_july'); assert.equal(fw(7, 5, 21), null); assert.equal(fw(7, 3, 22), null);
+  assert.equal(fireworksOn('english_hedgerow', local(2027, 7, 4, 22), null), null);
+});
+
+test('holidays: batch 2 dresses its porches cleanly, with the hats drawn and the flock', async () => {
+  const { flockSVG } = await import('../js/art/scenery.js');
+  const { birdSVG } = await import('../js/art/bird.js');
+  const homes = { may_day: ['english_hedgerow'], migratory_bird_day: ['rainforest_lodge'], pride: ['eastern_backyard', 'pacific_coast', 'desert_canyon'], fourth_of_july: ['eastern_backyard', 'pacific_coast', 'desert_canyon'] };
+  for (const [holiday, regions] of Object.entries(homes)) for (const regionId of regions) for (const timeOfDay of TIMES_OF_DAY) {
+    const what = `${holiday} ${regionId} ${timeOfDay}`, season = seasonsFor(regionId)[0];
+    const plain = porchLayersSVG({ regionId, timeOfDay, season }), L = porchLayersSVG({ regionId, timeOfDay, season, holiday });
+    assertClean(L.frame, what + ' frame'); assertClean(L.floor, what + ' floor');
+    assert.ok(L.frame.length > plain.frame.length + 3000, `${what}: decorations on the beam`);
+    assert.ok(norm(L.floor) === norm(plain.floor), `${what}: nothing on the floor or the railing`);
+    if (timeOfDay === 'night') assert.ok(L.frame.includes('#ffe39a'), `${what}: the porch lights stay`);
+  }
+  assert.ok(porchLayersSVG({ regionId: 'english_hedgerow', holiday: 'may_day' }).frame.includes('class="hol-sway"'), 'May ribbons sway');
+  assert.ok(porchLayersSVG({ regionId: 'rainforest_lodge', holiday: 'migratory_bird_day' }).frame.includes('class="hol-turn"'), 'paper birds turn');
+  for (const flip of [false, true]) assertClean(flockSVG({ flip, seed: 3 }), 'flock');
+  for (const hat of ['flower_crown', 'rainbow_bow', 'top_hat', 'birder_hat', 'witch_hat']) {
+    const s = birdSVG('northern_cardinal', { pose: 'perch', size: 80, hat });
+    assertClean(s, hat); assert.ok(s.includes('class="bird-hat"'), `${hat} drawn`);
+  }
+  assert.ok(!birdSVG('northern_cardinal', { pose: 'perch', size: 80, hat: 'nope' }).includes('bird-hat'), 'an unknown hat draws nothing');
 });

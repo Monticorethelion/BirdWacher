@@ -47,17 +47,19 @@ export function holidaySwitchHTML(h, on) {
     <span class="set-hol-state" aria-hidden="true">${on ? 'On' : 'Off'}</span></button>`;
 }
 const PREVIEW_TIMES = [['dawn', 'Dawn'], ['day', 'Day'], ['dusk', 'Dusk'], ['night', 'Night']];
+/** The holidays this home keeps: every-home ones and those of its region (none of the regional ones before a home is chosen). */
+const homeHolidays = (state) => HOLIDAYS.filter(h => h.regions === 'all' || h.regions.includes(state.homeRegion));
 export function holidaysCardHTML(state) {
   return `<section class="paper set-card set-hols">
       <span class="tape mint"></span>
       <div class="label">Holiday decorations</div>
       <p class="note">The porch dresses up for holidays by your phone's date. Just for looks.</p>
       ${holidaySwitchHTML(ALL_HOLIDAYS, holidaysAllOn(state.holidays))}
-      ${holidaysAllOn(state.holidays) ? `<div class="set-hol-each">${HOLIDAYS.map(h => holidaySwitchHTML(h, holidayWanted(h, state.holidays))).join('')}</div>` : ''}
+      ${holidaysAllOn(state.holidays) ? `<div class="set-hol-each">${homeHolidays(state).map(h => holidaySwitchHTML(h, holidayWanted(h, state.holidays))).join('')}</div>` : ''}
       <div class="set-prev">
         <div class="set-prev-h">Preview on the porch</div>
         <p class="note">See how the porch looks for a holiday at any time of day, right now. Nothing else changes.</p>
-        ${HOLIDAYS.map(h => `<div class="set-prev-row"><b>${esc(h.name)}</b><div class="set-btns">
+        ${homeHolidays(state).map(h => `<div class="set-prev-row"><b>${esc(h.name)}</b><div class="set-btns">
           ${PREVIEW_TIMES.map(([tod, word]) => `<button class="btn secondary" data-act="preview" data-holiday="${esc(h.id)}" data-tod="${tod}">${word}</button>`).join('')}
           ${h.id === 'christmas' ? `<button class="btn" data-act="preview" data-holiday="christmas" data-tod="night" data-santa="1">Christmas Eve, with Santa</button>` : ''}
         </div></div>`).join('')}

@@ -217,6 +217,16 @@
 /* the tap target over Easter's centre egg (the egg itself wobbles in the frame layer) */
 .pb-holtap { position: absolute; padding: 0; border: 0; background: none; border-radius: 50%; pointer-events: auto; cursor: pointer; }
 .pb-frame .hol-wobble { transform-box: view-box; }
+/* holiday cloth and paper stirring in the breeze: ribbons and streamers sway from their tops (May Day, Pride), the paper
+   birds of the Migratory Bird Day mobile turn on their threads */
+.pb-frame .hol-sway, .pb-frame .hol-turn { transform-box: view-box; }
+.pb-frame .hol-sway { animation: hol-sway var(--ht, 3.6s) ease-in-out var(--hd, 0s) infinite alternate; }
+.pb-frame .hol-turn { animation: hol-turn var(--ht, 6s) ease-in-out var(--hd, 0s) infinite alternate; }
+@keyframes hol-sway { from { transform: rotate(-5deg); } to { transform: rotate(5deg); } }
+@keyframes hol-turn { from { transform: rotate(-4deg) scaleX(1); } 50% { transform: rotate(0deg) scaleX(.82); } to { transform: rotate(4deg) scaleX(1); } }
+/* World Migratory Bird Day: a big flock far off behind the porch */
+.pb-flock { position: absolute; left: 0; width: 60%; aspect-ratio: 300 / 80; pointer-events: none; z-index: 2; opacity: .85; }
+.pb-flock svg { width: 100%; height: 100%; display: block; }
 /* fireworks (New Year), far off in the sky behind the porch frame */
 .pb-firework { position: absolute; aspect-ratio: 1; pointer-events: none; z-index: 1; filter: drop-shadow(0 0 2px rgba(255, 236, 180, .55)); }
 .pb-firework svg { position: relative; width: 100%; height: 100%; display: block; }
@@ -474,8 +484,8 @@
 
 @media (prefers-reduced-motion: reduce) {
   .nt-note.in, .nt-note.out, .pb-empty-note, .pb-sparkles, .pb-item svg, .pb-bird.hop, .pb-ybird.hop, .pb-ybird .pb-bird-bob { animation: none !important; }
-  .pb-flyby, .pb-santa, .pb-dragon, .pb-firework, .pb-fw-trail { display: none; }
-  .porch .hol-tw { animation: none !important; }
+  .pb-flyby, .pb-santa, .pb-dragon, .pb-flock, .pb-firework, .pb-fw-trail { display: none; }
+  .porch .hol-tw, .porch .hol-sway, .porch .hol-turn { animation: none !important; }
   .pb-item.is-feeder, .pb-bird-bob, .pb-bird-art, .pb-spot, .pb-refill.nudge, .pb-reveal-rays, .pb-gift.keepsake svg { animation: none !important; }
   .pb-bird { transition: none; }
 }

@@ -1587,6 +1587,172 @@ const EASTER = {
   },
 };
 
+// ── Batch 2: May Day (English Hedgerow), World Migratory Bird Day (Rainforest Lodge), Pride and the Fourth of July (the
+// three US homes). Same rules as batch 1: one piece in the middle of the beam, at most one small piece on the post.
+const P = (x, y) => `${f(x)} ${f(y)}`;
+/** a cloth ribbon streamer hanging from (x, y), len long, with a gentle S; sways from its top (class hol-sway) */
+function streamer(k, x, y, len, col, i, w = 2.6) {
+  const d = mix(col, '#2a1a20', 0.3), s = (i % 2 ? 1 : -1) * (2 + (i % 3));
+  const path = `M${P(x - w / 2, y)}C${P(x - w / 2 + s, y + len * 0.35)} ${P(x - w / 2 - s, y + len * 0.65)} ${P(x - w / 2 + s * 0.6, y + len)}L${P(x + w / 2 + s * 0.6, y + len - 1.6)}C${P(x + w / 2 - s, y + len * 0.65)} ${P(x + w / 2 + s, y + len * 0.35)} ${P(x + w / 2, y)}Z`;
+  k.raw(`<g class="hol-sway" style="transform-origin:${f(x)}px ${f(y)}px;--hd:-${f((i * 0.73) % 3)}s;--ht:${f(3.2 + (i % 3) * 0.5)}s"><path d="${path}" fill="${nyC(k, col)}" stroke="${nyC(k, d)}" stroke-width=".4"/></g>`);
+}
+function blossom(k, x, y, s, col = '#fbf7ee', mid = '#e9a0b0') {
+  let p = '';
+  for (let i = 0; i < 5; i++) { const a = (i / 5) * Math.PI * 2 - 1.57; p += `<circle cx="${f(x + Math.cos(a) * s * 0.42)}" cy="${f(y + Math.sin(a) * s * 0.42)}" r="${f(s * 0.36)}" fill="${nyC(k, col)}" stroke="${nyC(k, mix(col, '#7a6a5a', 0.35))}" stroke-width=".35"/>`; }
+  k.raw(p + `<circle cx="${f(x)}" cy="${f(y)}" r="${f(s * 0.2)}" fill="${nyC(k, mid)}"/>`);
+}
+const bluebell = (k, x, y, s, rot) => k.raw(`<g transform="translate(${P(x, y)}) rotate(${f(rot)}) scale(${f(s)})"><path d="M0 -1.4L0 0" stroke="${nyC(k, '#5f7a3e')}" stroke-width="${f(0.5 / s)}"/><path d="M-.45 0C-.5 .5 -.4 .9 -.55 1.05L-.2 .95L0 1.1L.2 .95L.55 1.05C.4 .9 .5 .5 .45 0C.3 -.25 -.3 -.25 -.45 0Z" fill="${nyC(k, '#6a6ad0')}" stroke="${nyC(k, '#44449a')}" stroke-width="${f(0.4 / s)}"/></g>`);
+const MAY_RIBBONS = ['#e98aa2', '#f2d26a', '#9cc7e0', '#fbf7ee', '#a9c98a', '#c7a6dc'];
+const MAY_DAY = {
+  floor: () => {},
+  frame: (dk, rid) => {
+    // a May garland: two hoops bound crosswise and wound with greenery, hawthorn blossom, cowslips and bluebells, hung
+    // from one ribbon at the middle of the beam, with ribbons streaming from its foot
+    const [ax, bx] = nyEnds(rid), mx = (ax + bx) / 2, y0 = NY_PIN_Y + 4, cy = y0 + 44, R = 26;
+    MAY_RIBBONS.forEach((c, i) => streamer(dk, mx - 8.5 + i * 3.4, cy + R - 2, 36 + ((i * 7) % 5) * 4, c, i, 3));
+    dk.line([[mx, y0], [mx, cy - R]], nyC(dk, '#e98aa2'), 1.6, { sh: true });
+    const hoop = (rx, ry = R) => { const pts = []; for (let i = 0; i <= 48; i++) { const a = (i / 48) * Math.PI * 2; pts.push([mx + Math.cos(a) * rx, cy + Math.sin(a) * ry]); } return pts; };
+    dk.raw(`<ellipse cx="${f(mx + 1.2)}" cy="${f(cy + 2)}" rx="${R}" ry="${R}" fill="none" stroke="#1f1820" stroke-width="6" opacity=".15"/>`);
+    for (const [rx, ry] of [[R, R], [8, R], [R, R * 0.3]]) { dk.line(hoop(rx, ry), nyC(dk, '#4f7a3c'), 5, { smooth: true }); dk.line(hoop(rx, ry), nyC(dk, '#6f9a52'), 2.4, { smooth: true, dash: '3 2.5' }); }   // three hoops bound into a ball
+    for (let i = 0; i < 16; i++) { const a = (i / 16) * Math.PI * 2 + 0.2; leafCut(dk, mx + Math.cos(a) * R, cy + Math.sin(a) * R, 7, (a * 180) / Math.PI + 100, i % 2 ? '#6f9a52' : '#5b8744', '#a9c98a', 0.32, { jit: 0.1, so: 0.12, sx: 0.5, sy: 0.8 }); }
+    for (let i = 0; i < 6; i++) { const v = -1 + (i / 5) * 2; leafCut(dk, mx + (i % 2 ? 3 : -3), cy + v * R * 0.85, 6, i % 2 ? 40 : 140, '#6f9a52', '#a9c98a', 0.32, { jit: 0.1, so: 0.12, sx: 0.5, sy: 0.8 }); }
+    for (let i = 0; i < 9; i++) { const a = (i / 9) * Math.PI * 2 - 1.2; blossom(dk, mx + Math.cos(a) * R, cy + Math.sin(a) * R, i % 3 === 1 ? 6 : 5); }
+    for (const a of [0.4, 2.6, 4.4]) daffodil(dk, mx + Math.cos(a) * R, cy + Math.sin(a) * R, 4.2);
+    for (const [a, r] of [[1.2, -20], [3.5, 15], [5.6, 30]]) bluebell(dk, mx + Math.cos(a) * (R + 2), cy + Math.sin(a) * (R + 2), 4, r + (a * 180) / Math.PI - 90);
+    blossom(dk, mx, cy - R * 0.5, 5.5); blossom(dk, mx, cy + R * 0.5, 5.5); daffodil(dk, mx, cy, 4.6);
+    pin(dk, mx, y0);
+    // a posy of bluebells and cowslips tied with a ribbon on the post
+    const cx = POST_X + POST_W / 2, py = 110;
+    dk.line([[cx, py - 22], [cx, py - 8]], nyC(dk, '#9cc7e0'), 1, { sh: true }); pin(dk, cx, py - 22);
+    for (let i = 0; i < 5; i++) dk.line([[cx + (i - 2) * 1.3, py - 4], [cx + (i - 2) * 2.4, py + 12]], nyC(dk, '#5f7a3e'), 0.9);
+    leafCut(dk, cx - 4, py - 2, 9, 230, '#5b8744', '#a9c98a', 0.3, { jit: 0.1, so: 0.12, sx: 0.5, sy: 0.8 }); leafCut(dk, cx + 4, py - 2, 9, 310, '#6f9a52', '#a9c98a', 0.3, { jit: 0.1, so: 0.12, sx: 0.5, sy: 0.8 });
+    bluebell(dk, cx - 5, py - 8, 3.4, -25); bluebell(dk, cx + 5, py - 9, 3.4, 20); bluebell(dk, cx, py - 12, 3.4, 0);
+    daffodil(dk, cx - 2, py - 3, 3.4); daffodil(dk, cx + 3, py - 4, 3); blossom(dk, cx, py - 6, 3.6);
+    bow(dk, cx, py + 3, 0.55, '#e98aa2');
+    return false;
+  },
+};
+
+/** a cut-paper bird in flight seen from the side, centre (x, y), s across, heading right (flip: left): a small body,
+ *  a forked swallow tail and two long wings raised in a V, the near one pale, the far one in shade; ph lifts the wings */
+function paperBird(k, x, y, s, col, flip = false, ph = 0) {
+  const d = mix(col, '#1f1820', 0.34), l = mix(col, '#fffaf0', 0.35), up = 0.85 + ph * 0.25;
+  const body = 'M-.3 .02C-.16 -.08 .12 -.1 .26 -.05C.33 -.03 .37 0 .38 .02C.3 .06 .1 .1 -.3 .06Z';
+  const tail = 'M-.26 .03L-.56 -.08L-.42 .05L-.58 .16Z';
+  const near = `M-.1 -.02C-.16 ${f(-up * 0.3)} -.3 ${f(-up * 0.6)} -.42 ${f(-up * 0.72)}C-.2 ${f(-up * 0.56)} .02 ${f(-up * 0.3)} .1 -.04Z`;
+  const far = `M-.02 -.04C.04 ${f(-up * 0.32)} .12 ${f(-up * 0.56)} .26 ${f(-up * 0.66)}C.16 ${f(-up * 0.4)} .1 ${f(-up * 0.2)} .08 -.04Z`;
+  k.raw(`<g transform="translate(${P(x, y)}) scale(${f(flip ? -s : s)} ${f(s)})">`
+    + `<g transform="translate(.04 .07)" fill="#1f1820" opacity=".18"><path d="${body}"/><path d="${near}"/></g>`
+    + `<path d="${far}" fill="${nyC(k, d)}"/><path d="${tail}" fill="${nyC(k, d)}"/>`
+    + `<path d="${body}" fill="${nyC(k, col)}" stroke="${nyC(k, d)}" stroke-width="${f(0.6 / s)}"/>`
+    + `<path d="${near}" fill="${nyC(k, l)}" stroke="${nyC(k, d)}" stroke-width="${f(0.6 / s)}"/>`
+    + `<path d="M-.06 -.06L-.3 ${f(-up * 0.6)}" stroke="${nyC(k, d)}" stroke-width="${f(0.4 / s)}" opacity=".45"/>`
+    + `<path d="M.37 .01L.45 .03L.37 .045Z" fill="#3a3030"/><circle cx=".27" cy="-.02" r=".022" fill="#2a2024"/></g>`);
+}
+const MBD_COLS = ['#3f8f8a', '#d9a93a', '#e0705a', '#f3ead8', '#4a5f9a'];
+const MIGRATORY_BIRD_DAY = {
+  floor: () => {},
+  frame: (dk, rid) => {
+    // a mobile of paper birds on a bleached driftwood branch, hung from one cord at the middle of the beam; each bird
+    // turns slowly on its thread
+    const [ax, bx] = nyEnds(rid), mx = (ax + bx) / 2, y0 = NY_PIN_Y + 4, by = y0 + 20, half = 64;
+    dk.line([[mx - half + 6, by], [mx, y0], [mx + half - 6, by]], nyC(dk, '#b89a6e'), 0.8);
+    const wood = [[mx - half, by + 1], [mx - half * 0.5, by - 1.5], [mx, by + 0.5], [mx + half * 0.55, by - 1], [mx + half, by + 1.5]];
+    dk.line(wood, nyC(dk, '#8f826e'), 4.4, { smooth: true, sh: true }); dk.line(wood, nyC(dk, '#cfc4b0'), 3, { smooth: true }); dk.line(wood.map(([x, y]) => [x, y - 0.6]), nyC(dk, '#e8e0d0'), 0.8, { smooth: true, o: 0.8 });
+    dk.line([[mx - half * 0.5, by - 1.5], [mx - half * 0.62, by - 6]], nyC(dk, '#b0a590'), 1.6);
+    const birds = [[-0.86, 20, 21], [-0.45, 40, 24], [0, 26, 34], [0.45, 42, 24], [0.86, 18, 21]];
+    birds.forEach(([u, drop, s], i) => {
+      const x = mx + u * half, y = by + 0.5;
+      dk.raw(`<g class="hol-turn" style="transform-origin:${f(x)}px ${f(y)}px;--hd:-${f(i * 0.9)}s;--ht:${f(5 + (i % 3))}s">`);
+      dk.line([[x, y], [x, y + drop]], nyC(dk, '#d8cfc0'), 0.5);
+      paperBird(dk, x, y + drop + s * 0.16, s, MBD_COLS[i], i > 2, (i * 0.37) % 1);
+      dk.raw('</g>');
+    });
+    pin(dk, mx, y0);
+    return false;
+  },
+};
+/** the flock that passes over on World Migratory Bird Day: a long loose skein of small birds (viewBox 0 0 300 80) */
+export function flockSVG({ flip = false, seed = 1 } = {}) {
+  const r = rngFrom('flock|' + seed);
+  let s = '';
+  for (let i = 0; i < 28; i++) {
+    const t = i / 27, x = 290 - t * 270 + (r() - 0.5) * 18, y = 40 + Math.sin(t * 5 + seed) * 16 + (r() - 0.5) * 14, w = 4 + r() * 2.4, up = r() < 0.5;
+    s += `<path d="M${P(x - w, y - (up ? w * 0.5 : -w * 0.2))}Q${P(x - w * 0.4, y - (up ? w * 0.3 : w * 0.1))} ${P(x, y)}Q${P(x + w * 0.4, y - (up ? w * 0.3 : w * 0.1))} ${P(x + w, y - (up ? w * 0.5 : -w * 0.2))}" fill="none" stroke="#3a3238" stroke-width="1.3" stroke-linecap="round"/>`;
+  }
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 300 80" width="100%" height="100%" aria-hidden="true"><g${flip ? ' transform="translate(300 0) scale(-1 1)"' : ''}>${s}</g></svg>`;
+}
+
+/** a small pleated cloth rosette with two ribbon tails, pinned to the post (cols: the rings, outside in) */
+function postRosette(k, cols, tails) {
+  const cx = POST_X + POST_W / 2, cy = 108, R = 9.5;
+  tails.forEach((c, i) => { const sd = i ? 1 : -1; k.cut([[cx + sd * 1, cy + 2, 1], [cx + sd * 5.4, cy + 19], [cx + sd * 3.2, cy + 17.4, 1], [cx + sd * 1.4, cy + 20.6, 1], [cx + sd * -1.6, cy + 3, 1]], nyC(k, c), { smooth: false, jit: 0.1, so: 0.18, sx: 0.8, sy: 1.2 }); });
+  k.raw(`<circle cx="${f(cx + 1)}" cy="${f(cy + 1.6)}" r="${f(R + 1.5)}" fill="#1f1820" opacity=".18"/>`);
+  cols.forEach((c, j) => {
+    const r = R + 1.5 - j * (R / cols.length);
+    let d = ''; for (let i = 0; i <= 32; i++) { const a = (i / 32) * Math.PI * 2, rr = r + (i % 2 ? -0.9 : 0.4); d += `${i ? 'L' : 'M'}${P(cx + Math.cos(a) * rr, cy + Math.sin(a) * rr)}`; }
+    k.raw(`<path d="${d}Z" fill="${nyC(k, c)}" stroke="${nyC(k, mix(c, '#2a1a20', 0.3))}" stroke-width=".35"/>`);
+  });
+  let pl = ''; for (let i = 0; i < 16; i++) { const a = (i / 16) * Math.PI * 2; pl += `<path d="M${P(cx + Math.cos(a) * 3, cy + Math.sin(a) * 3)}L${P(cx + Math.cos(a) * (R + 1), cy + Math.sin(a) * (R + 1))}" stroke="#1f1820" stroke-width=".35" opacity=".22"/>`; }
+  k.raw(pl);
+}
+const RAINBOW = ['#e0403a', '#f0903a', '#f2d24a', '#4aa05a', '#3f6fc8', '#8a4aa8'];
+const PRIDE = {
+  floor: () => {},
+  frame: (dk, rid) => {
+    // a rainbow windsock from a swivel at the middle of the beam: a short cloth tube in six bands with six long
+    // streamers stirring in the breeze
+    const [ax, bx] = nyEnds(rid), mx = (ax + bx) / 2, y0 = NY_PIN_Y + 4, top = y0 + 12, tw = 32, th = 34, bw = 27;
+    RAINBOW.forEach((c, i) => streamer(dk, mx - bw / 2 + 1.8 + i * ((bw - 3.6) / 5), top + th - 1, 50 + ((i * 5) % 4) * 5, c, i, 4));
+    dk.line([[mx, y0], [mx, top - 3]], nyC(dk, '#6a6460'), 0.9); dk.raw(`<circle cx="${f(mx)}" cy="${f(top - 4)}" r="1.6" fill="none" stroke="${nyC(dk, '#8a8480')}" stroke-width=".8"/>`);
+    const tube = `M${P(mx - tw / 2, top)}Q${P(mx, top + 2)} ${P(mx + tw / 2, top)}L${P(mx + bw / 2, top + th)}Q${P(mx, top + th + 2)} ${P(mx - bw / 2, top + th)}Z`;
+    dk.raw(`<path d="${tube}" transform="translate(1.2 2)" fill="#1f1820" opacity=".18"/><clipPath id="${dk.uid}pridec"><path d="${tube}"/></clipPath><g clip-path="url(#${dk.uid}pridec)">`
+      + RAINBOW.map((c, i) => `<rect x="${f(mx - tw)}" y="${f(top - 2 + i * (th + 4) / 6)}" width="${tw * 2}" height="${f((th + 4) / 6 + 0.3)}" fill="${nyC(dk, c)}"/>`).join('')
+      + `<rect x="${f(mx - tw / 2)}" y="${f(top)}" width="7" height="${th}" fill="#ffffff" opacity=".18"/><rect x="${f(mx + tw / 2 - 8)}" y="${f(top)}" width="8" height="${th}" fill="#1f1820" opacity=".12"/></g>`
+      + `<path d="${tube}" fill="none" stroke="${nyC(dk, '#5a463a')}" stroke-width=".5"/>`
+      + `<ellipse cx="${f(mx)}" cy="${f(top + 1)}" rx="${f(tw / 2)}" ry="${f(th * 0.12)}" fill="${nyC(dk, '#7a1f1c')}" stroke="${nyC(dk, '#f6f0e6')}" stroke-width="1.4"/>`);   // its open mouth: a hollow tube
+    for (const s of [-1, 0, 1]) dk.line([[mx, top - 3], [mx + s * tw * 0.48, top + 1]], nyC(dk, '#6a6460'), 0.7);   // three hanging lines from the swivel to the rim
+    pin(dk, mx, y0);
+    // a small rainbow rosette on the post
+    postRosette(dk, RAINBOW, ['#e0403a', '#8a4aa8']);
+    return false;
+  },
+};
+const US_RED = '#c0313a', US_BLUE = '#2f3f80', US_WHITE = '#f8f4ec';
+const FOURTH_OF_JULY = {
+  floor: () => {},
+  afterLights: true,   // drawn after the porch lights, so the fan hangs in front of the string
+  frame: (dk, rid) => {
+    // a pleated half-round fan of bunting at the middle of the beam: a blue band of white stars at the top, then
+    // white, red, white and red, folded in pleats, with a rosette at the top
+    const [ax, bx] = nyEnds(rid), mx = (ax + bx) / 2, y0 = NY_PIN_Y + 2, R = 54, n = 16;
+    const band = (r0, r1, col) => { let d = `M${P(mx - r1, y0)}`; for (let i = 0; i <= 40; i++) { const a = Math.PI - (i / 40) * Math.PI; d += `L${P(mx + Math.cos(a) * r1, y0 + Math.sin(a) * r1 * 0.9 + (i % (40 / n * 2) === 0 ? 0 : 0))}`; } d += `L${P(mx + r0, y0)}`; for (let i = 40; i >= 0; i--) { const a = Math.PI - (i / 40) * Math.PI; d += `L${P(mx + Math.cos(a) * r0, y0 + Math.sin(a) * r0 * 0.9)}`; } return `<path d="${d}Z" fill="${nyC(dk, col)}"/>`; };
+    // scalloped outer edge between pleats
+    let edge = `M${P(mx - R, y0)}`; for (let i = 0; i < n; i++) { const a0 = Math.PI - (i / n) * Math.PI, a1 = Math.PI - ((i + 1) / n) * Math.PI, am = (a0 + a1) / 2; edge += `Q${P(mx + Math.cos(am) * (R + 3.5), y0 + Math.sin(am) * (R + 3.5) * 0.9)} ${P(mx + Math.cos(a1) * R, y0 + Math.sin(a1) * R * 0.9)}`; } edge += 'Z';
+    const id = `${dk.uid}fanc`;
+    dk.raw(`<path d="${edge}" transform="translate(1.4 2.2)" fill="#1f1820" opacity=".18"/><clipPath id="${id}"><path d="${edge}"/></clipPath><g clip-path="url(#${id})">`
+      + band(42, R + 5, US_RED) + band(33, 42, US_WHITE) + band(24, 33, US_RED) + band(17, 24, US_WHITE) + band(0, 17, US_BLUE));
+    // the pleats: every other fold in shade, a fold line at each
+    let pl = '';
+    for (let i = 0; i < n; i++) {
+      const a0 = Math.PI - (i / n) * Math.PI, a1 = Math.PI - ((i + 1) / n) * Math.PI;
+      if (i % 2) pl += `<path d="M${P(mx, y0)}L${P(mx + Math.cos(a0) * (R + 5), y0 + Math.sin(a0) * (R + 5) * 0.9)}L${P(mx + Math.cos(a1) * (R + 5), y0 + Math.sin(a1) * (R + 5) * 0.9)}Z" fill="#1f1820" opacity=".1"/>`;
+      pl += `<path d="M${P(mx, y0)}L${P(mx + Math.cos(a0) * (R + 5), y0 + Math.sin(a0) * (R + 5) * 0.9)}" stroke="#1f1820" stroke-width=".4" opacity=".25"/>`;
+    }
+    // white stars on the blue
+    let st = '';
+    for (const [a, r] of [[0.45, 11], [1.0, 11.5], [1.57, 11], [2.14, 11.5], [2.69, 11]]) { const sx = mx + Math.cos(a) * r, sy = y0 + Math.sin(a) * r * 0.9; let d = ''; for (let j = 0; j < 10; j++) { const aa = -Math.PI / 2 + (j / 10) * Math.PI * 2, rr = j % 2 ? 0.9 : 2.1; d += `${j ? 'L' : 'M'}${P(sx + Math.cos(aa) * rr, sy + Math.sin(aa) * rr)}`; } st += `<path d="${d}Z" fill="${nyC(dk, US_WHITE)}"/>`; }
+    dk.raw(pl + st + '</g>' + `<path d="${edge}" fill="none" stroke="${nyC(dk, '#7a2a30')}" stroke-width=".5"/>`);
+    // a pleated rosette at the top middle
+    let ro = ''; for (let i = 0; i < 12; i++) { const a = (i / 12) * Math.PI * 2; ro += `<path d="M${P(mx, y0 + 1)}L${P(mx + Math.cos(a) * 5.4, y0 + 1 + Math.sin(a) * 5.4)}L${P(mx + Math.cos(a + 0.52) * 5.4, y0 + 1 + Math.sin(a + 0.52) * 5.4)}Z" fill="${nyC(dk, i % 2 ? US_RED : US_WHITE)}"/>`; }
+    dk.raw(ro + `<circle cx="${f(mx)}" cy="${f(y0 + 1)}" r="2.2" fill="${nyC(dk, US_BLUE)}"/><circle cx="${f(mx - 0.5)}" cy="${f(y0 + 0.5)}" r=".6" fill="#ffffff" opacity=".6"/>`);
+    for (const x of [mx - R + 2, mx + R - 2]) pin(dk, x, y0 + 1);
+    // a red, white and blue rosette on the post
+    postRosette(dk, [US_RED, US_WHITE, US_BLUE, US_WHITE], [US_RED, US_BLUE]);
+    return false;
+  },
+};
+
 /** Where a holiday's tappable piece sits, as fractions of the scene ({x, y, r}), or null: Easter's centre egg. */
 export function holidayTapSpot(regionId, holiday) {
   if (holiday !== 'easter' || !REGION[regionId]) return null;
@@ -1609,7 +1775,7 @@ export function holidayFxSVG(holiday, { timeOfDay = 'day' } = {}) {
   return `${svgOpen('season-fx', ' style="display:block;pointer-events:none"')}<style>${SEASON_FX_CSS}</style>${body}</svg>`;
 }
 
-export const HOLIDAY_ART = { christmas: CHRISTMAS, new_year: NEW_YEAR, valentines: VALENTINES, lunar_new_year: LUNAR_NEW_YEAR_ART, easter: EASTER };
+export const HOLIDAY_ART = { christmas: CHRISTMAS, new_year: NEW_YEAR, valentines: VALENTINES, lunar_new_year: LUNAR_NEW_YEAR_ART, easter: EASTER, may_day: MAY_DAY, migratory_bird_day: MIGRATORY_BIRD_DAY, pride: PRIDE, fourth_of_july: FOURTH_OF_JULY };
 
 function holidayFloor(k, hol) {
   const art = HOLIDAY_ART[hol];
@@ -1686,7 +1852,8 @@ function porch(k, R, { rail = true, lights, lamps, items, hooks, holiday, year }
   fascia(k, kind, paint, paintD, wood);
   at(k, 'eave');
   // a holiday's own lights take the place of the warm porch lights
-  if (!(holiday && holidayFrame(k, holiday, lit, year)) && lit) stringLights(k);
+  if (holiday && HOLIDAY_ART[holiday]?.afterLights) { if (lit) stringLights(k); holidayFrame(k, holiday, lit, year); }   // a piece that hangs in front of the porch lights
+  else if (!(holiday && holidayFrame(k, holiday, lit, year)) && lit) stringLights(k);
   // hardware for what actually hangs
   for (const h of hard) if (h.swing) swingChains(k, h.x, h.y, h.w); else hook(k, h.x, h.y);
   // wrought-iron bracket for the feeder
