@@ -67,6 +67,14 @@ explains that currency: where it comes from and what it buys (`js/help.js`).
   as male or female, about half each. She is drawn in her own plumage on the porch, the bird card, photos and the
   feeder cam. Both share one journal page, which has a "Male & female" section (tap a look to show it big), a diary
   line about her, and a "pair seen" stamp once both have visited home. The journal grid marks ♂ and ♀ after the name.
+- **Nicknames (1.19.0):** after 8 visits home the porch gives a species a nickname. A species whose female looks
+  different gets one for him and one for her, each shown once that bird has visited home (the journal page reads
+  "known on the porch as "Tuppence" ♂ and "Biddy" ♀", the grid "Tuppence & Biddy", and the porch's bird card
+  shows the name of the one that is visiting). Look-alike pairs keep one name. The old names stay with the male,
+  except the seven that read as a she, which go to the female. "Rename" on the journal page (or "Give it a
+  nickname" before the porch names it) opens a field for each bird seen; an empty field goes back to the porch's
+  name. Own names are saved in the journal entry (`nick: {m, f}`; `m` is also the one name of a look-alike pair) and
+  kept by updates and exports. Names and rules live in `js/screens/nicknames.js`.
 - Your home region's birds are your starting list. Every other bird has to come home from a trip.
 
 ## The porch (the main idle loop)

@@ -391,6 +391,14 @@ export function migrate(saved) {
       ne.rare = { look: rareLookOf(id), firstAt: Math.min(Math.floor(r.firstAt), s.lastTick), seen: Math.max(1, Math.floor(num(r.seen, 1))), photo: ph };
     } else delete ne.rare;
     for (const p of ne.photos) if (p.morph && p.morph !== rareLookOf(id)) delete p.morph;
+    // 1.19: the player's own nicknames, {m, f} ('m' is also the one name of a look-alike pair). No save version
+    // change: saves without it simply have none, and the porch names its regulars as before.
+    delete ne.nick;
+    if (e.nick && typeof e.nick === 'object') {
+      const nk = {};
+      for (const k of BIRD_BY_ID[id].female ? ['m', 'f'] : ['m']) { const v = cleanNick(e.nick[k]); if (v) nk[k] = v; }
+      if (nk.m || nk.f) ne.nick = nk;
+    }
     s.journal[id] = ne;
   }
 
@@ -2494,6 +2502,29 @@ export const actions = {
     return { name: clean };
   }),
 
+  /**
+   * Give a bird its own nickname, or take it back. Payload {speciesId, sex, name}: sex 'f' names the female of a
+   * species whose female looks different (once she has visited home), anything else the male, or the one name of a
+   * look-alike pair. An empty name goes back to the porch's own nickname. The bird must have visited home.
+   */
+  renameBird: action((state, { speciesId, sex, name }) => {
+    const b = BIRD_BY_ID[speciesId], e = state.journal[speciesId];
+    if (!b || !e || !e.seenHome) return fail('not_seen');
+    const k = sex === 'f' ? 'f' : 'm';
+    if (k === 'f') {
+      const sl = SEASON_LOOKS[speciesId];
+      if (!b.female) return fail('no_female_look');
+      if (!(e.looks?.f || (sl && sl.fVariant && e.looks?.[sl.fVariant]))) return fail('not_seen');
+    }
+    if (typeof name !== 'string') return fail('bad_name');
+    const clean = cleanNick(name);
+    if (name.trim() && !clean) return fail('bad_name');
+    const nk = { ...(e.nick || {}) };
+    if (clean) nk[k] = clean; else delete nk[k];
+    if (nk.m || nk.f) e.nick = nk; else delete e.nick;
+    return { speciesId, sex: k, name: clean };
+  }),
+
   /** Bank the channel's jar (stream takings and clip bonuses). No payload. */
   claimChannel: action((state, _p, now, events) => {
     const c = state.channel;
@@ -2997,6 +3028,9 @@ function refitLayout(layout, from, to) {
 /** Food only in nooks that have a vessel. */
 const openOnly = (rig, cells) => rig.open.map((o, i) => (o ? cleanCell((cells || [])[i]) : null));
 function souvenirFor(cost) { return { coins: Math.floor(cost * T.souvenir.coinShare / 5) * 5, trinkets: T.souvenir.trinkets, feathers: T.souvenir.feathers }; }
+/** A bird's nickname as the player typed it: no control characters or angle brackets, at most NICK_MAX long. */
+export const NICK_MAX = 24;
+function cleanNick(name) { return typeof name === 'string' ? name.replace(/[\u0000-\u001f\u007f<>]/g, '').replace(/\s+/g, ' ').trim().slice(0, NICK_MAX).trim() : ''; }
 function cleanName(name) { return typeof name === 'string' ? name.replace(/[\u0000-\u001f<>]/g, '').trim().slice(0, 28) : ''; }
 
 // ───────────────────────────── selectors / UI helpers ─────────────────────────────

@@ -15,6 +15,7 @@ import { h, esc, openSheet, fmtNum, fmtDuration, hash01, shortfall, reduceMotion
 import { ICONS } from '../art/icons.js';
 import { note, recentRecap } from './notify.js';
 import { beforeNotes } from './xwords.js';
+import { nickFor } from './nicknames.js';
 
 const W = 390, H = 560;
 // Birds are drawn by their real size, the same rule the livestream cam uses (camBirdW: real length in cm, corrected for
@@ -1219,12 +1220,13 @@ export function mount(el, ctx) {
     if (!v) return;
     const bird = BIRD_BY_ID[v.speciesId] || { name: '?', blurb: '' };
     const status = E.birdStatus(s, v.speciesId);
+    const nick = nickFor(s, v.speciesId, bird.female && E.femaleLook(E.visitorLook(v)) ? 'f' : 'm');   // his name or hers
     const tilt = hash01(vid) < 0.5 ? 'tilt-l' : 'tilt-r';
     const sh = openMySheet(`<div class="pb-card">
       <div class="pb-card-top">
         <div class="pb-card-bird ${tilt}"><i class="tape corner-l"></i><div class="pb-card-bird-art"></div><div class="pb-flash"></div></div>
         <div class="pb-card-id">
-          <h2>${esc(bird.name)}</h2>
+          <h2>${esc(bird.name)}</h2>${nick ? `<div class="pb-card-nick">"${esc(nick)}"</div>` : ''}
           <div class="note"><i>${esc(bird.sci || '')}</i></div>
           <div class="pb-card-tags">
             ${v.morph ? '' : `<span class="pb-tag">${RARITY_WORD[bird.rarity] || ''}</span>`}

@@ -301,6 +301,7 @@
 @keyframes pb-flash { 0% { opacity: .95; } 100% { opacity: 0; } }
 .pb-card-id { min-width: 0; flex: 1; }
 .pb-card-id h2 { font-size: 1.85rem; overflow-wrap: anywhere; }
+.pb-card-nick { font-family: var(--font-hand); font-size: 1.3rem; line-height: 1.05; color: var(--plum); margin: -2px 0 2px; overflow-wrap: anywhere; }
 .pb-card-tags { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; margin: 4px 0; }
 .pb-card-call { font-size: 1.15rem; }
 .pb-card-look { font-size: 1.1rem; line-height: 1.25; margin-top: 4px; }

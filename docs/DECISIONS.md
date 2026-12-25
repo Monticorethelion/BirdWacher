@@ -5,6 +5,12 @@ clearly asked for or approved are here; ideas and open questions live in [BACKLO
 
 ## 2026-12-25
 
+- **Male and female nicknames:** "Bird nicknames stay static even with male and female birds. Make and female should
+  get unique nicknames and the player should have the option to rename them as they see fit." Built in 1.19.0 (see
+  [DESIGN.md](DESIGN.md), "Nicknames"). These parts are Claude's choices, not yet confirmed by Monti: the old nickname
+  stays with the male, except the seven that read as a she (Mabel, Rosie, Clementine, Hazel, Peaches, Mrs. Fig,
+  Duchess), which go to the female while he gets a new name; look-alike pairs keep one name; any bird can be named
+  once it has visited home, even before the porch names it at 8 visits; renaming is on the bird's journal page.
 - **Porch upgrades show in the piece itself, not as a star tag:** "the star icon on trinkets on the porch is bright
   white background with the star icon and looks out of place. Either remove the star and white background entirely
   or figure out how to include it without [intruding on] the space." Then: "what if the actual item for a change
