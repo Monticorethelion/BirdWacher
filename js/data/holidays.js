@@ -15,13 +15,19 @@
 //   pickHolidayPrefs(saved) -> what a save keeps: known ids with a choice that differs from the default, or null
 //
 // Monti's dates (2026-12-25): Christmas runs the 12 days before Christmas, Christmas Day and the 26th (December 13
-// to 26); New Year takes over on the 27th and runs through January 1 (to come).
+// to 26); New Year takes over on the 27th and runs through January 1, with fireworks on its last two nights.
 
 export const HOLIDAYS = [
   {
     id: 'christmas', name: 'Christmas',
     blurb: 'Coloured lights along the beam, a wreath on the post and greenery on the railing, December 13 to 26.',
     from: [12, 13], to: [12, 26], regions: 'all', defaultOn: true,
+  },
+  {
+    id: 'new_year', name: 'New Year',
+    blurb: 'Streamers along the beam, balloons on the post and a paper chain on the railing, December 27 to January 1. Fireworks on the last two nights.',
+    from: [12, 27], to: [1, 1], regions: 'all', defaultOn: true,
+    fireworks: [[12, 31], [1, 1]],   // dusk and night on these days (and the small hours of the 1st), busiest round midnight
   },
 ];
 export const HOLIDAY_BY_ID = Object.fromEntries(HOLIDAYS.map(h => [h.id, h]));
@@ -68,4 +74,17 @@ export function santaFlying(regionId, t, prefs) {
   const d = new Date(t), m = d.getMonth() + 1, day = d.getDate(), hr = d.getHours();
   const [fm, fd, fh] = SANTA_WINDOW.from, [tm, td, th] = SANTA_WINDOW.to;
   return (m === fm && day === fd && hr >= fh) || (m === tm && day === td && hr < th);
+}
+
+/** Fireworks over the porch at time t: on a holiday's fireworks days, at dusk and night by the phone's clock (5 PM to
+ *  5 AM, the porch's own dusk and night), wherever that holiday's decorations are on. Returns
+ *  { holiday, busy } (busy: the half hour either side of midnight on New Year's Eve) or null. */
+export function fireworksOn(regionId, t, prefs) {
+  const h = holidayOn(regionId, t, prefs);
+  if (!h || !h.fireworks) return null;
+  const d = new Date(t), hr = d.getHours(), m = d.getMonth() + 1, day = d.getDate();
+  if (hr >= 5 && hr < 17) return null;
+  if (!h.fireworks.some(([fm, fd]) => fm === m && fd === day)) return null;
+  const busy = (m === 12 && day === 31 && hr === 23 && d.getMinutes() >= 30) || (m === 1 && day === 1 && hr === 0 && d.getMinutes() < 30);
+  return { holiday: h.id, busy };
 }

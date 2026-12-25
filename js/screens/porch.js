@@ -17,7 +17,8 @@ import { note, recentRecap } from './notify.js';
 import { beforeNotes } from './xwords.js';
 import { nickFor } from './nicknames.js';
 import { santaSVG } from '../art/santa.js';
-import { HOLIDAY_BY_ID, santaFlying } from '../data/holidays.js';
+import { HOLIDAY_BY_ID, santaFlying, fireworksOn } from '../data/holidays.js';
+import { fireworkSVG, FIREWORK_COLORS, FIREWORK_KINDS } from '../art/fireworks.js';
 import { getPreview, setPreview } from '../preview.js';
 
 const W = 390, H = 560;
@@ -940,17 +941,50 @@ export function mount(el, ctx) {
   }
   santaTimer = setTimeout(santaTick, getPreview()?.santa ? 800 : 6000);
 
+  // ── fireworks: New Year's Eve and New Year's night at dusk and after dark (busiest round midnight), bursting far off
+  // in the sky behind the porch frame. A preview of the holiday at dusk or night shows them too. ──
+  let fwTimer = null, fwN = 0;
+  function fireworksNow() {
+    const pv = getPreview();
+    if (pv) return HOLIDAY_BY_ID[pv.holiday]?.fireworks && (pv.timeOfDay === 'dusk' || pv.timeOfDay === 'night') ? { holiday: pv.holiday, busy: true } : null;
+    return fireworksOn(home, now(), st().holidays);
+  }
+  function fwTick() {
+    const fw = fireworksNow();
+    fwTimer = setTimeout(fwTick, !fw ? 30000 : (fw.busy ? 700 : 2400) + hash01('fwt' + fwN) * (fw.busy ? 1100 : 3600));
+    if (fw && mounted && !document.hidden && !reduceMotion()) burst(fw.holiday);
+  }
+  function burst(holiday) {
+    const n = fwN++, pal = FIREWORK_COLORS[holiday] || FIREWORK_COLORS.new_year;
+    const colors = pal[Math.floor(hash01('fwc' + n) * pal.length)], kind = FIREWORK_KINDS[Math.floor(hash01('fwk' + n) * FIREWORK_KINDS.length)];
+    const x = 8 + hash01('fwx' + n) * 70, y = 5 + hash01('fwy' + n) * 18, w = 18 + hash01('fws' + n) * 12;
+    const trail = h(`<span class="pb-fw-trail" aria-hidden="true" style="left:${(x + w / 2).toFixed(1)}%;top:${(y + w * 0.36).toFixed(1)}%"></span>`);
+    const el = h(`<span class="pb-firework" aria-hidden="true" style="left:${x.toFixed(1)}%;top:${y.toFixed(1)}%;width:${w.toFixed(1)}%">${fireworkSVG({ seed: n + holiday, colors, kind })}</span>`);
+    skyEl.appendChild(trail);
+    const rise = (skyEl.clientHeight || 400) * 0.22;
+    const t = trail.animate([{ transform: `translateY(${rise.toFixed(0)}px)`, opacity: 0.2 }, { transform: 'translateY(0)', opacity: 1 }], { duration: 650, easing: 'ease-out' });
+    t.onfinish = () => {
+      trail.remove();
+      if (!mounted) return;
+      skyEl.appendChild(el);
+      const a = el.animate([{ transform: 'scale(.12)', opacity: 1 }, { transform: 'scale(.9)', opacity: 1, offset: 0.35 }, { transform: 'scale(1) translateY(6%)', opacity: 0 }], { duration: 1700, easing: 'cubic-bezier(.2,.7,.3,1)' });
+      a.onfinish = () => el.remove();
+    };
+  }
+  fwTimer = setTimeout(fwTick, 1500);
+
   // ── the preview bar: what is being previewed, and Done to go back to the real day ──
   function showPreviewBar(pv) {
     const bar = $('.pb-preview'); if (!bar) return;
     bar.hidden = !pv;
     if (pv) $('.pb-preview-text').textContent = `Previewing ${pv.santa ? 'Christmas Eve' : HOLIDAY_BY_ID[pv.holiday]?.name || 'no holiday'}, ${TOD_WORD[pv.timeOfDay] || pv.timeOfDay}`;
   }
-  $('.pb-preview-done').onclick = () => { setPreview(null); skyEl.querySelectorAll('.pb-santa').forEach(n => n.remove()); };
+  $('.pb-preview-done').onclick = () => { setPreview(null); skyEl.querySelectorAll('.pb-santa, .pb-firework, .pb-fw-trail').forEach(n => n.remove()); };
   const onPreview = () => {
     renderPorch(true);
     const pv = getPreview();
     if (pv && pv.santa) { clearTimeout(santaTimer); santaTimer = setTimeout(santaTick, 800); }
+    clearTimeout(fwTimer); fwTimer = setTimeout(fwTick, 600);
   };
   window.addEventListener('porchlight:preview', onPreview);
 
@@ -1662,7 +1696,7 @@ export function mount(el, ctx) {
     if (ro) ro.disconnect();
     if (fitter) fitter.disconnect();
     document.removeEventListener('keydown', onKey);
-    clearTimeout(skyTimer); clearTimeout(hushTagTimer); clearTimeout(santaTimer);
+    clearTimeout(skyTimer); clearTimeout(hushTagTimer); clearTimeout(santaTimer); clearTimeout(fwTimer);
     window.removeEventListener('porchlight:preview', onPreview);
     if (porchHooks.collectAll === collectAll) porchHooks.collectAll = null;
     if (sheet) { try { sheet.close(); } catch {} }

@@ -1027,7 +1027,13 @@ const XMAS = {
   rainforest_lodge: { garland: 'leaf', wreath: 'poinsettia', bulbs: 'mini' },   // small round bulbs in every colour
   outback_station: { garland: 'tinsel', wreath: 'gum', bulbs: 'festoon' },   // big round festoon bulbs for a summer verandah
 };
-export const HOLIDAY_ART = { christmas: XMAS };
+// what each holiday draws: Christmas is dressed per home (XMAS); floor(dk, rid) and frame(dk, rid, lit) -> true when
+// the holiday's own lights take the place of the warm porch lights
+const CHRISTMAS = {
+  homes: XMAS,
+  floor: (dk, rid) => { const a = XMAS[rid]; if (a.garland) xmasGarland(dk, a.garland, REGION[rid]?.porch.rail); if (a.luminarias) luminarias(dk, dk.lit); },
+  frame: (dk, rid, lit) => { const a = XMAS[rid]; xmasBulbs(dk, lit, a.bulbs); xmasWreath(dk, a.wreath); return true; },
+};
 const XMAS_BULBS = ['#d8402f', '#3f9a5a', '#3f6fc8', '#f2b632', '#e8743a'];
 const RIBBON = '#c8322a', RIBBON_D = '#8f1f1c';
 const FIRS = ['#2f5a3c', '#3c6c47', '#4e8257'];
@@ -1246,16 +1252,80 @@ function luminarias(k, lit) {
   }
 }
 
+// New Year (December 27 to January 1): crepe streamers twisted along the beam with curly ends, a bunch of balloons
+// tied to the corner post, a paper-chain garland on the railing and a little confetti on the boards. The warm porch
+// lights stay. The same at every home (fireworks on the last nights are the porch screen's: js/art/fireworks.js).
+const NY_COLS = ['#e6b84e', '#c9ccd4', '#3f9a9a', '#e48aa8', '#3f4f8f'];
+function nyStreamers(k) {
+  const x0 = 10, x1 = POST_X - 2, n = 60;
+  const twist = (ph, amp, col) => { const p = []; for (let i = 0; i <= n; i++) { const t = i / n, x = x0 + t * (x1 - x0); p.push([x, 22 + Math.abs(Math.sin(t * Math.PI * 5)) * 8 + Math.sin(t * Math.PI * 34 + ph) * amp]); } k.line(p, col, 2.6, { smooth: true, sh: true }); return p; };
+  twist(0, 2.2, '#3f9a9a'); const top = twist(Math.PI, 2.2, '#e6b84e');
+  // a curly end hanging at each of the swag tops
+  for (let j = 0; j <= 5; j++) {
+    const t = j / 5, x = x0 + t * (x1 - x0), y = 22 + 1;
+    if (j === 5) continue;
+    for (const [dx, col, len] of [[-2, NY_COLS[(j * 2) % 5], 15], [2.4, NY_COLS[(j * 2 + 3) % 5], 12]]) {
+      const pts = []; for (let i = 0; i <= 10; i++) { const u = i / 10; pts.push([x + dx + Math.sin(u * Math.PI * 3 + j) * 2.4, y + u * len]); }
+      k.line(pts, col, 1.6, { smooth: true });
+    }
+  }
+  void top;
+}
+function nyBalloons(k) {
+  const tx = POST_X + 3, ty = 138;
+  const balls = [[POST_X - 10, 94, '#e6b84e'], [POST_X + 6, 82, '#c9ccd4'], [POST_X + 15, 104, '#3f4f8f']];
+  for (const [x, y] of balls) { const pts = []; for (let i = 0; i <= 8; i++) { const u = i / 8; pts.push([x + (tx - x) * u + Math.sin(u * Math.PI * 2) * 1.4, y + 11 + (ty - y - 11) * u]); } k.line(pts, '#8a7a6a', 0.7, { smooth: true }); }
+  for (const [x, y, c] of balls) {
+    k.raw(`<ellipse cx="${f(x + 1.6)}" cy="${f(y + 2.4)}" rx="9" ry="10.8" fill="#1f1820" opacity=".18"/>`);
+    k.blob(x, y, 9, 10.8, c, { n: 12, lump: 0.02, sh: false });
+    k.raw(`<path d="M${f(x - 2)} ${f(y + 10.6)}l2 2.6l2 -2.6z" fill="${k.T(mix(c, '#3b2f2a', 0.25))}"/>`);
+    k.raw(`<ellipse cx="${f(x - 3.2)}" cy="${f(y - 4)}" rx="2" ry="3.6" fill="#ffffff" opacity=".7" transform="rotate(-20 ${f(x - 3.2)} ${f(y - 4)})"/>`);
+  }
+  bow(k, tx, ty - 1, 0.75, '#e6b84e');
+}
+function nyChain(k, rail) {
+  const pins = GARLAND_PINS[rail] || [4, 68, 132, 196, 260, 324, 388], y0 = RAIL_Y + 6, sag = GARLAND_PINS[rail] ? 13 : 10;
+  for (let s = 0; s < pins.length - 1; s++) {
+    const a = pins[s], b = pins[s + 1], links = Math.max(6, Math.round((b - a) / 7));
+    for (let i = 0; i < links; i++) {
+      const t = (i + 0.5) / links, x = a + (b - a) * t, y = y0 + sag * 4 * t * (1 - t), ang = Math.atan2(sag * 4 * (1 - 2 * t), b - a) * 180 / Math.PI;
+      const c = NY_COLS[(i + s) % NY_COLS.length];
+      k.raw(`<g transform="translate(${f(x)} ${f(y)}) rotate(${f(ang + (i % 2 ? 0 : 90) * 0)})">`
+        + (i % 2 ? `<ellipse cx="0" cy="0" rx="4.4" ry="1.6" fill="none" stroke="${k.T(c)}" stroke-width="1.8"/>` : `<ellipse cx="0" cy="0" rx="4.2" ry="2.8" fill="none" stroke="${k.T(c)}" stroke-width="1.6"/>`)
+        + `</g>`);
+    }
+  }
+  // a gold paper star at each pin
+  for (const x of pins.slice(1, -1)) {
+    const st = []; for (let i = 0; i < 10; i++) { const r = i % 2 ? 2.4 : 5.6, a = -Math.PI / 2 + i * Math.PI / 5; st.push(`${f(x + Math.cos(a) * r)} ${f(y0 - 1 + Math.sin(a) * r)}`); }
+    k.raw(`<path d="M${st.join('L')}Z" transform="translate(1 1.4)" fill="#1f1820" opacity=".2"/><path d="M${st.join('L')}Z" fill="${k.T('#e6b84e')}" stroke="${k.T('#b8891f')}" stroke-width=".6"/>`);
+  }
+}
+function nyConfetti(k) {
+  for (let i = 0; i < 34; i++) {
+    const x = 10 + k.rnd() * (W - 20), y = FLOOR_Y + 10 + Math.pow(k.rnd(), 1.6) * 110, c = NY_COLS[i % NY_COLS.length];
+    if (i % 3) k.raw(`<rect x="${f(x)}" y="${f(y)}" width="3.2" height="1.6" fill="${k.T(c)}" transform="rotate(${f(k.rnd() * 180)} ${f(x)} ${f(y)})" opacity=".9"/>`);
+    else k.dot(x, y, 1.2, c, { o: 0.9 });
+  }
+}
+const NEW_YEAR = {
+  floor: (dk, rid) => { nyChain(dk, REGION[rid]?.porch.rail); nyConfetti(dk); },
+  frame: (dk) => { nyStreamers(dk); nyBalloons(dk); return false; },   // the warm porch lights stay
+};
+
+export const HOLIDAY_ART = { christmas: CHRISTMAS, new_year: NEW_YEAR };
+
 function holidayFloor(k, hol) {
-  const art = HOLIDAY_ART[hol]?.[k.rid];
+  const art = HOLIDAY_ART[hol];
   if (!art) return;
-  decorLayer(k, 'floor', (dk) => { if (art.garland) xmasGarland(dk, art.garland, REGION[k.rid]?.porch.rail); if (art.luminarias) luminarias(dk, dk.lit); });
+  decorLayer(k, 'floor', (dk) => art.floor(dk, k.rid));
 }
 function holidayFrame(k, hol, lit) {
-  const art = HOLIDAY_ART[hol]?.[k.rid];
+  const art = HOLIDAY_ART[hol];
   if (!art) return false;
-  decorLayer(k, 'frame', (dk) => { xmasBulbs(dk, lit, art.bulbs); xmasWreath(dk, art.wreath); });
-  return true;
+  let own = false;
+  decorLayer(k, 'frame', (dk) => { own = art.frame(dk, k.rid, lit); });
+  return own;
 }
 
 function porch(k, R, { rail = true, lights, lamps, items, hooks, holiday } = {}) {

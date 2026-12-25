@@ -16,7 +16,7 @@ Ideas, open questions and unbuilt plans. Nothing here is decided. When Monti app
 
 - **Holidays, the rest of the list** (Monti liked Claude's list on 2026-12-25 with the changes in
   [DECISIONS.md](DECISIONS.md); Christmas is built, the others are to come in date order). Proposed lengths:
-  New Year (December 27 to January 1, fireworks shared with the Fourth), Lunar New Year (15 days, red lanterns),
+  New Year (December 27 to January 1, fireworks; built in 1.22.0), Lunar New Year (15 days, red lanterns),
   Valentine's Day (3 days, a heart garland), Easter (Good Friday to Easter Monday, painted eggs), Pride (all of June,
   all three US homes), Fourth of July (July 3 to 5, fireworks on the 4th, all three US homes), Halloween (the week up to
   October 31), Day of the Dead (November 1 and 2, Desert Canyon), Diwali (5 days, oil lamps), Hanukkah (8 nights, one

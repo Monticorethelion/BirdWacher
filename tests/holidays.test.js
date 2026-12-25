@@ -39,7 +39,7 @@ test('holidays: every home gets Christmas unless the player turned it off; no ho
     assert.equal(holidayOn(r, local(2026, 12, 20), null)?.id, 'christmas', r);
     assert.equal(holidayOn(r, local(2026, 12, 20), { christmas: false }), null, `${r}: switched off`);
     assert.equal(holidayOn(r, local(2026, 11, 20), null), null, `${r}: not in November`);
-    assert.ok(HOLIDAY_ART.christmas[r], `${r}: has its own Christmas dress`);
+    assert.ok(HOLIDAY_ART.christmas.homes[r], `${r}: has its own Christmas dress`);
   }
   assert.equal(holidayOn(null, local(2026, 12, 20), null), null);
   for (const h of HOLIDAYS) assert.ok(h.name && h.blurb && h.from && h.to, h.id);
@@ -103,7 +103,7 @@ test('holidays: coloured bulbs glow after dark and stand unlit by day; luminaria
   for (const regionId of SCENERY_REGIONS) {
     const day = porchLayersSVG({ regionId, timeOfDay: 'day', holiday: 'christmas' }).frame;
     const night = porchLayersSVG({ regionId, timeOfDay: 'night', holiday: 'christmas' }).frame;
-    const style = HOLIDAY_ART.christmas[regionId].bulbs;
+    const style = HOLIDAY_ART.christmas.homes[regionId].bulbs;
     if (style === 'c9') for (const c of ['#3f6fc8', '#3f9a5a']) assert.ok(night.includes(`stop-color="${c}"`), `${regionId}: a ${c} glow at night`);
     assert.equal(glowOf(day), 0, `${regionId}: no glow by day`);
     assert.ok(glowOf(night) >= 10, `${regionId}: every bulb glows at night`);
@@ -160,5 +160,28 @@ test('holidays: a Christmas visitor can wear a tiny Santa hat, in every pose, an
     const hat = birdSVG(b.id, { pose, size: 64, props: false, hat: 'santa' });
     assert.ok(!/NaN|undefined/.test(hat), `${b.id} ${pose}: clean`);
     if (pose !== 'sleep') assert.ok(hat.includes('class="bird-hat"'), `${b.id} ${pose}: wears it`);
+  }
+});
+
+test('holidays: New Year takes over on December 27 and runs through January 1, with fireworks on its last two evenings', async () => {
+  const { fireworksOn } = await import('../js/data/holidays.js');
+  const { fireworkSVG, FIREWORK_KINDS } = await import('../js/art/fireworks.js');
+  const r = 'english_hedgerow';
+  for (const [y, m, d, want] of [[2026, 12, 26, 'christmas'], [2026, 12, 27, 'new_year'], [2026, 12, 31, 'new_year'], [2027, 1, 1, 'new_year'], [2027, 1, 2, null]]) {
+    assert.equal(holidayOn(r, local(y, m, d), null)?.id ?? null, want, `${m}/${d}`);
+  }
+  assert.equal(holidayOn(r, local(2026, 12, 29), { new_year: false }), null, 'switched off');
+  for (const [y, m, d, hr, want] of [[2026, 12, 30, 22, false], [2026, 12, 31, 12, false], [2026, 12, 31, 17, true], [2026, 12, 31, 23, true], [2027, 1, 1, 0, true], [2027, 1, 1, 4, true], [2027, 1, 1, 6, false], [2027, 1, 1, 21, true], [2027, 1, 2, 1, false]]) {
+    assert.equal(!!fireworksOn(r, local(y, m, d, hr), null), want, `${m}/${d} ${hr}:00`);
+  }
+  assert.equal(fireworksOn(r, new Date(2026, 11, 31, 23, 45).getTime(), null).busy, true, 'busiest round midnight');
+  assert.equal(fireworksOn(r, local(2026, 12, 31, 21), null).busy, false);
+  assert.equal(fireworksOn(r, local(2026, 12, 31, 21), { new_year: false }), null);
+  for (const kind of FIREWORK_KINDS) { const s = fireworkSVG({ seed: kind, kind }); assert.ok(s.startsWith('<svg') && !/NaN|undefined/.test(s), kind); }
+  for (const regionId of SCENERY_REGIONS) for (const timeOfDay of TIMES_OF_DAY) {
+    const plain = porchLayersSVG({ regionId, timeOfDay }), L = porchLayersSVG({ regionId, timeOfDay, holiday: 'new_year' });
+    assertClean(L.floor, `${regionId} ${timeOfDay} floor`); assertClean(L.frame, `${regionId} ${timeOfDay} frame`);
+    assert.ok(L.frame.length > plain.frame.length + 1500 && L.floor.length > plain.floor.length + 1500, `${regionId} ${timeOfDay}: dressed`);
+    if (timeOfDay === 'night') assert.ok(L.frame.includes('stop-color="#ffe39a"'), `${regionId}: the warm porch lights stay on`);
   }
 });

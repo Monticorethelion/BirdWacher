@@ -379,6 +379,13 @@ regional."). Christmas comes first; the rest of the agreed list follows in date 
   sleigh and four reindeer, the lead one with a glowing red nose, cross the sky every minute or two, far off and behind
   the porch frame like the birds. Not with reduced motion, and not with Christmas switched off.
 - **A bird in a tiny Santa hat.** While Christmas is up, about one visitor in four wears a little red Santa hat for its whole visit (on the porch and on its card; owls and photos stay as they are).
+- **New Year, December 27 to January 1** (Monti: "New year's can take over on the 27th through the first"). The same
+  at every home: crepe streamers twisted along the beam with curly ends, a bunch of three balloons tied to the corner
+  post, a paper chain with gold stars on the railing and a little confetti on the boards. The warm porch lights stay.
+- **Fireworks** (Monti: "Fireworks for 4th of July and new years") on December 31 and January 1 from 5 PM to 5 AM
+  (the porch's dusk and night), bursting far off in the sky behind the porch frame every few seconds, faster in the
+  half hour either side of midnight on New Year's Eve. Three kinds of burst (round, willow, ring) in party colours
+  (`js/art/fireworks.js`, to be shared with the Fourth of July). Not with reduced motion.
 - **Settings, "Holiday decorations":** a switch per holiday (Christmas on by default). The save keeps only choices
   that differ from the default (`holidays`, an optional field; no save version change).
 - **Preview on the porch** (Settings): show any holiday at dawn, day, dusk or night right away, or "Christmas Eve, with
