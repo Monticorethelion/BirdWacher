@@ -1,7 +1,7 @@
 // Porch views for english_hedgerow: a village green (duck pond, church spire, a row of cottages and the pub), and a
 // chalk-cliff seaside village (a little harbour with fishing boats, a row of beach huts on the shingle).
 export default function views(h) {
-  const { W, mix, part, at, snowCol, along, snowOn, bareTree, litter, windowGlow, tuftTall, breaker, flowerSpike } = h;
+  const { W, mix, part, at, snowCol, along, snowOn, bareTree, litter, windowGlow, tuftTall, breaker, flowerSpike, frond } = h;
   const r1 = (n) => Math.round(n * 10) / 10;
   // many small strokes (or dots: a one-point list) of one colour drawn as a single path, so texture stays light
   const strokes = (k, segs, col, w, o = 1) => { if (segs.length) k.raw(`<path d="${segs.map((P) => 'M' + P.map(([x, y]) => `${r1(x)} ${r1(y)}`).join('L') + (P.length === 1 ? 'h0' : '')).join('')}" fill="none" stroke="${k.T(col)}" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round"${o < 1 ? ` opacity="${o}"` : ''}/>`); };
@@ -34,19 +34,18 @@ export default function views(h) {
   // the cottage row, far to near: it runs down the lane from the pub by the church to the near left corner, each one
   // bigger as it comes closer. x / by: the wall's left foot on the page, s: its scale; w, h, rh: wall and roof (unscaled)
   const COTS = [
-    { x: 112, by: 247, s: 1.05, w: 46, h: 38, rh: 14, wall: '#f3ecdc', roof: '#5f5c64', door: '#3a3436', chim: [6, 40], pub: true },
-    { x: 84, by: 252, s: 1.14, w: 26, h: 27, rh: 12, wall: '#e8c6bc', roof: TILE, door: '#d8a83a', chim: [19] },
-    { x: 48, by: 266, s: 1.36, w: 25, h: 25, rh: 11, wall: '#efe3c4', roof: SLATE, door: '#3f6a4a', chim: [6] },
-    // the near end of the row stands forward by the lane and turns its gable end to us
-    { x: 12, by: 290, s: 1.5, w: 25, h: 26, rh: 17, wall: '#b5654c', roof: TILE, door: '#2f5a7a', chim: [], brick: true, gable: true },
+    { x: 118, by: 247, s: 1.0, w: 46, h: 38, rh: 14, wall: '#f3ecdc', roof: '#5f5c64', door: '#3a3436', chim: [6, 40], pub: true },
+    { x: 89, by: 253, s: 1.1, w: 26, h: 27, rh: 12, wall: '#e8c6bc', roof: TILE, door: '#d8a83a', chim: [19] },
+    // the near end of the row: a brick cottage turning its gable end to us
+    { x: 54, by: 267, s: 1.3, w: 25, h: 26, rh: 17, wall: '#b5654c', roof: TILE, door: '#2f5a7a', chim: [], brick: true, gable: true },
   ];
   const laneTop = (x) => (x < 160 ? 300 - (x + 10) * 0.31 : 247.4 + (x - 160) * 0.01);
   const HCX = 402, HCY = 246;             // the horse chestnut on the green (right edge, behind the corner post, clear of the feeder)
   // its crown lobes [dx, dy, r, shade]: the top kept right of x 350, the low boughs reaching left below the feeder's zone
   const HC_LOBES = [[-16, -16, 22, 0], [12, -22, 24, 1], [-30, 8, 18, 1], [-46, 38, 20, 0], [-20, 40, 24, 1], [14, 36, 24, 0], [-6, 12, 24, 2], [-34, 28, 14, 2]];
   const PCX = 286, PCY = 306;             // the duck pond
-  const HOLLY = [94, 322];
-  const DUCKS = [[250, 306, 1], [264, 310, 0], [300, 303, 1], [313, 309, 0], [330, 305, 1]];
+  const HOLLY = [58, 326];
+  const DUCKS = [[252, 305, 1], [263, 309, 0], [298, 303, 1], [308, 308, 0], [328, 305, 1]];
   const inCot = (k, c, fn) => { k.raw(`<g transform="translate(${c.x} ${c.by}) scale(${c.s})">`); fn(); k.raw('</g>'); };
 
   // a cottage seen from the front, drawn with its wall's left foot at 0,0: chimney stacks with pots on the ridge, a roof
@@ -128,12 +127,12 @@ export default function views(h) {
     for (const [dx, dy] of [[-40, 44], [-16, 48], [12, 44], [-12, -8], [-26, 14]]) k.blob(HCX + dx, HCY + dy, 6, 2.4, mix(cols[0], '#1f2a1c', 0.35), { n: 7, sh: false, o: 0.5 });
   };
   // a mallard on the water: drakes grey with a green head, ducks mottled brown
-  const duck = (k, x, y, drake) => {
-    k.blob(x, y, 5, 2.3, drake ? '#9a8e80' : '#8a6a4a', { n: 7, sh: false });
-    k.cut([[x + 3.6, y - 0.6, 1], [x + 6.6, y - 2.6, 1], [x + 5.4, y + 0.4, 1]], drake ? '#3b3530' : '#7a5a3e', { sh: false, smooth: false, jit: 0.1 });
-    k.dot(x - 4, y - 2.6, 1.8, drake ? '#2f6a4a' : '#8a6a4a');
-    k.line([[x - 5.4, y - 2.4], [x - 7.4, y - 1.9]], '#d8a83a', 1);
-    k.line([[x - 5, y + 2.8], [x + 4, y + 3]], POND_L, 0.7, { o: 0.8 });
+  const duck = (k, x, y, drake, s = 0.7) => {
+    k.blob(x, y, 5 * s, 2.3 * s, drake ? '#9a8e80' : '#8a6a4a', { n: 7, sh: false });
+    k.cut([[x + 3.6 * s, y - 0.6 * s, 1], [x + 6.6 * s, y - 2.6 * s, 1], [x + 5.4 * s, y + 0.4 * s, 1]], drake ? '#3b3530' : '#7a5a3e', { sh: false, smooth: false, jit: 0.05 });
+    k.dot(x - 4 * s, y - 2.6 * s, 1.8 * s, drake ? '#2f6a4a' : '#8a6a4a');
+    k.line([[x - 5.4 * s, y - 2.4 * s], [x - 7.4 * s, y - 1.9 * s]], '#d8a83a', 0.8);
+    k.line([[x - 5 * s, y + 2.8 * s], [x + 4 * s, y + 3 * s]], POND_L, 0.6, { o: 0.8 });
   };
 
   const village = {
@@ -146,6 +145,12 @@ export default function views(h) {
         for (const [x, y, r] of [[20, hz - 6, 14], [56, hz - 12, 16], [92, hz - 8, 14], [130, hz - 12, 16], [158, hz - 6, 12], [244, hz - 4, 14], [276, hz, 11], [312, hz + 2, 12], [350, hz, 10]]) k.blob(x, y, r, r * 0.8, x > 230 ? FAR_T : (x % 3 ? BACK_T : BACK_TD), { lump: 0.14, n: 9, so: 0.08, sh: x < 230 });
       });
       k.torn((x) => hz + 6 + Math.sin(x / 70) * 1.6, FAR_G, { jag: 0.8, so: 0.06 });
+      // a field hedge running back from the end of the row, a hedgerow oak in it
+      part(k, 'fieldHedge', () => {
+        for (let x = -12; x < 62; x += 7) k.blob(x, 238 - (x + 12) * 0.12 + k.J(0.8), 6.4, 4.2, x % 2 ? BACK_TD : BACK_T, { lump: 0.2, n: 8, so: 0.08, sh: false });
+        k.line([[24, 236], [24, 222]], '#5f4a3a', 2.2);
+        for (const [dx, dy, r] of [[-6, -20, 9], [6, -22, 9], [0, -28, 9]]) k.blob(24 + dx, 236 + dy, r, r * 0.82, dx ? BACK_TD : BACK_T, { lump: 0.14, n: 9, so: 0.1 });
+      });
       // the church: a flint nave, a stone tower with louvred belfry and a clock, and a tall lead spire with a vane
       const tx = 204, tw = 20, ttop = 172, nave = [162, 204], cb = 242;
       k.poly([[nave[0] - 2, 218], [nave[0] + 3, 208], [nave[1], 208], [nave[1], 218]], SLATE, { jit: 0.3 });
@@ -178,7 +183,7 @@ export default function views(h) {
       }));
       // hollyhocks against the cottage walls
       part(k, 'hollyhocks', () => {
-        for (const [x, hh, col] of [[78, 24, '#e0607a'], [82, 20, '#f0a0b4'], [43, 28, '#c8385a'], [6, 34, '#f4e0e4'], [11, 30, '#e0607a'], [104, 22, '#f0a0b4']]) flowerSpike(k, x, laneTop(x) + 1, hh, col, 6);
+        for (const [x, hh, col] of [[86, 22, '#e0607a'], [90, 19, '#f0a0b4'], [48, 28, '#c8385a'], [52, 25, '#f4e0e4'], [112, 20, '#f0a0b4']]) flowerSpike(k, x, laneTop(x) + 1, hh, col, 6);
       });
       // the lane down past the row and along the churchyard, a kerb on the green side
       const lt = along(-10, W + 10, 10, laneTop);
@@ -217,15 +222,15 @@ export default function views(h) {
       k.rect(pb[0] + 1.8, pb[1] - 18, 6.4, 13.4, lit(k) ? '#ffe8a8' : '#3f4a50', { sh: false, jit: 0.1, raw: lit(k) });
       strokes(k, [[[pb[0] + 1.8, pb[1] - 13.6], [pb[0] + 8.2, pb[1] - 13.6]], [[pb[0] + 1.8, pb[1] - 9.2], [pb[0] + 8.2, pb[1] - 9.2]], [[pb[0] + 5, pb[1] - 18], [pb[0] + 5, pb[1] - 4.6]]], '#c8322a', lit(k) ? 0.6 : 0.9);
       k.rect(156, 262, 5, 10, '#c8322a', { jit: 0.1, so: 0.2 }); k.blob(158.5, 262, 3, 1.6, '#2f2a2a', { n: 6, sh: false });
-      const lp = [38, 310];
+      const lp = [97, 320];
       k.line([[lp[0], lp[1]], [lp[0], lp[1] - 40]], '#2f3236', 2, { sh: true });
       k.line([[lp[0] - 2, lp[1]], [lp[0] + 2, lp[1]]], '#2f3236', 3);
       if (lit(k)) k.glow(lp[0], lp[1] - 45, 30, k.m.glow, 0.6);
       k.poly([[lp[0] - 3.6, lp[1] - 40], [lp[0] - 4.4, lp[1] - 48], [lp[0] + 4.4, lp[1] - 48], [lp[0] + 3.6, lp[1] - 40]], lit(k) ? '#ffe8a8' : '#cfd6d8', { sh: false, jit: 0.1, raw: lit(k) });
       k.poly([[lp[0] - 5.4, lp[1] - 48], [lp[0], lp[1] - 52], [lp[0] + 5.4, lp[1] - 48]], '#2f3236', { sh: false, jit: 0.1 });
-      const bx = 112, byy = 322;
-      k.rect(bx, byy - 11, 32, 3, '#8a6a48', { jit: 0.2, so: 0.18 }); k.rect(bx, byy - 6, 32, 3, '#9a7a54', { jit: 0.2, so: 0.18 });
-      for (const x of [bx + 2, bx + 29]) k.line([[x, byy - 6], [x, byy + 1]], '#5a4232', 1.6);
+      const bx = 106, byy = 328;
+      k.rect(bx, byy - 16, 44, 4, '#8a6a48', { jit: 0.2, so: 0.18 }); k.rect(bx, byy - 9, 44, 4, '#9a7a54', { jit: 0.2, so: 0.18 });
+      for (const x of [bx + 3, bx + 41]) k.line([[x, byy - 16], [x, byy + 1.4]], '#5a4232', 2.2);
       at(k, 'bench');
       // the near green: tufts, clover and daisies; the grass carries on under the porch
       tufts(k, 50, -6, W + 6, 268, 344, 0.8, TUFT, 0.7);
@@ -241,8 +246,13 @@ export default function views(h) {
           [FAR]: '#cdd6d2', [FAR_T]: '#b9b4b4', [BACK_T]: '#9a8e8e', [BACK_TD]: '#8a7e80', [FAR_G]: '#c4ccc4', [GRASS]: '#b4c0a8', [GRASS_D]: '#a2ae9a', [GRASS_L]: '#cdd6c8',
           [GRASS_N]: '#a0ac98', [TUFT]: '#8e9884', [POND]: '#94adb8', [POND_D]: '#7e98a4', [BANKP]: '#8a8a70', [REED]: '#a89a6a', [PATH]: '#cfc6b0',
         },
-        hide: ['baskets', 'hollyhocks', 'chestnut', 'daisies', 'iris', 'backTrees', 'mow'],
+        hide: ['baskets', 'hollyhocks', 'chestnut', 'daisies', 'iris', 'backTrees', 'mow', 'fieldHedge'],
         at: {
+          // the field hedge cut back to brown twigs, the oak in it bare
+          fieldHedge(k) {
+            for (let x = -12; x < 62; x += 7) k.blob(x, 239 - (x + 12) * 0.12, 6.4, 3.4, x % 2 ? '#7e6e66' : '#8a7a70', { lump: 0.3, n: 8, sh: false, o: 0.9 });
+            bareTree(k, 24, 237, 30, 1.8, '#5e4e4a');
+          },
           // the woods behind stand bare and brown against a pale sky
           backTrees(k, hz) { for (const [x, hh, w] of [[22, 30, 1.8], [56, 34, 2], [92, 26, 1.6], [130, 36, 2.1], [158, 24, 1.5], [246, 24, 1.4], [278, 18, 1.2], [314, 20, 1.2]]) bareTree(k, x, hz + 4, hh, w, '#5e4e4a'); },
           church(k) { k.poly([[160.4, 214], [165, 207.2], [204, 207.2], [204, 214], [192, 212.6], [178, 214.4]], snowCol(k), { jit: 0.3, so: 0.08 }); },
@@ -263,7 +273,8 @@ export default function views(h) {
           // hoar frost silvering the grass, a thin snow lying in the hollows
           near(k) {
             // molehills thrown up across the green
-            for (const [x, y, s] of [[60, 298, 0.8], [228, 334, 1], [128, 344, 1.1], [300, 360, 1.2], [40, 380, 1.3], [200, 400, 1.4], [340, 470, 1.6]]) { k.blob(x, y - 1.6 * s, 6 * s, 3.4 * s, '#7a6454', { lump: 0.3, n: 9, so: 0.1 }); dots(k, [[x - 2 * s, y - 3 * s], [x + 1.4 * s, y - 3.6 * s]], '#8a7260', 1.4 * s, 0.8); }
+            // molehills under a cap of snow, only a dark rim showing at the foot
+            for (const [x, y, s] of [[228, 336, 1], [40, 384, 1.3], [210, 404, 1.4], [340, 474, 1.6]]) { k.blob(x, y - 1.6 * s, 6.4 * s, 3.4 * s, '#8a7a6c', { lump: 0.2, n: 9, so: 0.12 }); k.blob(x - 0.4 * s, y - 2.6 * s, 5.6 * s, 2.9 * s, snowCol(k), { lump: 0.2, n: 9, sh: false }); }
             dots(k, scatter(k, 160, -6, W + 6, 262, 560), snowCol(k), 1.6, 0.7);
             strokes(k, Array.from({ length: 50 }, () => { const x = k.rnd() * W, y = 270 + k.rnd() * 290; return tuftSeg(x, y, 0.8 + (y - 270) / 300); }), snowCol(k), 0.9, 0.55);
           },
@@ -280,13 +291,13 @@ export default function views(h) {
             for (const [dx, dy, r] of HC_LOBES) for (let i = 0; i < 3; i++) {
               const a = k.rnd() * 6.28, d = Math.sqrt(k.rnd()) * r * 0.75, x = HCX + dx + Math.cos(a) * d, y = HCY + dy + Math.sin(a) * d * 0.8 - 2;
               const t = Math.max(-0.7, Math.min(0.7, (x - HCX + 8) / 40)), ux = Math.sin(t), uy = -Math.cos(t), L = 4.2, b = 1.3;
-              k.cut([[x - uy * b, y + ux * b, 1], [x + ux * L, y + uy * L, 1], [x + uy * b, y - ux * b, 1]], '#f6efd6', { smooth: false, sh: false, jit: 0.1 });
-              pinks.push([x + ux * L * 0.45, y + uy * L * 0.45]);
+              k.blob(x + ux * L * 0.4, y + uy * L * 0.4, b * 1.2, L * 0.55, '#f6efd6', { n: 7, sh: false, lump: 0.1 });
+              pinks.push([x + ux * L * 0.4, y + uy * L * 0.4 + 0.6]);
             }
-            dots(k, pinks, '#e48aa0', 1);
+            dots(k, pinks, '#e48aa0', 1.1);
           },
           // a pink flowering cherry on the green, ducklings on the pond
-          bench(k) { k.line([[72, 326], [73, 300]], '#5a4232', 3); for (const [dx, dy, r] of [[-11, -34, 13], [9, -36, 14], [-1, -46, 13], [13, -24, 10], [-13, -22, 10]]) h.crown(k, 73 + dx, 326 + dy, r, '#f0b4c8', '#fbe0ea', 5); },
+          bench(k) { k.line([[62, 326], [63, 300]], "#5a4232", 3); for (const [dx, dy, r] of [[-11, -34, 13], [9, -36, 14], [-1, -46, 13], [13, -24, 10], [-13, -22, 10]]) h.crown(k, 63 + dx, 326 + dy, r, '#f0b4c8', '#fbe0ea', 5); },
           pond(k) { for (const [x, y] of [[274, PCY + 7], [280, PCY + 8.6], [286, PCY + 7.6], [292, PCY + 9]]) k.blob(x, y, 1.9, 1.2, '#7a6a3a', { n: 6, sh: false }); },
           // daffodils along the verge and round the tree, crocuses in the grass
           green(k) {
@@ -301,9 +312,9 @@ export default function views(h) {
         at: {
           // bunting strung down the row for the village fete
           cottages(k) {
-            const P = (t) => [-4 + t * 168, 230 - t * 30 + Math.sin(t * Math.PI) * 6 + Math.sin(t * Math.PI * 3) * 1.6];
+            const P = (t) => [62 + t * 104, 222 - t * 22 + Math.sin(t * Math.PI) * 5 + Math.sin(t * Math.PI * 3) * 1.2];
             k.line(Array.from({ length: 13 }, (_, i) => P(i / 12)), '#5a5048', 0.5, { smooth: true });
-            for (let i = 0; i < 22; i++) { const t = (i + 0.5) / 22, [x, y] = P(t), s = 1.5 - t * 0.5; k.poly([[x - 2.2 * s, y], [x + 2.2 * s, y + 0.2], [x, y + 4.4 * s]], ['#c8322a', '#f4efe2', '#3f6aa8', '#f2c14e'][i % 4], { sh: false, jit: 0.1 }); }
+            for (let i = 0; i < 15; i++) { const t = (i + 0.5) / 15, [x, y] = P(t), s = 1.3 - t * 0.35; k.poly([[x - 2.2 * s, y], [x + 2.2 * s, y + 0.2], [x, y + 4.4 * s]], ['#c8322a', '#f4efe2', '#3f6aa8', '#f2c14e'][i % 4], { sh: false, jit: 0.1 }); }
           },
         },
       },
@@ -339,10 +350,10 @@ export default function views(h) {
   // the railing where birds perch; the bank below the huts is drawn on the page itself (from BANK_Y down)
   const SH = 200, SHORE = 288, HUT_BASE = 336, DY = 36, BANK_Y = HUT_BASE + 10 - DY, CL = 24;
   const SEA = '#6fa3bc', SEA_L = '#b2d4de', SEA_D = '#5a8ca8', SEA_F = '#8fb9cc';
-  const CHALK = '#efece1', CHALK_S = '#d8d2c2', CHALK_D = '#bdb6a6', CHALK_F = '#e2e2da', CHALK_FT = '#b4ccaa';
+  const CHALK = '#f8f6ef', CHALK_S = '#dcd8cc', CHALK_D = '#b8b2a4', FLINTB = '#9c978c', CHALK_F = '#e2e2da', CHALK_FT = '#b4ccaa';
   const TURF = '#8dbb68', TURF_D = '#76a656', DOWN = '#9cc27a', DOWN_D = '#86b066', GORSE = '#4f7a44', GORSE_L = '#5f8a4e';
   const SHINGLE = '#cfc4ae', SHINGLE_D = '#b3a78f', SHINGLE_W = '#a89c86', PEB = '#9a8e7c', PEB_L = '#e6dfd0', PEB_M = '#bcae98';
-  const BANK = '#9cc274', BANK_D = '#86b062', BTUFT = '#6f9a4e', PROM = '#d8d2c4', WALLC = '#b5ad9c', WALL_T = '#cdc6b4', WALL_D = '#8f8878', TIMBER = '#6e5a46';
+  const BANK = '#a9c172', BANK_D = '#98b062', BTUFT = '#7a9449', PROM = '#d8d2c4', WALLC = '#b5ad9c', WALL_T = '#cdc6b4', WALL_D = '#8f8878', TIMBER = '#6e5a46';
   // the huts: three, two and three, with gaps between the groups (x, width, paint)
   const HUTS = [[92, 21, '#e2574a'], [115, 19, '#f4efe2'], [136, 22, '#5fa8c8'], [178, 20, '#f2c14e'], [200, 21, '#7cbf9a'], [244, 19, '#e99ab0'], [265, 22, '#3f6a9a'], [289, 20, '#f4efe2']];
   const cliffTop = (x) => CL + (x < 20 ? 156 + x * 0.1 : x < 70 ? 158 + (x - 20) * 0.24 : x < 104 ? 170 + (x - 70) * 0.5 : 187 + (x - 104) * 0.95);
@@ -373,6 +384,21 @@ export default function views(h) {
     k.poly([[x + 0.8, y - 3], [x + 4.6, y - 11], [x + 8.6, y - 11], [x + 6.4, y - 3]], c1, { sh: false, jit: 0.1 });
     k.poly([[x + 2.6, y - 7], [x + 4.6, y - 11], [x + 6.6, y - 11], [x + 4.6, y - 7]], c2, { sh: false, jit: 0.05, o: 0.9 });
   };
+  // tiny holidaymakers: standing (a body and a head) or sitting on the shingle
+  const person = (k, x, y, col, sit, s = 1) => {
+    if (sit) { k.line([[x, y - 0.6], [x + 3 * s, y - 0.6]], '#d8a888', 1.4 * s); k.line([[x, y - 1], [x, y - 4.4 * s]], col, 2.6 * s); k.dot(x, y - 5.8 * s, 1.1 * s, '#e2b494'); return; }
+    k.line([[x - 0.6 * s, y], [x - 0.6 * s, y - 2.6 * s]], '#3f4a5a', 1 * s); k.line([[x + 0.6 * s, y], [x + 0.6 * s, y - 2.6 * s]], '#3f4a5a', 1 * s);
+    k.line([[x, y - 2.8 * s], [x, y - 6 * s]], col, 2.6 * s); k.dot(x, y - 7.4 * s, 1.15 * s, '#e2b494');
+  };
+  const parasol = (k, x, y, c1, c2) => {
+    k.line([[x, y], [x + 0.8, y - 13]], '#7a6a5a', 0.8);
+    k.cut([[x - 8.4, y - 10.6, 1], [x - 4, y - 14.4], [x + 0.8, y - 15.4], [x + 5.6, y - 14.4], [x + 10, y - 10.6, 1]], c1, { jit: 0.1, so: 0.16 });
+    k.poly([[x - 2.4, y - 10.8], [x - 1.4, y - 14.8], [x + 2.6, y - 14.9], [x + 3.6, y - 10.8]], c2, { sh: false, jit: 0.05 });
+  };
+  const windbreak = (k, x0, x1, y, c1, c2) => {
+    k.poly([[x0, y + 0.6], [x0, y - 6], [x1, y - 6.6], [x1, y + 0.4]], k.pat('stripes', c1, c2, 4), { sh: true, jit: 0.2 });
+    strokes(k, [x0, (x0 + x1) / 2, x1].map((x) => [[x, y + 1.6], [x, y - 7]]), '#8a6a48', 0.8);
+  };
   // an inshore fishing boat: a wheelhouse forward of a short mast, a white sheer line
   function boat(k, x, y, s, hull, house) {
     k.line([[x - 3 * s, y - 2], [x - 3 * s, y - 20 * s]], '#5a4a3e', 0.9);
@@ -386,18 +412,12 @@ export default function views(h) {
   // a fat cushion of sea thrift, pink in late spring
   const thrift = (k, x, y, s, flower) => { k.blob(x, y, 4 * s, 2.2 * s, '#6f8a4e', { n: 7, sh: false }); if (flower) dots(k, [[x - 2 * s, y - 2 * s], [x + 0.4 * s, y - 2.8 * s], [x + 2.4 * s, y - 1.8 * s], [x - 0.8 * s, y - 1 * s]], '#e88aa8', 2.4 * s); };
   const gorse = (k, x, y, r, bloom) => { k.blob(x, y, r, r * 0.62, GORSE, { lump: 0.2, n: 10, so: 0.14 }); k.blob(x - r * 0.2, y - r * 0.2, r * 0.6, r * 0.3, GORSE_L, { lump: 0.2, n: 8, sh: false }); if (bloom) dots(k, Array.from({ length: Math.round(r * bloom) }, () => [x + k.J(r * 0.8), y - r * 0.1 + k.J(r * 0.4)]), '#f2c832', 1.8); };
-  // a clump of bracken: a few arching fronds, each a rib with its pinnae (strokes, gathered into one path per colour)
-  const brackenSegs = (x, y, s) => {
-    const out = [];
-    for (const [a, l] of [[-146, 13], [-96, 15], [-40, 13]]) {
-      const r = a * Math.PI / 180, L = l * s, P = (t) => [x + Math.cos(r) * L * t, y + Math.sin(r) * L * t + L * 0.42 * t * t];
-      out.push([P(0), P(0.5), P(1)]);
-      for (const t of [0.35, 0.6, 0.85]) { const [px, py] = P(t), q = L * 0.2 * (1.1 - t); out.push([[px - q * 0.7, py - q], [px, py], [px + q * 0.7, py - q]]); }
-    }
-    return out;
-  };
-  const bracken = (k, spots, cols, w = 1) => cols.forEach((c, j) => strokes(k, spots.filter((_, i) => i % cols.length === j).flatMap(([x, y, s]) => brackenSegs(x, y, s)), c, w));
-  const GORSES = [[30, 164 + CL, 8], [60, 168 + CL, 6], [98, 182 + CL, 7], [380, 218, 6], [20, 398, 16], [352, 384, 18], [80, 520, 20], [330, 512, 22]];
+  // a clump of bracken: two or three arching fronds, each a curved stem with tapering leaflets
+  const bracken = (k, spots, cols) => spots.forEach(([x, y, s], i) => {
+    const n = 2 + (i % 2);
+    for (let f = 0; f < n; f++) { const a = n === 2 ? [-52, -128][f] : [-44, -90, -136][f]; frond(k, x + (f - (n - 1) / 2) * 2 * s, y, (f === 1 && n === 3 ? 13 : 17 + k.rnd() * 4) * s, a + k.J(6), cols[(i + f) % cols.length], 0.5); }
+  });
+  const GORSES = [[30, 164 + CL, 8], [60, 168 + CL, 6], [98, 182 + CL, 7], [386, 226, 6], [20, 398, 16], [352, 384, 18], [80, 520, 20], [330, 512, 22]];
   const THRIFT = [[8, 160 + CL], [44, 163 + CL], [80, 172 + CL], [112, 192 + CL], [16, 372], [64, 362], [120, 380], [290, 366], [330, 356], [380, 360], [200, 372], [250, 392], [150, 360], [36, 440], [356, 450]];
 
   const seaside = {
@@ -410,8 +430,8 @@ export default function views(h) {
       k.torn((x) => hz + 18 + Math.sin(x / 70 + 1) * 1, SEA, { jag: 0.5, rimW: 0.8, so: 0.04, rim: false });
       k.torn((x) => hz + 50 + Math.sin(x / 60 + 2) * 1.4, SEA_D, { jag: 0.6, rimW: 0.8, so: 0.04, rim: false, o: 0.6 });
       // a far chalk headland on the right, small and pale with distance
-      k.cut([[318, hz + 3, 1], [326, hz - 7], [350, hz - 11], [380, hz - 13], [W + 10, hz - 12, 1], [W + 10, hz + 3, 1]], CHALK_F, { jit: 0.3, so: 0.04 });
-      k.cut([[324, hz - 6], [350, hz - 11], [380, hz - 13], [W + 10, hz - 12], [W + 10, hz - 9.4], [360, hz - 8.6]], CHALK_FT, { jit: 0.2, sh: false });
+      k.cut([[350, hz + 3, 1], [356, hz - 4], [372, hz - 7], [388, hz - 8], [W + 10, hz - 8, 1], [W + 10, hz + 3, 1]], CHALK_F, { jit: 0.3, so: 0.04 });
+      k.cut([[355, hz - 3.6], [372, hz - 7], [388, hz - 8], [W + 10, hz - 8], [W + 10, hz - 6], [376, hz - 5]], CHALK_FT, { jit: 0.2, sh: false });
       part(k, 'swell', () => {
         const S = [];
         for (let i = 0; i < 40; i++) { const y = hz + 6 + Math.pow(k.rnd(), 1.3) * (SHORE - hz - 12), l = 6 + (y - hz) * 0.32 * (0.6 + k.rnd() * 0.6), x = k.rnd() * (W + 20) - 10; S.push([[x, y], [x + l * 0.5, y - 0.6], [x + l, y]]); }
@@ -438,9 +458,13 @@ export default function views(h) {
       // the near chalk cliff: white face streaked grey, flint bands, a cap of turf; it falls away into the gap
       const ct = along(-10, 132, 6, cliffTop);
       k.cut([[-10, SHORE + 4, 1], ...ct.map(([x, y]) => [x, y, 1]), [148, SHORE + 4, 1]], CHALK, { smooth: false, jit: 0.5, so: 0.1 });
-      for (const [x0, x1] of [[-10, 14], [40, 50], [84, 96], [116, 126]]) k.poly([[x0, cliffTop(x0) + 6], [x1, cliffTop(x1) + 6], [x1 + 8, SHORE + 2], [x0 - 4, SHORE + 2]], CHALK_S, { sh: false, jit: 0.6, o: 0.75 });
-      strokes(k, [[[-6, 204], [40, 208], [90, 216]], [[-8, 228], [30, 226], [70, 230], [110, 238]], [[-8, 250], [44, 252], [100, 258], [134, 266]], [[-8, 272], [60, 276], [140, 284]]], CHALK_D, 1, 0.55);
-      strokes(k, Array.from({ length: 26 }, () => { const x = k.rnd() * 136, y0 = cliffTop(x) + 8 + k.rnd() * 50; return [[x, y0], [x + k.J(1.4), y0 + 8 + k.rnd() * 26]]; }), CHALK_D, 0.7, 0.45);
+      // lit white by the sun; the shadow where the headland turns away on the left, soft buttress shadows, two flint bands
+      k.poly([[-10, cliffTop(-10) + 2], [14, cliffTop(14) + 3], [8, SHORE + 2], [-10, SHORE + 2]], CHALK_S, { sh: false, jit: 0.5, o: 0.7 });
+      for (const [x0, x1] of [[40, 47], [84, 92], [116, 122]]) k.poly([[x0, cliffTop(x0) + 8], [x1, cliffTop(x1) + 8], [x1 + 6, SHORE + 2], [x0 - 2, SHORE + 2]], CHALK_S, { sh: false, jit: 0.6, o: 0.32 });
+      k.cut([[-10, SHORE + 2, 1], [-10, SHORE - 26], [50, SHORE - 22], [100, SHORE - 16], [146, SHORE + 2, 1]], CHALK_S, { sh: false, jit: 0.6, o: 0.32 });
+      k.line(along(-10, 92, 12, (x) => 214 + x * 0.04 + Math.sin(x / 23) * 0.8), FLINTB, 1, { o: 0.3, dash: '2.6 3.4' });
+      k.line(along(-10, 124, 12, (x) => 244 + x * 0.05 + Math.sin(x / 19) * 0.8), FLINTB, 1, { o: 0.28, dash: '2 3.8' });
+      strokes(k, Array.from({ length: 14 }, () => { const x = k.rnd() * 136, y0 = cliffTop(x) + 10 + k.rnd() * 40; return [[x, y0], [x + k.J(1.2), y0 + 8 + k.rnd() * 22]]; }), CHALK_D, 0.7, 0.3);
       // fallen chalk and a skirt of scree at the cliff foot
       k.cut([[-10, SHORE + 3, 1], [-10, SHORE - 10], [30, SHORE - 14], [70, SHORE - 9], [110, SHORE - 6], [150, SHORE + 3, 1]], CHALK_S, { jit: 0.6, so: 0.08 });
       dots(k, scatter(k, 30, -6, 140, SHORE - 10, SHORE), CHALK_D, 1.6, 0.6);
@@ -453,6 +477,16 @@ export default function views(h) {
       // the harbour: two fishing boats in the lee of a stone arm with a light on its end
       boat(k, 172, 278, 1.05, '#3f6a8a', '#f4efe2');
       boat(k, 210, 268, 0.9, '#b5483a', '#f4efe2');
+      // high season: a yacht in on a visitor's mooring, a dinghy tied up, a sail out beyond the harbour
+      part(k, 'summerBoats', () => {
+        const x = 192, y = 282; k.line([[x, y - 2], [x, y - 22]], '#6e6050', 0.8);
+        k.cut([[x - 9, y - 2.6, 1], [x + 9, y - 3.2, 1], [x + 6.6, y + 1.6, 1], [x - 7, y + 1.6, 1]], '#f4efe2', { smooth: false, jit: 0.15, so: 0.16 });
+        k.line([[x - 7, y + 2.8], [x + 7, y + 2.8]], SEA_L, 0.7, { o: 0.7 });
+        k.cut([[155, 286, 1], [168, 285.6, 1], [166, 289, 1], [157, 289, 1]], '#f2c14e', { smooth: false, jit: 0.1, so: 0.14 });
+        if (k.tod === 'night') return;
+        const sx = 206, sy = SH + 10; k.line([[sx, sy], [sx, sy - 8]], '#6e6050', 0.5);
+        k.cut([[sx + 0.4, sy - 0.8, 1], [sx + 0.4, sy - 8, 1], [sx + 5, sy - 0.8, 1]], '#fbf8ee', { smooth: false, jit: 0.1, sh: false }); k.line([[sx - 3, sy + 0.4], [sx + 5, sy + 0.4]], '#f4f0e6', 1.1);
+      });
       at(k, 'boats');
       k.cut([[146, SHORE + 4, 1], [180, 284], [214, 274], [242, 266], [246, 260, 1], [240, 258, 1], [214, 267], [180, 277], [144, SHORE - 4, 1]], WALLC, { jit: 0.3, so: 0.16 });
       k.line([[144, SHORE - 3.4], [180, 277.4], [214, 267.4], [242, 258.6]], WALL_T, 2, { smooth: true });
@@ -467,14 +501,15 @@ export default function views(h) {
       at(k, 'harbour');
       // the near green bank on the right edge, gorse on it (mostly behind the corner post)
       // the near headland on the right: a chalk face toward the cove under a cap of turf
-      k.cut([[338, SHORE + 4, 1], [344, 262], [352, 238], [364, 222], [378, 214], [W + 10, 211, 1], [W + 10, SHORE + 4, 1]], CHALK, { smooth: false, jit: 0.5, so: 0.1 });
-      k.poly([[358, 230], [368, 222], [W + 10, 218], [W + 10, SHORE + 2], [368, SHORE + 2], [362, 262]], CHALK_S, { sh: false, jit: 0.6, o: 0.7 });
-      strokes(k, [[[346, 258], [366, 255], [W + 8, 253]], [[342, 274], [372, 271], [W + 8, 273]]], CHALK_D, 1, 0.55);
-      strokes(k, [[350, 244], [360, 232], [372, 224], [384, 220]].map(([x, y]) => [[x, y + 6], [x + 0.6, y + 20]]), CHALK_D, 0.7, 0.45);
-      k.cut([[350, 242], [356, 230], [366, 219], [378, 211], [W + 10, 208], [W + 10, 222], [384, 223], [372, 228], [360, 238], [354, 248]], TURF_D, { jit: 0.4, so: 0.12 });
-      strokes(k, [[358, 236], [364, 229], [370, 224], [376, 220], [382, 217], [388, 215], [394, 214]].map(([x, y]) => [[x, y], [x + 1.4, y - 2.6]]), BTUFT, 1, 0.8);
-      k.cut([[336, SHORE + 4, 1], [338, SHORE - 5], [352, SHORE - 8], [W + 10, SHORE - 6], [W + 10, SHORE + 4, 1]], CHALK_S, { jit: 0.5, so: 0.08 });
-      part(k, 'bankGorse', () => gorse(k, 380, 218, 6, 0.8));
+      k.cut([[346, SHORE + 4, 1], [352, 264], [360, 244], [370, 230], [383, 222], [W + 10, 220, 1], [W + 10, SHORE + 4, 1]], CHALK_S, { smooth: false, jit: 0.5, so: 0.1 });
+      k.poly([[372, 232], [384, 226], [W + 10, 224], [W + 10, SHORE + 2], [380, SHORE + 2], [374, 262]], CHALK, { sh: false, jit: 0.6, o: 0.75 });
+      k.line([[352, 258], [368, 256], [W + 8, 255]], FLINTB, 1, { o: 0.3, dash: '2.4 3.4' });
+      k.line([[348, 276], [372, 273], [W + 8, 275]], FLINTB, 1, { o: 0.28, dash: '2 3.6' });
+      strokes(k, [[356, 250], [364, 240], [376, 232]].map(([x, y]) => [[x, y + 6], [x + 0.6, y + 18]]), CHALK_D, 0.7, 0.4);
+      k.cut([[357, 248], [362, 238], [372, 228], [384, 220], [W + 10, 217], [W + 10, 229], [388, 230], [376, 235], [366, 244], [360, 254]], TURF_D, { jit: 0.4, so: 0.12 });
+      strokes(k, [[364, 241], [370, 234], [376, 229], [382, 226], [388, 224], [394, 222]].map(([x, y]) => [[x, y], [x + 1.4, y - 2.6]]), BTUFT, 1, 0.8);
+      k.cut([[344, SHORE + 4, 1], [346, SHORE - 5], [358, SHORE - 8], [W + 10, SHORE - 6], [W + 10, SHORE + 4, 1]], CHALK_S, { jit: 0.5, so: 0.08 });
+      part(k, 'bankGorse', () => gorse(k, 386, 226, 6, 0.8));
       // the shingle beach: a wet band at the water's edge, surf, storm ridges, groynes running down into the sea
       k.torn((x) => SHORE + Math.sin(x / 40) * 1.2, SHINGLE_W, { jag: 0.8, rimW: 1 });
       k.torn((x) => SHORE + 8 + Math.sin(x / 50 + 1) * 1.6, SHINGLE, { jag: 1, rimW: 1.4 });
@@ -502,6 +537,15 @@ export default function views(h) {
       const wr = []; for (let x = -8; x < W + 8; x += 2 + k.rnd() * 3) { if (Math.sin(x / 13) > 0.6) continue; const y = SHORE + 20 + Math.sin(x / 47) * 3 + k.J(1.6), a = k.J(0.8), l = 2 + k.rnd() * 3; wr.push([[x, y], [x + Math.cos(a) * l, y + Math.sin(a) * l]]); }
       strokes(k, wr, '#6a6448', 1, 0.6);
       at(k, 'beach');
+      // between the hut groups and down by the water: windbreaks, parasols, towels, a few people
+      part(k, 'beachLife', () => {
+        windbreak(k, 160, 175, 312, '#3f6aa8', '#f4efe2'); windbreak(k, 226, 240, 309, '#7cbf9a', '#f4efe2');
+        k.poly([[316, 308], [329, 307.4], [330, 310.6], [317, 311.2]], '#e99ab0', { sh: false, jit: 0.1 });
+        if (k.tod === 'night') return;
+        parasol(k, 170, 309, '#e2574a', '#f4efe2'); parasol(k, 334, 306, '#f2c14e', '#3f6aa8');
+        person(k, 166, 309, '#3f6aa8', true, 0.85); person(k, 233, 305, '#e2574a', false, 0.8); person(k, 237, 305.4, '#f2c14e', false, 0.6);
+        person(k, 330, 306, '#7cbf9a', true, 0.85); person(k, 262, 299, '#f4efe2', false, 0.75); person(k, 214, 293, '#c8553d', false, 0.7); person(k, 290, 292, '#3f6aa8', false, 0.65);
+      });
       // the promenade and the row of huts, some open with deckchairs out front
       k.poly([[-10, HUT_BASE + 1], [W + 10, HUT_BASE + 1], [W + 10, HUT_BASE + 8], [-10, HUT_BASE + 9]], PROM, { jit: 0.3, so: 0.14 });
       for (const [x, w, col] of HUTS) hut(k, x, w, col, false);
@@ -517,21 +561,30 @@ export default function views(h) {
       k.torn((x) => BANK_Y + Math.sin(x / 60) * 2, BANK, { jag: 1.2 });
       for (const [x, y, rx] of [[80, 340, 90], [300, 372, 100], [180, 450, 120], [40, 510, 70]]) k.blob(x, y, rx, rx * 0.12, BANK_D, { lump: 0.25, n: 10, sh: false, o: 0.6 });
       k.cut([[186, BANK_Y - 1, 1], [210, BANK_Y - 1, 1], [226, 400], [256, 570, 1], [148, 570, 1], [174, 400]], '#e0d2ae', { sh: false, jit: 0.8, o: 0.85 });
+      const wb = (x) => BANK_Y + 8 + Math.sin(x / 37) * 0.8;
+      k.cut([[-10, BANK_Y - 3, 1], [W + 10, BANK_Y - 3, 1], ...along(W + 10, -10, 20, wb).map(([x, y]) => [x, y, 1])], WALLC, { smooth: false, jit: 0.3, so: 0.16 });
+      k.line([[-10, BANK_Y - 2.4], [W + 10, BANK_Y - 2.4]], WALL_T, 1.6);
+      { const J = []; let x = -4; for (let r = 0; x < W + 8; r++) { x += 11 + k.rnd() * 13; if (x > 180 && x < 216) continue; J.push([[x, BANK_Y - 1 + (r % 2) * 4.6], [x, BANK_Y + 3 + (r % 2) * 4.2]]); } strokes(k, J, WALL_D, 0.6, 0.55);
+        k.line(along(-10, W + 10, 30, (x) => BANK_Y + 3), WALL_D, 0.5, { o: 0.4 }); }
+      // the steps down from the promenade where the path begins
+      for (let i = 0; i < 4; i++) { const y = BANK_Y - 2 + i * 2.6, hw = 11 + i * 1.2; k.rect(198 - hw, y, hw * 2, 2.8, i % 2 ? WALL_T : PROM, { sh: false, jit: 0.1 }); k.line([[198 - hw, y + 2.7], [198 + hw, y + 2.7]], WALL_D, 0.6, { o: 0.6 }); }
+      part(k, 'marram', () => strokes(k, along(-6, W + 6, 9, wb).filter(([x]) => x < 180 || x > 218).flatMap(([x, y]) => { const xx = x + k.J(3); return [-24, -8, 10, 26].map((a) => { const r = a * Math.PI / 180, l = 7 + k.rnd() * 4; return [[xx, y + 2], [xx + Math.sin(r) * l * 0.5, y + 2 - l * 0.6], [xx + Math.sin(r) * l, y + 2 - l * Math.cos(r) * 0.9]]; }); }), '#a8ae70', 1, 0.85));
       strokes(k, Array.from({ length: 64 }, () => { const x = k.rnd() * W, y = BANK_Y + 4 + k.rnd() * 246, s = 0.8 + (y - BANK_Y) / 170; return [[x, y], [x + k.J(2) * s, y - (5 + k.rnd() * 6) * s]]; }), BTUFT, 1.1, 0.75);
       tufts(k, 44, -6, W + 6, BANK_Y + 4, 560, 1.4, BTUFT, 0.7);
       part(k, 'campion', () => dots(k, scatter(k, 44, 0, W, BANK_Y + 6, 560), '#fbf8ee', 2.4, 0.9));
       part(k, 'bankGorseNear', () => { for (const [x, y, r] of GORSES.slice(4)) gorse(k, x, y, r, 0.6); });
-      part(k, 'bankThrift', () => { for (const [x, y] of THRIFT.slice(4)) thrift(k, x, y, 1.4, true); });
+      part(k, 'bankThrift', () => { THRIFT.slice(4).forEach(([x, y], i) => thrift(k, x, y, 1.4, i % 4 === 0)); });
       at(k, 'bank');
       nightRamp(k, R.hz);
     },
     seasons: {
       winter: {
         map: {
-          [SEA]: '#6f8c88', [SEA_F]: '#8ea4a2', [SEA_D]: '#566e6c', [SEA_L]: '#c4d0cc', [TURF]: '#aeb8a2', [TURF_D]: '#9aa48e', [DOWN]: '#b4bca6', [DOWN_D]: '#a2aa94',
+          [SEA]: '#6f8c88', [SEA_F]: '#8ea4a2', [SEA_D]: '#566e6c', [SEA_L]: '#c4d0cc', [TURF]: '#8f9c84', [TURF_D]: '#84907a', [DOWN]: '#b4bca6', [DOWN_D]: '#a2aa94',
           [BANK]: '#a8b29a', [BANK_D]: '#98a28a', [BTUFT]: '#8a947c', [CHALK_F]: '#d8dcd8', [CHALK_FT]: '#c4cac0',
+          [CHALK]: '#f6f4ee', [CHALK_S]: '#bfc3c4', [CHALK_D]: '#9aa0a2', [FLINTB]: '#7e8486',
         },
-        hide: ['open', 'swell', 'bunting', 'cliffThrift', 'bankThrift', 'campion'],
+        hide: ['open', 'swell', 'bunting', 'cliffThrift', 'bankThrift', 'campion', 'beachLife', 'summerBoats'],
         at: {
           // the roughest sea of the year under a north-easterly: dark swell lines, whitecaps as thin broken strokes
           sea(k) {
@@ -549,7 +602,7 @@ export default function views(h) {
             dots(k, Array.from({ length: 16 }, () => [250 + k.rnd() * 86, SHORE - 5 - k.rnd() * 7]), '#f4f6f4', 1.1, 0.7);
           },
           // hoar frost on the turf, the shingle and the bank
-          cliff(k) { snowOn(k, along(-10, 128, 8, (x) => cliffTop(x) - 0.6), 1.6, { under: 2.4, o: 0.8 }); },
+          cliff(k) { snowOn(k, along(-10, 128, 8, (x) => cliffTop(x) - 0.6), 1.2, { under: 1.6, o: 0.7 }); },
           bank(k) { dots(k, scatter(k, 120, -6, W + 6, BANK_Y, 560), snowCol(k), 1.8, 0.7); },
           beach(k) { dots(k, scatter(k, 50, -6, W + 6, SHORE + 12, HUT_BASE), snowCol(k), 1.4, 0.6); },
           // gorse keeps a few flowers all winter
@@ -557,15 +610,15 @@ export default function views(h) {
         },
       },
       spring: {
-        map: { [TURF]: '#94c868', [TURF_D]: '#80b456', [DOWN]: '#a6d07c', [DOWN_D]: '#90be68', [BANK]: '#a2cc74', [SEA]: '#6aa4b4', [SEA_F]: '#8cbcc8' },
-        hide: ['open', 'bunting', 'cliffThrift', 'bankThrift', 'cliffGorse', 'bankGorseNear', 'bankGorse', 'campion'],
+        map: { [TURF]: '#94c868', [TURF_D]: '#80b456', [DOWN]: '#a6d07c', [DOWN_D]: '#90be68', [BANK]: '#a2cc74', [BANK_D]: '#8cbc62', [BTUFT]: '#6f9a4e', [SEA]: '#6aa4b4', [SEA_F]: '#8cbcc8' },
+        hide: ['open', 'bunting', 'cliffThrift', 'bankThrift', 'cliffGorse', 'bankGorseNear', 'bankGorse', 'campion', 'beachLife', 'summerBoats'],
         at: {
           // May: the cliff top pink with thrift, the gorse a blaze of yellow
           cliff(k) {
             for (const [x, y, r] of GORSES.slice(0, 4)) gorse(k, x, y, r, 2.4);
             for (let i = 0; i < 24; i++) { const x = -6 + k.rnd() * 130; thrift(k, x, cliffTop(x) + 1.6 + k.rnd() * 2, 0.7, true); }
           },
-          bankGorse(k) { gorse(k, 380, 218, 6, 2.4); },
+          bankGorse(k) { gorse(k, 386, 226, 6, 2.4); },
           bank(k) {
             for (const [x, y, r] of GORSES.slice(4)) gorse(k, x, y, r, 2.2);
             for (const [x, y] of THRIFT.slice(4)) thrift(k, x, y, 1.6, true);
@@ -583,7 +636,7 @@ export default function views(h) {
       },
       fall: {
         map: { [TURF]: '#a8a05a', [TURF_D]: '#98904e', [DOWN]: '#b0aa66', [DOWN_D]: '#9c8e52', [BANK]: '#a6a464', [BANK_D]: '#968e52', [BTUFT]: '#8a8040', [SEA]: '#5f8aa0', [SEA_F]: '#86a8b8', [SEA_D]: '#4e7890' },
-        hide: ['open', 'bunting', 'cliffThrift', 'bankThrift', 'swell', 'campion'],
+        hide: ['open', 'bunting', 'cliffThrift', 'bankThrift', 'swell', 'campion', 'beachLife', 'summerBoats'],
         at: {
           // a long, orderly autumn swell rolling in: lines of waves, small rollers breaking just off the shingle
           sea(k) {
@@ -601,8 +654,7 @@ export default function views(h) {
             strokes(k, [[[250, SHORE - 1.6], [292, SHORE - 2.6], [338, SHORE - 1.6]]], '#f6f8f6', 1.8, 0.85);
           },
           // the bracken gone russet on the cliff top and the bank
-          cliff(k) { bracken(k, Array.from({ length: 16 }, () => { const x = -6 + k.rnd() * 128; return [x, cliffTop(x) + 3.4, 0.6]; }), ['#b0602e', '#c47a3a'], 0.9); },
-          bank(k) { bracken(k, scatter(k, 30, 0, W, BANK_Y + 6, 560).filter(([x, y]) => Math.abs(x - 200) > 18 + (y - BANK_Y) * 0.3).map(([x, y]) => [x, y, 1 + (y - BANK_Y) / 140]), ['#b0602e', '#c47a3a', '#9a5226'], 1.5); },
+                    bank(k) { bracken(k, [[28, 336], [122, 333], [302, 338], [60, 424], [334, 432], [30, 524], [128, 504], [366, 538]].map(([x, y]) => [x, y, 0.9 + (y - BANK_Y) / 300]), ['#b0602e', '#c47a3a', '#9a5226']); },
         },
       },
     },
