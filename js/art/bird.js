@@ -2817,9 +2817,11 @@ function build(id, c0, pose, uid, flip, opts = {}) {
     // highest in the scene right now (not the head's own top, which slides to the back when a bird throws its head
     // back to sing), and it is turned back level. It answers the pose: tipped forward to peck, squashed in a fluff; a
     // little bigger than life so it reads at porch size
-    const m = P.flipHead ? -1 : 1, th = (headRot * Math.PI) / 180, d = 0.6 * R;
+    const m = P.flipHead ? -1 : 1, d = 0.6 * R;
+    // a head thrown back (bill up) takes the hat back with it part of the way, tipped back and toward the tail (Monti)
+    const tipBack = headRot < 0 ? 0.55 : 0, rest = headRot * (1 - tipBack), th = (rest * Math.PI) / 180;
     const poseLean = pose === 'peck' ? 14 : 0, sq = pose === 'fluff' ? ' scale(1.1 .86)' : '';
-    const seat = `translate(${f(-Math.sin(th) * d * m)} ${f(-Math.cos(th) * d)}) rotate(${f(-headRot * m + poseLean)})`;
+    const seat = `translate(${f(-Math.sin(th) * d * m)} ${f(-Math.cos(th) * d)}) rotate(${f(-rest * m + poseLean)})`;
     H += `<g transform="${seat} scale(1.12)${sq} translate(0 ${f(d)})">${opts.hat === 'party' ? partyHatSVG(R, { lift: c.crest ? 0.12 : 0, dx: c.crest ? 0.3 : 0.1, id }) : santaHatSVG(R, { lift: c.crest ? 0.12 : 0, dx: c.crest ? 0.3 : 0.1, deep: reddish(c.body) || reddish(hc) })}</g>`;
   }   // a holiday hat for a visitor (porch only)
   const headT = `translate(${f(hx)} ${f(hy)}) rotate(${f(headRot)})${P.tuck || P.flipHead ? ' scale(-1 1)' : ''}`;
