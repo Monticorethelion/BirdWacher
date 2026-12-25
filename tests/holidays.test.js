@@ -42,7 +42,7 @@ test('holidays: every home gets Christmas unless the player turned it off; no ho
     assert.ok(HOLIDAY_ART.christmas.homes[r], `${r}: has its own Christmas dress`);
   }
   assert.equal(holidayOn(null, local(2026, 12, 20), null), null);
-  for (const h of HOLIDAYS) assert.ok(h.name && h.blurb && h.from && h.to, h.id);
+  for (const h of HOLIDAYS) assert.ok(h.name && h.blurb && ((h.from && h.to) || typeof h.dates === 'function'), h.id);
 });
 
 test('holidays: the save keeps only choices that differ from the default, through migrate, export and import', () => {
@@ -254,4 +254,49 @@ test('holidays: a bird in a holiday hat keeps the hat in its photo, also after t
   assert.ok(!('hat' in m.find(p => p.at === t + 1000)), 'unknown hat dropped');
   assert.deepEqual(m.find(p => p.at === t + 2000), photos.find(p => p.at === t + 2000), 'older photo unchanged');
   void p2;
+});
+
+test('holidays: Easter and Lunar New Year move each year, worked out on the phone; Valentine\'s wins its three days', async () => {
+  const { easterSunday, holidayDates } = await import('../js/data/holidays.js');
+  for (const [y, m, d] of [[2026, 4, 5], [2027, 3, 28], [2028, 4, 16], [2029, 4, 1], [2030, 4, 21], [2038, 4, 25], [2049, 4, 18]]) assert.deepEqual(easterSunday(y), [m, d], `Easter ${y}`);
+  const lny = HOLIDAY_BY_ID.lunar_new_year, easter = HOLIDAY_BY_ID.easter;
+  assert.deepEqual(holidayDates(lny, 2027), [[2, 6], [2, 20]], 'fifteen days, to the lantern festival');
+  assert.deepEqual(holidayDates(lny, 2028), [[1, 26], [2, 9]]);
+  assert.equal(holidayDates(lny, 2051), null, 'past the table: not shown');
+  assert.deepEqual(holidayDates(easter, 2027), [[3, 26], [3, 29]], 'Good Friday to Easter Monday');
+  const r = 'english_hedgerow', on = (y, m, d) => holidayOn(r, local(y, m, d), null)?.id || null;
+  assert.equal(on(2027, 2, 5), null);
+  assert.equal(on(2027, 2, 6), 'lunar_new_year');
+  assert.equal(on(2027, 2, 13), 'valentines', 'the hearts for their three days');
+  assert.equal(on(2027, 2, 15), 'valentines');
+  assert.equal(on(2027, 2, 16), 'lunar_new_year', 'then the lanterns come back');
+  assert.equal(on(2027, 2, 20), 'lunar_new_year');
+  assert.equal(on(2027, 2, 21), null);
+  assert.equal(on(2027, 3, 25), null);
+  assert.equal(on(2027, 3, 26), 'easter');
+  assert.equal(on(2027, 3, 29), 'easter');
+  assert.equal(on(2027, 3, 30), null);
+  assert.equal(holidayOn(r, local(2027, 3, 27), { easter: false }), null, 'each has its own switch');
+});
+
+test('holidays: Valentine\'s, Lunar New Year and Easter dress every porch cleanly, with their motion', async () => {
+  const { holidayFxSVG, holidayTapSpot } = await import('../js/art/scenery.js');
+  const { dragonSVG } = await import('../js/art/dragon.js');
+  for (const holiday of ['valentines', 'lunar_new_year', 'easter']) for (const regionId of SCENERY_REGIONS) for (const timeOfDay of TIMES_OF_DAY) {
+    const what = `${holiday} ${regionId} ${timeOfDay}`, season = seasonsFor(regionId)[0];
+    const plain = porchLayersSVG({ regionId, timeOfDay, season }), L = porchLayersSVG({ regionId, timeOfDay, season, holiday });
+    assertClean(L.frame, what + ' frame'); assertClean(L.floor, what + ' floor');
+    assert.ok(L.frame.includes({ valentines: 'stroke-dasharray="1.4 1.2"', lunar_new_year: 'stroke-dasharray="1.2 1"', easter: 'class="hol-wobble"' }[holiday]), `${what}: its centre piece on the beam`);
+    if (!(holiday === 'lunar_new_year' && timeOfDay !== 'day' && timeOfDay !== 'dawn')) assert.ok(norm(L.floor) === norm(plain.floor), `${what}: nothing on the floor or the railing`);   // the lanterns' light stands in for the porch lights' glow on the boards
+    // lanterns light the porch at night in place of the warm porch lights; the others keep the porch lights
+    if (timeOfDay === 'night') assert.equal(L.frame.includes('#ffe39a'), holiday !== 'lunar_new_year', `${what}: porch lights`);
+  }
+  assert.ok(porchLayersSVG({ regionId: 'eastern_backyard', holiday: 'easter' }).frame.includes('class="hol-wobble"'), 'the centre egg can wobble');
+  const tap = holidayTapSpot('eastern_backyard', 'easter');
+  assert.ok(tap && tap.x > 0.2 && tap.x < 0.8 && tap.y > 0.05 && tap.y < 0.25, 'the egg tap spot sits under the beam');
+  assert.equal(holidayTapSpot('eastern_backyard', 'valentines'), null);
+  const fx = holidayFxSVG('valentines', { timeOfDay: 'dusk' });
+  assertClean(fx, 'valentine petals'); assert.equal((fx.match(/class="sfx-fall"/g) || []).length, 9);
+  assert.equal(holidayFxSVG('easter'), '');
+  for (const flip of [false, true]) assertClean(dragonSVG({ flip, phase: 2 }), 'dragon');
 });

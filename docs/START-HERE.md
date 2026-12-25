@@ -6,6 +6,10 @@ porch, wait for birds, photograph them, run a bird-feeder livestream, and travel
 
 ## Status (2026-12-25)
 
+- **Version 1.23.0** (2026-12-25): three more holidays on the porch, every home: Valentine's Day (a paper heart
+  garland, heart petals drifting past), Lunar New Year (red paper lanterns that glow at night, a rare paper dragon) and
+  Easter (painted eggs, tap the big one to make it wobble, a spring wreath). Easter and Lunar New Year move each year
+  and are worked out on the phone. No save version change.
 - **Version 1.22.3** (2026-12-25): song marks fixed (Monti: "let's check bird singing lines. They appear to be
   backwards"). A bird facing left drew its notes, coos and shout lines the wrong way round, back over its own head;
   now they leave the bill the same way as on a bird facing right. And where a long bill reaches the edge of the

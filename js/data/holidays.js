@@ -4,7 +4,7 @@
 // (or, for one that starts off, on) in Settings, "Holiday decorations"; the save keeps only what differs from the
 // default (state.holidays, an optional field: { holidayId: true | false }).
 //
-//   HOLIDAYS          [{ id, name, blurb, from: [month, day], to: [month, day], regions, defaultOn }]
+//   HOLIDAYS          [{ id, name, blurb, from: [month, day], to: [month, day] | dates: (year) => [from, to] | null, regions, defaultOn }]
 //                     months 1..12; a range whose end comes before its start runs over New Year (Dec 27 to Jan 1);
 //                     regions: 'all' or a list of home region ids
 //   HOLIDAY_BY_ID     { id: holiday }
@@ -19,6 +19,22 @@
 // Monti's dates (2026-12-25): Christmas runs the 12 days before Christmas, Christmas Day and the 26th (December 13
 // to 26); New Year takes over on the 27th and runs through January 1, with fireworks on its last two nights.
 
+// Holidays whose date moves each year, worked out on the phone (no network): Easter Sunday by the Gregorian computus
+// (the anonymous "Meeus/Jones/Butcher" algorithm), Lunar New Year from a table of its first day in China, checked
+// against two published tables (2026 to 2050; outside those years it is not shown).
+const LUNAR_NEW_YEAR = { 2026: [2, 17], 2027: [2, 6], 2028: [1, 26], 2029: [2, 13], 2030: [2, 3], 2031: [1, 23], 2032: [2, 11], 2033: [1, 31],
+  2034: [2, 19], 2035: [2, 8], 2036: [1, 28], 2037: [2, 15], 2038: [2, 4], 2039: [1, 24], 2040: [2, 12], 2041: [2, 1], 2042: [1, 22],
+  2043: [2, 10], 2044: [1, 30], 2045: [2, 17], 2046: [2, 6], 2047: [1, 26], 2048: [2, 14], 2049: [2, 2], 2050: [1, 23] };
+/** Easter Sunday of a year, [month, day]. */
+export function easterSunday(y) {
+  const a = y % 19, b = Math.floor(y / 100), c = y % 100, d = Math.floor(b / 4), e = b % 4, f = Math.floor((b + 8) / 25), g = Math.floor((b - f + 1) / 3);
+  const h = (19 * a + b - d - g + 15) % 30, i = Math.floor(c / 4), k = c % 4, l = (32 + 2 * e + 2 * i - h - k) % 7, m = Math.floor((a + 11 * h + 22 * l) / 451);
+  const month = Math.floor((h + l - 7 * m + 114) / 31), day = ((h + l - 7 * m + 114) % 31) + 1;
+  return [month, day];
+}
+/** [month, day] moved by n days within year y */
+function shift(y, [m, d], n) { const t = new Date(y, m - 1, d + n); return [t.getMonth() + 1, t.getDate()]; }
+
 export const HOLIDAYS = [
   {
     id: 'christmas', name: 'Christmas',
@@ -31,6 +47,24 @@ export const HOLIDAYS = [
     from: [12, 27], to: [1, 1], regions: 'all', defaultOn: true,
     fireworks: [[12, 31], [1, 1]],   // dusk and night on these days (and the small hours of the 1st), busiest round midnight
   },
+  // Batch 1 of the rest (Monti, 2026-12-25: "Let's implement the other holidays and hats too please"). Lengths are
+  // Claude's from the list Monti answered. Valentine's Day comes before Lunar New Year so its three days win where the two
+  // meet (as in 2027, when the new year's fifteen days run to February 20).
+  {
+    id: 'valentines', name: "Valentine's Day",
+    blurb: "A garland of paper hearts with a doily in the middle, and a few heart petals drifting past, February 13 to 15.",
+    from: [2, 13], to: [2, 15], regions: 'all', defaultOn: true,
+  },
+  {
+    id: 'lunar_new_year', name: 'Lunar New Year',
+    blurb: 'Red paper lanterns with gold tassels for the fifteen days of the new year, from its first day to the lantern festival. Now and then a paper dragon glides by.',
+    dates: (y) => (LUNAR_NEW_YEAR[y] ? [LUNAR_NEW_YEAR[y], shift(y, LUNAR_NEW_YEAR[y], 14)] : null), regions: 'all', defaultOn: true,
+  },
+  {
+    id: 'easter', name: 'Easter',
+    blurb: 'Painted eggs on twine (tap the big one) and a spring wreath, Good Friday to Easter Monday.',
+    dates: (y) => { const e = easterSunday(y); return [shift(y, e, -2), shift(y, e, 1)]; }, regions: 'all', defaultOn: true,
+  },
 ];
 export const HOLIDAY_BY_ID = Object.fromEntries(HOLIDAYS.map(h => [h.id, h]));
 
@@ -40,9 +74,13 @@ export function holidayDay(t) {
   return { month: d.getMonth() + 1, day: d.getDate() };
 }
 const key = (m, d) => m * 100 + d;
+/** The holiday's [from, to] in year y: fixed dates, or worked out for that year (dates(y); null when unknown). */
+export function holidayDates(h, y) { return h.dates ? h.dates(y) : [h.from, h.to]; }
 /** True when time t (local date) is one of the holiday's days, ends included. */
 export function holidayInRange(h, t) {
-  const { month, day } = holidayDay(t), x = key(month, day), a = key(...h.from), b = key(...h.to);
+  const { month, day } = holidayDay(t), x = key(month, day), r = holidayDates(h, new Date(t).getFullYear());
+  if (!r) return false;
+  const a = key(...r[0]), b = key(...r[1]);
   return a <= b ? x >= a && x <= b : x >= a || x <= b;
 }
 /** One switch for every holiday's decorations, hats, Santa and fireworks at once (Monti: "Add the general option to turn

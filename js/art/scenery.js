@@ -1425,7 +1425,191 @@ const NEW_YEAR = {
   },
 };
 
-export const HOLIDAY_ART = { christmas: CHRISTMAS, new_year: NEW_YEAR };
+
+// ── Valentine's Day, Lunar New Year and Easter (batch 1 of the rest, Monti 2026-12-25: "Let's implement the other
+// holidays and hats too please"). Each keeps to what New Year's taught: one clear focal piece hung from the middle of
+// the beam (centred like the year banner, sliding left where the sun sits further left), at most one small piece on
+// the post, nothing on the floor, real-world materials (cut paper, twine, painted eggs).
+const swagPts = ([ax, ay], [bx, by], sag, n = 24) => { const pts = []; for (let i = 0; i <= n; i++) { const t = i / n; pts.push([ax + (bx - ax) * t, ay + (by - ay) * t + sag * 4 * t * (1 - t)]); } return pts; };
+const atSwag = (pts, t) => pts[Math.round(t * (pts.length - 1))];
+function twine(k, pts, col = '#b89a6e') {
+  k.line(pts.map(([x, y]) => [x + 0.6, y + 1.2]), '#1f1820', 1.6, { smooth: true, o: 0.16 });
+  k.line(pts, nyC(k, col), 1.1, { smooth: true });
+}
+const pin = (k, x, y) => { k.dot(x, y, 1.6, '#5a4636'); k.dot(x - 0.4, y - 0.4, 0.5, '#c9b49a'); };
+const HEART = 'M0 -.25C-.15 -.55 -.62 -.52 -.56 -.08C-.5 .24 -.16 .42 0 .62C.16 .42 .5 .24 .56 -.08C.62 -.52 .15 -.55 0 -.25Z';
+/** a cut-paper heart, centre (x, y), s across, turned by rot degrees */
+function paperHeart(k, x, y, s, col, rot = 0) {
+  const d = mix(col, '#3a1f24', 0.32), l = mix(col, '#fff6f0', 0.45);
+  k.raw(`<g transform="translate(${f(x)} ${f(y)}) rotate(${f(rot)}) scale(${f(s)})">`
+    + `<path d="${HEART}" transform="translate(.05 .09)" fill="#1f1820" opacity=".2"/>`
+    + `<path d="${HEART}" fill="${nyC(k, col)}" stroke="${nyC(k, d)}" stroke-width="${f(0.7 / s)}"/>`
+    + `<path d="M0 -.22L0 .55" stroke="${nyC(k, d)}" stroke-width="${f(0.5 / s)}" opacity=".35"/>`
+    + `<path d="M-.42 -.2C-.4 -.38 -.22 -.42 -.14 -.3" fill="none" stroke="${nyC(k, l)}" stroke-width="${f(1 / s)}" stroke-linecap="round" opacity=".8"/></g>`);
+}
+const VAL_REDS = ['#c8323c', '#e0707e', '#f3d9d2', '#b0283a', '#e89aa2'];
+const VALENTINES = {
+  floor: () => {},
+  frame: (dk, rid) => {
+    // a garland of paper hearts on twine, in two soft swags from three pins, the middle heart the biggest
+    const [ax, bx] = nyEnds(rid), y0 = NY_PIN_Y + 4, mx = (ax + bx) / 2;
+    const left = swagPts([ax, y0], [mx, y0], 20), right = swagPts([mx, y0], [bx, y0], 20);
+    twine(dk, left); twine(dk, right);
+    const hearts = [];
+    for (const [pts, side] of [[left, -1], [right, 1]]) for (const t of side < 0 ? [0.3, 0.68] : [0.32, 0.7]) hearts.push([...atSwag(pts, t), side, t]);
+    hearts.forEach(([x, y, side, t], i) => {
+      const s = 18, col = VAL_REDS[i % VAL_REDS.length];
+      dk.line([[x, y], [x, y + 3]], nyC(dk, '#b89a6e'), 0.7);
+      paperHeart(dk, x, y + 3 + s * 0.42, s, col, side * (6 - t * 12) + ((i * 7) % 5) - 2);
+    });
+    { // the centre heart, a third bigger, on a white paper doily with a scalloped, pierced edge
+      const hx = mx, hy = y0 + 4 + 20, R = 21;
+      let d = ''; for (let i = 0; i <= 64; i++) { const a = (i / 64) * Math.PI * 2, rr = R + Math.cos(a * 16) * 1.6; d += `${i ? 'L' : 'M'}${f(hx + Math.cos(a) * rr)} ${f(hy + Math.sin(a) * rr)}`; }
+      let holes = ''; for (let i = 0; i < 24; i++) { const a = (i / 24) * Math.PI * 2; holes += `<circle cx="${f(hx + Math.cos(a) * (R - 3.4))}" cy="${f(hy + Math.sin(a) * (R - 3.4))}" r=".9" fill="${nyC(dk, '#d9cfc6')}"/>`; }
+      dk.raw(`<path d="${d}Z" transform="translate(1 1.6)" fill="#1f1820" opacity=".18"/><path d="${d}Z" fill="${nyC(dk, '#fbf8f3')}" stroke="${nyC(dk, '#d9cfc6')}" stroke-width=".5"/>${holes}<circle cx="${f(hx)}" cy="${f(hy)}" r="${f(R - 6)}" fill="none" stroke="${nyC(dk, '#e4dbd2')}" stroke-width=".5" stroke-dasharray="1.4 1.2"/>`);
+      paperHeart(dk, hx, hy + 1, 27, '#c8323c', 0);
+    }
+    for (const x of [ax, mx, bx]) pin(dk, x, y0);
+    // a small heart of twigs on the post, tied with a red ribbon
+    const cx = POST_X + POST_W / 2, cy = 112;
+    dk.line([[cx, cy - 24], [cx, cy - 10]], nyC(dk, '#c8323c'), 1, { sh: true }); pin(dk, cx, cy - 24);
+    const sc = 26, hp = (t) => { const a = t * Math.PI * 2; return [cx + sc * 0.5 * 16 * Math.pow(Math.sin(a), 3) / 16, cy + 4 - sc * 0.5 * (13 * Math.cos(a) - 5 * Math.cos(2 * a) - 2 * Math.cos(3 * a) - Math.cos(4 * a)) / 16]; };
+    for (let r = 0; r < 4; r++) { const pts = []; for (let i = 0; i <= 40; i++) pts.push(hp(i / 40)).toString; dk.line(pts.map(([x, y]) => [x + Math.sin(r * 2.1) * 0.7, y + Math.cos(r * 1.7) * 0.7]), nyC(dk, ['#6e5038', '#8a6a4a', '#5a4030', '#9a7a58'][r]), 1.1, { smooth: true, sh: r === 0 }); }
+    bow(dk, cx, cy - 9, 0.7, '#c8323c');
+    return false;   // the warm porch lights stay
+  },
+};
+// Lunar New Year: three round red paper lanterns, the middle one biggest, with gold caps and long gold tassels; they
+// glow at dusk and night in place of the warm porch lights. A red diamond with a gold paper-cut flower on the post.
+const LNY_RED = '#c4302a', LNY_GOLD = '#d9a93a';
+function lantern(k, x, y0, drop, r, lit, mark = false) {
+  const cy = y0 + drop + r * 0.85, red = nyC(k, LNY_RED), redD = nyC(k, '#8a1f1c'), redL = nyC(k, lit ? '#f2704a' : '#de5a40'), gold = nyC(k, LNY_GOLD), goldD = nyC(k, '#9a7420');
+  k.line([[x, y0], [x, cy - r * 0.85]], nyC(k, '#3a2a22'), 0.9);
+  if (lit) k.glow(x, cy, r * 2.6, '#ff8a4a', k.tod === 'night' ? 0.55 : 0.4);
+  const rx = r, ry = r * 0.85;
+  let s = `<ellipse cx="${f(x + 1.2)}" cy="${f(cy + 1.8)}" rx="${f(rx)}" ry="${f(ry)}" fill="#1f1820" opacity=".2"/>`;
+  s += `<ellipse cx="${f(x)}" cy="${f(cy)}" rx="${f(rx)}" ry="${f(ry)}" fill="${red}" stroke="${redD}" stroke-width=".8"/>`;
+  s += `<ellipse cx="${f(x - rx * 0.12)}" cy="${f(cy - ry * 0.08)}" rx="${f(rx * 0.62)}" ry="${f(ry * 0.78)}" fill="${redL}" opacity="${lit ? 0.85 : 0.5}"/>`;
+  for (const u of [-0.72, -0.38, 0, 0.38, 0.72]) s += `<path d="M${f(x)} ${f(cy - ry)}Q${f(x + u * rx * 1.25)} ${f(cy)} ${f(x)} ${f(cy + ry)}" fill="none" stroke="${redD}" stroke-width=".6" opacity=".7"/>`;
+  const cap = (yy, w, h) => `<rect x="${f(x - w / 2)}" y="${f(yy)}" width="${f(w)}" height="${f(h)}" rx="1" fill="${gold}" stroke="${goldD}" stroke-width=".6"/>`;
+  s += cap(cy - ry - 2.6, rx * 0.9, 3.4) + cap(cy + ry - 0.8, rx * 0.9, 3.4);
+  if (mark) {
+    // a gold paper-cut window flower on the front: a round medallion with eight petals and a cut-out ring
+    const mr = r * 0.42, gL = nyC(k, '#f4d27a');
+    s += `<circle cx="${f(x)}" cy="${f(cy)}" r="${f(mr + 1.4)}" fill="${redD}" opacity=".5"/><circle cx="${f(x)}" cy="${f(cy)}" r="${f(mr)}" fill="${gold}" stroke="${goldD}" stroke-width=".6"/>`;
+    for (let i = 0; i < 8; i++) { const a = (i / 8) * Math.PI * 2 + Math.PI / 8, px = x + Math.cos(a) * mr * 0.55, py = cy + Math.sin(a) * mr * 0.55; s += `<ellipse cx="${f(px)}" cy="${f(py)}" rx="${f(mr * 0.34)}" ry="${f(mr * 0.15)}" transform="rotate(${f((a * 180) / Math.PI)} ${f(px)} ${f(py)})" fill="${red}"/>`; }
+    s += `<circle cx="${f(x)}" cy="${f(cy)}" r="${f(mr * 0.22)}" fill="${gL}" stroke="${red}" stroke-width=".7"/><circle cx="${f(x)}" cy="${f(cy)}" r="${f(mr * 0.86)}" fill="none" stroke="${red}" stroke-width=".6" stroke-dasharray="1.2 1"/>`;
+  }
+  const ty = cy + ry + 2.6, tl = r * 1.5;
+  s += `<rect x="${f(x - 1.6)}" y="${f(ty)}" width="3.2" height="2.6" fill="${gold}"/>`;
+  for (let i = -3; i <= 3; i++) s += `<path d="M${f(x + i * 0.45)} ${f(ty + 2.4)}L${f(x + i * 0.9)} ${f(ty + 2.4 + tl)}" stroke="${i % 2 ? goldD : gold}" stroke-width=".8"/>`;
+  k.raw(s);
+}
+const LUNAR_NEW_YEAR_ART = {
+  floor: () => {},
+  frame: (dk, rid, lit) => {
+    const [ax, bx] = nyEnds(rid), mx = (ax + bx) / 2, y0 = NY_PIN_Y + 2, half = (bx - ax) / 2;
+    lantern(dk, mx - half * 0.68, y0, 6, 15, lit); lantern(dk, mx + half * 0.68, y0, 6, 15, lit);
+    lantern(dk, mx, y0, 12, 21, lit, true);
+    for (const x of [mx - half * 0.68, mx, mx + half * 0.68]) pin(dk, x, y0);
+    // the diamond on the post
+    const cx = POST_X + POST_W / 2, cy = 118, R = 13;
+    dk.line([[cx, cy - R - 8], [cx, cy - R]], nyC(dk, LNY_RED), 1); pin(dk, cx, cy - R - 8);
+    const dia = (r) => `M${f(cx)} ${f(cy - r)}L${f(cx + r)} ${f(cy)}L${f(cx)} ${f(cy + r)}L${f(cx - r)} ${f(cy)}Z`;
+    let s = `<path d="${dia(R)}" transform="translate(1.2 1.8)" fill="#1f1820" opacity=".2"/><path d="${dia(R)}" fill="${nyC(dk, LNY_RED)}" stroke="${nyC(dk, '#8a1f1c')}" stroke-width=".7"/>`;
+    s += `<path d="${dia(R - 2.2)}" fill="none" stroke="${nyC(dk, LNY_GOLD)}" stroke-width=".9"/>`;
+    for (let i = 0; i < 8; i++) { const a = (i / 8) * Math.PI * 2; s += `<ellipse cx="${f(cx + Math.cos(a) * 3.6)}" cy="${f(cy + Math.sin(a) * 3.6)}" rx="2.6" ry="1.3" transform="rotate(${f((a * 180) / Math.PI)} ${f(cx + Math.cos(a) * 3.6)} ${f(cy + Math.sin(a) * 3.6)})" fill="${nyC(dk, LNY_GOLD)}"/>`; }
+    s += `<circle cx="${f(cx)}" cy="${f(cy)}" r="1.6" fill="${nyC(dk, LNY_RED)}" stroke="${nyC(dk, LNY_GOLD)}" stroke-width=".6"/>`;
+    dk.raw(s);
+    return true;   // the lanterns light the porch at dusk and night
+  },
+};
+// Easter: a twine garland of painted eggs in soft spring colours (bands, zigzags and dots), and a spring wreath of
+// willow twigs with daffodils, pink tulips and two eggs tucked in on the post.
+const EGG = 'M0 -.62C.3 -.62 .46 -.18 .46 .12C.46 .44 .26 .62 0 .62C-.26 .62 -.46 .44 -.46 .12C-.46 -.18 -.3 -.62 0 -.62Z';
+const EGG_COLS = [['#9cc7e0', '#f6f0e2'], ['#f0c4cf', '#ffffff'], ['#f2d98a', '#e98a6a'], ['#b9d9a8', '#f6f0e2'], ['#cdb8e3', '#f2d98a']];
+function paintedEgg(k, x, y, s, i, rot = 0, rich = false) {
+  const [c, p] = EGG_COLS[i % EGG_COLS.length], d = mix(c, '#3a3040', 0.3), id = `egg${i}${Math.round(x)}${Math.round(y)}`;
+  let pat = '';
+  const kind = rich ? 3 : i % 3;
+  if (kind === 3) {
+    // painted in bands like a pysanka: a deep band round the middle with a wave and dots, thin bands above and below,
+    // a little star on the crown
+    const dc = nyC(k, mix(c, '#2a3a5a', 0.45));
+    let w = 'M-.5 .06'; for (let j = 0; j <= 10; j++) w += `Q${f(-0.5 + (j + 0.5) * 0.1)} ${j % 2 ? 0.2 : -0.08} ${f(-0.5 + (j + 1) * 0.1)} .06`;
+    pat = `<rect x="-.5" y="-.14" width="1" height=".4" fill="${dc}"/><path d="${w}" fill="none" stroke="${nyC(k, p)}" stroke-width=".05"/>`
+      + [-0.3, -0.1, 0.1, 0.3].map((u) => `<circle cx="${u}" cy="-.04" r=".035" fill="${nyC(k, '#ffffff')}"/><circle cx="${u + 0.1}" cy=".17" r=".035" fill="${nyC(k, '#ffffff')}"/>`).join('')
+      + `<rect x="-.5" y="-.24" width="1" height=".04" fill="${dc}"/><rect x="-.5" y=".32" width="1" height=".04" fill="${dc}"/><rect x="-.5" y=".42" width="1" height=".03" fill="${nyC(k, p)}"/>`
+      + `<path d="M0 -.56L.04 -.47L.13 -.45L.06 -.39L.08 -.3L0 -.35L-.08 -.3L-.06 -.39L-.13 -.45L-.04 -.47Z" fill="${dc}"/>`;
+  } else if (kind === 0) pat = `<rect x="-.5" y="-.1" width="1" height=".16" fill="${nyC(k, p)}"/><rect x="-.5" y=".2" width="1" height=".06" fill="${nyC(k, d)}" opacity=".5"/>`;
+  else if (kind === 1) { let z = 'M-.5 0'; for (let j = 0; j <= 8; j++) z += `L${f(-0.5 + j * 0.125)} ${j % 2 ? -0.12 : 0.04}`; pat = `<path d="${z}" fill="none" stroke="${nyC(k, p)}" stroke-width=".09"/><path d="${z}" transform="translate(0 .28)" fill="none" stroke="${nyC(k, p)}" stroke-width=".06"/>`; }
+  else pat = [[-0.2, -0.3], [0.15, -0.15], [-0.18, 0.12], [0.2, 0.3], [0, 0.42], [-0.05, -0.05]].map(([u, v]) => `<circle cx="${u}" cy="${v}" r=".07" fill="${nyC(k, p)}"/>`).join('');
+  k.raw(`<g transform="translate(${f(x)} ${f(y)}) rotate(${f(rot)}) scale(${f(s)})"><clipPath id="${id}"><path d="${EGG}"/></clipPath>`
+    + `<path d="${EGG}" transform="translate(.06 .08)" fill="#1f1820" opacity=".2"/><path d="${EGG}" fill="${nyC(k, c)}"/>`
+    + `<g clip-path="url(#${id})">${pat}</g><path d="${EGG}" fill="none" stroke="${nyC(k, d)}" stroke-width="${f(0.6 / s)}"/>`
+    + `<ellipse cx="-.18" cy="-.3" rx=".08" ry=".16" fill="#ffffff" opacity=".6"/></g>`);
+}
+function daffodil(k, x, y, s) {
+  let p = '';
+  for (let i = 0; i < 6; i++) { const a = (i / 6) * Math.PI * 2 + 0.3; p += `<ellipse cx="${f(x + Math.cos(a) * s * 0.5)}" cy="${f(y + Math.sin(a) * s * 0.5)}" rx="${f(s * 0.42)}" ry="${f(s * 0.24)}" transform="rotate(${f((a * 180) / Math.PI)} ${f(x + Math.cos(a) * s * 0.5)} ${f(y + Math.sin(a) * s * 0.5)})" fill="${nyC(k, '#f6dc5a')}" stroke="${nyC(k, '#c9a332')}" stroke-width=".4"/>`; }
+  k.raw(p + `<circle cx="${f(x)}" cy="${f(y)}" r="${f(s * 0.32)}" fill="${nyC(k, '#f0a032')}" stroke="${nyC(k, '#c87a22')}" stroke-width=".5"/>`);
+}
+function tulip(k, x, y, s, ang) {
+  const c = nyC(k, '#e98aa2'), d = nyC(k, '#b85a72');
+  k.raw(`<g transform="translate(${f(x)} ${f(y)}) rotate(${f(ang)}) scale(${f(s)})"><path d="M-.4 -.1C-.42 .3 -.2 .5 0 .5C.2 .5 .42 .3 .4 -.1L.22 .06L0 -.2L-.22 .06Z" fill="${c}" stroke="${d}" stroke-width="${f(0.5 / s)}"/></g>`);
+}
+const EASTER = {
+  floor: () => {},
+  frame: (dk, rid) => {
+    const [ax, bx] = nyEnds(rid), y0 = NY_PIN_Y + 4, mx = (ax + bx) / 2;
+    const pts = swagPts([ax, y0], [bx, y0], 26, 30);
+    twine(dk, pts);
+    const n = 7;
+    for (let i = 0; i < n; i++) {
+      const t = (i + 0.5) / n, [x, y] = atSwag(pts, t), drop = i === 3 ? 6 : 3 + ((i * 5) % 3) * 2, s = i === 3 ? 27 : 17;
+      if (i === 3) dk.raw(`<g class="hol-wobble" style="transform-origin:${f(x)}px ${f(y)}px">`);   // the centre egg wobbles when tapped (js/screens/porch.js)
+      dk.line([[x, y], [x, y + drop]], nyC(dk, ['#e98aa2', '#9cc7e0', '#f2d98a'][i % 3]), 0.8);
+      paintedEgg(dk, x, y + drop + s * 0.6, s, i, i === 3 ? 0 : ((i * 13) % 9) - 4, i === 3);
+      if (i === 3) dk.raw('</g>');
+    }
+    for (const x of [ax, bx]) pin(dk, x, y0);
+    void mx;
+    // the spring wreath on the post
+    const cx = POST_X + POST_W / 2, cy = 117, R = 13.5;
+    dk.line([[cx - 3, cy - R + 2], [cx, cy - 28], [cx + 3, cy - R + 2]], nyC(dk, '#9cc7e0'), 1.1, { sh: true }); pin(dk, cx, cy - 28);
+    dk.raw(`<circle cx="${f(cx + 1.4)}" cy="${f(cy + 2.2)}" r="${R}" fill="none" stroke="#1f1820" stroke-width="7" opacity=".18"/>`);
+    for (let r = 0; r < 5; r++) { const pts2 = []; for (let i = 0; i <= 36; i++) { const a = (i / 36) * Math.PI * 2 + r; pts2.push([cx + Math.cos(a) * (R + Math.sin(a * 3 + r) * 1.6), cy + Math.sin(a) * (R + Math.cos(a * 2 + r) * 1.6)]); } dk.line(pts2, nyC(dk, ['#7a5a3e', '#8f6c4a', '#65492f', '#a07c56', '#7f5f40'][r]), 1.1, { smooth: true }); }
+    for (const a of [200, 250, 300, 20, 60]) { const rr = (a * Math.PI) / 180; leafCut(dk, cx + Math.cos(rr) * R, cy + Math.sin(rr) * R, 8, a + 70, '#6f9a52', '#a9c98a', 0.2, { jit: 0.1, so: 0.14, sx: 0.5, sy: 0.8 }); }
+    daffodil(dk, cx - R * 0.72, cy - R * 0.72, 7); daffodil(dk, cx + R * 0.9, cy - R * 0.2, 6);
+    tulip(dk, cx - R * 0.95, cy + R * 0.3, 8, -30); tulip(dk, cx + R * 0.55, cy - R * 0.85, 7, 25);
+    paintedEgg(dk, cx - 4, cy + R * 0.92, 9, 1, -12); paintedEgg(dk, cx + 5, cy + R * 0.88, 8, 0, 14);
+    return false;
+  },
+};
+
+/** Where a holiday's tappable piece sits, as fractions of the scene ({x, y, r}), or null: Easter's centre egg. */
+export function holidayTapSpot(regionId, holiday) {
+  if (holiday !== 'easter' || !REGION[regionId]) return null;
+  const [ax, bx] = nyEnds(regionId), y0 = NY_PIN_Y + 4, [x, y] = atSwag(swagPts([ax, y0], [bx, y0], 26, 30), 0.5);
+  return { x: x / W, y: (y + 6 + 27 * 0.6) / H, r: 18 / W };
+}
+/**
+ * holidayFxSVG(holiday, { timeOfDay }) -> an overlay like seasonFxSVG's for things a holiday sends drifting past
+ * (Valentine's Day: a few heart-shaped petals), or '' when it has none. Same viewBox, classes and CSS (SEASON_FX_CSS).
+ */
+export function holidayFxSVG(holiday, { timeOfDay = 'day' } = {}) {
+  if (holiday !== 'valentines') return '';
+  const tod = pickTime(timeOfDay), m = MOOD[tod], tint = (c) => mix(mix(c, m.c1, m.a1 * 0.7), m.c2, m.a2 * 0.7);
+  const rnd = rngFrom('valentines|fx'), cols = ['#e0707e', '#c8323c', '#f3d9d2', '#e89aa2'];
+  let body = '';
+  for (let i = 0; i < 9; i++) {
+    const x = rnd() * W, y = rnd() * (H - 40), t = 14 + rnd() * 8, dx = (rnd() - 0.3) * 80, s = 10 + rnd() * 4;
+    body += `<g class="sfx-fall" style="--d:-${f(rnd() * t)}s;--t:${f(t)}s;--x:${f(dx)}px;--y:${f(y)}px"><g transform="translate(${f(x)} ${f(y)}) scale(${f(s)})"><path class="sfx-spin" d="${HEART}" fill="${tint(cols[i % cols.length])}" opacity=".9"/></g></g>`;
+  }
+  return `${svgOpen('season-fx', ' style="display:block;pointer-events:none"')}<style>${SEASON_FX_CSS}</style>${body}</svg>`;
+}
+
+export const HOLIDAY_ART = { christmas: CHRISTMAS, new_year: NEW_YEAR, valentines: VALENTINES, lunar_new_year: LUNAR_NEW_YEAR_ART, easter: EASTER };
 
 function holidayFloor(k, hol) {
   const art = HOLIDAY_ART[hol];
