@@ -18,7 +18,7 @@ import { beforeNotes } from './xwords.js';
 import { nickFor } from './nicknames.js';
 import { santaSVG } from '../art/santa.js';
 import { dragonSVG } from '../art/dragon.js';
-import { HOLIDAY_BY_ID, santaFlying, fireworksOn, hatsOn, visitorHat } from '../data/holidays.js';
+import { HOLIDAY_BY_ID, santaFlying, fireworksOn, hatsOn, visitorHat, hanukkahNight, HATS } from '../data/holidays.js';
 import { fireworkSVG, fireworkTrailSVG, FIREWORK_COLORS, FIREWORK_KINDS } from '../art/fireworks.js';
 // the year New Year's decorations welcome: from December 27 it is next year, on January 1 this one
 const newYearOf = (t) => { const d = new Date(t); return d.getFullYear() + (d.getMonth() === 11 ? 1 : 0); };
@@ -369,7 +369,7 @@ export function mount(el, ctx) {
       backdropEl.innerHTML = backdropSVG(home, { timeOfDay: tod, season, view, porch: false, foreground: false }); backdropEl.dataset.key = view + tod + season;
       $('.pb-sfx').innerHTML = seasonFxSVG(home, { season, timeOfDay: tod, view });   // snow, petals, leaves or rain drifting past
     }
-    const layers = porchLayersSVG({ regionId: home, timeOfDay: tod, season, holiday, year: newYearOf(now()), items: list });
+    const layers = porchLayersSVG({ regionId: home, timeOfDay: tod, season, holiday, year: newYearOf(now()), night: pv ? 8 : hanukkahNight(now()) || 8, items: list });
     porchEl.innerHTML = layers.floor; frameEl.innerHTML = layers.frame;
     $('.pb-hfx').innerHTML = holidayFxSVG(holiday, { timeOfDay: tod });   // Valentine's petals drifting past
     // Easter: tap the painted egg in the middle of the garland and it wobbles on its string
@@ -615,7 +615,7 @@ export function mount(el, ctx) {
   // Christmas: about one visitor in four comes in a tiny Santa hat (the same bird keeps it for its whole visit)
   // about one visitor in four wears a holiday hat: a Santa hat from December 16 to 30, a party hat on December 31 and
   // January 1 (js/data/holidays.js HATS); a preview shows its holiday's hat
-  function hatsNow() { const pv = getPreview(); if (pv) return pv.holiday === 'christmas' ? ['santa'] : pv.holiday === 'new_year' ? ['party'] : []; return hatsOn(home, now(), st().holidays); }
+  function hatsNow() { const pv = getPreview(); if (pv) return HATS.filter(x => x.holiday === pv.holiday).map(x => x.id); return hatsOn(home, now(), st().holidays); }
   const hatOf = (v) => (v ? visitorHat(v.id, home, now(), st().holidays, hatsNow()) : undefined);   // its photos keep it (engine storePhoto)
   function drawPose(b, v, pose) {
     const hat = hatOf(v);
@@ -1056,7 +1056,7 @@ export function mount(el, ctx) {
     const box = skyEl.getBoundingClientRect(), hFrac = box.height ? box.width / box.height : 0.7, big = fireworksNow()?.finale ? 1.1 : 1;
     // high on either side of the year banner, taking turns: below the spirals out to the left, or below its right end short of the moon
     // New Year's: the left ones big and gold, the right ones smaller and silver-white, so two never look alike
-    const left = n % 2 === 0, ny = holiday === 'new_year', w = (ny ? (left ? 15 + hash01('fws' + n) * 4 : 9 + hash01('fws' + n) * 3) : 11 + hash01('fws' + n) * 6) * big;
+    const left = n % 2 === 0, ny = holiday === 'new_year', w = (ny ? (left ? 15 + hash01('fws' + n) * 4 : 9 + hash01('fws' + n) * 3) : (holiday === 'bonfire_night' ? 7 + hash01('fws' + n) * 4 : 11 + hash01('fws' + n) * 6)) * big;   // Bonfire Night's are smaller, far off over the village
     if (ny) colors = left ? (hash01('fwg' + n) < 0.5 ? ['#ffd76a', '#fff6dc'] : ['#f2c75a', '#ffffff']) : ['#ffffff', '#dfe3ee'];
     const ccx = left ? 10 + hash01('fwx' + n) * 8 : 54 + hash01('fwx' + n) * 8, ccy = left ? 21 + hash01('fwy' + n) * 3 : 25 + hash01('fwy' + n) * 3;
     const x = ccx - w / 2, y = ccy - (w * hFrac) / 2, cy = ccy;

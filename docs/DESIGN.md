@@ -472,6 +472,22 @@ regional."). Christmas comes first; the rest of the agreed list follows in date 
   - Critic scores after one-change-at-a-time unlabelled picks: Wattle Day 7.5, Day of the Dead 7.5 (the fuller marigold
     garland won), Diwali 7 (the folded star won), Halloween 7 (the ribbed pumpkin won), the fly-bys 7 (bats with ears
     and scalloped wings, a wider witch's brim).
+- **Batch 4, late autumn and winter** (lengths and homes from Claude's list, which Monti liked):
+  - **Bonfire Night, November 4 to 6, English Hedgerow:** an old tin storm lantern with a candle hung from the middle of
+    the beam, lit after dark with a glow; small fireworks far off over the village from dusk on each of the three nights.
+  - **Thanksgiving, the week round the fourth Thursday of November (three days either side), the three US homes:** a
+    bundle of three ears of dried flint corn in red, gold and purple, their husks fanned up behind them, tied with oak
+    leaves and a bow, hung in front of the porch lights. Autumn leaves tumble past.
+  - **Hanukkah, its eight nights, every home, a switch that starts off** (Monti: "Hanukkah could be a toggle option"): a
+    garland of blue and white folded paper stars of David on twine, the end ones on longer strings so they clear the
+    porch lights; a small brass menorah on a shelf on the post with one more candle lit each night, from right to left,
+    the helper candle always lit (all eight in a preview). The dates are worked out on the phone from the Hebrew
+    calendar (checked against hebcal.com for 2024 to 2031), so they never run out.
+  - Where they meet: New Year wins over Hanukkah, Hanukkah over Christmas when it is switched on (as on December 24 to
+    26 in 2027), and Bonfire Night over Diwali (as in 2029).
+  - Critic scores: Thanksgiving 7 (a teardrop cob packed with rows of kernels, the husks fanned up behind, won 6.5 to 5
+    over round cobs), Hanukkah 7 (folded paper stars won 7 to 5 over flat ones), Bonfire Night 6 (the critic says it
+    reads as a cozy lantern but not yet as Bonfire Night in particular).
 - **Settings, "Holiday decorations":** one "All holidays" switch (Monti: "Add the general option to turn off holiday
   decorations"; on by default), and under it, while it is on, a switch per holiday (Christmas on by default). With it
   off there are no decorations, hats, Santa or fireworks; the previews still work. The save keeps only choices that

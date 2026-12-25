@@ -11,6 +11,8 @@
 //   porchLayersSVG({ ...same options }) -> { floor, frame }: the porch split in two transparent layers
 //          (railing and boards / posts, beam and eave), so distant birds can fly between them. Use it over
 //          backdropSVG(id, { porch: false, foreground: false }).
+//          holiday, year: the holiday dressing the porch (and the year on New Year's banner); night: which night
+//          of a holiday it is (Hanukkah's candles, 1 to 8; default 8).
 //
 //   items: [{ id, spot }]  what is placed on the porch (spot = 'feeder' or a porch spot index).
 //          The porch then draws ONLY the hardware those items need: a screw hook (or a hook on a
@@ -1922,6 +1924,116 @@ export function witchSVG({ flip = false } = {}) {
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="-2 -12 108 54" width="100%" height="100%" aria-hidden="true"><g${flip ? ' transform="translate(104 0) scale(-1 1)"' : ''}>${s}</g></svg>`;
 }
 
+// ── Batch 4: Bonfire Night (English Hedgerow), Thanksgiving (the US homes) and Hanukkah (every home, off at first) ──
+const BONFIRE_NIGHT = {
+  floor: () => {},
+  frame: (dk, rid, lit) => {
+    // an old tin storm lantern with a candle, hung on a hook from the middle of the beam, lit after dark
+    const [ax, bx] = nyEnds(rid), mx = (ax + bx) / 2, y0 = NY_PIN_Y + 4, top = y0 + 32, w = 32, h = 44, glow = lit;
+    dk.line([[mx, y0], [mx, top - 6]], nyC(dk, '#4a4440'), 1);
+    dk.raw(`<path d="M${P(mx - 10, top)}Q${P(mx, top - 16)} ${P(mx + 10, top)}" fill="none" stroke="${nyC(dk, '#4a4440')}" stroke-width="1.5"/>`);
+    if (glow) dk.glow(mx, top + h * 0.55, 60, '#ffc060', dk.tod === 'night' ? 0.55 : 0.4);
+    const tin = nyC(dk, '#5a5650'), tinL = nyC(dk, '#8a857c'), glass = glow ? '#ffe9a8' : nyC(dk, '#c9d6d8');
+    dk.raw(`<path d="M${P(mx - w / 2 - 1, top + 5)}L${P(mx + w / 2 + 1, top + 5)}L${P(mx + w / 2 - 3, top)}L${P(mx - w / 2 + 3, top)}Z" fill="${tin}"/>`
+      + `<rect x="${f(mx - w / 2)}" y="${f(top + 5)}" width="${w}" height="${f(h - 10)}" rx="2" fill="${glass}" opacity="${glow ? 1 : 0.85}"/>`
+      + `<path d="M${P(mx - w / 2 + 1, top + 6)}L${P(mx - w / 2 + 1, top + h - 6)}" stroke="#ffffff" stroke-width="1.4" opacity=".5"/>`
+      + `<rect x="${f(mx - 2.4)}" y="${f(top + h * 0.48)}" width="4.8" height="${f(h * 0.3)}" fill="${nyC(dk, '#f3ead8')}"/>`
+      + `<g class="${glow ? 'hol-flame' : ''}" style="transform-origin:${f(mx)}px ${f(top + h * 0.48)}px"><path d="M${P(mx, top + h * 0.26)}Q${P(mx + 3, top + h * 0.4)} ${P(mx, top + h * 0.48)}Q${P(mx - 3, top + h * 0.4)} ${P(mx, top + h * 0.26)}Z" fill="${glow ? '#ffb02e' : '#f0a040'}"/></g>`
+      + `<rect x="${f(mx - w / 2 - 2)}" y="${f(top + h - 5)}" width="${w + 4}" height="5" rx="1.5" fill="${tin}"/>`
+      + [-1, 1].map((s) => `<path d="M${P(mx + s * (w / 2 - 1), top + 5)}L${P(mx + s * (w / 2 - 1), top + h - 5)}" stroke="${nyC(dk, '#3a3430')}" stroke-width="3.2"/><path d="M${P(mx + s * (w / 2 - 1.6), top + 6)}L${P(mx + s * (w / 2 - 1.6), top + h - 6)}" stroke="${tinL}" stroke-width=".7" opacity=".7"/>`).join('')
+      + `<path d="M${P(mx - w / 2 - 1, top + 5)}L${P(mx + w / 2 + 1, top + 5)}" stroke="${nyC(dk, '#3a3430')}" stroke-width="1.4"/>`);
+    pin(dk, mx, y0);
+    return false;
+  },
+};
+
+/** an ear of dried flint corn in its peeled-back husks, hanging tip down from (x, y): a teardrop cob, round at the top,
+ * packed with rows of kernels, the husks fanned up behind it from the tie */
+function cornEar(k, x, y, len, rot, cols) {
+  const L = len, hw = (v) => (v < 0.4 ? 0.19 * L * Math.sqrt(Math.max(0, 1 - ((0.4 - v) / 0.2) ** 2)) : 0.19 * L * Math.pow(Math.max(0, (1 - v) / 0.6), 0.75));
+  const cob = `M${f(-0.19 * L)} ${f(0.4 * L)}C${f(-0.19 * L)} ${f(0.16 * L)} ${f(0.19 * L)} ${f(0.16 * L)} ${f(0.19 * L)} ${f(0.4 * L)}C${f(0.19 * L)} ${f(0.66 * L)} ${f(0.08 * L)} ${f(0.9 * L)} 0 ${f(L)}C${f(-0.08 * L)} ${f(0.9 * L)} ${f(-0.19 * L)} ${f(0.66 * L)} ${f(-0.19 * L)} ${f(0.4 * L)}Z`;
+  const r = 0.034 * L, dv = 0.062, du = 0.072 * L;
+  let kern = '', n = 0;
+  for (let row = 0, v = 0.25; v < 0.96; row++, v += dv) {
+    const half = hw(v) - r * 0.7, off = row % 2 ? du / 2 : 0;
+    for (let u = -Math.floor((half + off) / du) * du + off; u <= half; u += du) { if (Math.abs(u) > half) continue; const sh = 0.75 + 0.25 * Math.sqrt(Math.max(0, 1 - (u / (hw(v) || 1)) ** 2)); kern += `<ellipse cx="${f(u)}" cy="${f(v * L)}" rx="${f(r * sh)}" ry="${f(r * 0.85)}" fill="${nyC(k, cols[(n++ * 7 + row * 3) % cols.length])}"/>`; }
+  }
+  const husk = (s, sp) => `M0 ${f(0.2 * L)}Q${f(s * L * (0.3 + sp))} ${f(0.1 * L)} ${f(s * L * (0.22 + sp))} ${f(-0.62 * L)}Q${f(s * L * 0.08)} ${f(-0.2 * L)} 0 ${f(0.2 * L)}Z`;
+  const hk = (s, sp, c) => `<path d="${husk(s, sp)}" fill="${nyC(k, c)}" stroke="${nyC(k, '#a8905a')}" stroke-width=".45"/><path d="M0 ${f(0.18 * L)}Q${f(s * L * (0.14 + sp * 0.6))} ${f(-0.1 * L)} ${f(s * L * (0.2 + sp))} ${f(-0.56 * L)}" fill="none" stroke="${nyC(k, '#b89a62')}" stroke-width=".4" opacity=".7"/>`;
+  k.raw(`<g transform="translate(${P(x, y)}) rotate(${f(rot)})">` + hk(-1, 0.06, '#d9c08a') + hk(1, 0.06, '#e6d09a') + hk(0.35, -0.12, '#efdcaa')
+    + `<path d="${cob}" transform="translate(.7 1.2)" fill="#1f1820" opacity=".18"/><path d="${cob}" fill="${nyC(k, mix(cols[0], '#3a2a20', 0.35))}"/>${kern}</g>`);
+}
+const CORN = [['#b8402a', '#e8a02a', '#7a2a4a', '#f2d06a'], ['#e8b84a', '#c8682a', '#f2d88a', '#8a3a2a'], ['#6a2a5a', '#c8402a', '#e8c06a', '#3a2a4a']];
+const THANKSGIVING = {
+  floor: () => {},
+  afterLights: true,   // the husks fan up past the porch lights, so the bundle hangs in front of them
+  frame: (dk, rid) => {
+    // three ears of dried flint corn tied in a bundle by their husks, with a few oak leaves, hung from the middle of the beam
+    const [ax, bx] = nyEnds(rid), mx = (ax + bx) / 2, y0 = NY_PIN_Y + 4, ty = y0 + 26;
+    dk.line([[mx, y0], [mx, ty + 22]], nyC(dk, '#a8905a'), 1.1, { sh: true });
+    for (const [a, c] of [[200, '#b8562a'], [330, '#c8842a'], [250, '#8a4a2a'], [295, '#d9a03a']]) leafCut(dk, mx + Math.cos((a * Math.PI) / 180) * 7, ty + 27 + Math.sin((a * Math.PI) / 180) * 2, 13, a + 180, c, mix(c, '#fff0c0', 0.4), 0.38, { jit: 0.2, so: 0.14, sx: 0.5, sy: 0.8 });
+    cornEar(dk, mx - 5, ty + 16, 46, 22, CORN[0]); cornEar(dk, mx + 5, ty + 16, 46, -22, CORN[2]); cornEar(dk, mx, ty + 17, 52, 0, CORN[1]);
+    dk.rect(mx - 5, ty + 22, 10, 5, nyC(dk, '#c9a86a'), { jit: 0.2, sh: false }); bow(dk, mx, ty + 24, 0.6, '#b8562a');
+    pin(dk, mx, y0);
+    return false;
+  },
+};
+/** Thanksgiving's tumbling leaves (an overlay like the Valentine petals) */
+function leavesFxSVG(timeOfDay) {
+  const tod = pickTime(timeOfDay), m = MOOD[tod], tint = (c) => mix(mix(c, m.c1, m.a1 * 0.7), m.c2, m.a2 * 0.7);
+  const rnd = rngFrom('thanksgiving|fx'), cols = ['#c8562a', '#e0902a', '#a83a2a', '#d9a83a'];
+  const LEAF = 'M0 -.5C.18 -.3 .34 -.28 .3 -.06C.44 0 .4 .18 .2 .2C.14 .36 0 .44 0 .5C0 .44 -.14 .36 -.2 .2C-.4 .18 -.44 0 -.3 -.06C-.34 -.28 -.18 -.3 0 -.5Z';
+  let body = '';
+  for (let i = 0; i < 9; i++) {
+    const x = rnd() * W, y = rnd() * (H - 40), t = 12 + rnd() * 8, dx = (rnd() - 0.2) * 110, s = 9 + rnd() * 4;
+    body += `<g class="sfx-fall" style="--d:-${f(rnd() * t)}s;--t:${f(t)}s;--x:${f(dx)}px;--y:${f(y)}px"><g transform="translate(${f(x)} ${f(y)}) scale(${f(s)})"><path class="sfx-spin" d="${LEAF}" fill="${tint(cols[i % cols.length])}"/></g></g>`;
+  }
+  return `${svgOpen('season-fx', ' style="display:block;pointer-events:none"')}<style>${SEASON_FX_CSS}</style>${body}</svg>`;
+}
+
+/** a six-pointed paper star (two triangles), centre (x, y), r to the points */
+function paperStar6(k, x, y, r, col, rot = 0) {
+  const tri = (a0) => [0, 1, 2].map((i) => { const a = ((a0 + i * 120 - 90 + rot) * Math.PI) / 180; return P(x + Math.cos(a) * r, y + Math.sin(a) * r); }).join('L');
+  const d = mix(col, '#1a2440', 0.3);
+  // folded card: each point creased down its middle, one half catching the light, the other in shade
+  const pt = (deg, rr) => { const a = ((deg - 90 + rot) * Math.PI) / 180; return P(x + Math.cos(a) * rr, y + Math.sin(a) * rr); }, ri = r / Math.sqrt(3);
+  let facets = '', outline = '';
+  for (let i = 0; i < 6; i++) {
+    const a = i * 60, tip = pt(a, r), c = P(x, y);
+    facets += `<path d="M${c}L${pt(a - 30, ri)}L${tip}Z" fill="${nyC(k, mix(col, '#ffffff', 0.28))}"/><path d="M${c}L${tip}L${pt(a + 30, ri)}Z" fill="${nyC(k, mix(col, '#1a2440', 0.12))}"/>`;
+    outline += `${i ? 'L' : 'M'}${pt(a - 30, ri)}L${tip}`;
+  }
+  k.raw(`<g><path d="M${tri(0)}ZM${tri(60)}Z" transform="translate(.8 1.3)" fill="#1f1820" opacity=".18"/>${facets}<path d="${outline}Z" fill="none" stroke="${nyC(k, d)}" stroke-width=".7" stroke-linejoin="round"/></g>`);
+}
+const HANUKKAH = {
+  floor: () => {},
+  frame: (dk, rid, lit, year, opts = {}) => {
+    // a garland of blue and white folded paper stars on twine across the middle of the beam, the middle one biggest, the end
+    // ones on longer strings so they hang clear of the porch lights
+    const [ax, bx] = nyEnds(rid), y0 = NY_PIN_Y + 4, mx = (ax + bx) / 2, pts = swagPts([ax, y0], [bx, y0], 22, 28);
+    twine(dk, pts, '#d8d2c8');
+    for (let i = 0; i < 7; i++) { const t = (i + 0.5) / 7, [x, y] = atSwag(pts, t), big = i === 3, r = big ? 15 : 9, drop = big ? 5 : 3 + 14 * ((i - 3) / 3) ** 2; dk.line([[x, y], [x, y + drop]], nyC(dk, '#d8d2c8'), 0.6); paperStar6(dk, x, y + drop + r, r, i % 2 ? '#f6f4ee' : '#3a6ac8', (i * 7) % 11 - 5); }
+    for (const x of [ax, bx]) pin(dk, x, y0); void mx;
+    // a menorah on a little shelf on the post: eight candles in a row and the helper candle raised in the middle; one
+    // more lit each night, from right to left, the helper always lit
+    const night = Math.max(1, Math.min(8, opts.night || 8)), sx = POST_X - 30, sy = 132, lw = 46;
+    dk.rect(sx - 2, sy, lw + 8, 3.4, nyC(dk, '#8a6440'), { jit: 0.1 });
+    dk.line([[sx + 8, sy + 3.4], [POST_X + 1, sy + 14]], nyC(dk, '#6e4e32'), 1.6);
+    const brass = nyC(dk, '#c8a040'), brassD = nyC(dk, '#8a6a20'), cx = sx + lw / 2 + 2;
+    dk.raw(`<path d="M${P(cx - 5, sy)}L${P(cx + 5, sy)}L${P(cx + 2, sy - 3)}L${P(cx + 1, sy - 10)}L${P(cx - 1, sy - 10)}L${P(cx - 2, sy - 3)}Z" fill="${brass}" stroke="${brassD}" stroke-width=".4"/>`
+      + `<path d="M${P(sx + 3, sy - 13)}L${P(sx + lw + 1, sy - 13)}" stroke="${brass}" stroke-width="1.6"/>`);
+    const xs = [0, 1, 2, 3, 5, 6, 7, 8].map((i) => sx + 3 + (i * (lw - 2)) / 8);
+    const cup = (x, y) => `<rect x="${f(x - 1.8)}" y="${f(y - 1.4)}" width="3.6" height="2" fill="${brass}" stroke="${brassD}" stroke-width=".3"/>`;
+    const candle = (x, y, on) => `<rect x="${f(x - 0.9)}" y="${f(y - 7)}" width="1.8" height="6" fill="${nyC(dk, '#f2f0f8')}"/>` + (on ? `<g class="hol-flame" style="transform-origin:${f(x)}px ${f(y - 7)}px"><path d="M${P(x, y - 11.4)}Q${P(x + 1.5, y - 8.6)} ${P(x, y - 7)}Q${P(x - 1.5, y - 8.6)} ${P(x, y - 11.4)}Z" fill="#ffb02e"/></g>` : '');
+    let s = '';
+    if (lit) for (let i = 0; i < night; i++) dk.glow(xs[7 - i], sy - 22, 10, '#ffc060', 0.5);
+    xs.forEach((x, i) => { s += cup(x, sy - 13) + candle(x, sy - 14.4, 7 - i < night); });
+    s += cup(cx, sy - 19) + candle(cx, sy - 20.4, true);   // the helper candle, raised in the middle
+    dk.raw(s + `<path d="M${P(cx, sy - 10)}L${P(cx, sy - 19)}" stroke="${brass}" stroke-width="1.4"/>`);
+    return false;
+  },
+};
+
 /** Where a holiday's tappable piece sits, as fractions of the scene ({x, y, r}), or null: Easter's centre egg. */
 export function holidayTapSpot(regionId, holiday) {
   if (holiday !== 'easter' || !REGION[regionId]) return null;
@@ -1934,6 +2046,7 @@ export function holidayTapSpot(regionId, holiday) {
  */
 export function holidayFxSVG(holiday, { timeOfDay = 'day' } = {}) {
   if (holiday === 'day_of_the_dead') return deadFxSVG(timeOfDay);
+  if (holiday === 'thanksgiving') return leavesFxSVG(timeOfDay);
   if (holiday !== 'valentines') return '';
   const tod = pickTime(timeOfDay), m = MOOD[tod], tint = (c) => mix(mix(c, m.c1, m.a1 * 0.7), m.c2, m.a2 * 0.7);
   const rnd = rngFrom('valentines|fx'), cols = ['#e0707e', '#c8323c', '#f3d9d2', '#e89aa2'];
@@ -1967,22 +2080,22 @@ function deadFxSVG(timeOfDay) {
   return `${svgOpen('season-fx', ' style="display:block;pointer-events:none"')}<style>${SEASON_FX_CSS}${css}</style>${body}</svg>`;
 }
 
-export const HOLIDAY_ART = { christmas: CHRISTMAS, new_year: NEW_YEAR, valentines: VALENTINES, lunar_new_year: LUNAR_NEW_YEAR_ART, easter: EASTER, may_day: MAY_DAY, migratory_bird_day: MIGRATORY_BIRD_DAY, pride: PRIDE, fourth_of_july: FOURTH_OF_JULY, wattle_day: WATTLE_DAY, day_of_the_dead: DAY_OF_THE_DEAD, diwali: DIWALI_ART, halloween: HALLOWEEN };
+export const HOLIDAY_ART = { christmas: CHRISTMAS, new_year: NEW_YEAR, valentines: VALENTINES, lunar_new_year: LUNAR_NEW_YEAR_ART, easter: EASTER, may_day: MAY_DAY, migratory_bird_day: MIGRATORY_BIRD_DAY, pride: PRIDE, fourth_of_july: FOURTH_OF_JULY, wattle_day: WATTLE_DAY, day_of_the_dead: DAY_OF_THE_DEAD, diwali: DIWALI_ART, halloween: HALLOWEEN, bonfire_night: BONFIRE_NIGHT, thanksgiving: THANKSGIVING, hanukkah: HANUKKAH };
 
 function holidayFloor(k, hol) {
   const art = HOLIDAY_ART[hol];
   if (!art) return;
   decorLayer(k, 'floor', (dk) => art.floor(dk, k.rid));
 }
-function holidayFrame(k, hol, lit, year) {
+function holidayFrame(k, hol, lit, year, night) {
   const art = HOLIDAY_ART[hol];
   if (!art) return false;
   let own = false;
-  decorLayer(k, 'frame', (dk) => { own = art.frame(dk, k.rid, lit, year); });
+  decorLayer(k, 'frame', (dk) => { own = art.frame(dk, k.rid, lit, year, { night }); });
   return own;
 }
 
-function porch(k, R, { rail = true, lights, lamps, items, hooks, holiday, year } = {}) {
+function porch(k, R, { rail = true, lights, lamps, items, hooks, holiday, year, night } = {}) {
   const paint = R.porch.paint, wood = R.porch.wood, kind = R.porch.trim;
   const paintD = mix(paint, '#3b2f2a', 0.18), paintL = mix(paint, '#fffaf0', 0.3), woodD = mix(wood, '#3b2f2a', 0.28), woodL = mix(wood, '#fffaf0', 0.22);
   const lit = lights ?? k.lit;
@@ -2044,8 +2157,8 @@ function porch(k, R, { rail = true, lights, lamps, items, hooks, holiday, year }
   fascia(k, kind, paint, paintD, wood);
   at(k, 'eave');
   // a holiday's own lights take the place of the warm porch lights
-  if (holiday && HOLIDAY_ART[holiday]?.afterLights) { if (lit) stringLights(k); holidayFrame(k, holiday, lit, year); }   // a piece that hangs in front of the porch lights
-  else if (!(holiday && holidayFrame(k, holiday, lit, year)) && lit) stringLights(k);
+  if (holiday && HOLIDAY_ART[holiday]?.afterLights) { if (lit) stringLights(k); holidayFrame(k, holiday, lit, year, night); }   // a piece that hangs in front of the porch lights
+  else if (!(holiday && holidayFrame(k, holiday, lit, year, night)) && lit) stringLights(k);
   // hardware for what actually hangs
   for (const h of hard) if (h.swing) swingChains(k, h.x, h.y, h.w); else hook(k, h.x, h.y);
   // wrought-iron bracket for the feeder
@@ -2828,10 +2941,10 @@ const seaAttr = (sea) => (sea ? ` data-season="${sea}"` : '');
  * backdropSVG(id, { porch: false, foreground: false }) under them). Stacked in order they look exactly
  * like backdropSVG with the porch.
  */
-export function porchLayersSVG({ regionId, timeOfDay = 'day', season, rail = true, lights, lamps, items, hooks, holiday, year } = {}) {
+export function porchLayersSVG({ regionId, timeOfDay = 'day', season, rail = true, lights, lamps, items, hooks, holiday, year, night } = {}) {
   const rid = pickRegion(regionId), tod = pickTime(timeOfDay), sea = pickSeason(rid, season);
   const k = porchKit(rid, tod, sea);
-  porch(k, REGION[rid], { rail, lights, lamps, items, hooks, holiday, year });
+  porch(k, REGION[rid], { rail, lights, lamps, items, hooks, holiday, year, night });
   const { defs, body } = k.out();
   const [floor, frame] = body.split(FRAME_MARK);
   // the frame gets its own copy of the shared gradients, under ids of its own (no duplicate ids)
@@ -2844,10 +2957,10 @@ export function porchLayersSVG({ regionId, timeOfDay = 'day', season, rail = tru
   };
 }
 
-export function porchSVG({ regionId, timeOfDay = 'day', season, rail = true, lights, lamps, items, hooks, holiday, year } = {}) {
+export function porchSVG({ regionId, timeOfDay = 'day', season, rail = true, lights, lamps, items, hooks, holiday, year, night } = {}) {
   const rid = pickRegion(regionId), tod = pickTime(timeOfDay), sea = pickSeason(rid, season);
   const k = porchKit(rid, tod, sea);
-  porch(k, REGION[rid], { rail, lights, lamps, items, hooks, holiday, year });
+  porch(k, REGION[rid], { rail, lights, lamps, items, hooks, holiday, year, night });
   const { defs, body } = k.out();
   return `${svgOpen('porch-art', ` data-region="${rid}" data-time="${tod}"${seaAttr(sea)} style="display:block"`)}${defs ? `<defs>${defs}</defs>` : ''}${body.replace(FRAME_MARK, '')}</svg>`;
 }

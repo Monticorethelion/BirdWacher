@@ -37,6 +37,24 @@ export function easterSunday(y) {
   return [month, day];
 }
 /** [month, day] moved by n days within year y */
+// Hanukkah: the first candle is lit on the evening of 24 Kislev; worked out from the fixed Hebrew calendar (the
+// arithmetic rules of Calendrical Calculations; checked against hebcal.com for 2024 to 2031).
+const hebElapsed = (y) => { const m = Math.floor((235 * y - 234) / 19), parts = 12084 + 13753 * m; let d = 29 * m + Math.floor(parts / 25920); if ((3 * (d + 1)) % 7 < 3) d += 1; return d; };
+const hebNewYear = (y) => { const a = hebElapsed(y - 1), b = hebElapsed(y), c = hebElapsed(y + 1); return -1373427 + b + (c - b === 356 ? 2 : b - a === 382 ? 1 : 0); };   // its day number (day 1 = January 1 of year 1)
+/** The day Hanukkah's first candle is lit in Gregorian year y (in the evening), [month, day]. */
+export function hanukkahFirstCandle(y) {
+  const ny = hebNewYear(y + 3761), len = hebNewYear(y + 3762) - ny, kislev24 = ny + 30 + (len % 10 === 5 ? 30 : 29) + 23;
+  const d = new Date(1970, 0, 1 + (kislev24 - 719163));
+  return [d.getMonth() + 1, d.getDate()];
+}
+/** Which night of Hanukkah it is at time t (1 to 8; the first runs from the first candle's day), or 0 outside it. */
+export function hanukkahNight(t) {
+  const d = new Date(t), day0 = new Date(d.getFullYear(), d.getMonth(), d.getDate());
+  for (const y of [d.getFullYear(), d.getFullYear() - 1]) { const [m, dd] = hanukkahFirstCandle(y), n = Math.round((day0 - new Date(y, m - 1, dd)) / 864e5) + 1; if (n >= 1 && n <= 8) return n; }
+  return 0;
+}
+/** The fourth Thursday of November in year y (Thanksgiving in the US), [month, day]. */
+export function thanksgiving(y) { const first = new Date(y, 10, 1).getDay(); return [11, 1 + ((4 - first + 7) % 7) + 21]; }
 /** The second Saturday of a month in year y, [month, day]. */
 export function secondSaturday(y, m) { const first = new Date(y, m - 1, 1).getDay(); return [m, 1 + ((6 - first + 7) % 7) + 7]; }
 function shift(y, [m, d], n) { const t = new Date(y, m - 1, d + n); return [t.getMonth() + 1, t.getDate()]; }
@@ -45,12 +63,12 @@ export const HOLIDAYS = [
   {
     id: 'christmas', name: 'Christmas',
     blurb: 'Coloured lights along the beam, a wreath on the post and greenery on the railing, December 13 to 26.',
-    from: [12, 13], to: [12, 26], regions: 'all', defaultOn: true,
+    from: [12, 13], to: [12, 26], regions: 'all', defaultOn: true, rank: 3,
   },
   {
     id: 'new_year', name: 'New Year',
     blurb: 'A black and gold banner for the new year, white string lights and gold and silver spirals, December 27 to January 1. Fireworks on the last two nights.',
-    from: [12, 27], to: [1, 1], regions: 'all', defaultOn: true,
+    from: [12, 27], to: [1, 1], regions: 'all', defaultOn: true, rank: 1,
     fireworks: [[12, 31], [1, 1]],   // dusk and night on these days (and the small hours of the 1st), busiest round midnight
   },
   // Batch 1 of the rest (Monti, 2026-12-25: "Let's implement the other holidays and hats too please"). Lengths are
@@ -120,8 +138,28 @@ export const HOLIDAYS = [
     from: [10, 25], to: [10, 31], regions: 'all', defaultOn: true,
     wins: [[10, 31]],   // these days it shows even over a holiday listed before it
   },
+  // Batch 4: late autumn and winter. Bonfire Night (three days) wins over Diwali at the hedgerow, as the shorter does.
+  {
+    id: 'bonfire_night', name: 'Bonfire Night',
+    blurb: 'An old tin storm lantern with a candle, and fireworks far off after dark, November 4 to 6.',
+    from: [11, 4], to: [11, 6], regions: ['english_hedgerow'], defaultOn: true, rank: 4,
+    fireworksNights: [[11, 4], [11, 5], [11, 6]],
+  },
+  {
+    id: 'thanksgiving', name: 'Thanksgiving',
+    blurb: 'Ears of dried corn tied in a bundle with oak leaves, and leaves tumbling past, the week of Thanksgiving.',
+    dates: (y) => { const t = thanksgiving(y); return [shift(y, t, -3), shift(y, t, 3)]; }, regions: ['eastern_backyard', 'pacific_coast', 'desert_canyon'], defaultOn: true,
+  },
+  {
+    id: 'hanukkah', name: 'Hanukkah',
+    blurb: 'A garland of blue and white paper stars and a menorah on a shelf, one more candle lit each of the eight nights. Off until you turn it on.',
+    dates: (y) => { const a = hanukkahFirstCandle(y); return [a, shift(y, a, 7)]; }, regions: 'all', defaultOn: false, rank: 2,
+  },
 ];
 export const HOLIDAY_BY_ID = Object.fromEntries(HOLIDAYS.map(h => [h.id, h]));
+// which wins where two meet: those with a rank first, lowest first (New Year over Hanukkah over Christmas; Bonfire Night
+// over Diwali), then the rest in the order above
+const BY_RANK = HOLIDAYS.map((h, i) => [h, i]).sort((a, b) => (a[0].rank ?? 99) - (b[0].rank ?? 99) || a[1] - b[1]).map(([h]) => h);
 
 /** The phone's local calendar day at time t. */
 export function holidayDay(t) {
@@ -159,7 +197,7 @@ export function holidayOn(regionId, t, prefs) {
     if (!h.wins || !h.wins.some(([m, d]) => m === month && d === day)) continue;
     if ((h.regions === 'all' || h.regions.includes(regionId)) && holidayWanted(h, prefs) && holidayInRange(h, t)) return h;
   }
-  for (const h of HOLIDAYS) {
+  for (const h of BY_RANK) {
     if (h.regions !== 'all' && !h.regions.includes(regionId)) continue;
     if (holidayWanted(h, prefs) && holidayInRange(h, t)) return h;
   }
