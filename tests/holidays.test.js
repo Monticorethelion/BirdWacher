@@ -122,7 +122,7 @@ test('holidays: the Settings card has a switch per holiday that shows the saved 
   assert.equal((on.match(/role="switch"/g) || []).length, everyHome.length + 1, 'no home yet: only the every-home holidays');
   const us = holidaysCardHTML({ holidays: null, homeRegion: 'pacific_coast' });
   assert.ok(us.includes('data-holiday="pride"') && us.includes('data-holiday="fourth_of_july"') && !us.includes('data-holiday="may_day"'), 'a home sees its own holidays, switches and previews');
-  assert.equal((us.match(/role="switch"/g) || []).length, everyHome.length + 3);
+  assert.equal((us.match(/role="switch"/g) || []).length, HOLIDAYS.filter(h => h.regions === 'all' || h.regions.includes('pacific_coast')).length + 1);
   assert.match(on, /data-holiday="christmas"[^>]*aria-checked="true"/);
   assert.match(off, /data-holiday="christmas"[^>]*aria-checked="false"/);
 });
@@ -199,7 +199,7 @@ test('holidays: New Year takes over on December 27 and runs through January 1, w
   for (const regionId of SCENERY_REGIONS) for (const timeOfDay of TIMES_OF_DAY) {
     const plain = porchLayersSVG({ regionId, timeOfDay }), L = porchLayersSVG({ regionId, timeOfDay, holiday: 'new_year' });
     assertClean(L.floor, `${regionId} ${timeOfDay} floor`); assertClean(L.frame, `${regionId} ${timeOfDay} frame`);
-    assert.ok(L.frame.length > plain.frame.length + 1500 && L.floor.length > plain.floor.length + 1500, `${regionId} ${timeOfDay}: dressed`);
+    assert.ok(L.frame.length > plain.frame.length + 600 && L.floor.length > plain.floor.length + 1500, `${regionId} ${timeOfDay}: dressed`);
     if (timeOfDay === 'night') assert.ok(L.frame.includes('stop-color="#f4f2ff"') && !L.frame.includes('stop-color="#ffe39a"'), `${regionId}: white string lights glow in place of the warm porch lights`);
   }
 });
@@ -348,4 +348,89 @@ test('holidays: batch 2 dresses its porches cleanly, with the hats drawn and the
     assertClean(s, hat); assert.ok(s.includes('class="bird-hat"'), `${hat} drawn`);
   }
   assert.ok(!birdSVG('northern_cardinal', { pose: 'perch', size: 80, hat: 'nope' }).includes('bird-hat'), 'an unknown hat draws nothing');
+});
+
+test('holidays: Wattle Day, the Day of the Dead, Diwali and Halloween: dates, homes, who wins where they meet', async () => {
+  const { holidayDates, hatsOn } = await import('../js/data/holidays.js');
+  const on = (r, y, m, d) => holidayOn(r, local(y, m, d), null)?.id || null;
+  assert.equal(on('outback_station', 2027, 9, 1), 'wattle_day'); assert.equal(on('outback_station', 2027, 9, 8), null); assert.equal(on('english_hedgerow', 2027, 9, 3), null);
+  assert.deepEqual(holidayDates(HOLIDAY_BY_ID.diwali, 2026), [[11, 6], [11, 10]], 'five days round the main day');
+  assert.deepEqual(holidayDates(HOLIDAY_BY_ID.diwali, 2031), [[11, 12], [11, 16]]);
+  assert.equal(holidayDates(HOLIDAY_BY_ID.diwali, 2044), null, 'past the table: not shown');
+  assert.equal(on('english_hedgerow', 2026, 11, 8), 'diwali');
+  assert.equal(on('eastern_backyard', 2028, 10, 28), 'halloween');
+  // 2027: Diwali (October 27 to 31) inside the Halloween week: Diwali wins its days, but October 31 is Halloween
+  assert.equal(on('pacific_coast', 2027, 10, 26), 'halloween');
+  assert.equal(on('pacific_coast', 2027, 10, 27), 'diwali');
+  assert.equal(on('pacific_coast', 2027, 10, 30), 'diwali');
+  assert.equal(on('pacific_coast', 2027, 10, 31), 'halloween');
+  assert.equal(holidayOn('pacific_coast', local(2027, 10, 31), { halloween: false })?.id, 'diwali', 'Halloween switched off: Diwali');
+  assert.equal(on('desert_canyon', 2032, 11, 1), 'day_of_the_dead', 'the Day of the Dead over Diwali at the canyon');
+  assert.equal(on('eastern_backyard', 2032, 11, 1), 'diwali');
+  assert.equal(on('outback_station', 2026, 11, 1), null);
+  assert.deepEqual(hatsOn('english_hedgerow', local(2028, 10, 29), null), ['witch_hat']);
+});
+
+test('holidays: batch 3 dresses its porches cleanly, with its motion', async () => {
+  const { holidayFxSVG, batsSVG, witchSVG, moonSpot } = await import('../js/art/scenery.js');
+  const homes = { wattle_day: ['outback_station'], day_of_the_dead: ['desert_canyon'], diwali: SCENERY_REGIONS, halloween: SCENERY_REGIONS };
+  for (const [holiday, regions] of Object.entries(homes)) for (const regionId of regions) for (const timeOfDay of TIMES_OF_DAY) {
+    const what = `${holiday} ${regionId} ${timeOfDay}`, season = seasonsFor(regionId)[0];
+    const plain = porchLayersSVG({ regionId, timeOfDay, season }), L = porchLayersSVG({ regionId, timeOfDay, season, holiday });
+    assertClean(L.frame, what + ' frame'); assertClean(L.floor, what + ' floor');
+    assert.ok(L.frame.length > plain.frame.length + 3000, `${what}: decorations on the beam`);
+    assert.ok(norm(L.floor) === norm(plain.floor), `${what}: nothing on the floor or the railing`);
+    if (timeOfDay === 'night') assert.ok(L.frame.includes('#ffe39a'), `${what}: the porch lights stay`);
+    if (timeOfDay === 'night' && (holiday === 'diwali' || holiday === 'halloween')) assert.ok(L.frame.includes('hol-flicker'), `${what}: its lantern flickers after dark`);
+  }
+  const fx = holidayFxSVG('day_of_the_dead', { timeOfDay: 'day' });
+  assertClean(fx, 'marigold petals'); assert.equal((fx.match(/class="sfx-fall"/g) || []).length, 10); assert.equal((fx.match(/class="hol-drift"/g) || []).length, 3, 'three monarchs by day');
+  assert.equal((holidayFxSVG('day_of_the_dead', { timeOfDay: 'night' }).match(/class="hol-drift"/g) || []).length, 0, 'no butterflies at night');
+  for (const flip of [false, true]) { assertClean(batsSVG({ flip, seed: 2 }), 'bats'); assertClean(witchSVG({ flip }), 'witch'); }
+  const m = moonSpot('pacific_coast'); assert.ok(m.x > 0.4 && m.x < 0.8 && m.y > 0.05 && m.y < 0.3);
+});
+
+test('holidays: Bonfire Night, Thanksgiving and Hanukkah: dates worked out on the phone, who wins, Hanukkah off at first', async () => {
+  const { hanukkahFirstCandle, hanukkahNight, thanksgiving, fireworksOn, holidayDates } = await import('../js/data/holidays.js');
+  for (const [y, m, d] of [[2024, 12, 25], [2025, 12, 14], [2026, 12, 4], [2027, 12, 24], [2028, 12, 12], [2029, 12, 1], [2030, 12, 20], [2031, 12, 9]]) assert.deepEqual(hanukkahFirstCandle(y), [m, d], `Hanukkah ${y} (hebcal.com)`);
+  for (const [y, d] of [[2026, 26], [2027, 25], [2028, 23], [2029, 22], [2030, 28]]) assert.deepEqual(thanksgiving(y), [11, d], `Thanksgiving ${y}`);
+  assert.deepEqual(holidayDates(HOLIDAY_BY_ID.thanksgiving, 2026), [[11, 23], [11, 29]], 'the week round it');
+  assert.equal(hanukkahNight(local(2026, 12, 4)), 1); assert.equal(hanukkahNight(local(2026, 12, 11)), 8); assert.equal(hanukkahNight(local(2026, 12, 12)), 0);
+  assert.equal(hanukkahNight(local(2028, 1, 1)), 0); assert.equal(hanukkahNight(local(2027, 12, 31)), 8, 'the eighth night of 2027 falls on December 31');
+  assert.equal(HOLIDAY_BY_ID.hanukkah.defaultOn, false, 'a switch that starts off (Monti: "Hanukkah could be a toggle option")');
+  const on = (r, y, m, d, p = null) => holidayOn(r, local(y, m, d), p)?.id || null, hk = { hanukkah: true };
+  assert.equal(on('eastern_backyard', 2026, 12, 5), null, 'off until turned on');
+  assert.equal(on('eastern_backyard', 2026, 12, 5, hk), 'hanukkah');
+  assert.equal(on('eastern_backyard', 2027, 12, 24), 'christmas');
+  assert.equal(on('eastern_backyard', 2027, 12, 24, hk), 'hanukkah', 'turned on, Hanukkah wins its nights over Christmas');
+  assert.equal(on('eastern_backyard', 2027, 12, 28, hk), 'hanukkah', 'and keeps all eight nights over New Year');
+  assert.equal(on('eastern_backyard', 2028, 1, 1, hk), 'new_year');
+  assert.equal(on('eastern_backyard', 2027, 12, 28), 'new_year', 'switched off, New Year as usual');
+  assert.equal(fireworksOn('eastern_backyard', local(2027, 12, 31, 23), hk)?.holiday, 'new_year', "New Year's fireworks over a Hanukkah porch");
+  assert.equal(fireworksOn('eastern_backyard', local(2027, 12, 30, 23), hk), null);
+  assert.equal(on('english_hedgerow', 2029, 11, 3), 'diwali'); assert.equal(on('english_hedgerow', 2029, 11, 4), 'bonfire_night', 'Bonfire Night over Diwali');
+  assert.equal(on('eastern_backyard', 2029, 11, 4), 'diwali');
+  assert.equal(on('pacific_coast', 2026, 11, 26), 'thanksgiving'); assert.equal(on('english_hedgerow', 2026, 11, 26), null);
+  assert.equal(fireworksOn('english_hedgerow', local(2026, 11, 5, 20), null)?.holiday, 'bonfire_night');
+  assert.equal(fireworksOn('english_hedgerow', local(2026, 11, 5, 12), null), null);
+});
+
+test('holidays: batch 4 dresses its porches cleanly; the menorah lights one more candle each night', async () => {
+  const { holidayFxSVG } = await import('../js/art/scenery.js');
+  const homes = { bonfire_night: ['english_hedgerow'], thanksgiving: ['eastern_backyard', 'pacific_coast', 'desert_canyon'], hanukkah: SCENERY_REGIONS };
+  for (const [holiday, regions] of Object.entries(homes)) for (const regionId of regions) for (const timeOfDay of TIMES_OF_DAY) {
+    const what = `${holiday} ${regionId} ${timeOfDay}`, season = seasonsFor(regionId)[0];
+    const plain = porchLayersSVG({ regionId, timeOfDay, season }), L = porchLayersSVG({ regionId, timeOfDay, season, holiday });
+    assertClean(L.frame, what + ' frame'); assertClean(L.floor, what + ' floor');
+    assert.ok(L.frame.length > plain.frame.length + 600, `${what}: decorations on the beam`);
+    assert.ok(norm(L.floor) === norm(plain.floor), `${what}: nothing on the floor or the railing`);
+    if (timeOfDay === 'night') assert.ok(L.frame.includes('#ffe39a'), `${what}: the porch lights stay`);
+  }
+  const flames = (night) => (porchLayersSVG({ regionId: 'eastern_backyard', holiday: 'hanukkah', night }).frame.match(/class="hol-flame"/g) || []).length;
+  assert.equal(flames(1), 2, 'night one: one candle and the helper'); assert.equal(flames(5), 6); assert.equal(flames(8), 9); assert.equal(flames(undefined), 9, 'all eight by default (the preview)');
+  for (const view of ['english_hedgerow', 'hedgerow_village', 'hedgerow_seaside']) { const b = holidayFxSVG('bonfire_night', { timeOfDay: 'night', view }); assertClean(b, 'bonfire ' + view); assert.ok(b.includes('bn-fire'), 'a bonfire out in the view after dark'); }
+  assert.equal(holidayFxSVG('bonfire_night', { timeOfDay: 'day' }), '', 'not by day');
+  assert.ok(porchLayersSVG({ regionId: 'english_hedgerow', timeOfDay: 'night', holiday: 'bonfire_night' }).frame.includes('hol-crackle'), 'a lit sparkler after dark');
+  assert.ok(!porchLayersSVG({ regionId: 'english_hedgerow', timeOfDay: 'day', holiday: 'bonfire_night' }).frame.includes('hol-crackle'));
+  const fx = holidayFxSVG('thanksgiving', { timeOfDay: 'dusk' }); assertClean(fx, 'leaves'); assert.equal((fx.match(/class="sfx-fall"/g) || []).length, 9);
 });

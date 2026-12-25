@@ -8,7 +8,7 @@ import { BIRD_BY_ID, REGIONS } from '../data/birds.js';
 import { RARE_LOOK_NAMES, RARE_LOOK_NOTES, SEASON_LOOKS, SEASON_NOTES } from '../data/seasons.js';
 import { EXPEDITIONS, EXPEDITION_BIRD_BY_ID } from '../data/expeditions.js';
 import { souvenirSVG } from '../art/expedition.js';
-import { backdropSVG, porchLayersSVG, porchPlacement, PORCH_ANCHORS, seasonFxSVG, holidayFxSVG, flockSVG, holidayTapSpot } from '../art/scenery.js';
+import { backdropSVG, porchLayersSVG, porchPlacement, PORCH_ANCHORS, seasonFxSVG, holidayFxSVG, flockSVG, batsSVG, witchSVG, moonSpot, holidayTapSpot } from '../art/scenery.js';
 import { itemSVG, ITEM_PERCH, ITEM_PERCH2, camBirdW, OWL_BOX_DOOR } from '../art/items.js';
 import { birdSVG, birdAnchor, birdHeldReach, keepsakeSVG } from '../art/bird.js';
 import { h, esc, openSheet, fmtNum, fmtDuration, hash01, shortfall, reduceMotion } from '../ui.js';
@@ -18,7 +18,7 @@ import { beforeNotes } from './xwords.js';
 import { nickFor } from './nicknames.js';
 import { santaSVG } from '../art/santa.js';
 import { dragonSVG } from '../art/dragon.js';
-import { HOLIDAY_BY_ID, santaFlying, fireworksOn, hatsOn, visitorHat } from '../data/holidays.js';
+import { HOLIDAY_BY_ID, santaFlying, fireworksOn, hatsOn, visitorHat, hanukkahNight, HATS } from '../data/holidays.js';
 import { fireworkSVG, fireworkTrailSVG, FIREWORK_COLORS, FIREWORK_KINDS } from '../art/fireworks.js';
 // the year New Year's decorations welcome: from December 27 it is next year, on January 1 this one
 const newYearOf = (t) => { const d = new Date(t); return d.getFullYear() + (d.getMonth() === 11 ? 1 : 0); };
@@ -369,9 +369,9 @@ export function mount(el, ctx) {
       backdropEl.innerHTML = backdropSVG(home, { timeOfDay: tod, season, view, porch: false, foreground: false }); backdropEl.dataset.key = view + tod + season;
       $('.pb-sfx').innerHTML = seasonFxSVG(home, { season, timeOfDay: tod, view });   // snow, petals, leaves or rain drifting past
     }
-    const layers = porchLayersSVG({ regionId: home, timeOfDay: tod, season, holiday, year: newYearOf(now()), items: list });
+    const layers = porchLayersSVG({ regionId: home, timeOfDay: tod, season, holiday, year: newYearOf(now()), night: pv ? 8 : hanukkahNight(now()) || 8, items: list });
     porchEl.innerHTML = layers.floor; frameEl.innerHTML = layers.frame;
-    $('.pb-hfx').innerHTML = holidayFxSVG(holiday, { timeOfDay: tod });   // Valentine's petals drifting past
+    $('.pb-hfx').innerHTML = holidayFxSVG(holiday, { timeOfDay: tod, view });   // Valentine's petals drifting past
     // Easter: tap the painted egg in the middle of the garland and it wobbles on its string
     const tap = holidayTapSpot(home, holiday);
     if (tap) {
@@ -615,7 +615,7 @@ export function mount(el, ctx) {
   // Christmas: about one visitor in four comes in a tiny Santa hat (the same bird keeps it for its whole visit)
   // about one visitor in four wears a holiday hat: a Santa hat from December 16 to 30, a party hat on December 31 and
   // January 1 (js/data/holidays.js HATS); a preview shows its holiday's hat
-  function hatsNow() { const pv = getPreview(); if (pv) return pv.holiday === 'christmas' ? ['santa'] : pv.holiday === 'new_year' ? ['party'] : []; return hatsOn(home, now(), st().holidays); }
+  function hatsNow() { const pv = getPreview(); if (pv) return HATS.filter(x => x.holiday === pv.holiday).map(x => x.id); return hatsOn(home, now(), st().holidays); }
   const hatOf = (v) => (v ? visitorHat(v.id, home, now(), st().holidays, hatsNow()) : undefined);   // its photos keep it (engine storePhoto)
   function drawPose(b, v, pose) {
     const hat = hatOf(v);
@@ -1000,6 +1000,38 @@ export function mount(el, ctx) {
   }
   flockTimer = setTimeout(flockTick, getPreview() ? 900 : 12000);
 
+  // ── Halloween: a few bats flap across at dusk and after dark, every minute or two; and at night, rarely (every quarter
+  // hour or so), a witch on her broom crosses the sky at the height of the moon. A preview sends them more often. ──
+  let batTimer = null, batN = 0, witchAt = 0;
+  function halloweenTod() {
+    const pv = getPreview();
+    if (pv) return pv.holiday === 'halloween' ? pv.timeOfDay : null;
+    return E.holidayOf(st(), now())?.id === 'halloween' ? E.timeOfDay(now()) : null;
+  }
+  function batTick() {
+    const pv = getPreview(), tod = halloweenTod();
+    batTimer = setTimeout(batTick, pv ? 9000 : 60000 + hash01('bat' + batN) * 60000);
+    if (!mounted || document.hidden || reduceMotion() || !(tod === 'dusk' || tod === 'night')) return;
+    const witchDue = tod === 'night' && (pv ? batN % 2 === 1 : now() - witchAt > 900000 && hash01('witch' + batN) < 0.3);
+    if (witchDue) { witchAt = now(); witchPass(); batN++; } else batsPass();
+  }
+  function crossSky(el, ltr, ms, bob, over = 0.4) {
+    skyEl.appendChild(el);
+    const w = skyEl.clientWidth, x = f => `translateX(${((ltr ? -over + (1 + 2 * over) * f : 1 + over - (1 + 2 * over) * f) * w).toFixed(1)}px)`;
+    const a = el.animate([{ transform: `${x(0)} translateY(${bob}px)` }, { transform: `${x(0.5)} translateY(${-bob}px)`, offset: 0.5 }, { transform: `${x(1)} translateY(${bob * 0.5}px)` }], { duration: ms, easing: 'linear' });
+    a.onfinish = () => el.remove();
+  }
+  function batsPass() {
+    const ltr = hash01('batd' + batN++) < 0.5;
+    crossSky(h(`<span class="pb-bats" aria-hidden="true" style="top:${(12 + hash01('baty' + batN) * 16).toFixed(1)}%">${batsSVG({ flip: !ltr, seed: batN })}</span>`), ltr, 7000 + hash01('batt' + batN) * 3000, 14);
+  }
+  function witchPass() {
+    // at the moon's height (the moon sits where the sun does by day)
+    const ltr = hash01('witchd' + batN) < 0.5, top = Math.max(4, moonSpot(home).y * 100 - 6);
+    crossSky(h(`<span class="pb-witch" aria-hidden="true" style="top:${top.toFixed(1)}%">${witchSVG({ flip: !ltr })}</span>`), ltr, 9000, 4, 0.3);
+  }
+  batTimer = setTimeout(batTick, getPreview() ? 900 : 15000);
+
   // ── fireworks: New Year's Eve and New Year's night at dusk and after dark (busiest round midnight), bursting far off
   // in the sky behind the porch frame. A preview of the holiday at dusk or night shows them too. ──
   let fwTimer = null, fwN = 0;
@@ -1024,7 +1056,7 @@ export function mount(el, ctx) {
     const box = skyEl.getBoundingClientRect(), hFrac = box.height ? box.width / box.height : 0.7, big = fireworksNow()?.finale ? 1.1 : 1;
     // high on either side of the year banner, taking turns: below the spirals out to the left, or below its right end short of the moon
     // New Year's: the left ones big and gold, the right ones smaller and silver-white, so two never look alike
-    const left = n % 2 === 0, ny = holiday === 'new_year', w = (ny ? (left ? 15 + hash01('fws' + n) * 4 : 9 + hash01('fws' + n) * 3) : 11 + hash01('fws' + n) * 6) * big;
+    const left = n % 2 === 0, ny = holiday === 'new_year', w = (ny ? (left ? 15 + hash01('fws' + n) * 4 : 9 + hash01('fws' + n) * 3) : (holiday === 'bonfire_night' ? 7 + hash01('fws' + n) * 4 : 11 + hash01('fws' + n) * 6)) * big;   // Bonfire Night's are smaller, far off over the village
     if (ny) colors = left ? (hash01('fwg' + n) < 0.5 ? ['#ffd76a', '#fff6dc'] : ['#f2c75a', '#ffffff']) : ['#ffffff', '#dfe3ee'];
     const ccx = left ? 10 + hash01('fwx' + n) * 8 : 54 + hash01('fwx' + n) * 8, ccy = left ? 21 + hash01('fwy' + n) * 3 : 25 + hash01('fwy' + n) * 3;
     const x = ccx - w / 2, y = ccy - (w * hFrac) / 2, cy = ccy;
@@ -1054,13 +1086,14 @@ export function mount(el, ctx) {
     bar.hidden = !pv;
     if (pv) $('.pb-preview-text').textContent = `Previewing ${pv.santa ? 'Christmas Eve' : HOLIDAY_BY_ID[pv.holiday]?.name || 'no holiday'}, ${TOD_WORD[pv.timeOfDay] || pv.timeOfDay}`;
   }
-  $('.pb-preview-done').onclick = () => { setPreview(null); skyEl.querySelectorAll('.pb-santa, .pb-dragon, .pb-flock, .pb-firework, .pb-fw-trail').forEach(n => n.remove()); };
+  $('.pb-preview-done').onclick = () => { setPreview(null); skyEl.querySelectorAll('.pb-santa, .pb-dragon, .pb-flock, .pb-bats, .pb-witch, .pb-firework, .pb-fw-trail').forEach(n => n.remove()); };
   const onPreview = () => {
     renderPorch(true);
     const pv = getPreview();
     if (pv && pv.santa) { clearTimeout(santaTimer); santaTimer = setTimeout(santaTick, 800); }
     if (pv && pv.holiday === 'lunar_new_year') { clearTimeout(dragonTimer); dragonTimer = setTimeout(dragonTick, 900); }
     if (pv && pv.holiday === 'migratory_bird_day') { clearTimeout(flockTimer); flockTimer = setTimeout(flockTick, 900); }
+    if (pv && pv.holiday === 'halloween') { clearTimeout(batTimer); batTimer = setTimeout(batTick, 900); }
     clearTimeout(fwTimer); fwTimer = setTimeout(fwTick, 600);
   };
   window.addEventListener('porchlight:preview', onPreview);
@@ -1773,7 +1806,7 @@ export function mount(el, ctx) {
     if (ro) ro.disconnect();
     if (fitter) fitter.disconnect();
     document.removeEventListener('keydown', onKey);
-    clearTimeout(skyTimer); clearTimeout(hushTagTimer); clearTimeout(santaTimer); clearTimeout(dragonTimer); clearTimeout(flockTimer); clearTimeout(fwTimer);
+    clearTimeout(skyTimer); clearTimeout(hushTagTimer); clearTimeout(santaTimer); clearTimeout(dragonTimer); clearTimeout(flockTimer); clearTimeout(batTimer); clearTimeout(fwTimer);
     window.removeEventListener('porchlight:preview', onPreview);
     if (porchHooks.collectAll === collectAll) porchHooks.collectAll = null;
     if (sheet) { try { sheet.close(); } catch {} }

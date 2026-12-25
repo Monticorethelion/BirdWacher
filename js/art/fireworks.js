@@ -6,6 +6,7 @@
 //   FIREWORK_COLORS.new_year -> the palettes a holiday's bursts pick from
 
 export const FIREWORK_COLORS = {
+  bonfire_night: [['#e0403a', '#ffd76a'], ['#5ad06a', '#ffffff'], ['#c86ae0', '#ffd76a'], ['#ffd76a', '#ffffff'], ['#5a9ae0', '#ffffff']],   // far off over the village
   fourth_of_july: [['#e0403a', '#fff6dc'], ['#ffffff', '#5a7ae0'], ['#5a7ae0', '#ffffff'], ['#f05a4a', '#ffffff'], ['#ffffff', '#e0403a']],   // red, white and blue (Monti: "New year's and fourth of July could use similar fireworks")
   new_year: [['#ffd76a', '#fff6dc'], ['#fff6dc', '#ffd76a'], ['#f2c75a', '#ffffff'], ['#ffe08a', '#dfe3ee'], ['#ffffff', '#f2c75a']],   // gold and white with a touch of silver (Monti: "a silver and gold look like sparkles")
 };

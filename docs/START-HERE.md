@@ -6,6 +6,14 @@ porch, wait for birds, photograph them, run a bird-feeder livestream, and travel
 
 ## Status (2026-12-25)
 
+- **Version 1.26.0** (2026-12-25): three more holidays: Bonfire Night at the English Hedgerow (a tin storm lantern,
+  sparklers, a bonfire far off, small fireworks over the village), Thanksgiving at the three US homes (a bundle of dried corn, tumbling leaves) and
+  Hanukkah at every home behind a switch that starts off (a paper star garland, a menorah that lights one more candle
+  each night). No save version change.
+- **Version 1.25.0** (2026-12-25): four autumn holidays: Wattle Day at the Outback Station (golden wattle), the Day
+  of the Dead at Desert Canyon (papel picado, marigolds, monarchs), Diwali (a paper star lantern, an oil lamp) and
+  Halloween (a pumpkin lantern, paper bats, bats and a rare witch in the sky, witch hats) at every home. No save version
+  change.
 - **Version 1.24.0** (2026-12-25): four more holidays with their hats: May Day at the English Hedgerow (a May garland,
   flower crowns), World Migratory Bird Day at the Rainforest Lodge (a paper bird mobile, a rare flock, soft birdwatcher's hats),
   Pride (a rainbow windsock, rainbow bows) and the Fourth of July (bunting, top hats, red, white and blue fireworks) at

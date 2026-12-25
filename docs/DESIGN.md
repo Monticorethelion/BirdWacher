@@ -452,6 +452,45 @@ regional."). Christmas comes first; the rest of the agreed list follows in date 
     May Day 6.5 (the third hoop won; flowers on the inner hoops and leafy hoops each lost); hats: top hat 8.5, witch hat
     8, flower crown 7.5 (a tidier band of five lost), rainbow bow 7, the pith helmet it replaced 7; the birdwatcher's hat 6.5 to 7 (a brim drooping all round won 7 to 6
     over a flatter one; a round crown lost 6 to 6.5 to the dented one).
+- **Batch 3, early autumn** (lengths and homes from Claude's list, which Monti liked):
+  - **Wattle Day, September 1 to 7, Outback Station:** a generous bunch of golden wattle (fluffy yellow flower balls,
+    grey-green leaves) hung head-down from the middle of the beam to dry, tied with twine and a green bow.
+  - **Day of the Dead, November 1 and 2, Desert Canyon:** papel picado, seven cut tissue-paper flags in bright colours
+    with a flower and a border of diamonds cut out, on a string in front of the porch lights, each stirring a little; a
+    garland of ruffled marigolds in orange and gold down the post to the railing. Marigold petals drift past, and by day
+    three monarch butterflies flutter slowly across.
+  - **Diwali, its five days (two either side of the main day), every home:** an akash kandil, a folded paper star
+    lantern with paper tails, glowing from inside at dusk and night with a flicker; a clay oil lamp on a little shelf on
+    the post, its flame flickering. Dates from a table of the main day for 2026 to 2043 (2026 to 2035 checked against
+    two published lists, the rest from one; not shown after 2043).
+  - **Halloween, October 25 to 31, every home:** a ribbed paper pumpkin lantern with a cut face, lit from inside after
+    dark with a flicker, and two cut-paper bats on threads that sway (in lighter grey paper after dark). At dusk and
+    night a few bats flap across the sky every minute or two; at night, rarely (every quarter hour or so at most), a
+    witch on her broom crosses at the height of the moon. Some visitors wear the witch hat.
+  - Where they meet, the shorter holiday wins its days, as Valentine's Day does: the Day of the Dead over Diwali at
+    Desert Canyon, Diwali over the Halloween week (as in 2027); but October 31 itself is always Halloween.
+  - Critic scores after one-change-at-a-time unlabelled picks: Wattle Day 7.5, Day of the Dead 7.5 (the fuller marigold
+    garland won), Diwali 7 (the folded star won), Halloween 7 (the ribbed pumpkin won), the fly-bys 7 (bats with ears
+    and scalloped wings, a wider witch's brim).
+- **Batch 4, late autumn and winter** (lengths and homes from Claude's list, which Monti liked):
+  - **Bonfire Night, November 4 to 6, English Hedgerow:** an old tin storm lantern with a candle hung from the middle of
+    the beam, lit after dark with a glow; a little tin pail of sparklers on a shelf on the post, one lit and crackling
+    from dusk; a bonfire far off in the view after dusk (in a field, on the village green or on the beach, by view), its
+    flames dancing and sparks rising; small fireworks far off over the village from dusk on each of the three nights.
+  - **Thanksgiving, the week round the fourth Thursday of November (three days either side), the three US homes:** a
+    bundle of three ears of dried flint corn in red, gold and purple, their husks fanned up behind them, tied with oak
+    leaves and a bow, hung in front of the porch lights. Autumn leaves tumble past.
+  - **Hanukkah, its eight nights, every home, a switch that starts off** (Monti: "Hanukkah could be a toggle option"): a
+    garland of blue and white folded paper stars of David on twine, the end ones on longer strings so they clear the
+    porch lights; a small brass menorah on a shelf on the post with one more candle lit each night, from right to left,
+    the helper candle always lit (all eight in a preview). The dates are worked out on the phone from the Hebrew
+    calendar (checked against hebcal.com for 2024 to 2031), so they never run out.
+  - Where they meet: Hanukkah, once a player switches it on, keeps all eight nights over Christmas and New Year (in 2027
+    they run December 24 to 31), with New Year's fireworks still going up in the sky on New Year's Eve; Bonfire Night wins
+    over Diwali (as in 2029).
+  - Critic scores: Thanksgiving 7 (a teardrop cob packed with rows of kernels, the husks fanned up behind, won 6.5 to 5
+    over round cobs), Hanukkah 7 (folded paper stars won 7 to 5 over flat ones), Bonfire Night 6 (the lantern alone read
+    as any cozy evening; the sparklers then won 5 to 3.5, and the far bonfire 6 to 4.5).
 - **Settings, "Holiday decorations":** one "All holidays" switch (Monti: "Add the general option to turn off holiday
   decorations"; on by default), and under it, while it is on, a switch per holiday (Christmas on by default). With it
   off there are no decorations, hats, Santa or fireworks; the previews still work. The save keeps only choices that
