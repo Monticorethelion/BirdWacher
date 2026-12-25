@@ -2473,21 +2473,20 @@ const hhOf = (a, b, t) => Math.hypot(a * Math.sin(t * D2R), b * Math.cos(t * D2R
 function santaHatSVG(R, { lift = 0, dx = 0.1, deep = false } = {}) {
   const p = (x, y) => `${f((x + dx) * R)} ${f((y - lift) * R)}`;
   const red = deep ? '#a31d2a' : '#cf2f2a', redD = deep ? '#5e0f18' : '#8f1f1c', fur = '#f3e4c6', furD = '#6e5a48', edge = '#fffaf0';   // a cream brim with a dark edge, so it never melts into a white face
-  // a classic tall triangle, its tip leaning back only a touch, with a pom-pom on the point
-  const tip = [-0.52, -1.88];
-  const cone = `M${p(-0.84, -0.7)}C${p(-0.74, -1.2)} ${p(-0.64, -1.62)} ${p(...tip)}C${p(-0.24, -1.6)} ${p(0.18, -1.12)} ${p(0.5, -0.7)}Z`;
-  const shadeD = `M${p(-0.84, -0.7)}C${p(-0.74, -1.2)} ${p(-0.64, -1.62)} ${p(...tip)}C${p(-0.5, -1.6)} ${p(-0.5, -1.12)} ${p(-0.44, -0.7)}Z`;
-  const brim = `M${p(-0.98, -0.66)}C${p(-0.5, -0.92)} ${p(0.2, -0.92)} ${p(0.64, -0.64)}C${p(0.7, -0.5)} ${p(0.64, -0.38)} ${p(0.54, -0.38)}C${p(0.12, -0.62)} ${p(-0.5, -0.62)} ${p(-0.92, -0.4)}C${p(-1.04, -0.44)} ${p(-1.06, -0.58)} ${p(-0.98, -0.66)}Z`;
-  const pom = [(tip[0] - 0.02 + dx) * R, (tip[1] + 0.02 - lift) * R, 0.3 * R];
+  // the simple classic hat: a wide fur brim, and a red cone that rises from it and curves back to a pom-pom at the tip
+  const tip = [-1.08, -1.1];
+  const cone = `M${p(-0.78, -0.72)}C${p(-0.6, -1.0)} ${p(-0.82, -1.06)} ${p(...tip)}C${p(-0.66, -1.42)} ${p(-0.22, -1.74)} ${p(0.08, -1.74)}C${p(0.3, -1.6)} ${p(0.46, -1.1)} ${p(0.56, -0.72)}Z`;
+  const shadeD = `M${p(-0.78, -0.72)}C${p(-0.6, -1.0)} ${p(-0.82, -1.06)} ${p(...tip)}C${p(-0.72, -1.2)} ${p(-0.44, -1.1)} ${p(-0.3, -0.72)}Z`;
+  const brim = `M${p(-1.0, -0.74)}C${p(-0.5, -0.96)} ${p(0.24, -0.96)} ${p(0.7, -0.74)}C${p(0.8, -0.56)} ${p(0.74, -0.4)} ${p(0.62, -0.36)}C${p(0.16, -0.54)} ${p(-0.5, -0.54)} ${p(-0.94, -0.36)}C${p(-1.08, -0.42)} ${p(-1.1, -0.62)} ${p(-1.0, -0.74)}Z`;
+  const pom = [(tip[0] - 0.06 + dx) * R, (tip[1] + 0.04 - lift) * R, 0.3 * R];
   const ew = f(Math.max(1.6, R * 0.16));
   return `<g class="bird-hat">`
     // the paper edge: the whole hat drawn once fat in cream, under everything
     + `<g fill="${edge}" stroke="${edge}" stroke-width="${ew}" stroke-linejoin="round"><path d="${cone}"/><path d="${brim}"/><circle cx="${f(pom[0])}" cy="${f(pom[1])}" r="${f(pom[2])}"/></g>`
     + `<path d="${cone}" fill="${red}" stroke="${redD}" stroke-width=".8" stroke-linejoin="round"/>`
     + `<path d="${shadeD}" fill="${redD}" opacity=".45"/>`
-    + `<path d="M${p(-0.08, -1.0)}C${p(-0.2, -1.3)} ${p(-0.3, -1.52)} ${p(-0.4, -1.72)}" fill="none" stroke="${deep ? '#d0606a' : '#f08070'}" stroke-width=".8" stroke-linecap="round" opacity=".7"/>`
     + `<path d="${brim}" fill="${fur}" stroke="${furD}" stroke-width=".7" stroke-linejoin="round"/>`
-    + `<path d="M${p(-0.88, -0.48)}C${p(-0.5, -0.66)} ${p(0.12, -0.68)} ${p(0.54, -0.44)}" fill="none" stroke="#c9b48e" stroke-width="${f(R * 0.09)}" stroke-linecap="round" opacity=".6"/>`
+    + `<path d="M${p(-0.9, -0.44)}C${p(-0.5, -0.6)} ${p(0.16, -0.6)} ${p(0.6, -0.42)}" fill="none" stroke="#c9b48e" stroke-width="${f(R * 0.1)}" stroke-linecap="round" opacity=".6"/>`
     + `<circle cx="${f(pom[0])}" cy="${f(pom[1])}" r="${f(pom[2])}" fill="${fur}" stroke="${furD}" stroke-width=".7"/>`
     + `<circle cx="${f(pom[0] + pom[2] * 0.25)}" cy="${f(pom[1] + pom[2] * 0.3)}" r="${f(pom[2] * 0.55)}" fill="#c9b48e" opacity=".5"/>`
     + `</g>`;
