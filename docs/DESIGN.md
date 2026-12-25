@@ -381,12 +381,14 @@ regional."). Christmas comes first; the rest of the agreed list follows in date 
 - **Holiday hats.** From December 16 to 30 (Monti: "the last half of December", with no overlap) about one visitor in four wears a little red Santa hat for its whole visit, and on December 31 and January 1 a paper party hat instead (a striped cone with a paper tuft, one of four colourings per species). Each goes with its holiday's switch, and a preview shows its holiday's hat. The Santa hat is shown on the porch and on the bird's card; owls and photos stay as they are. It has a cream paper edge, goes a deeper crimson on red birds, sits forward on crested birds so the crest still shows, and is one plain shape, like a chocolate kiss bent over once, with a pom-pom on the point and a white fur band along the bottom, and no lines inside the red (Monti: "Santa hat should be one bent hershey kiss shape with pompom and fur lining on the hat"). The hat sits on the highest point of the head in every pose (Monti: "make sure the hat stays on top of their head when the move around"). It stays upright, except that when the head is thrown back (like the kookaburra laughing) it tips back toward the tail with it (Monti: "The hats should tilt back and left on top of the kookaburra pose"). It leans forward a little to peck and squashes in a fluff.
 - **New Year, December 27 to January 1** (Monti: "New year's can take over on the 27th through the first"), in silver
   and gold (Monti: "Let's go with a silver and gold look like sparkles. Keep hanging items simple and make sure it all
-  focuses on the 2027 banner. Keep some white string lights involved."). The same at every home: white string lights
-  in small scallops along the beam (clear glass by day, glowing at dusk and night, in place of the warm porch lights),
-  the year banner in the middle on a gold cord (black swallowtail flags trimmed in silver foil, with big gold-foil digits
-  and a fringe of glitter; from
-  December 27 it shows next year) hung from a gold and a silver tissue pom-pom, gold and white glints and soft dots
-  clustered round it, thinning out away from it, and a pair of thin gold and silver spirals either side. A loose swag of small white lights on the railing; the
+  focuses on the 2027 banner. Keep some white string lights involved."). The same at every home: the year banner
+  in the middle on a gold cord (black swallowtail flags trimmed in silver foil, with big gold-foil digits and a fringe
+  of glitter; from December 27 it shows next year) hung from a big gold and a big silver tissue pom-pom, a soft warm glow
+  behind it day and night, gold and white glints and soft dots clustered round it, thinning out away from it. From each
+  pom-pom a gold and silver tinsel swag runs out to the beam's corner, with white string lights wound along it (clear
+  glass by day, glowing at dusk and night, in place of the warm porch lights) and a thin gold and a silver spiral hanging
+  from its low point. (Tried at Monti's "Let's try the critics idea and see if we can get to 7"; the version before it had
+  the lights in scallops along the whole beam and two spiral pairs.) A few small white lights swag along the railing; the
   floor stays clear (no confetti, no balloons: Monti, "They might be better left out"). The set is centred on the
   opening; at the Pacific coast, whose moon sits further left, it slides left, and a spiral above the sun or moon
   stops short of it. After dark the gold and silver take only a touch of the night tint.
