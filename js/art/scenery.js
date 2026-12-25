@@ -1256,10 +1256,10 @@ function luminarias(k, lit) {
 // New Year (December 27 to January 1), in silver and gold with a little sparkle (Monti: "Let's go with a silver and gold
 // look like sparkles. Keep hanging items simple and make sure it all focuses on the 2027 banner. Keep some white string
 // lights involved."). The same at every home:
-//   the beam: gold and silver tinsel swagged from each corner to a big gold and a silver tissue pom-pom holding up the
-//     year banner (black swallowtail flags trimmed in silver, big gold digits, a fringe of glitter), white string
-//     lights wound along the tinsel, a gold and a silver spiral from each swag, glints clustered round the banner
-//   the railing: a loose swag of a few small white string lights
+//   the beam: white string lights in small scallops along its face (glowing at dusk and night), a gold and a silver
+//     tissue pom-pom holding up the year banner (black swallowtail flags with a sheen, big gold digits, a fringe of
+//     gold glitter), gold and white glints clustered round it, and a pair of thin gold and silver spirals either side
+//   the railing: a loose swag of small white string lights
 //   the floor stays clear (no confetti, no balloons: Monti, "They might be better left out")
 // Fireworks on the last nights are the porch screen's (js/art/fireworks.js).
 const NY_GOLD = ['#9a7420', '#d4a43a', '#f6dc8a'], NY_SILVER = ['#7e8292', '#c3c7d2', '#f4f5fa'], NY_INK = '#26232a';
@@ -1282,6 +1282,15 @@ function nyFoil(k, kind, angle = 90) {
 }
 // a glint that twinkles slowly (styles/porch.css .ny-twinkle; still with reduced motion)
 const nyTwinkle = (x, y, r, col, delay) => `<g class="ny-twinkle" style="animation-delay:${f(delay)}s">${nyGlint(x, y, r, col)}</g>`;
+function nyLights(k, lit) {
+  // small white bulbs on a dark wire, in tight scallops along the beam face; clear glass by day
+  const pts = [], n = 48, x0 = 12, x1 = POST_X - 6, sc = 10, bulbs = [];
+  for (let i = 0; i <= n; i++) { const t = i / n; pts.push([x0 + t * (x1 - x0), 16 + Math.abs(Math.sin(t * Math.PI * sc)) * 5]); }
+  for (let i = 0; i < sc; i++) { const t = (i + 0.5) / sc; bulbs.push([x0 + t * (x1 - x0), 21]); bulbs.push([x0 + (i + 0.22) / sc * (x1 - x0), 18.6]); bulbs.push([x0 + (i + 0.78) / sc * (x1 - x0), 18.6]); }
+  k.line(pts, lit ? '#2d2826' : '#d6cfc4', 0.9, { raw: true, smooth: true });
+  if (lit) for (const [x, y] of bulbs) k.glow(x, y + 4, k.tod === 'night' ? 11 : 9, '#f4f2ff', k.tod === 'night' ? 0.55 : 0.4);
+  k.raw(bulbs.map(([x, y]) => `<rect x="${f(x - 1)}" y="${f(y)}" width="2" height="1.8" fill="${lit ? '#2d2826' : '#bdb5a8'}"/><ellipse cx="${f(x)}" cy="${f(y + 4)}" rx="2.2" ry="2.8" fill="${lit ? '#fbfaff' : '#fbfcff'}" ${lit ? '' : 'stroke="#d3d8e2" stroke-width=".4"'}/><circle cx="${f(x - 0.6)}" cy="${f(y + 3.2)}" r=".7" fill="#ffffff"/>`).join(''));
+}
 function nySpiralAt(k, x, y0, len, cols, turns) {
   // a thin hanging foil spiral: a narrow ribbon twisting down, light on the faces turned to us, tapering to a point
   const [d, m, l] = cols.map((c) => nyC(k, c)), n = Math.round(turns * 12);
@@ -1341,7 +1350,7 @@ function nyBanner(k, year, [ax, bx]) {
   });
   // sparkle: gold and white glints and soft dots clustered round the banner, thinning out away from it
   const cx = (ax + bx) / 2, cy = ay + 44; let sp = '';
-  k.glow(cx, cy, 86, '#ffe7a0', k.tod === 'night' || k.tod === 'dusk' ? 0.2 : 0.22);
+  if (k.tod === 'night' || k.tod === 'dusk') k.glow(cx, cy, 80, '#ffe7a0', 0.18);
   for (let i = 0; i < 48; i++) {
     const a = i * 2.39996, rr = 0.62 + (i / 48) * 0.3, x = cx + Math.cos(a) * (bx - ax) * 0.62 * rr, y = cy + Math.sin(a) * 50 * rr;
     if (Math.abs(x - cx) < (bx - ax) / 2 + 2 && y > ay - 2 && y < ay + 74) continue;   // not on the flags
@@ -1353,38 +1362,13 @@ function nyBanner(k, year, [ax, bx]) {
   for (const [j, [x, y, r]] of [[ax - 4, ay + 46, 3.4], [bx + 6, ay + 40, 3.8], [cx - 30, ay + fh + 18, 2.8], [cx + 34, ay + fh + 14, 3]].entries()) sp += nyTwinkle(x, y, r, j % 2 ? '#fff3c0' : '#ffffff', 0.6 + j * 1.1);
   k.raw(sp);
 }
-function nyTinselSwag(k, a, b, sag) {
-  // a gold and silver tinsel rope in one soft swag: a gold core, a halo of short foil strands, bright streaks along it
-  const pts = []; for (let i = 0; i <= 28; i++) { const t = i / 28; pts.push([a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t + sag * 4 * t * (1 - t)]); }
-  k.line(pts.map(([x, y]) => [x + 0.8, y + 2]), '#1f1820', 4.6, { smooth: true, o: 0.18 });
-  k.line(pts, nyC(k, NY_GOLD[0], 0.35), 3.2, { smooth: true });
-  let s = '';
-  pts.forEach(([x, y], i) => {
-    for (let j = 0; j < 7; j++) {
-      const an = (i * 1.9 + j * 0.9) % (Math.PI * 2), r = 3.4 + ((i * 3 + j) % 4) * 0.9, c = (i + j) % 3 === 0 ? NY_SILVER[(i + j) % 2 ? 1 : 2] : NY_GOLD[1 + ((i + j) % 2)];
-      s += `<path d="M${f(x)} ${f(y)}l${f(Math.cos(an) * r)} ${f(Math.sin(an) * r)}" stroke="${nyC(k, c, 0.35)}" stroke-width="1" stroke-linecap="round"/>`;
-    }
-  });
-  k.raw(`<g fill="none">${s}</g>`);
-  k.line(pts.map(([x, y]) => [x - 0.4, y - 1]), '#fff6d0', 0.7, { smooth: true, o: 0.7 });
-  return pts;
-}
 function nyBeam(k, ends, lit, rid) {
-  // gold and silver tinsel swagged from each beam corner to the banner's ends, white string lights wound along it, and
-  // a gold and a silver spiral hanging from the low point of each swag
-  const [ax, bx] = ends, R = REGION[rid] || {}, sx = R.sunX || 318, sy = R.sunY || 80, y0 = NY_PIN_Y + 3;
-  const swags = [[[12, 17], [ax, y0], 20], [[bx, y0], [POST_X - 4, 17], 20]].filter(([a, b]) => b[0] - a[0] > 24);
-  const bulbs = [];
-  for (const [a, b, sag] of swags) {
-    const pts = nyTinselSwag(k, a, b, sag);
-    const n = Math.max(3, Math.round((b[0] - a[0]) / 12));
-    for (let i = 1; i < n; i++) bulbs.push(pts[Math.round((i / n) * (pts.length - 1))]);
-    // spirals from the low point, short where the sun or moon is below
-    const mid = pts[Math.round(pts.length / 2)], near = Math.abs(mid[0] - sx) < 44, len = near ? Math.max(12, sy - 34 - mid[1]) : 40;
-    nySpiralAt(k, mid[0] - 6, mid[1] + 2, len, NY_GOLD, near ? 1.6 : 3.8); nySpiralAt(k, mid[0] + 6, mid[1] + 2, len * 0.8, NY_SILVER, near ? 1.3 : 3);
-  }
-  if (lit) for (const [x, y] of bulbs) k.glow(x, y + 3, k.tod === 'night' ? 12 : 9, '#f4f2ff', k.tod === 'night' ? 0.6 : 0.45);
-  k.raw(bulbs.map(([x, y]) => `<ellipse cx="${f(x)}" cy="${f(y + 3.2)}" rx="2.3" ry="2.9" fill="#fbfcff" ${lit ? '' : 'stroke="#d3d8e2" stroke-width=".4"'}/><circle cx="${f(x - 0.6)}" cy="${f(y + 2.4)}" r=".7" fill="#ffffff"/>`).join(''));
+  const [ax, bx] = ends, R = REGION[rid] || {}, sx = R.sunX || 304, sy = R.sunY || 80;
+  nyLights(k, lit);
+  // a spiral above the sun or moon stops short of it
+  const nySpiral = (k2, x, y0, len, cols, turns) => nySpiralAt(k2, x, y0, Math.abs(x - sx) < 40 ? Math.min(len, Math.max(14, sy - 36 - y0)) : len, cols, Math.abs(x - sx) < 40 ? Math.max(1.5, turns * 0.45) : turns);
+  nySpiral(k, ax - 25, NY_PIN_Y + 2, 48, NY_SILVER, 4.5); nySpiral(k, ax - 37, NY_PIN_Y + 2, 34, NY_GOLD, 3.5);
+  nySpiral(k, bx + 25, NY_PIN_Y + 2, 48, NY_GOLD, 4.5); nySpiral(k, bx + 37, NY_PIN_Y + 2, 34, NY_SILVER, 3.5);
 }
 function nyRailLights(k, rail) {
   // a loose swag of small white string lights along the railing, glowing at dusk and night
@@ -1393,7 +1377,7 @@ function nyRailLights(k, rail) {
   for (let s = 0; s < pins.length - 1; s++) {
     const a = pins[s], b = pins[s + 1];
     for (let i = s ? 1 : 0; i <= 14; i++) { const t = i / 14; pts.push([a + (b - a) * t, y0 + sag * 4 * t * (1 - t)]); }
-    for (let i = 1; i < 3; i++) { const t = i / 3; bulbs.push([a + (b - a) * t, y0 + sag * 4 * t * (1 - t)]); }
+    for (let i = 1; i < 6; i++) { const t = i / 6; bulbs.push([a + (b - a) * t, y0 + sag * 4 * t * (1 - t)]); }
   }
   k.line(pts, lit ? '#3a3430' : '#d6cfc4', 0.8, { smooth: true });
   if (lit) for (const [x, y] of bulbs) k.glow(x, y + 2.6, k.tod === 'night' ? 9 : 7, '#f4f2ff', k.tod === 'night' ? 0.5 : 0.35);
@@ -1404,7 +1388,7 @@ const NEW_YEAR = {
   frame: (dk, rid, lit, year) => {
     const ends = nyEnds(rid);
     nyBeam(dk, ends, lit, rid); nyBanner(dk, year, ends);
-    nyPom(dk, ends[0] - 4, NY_PIN_Y + 4, 23, NY_GOLD); nyPom(dk, ends[1] + 4, NY_PIN_Y + 4, 23, NY_SILVER);
+    nyPom(dk, ends[0] - 7, NY_PIN_Y + 3, 17, NY_GOLD); nyPom(dk, ends[1] + 7, NY_PIN_Y + 3, 17, NY_SILVER);
     return true;   // its own white string lights in place of the warm porch lights
   },
 };
