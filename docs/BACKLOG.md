@@ -29,6 +29,11 @@ Ideas, open questions and unbuilt plans. Nothing here is decided. When Monti app
   the Dead), tumbling leaves (Thanksgiving), bats at dusk, a flickering pumpkin and a rare witch across the moon
   (Halloween), a paper dragon gliding past (Lunar New Year), sparklers and distant fireworks (Bonfire Night), a big
   flock crossing the sky (Migratory Bird Day). Big ones stay rare and pass behind the porch like the birds.
+  Holiday hats for later holidays, Monti's picks from Claude's list (2026-12-25): "Flower crown seems nice. Price
+  rainbow bow is good. 4th of July top hat is good. Explorer hat is good. Leave the rest of for now", then "Witch hat
+  is good too". So: a flower crown (May Day), a rainbow bow (Pride), a star-spangled top hat (Fourth of July), a tiny
+  explorer's hat (Migratory Bird Day) and a witch hat (Halloween), each arriving with its holiday. The rest of the
+  list (heart headband, bunny ears, wattle sprig, marigold crown, bobble hat, leaf crown) is left out for now.
 - **Random trip pick** (Monti's original idea, 2026-11-29): "Sessions on vacation could randomly select a bird you
   saw and add it to your home list." The game uses a player pick instead (decided 2026-12-19). The engine still
   supports a random pick, so this could come back as an option.
