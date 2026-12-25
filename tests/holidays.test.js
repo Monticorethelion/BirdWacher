@@ -1,0 +1,148 @@
+// Holiday porch decorations (1.21.0): Christmas by the phone's date (December 13 to 26, Monti's dates), a switch per
+// holiday in Settings kept in the save, and decorations drawn on every home's porch without moving anything else.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { HOLIDAYS, HOLIDAY_BY_ID, holidayOn, holidayInRange, pickHolidayPrefs, santaFlying } from '../js/data/holidays.js';
+import { santaSVG } from '../js/art/santa.js';
+import { getPreview, setPreview } from '../js/preview.js';
+import { backdropSVG, porchLayersSVG, porchSVG, SCENERY_REGIONS, TIMES_OF_DAY, HOLIDAY_ART, seasonsFor } from '../js/art/scenery.js';
+import * as E from '../js/engine.js';
+import { exportSave, readImport } from '../js/save.js';
+import { holidaysCardHTML } from '../js/settings.js';
+
+const local = (y, m, d, h = 12) => new Date(y, m - 1, d, h).getTime();   // the phone's own calendar
+function assertClean(svg, what) {
+  assert.ok(svg.startsWith('<svg') && svg.endsWith('</svg>'), `${what}: one whole <svg>`);
+  assert.ok(!/NaN|undefined|Infinity/.test(svg), `${what}: no NaN / undefined / Infinity`);
+  const ids = [...svg.matchAll(/\sid="([^"]+)"/g)].map((m) => m[1]);
+  assert.equal(new Set(ids).size, ids.length, `${what}: no duplicate ids`);
+  for (const [, ref] of svg.matchAll(/url\(#([^)]+)\)/g)) assert.ok(ids.includes(ref), `${what}: url(#${ref}) points at a def in the same SVG`);
+}
+const norm = (s) => s.replace(/\b(pbs|cb|cn|cs)\d+/g, '$1#');
+const xmas = HOLIDAY_BY_ID.christmas;
+
+test('holidays: Christmas runs December 13 to 26 by the local date, ends included', () => {
+  assert.ok(xmas && xmas.defaultOn);
+  assert.equal(holidayInRange(xmas, local(2026, 12, 12, 23)), false, 'not on the 12th');
+  assert.equal(holidayInRange(xmas, local(2026, 12, 13, 0)), true, 'from the first minute of the 13th');
+  assert.equal(holidayInRange(xmas, local(2026, 12, 25)), true);
+  assert.equal(holidayInRange(xmas, local(2026, 12, 26, 23)), true, 'through the 26th');
+  assert.equal(holidayInRange(xmas, local(2026, 12, 27, 0)), false, 'New Year takes over on the 27th');
+  assert.equal(holidayInRange(xmas, local(2027, 7, 4)), false);
+  // a range that runs over New Year
+  const ny = { id: 'x', from: [12, 27], to: [1, 1] };
+  for (const [m, d, want] of [[12, 26, false], [12, 27, true], [12, 31, true], [1, 1, true], [1, 2, false]]) assert.equal(holidayInRange(ny, local(2026, m, d)), want, `${m}/${d}`);
+});
+
+test('holidays: every home gets Christmas unless the player turned it off; no home, no decorations', () => {
+  for (const r of SCENERY_REGIONS) {
+    assert.equal(holidayOn(r, local(2026, 12, 20), null)?.id, 'christmas', r);
+    assert.equal(holidayOn(r, local(2026, 12, 20), { christmas: false }), null, `${r}: switched off`);
+    assert.equal(holidayOn(r, local(2026, 11, 20), null), null, `${r}: not in November`);
+    assert.ok(HOLIDAY_ART.christmas[r], `${r}: has its own Christmas dress`);
+  }
+  assert.equal(holidayOn(null, local(2026, 12, 20), null), null);
+  for (const h of HOLIDAYS) assert.ok(h.name && h.blurb && h.from && h.to, h.id);
+});
+
+test('holidays: the save keeps only choices that differ from the default, through migrate, export and import', () => {
+  assert.equal(pickHolidayPrefs(null), null);
+  assert.equal(pickHolidayPrefs({ christmas: true }), null, 'the default is not stored');
+  assert.deepEqual(pickHolidayPrefs({ christmas: false, nope: false, easter: 'x' }), { christmas: false });
+  const t = local(2026, 12, 20);
+  const s = E.createInitialState(t);
+  assert.equal(s.holidays, null);
+  assert.equal(E.actions.chooseHome(s, { regionId: 'desert_canyon' }, t).ok, true);
+  assert.equal(E.holidayOf(s, t)?.id, 'christmas');
+  assert.equal(E.actions.setHoliday(s, { holidayId: 'nope', on: false }, t).ok, false);
+  assert.equal(E.actions.setHoliday(s, { holidayId: 'christmas', on: 'no' }, t).ok, false);
+  const r = E.actions.setHoliday(s, { holidayId: 'christmas', on: false }, t);
+  assert.equal(r.ok, true);
+  assert.ok(r.events.some((e) => e.type === 'holidayChanged' && e.on === false));
+  assert.deepEqual(s.holidays, { christmas: false });
+  assert.equal(E.holidayOf(s, t), null);
+  const back = readImport(exportSave(s));
+  assert.ok(back.ok);
+  assert.deepEqual(back.state.holidays, { christmas: false }, 'kept through a backup');
+  assert.equal(E.migrate(JSON.parse(JSON.stringify(s))).holidays.christmas, false);
+  E.actions.setHoliday(s, { holidayId: 'christmas', on: true }, t);
+  assert.equal(s.holidays, null, 'back to the default leaves nothing stored');
+  // an old save without the field, or with junk in it, loads with the defaults
+  const old = JSON.parse(JSON.stringify(s)); delete old.holidays;
+  assert.equal(E.migrate(old).holidays, null);
+  assert.equal(E.migrate({ ...old, holidays: [1, 2] }).holidays, null);
+  assert.equal(E.migrate({ ...old, holidays: 'christmas' }).holidays, null);
+});
+
+test('holidays: with no holiday the porch draws exactly as before', () => {
+  for (const regionId of SCENERY_REGIONS) for (const timeOfDay of ['day', 'night']) {
+    const a = porchLayersSVG({ regionId, timeOfDay }), b = porchLayersSVG({ regionId, timeOfDay, holiday: null });
+    assert.equal(norm(a.floor), norm(b.floor)); assert.equal(norm(a.frame), norm(b.frame));
+    assert.equal(norm(porchLayersSVG({ regionId, timeOfDay, holiday: 'no_such_day' }).frame), norm(a.frame), 'an unknown holiday draws nothing');
+  }
+});
+
+test('holidays: Christmas dresses every porch, in every season and time of day, and moves nothing of the porch', () => {
+  for (const regionId of SCENERY_REGIONS) for (const season of [null, ...seasonsFor(regionId)]) for (const timeOfDay of TIMES_OF_DAY) {
+    const what = `${regionId} ${season} ${timeOfDay}`;
+    const plain = porchLayersSVG({ regionId, timeOfDay, season, items: [{ id: 'tray_feeder', spot: 'feeder' }] });
+    const L = porchLayersSVG({ regionId, timeOfDay, season, holiday: 'christmas', items: [{ id: 'tray_feeder', spot: 'feeder' }] });
+    assertClean(L.floor, what + ' floor'); assertClean(L.frame, what + ' frame');
+    assert.ok(L.floor.length > plain.floor.length + 2000, `${what}: greenery on the railing`);
+    assert.ok(L.frame.length > plain.frame.length + 2000, `${what}: bulbs and a wreath`);
+    // the porch itself is untouched: take the decoration groups out and the rest is what it always was, minus the warm lights
+    const body = (svg) => norm(svg).replace(/<defs>.*?<\/defs>/, '');   // the shared defs lose the warm lights' glow
+    assert.ok(body(L.floor).startsWith(body(plain.floor).slice(0, -'</svg>'.length)), `${what}: the floor layer only gains decorations at its end`);
+    assertClean(porchSVG({ regionId, timeOfDay, season, holiday: 'christmas' }), what + ' porchSVG');
+    assertClean(backdropSVG(regionId, { timeOfDay, season, holiday: 'christmas' }), what + ' backdrop with porch');
+  }
+});
+
+test('holidays: coloured bulbs glow after dark and stand unlit by day; luminarias on the Desert Canyon porch', () => {
+  const glowOf = (svg) => (svg.match(/fill="url\(#pbs\d+r\d+\)"/g) || []).length;
+  for (const regionId of SCENERY_REGIONS) {
+    const day = porchLayersSVG({ regionId, timeOfDay: 'day', holiday: 'christmas' }).frame;
+    const night = porchLayersSVG({ regionId, timeOfDay: 'night', holiday: 'christmas' }).frame;
+    for (const c of ['#3f6fc8', '#3f9a5a']) assert.ok(night.includes(`stop-color="${c}"`), `${regionId}: a ${c} glow at night`);
+    assert.equal(glowOf(day), 0, `${regionId}: no glow by day`);
+    assert.ok(glowOf(night) >= 15, `${regionId}: every bulb glows at night`);
+    // the warm porch lights are replaced, not doubled: their gold glow is gone
+    assert.ok(!night.includes('stop-color="#ffe39a"'), `${regionId}: no warm strand under the coloured one`);
+  }
+  const desertNight = porchLayersSVG({ regionId: 'desert_canyon', timeOfDay: 'night', holiday: 'christmas' }).floor;
+  const eastNight = porchLayersSVG({ regionId: 'eastern_backyard', timeOfDay: 'night', holiday: 'christmas' }).floor;
+  assert.ok(desertNight.includes('stop-color="#ffbf66"') && !eastNight.includes('stop-color="#ffbf66"'), 'luminarias only in the desert');
+});
+
+test('holidays: the Settings card has a switch per holiday that shows the saved choice', () => {
+  const on = holidaysCardHTML({ holidays: null }), off = holidaysCardHTML({ holidays: { christmas: false } });
+  assert.equal((on.match(/role="switch"/g) || []).length, HOLIDAYS.length);
+  assert.match(on, /data-holiday="christmas"[^>]*aria-checked="true"/);
+  assert.match(off, /data-holiday="christmas"[^>]*aria-checked="false"/);
+});
+
+test('holidays: Santa flies from 6 PM on December 24 to 6 AM on December 25, phone time, when Christmas is on', () => {
+  const r = 'eastern_backyard';
+  for (const [m, d, hr, want] of [[12, 24, 17, false], [12, 24, 18, true], [12, 24, 23, true], [12, 25, 0, true], [12, 25, 5, true], [12, 25, 6, false], [12, 25, 20, false], [12, 23, 22, false]]) {
+    assert.equal(santaFlying(r, local(2026, m, d, hr), null), want, `${m}/${d} ${hr}:00`);
+  }
+  assert.equal(santaFlying(r, local(2026, 12, 24, 21), { christmas: false }), false, 'not with Christmas switched off');
+  assert.equal(santaFlying(null, local(2026, 12, 24, 21), null), false, 'not before a home is chosen');
+  for (const flip of [false, true]) {
+    const svg = santaSVG({ flip });
+    assert.ok(svg.startsWith('<svg') && svg.endsWith('</svg>') && !/NaN|undefined/.test(svg));
+    assert.equal(svg.includes('scale(-1 1)'), flip, 'flipped heading left');
+  }
+});
+
+test('holidays: a preview is scenery only and never saved', () => {
+  assert.equal(getPreview(), null);
+  assert.deepEqual(setPreview({ holiday: 'christmas', timeOfDay: 'night', santa: true }), { holiday: 'christmas', timeOfDay: 'night', santa: true });
+  assert.equal(getPreview().santa, true);
+  const t = local(2026, 7, 4), s = E.createInitialState(t);
+  E.actions.chooseHome(s, { regionId: 'pacific_coast' }, t);
+  assert.equal(E.holidayOf(s, t), null, 'the real day is untouched');
+  assert.ok(!('preview' in s) && !exportSave(s).includes('preview'));
+  setPreview(null);
+  assert.equal(getPreview(), null);
+});

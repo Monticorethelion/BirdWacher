@@ -358,6 +358,32 @@ nice addition to the more boring night scenes." Monti chose "Two parts, owls fir
 - **Part 2, still to build:** the other six night birds (nighthawks, pauraque, frogmouth, saw-whet, barn owl),
   "heard" journal pages, and the trail cam's night look.
 
+## Holidays
+
+Added in 1.21.0 (Monti, 2026-12-25: "Can we include holiday decorations on the porches? I'm thinking it would be nice
+to have some Christmas lights. We could also do other holidays celebrated in the regions. So major holidays plus
+regional."). Christmas comes first; the rest of the agreed list follows in date order (see [BACKLOG.md](BACKLOG.md)).
+
+- **By the phone's date.** Decorations go up on the player's own local calendar (not UTC), free and only for looks:
+  no birds, prices or luck change. The list and dates are in `js/data/holidays.js`.
+- **Christmas, December 13 to 26** (Monti's dates: "the 12 days before and up till Christmas and the 26th"). New Year
+  takes over on the 27th (to come). Every home gets a strand of coloured bulbs along the beam in place of the warm
+  porch lights (coloured glass by day; at dusk and night they glow and slowly twinkle, each out of step), a wreath on
+  the corner post above the feeder bracket and swags of greenery with red bows on the face of the railing (the top,
+  where birds stand, stays clear). Each home dresses it its own way: a fir wreath and garland in the Eastern Backyard,
+  pine cones on the Pacific Coast wreath, holly in England, a red chile wreath and paper-bag luminarias along the foot
+  of the wall at the Desert Canyon, poinsettias and broad leaves at the Rainforest Lodge, a gum-leaf wreath and gold
+  tinsel with baubles for the Outback's summer Christmas. Decorations are drawn with their own random stream, so
+  nothing of the porch moves.
+- **Santa on Christmas Eve.** From 6 PM on December 24 to 6 AM on December 25 (phone time; Monti's window) Santa's
+  sleigh and four reindeer, the lead one with a glowing red nose, cross the sky every minute or two, far off and behind
+  the porch frame like the birds. Not with reduced motion, and not with Christmas switched off.
+- **Settings, "Holiday decorations":** a switch per holiday (Christmas on by default). The save keeps only choices
+  that differ from the default (`holidays`, an optional field; no save version change).
+- **Preview on the porch** (Settings): show any holiday at dawn, day, dusk or night right away, or "Christmas Eve, with
+  Santa", which sends the sleigh over every 15 seconds. Scenery only (the birds keep the real time), never saved; a
+  bar on the porch says what is shown and "Done" goes back to the real day.
+
 ## Long game
 
 Once the roster, keepsakes and shop are done, coins go into habitat reserves: sponsoring a region (10 levels each)

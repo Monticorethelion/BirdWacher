@@ -6,6 +6,13 @@ porch, wait for birds, photograph them, run a bird-feeder livestream, and travel
 
 ## Status (2026-12-25)
 
+- **Version 1.21.0** (2026-12-25): **holiday decorations**, starting with Christmas. From December 13 to 26 by the
+  phone's date every porch gets coloured bulbs along the beam (they twinkle after dark), a wreath on the corner post
+  and greenery with bows on the railing, each home its own way (holly in England, a chile wreath and luminarias in the
+  desert, poinsettias at the lodge, gum leaves and tinsel in the Outback). Santa's sleigh crosses the sky from 6 PM on
+  Christmas Eve to 6 AM on Christmas morning. Settings has a switch per holiday and a "Preview on the porch" to see
+  any holiday and time of day at once, Santa included. No save version change (an optional `holidays` field). See
+  [DESIGN.md](DESIGN.md), "Holidays"; the rest of the holiday list is in [BACKLOG.md](BACKLOG.md).
 - **Version 1.20.0** (2026-12-25): **porch views**. Every home region has two new views from the porch beside the one
   it always had, 18 in all, each with its own seasons: Eastern Backyard (Hardwood woods, Salt marsh shore), Pacific
   Coast (Redwood grove, Mountain lake), Desert Canyon (Adobe town, Cottonwood creek), English Hedgerow (Village green,

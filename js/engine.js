@@ -11,6 +11,7 @@
 import { BIRDS, BIRD_BY_ID, REGIONS } from './data/birds.js';
 import { EXPEDITIONS, EXPEDITION_BY_ID, EXPEDITION_BIRD_BY_ID } from './data/expeditions.js';
 import { VIEW_BY_ID, VIEWS_BY_REGION, pickViewId } from './data/views.js';
+import { HOLIDAY_BY_ID, holidayOn, pickHolidayPrefs } from './data/holidays.js';
 import { REGION_CLIMATE, SEASON_BY_MONTH, SEASON_NAMES, MIGRANT_MONTHS, SEASON_LOOKS, RARE_LOOKS, RARE_LOOK_DEFAULT } from './data/seasons.js';
 import { ITEMS, ITEM_BY_ID, SEED_SIZES, SIZE_BY_ID, PANTRY_LEVELS, STREAM_TREATS, TREAT_BY_ID, STREAM_TREAT_MAX, STREAM_STAGES, STAGE_BY_ID,
   STREAM_VESSELS, VESSEL_BY_ID, VESSEL_MAX, STREAM_DECOR, DECOR_BY_ID, STREAM_LOCATIONS, LOCATION_BY_ID, CRITTER_BY_ID, STREAM_LAYERS, STREAM_STYLE_OF } from './data/items.js';
@@ -243,6 +244,7 @@ export function createInitialState(now = 0, seed) {
     nextId: 1,
     homeRegion: null,
     homeView: null,                  // the porch view (js/data/views.js): null = the region's classic view. Scenery only.
+    holidays: null,                  // holiday decorations the player turned off (or on): {holidayId: bool}, null = defaults (js/data/holidays.js). Looks only.
     openingUntil: 0,                 // ms; the "settling in" opening runs until then (set by chooseHome)
     coins: T.start.coins, trinkets: T.start.trinkets, feathers: T.start.feathers,
     owned: { tray_feeder: 1, phone_cam: 1 },
@@ -292,6 +294,7 @@ export function migrate(saved) {
   s.nextId = Math.max(1, Math.floor(num(saved.nextId, 1)));
   s.homeRegion = REGION_BY_ID[saved.homeRegion] ? saved.homeRegion : null;
   s.homeView = pickViewId(s.homeRegion, saved.homeView);   // a view of another region (or none) is the classic view
+  s.holidays = pickHolidayPrefs(saved.holidays);            // unknown holidays and choices that match the default drop out
   // a missing or corrupt purse is 0 once the game is under way (never a free top-up to the starting purse);
   // only a save that never chose a home gets the starting purse back
   for (const c of ['coins', 'trinkets', 'feathers']) s[c] = Math.max(0, Math.floor(num(saved[c], s.homeRegion ? 0 : base[c])));
@@ -2301,6 +2304,18 @@ export const actions = {
     return { from, viewId: v.id };
   }),
 
+  /**
+   * Turn a holiday's porch decorations on or off. Payload {holidayId, on}. Free, looks only; works before a home is
+   * chosen too. The save keeps only choices that differ from the holiday's default.
+   */
+  setHoliday: action((state, { holidayId, on }, now, events) => {
+    if (!HOLIDAY_BY_ID[holidayId]) return fail('unknown_holiday');
+    if (typeof on !== 'boolean') return fail('bad_choice');
+    state.holidays = pickHolidayPrefs({ ...(state.holidays || {}), [holidayId]: on });
+    events.push({ type: 'holidayChanged', at: now, holidayId, on });
+    return { holidayId, on };
+  }),
+
   /** Buy an item. Payload {itemId, qty?, size?} (qty and size only for seed: size 'bag' | 'sack' | 'crate'). */
   buyItem: action((state, { itemId, qty = 1, size = 'bag' }, now, events) => {
     const it = ITEM_BY_ID[itemId];
@@ -3397,6 +3412,8 @@ export function moveOptions(state) {
   });
 }
 // ───────────── porch views ─────────────
+/** The holiday the home porch is dressed for at time t (the phone's local date), or null. */
+export function holidayOf(state, t) { return holidayOn(state.homeRegion, t, state.holidays); }
 /** The porch view to draw: state.homeView, or the home region's classic view (its region id); null with no home. */
 export function homeViewOf(state) { return state.homeRegion ? state.homeView || state.homeRegion : null; }
 /** The home region's porch views in display order, each `{...view, current}`. Changing among them is free (setView). */

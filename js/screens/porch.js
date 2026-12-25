@@ -16,6 +16,9 @@ import { ICONS } from '../art/icons.js';
 import { note, recentRecap } from './notify.js';
 import { beforeNotes } from './xwords.js';
 import { nickFor } from './nicknames.js';
+import { santaSVG } from '../art/santa.js';
+import { HOLIDAY_BY_ID, santaFlying } from '../data/holidays.js';
+import { getPreview, setPreview } from '../preview.js';
 
 const W = 390, H = 560;
 // Birds are drawn by their real size, the same rule the livestream cam uses (camBirdW: real length in cm, corrected for
@@ -306,6 +309,7 @@ export function mount(el, ctx) {
         <div class="pb-backdrop"></div><div class="pb-sfx"></div><div class="pb-sky"></div><div class="pb-porch"></div><div class="pb-yard"></div><div class="pb-frame"></div><div class="pb-items"></div><div class="pb-moths" aria-hidden="true"></div><div class="pb-spots"></div><div class="pb-birds"></div><div class="pb-gifts"></div>
         <span class="pb-empty-note" hidden><b>empty!</b><small>fill me up below</small></span>
       </div>
+      <div class="pb-preview" hidden role="status"><span class="pb-preview-text"></span><button class="btn small pb-preview-done">Done</button></div>
       <button class="pb-guests" hidden aria-label="Invited birds you are expecting"></button>
     </div>
     <div class="porch-panel">
@@ -339,11 +343,15 @@ export function mount(el, ctx) {
     return list;
   }
   function renderPorch(force) {
-    const s = st(), tod = E.timeOfDay(now()), empty = E.feederInfo(s, now()).empty;
+    // a holiday preview (Settings) changes only the scenery: the time of day it shows and the holiday it is dressed for
+    const pv = getPreview();
+    const s = st(), tod = pv ? pv.timeOfDay : E.timeOfDay(now()), empty = E.feederInfo(s, now()).empty;
     const season = E.seasonOf(home, now());
+    const holiday = pv ? pv.holiday : (E.holidayOf(s, now())?.id || null);   // the porch dressed for a holiday (by the phone's date), looks only
+    showPreviewBar(pv);
     const souv = porchSouvenirs(s);
     const roost = s.visitors.find(isRoost);
-    const key = JSON.stringify([tod, season, s.homeView, s.porch.feeder.itemId, s.porch.spots, s.upgrades, arranging, E.nextSpotPrice(s), empty, souv.map(x => x.souvenir.id), roost ? [roost.id, E.visitorLook(roost)] : null]);
+    const key = JSON.stringify([tod, season, holiday, !!pv, s.homeView, s.porch.feeder.itemId, s.porch.spots, s.upgrades, arranging, E.nextSpotPrice(s), empty, souv.map(x => x.souvenir.id), roost ? [roost.id, E.visitorLook(roost)] : null]);
     if (key === porchKey && !force) return false;
     porchKey = key;
     root.dataset.time = tod;
@@ -357,7 +365,7 @@ export function mount(el, ctx) {
       backdropEl.innerHTML = backdropSVG(home, { timeOfDay: tod, season, view, porch: false, foreground: false }); backdropEl.dataset.key = view + tod + season;
       $('.pb-sfx').innerHTML = seasonFxSVG(home, { season, timeOfDay: tod, view });   // snow, petals, leaves or rain drifting past
     }
-    const layers = porchLayersSVG({ regionId: home, timeOfDay: tod, season, items: list });
+    const layers = porchLayersSVG({ regionId: home, timeOfDay: tod, season, holiday, items: list });
     porchEl.innerHTML = layers.floor; frameEl.innerHTML = layers.frame;
     // expedition souvenirs (each legend's keepsake: the carved owl, the carved gourd) stand at the left of the railing, each in its own place
     for (const x of souv) {
@@ -889,7 +897,7 @@ export function mount(el, ctx) {
   function skyFlyby() {
     skyTimer = setTimeout(skyFlyby, 16000 + hash01('sky' + skyN) * 22000);
     const s = st(), t = now();
-    if (!mounted || document.hidden || reduceMotion() || E.timeOfDay(t) === 'night' || holding() || !s.homeList || !s.homeList.length) return;
+    if (!mounted || document.hidden || reduceMotion() || (getPreview()?.timeOfDay || E.timeOfDay(t)) === 'night' || holding() || !s.homeList || !s.homeList.length) return;
     const ids = s.homeList.filter(id => !s.hidden[id]);
     const id = ids[Math.floor(hash01('skyb' + skyN++) * ids.length)];
     if (!id) return;
@@ -902,6 +910,44 @@ export function mount(el, ctx) {
     a.onfinish = () => el.remove();
   }
   skyTimer = setTimeout(skyFlyby, 5000);
+
+  // ── Christmas Eve: Santa's sleigh crosses the sky now and then (6 PM on the 24th to 6 AM on the 25th, phone time),
+  // far off and behind the porch frame like the birds. A preview of Christmas Eve sends him over every few seconds. ──
+  let santaTimer = null, santaN = 0;
+  function santaDue() {
+    const pv = getPreview();
+    if (pv) return pv.santa;
+    return santaFlying(home, now(), st().holidays);
+  }
+  function santaTick() {
+    const pv = getPreview();
+    santaTimer = setTimeout(santaTick, pv && pv.santa ? 15000 : 60000 + hash01('santa' + santaN) * 90000);
+    if (mounted && !document.hidden && !reduceMotion() && santaDue()) santaPass();
+  }
+  function santaPass() {
+    const ltr = hash01('santad' + santaN++) < 0.6;
+    const el = h(`<span class="pb-santa" aria-hidden="true" style="top:${(6 + hash01('santay' + santaN) * 10).toFixed(1)}%">${santaSVG({ flip: !ltr })}</span>`);
+    skyEl.appendChild(el);
+    const w = skyEl.clientWidth, x = f => `translateX(${((ltr ? -0.36 + 1.42 * f : 1.06 - 1.42 * f) * w).toFixed(1)}px)`;
+    const a = el.animate([{ transform: `${x(0)} translateY(18px)` }, { transform: `${x(0.35)} translateY(-4px)`, offset: 0.35 }, { transform: `${x(0.7)} translateY(6px)`, offset: 0.7 }, { transform: `${x(1)} translateY(-16px)` }],
+      { duration: 11000 + hash01('santat' + santaN) * 3000, easing: 'linear' });
+    a.onfinish = () => el.remove();
+  }
+  santaTimer = setTimeout(santaTick, getPreview()?.santa ? 800 : 6000);
+
+  // ── the preview bar: what is being previewed, and Done to go back to the real day ──
+  function showPreviewBar(pv) {
+    const bar = $('.pb-preview'); if (!bar) return;
+    bar.hidden = !pv;
+    if (pv) $('.pb-preview-text').textContent = `Previewing ${pv.santa ? 'Christmas Eve' : HOLIDAY_BY_ID[pv.holiday]?.name || 'no holiday'}, ${TOD_WORD[pv.timeOfDay] || pv.timeOfDay}`;
+  }
+  $('.pb-preview-done').onclick = () => { setPreview(null); skyEl.querySelectorAll('.pb-santa').forEach(n => n.remove()); };
+  const onPreview = () => {
+    renderPorch(true);
+    const pv = getPreview();
+    if (pv && pv.santa) { clearTimeout(santaTimer); santaTimer = setTimeout(santaTick, 800); }
+  };
+  window.addEventListener('porchlight:preview', onPreview);
 
   // ── gifts on the boards: one tidy pile ──
   // Every gift waits in a single basket with a count, set down in whichever gap on the boards is clear of
@@ -1611,7 +1657,8 @@ export function mount(el, ctx) {
     if (ro) ro.disconnect();
     if (fitter) fitter.disconnect();
     document.removeEventListener('keydown', onKey);
-    clearTimeout(skyTimer); clearTimeout(hushTagTimer);
+    clearTimeout(skyTimer); clearTimeout(hushTagTimer); clearTimeout(santaTimer);
+    window.removeEventListener('porchlight:preview', onPreview);
     if (porchHooks.collectAll === collectAll) porchHooks.collectAll = null;
     if (sheet) { try { sheet.close(); } catch {} }
   };

@@ -19,6 +19,8 @@
 //   hooks: [spotIndex]     alternative to items: draw just these beam hooks.
 //   lamps: [{ x, y, r? }]  extra pools of lamplight on the boards (fractions of the design box).
 //   lights: string lights pinned along the beam face; default on at dusk and night.
+//   holiday: a holiday id from js/data/holidays.js ('christmas'): the porch dressed for it (HOLIDAY_ART; see
+//          "holiday decorations" below). Null or an unknown id draws the porch exactly as before.
 //
 // Each region has its own composition (horizon height, landmark, middle-distance motifs, the railing
 // it is seen through and what grows beside the porch). In every one the top left under the beam,
@@ -1009,7 +1011,183 @@ function rug(k, cols) {
   }
 }
 
-function porch(k, R, { rail = true, lights, lamps, items, hooks } = {}) {
+// ───────────────────────── holiday decorations ─────────────────────────
+// The porch dressed for a holiday (js/data/holidays.js decides which one, by the phone's date). Decorations are drawn
+// with a kit of their own, so they never shift where anything of the porch itself lands, and they stay small: the beam,
+// the corner post above the feeder bracket and the face of the railing, never the railing top where birds stand.
+//   Christmas: a strand of coloured bulbs along the beam (glowing at dusk and night, coloured glass by day) in place of
+//   the warm porch lights, a wreath on the corner post and swags of greenery with bows along the railing; each home
+//   dresses it its own way (XMAS below): holly in England, a red chile wreath and paper-bag luminarias on the Desert
+//   Canyon porch, poinsettias and broad leaves at the lodge, a gum-leaf wreath and gold tinsel for an Outback summer.
+const XMAS = {
+  eastern_backyard: { garland: 'fir', wreath: 'fir' },
+  pacific_coast: { garland: 'fir', wreath: 'cone' },
+  desert_canyon: { garland: 'fir', wreath: 'chile', luminarias: true },
+  english_hedgerow: { garland: 'holly', wreath: 'holly' },
+  rainforest_lodge: { garland: 'leaf', wreath: 'poinsettia' },
+  outback_station: { garland: 'tinsel', wreath: 'gum' },
+};
+export const HOLIDAY_ART = { christmas: XMAS };
+const XMAS_BULBS = ['#d8402f', '#3f9a5a', '#3f6fc8', '#f2b632', '#e8743a'];
+const RIBBON = '#c8322a', RIBBON_D = '#8f1f1c';
+const FIRS = ['#2f5a3c', '#3c6c47', '#4e8257'];
+
+/** a decoration layer drawn in its own kit and pasted into the porch kit (own random stream, own ids) */
+function decorLayer(k, name, fn) {
+  const dk = kit(`${k.rid}:holiday:${name}`, k.tod, k.season, k.rid, { stainAt: 0.5, grade: false });
+  fn(dk);
+  const o = dk.out();
+  k.raw((o.defs ? `<defs>${o.defs}</defs>` : '') + o.body);
+}
+
+/** a ribbon bow, knot at (x, y) */
+function bow(k, x, y, s = 1, col = RIBBON) {
+  const d = mix(col, '#2a1416', 0.3);
+  for (const side of [-1, 1]) k.cut([[x, y + 0.6 * s, 1], [x + side * 3 * s, y + 7.4 * s], [x + side * 2.2 * s, y + 9.6 * s, 1], [x + side * 3.6 * s, y + 8.2 * s], [x + side * 5 * s, y + 10 * s, 1], [x + side * 1.2 * s, y + 0.8 * s, 1]], d, { smooth: false, jit: 0.15, so: 0.18, sx: 0.8, sy: 1.2 });
+  for (const side of [-1, 1]) k.cut([[x, y, 1], [x + side * 4 * s, y - 3.6 * s], [x + side * 6.4 * s, y - 2 * s], [x + side * 6 * s, y + 1.8 * s], [x + side * 3 * s, y + 2.4 * s], [x, y + 0.4 * s, 1]], col, { jit: 0.15, so: 0.18, sx: 0.8, sy: 1.2 });
+  for (const side of [-1, 1]) k.line([[x + side * 1.6 * s, y - 0.2 * s], [x + side * 4.4 * s, y - 1.4 * s]], d, 0.7 * s, { o: 0.7 });
+  k.blob(x, y + 0.2 * s, 1.8 * s, 1.6 * s, d, { n: 6, sh: false, lump: 0.05 });
+}
+/** a fir sprig of a few needles, pointing along ang (degrees) */
+function needles(k, x, y, ang, len, col) {
+  for (const d of [-26, 0, 26]) leafCut(k, x, y, len * (d ? 0.8 : 1), ang + d + k.J(8), col, null, 0.2, { sh: false, jit: 0.2 });
+}
+/** a spiky holly leaf */
+function hollyLeaf(k, x, y, len, ang, col) {
+  const r = ang * Math.PI / 180, c = Math.cos(r), s = Math.sin(r), w = len * 0.26;
+  const P = (t, u) => [x + c * len * t - s * w * u, y + s * len * t + c * w * u, 1];
+  k.cut([P(0, 0), P(0.18, 0.7), P(0.3, 1.25), P(0.42, 0.75), P(0.58, 1.2), P(0.7, 0.7), P(0.84, 1), P(1, 0), P(0.84, -1), P(0.7, -0.7), P(0.58, -1.2), P(0.42, -0.75), P(0.3, -1.25), P(0.18, -0.7)], col, { smooth: false, jit: 0.15, so: 0.16, sx: 0.8, sy: 1.2 });
+  k.line([P(0.04, 0), P(0.92, 0)], mix(col, '#e8f0c8', 0.35), 0.6, { o: 0.8 });
+}
+function berries(k, x, y, s = 1, col = '#d23a2e') {
+  for (const [dx, dy] of [[-1.6, 0.4], [1.5, 0.6], [0, -1.3]]) { k.dot(x + dx * s, y + dy * s, 1.6 * s, mix(col, '#3a1010', 0.25)); k.dot(x + dx * s - 0.2, y + dy * s - 0.2, 1.3 * s, col); k.dot(x + dx * s - 0.6 * s, y + dy * s - 0.6 * s, 0.45 * s, '#fff4ea', { o: 0.8 }); }
+}
+function chilePod(k, x, y, ang, len, col) {
+  const r = ang * Math.PI / 180, c = Math.cos(r), s = Math.sin(r), w = len * 0.2;
+  const P = (t, u) => [x + c * len * t - s * w * u, y + s * len * t + c * w * u];
+  k.cut([[...P(0, 0), 1], P(0.1, 1), P(0.5, 0.9), P(0.85, 0.4), [...P(1, 0.15), 1], P(0.8, -0.3), P(0.45, -0.85), P(0.1, -1)], col, { jit: 0.15, so: 0.18, sx: 0.8, sy: 1.2 });
+  k.line([P(0.18, -0.4), P(0.62, -0.32)], '#ffd9c8', 0.6, { o: 0.55 });
+  k.line([P(-0.12, 0), P(0.04, 0)], '#4f7a3a', 1.3);
+}
+function poinsettia(k, x, y, r) {
+  for (let i = 0; i < 6; i++) leafCut(k, x, y, r, i * 60 + 15 + k.J(6), i % 2 ? '#b8282a' : '#d8362e', '#8f1f1c', 0.34, { jit: 0.2, so: 0.16, sx: 0.6, sy: 1 });
+  for (let i = 0; i < 5; i++) leafCut(k, x, y, r * 0.62, i * 72 + 45, '#e5483a', null, 0.34, { sh: false, jit: 0.15 });
+  for (const [dx, dy] of [[-0.9, 0], [0.9, 0.2], [0, -0.9], [0, 0.9]]) k.dot(x + dx, y + dy, 0.9, '#f2c14e');
+}
+function bauble(k, x, y, r, col) {
+  k.dot(x + 0.8, y + 1.2, r, '#1f1820', { o: 0.18 });
+  k.dot(x, y, r, col);
+  k.dot(x - r * 0.35, y - r * 0.35, r * 0.32, '#fffbea', { o: 0.85 });
+  k.raw(`<rect x="${f(x - r * 0.35)}" y="${f(y - r - 1.2)}" width="${f(r * 0.7)}" height="1.6" rx=".4" fill="${k.T('#c9a24a')}"/>`);
+}
+
+/** coloured Christmas bulbs, pinned along the face of the beam in the same shallow swags as the porch lights */
+function xmasBulbs(k, lit) {
+  const pts = [], n = 36, x0 = 12, x1 = POST_X - 6, swags = 6;
+  for (let i = 0; i <= n; i++) { const t = i / n, x = x0 + t * (x1 - x0); pts.push([x, 24 + Math.abs(Math.sin(t * Math.PI * swags)) * 9]); }
+  k.line(pts, '#24382a', 1.1, { raw: true, smooth: true });
+  const night = k.tod === 'night', on = [];
+  pts.forEach(([x, y], i) => { if (i && i < n && !(i % 2)) on.push([x, y, XMAS_BULBS[(i / 2) % XMAS_BULBS.length]]); });
+  // lit, each bulb (its glow and glass) is a group of its own that the porch's CSS slowly twinkles (.hol-tw), out of step
+  on.forEach(([x, y, c], i) => {
+    if (lit) { k.raw(`<g class="hol-tw" style="animation-delay:-${f((i * 1.37) % 4.1)}s;animation-duration:${f(3.2 + ((i * 7) % 5) * 0.45)}s">`); k.glow(x, y + 7, night ? 15 : 11, c, night ? 0.75 : 0.55); }
+    const fill = lit ? mix(c, '#fff4d6', night ? 0.42 : 0.3) : k.T(c);
+    k.raw(`<rect x="${f(x - 1.6)}" y="${f(y)}" width="3.2" height="2.8" rx=".6" fill="${k.T('#2a4430')}"/>`
+      + `<path d="M${f(x - 2.9)} ${f(y + 4.6)}C${f(x - 3.6)} ${f(y + 7.6)} ${f(x - 1.4)} ${f(y + 10.2)} ${f(x)} ${f(y + 11)}C${f(x + 1.4)} ${f(y + 10.2)} ${f(x + 3.6)} ${f(y + 7.6)} ${f(x + 2.9)} ${f(y + 4.6)}C${f(x + 2.4)} ${f(y + 2.4)} ${f(x - 2.4)} ${f(y + 2.4)} ${f(x - 2.9)} ${f(y + 4.6)}Z" fill="${fill}"/>`
+      + `<ellipse cx="${f(x - 1)}" cy="${f(y + 5.4)}" rx=".9" ry="1.7" fill="#fffbe8" opacity="${lit ? 0.9 : 0.65}"/>` + (lit ? '</g>' : ''));
+  });
+}
+
+/** the wreath on the corner post, between the beam brace and the feeder bracket */
+function xmasWreath(k, kind) {
+  const cx = POST_X + POST_W / 2, cy = 106, R = 12;
+  // a ribbon loop up to a nail in the post
+  k.line([[cx - 3.2, cy - R + 2], [cx, cy - 25], [cx + 3.2, cy - R + 2]], RIBBON, 1.6, { sh: true });
+  k.dot(cx, cy - 25, 1.3, '#4a3a30');
+  const ring = (col, wd) => k.raw(`<circle cx="${f(cx + 1.2)}" cy="${f(cy + 2)}" r="${R}" fill="none" stroke="#1f1820" stroke-width="${wd}" opacity=".2"/><circle cx="${cx}" cy="${cy}" r="${R}" fill="none" stroke="${k.T(col)}" stroke-width="${wd}"/>`);
+  const around = (count, fn) => { for (let i = 0; i < count; i++) { const a = (i / count) * Math.PI * 2 + k.J(0.08), rr = R + k.J(2.4); fn(cx + Math.cos(a) * rr, cy + Math.sin(a) * rr, a * 180 / Math.PI, i); } };
+  if (kind === 'chile') {
+    ring('#a9865a', 6);
+    around(16, (x, y, a, i) => chilePod(k, x, y, a + 90 + (i % 2 ? 18 : -10), 9, ['#c8402f', '#a2301f', '#b83526'][i % 3]));
+  } else if (kind === 'gum') {
+    ring('#6f8f78', 6.4);
+    around(20, (x, y, a, i) => leafCut(k, x, y, 8, a + 90 + (i % 2 ? 30 : -20), ['#8aa58e', '#6f8f78', '#a3b9a2'][i % 3], null, 0.4, { jit: 0.2, so: 0.14, sx: 0.6, sy: 1 }));
+    for (const a of [200, 320, 80]) { const r = a * Math.PI / 180; bauble(k, cx + Math.cos(r) * R, cy + Math.sin(r) * R, 2.6, '#e0b23a'); }
+    for (const a of [250, 20]) { const r = a * Math.PI / 180; k.dot(cx + Math.cos(r) * (R + 1), cy + Math.sin(r) * (R + 1), 1.5, '#7a5a3a'); }
+  } else {
+    ring('#2a4f36', 6.4);
+    around(28, (x, y, a, i) => needles(k, x, y, a + 90 + (i % 2 ? 40 : -40) + 180 * (i % 3 === 0), 6, FIRS[i % 3]));
+    if (kind === 'holly') {
+      around(9, (x, y, a, i) => hollyLeaf(k, x, y, 8.4, a + (i % 2 ? 120 : 60), i % 2 ? '#2f5a3c' : '#3c6c47'));
+      for (const a of [215, 300, 30, 120]) { const r = a * Math.PI / 180; berries(k, cx + Math.cos(r) * R, cy + Math.sin(r) * R, 0.9); }
+    } else if (kind === 'poinsettia') {
+      for (const a of [205, 330, 60]) { const r = a * Math.PI / 180; poinsettia(k, cx + Math.cos(r) * R, cy + Math.sin(r) * R, 6.4); }
+    } else if (kind === 'cone') {
+      for (const a of [210, 330]) { const r = a * Math.PI / 180, x = cx + Math.cos(r) * R, y = cy + Math.sin(r) * R; k.blob(x, y, 2.6, 3.6, '#7a5236', { n: 8, so: 0.18 }); for (const dy of [-1.6, 0, 1.6]) k.line([[x - 2, y + dy], [x + 2, y + dy + 0.4]], '#4f3424', 0.6, { o: 0.8 }); }
+      for (const a of [270, 40, 140]) { const r = a * Math.PI / 180; berries(k, cx + Math.cos(r) * R, cy + Math.sin(r) * R, 0.85); }
+    } else for (const a of [215, 300, 25, 130]) { const r = a * Math.PI / 180; berries(k, cx + Math.cos(r) * R, cy + Math.sin(r) * R, 0.85); }
+  }
+  bow(k, cx, cy + R + 0.5, 1.05);
+}
+
+/** swags along the face of the railing's top bar, pinned with bows; birds still stand on the bar */
+function xmasGarland(k, kind) {
+  const pins = [4, 68, 132, 196, 260, 324, 388], y0 = RAIL_Y + 6, sag = 10;
+  const swag = (x0, x1) => { const p = []; for (let i = 0; i <= 24; i++) { const t = i / 24; p.push([x0 + (x1 - x0) * t, y0 + sag * 4 * t * (1 - t)]); } return p; };
+  for (let s = 0; s < pins.length - 1; s++) {
+    const pts = swag(pins[s], pins[s + 1]);
+    if (kind === 'tinsel') {
+      k.line(pts, '#b8891f', 4.2, { smooth: true, sh: true });
+      k.line(pts, '#e8c25a', 3.4, { smooth: true, dash: '1 1.6', cap: 'butt' });
+      k.line(pts.map(([x, y]) => [x, y - 1]), '#fff0b0', 1.2, { smooth: true, dash: '0.6 3.4', cap: 'butt', o: 0.9 });
+      const [mx, my] = pts[12];
+      k.line([[mx, my + 1], [mx, my + 6]], '#8a7a5a', 0.6);
+      bauble(k, mx, my + 9, 3.2, ['#c8322a', '#3f6fc8', '#e0b23a', '#3f9a5a'][s % 4]);
+      continue;
+    }
+    k.line(pts, kind === 'leaf' ? '#2f6a44' : '#24452f', 4.6, { smooth: true, sh: true });
+    pts.forEach(([x, y], i) => {
+      if (kind === 'leaf') {
+        if (i % 2 === 0) for (const side of [-1, 1]) leafCut(k, x, y, 7.5, (side < 0 ? 200 : -20) + k.J(40), ['#3f8f62', '#6fb86a', '#2f7453'][(i + (side > 0)) % 3], null, 0.42, { sh: false, jit: 0.2 });
+        if (i % 8 === 4) poinsettia(k, x, y + 1, 4.4);
+      } else {
+        needles(k, x, y + k.J(1.4), 90 + k.J(160), 5, FIRS[(i + s) % 3]);
+        if (kind === 'holly' && i % 6 === 3) { hollyLeaf(k, x - 2, y, 7, 160 + k.J(20), '#2f5a3c'); hollyLeaf(k, x + 2, y, 7, 20 + k.J(20), '#3c6c47'); berries(k, x, y + 0.5, 0.75); }
+        else if (kind !== 'holly' && i % 8 === 4) berries(k, x, y + 1, 0.7);
+      }
+    });
+  }
+  for (const x of pins.slice(1, -1)) bow(k, x, y0 - 1, 0.9, kind === 'tinsel' ? '#c8322a' : RIBBON);
+}
+
+/** paper-bag luminarias set along the foot of the wall: a candle in sand inside each, glowing after dark */
+function luminarias(k, lit) {
+  const night = k.tod === 'night';
+  for (const x of [30, 150, 244, 334]) {
+    const b = FLOOR_Y + 13, w = 13, h = 16;
+    if (lit) k.glow(x, b - h * 0.5, night ? 24 : 18, '#ffbf66', night ? 0.6 : 0.45);
+    k.raw(`<ellipse cx="${f(x + 1)}" cy="${f(b + 0.6)}" rx="${f(w * 0.62)}" ry="1.8" fill="#1f1820" opacity=".2"/>`);
+    const bag = lit ? mix('#f2cf8e', '#ffe6a8', night ? 0.5 : 0.3) : '#d9b98a', cuff = lit ? mix(bag, '#fff2cc', 0.3) : '#e8cfa6';
+    k.poly([[x - w / 2, b], [x + w / 2, b], [x + w / 2 - 0.4, b - h], [x - w / 2 + 0.4, b - h]], bag, { raw: lit, jit: 0.3, so: 0.16, sx: 1, sy: 1 });
+    k.poly([[x - w / 2 + 0.3, b - h + 3.2], [x + w / 2 - 0.3, b - h + 3.2], [x + w / 2 - 0.4, b - h], [x - w / 2 + 0.4, b - h]], cuff, { raw: lit, jit: 0.2, sh: false });
+    k.line([[x - 1, b - h + 4], [x - 0.6, b - 1]], lit ? '#e0a050' : '#b8986a', 0.6, { raw: lit, o: 0.6 });
+    if (lit) { k.raw(`<ellipse cx="${f(x)}" cy="${f(b - 4)}" rx="${f(w * 0.3)}" ry="3.6" fill="#fff3c4" opacity=".75"/>`); k.dot(x, b - 4.6, 1, '#ffffff', { raw: true, o: 0.9 }); }
+  }
+}
+
+function holidayFloor(k, hol) {
+  const art = HOLIDAY_ART[hol]?.[k.rid];
+  if (!art) return;
+  decorLayer(k, 'floor', (dk) => { if (art.garland) xmasGarland(dk, art.garland); if (art.luminarias) luminarias(dk, dk.lit); });
+}
+function holidayFrame(k, hol, lit) {
+  const art = HOLIDAY_ART[hol]?.[k.rid];
+  if (!art) return false;
+  decorLayer(k, 'frame', (dk) => { xmasBulbs(dk, lit); xmasWreath(dk, art.wreath); });
+  return true;
+}
+
+function porch(k, R, { rail = true, lights, lamps, items, hooks, holiday } = {}) {
   const paint = R.porch.paint, wood = R.porch.wood, kind = R.porch.trim;
   const paintD = mix(paint, '#3b2f2a', 0.18), paintL = mix(paint, '#fffaf0', 0.3), woodD = mix(wood, '#3b2f2a', 0.28), woodL = mix(wood, '#fffaf0', 0.22);
   const lit = lights ?? k.lit;
@@ -1051,6 +1229,7 @@ function porch(k, R, { rail = true, lights, lamps, items, hooks } = {}) {
       k.raw(`<ellipse cx="${f(x)}" cy="${f(y)}" rx="${f((l.r || 0.3) * W)}" ry="${f((l.r || 0.3) * W * 0.26)}" fill="url(#${g})"/>`);
     });
   }
+  if (holiday) holidayFloor(k, holiday);
   // everything from here on (posts, roof beam, eave, lights, hardware) is the porch frame: porchLayersSVG
   // splits the drawing here so distant birds can pass behind the frame but in front of the railing
   k.raw(FRAME_MARK);
@@ -1069,7 +1248,8 @@ function porch(k, R, { rail = true, lights, lamps, items, hooks } = {}) {
   k.poly([[px - 5, BEAM_Y - 4], [px + pw + 5, BEAM_Y - 4], [px + pw + 4, BEAM_Y + 6], [px - 4, BEAM_Y + 6]], paintD, { jit: 0.5 });
   fascia(k, kind, paint, paintD, wood);
   at(k, 'eave');
-  if (lit) stringLights(k);
+  // a holiday's own lights take the place of the warm porch lights
+  if (!(holiday && holidayFrame(k, holiday, lit)) && lit) stringLights(k);
   // hardware for what actually hangs
   for (const h of hard) if (h.swing) swingChains(k, h.x, h.y, h.w); else hook(k, h.x, h.y);
   // wrought-iron bracket for the feeder
@@ -1818,7 +1998,7 @@ const pickTime = (t) => (TIMES_OF_DAY.includes(t) ? t : 'day');
 const pickRegion = (r) => (REGION[r] ? r : 'eastern_backyard');
 const pickView = (rid, v) => (v && v !== rid && VIEW_ART[v]?.region === rid ? v : null);
 
-export function backdropSVG(regionId, { timeOfDay = 'day', season, view, porch: withPorch = true, foreground: withFg = !withPorch, rail = true, lights, lamps, items, hooks } = {}) {
+export function backdropSVG(regionId, { timeOfDay = 'day', season, view, porch: withPorch = true, foreground: withFg = !withPorch, rail = true, lights, lamps, items, hooks, holiday } = {}) {
   const rid = pickRegion(regionId), tod = pickTime(timeOfDay), sea = pickSeason(rid, season);
   // view: one of the region's other porch views (js/data/views.js); the classic view, an unknown id or another
   // region's view all draw the region's own scene exactly as before
@@ -1837,7 +2017,7 @@ export function backdropSVG(regionId, { timeOfDay = 'day', season, view, porch: 
     else foreground(k, R);
   }
   fibres(k);
-  if (withPorch) { const kp = porchKit(rid, tod, sea); porch(kp, REGION[rid], { rail, lights, lamps, items, hooks }); const p = kp.out(); k.raw((p.defs ? `<defs>${p.defs}</defs>` : '') + p.body.replace(FRAME_MARK, '')); }
+  if (withPorch) { const kp = porchKit(rid, tod, sea); porch(kp, REGION[rid], { rail, lights, lamps, items, hooks, holiday }); const p = kp.out(); k.raw((p.defs ? `<defs>${p.defs}</defs>` : '') + p.body.replace(FRAME_MARK, '')); }
   const { defs, body } = k.out();
   return `${svgOpen('backdrop-art', ` data-region="${rid}" data-time="${tod}"${seaAttr(sea)}${vid ? ` data-view="${vid}"` : ''} style="display:block"`)}${defs ? `<defs>${defs}</defs>` : ''}${body.replace(FRAME_MARK, '')}</svg>`;
 }
@@ -1852,10 +2032,10 @@ const seaAttr = (sea) => (sea ? ` data-season="${sea}"` : '');
  * backdropSVG(id, { porch: false, foreground: false }) under them). Stacked in order they look exactly
  * like backdropSVG with the porch.
  */
-export function porchLayersSVG({ regionId, timeOfDay = 'day', season, rail = true, lights, lamps, items, hooks } = {}) {
+export function porchLayersSVG({ regionId, timeOfDay = 'day', season, rail = true, lights, lamps, items, hooks, holiday } = {}) {
   const rid = pickRegion(regionId), tod = pickTime(timeOfDay), sea = pickSeason(rid, season);
   const k = porchKit(rid, tod, sea);
-  porch(k, REGION[rid], { rail, lights, lamps, items, hooks });
+  porch(k, REGION[rid], { rail, lights, lamps, items, hooks, holiday });
   const { defs, body } = k.out();
   const [floor, frame] = body.split(FRAME_MARK);
   // the frame gets its own copy of the shared gradients, under ids of its own (no duplicate ids)
@@ -1868,10 +2048,10 @@ export function porchLayersSVG({ regionId, timeOfDay = 'day', season, rail = tru
   };
 }
 
-export function porchSVG({ regionId, timeOfDay = 'day', season, rail = true, lights, lamps, items, hooks } = {}) {
+export function porchSVG({ regionId, timeOfDay = 'day', season, rail = true, lights, lamps, items, hooks, holiday } = {}) {
   const rid = pickRegion(regionId), tod = pickTime(timeOfDay), sea = pickSeason(rid, season);
   const k = porchKit(rid, tod, sea);
-  porch(k, REGION[rid], { rail, lights, lamps, items, hooks });
+  porch(k, REGION[rid], { rail, lights, lamps, items, hooks, holiday });
   const { defs, body } = k.out();
   return `${svgOpen('porch-art', ` data-region="${rid}" data-time="${tod}"${seaAttr(sea)} style="display:block"`)}${defs ? `<defs>${defs}</defs>` : ''}${body.replace(FRAME_MARK, '')}</svg>`;
 }
