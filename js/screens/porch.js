@@ -968,8 +968,8 @@ export function mount(el, ctx) {
     // across the open sky left of the moon and the feeder bracket (the right third), each at its own height under the
     // year banner and the porch lights. Bigger as the year turns.
     const box = skyEl.getBoundingClientRect(), hFrac = box.height ? box.width / box.height : 0.7, big = fireworksNow()?.finale ? 1.1 : 1;
-    const w = (14 + hash01('fws' + n) * 12) * big, ccx = 10 + hash01('fwx' + n) * 48;
-    const ccy = 18 + Math.min(1, Math.max(0, (ccx - 14) / 14)) * 7 + hash01('fwy' + n) * 2;   // clear of the rosettes out to the left, lower under the banner
+    const w = (12 + hash01('fws' + n) * 9) * big, ccx = 10 + hash01('fwx' + n) * 48;
+    const ccy = 19 + Math.min(1, Math.max(0, (ccx - 14) / 14)) * 4 + hash01('fwy' + n) * 2;   // clear of the rosettes out to the left, lower under the banner
     const x = ccx - w / 2, y = ccy - (w * hFrac) / 2, cy = ccy;
     const trail = h(`<span class="pb-fw-trail" aria-hidden="true" style="left:${(x + w / 2).toFixed(1)}%;top:${cy.toFixed(1)}%">${fireworkTrailSVG(colors[0], 'fwt' + n)}</span>`);
     const el = h(`<span class="pb-firework" aria-hidden="true" style="left:${x.toFixed(1)}%;top:${y.toFixed(1)}%;width:${w.toFixed(1)}%">${fireworkSVG({ seed: n + holiday, colors, kind })}</span>`);

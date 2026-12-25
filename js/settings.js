@@ -5,7 +5,7 @@ import * as engine from './engine.js';
 import { REGIONS } from './data/birds.js';
 import { BACKUP_KEY, UPDATE_KEY, CORRUPT_KEY, GAME_VERSION, exportSave, readImport, summarize } from './save.js';
 import { openHelp } from './help.js';
-import { HOLIDAYS, holidayWanted } from './data/holidays.js';
+import { HOLIDAYS, ALL_HOLIDAYS, holidayWanted, holidaysAllOn } from './data/holidays.js';
 import { setPreview } from './preview.js';
 
 export const GEAR_SVG = `<svg viewBox="0 0 32 32" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="16" cy="16" r="4.2"/><path d="M16 3.5v4M16 24.5v4M3.5 16h4M24.5 16h4M7.2 7.2l2.8 2.8M22 22l2.8 2.8M7.2 24.8 10 22M22 10l2.8-2.8"/><circle cx="16" cy="16" r="8.6"/></svg>`;
@@ -52,7 +52,8 @@ export function holidaysCardHTML(state) {
       <span class="tape mint"></span>
       <div class="label">Holiday decorations</div>
       <p class="note">The porch dresses up for holidays by your phone's date. Just for looks.</p>
-      ${HOLIDAYS.map(h => holidaySwitchHTML(h, holidayWanted(h, state.holidays))).join('')}
+      ${holidaySwitchHTML(ALL_HOLIDAYS, holidaysAllOn(state.holidays))}
+      ${holidaysAllOn(state.holidays) ? `<div class="set-hol-each">${HOLIDAYS.map(h => holidaySwitchHTML(h, holidayWanted(h, state.holidays))).join('')}</div>` : ''}
       <div class="set-prev">
         <div class="set-prev-h">Preview on the porch</div>
         <p class="note">See how the porch looks for a holiday at any time of day, right now. Nothing else changes.</p>
@@ -146,7 +147,12 @@ export function openSettings(ctx) {
     else if (act === 'holiday') {
       const id = b.dataset.holiday, on = b.getAttribute('aria-checked') !== 'true';
       const res = store.dispatch('setHoliday', { holidayId: id, on });
-      if (res && res.ok !== false) { const h = HOLIDAYS.find(x => x.id === id); if (h) b.outerHTML = holidaySwitchHTML(h, on); el.querySelector(`[data-holiday="${id}"]`)?.focus(); }
+      if (res && res.ok !== false) {
+        // the one switch for every holiday shows or hides the switches for each one, so the card is drawn again
+        if (id === ALL_HOLIDAYS.id) el.querySelector('.set-hols').outerHTML = holidaysCardHTML(store.get());
+        else { const h = HOLIDAYS.find(x => x.id === id); if (h) b.outerHTML = holidaySwitchHTML(h, on); }
+        el.querySelector(`.set-hol[data-holiday="${id}"]`)?.focus();
+      }
     }
     else if (act === 'preview') {
       setPreview({ holiday: b.dataset.holiday, timeOfDay: b.dataset.tod, santa: !!b.dataset.santa });

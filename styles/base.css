@@ -285,4 +285,5 @@ p, li, .note, figcaption { text-wrap: pretty; }
 .set-prev-h { font-family: var(--font-hand); font-size: 1.4rem; }
 .set-prev-row { margin: 6px 0 0; }
 .set-prev-row > b { font-family: var(--font-hand); font-size: 1.2rem; }
+.set-hol-each { margin: 2px 0 0 14px; }
 .set-hol-state { font-family: var(--font-hand); font-size: 1.3rem; min-width: 2.2em; text-align: center; }

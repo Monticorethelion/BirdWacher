@@ -116,9 +116,9 @@ test('holidays: coloured bulbs glow after dark and stand unlit by day; luminaria
   assert.ok(desertNight.includes('stop-color="#ffbf66"') && !eastNight.includes('stop-color="#ffbf66"'), 'luminarias only in the desert');
 });
 
-test('holidays: the Settings card has a switch per holiday that shows the saved choice', () => {
+test('holidays: the Settings card has a switch per holiday that shows the saved choice, under the one switch for them all', () => {
   const on = holidaysCardHTML({ holidays: null }), off = holidaysCardHTML({ holidays: { christmas: false } });
-  assert.equal((on.match(/role="switch"/g) || []).length, HOLIDAYS.length);
+  assert.equal((on.match(/role="switch"/g) || []).length, HOLIDAYS.length + 1);
   assert.match(on, /data-holiday="christmas"[^>]*aria-checked="true"/);
   assert.match(off, /data-holiday="christmas"[^>]*aria-checked="false"/);
 });
@@ -196,6 +196,31 @@ test('holidays: New Year takes over on December 27 and runs through January 1, w
     const plain = porchLayersSVG({ regionId, timeOfDay }), L = porchLayersSVG({ regionId, timeOfDay, holiday: 'new_year' });
     assertClean(L.floor, `${regionId} ${timeOfDay} floor`); assertClean(L.frame, `${regionId} ${timeOfDay} frame`);
     assert.ok(L.frame.length > plain.frame.length + 1500 && L.floor.length > plain.floor.length + 1500, `${regionId} ${timeOfDay}: dressed`);
-    if (timeOfDay === 'night') assert.ok(L.frame.includes('stop-color="#ffe39a"'), `${regionId}: the warm porch lights stay on`);
+    if (timeOfDay === 'night') assert.ok(L.frame.includes('stop-color="#f4f2ff"') && !L.frame.includes('stop-color="#ffe39a"'), `${regionId}: white string lights glow in place of the warm porch lights`);
   }
+});
+
+test('holidays: one switch turns every holiday off (decorations, hats, Santa, fireworks) and is kept in the save', async () => {
+  const { hatsOn, fireworksOn, holidaysAllOn } = await import('../js/data/holidays.js');
+  const r = 'eastern_backyard', off = { all: false };
+  assert.equal(holidayOn(r, local(2026, 12, 20), off), null);
+  assert.equal(holidayOn(r, local(2026, 12, 29), off), null);
+  assert.deepEqual(hatsOn(r, local(2026, 12, 20), off), []);
+  assert.equal(santaFlying(r, new Date(2026, 11, 24, 22).getTime(), off), false);
+  assert.equal(fireworksOn(r, new Date(2026, 11, 31, 23, 45).getTime(), off), null);
+  assert.equal(holidaysAllOn(null), true);
+  assert.deepEqual(pickHolidayPrefs({ all: false, christmas: false }), { all: false, christmas: false }, 'the choices underneath are kept');
+  assert.equal(pickHolidayPrefs({ all: true }), null, 'on is the default');
+  const t = local(2026, 12, 20), s = E.createInitialState(t);
+  E.actions.chooseHome(s, { regionId: 'desert_canyon' }, t);
+  assert.equal(E.actions.setHoliday(s, { holidayId: 'all', on: false }, t).ok, true);
+  assert.deepEqual(s.holidays, { all: false });
+  assert.equal(E.holidayOf(s, t), null);
+  assert.deepEqual(readImport(exportSave(s)).state.holidays, { all: false }, 'kept through a backup');
+  const card = holidaysCardHTML(s);
+  assert.ok(card.includes('data-holiday="all"') && !card.includes('data-holiday="christmas" role="switch"'), 'only the one switch shows while it is off');
+  E.actions.setHoliday(s, { holidayId: 'all', on: true }, t);
+  assert.equal(s.holidays, null);
+  assert.equal(E.holidayOf(s, t)?.id, 'christmas');
+  assert.ok(holidaysCardHTML(s).includes('data-holiday="christmas" role="switch"'));
 });

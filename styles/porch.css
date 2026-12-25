@@ -210,7 +210,7 @@
 .pb-santa { position: absolute; left: 0; width: 37%; aspect-ratio: 224 / 88; pointer-events: none; z-index: 2; filter: drop-shadow(0 0 6px rgba(255,236,180,.45)); }
 .pb-santa svg { width: 100%; height: 100%; display: block; }
 /* fireworks (New Year), far off in the sky behind the porch frame */
-.pb-firework { position: absolute; aspect-ratio: 1; pointer-events: none; z-index: 1; }
+.pb-firework { position: absolute; aspect-ratio: 1; pointer-events: none; z-index: 1; filter: drop-shadow(0 0 2px rgba(255, 236, 180, .55)); }
 .pb-firework svg { width: 100%; height: 100%; display: block; }
 .pb-fw-trail { position: absolute; width: 10px; height: 40px; margin-left: -5px; margin-top: -3px; pointer-events: none; z-index: 1; }
 .pb-fw-trail svg { width: 100%; height: 100%; display: block; }

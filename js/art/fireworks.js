@@ -6,7 +6,7 @@
 //   FIREWORK_COLORS.new_year -> the palettes a holiday's bursts pick from
 
 export const FIREWORK_COLORS = {
-  new_year: [['#ffd76a', '#fff0b0'], ['#ff7aa8', '#ffd76a'], ['#5fe0c8', '#fff0b0'], ['#b9a0ff', '#ffd0e8'], ['#ffd76a', '#ff7aa8']],   // no white or grey: a fading burst stays coloured
+  new_year: [['#ffd76a', '#fff6dc'], ['#fff6dc', '#ffd76a'], ['#f2c75a', '#ffffff'], ['#ffe08a', '#dfe3ee'], ['#ffffff', '#f2c75a']],   // gold and white with a touch of silver (Monti: "a silver and gold look like sparkles")
 };
 export const FIREWORK_KINDS = ['peony', 'willow', 'ring'];
 
