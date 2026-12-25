@@ -1304,18 +1304,25 @@ function nySpiralAt(k, x, y0, len, cols, turns) {
   k.raw(`<path d="M${f(x)} ${f(y0 - 3)}V${f(y0)}" stroke="#8a7a6a" stroke-width=".6"/><g fill="none">${s}</g>`);
 }
 function nyPom(k, x, y, r, cols) {
-  // a tissue pom-pom: rings of soft, ragged petals, darker underneath, with a few bright edges
-  const [d, m, l] = cols.map((c) => nyC(k, c));
-  const foil = nyFoil(k, cols === NY_GOLD ? 'gold' : 'silver', 55);
-  let s = `<circle cx="${f(x + 1)}" cy="${f(y + 1.6)}" r="${f(r)}" fill="#1f1820" opacity=".2"/><circle cx="${f(x)}" cy="${f(y)}" r="${f(r * 0.94)}" fill="${d}"/>`;
-  for (const [rr, col, nP, off] of [[1, m, 14, 0], [0.74, foil, 11, 0.3], [0.46, l, 8, 0.1]]) {
-    for (let i = 0; i < nP; i++) {
-      const a = (i / nP) * Math.PI * 2 + off, cx = x + Math.cos(a) * r * rr * 0.62, cy = y + Math.sin(a) * r * rr * 0.62, pr = r * 0.36 * (0.8 + ((i * 7) % 5) * 0.06);
-      s += `<ellipse cx="${f(cx)}" cy="${f(cy)}" rx="${f(pr)}" ry="${f(pr * 0.7)}" transform="rotate(${f((a * 180) / Math.PI)} ${f(cx)} ${f(cy)})" fill="${col}" stroke="${d}" stroke-width=".4"/>`;
-    }
+  // a tissue pom-pom: a crisp ball of many fine pleated layers fanning out from the middle, a fringed edge, lit from the
+  // upper left, with one bright highlight edge
+  const [d, m, l] = cols.map((c) => nyC(k, c)), gold = cols === NY_GOLD;
+  const foil = nyFoil(k, gold ? 'gold' : 'silver', 55), rim = gold ? '#fff3c0' : '#ffffff';
+  const edge = (rr, n, jag) => { let p = ''; for (let i = 0; i <= n; i++) { const a = (i / n) * Math.PI * 2, q = rr * (i % 2 ? 1 - jag : 1) * (1 - ((i * 7) % 5) * 0.012); p += `${i ? 'L' : 'M'}${f(x + Math.cos(a) * q)} ${f(y + Math.sin(a) * q)}`; } return p + 'Z'; };
+  let s = `<path d="${edge(r, 64, 0.07)}" transform="translate(1 1.6)" fill="#1f1820" opacity=".2"/>`;
+  s += `<path d="${edge(r, 64, 0.07)}" fill="${d}"/><path d="${edge(r * 0.92, 56, 0.06)}" fill="${foil}"/>`;
+  // pleats: fine lines fanning out, lighter on the lit side, darker on the shadow side
+  for (let i = 0; i < 44; i++) {
+    const a = (i / 44) * Math.PI * 2 + 0.05, lit = Math.cos(a + 2.3), r0 = r * (0.12 + (i % 3) * 0.06), r1 = r * (0.86 + (i % 2) * 0.06);
+    const col = lit > 0.3 ? l : lit < -0.3 ? d : m;
+    s += `<path d="M${f(x + Math.cos(a) * r0)} ${f(y + Math.sin(a) * r0)}L${f(x + Math.cos(a) * r1)} ${f(y + Math.sin(a) * r1)}" stroke="${col}" stroke-width=".55" opacity=".8"/>`;
   }
-  k.raw(s + `<ellipse cx="${f(x - r * 0.28)}" cy="${f(y - r * 0.32)}" rx="${f(r * 0.34)}" ry="${f(r * 0.18)}" transform="rotate(-35 ${f(x - r * 0.28)} ${f(y - r * 0.32)})" fill="#ffffff" opacity=".75"/>`
-    + nyTwinkle(x + r * 0.5, y - r * 0.45, 3, '#ffffff', cols === NY_GOLD ? 0.3 : 2));
+  // inner fringed layers, smaller and brighter toward the middle
+  s += `<path d="${edge(r * 0.62, 40, 0.1)}" fill="none" stroke="${d}" stroke-width=".5" opacity=".55"/><path d="${edge(r * 0.34, 28, 0.12)}" fill="${l}" stroke="${d}" stroke-width=".4" opacity=".9"/>`;
+  // the highlight edge, upper left
+  const h0 = Math.PI * 1.05, h1 = Math.PI * 1.55, hr = r * 0.86;
+  s += `<path d="M${f(x + Math.cos(h0) * hr)} ${f(y + Math.sin(h0) * hr)}A${f(hr)} ${f(hr)} 0 0 1 ${f(x + Math.cos(h1) * hr)} ${f(y + Math.sin(h1) * hr)}" fill="none" stroke="${rim}" stroke-width="1.4" stroke-linecap="round" opacity=".9"/>`;
+  k.raw(s + nyTwinkle(x + r * 0.5, y - r * 0.45, 3, '#ffffff', gold ? 0.3 : 2));
 }
 function nyBanner(k, year, [ax, bx]) {
   // the year being welcomed, the hero piece: black swallowtail flags trimmed in silver, with big gold digits and a fringe
