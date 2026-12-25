@@ -11,7 +11,7 @@
 import { BIRDS, BIRD_BY_ID, REGIONS } from './data/birds.js';
 import { EXPEDITIONS, EXPEDITION_BY_ID, EXPEDITION_BIRD_BY_ID } from './data/expeditions.js';
 import { VIEW_BY_ID, VIEWS_BY_REGION, pickViewId } from './data/views.js';
-import { HOLIDAY_BY_ID, ALL_HOLIDAYS, holidayOn, pickHolidayPrefs } from './data/holidays.js';
+import { HOLIDAY_BY_ID, ALL_HOLIDAYS, HATS, holidayOn, pickHolidayPrefs, visitorHat } from './data/holidays.js';
 import { REGION_CLIMATE, SEASON_BY_MONTH, SEASON_NAMES, MIGRANT_MONTHS, SEASON_LOOKS, RARE_LOOKS, RARE_LOOK_DEFAULT } from './data/seasons.js';
 import { ITEMS, ITEM_BY_ID, SEED_SIZES, SIZE_BY_ID, PANTRY_LEVELS, STREAM_TREATS, TREAT_BY_ID, STREAM_TREAT_MAX, STREAM_STAGES, STAGE_BY_ID,
   STREAM_VESSELS, VESSEL_BY_ID, VESSEL_MAX, STREAM_DECOR, DECOR_BY_ID, STREAM_LOCATIONS, LOCATION_BY_ID, CRITTER_BY_ID, STREAM_LAYERS, STREAM_STYLE_OF } from './data/items.js';
@@ -397,6 +397,7 @@ export function migrate(saved) {
       ne.rare = { look: rareLookOf(id), firstAt: Math.min(Math.floor(r.firstAt), s.lastTick), seen: Math.max(1, Math.floor(num(r.seen, 1))), photo: ph };
     } else delete ne.rare;
     for (const p of ne.photos) if (p.morph && p.morph !== rareLookOf(id)) delete p.morph;
+    for (const p of [...ne.photos, ne.rare?.photo]) if (p && p.hat !== undefined && !HATS.some(h => h.id === p.hat)) delete p.hat;   // 1.22.2: a hat kept in a photo
     // 1.19: the player's own nicknames, {m, f} ('m' is also the one name of a look-alike pair). No save version
     // change: saves without it simply have none, and the porch names its regulars as before.
     delete ne.nick;
@@ -1952,6 +1953,10 @@ function storePhoto(state, v, quality, pose, t, auto) {
   const look = visitorLook(v);
   if (look) photo.look = look;
   if (state.homeRegion) photo.season = seasonOf(state.homeRegion, t);   // v12: the photo's backdrop keeps its season
+  // 1.22.2: a bird in a holiday hat keeps it in its photo, also after the holiday (Monti: "Santa hats are not making
+  // their way into pictures either ... players might expect to see that in the photo"). No save version change.
+  const hat = visitorHat(v.id, state.homeRegion, t, state.holidays);
+  if (hat) photo.hat = hat;
   let rareFirst = false;
   if (v.morph) {                                   // a rare look's best photo is kept on its own (it never crowds the album)
     photo.morph = v.morph;

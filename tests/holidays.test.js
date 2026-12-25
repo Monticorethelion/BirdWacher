@@ -224,3 +224,34 @@ test('holidays: one switch turns every holiday off (decorations, hats, Santa, fi
   assert.equal(E.holidayOf(s, t)?.id, 'christmas');
   assert.ok(holidaysCardHTML(s).includes('data-holiday="christmas" role="switch"'));
 });
+
+test('holidays: a bird in a holiday hat keeps the hat in its photo, also after the holiday; older photos load as before', async () => {
+  const { visitorHat } = await import('../js/data/holidays.js');
+  const r = 'eastern_backyard', t = local(2026, 12, 20);
+  const ids = Array.from({ length: 200 }, (_, i) => 'v' + i), hatted = ids.filter(id => visitorHat(id, r, t, null));
+  assert.ok(hatted.length > 20 && hatted.length < 90, 'about one visitor in four');
+  assert.ok(hatted.every(id => visitorHat(id, r, t, null) === 'santa'));
+  assert.equal(visitorHat(hatted[0], r, local(2026, 12, 31), null), 'party', 'the same bird wears the party hat at New Year');
+  assert.equal(visitorHat(hatted[0], r, t, { christmas: false }), undefined, 'not with Christmas switched off');
+  const bare = ids.find(id => !visitorHat(id, r, t, null));
+  const s = E.createInitialState(t - 3600e3);
+  E.actions.chooseHome(s, { regionId: r }, t - 3600e3);
+  const visit = (id) => { const v = { id, speciesId: 'northern_cardinal', spot: 'feeder', perch: 0, itemId: 'tray_feeder', seedId: 'sunflower', why: 'food', arrivedAt: t, leaveAt: t + 3600e3, stay: 3600e3, liked: false, photos: 0, poseSeed: 7 }; s.visitors.push(v); return v; };
+  const p1 = E.actions.takePhoto(s, { visitorId: visit(hatted[0]).id }, t + 1000);
+  assert.equal(p1.ok, true);
+  const p2 = E.actions.takePhoto(s, { visitorId: visit(bare).id }, t + 2000);
+  const photos = s.journal.northern_cardinal.photos;
+  assert.equal(photos.find(p => p.at === t + 1000).hat, 'santa', 'the hat is kept with the photo');
+  assert.ok(!('hat' in photos.find(p => p.at === t + 2000)), 'no hat, no field');
+  // after the holiday, and through a save and a backup, the photo still has its hat
+  const later = E.migrate(JSON.parse(JSON.stringify(s)));
+  assert.equal(later.journal.northern_cardinal.photos.find(p => p.at === t + 1000).hat, 'santa');
+  assert.equal(readImport(exportSave(later)).state.journal.northern_cardinal.photos.find(p => p.at === t + 1000).hat, 'santa');
+  // an older photo with no hat loads unchanged; a hat the game doesn't know is dropped
+  const raw = JSON.parse(JSON.stringify(s));
+  raw.journal.northern_cardinal.photos.forEach(p => { if (p.at === t + 1000) p.hat = 'crown'; });
+  const m = E.migrate(raw).journal.northern_cardinal.photos;
+  assert.ok(!('hat' in m.find(p => p.at === t + 1000)), 'unknown hat dropped');
+  assert.deepEqual(m.find(p => p.at === t + 2000), photos.find(p => p.at === t + 2000), 'older photo unchanged');
+  void p2;
+});

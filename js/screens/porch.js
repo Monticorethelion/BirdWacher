@@ -17,7 +17,7 @@ import { note, recentRecap } from './notify.js';
 import { beforeNotes } from './xwords.js';
 import { nickFor } from './nicknames.js';
 import { santaSVG } from '../art/santa.js';
-import { HOLIDAY_BY_ID, santaFlying, fireworksOn, hatsOn } from '../data/holidays.js';
+import { HOLIDAY_BY_ID, santaFlying, fireworksOn, hatsOn, visitorHat } from '../data/holidays.js';
 import { fireworkSVG, fireworkTrailSVG, FIREWORK_COLORS, FIREWORK_KINDS } from '../art/fireworks.js';
 // the year New Year's decorations welcome: from December 27 it is next year, on January 1 this one
 const newYearOf = (t) => { const d = new Date(t); return d.getFullYear() + (d.getMonth() === 11 ? 1 : 0); };
@@ -607,7 +607,7 @@ export function mount(el, ctx) {
   // about one visitor in four wears a holiday hat: a Santa hat from December 16 to 30, a party hat on December 31 and
   // January 1 (js/data/holidays.js HATS); a preview shows its holiday's hat
   function hatsNow() { const pv = getPreview(); if (pv) return pv.holiday === 'christmas' ? ['santa'] : pv.holiday === 'new_year' ? ['party'] : []; return hatsOn(home, now(), st().holidays); }
-  const hatOf = (v) => { const hs = v ? hatsNow() : []; if (!hs.length || hash01(v.id + 'santahat') >= 0.25) return undefined; return hs[Math.floor(hash01(v.id + 'hatkind') * hs.length)]; };
+  const hatOf = (v) => (v ? visitorHat(v.id, home, now(), st().holidays, hatsNow()) : undefined);   // its photos keep it (engine storePhoto)
   function drawPose(b, v, pose) {
     const hat = hatOf(v);
     if (b.pose === pose && b.drawnFlip === b.flip && b.drawnHat === hat) return;
@@ -1403,7 +1403,7 @@ export function mount(el, ctx) {
       q('.pb-result').innerHTML = `<div class="pb-photo-row">
         <figure class="polaroid pb-polaroid${rareEv ? ' pb-rare-photo' : ''}">
           <div class="pb-photo"><div class="pb-photo-bg">${backdropSVG(home, { timeOfDay: photoTod, season: p.season, view: E.homeViewOf(st()), porch: false })}</div>
-            <div class="pb-photo-bird">${birdSVG(p.speciesId, { pose: p.pose, size: 120, props: false, bath: bathAt(p.itemId), variant: p.look || undefined, morph: p.morph })}</div></div>
+            <div class="pb-photo-bird">${birdSVG(p.speciesId, { pose: p.pose, size: 120, props: false, bath: bathAt(p.itemId), variant: p.look || undefined, morph: p.morph, hat: p.hat })}</div></div>
           <figcaption>${starsHTML(p.quality)}</figcaption>${stamps.join('')}
         </figure>
         <div class="pb-photo-words">${lines.map(l => `<p>${l}</p>`).join('')}</div></div>`;
