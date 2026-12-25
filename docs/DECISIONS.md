@@ -5,6 +5,15 @@ clearly asked for or approved are here; ideas and open questions live in [BACKLO
 
 ## 2026-12-25
 
+- **More porch views per region:** "I would like to make a bunch more porch views pet [per] region. Different styles of
+  porch views based on views in the region. Eastern backyard could have a forest view, maybe a coastal view. Moving
+  house could offer different views in the same region. The goal is to match views to any players general
+  situation. Let's start with two additional views per livable region with seasonal changes for all." Built in
+  1.20.0. The other choices are Claude's, not Monti's: the view themes besides the Eastern forest and coast; a view
+  is scenery only (birds, prices and seasons stay the region's); the view is picked when choosing a home or moving
+  and can be changed free at any time; current players keep their view. Monti also asked that birds flying by go
+  behind the porch objects in the new views ("Make sure to test birds flying by go behind the porch objects too!");
+  there is a test for it.
 - **Porch upgrades show in the piece itself, not as a star tag:** "the star icon on trinkets on the porch is bright
   white background with the star icon and looks out of place. Either remove the star and white background entirely
   or figure out how to include it without [intruding on] the space." Then: "what if the actual item for a change

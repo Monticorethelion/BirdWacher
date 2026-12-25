@@ -6,6 +6,15 @@ porch, wait for birds, photograph them, run a bird-feeder livestream, and travel
 
 ## Status (2026-12-23)
 
+- **Version 1.20.0** (2026-12-25): **porch views**. Every home region has two new views from the porch beside the one
+  it always had, 18 in all, each with its own seasons: Eastern Backyard (Hardwood woods, Salt marsh shore), Pacific
+  Coast (Redwood grove, Mountain lake), Desert Canyon (Adobe town, Cottonwood creek), English Hedgerow (Village green,
+  Seaside), Rainforest Lodge (Jungle river, Volcano view) and Outback Station (Gum creek, Bush coast). You pick one
+  when you choose a home or move house, and can change it any time for free on the Travel screen ("Porch view").
+  A view is scenery only: birds, prices and seasons stay the region's. Current players keep the view they have. No
+  save version change (an optional `homeView` field). Birds flying past stay behind the porch and everything on it
+  in every view (tested). Built over 3 builder and critic loops per region, then a final critic and a polish pass:
+  final scores 6.5 to 8 of 10 (see [BACKLOG.md](BACKLOG.md)). See [DESIGN.md](DESIGN.md), "Porch views".
 - **Version 1.18.2** (2026-12-25): the star tag under fixed-up porch pieces is gone. Each of the 19 furniture pieces and
   toys now shows its level in its own art, in three small steps (Spruced up, Hand-painted, Heirloom): for example
   the pinwheel gets a brass pin, then painted dots and a slightly bigger head, then streamers; the rocking chair a
