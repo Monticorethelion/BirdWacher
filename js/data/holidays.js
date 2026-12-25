@@ -25,7 +25,7 @@ export const HOLIDAYS = [
   },
   {
     id: 'new_year', name: 'New Year',
-    blurb: 'Streamers along the beam, balloons on the post and a paper chain on the railing, December 27 to January 1. Fireworks on the last two nights.',
+    blurb: 'Streamers along the beam, a banner for the new year and a paper chain on the railing, December 27 to January 1. Fireworks on the last two nights.',
     from: [12, 27], to: [1, 1], regions: 'all', defaultOn: true,
     fireworks: [[12, 31], [1, 1]],   // dusk and night on these days (and the small hours of the 1st), busiest round midnight
   },

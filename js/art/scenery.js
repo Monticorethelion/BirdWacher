@@ -1253,9 +1253,9 @@ function luminarias(k, lit) {
   }
 }
 
-// New Year (December 27 to January 1): crepe streamers twisted along the beam with curly ends, a bunch of balloons
-// tied to the corner post, a paper-chain garland on the railing and a little confetti on the boards. The warm porch
-// lights stay. The same at every home (fireworks on the last nights are the porch screen's: js/art/fireworks.js).
+// New Year (December 27 to January 1): crepe streamers twisted along the beam with curly ends and a ribbon in swags,
+// a pennant banner with the year, a paper-chain garland on the railing and cut-paper confetti on the boards (no
+// balloons: Monti, "They might be better left out"). The warm porch lights stay. The same at every home (fireworks on the last nights are the porch screen's: js/art/fireworks.js).
 const NY_COLS = ['#e6b84e', '#c9ccd4', '#3f9a9a', '#e48aa8', '#3f4f8f'];
 function nyStreamers(k) {
   // two crepe-paper ribbons twisted round each other high on the beam, above where the porch lights hang, each with a
@@ -1300,21 +1300,6 @@ function nyBanner(k, year) {
     k.raw(g + '</g>');
   });
 }
-function nyBalloons(k) {
-  // tied low on the corner post, under the feeder bracket and clear of the sun and moon; they sway a little (styles/porch.css)
-  const tx = POST_X + 6, ty = 236;
-  const balls = [[POST_X + 1, 210, '#e6b84e'], [POST_X + 15, 198, '#c9ccd4'], [POST_X + 26, 214, '#3f4f8f']];
-  k.raw(`<g class="hol-bob" style="transform-origin:${f(tx)}px ${f(ty)}px">`);
-  for (const [x, y] of balls) { const pts = []; for (let i = 0; i <= 8; i++) { const u = i / 8; pts.push([x + (tx - x) * u + Math.sin(u * Math.PI * 2) * 1.2, y + 13 + (ty - y - 13) * u]); } k.line(pts, '#8a7a6a', 0.7, { smooth: true }); }
-  for (const [x, y, c] of balls) {
-    k.raw(`<ellipse cx="${f(x + 1.6)}" cy="${f(y + 2.4)}" rx="9" ry="10.8" fill="#1f1820" opacity=".18"/>`);
-    k.blob(x, y, 9, 10.8, c, { n: 12, lump: 0.02, sh: false });
-    k.raw(`<path d="M${f(x - 2)} ${f(y + 10.6)}l2 2.6l2 -2.6z" fill="${k.T(mix(c, '#3b2f2a', 0.25))}"/>`);
-    k.raw(`<ellipse cx="${f(x - 3.2)}" cy="${f(y - 4)}" rx="2" ry="3.6" fill="#ffffff" opacity=".7" transform="rotate(-20 ${f(x - 3.2)} ${f(y - 4)})"/>`);
-  }
-  k.raw('</g>');
-  bow(k, tx, ty - 1, 0.75, '#e6b84e');
-}
 function nyChain(k, rail) {
   const pins = GARLAND_PINS[rail] || [4, 68, 132, 196, 260, 324, 388], y0 = RAIL_Y + 6, sag = GARLAND_PINS[rail] ? 13 : 10;
   for (let s = 0; s < pins.length - 1; s++) {
@@ -1354,7 +1339,7 @@ function nyConfetti(k) {
 }
 const NEW_YEAR = {
   floor: (dk, rid) => { nyChain(dk, REGION[rid]?.porch.rail); nyConfetti(dk); },
-  frame: (dk, rid, lit, year) => { nyStreamers(dk); nyBanner(dk, year); nyBalloons(dk); return false; },   // the warm porch lights stay
+  frame: (dk, rid, lit, year) => { nyStreamers(dk); nyBanner(dk, year); return false; },   // the warm porch lights stay
 };
 
 export const HOLIDAY_ART = { christmas: CHRISTMAS, new_year: NEW_YEAR };

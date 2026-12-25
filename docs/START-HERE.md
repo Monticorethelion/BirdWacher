@@ -7,7 +7,7 @@ porch, wait for birds, photograph them, run a bird-feeder livestream, and travel
 ## Status (2026-12-25)
 
 - **Version 1.22.0** (2026-12-25): **New Year** on the porch from December 27 to January 1 (streamers, a year banner,
-  balloons, a paper chain and confetti) with fireworks on New Year's Eve and New Year's night, and during Christmas about one
+  a paper chain and confetti) with fireworks on New Year's Eve and New Year's night, and during Christmas about one
   visitor in four comes in a tiny Santa hat. Both have a switch and a preview in Settings. No save change. See
   [DESIGN.md](DESIGN.md), "Holidays".
 

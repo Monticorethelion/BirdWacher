@@ -381,14 +381,15 @@ regional."). Christmas comes first; the rest of the agreed list follows in date 
 - **A bird in a tiny Santa hat.** While Christmas is up, about one visitor in four wears a little red Santa hat for its whole visit (on the porch and on its card; owls and photos stay as they are). The hat has a cream paper edge, goes a deeper crimson on red birds, sits forward on crested birds so the crest still shows, and is drawn as a classic Santa hat after the pictures Monti sent: a fluffy white fur band, a red cap with a soft peak that flops back to a fluffy pom-pom, and a fold line where it bends (Monti: "this idea. Don't get complicated with it"; "draw a little line like the attached picture to separate the parts of the hat visually"). It stays mostly upright when the head tips back, leans forward to peck and squashes in a fluff.
 - **New Year, December 27 to January 1** (Monti: "New year's can take over on the 27th through the first"). The same
   at every home: crepe streamers twisted along the beam with curly ends and a pink ribbon drooping in swags below the
-  lights, a pennant banner with the year being welcomed (from December 27 it shows next year), a bunch of three
-  balloons tied low on the corner post that sways a little, a paper chain with gold stars on the railing and cut-paper
+  lights, a pennant banner with the year being welcomed (from December 27 it shows next year), no balloons (Monti: "They
+  might be better left out"), a paper chain with gold stars on the railing and cut-paper
   confetti drifted against the posts and the rug. The warm porch lights stay.
 - **Fireworks** (Monti: "Fireworks for 4th of July and new years") on December 31 and January 1 from 5 PM to 5 AM
   (the porch's dusk and night), bursting far off in the sky behind the porch frame every few seconds, faster in the
   half hour either side of midnight on New Year's Eve (often two at once), and in quick volleys in the first three
   minutes of the new year. Each shell rises as a spark with a wavy tail, then bursts in cut-paper petals: three kinds
-  (round, willow, ring) in party colours with no white or grey, so a fading burst stays coloured
+  (round, willow, ring) in party colours with no white or grey, so a fading burst stays coloured, and each burst
+  washes the sky round it in a soft glow of its colour
   (`js/art/fireworks.js`, to be shared with the Fourth of July). Not with reduced motion.
 - **Settings, "Holiday decorations":** a switch per holiday (Christmas on by default). The save keeps only choices
   that differ from the default (`holidays`, an optional field; no save version change).

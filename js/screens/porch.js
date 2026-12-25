@@ -979,6 +979,10 @@ export function mount(el, ctx) {
       trail.remove();
       if (!mounted) return;
       skyEl.appendChild(el);
+      // a soft glow of the burst's colour washes the sky round it for a moment
+      const glow = h(`<span class="pb-fw-glow" aria-hidden="true" style="left:${(x + w / 2).toFixed(1)}%;top:${cy.toFixed(1)}%;background:radial-gradient(closest-side, ${colors[0]}66, ${colors[0]}22 55%, transparent)"></span>`);
+      skyEl.insertBefore(glow, skyEl.firstChild);
+      glow.animate([{ opacity: 0 }, { opacity: 1, offset: 0.15 }, { opacity: 0 }], { duration: 1400, easing: 'ease-out' }).onfinish = () => glow.remove();
       const a = el.animate([{ transform: 'scale(.12)', opacity: 1 }, { transform: 'scale(.9)', opacity: 1, offset: 0.35 }, { transform: 'scale(1) translateY(6%)', opacity: 0 }], { duration: 1800, easing: 'cubic-bezier(.2,.7,.3,1)' });
       a.onfinish = () => el.remove();
     };
@@ -991,7 +995,7 @@ export function mount(el, ctx) {
     bar.hidden = !pv;
     if (pv) $('.pb-preview-text').textContent = `Previewing ${pv.santa ? 'Christmas Eve' : HOLIDAY_BY_ID[pv.holiday]?.name || 'no holiday'}, ${TOD_WORD[pv.timeOfDay] || pv.timeOfDay}`;
   }
-  $('.pb-preview-done').onclick = () => { setPreview(null); skyEl.querySelectorAll('.pb-santa, .pb-firework, .pb-fw-trail').forEach(n => n.remove()); };
+  $('.pb-preview-done').onclick = () => { setPreview(null); skyEl.querySelectorAll('.pb-santa, .pb-firework, .pb-fw-trail, .pb-fw-glow').forEach(n => n.remove()); };
   const onPreview = () => {
     renderPorch(true);
     const pv = getPreview();
