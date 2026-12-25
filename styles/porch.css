@@ -210,13 +210,16 @@
 .pb-santa { position: absolute; left: 0; width: 37%; aspect-ratio: 224 / 88; pointer-events: none; z-index: 2; filter: drop-shadow(0 0 6px rgba(255,236,180,.45)); }
 .pb-santa svg { width: 100%; height: 100%; display: block; }
 /* fireworks (New Year), far off in the sky behind the porch frame */
-.pb-firework { position: absolute; aspect-ratio: 1; pointer-events: none; z-index: 1; mix-blend-mode: screen; filter: drop-shadow(0 0 4px rgba(255,240,200,.5)); }
+.pb-firework { position: absolute; aspect-ratio: 1; pointer-events: none; z-index: 1; filter: drop-shadow(0 0 4px rgba(255,236,190,.45)); }
 .pb-firework svg { width: 100%; height: 100%; display: block; }
-.pb-fw-trail { position: absolute; width: 3px; height: 14px; margin-left: -1.5px; border-radius: 2px; background: linear-gradient(#fff6d0, rgba(255,214,120,0)); pointer-events: none; z-index: 1; }
+.pb-fw-trail { position: absolute; width: 10px; height: 40px; margin-left: -5px; margin-top: -3px; pointer-events: none; z-index: 1; }
+.pb-fw-trail svg { width: 100%; height: 100%; display: block; }
 .porch[data-time="night"] .pb-santa { filter: brightness(.76) saturate(.7) drop-shadow(0 0 5px rgba(255,236,180,.35)); }
 .porch[data-time="dusk"] .pb-santa { filter: brightness(.9) saturate(.88) drop-shadow(0 0 5px rgba(255,236,180,.35)); }
 /* holiday lights twinkle slowly, each bulb out of step (the groups come from js/art/scenery.js) */
 .porch .hol-tw { animation: pb-bulb-twinkle 3.6s ease-in-out infinite; }
+.porch .hol-bob { transform-box: view-box; animation: pb-balloon-sway 5.5s ease-in-out infinite; }
+@keyframes pb-balloon-sway { 0%, 100% { transform: rotate(-2deg); } 50% { transform: rotate(2.5deg); } }
 @keyframes pb-bulb-twinkle { 0%, 100% { opacity: 1; } 45% { opacity: .5; } 60% { opacity: .85; } }
 /* the holiday preview bar (Settings, "Preview on the porch") */
 .pb-preview { position: absolute; left: 50%; bottom: 10px; transform: translateX(-50%); z-index: 70; display: flex; align-items: center; gap: 10px; padding: 6px 8px 6px 14px; background: var(--cream); border: 1px solid var(--kraft); border-radius: 8px; box-shadow: 0 2px 6px rgba(59,47,42,.25); font-family: var(--font-hand); font-size: 1.2rem; white-space: nowrap; max-width: calc(100% - 16px); }
@@ -464,7 +467,7 @@
 @media (prefers-reduced-motion: reduce) {
   .nt-note.in, .nt-note.out, .pb-empty-note, .pb-sparkles, .pb-item svg, .pb-bird.hop, .pb-ybird.hop, .pb-ybird .pb-bird-bob { animation: none !important; }
   .pb-flyby, .pb-santa, .pb-firework, .pb-fw-trail { display: none; }
-  .porch .hol-tw { animation: none !important; }
+  .porch .hol-tw, .porch .hol-bob { animation: none !important; }
   .pb-item.is-feeder, .pb-bird-bob, .pb-bird-art, .pb-spot, .pb-refill.nudge, .pb-reveal-rays, .pb-gift.keepsake svg { animation: none !important; }
   .pb-bird { transition: none; }
 }

@@ -2466,17 +2466,31 @@ const hhOf = (a, b, t) => Math.hypot(a * Math.sin(t * D2R), b * Math.cos(t * D2R
 
 // A tiny Santa hat in head space (unit = head radius, +x toward the bill, -y up): set back on the crown at a jaunty
 // angle, its red tip flopping down behind the head, a white fur band and pompom. lift: sits a little higher on a crest.
-function santaHatSVG(R, lift = 0) {
-  const p = (x, y) => `${f(x * R)} ${f((y - lift) * R)}`;
-  const red = '#cf2f2a', redD = '#8f1f1c', fur = '#fbf6ea', furD = '#d9cfbe';
+// a tiny Santa hat in head space (unit R, +x toward the bill, -y up), set a little forward on the crown so it never
+// looks slid down the nape when the head tips back to sing. A cream paper edge round it keeps it apart from any
+// plumage; on a red bird the cloth goes a deeper crimson. A crested bird wears it pushed forward, so the crest tip
+// still shows behind it (opts: { lift, dx, deep })
+function santaHatSVG(R, { lift = 0, dx = 0.1, deep = false } = {}) {
+  const p = (x, y) => `${f((x + dx) * R)} ${f((y - lift) * R)}`;
+  const red = deep ? '#a31d2a' : '#cf2f2a', redD = deep ? '#5e0f18' : '#8f1f1c', fur = '#f3e4c6', furD = '#6e5a48', edge = '#fffaf0';   // a cream brim with a dark edge, so it never melts into a white face
+  const cone = `M${p(-0.72, -0.66)}C${p(-0.6, -1.3)} ${p(-0.2, -1.66)} ${p(-0.5, -1.8)}C${p(-0.84, -1.92)} ${p(-1.22, -1.58)} ${p(-1.34, -1.16)}C${p(-1.06, -1.42)} ${p(-0.84, -1.36)} ${p(-0.78, -1.08)}C${p(-0.46, -1.04)} ${p(0.22, -0.98)} ${p(0.46, -0.72)}Z`;
+  const brim = `M${p(-0.92, -0.62)}C${p(-0.5, -0.98)} ${p(0.2, -0.98)} ${p(0.62, -0.6)}C${p(0.66, -0.44)} ${p(0.6, -0.34)} ${p(0.5, -0.36)}C${p(0.12, -0.7)} ${p(-0.5, -0.7)} ${p(-0.86, -0.38)}C${p(-0.98, -0.42)} ${p(-1.0, -0.54)} ${p(-0.92, -0.62)}Z`;
+  const pom = [(-1.38 + dx) * R, (-1.06 - lift) * R, 0.32 * R];
+  const ew = f(Math.max(1.6, R * 0.16));
   return `<g class="bird-hat">`
+    // the paper edge: the whole hat drawn once fat in cream, under everything
+    + `<g fill="${edge}" stroke="${edge}" stroke-width="${ew}" stroke-linejoin="round"><path d="${cone}"/><path d="${brim}"/><circle cx="${f(pom[0])}" cy="${f(pom[1])}" r="${f(pom[2])}"/></g>`
     + `<path d="M${p(-0.62, -0.62)}C${p(-0.5, -1.5)} ${p(-0.1, -1.72)} ${p(-0.55, -1.86)}C${p(-0.95, -1.96)} ${p(-1.35, -1.6)} ${p(-1.42, -1.12)}C${p(-1.2, -1.5)} ${p(-0.98, -1.5)} ${p(-0.9, -1.3)}L${p(-0.86, -0.7)}Z" fill="${redD}"/>`
-    + `<path d="M${p(-0.72, -0.66)}C${p(-0.6, -1.3)} ${p(-0.2, -1.66)} ${p(-0.5, -1.8)}C${p(-0.84, -1.92)} ${p(-1.22, -1.58)} ${p(-1.34, -1.16)}C${p(-1.06, -1.42)} ${p(-0.84, -1.36)} ${p(-0.78, -1.08)}C${p(-0.46, -1.04)} ${p(0.22, -0.98)} ${p(0.46, -0.72)}Z" fill="${red}" stroke="${redD}" stroke-width=".7" stroke-linejoin="round"/>`
-    + `<path d="M${p(-0.46, -1.5)}C${p(-0.3, -1.6)} ${p(-0.24, -1.68)} ${p(-0.36, -1.74)}" fill="none" stroke="#f08070" stroke-width=".8" stroke-linecap="round" opacity=".7"/>`
-    + `<path d="M${p(-0.92, -0.62)}C${p(-0.5, -0.98)} ${p(0.2, -0.98)} ${p(0.62, -0.6)}C${p(0.66, -0.44)} ${p(0.6, -0.34)} ${p(0.5, -0.36)}C${p(0.12, -0.7)} ${p(-0.5, -0.7)} ${p(-0.86, -0.38)}C${p(-0.98, -0.42)} ${p(-1.0, -0.54)} ${p(-0.92, -0.62)}Z" fill="${fur}" stroke="${furD}" stroke-width=".7" stroke-linejoin="round"/>`
-    + `<circle cx="${f(-1.36 * R)}" cy="${f((-1.08 - lift) * R)}" r="${f(0.26 * R)}" fill="${fur}" stroke="${furD}" stroke-width=".7"/>`
+    + `<path d="${cone}" fill="${red}" stroke="${redD}" stroke-width=".8" stroke-linejoin="round"/>`
+    + `<path d="M${p(-0.46, -1.5)}C${p(-0.3, -1.6)} ${p(-0.24, -1.68)} ${p(-0.36, -1.74)}" fill="none" stroke="${deep ? '#d0606a' : '#f08070'}" stroke-width=".8" stroke-linecap="round" opacity=".7"/>`
+    + `<path d="${brim}" fill="${fur}" stroke="${furD}" stroke-width=".7" stroke-linejoin="round"/>`
+    + `<path d="M${p(-0.84, -0.44)}C${p(-0.5, -0.72)} ${p(0.12, -0.74)} ${p(0.52, -0.4)}" fill="none" stroke="#c9b48e" stroke-width="${f(R * 0.09)}" stroke-linecap="round" opacity=".6"/>`
+    + `<circle cx="${f(pom[0])}" cy="${f(pom[1])}" r="${f(pom[2])}" fill="${fur}" stroke="${furD}" stroke-width=".7"/>`
+    + `<circle cx="${f(pom[0] + pom[2] * 0.25)}" cy="${f(pom[1] + pom[2] * 0.3)}" r="${f(pom[2] * 0.55)}" fill="#c9b48e" opacity=".5"/>`
     + `</g>`;
 }
+// a body colour that a red hat would vanish into
+function reddish(hex) { const m = /^#?([0-9a-f]{6})$/i.exec(hex || ''); if (!m) return false; const n = parseInt(m[1], 16), r = n >> 16, g = (n >> 8) & 255, b = n & 255; return r > 150 && g < 110 && b < 110; }
 function build(id, c0, pose, uid, flip, opts = {}) {
   RND = rngFrom(id);
   CUID = uid; PN = 0;
@@ -2767,7 +2781,13 @@ function build(id, c0, pose, uid, flip, opts = {}) {
   if (P.blush && !c.dark && !c.noBlush) H += `<ellipse cx="${f(0.2 * R)}" cy="${f(0.34 * R)}" rx="${f(0.2 * R)}" ry="${f(0.13 * R)}" fill="#f0817a" opacity=".42"/>`; // noBlush: a species whose face patch must stay clean (default off)
   if (front) H += bill;
   H += eyeSVG(c.eye, R, P.eye, c.dark, P.eye === 'open' ? face : {});
-  if (opts.hat === 'santa' && !P.tuck) H += santaHatSVG(R, c.crest ? 0.14 : 0);   // a tiny Santa hat for a Christmas visitor (porch only)
+  if (opts.hat === 'santa' && !P.tuck) { // the hat leans back only half as far as a tipped-up head, as if it had a little weight
+    // it answers the pose: tipped forward to peck, pushed back to sing, squashed down in a fluff; a fifth bigger than
+    // life so it reads at porch size
+    const poseLean = pose === 'peck' ? 14 : pose === 'sing' ? -10 : 0, sq = pose === 'fluff' ? ' scale(1.1 .86)' : '';
+    const lean = f(-headRot * 0.45 * (P.flipHead ? -1 : 1) + poseLean), ay = f(-0.6 * R);
+    H += `<g transform="rotate(${lean} 0 ${ay}) translate(0 ${ay}) scale(1.2)${sq} translate(0 ${f(0.6 * R)})">${santaHatSVG(R, { lift: c.crest ? 0.12 : 0, dx: c.crest ? 0.3 : 0.1, deep: reddish(c.body) || reddish(hc) })}</g>`;
+  }   // a tiny Santa hat for a Christmas visitor (porch only)
   const headT = `translate(${f(hx)} ${f(hy)}) rotate(${f(headRot)})${P.tuck || P.flipHead ? ' scale(-1 1)' : ''}`;
   const headG = `<g transform="${headT}">${H}</g>`;
   if (c.hlow && !P.tuck && !P.sink) out += `<clipPath id="${uid}hl"><use href="#${uid}bs" transform="${bodyT}"/></clipPath><g clip-path="url(#${uid}hl)"><g transform="${headT}">${c.hlow.filter((m) => !(m.off && (m.off.includes(pose) || offNp(m) || (P.flipHead && m.off.includes('flip'))))).map((m) => markSVG(hsp, m)).join('')}</g></g>`; // hlow: head-space marks carried on down over the body under the head (clipped to the body), so a throat patch can hang below the round head with a straight lower edge and move with the head; a mark's off: the poses that hide it, 'flip' also whenever the head is turned round (a nape patch that would land on the throat) (default none)

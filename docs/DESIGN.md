@@ -378,13 +378,17 @@ regional."). Christmas comes first; the rest of the agreed list follows in date 
 - **Santa on Christmas Eve.** From 6 PM on December 24 to 6 AM on December 25 (phone time; Monti's window) Santa's
   sleigh and four reindeer, the lead one with a glowing red nose, cross the sky every minute or two, far off and behind
   the porch frame like the birds. Not with reduced motion, and not with Christmas switched off.
-- **A bird in a tiny Santa hat.** While Christmas is up, about one visitor in four wears a little red Santa hat for its whole visit (on the porch and on its card; owls and photos stay as they are).
+- **A bird in a tiny Santa hat.** While Christmas is up, about one visitor in four wears a little red Santa hat for its whole visit (on the porch and on its card; owls and photos stay as they are). The hat has a cream paper edge, goes a deeper crimson on red birds, sits forward on crested birds so the crest still shows, and tips with the pose (forward to peck, back to sing, squashed in a fluff).
 - **New Year, December 27 to January 1** (Monti: "New year's can take over on the 27th through the first"). The same
-  at every home: crepe streamers twisted along the beam with curly ends, a bunch of three balloons tied to the corner
-  post, a paper chain with gold stars on the railing and a little confetti on the boards. The warm porch lights stay.
+  at every home: crepe streamers twisted along the beam with curly ends and a pink ribbon drooping in swags below the
+  lights, a pennant banner with the year being welcomed (from December 27 it shows next year), a bunch of three
+  balloons tied low on the corner post that sways a little, a paper chain with gold stars on the railing and cut-paper
+  confetti drifted against the posts and the rug. The warm porch lights stay.
 - **Fireworks** (Monti: "Fireworks for 4th of July and new years") on December 31 and January 1 from 5 PM to 5 AM
   (the porch's dusk and night), bursting far off in the sky behind the porch frame every few seconds, faster in the
-  half hour either side of midnight on New Year's Eve. Three kinds of burst (round, willow, ring) in party colours
+  half hour either side of midnight on New Year's Eve (often two at once), and in quick volleys in the first three
+  minutes of the new year. Each shell rises as a spark with a wavy tail, then bursts in cut-paper petals: three kinds
+  (round, willow, ring) in party colours with no white or grey, so a fading burst stays coloured
   (`js/art/fireworks.js`, to be shared with the Fourth of July). Not with reduced motion.
 - **Settings, "Holiday decorations":** a switch per holiday (Christmas on by default). The save keeps only choices
   that differ from the default (`holidays`, an optional field; no save version change).

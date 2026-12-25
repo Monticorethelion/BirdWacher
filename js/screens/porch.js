@@ -18,7 +18,9 @@ import { beforeNotes } from './xwords.js';
 import { nickFor } from './nicknames.js';
 import { santaSVG } from '../art/santa.js';
 import { HOLIDAY_BY_ID, santaFlying, fireworksOn } from '../data/holidays.js';
-import { fireworkSVG, FIREWORK_COLORS, FIREWORK_KINDS } from '../art/fireworks.js';
+import { fireworkSVG, fireworkTrailSVG, FIREWORK_COLORS, FIREWORK_KINDS } from '../art/fireworks.js';
+// the year New Year's decorations welcome: from December 27 it is next year, on January 1 this one
+const newYearOf = (t) => { const d = new Date(t); return d.getFullYear() + (d.getMonth() === 11 ? 1 : 0); };
 import { getPreview, setPreview } from '../preview.js';
 
 const W = 390, H = 560;
@@ -352,7 +354,7 @@ export function mount(el, ctx) {
     showPreviewBar(pv);
     const souv = porchSouvenirs(s);
     const roost = s.visitors.find(isRoost);
-    const key = JSON.stringify([tod, season, holiday, !!pv, s.homeView, s.porch.feeder.itemId, s.porch.spots, s.upgrades, arranging, E.nextSpotPrice(s), empty, souv.map(x => x.souvenir.id), roost ? [roost.id, E.visitorLook(roost)] : null]);
+    const key = JSON.stringify([tod, season, holiday, newYearOf(now()), !!pv, s.homeView, s.porch.feeder.itemId, s.porch.spots, s.upgrades, arranging, E.nextSpotPrice(s), empty, souv.map(x => x.souvenir.id), roost ? [roost.id, E.visitorLook(roost)] : null]);
     if (key === porchKey && !force) return false;
     porchKey = key;
     root.dataset.time = tod;
@@ -366,7 +368,7 @@ export function mount(el, ctx) {
       backdropEl.innerHTML = backdropSVG(home, { timeOfDay: tod, season, view, porch: false, foreground: false }); backdropEl.dataset.key = view + tod + season;
       $('.pb-sfx').innerHTML = seasonFxSVG(home, { season, timeOfDay: tod, view });   // snow, petals, leaves or rain drifting past
     }
-    const layers = porchLayersSVG({ regionId: home, timeOfDay: tod, season, holiday, items: list });
+    const layers = porchLayersSVG({ regionId: home, timeOfDay: tod, season, holiday, year: newYearOf(now()), items: list });
     porchEl.innerHTML = layers.floor; frameEl.innerHTML = layers.frame;
     // expedition souvenirs (each legend's keepsake: the carved owl, the carved gourd) stand at the left of the railing, each in its own place
     for (const x of souv) {
@@ -946,28 +948,38 @@ export function mount(el, ctx) {
   let fwTimer = null, fwN = 0;
   function fireworksNow() {
     const pv = getPreview();
-    if (pv) return HOLIDAY_BY_ID[pv.holiday]?.fireworks && (pv.timeOfDay === 'dusk' || pv.timeOfDay === 'night') ? { holiday: pv.holiday, busy: true } : null;
+    if (pv) return HOLIDAY_BY_ID[pv.holiday]?.fireworks && (pv.timeOfDay === 'dusk' || pv.timeOfDay === 'night') ? { holiday: pv.holiday, busy: true, finale: pv.timeOfDay === 'night' } : null;
     return fireworksOn(home, now(), st().holidays);
   }
   function fwTick() {
-    const fw = fireworksNow();
-    fwTimer = setTimeout(fwTick, !fw ? 30000 : (fw.busy ? 700 : 2400) + hash01('fwt' + fwN) * (fw.busy ? 1100 : 3600));
-    if (fw && mounted && !document.hidden && !reduceMotion()) burst(fw.holiday);
+    const fw = fireworksNow(), finale = fw && fw.finale;
+    fwTimer = setTimeout(fwTick, !fw ? 30000 : finale ? 380 + hash01('fwt' + fwN) * 420 : (fw.busy ? 700 : 2400) + hash01('fwt' + fwN) * (fw.busy ? 1100 : 3600));
+    if (!fw || !mounted || document.hidden || reduceMotion()) return;
+    burst(fw.holiday);
+    // when it is busy, a second (and at midnight a third) burst goes up beside the first, so they overlap
+    if (fw.busy && hash01('fw2' + fwN) < (finale ? 0.9 : 0.5)) setTimeout(() => mounted && burst(fw.holiday), 180 + hash01('fwd' + fwN) * 320);
+    if (finale && hash01('fw3' + fwN) < 0.5) setTimeout(() => mounted && burst(fw.holiday), 420 + hash01('fwe' + fwN) * 300);
   }
   function burst(holiday) {
     const n = fwN++, pal = FIREWORK_COLORS[holiday] || FIREWORK_COLORS.new_year;
     const colors = pal[Math.floor(hash01('fwc' + n) * pal.length)], kind = FIREWORK_KINDS[Math.floor(hash01('fwk' + n) * FIREWORK_KINDS.length)];
-    const x = 8 + hash01('fwx' + n) * 70, y = 5 + hash01('fwy' + n) * 18, w = 18 + hash01('fws' + n) * 12;
-    const trail = h(`<span class="pb-fw-trail" aria-hidden="true" style="left:${(x + w / 2).toFixed(1)}%;top:${(y + w * 0.36).toFixed(1)}%"></span>`);
+    // in the open sky left of the moon and the balloons, each at its own height: left edge 2-43% of the width, top 3-17%
+    const w = 15 + hash01('fws' + n) * 11, x = 2 + hash01('fwx' + n) * (60 - w - 2), y = 3 + hash01('fwy' + n) * 14;
+    const box = skyEl.getBoundingClientRect(), hFrac = box.height ? box.width / box.height : 0.7;
+    const cy = y + (w * hFrac) / 2;
+    const trail = h(`<span class="pb-fw-trail" aria-hidden="true" style="left:${(x + w / 2).toFixed(1)}%;top:${cy.toFixed(1)}%">${fireworkTrailSVG(colors[0], 'fwt' + n)}</span>`);
     const el = h(`<span class="pb-firework" aria-hidden="true" style="left:${x.toFixed(1)}%;top:${y.toFixed(1)}%;width:${w.toFixed(1)}%">${fireworkSVG({ seed: n + holiday, colors, kind })}</span>`);
     skyEl.appendChild(trail);
-    const rise = (skyEl.clientHeight || 400) * 0.22;
-    const t = trail.animate([{ transform: `translateY(${rise.toFixed(0)}px)`, opacity: 0.2 }, { transform: 'translateY(0)', opacity: 1 }], { duration: 650, easing: 'ease-out' });
+    const rise = (box.height || 400) * 0.26, wob = (hash01('fww' + n) - 0.5) * 10;
+    const t = trail.animate([
+      { transform: `translate(${(-wob).toFixed(1)}px, ${rise.toFixed(0)}px)`, opacity: 0 },
+      { transform: `translate(${(wob * 0.6).toFixed(1)}px, ${(rise * 0.45).toFixed(0)}px)`, opacity: 1, offset: 0.45 },
+      { transform: 'translate(0, 0)', opacity: 0.9 }], { duration: 560, easing: 'cubic-bezier(.3,.6,.4,1)' });
     t.onfinish = () => {
       trail.remove();
       if (!mounted) return;
       skyEl.appendChild(el);
-      const a = el.animate([{ transform: 'scale(.12)', opacity: 1 }, { transform: 'scale(.9)', opacity: 1, offset: 0.35 }, { transform: 'scale(1) translateY(6%)', opacity: 0 }], { duration: 1700, easing: 'cubic-bezier(.2,.7,.3,1)' });
+      const a = el.animate([{ transform: 'scale(.12)', opacity: 1 }, { transform: 'scale(.9)', opacity: 1, offset: 0.35 }, { transform: 'scale(1) translateY(6%)', opacity: 0 }], { duration: 1800, easing: 'cubic-bezier(.2,.7,.3,1)' });
       a.onfinish = () => el.remove();
     };
   }

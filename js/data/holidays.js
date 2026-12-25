@@ -78,7 +78,8 @@ export function santaFlying(regionId, t, prefs) {
 
 /** Fireworks over the porch at time t: on a holiday's fireworks days, at dusk and night by the phone's clock (5 PM to
  *  5 AM, the porch's own dusk and night), wherever that holiday's decorations are on. Returns
- *  { holiday, busy } (busy: the half hour either side of midnight on New Year's Eve) or null. */
+ *  { holiday, busy, finale } (busy: the half hour either side of midnight on New Year's Eve; finale: the first three
+ *  minutes of the new year, when the fireworks come in volleys) or null. */
 export function fireworksOn(regionId, t, prefs) {
   const h = holidayOn(regionId, t, prefs);
   if (!h || !h.fireworks) return null;
@@ -86,5 +87,6 @@ export function fireworksOn(regionId, t, prefs) {
   if (hr >= 5 && hr < 17) return null;
   if (!h.fireworks.some(([fm, fd]) => fm === m && fd === day)) return null;
   const busy = (m === 12 && day === 31 && hr === 23 && d.getMinutes() >= 30) || (m === 1 && day === 1 && hr === 0 && d.getMinutes() < 30);
-  return { holiday: h.id, busy };
+  const finale = m === 1 && day === 1 && hr === 0 && d.getMinutes() < 3;   // the first minutes of the year: a volley
+  return { holiday: h.id, busy, finale };
 }

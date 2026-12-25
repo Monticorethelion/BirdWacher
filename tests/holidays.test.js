@@ -176,6 +176,8 @@ test('holidays: New Year takes over on December 27 and runs through January 1, w
   }
   assert.equal(fireworksOn(r, new Date(2026, 11, 31, 23, 45).getTime(), null).busy, true, 'busiest round midnight');
   assert.equal(fireworksOn(r, local(2026, 12, 31, 21), null).busy, false);
+  assert.equal(fireworksOn(r, new Date(2027, 0, 1, 0, 1).getTime(), null).finale, true, 'a volley as the year turns');
+  assert.equal(fireworksOn(r, new Date(2027, 0, 1, 0, 20).getTime(), null).finale, false);
   assert.equal(fireworksOn(r, local(2026, 12, 31, 21), { new_year: false }), null);
   for (const kind of FIREWORK_KINDS) { const s = fireworkSVG({ seed: kind, kind }); assert.ok(s.startsWith('<svg') && !/NaN|undefined/.test(s), kind); }
   for (const regionId of SCENERY_REGIONS) for (const timeOfDay of TIMES_OF_DAY) {
