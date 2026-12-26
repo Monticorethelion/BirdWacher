@@ -4,8 +4,9 @@
 //
 // Once per expedition, while it is out, you walk the stream bank and tap the signs the legend left among other marks in
 // the snow. The round always ends well (it is over when every one of the legend's signs is found); a round with no wrong
-// tap is "sharp" and gives a whole lead, any other round half a lead (engine: TUNING.expedition.signs, action trackSigns).
-// Leads add up to clues, so a player who tracks well meets the legend sooner.
+// tap is "sharp" and gives half a clue, any other round a quarter (engine: TUNING.expedition.signs, action trackSigns;
+// the engine calls these points "lead"). They add up to clues, so a player who tracks well meets the legend sooner.
+// The player only ever reads "clues": never "lead".
 //
 // SIGN_GAMES[expeditionId] = { title, intro, guide: [lines], done: {sharp, clumsy}, signs: [Sign] }
 // Sign: { id, legend (left by the legend), close (a near lookalike: only in later rounds), name (shown once tapped),
@@ -24,8 +25,8 @@ export const SIGN_GAMES = {
       'Big barred feathers, stiff at the edge: it hunts fish, so it never needed to fly quietly',
     ],
     done: {
-      sharp: 'Every sign, and not one wrong. A good lead: the fish owl is a step closer.',
-      clumsy: 'Every sign found in the end. Half a lead: the fish owl is a little closer.',
+      sharp: 'Every sign, and not one wrong.',
+      clumsy: 'Every sign found in the end.',
     },
     signs: [
       { id: 'owl_prints', legend: true, close: false, name: 'Fish owl prints',
@@ -34,12 +35,12 @@ export const SIGN_GAMES = {
         note: 'Tiny and glinting. Something ate well here.' },
       { id: 'fish_pellet', legend: true, close: false, name: 'Fish-bone pellet',
         note: 'Longer than my finger, and all fish bones.' },
-      { id: 'barred_feather', legend: true, close: false, name: 'Barred owl feather',
+      { id: 'barred_feather', legend: true, close: false, name: 'Fish owl feather',
         note: 'Huge and stiff at the edge. A fish owl\'s.' },
       { id: 'holed_char', legend: true, close: false, name: 'Char with talon holes',
         note: 'Four deep holes across its back. Dropped on the ice.' },
       { id: 'fox_tracks', legend: false, close: false, name: 'Fox tracks',
-        note: 'A neat line of small prints, one in front of the next. A red fox.' },
+        note: 'A neat, straight line of oval prints, one in front of the next. A red fox.' },
       { id: 'crane_prints', legend: false, close: false, name: 'Crane prints',
         note: 'Three long toes pointing forward. A crane walked by.' },
       { id: 'swan_feather', legend: false, close: false, name: 'Swan feather',

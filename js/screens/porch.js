@@ -11,7 +11,7 @@ import { EXPEDITIONS, EXPEDITION_BY_ID, EXPEDITION_BIRD_BY_ID } from '../data/ex
 import { souvenirSVG, expeditionBirdSVG } from '../art/expedition.js';
 import { wildernessSVG, wildSignSVG, WILD_SPOTS, WILD_Q } from '../art/wilderness.js';
 import { bankMarkSVG, BANK_MARK } from '../art/signs.js';
-import { openSigns, leadWords } from './signs.js';
+import { openSigns, clueShare } from './signs.js';
 import { backdropSVG, porchLayersSVG, porchPlacement, PORCH_ANCHORS, seasonFxSVG, holidayFxSVG, flockSVG, batsSVG, witchSVG, moonSpot, holidayTapSpot } from '../art/scenery.js';
 import { itemSVG, ITEM_PERCH, ITEM_PERCH2, camBirdW, OWL_BOX_DOOR } from '../art/items.js';
 import { birdSVG, birdAnchor, birdHeldReach, keepsakeSVG } from '../art/bird.js';
@@ -349,9 +349,10 @@ export function mount(el, ctx) {
       <div class="pb-wild-panel" hidden>
         <b class="label">Your things stayed home</b>
         <span class="note pb-wild-sub"></span>
-        <div class="pb-wild-btns"><button class="btn sun small pb-wild-track" hidden>Walk the bank</button><button class="btn secondary small pb-wild-kit">Field notes &amp; route</button></div>
+        <button class="btn secondary small pb-wild-kit">Field notes &amp; route</button>
       </div>
       <div class="pb-actions">
+        <button class="btn sun small pb-wild-track" hidden>Walk the bank</button>
         <button class="btn sun small pb-collect" hidden></button>
       </div>
     </div>
@@ -581,11 +582,12 @@ export function mount(el, ctx) {
       }
       wildEl.appendChild(el);
     }
-    // "Signs in the snow" (1.30.0): fresh prints along the near bank and a tag, while the round can be played
+    // "Signs in the snow" (1.30.0): a line of fresh fish owl prints along the near bank while the round can be played;
+    // tapping them opens it (a see-through button over the prints: no text in the scene)
     if (xs.signs && xs.signs.available && BANK_MARK[wild]) {
       const m = BANK_MARK[wild], tod = E.timeOfDay(now());
       wildEl.appendChild(h(bankMarkSVG(wild, { timeOfDay: tod })));
-      const tag = h(`<button class="pb-sg-mark" style="left:${(m.x * 100).toFixed(2)}%;top:${(m.y * 100).toFixed(2)}%" aria-label="Signs in the snow: walk the stream bank"><span>walk the bank</span></button>`);
+      const tag = h(`<button class="pb-sg-mark" style="left:${((m.x - m.w / 2) * 100).toFixed(2)}%;top:${((m.y - m.h / 2) * 100).toFixed(2)}%;width:${(m.w * 100).toFixed(2)}%;height:${(m.h * 100).toFixed(2)}%" aria-label="Fresh fish owl prints on the bank. Walk the bank: Signs in the snow"></button>`);
       tag.onclick = e => { e.stopPropagation(); openTracking(); };
       wildEl.appendChild(tag);
     }
@@ -1500,6 +1502,7 @@ export function mount(el, ctx) {
     const wild = wildId(s), ts = !wild && E.awayFromHome(s) ? E.tripStatus(s, t) : null, xs = wild ? E.expeditionStatus(s, t) : null;
     const wp = $('.pb-wild-panel');
     if (wp.hidden === !!wild) { wp.hidden = !wild; wildPanelKey = ''; }
+    if (!wild) $('.pb-wild-track').hidden = true;   // the tracking round's button lives in the actions column, out here only
     const tag = $('.pb-trip-tag');
     let k = '', left = '', label = '', sub = '';
     if (xs) { k = 'Out in the wild'; left = `${leftWords(xs.remainingMs)} left`; sub = 'Home paused'; label = `Out in the wild at ${withThe(EXPEDITION_BY_ID[wild].name)}, ${left}. Home is paused. Open the travel desk.`; }
@@ -1545,10 +1548,10 @@ export function mount(el, ctx) {
     if (key === wildPanelKey) return;
     wildPanelKey = key;
     panelKey = '';   // the feeder panel draws itself again when home
-    // 1.30.0: the tracking round ("Walk the bank") while it can be played; once played, a quiet line says how it went
+    // 1.30.0: the tracking round ("Walk the bank", its own action beside Collect) while it can be played; once played,
+    // a quiet line says how it went. The actions column keeps its width out here, so the panel never jumps.
     $('.pb-wild-track').hidden = !(sg && sg.available);
-    $('.pb-wild-sub').hidden = !!(sg && sg.available);   // the button says it: the panel keeps its height
-    $('.pb-wild-sub').textContent = sg && sg.played ? `Bank tracked: ${leadWords(sg.points)}. Binoculars and a notebook, that is all.`
+    $('.pb-wild-sub').textContent = sg && sg.played ? `Bank tracked: ${clueShare(sg.points, sg.leadPerClue)}. Binoculars and a notebook, that is all.`
       : 'Binoculars and a notebook, that is all. The porch waits at home just as I left it.';
     const cb = $('.pb-collect');
     cb.hidden = !gifts;

@@ -22,10 +22,12 @@
 //   bankSVG(expeditionId, { timeOfDay = 'day', w = 360, h = 330 }) -> the stream bank the signs lie on (viewBox 360x330:
 //       the steaming stream along the top, shelf ice, then open snow). Unknown places: an empty svg.
 //   BANK_SLOTS[expeditionId] -> where each of a round's six signs lies on the bank: [{x, y, s, r}] in the bank's
-//       viewBox (x, y the centre, s the box size, r a small turn in degrees), near row first, left to right.
+//       viewBox (x, y the centre, s the box size, r a small turn in degrees, far: the far row, drawn a little softer),
+//       near row first, left to right.
 //   bankMarkSVG(expeditionId, { timeOfDay }) -> a full-box svg for the porch's wilderness (viewBox 390x560, like
-//       wildSignSVG): a short line of fresh prints along the near bank, where the "walk the bank" tag goes.
-//   BANK_MARK[expeditionId] = { x, y } -> that tag's place, as fractions of the porch's design box.
+//       wildSignSVG): a short line of fresh, big fish owl prints along the near bank, dimmed to the hour's light.
+//   BANK_MARK[expeditionId] = { x, y, w, h } -> the prints' centre and size, as fractions of the porch's design box
+//       (the porch lays its see-through "walk the bank" button there).
 //
 // The same id always draws the same picture (each drawing's wobble is seeded by its id); ids inside an SVG are unique
 // per call. Never throws.
@@ -114,22 +116,29 @@ const prick = (x, y, deg, l = 2.6, w = 1.5, col = SNOW.deep) => {
 };
 
 // ───────────────────────── prints ─────────────────────────
-/** One fish owl foot: a round heel pad, two thick toes forward and two back, each knuckled, a talon prick at each tip. */
-function owlFoot(k, x, y, rot, s = 1) {
-  const toes = [[-112, 17, 6.4, 5.4], [-66, 18.5, 6.6, 5.4], [128, 13.5, 6.2, 5], [62, 14.5, 6.2, 5]]; // two forward, two back (the X)
-  let o = '', pr = '';
+/**
+ * One fish owl foot: a round heel pad, two long thick toes forward, two back (the outer toe turned back, longer; the
+ * inner hind toe short), each knuckled, a dark talon dent at each tip. `left` mirrors it (the inner side swaps).
+ */
+function owlFoot(k, x, y, rot, s = 1, left = false) {
+  // [angle (screen degrees, -90 = forward), length, base width, tip width] for a right foot; the inner side is the left
+  const R = [[-113, 20, 7.2, 6.2], [-67, 19, 7.2, 6.2], [38, 14, 7, 5.8], [152, 8.5, 6.8, 5.8]];
+  const toes = left ? R.map(([d, ...r]) => [-180 - d, ...r]) : R;
+  let o = '', dents = '';
   for (const [deg, len, w0, w1] of toes) {
-    const d = deg + rot, a = (d * Math.PI) / 180, r0 = 3.4 * s;
+    const d = deg + rot, a = (d * Math.PI) / 180, r0 = 5.4 * s;
     const pts = tr(toePts(len * s, w0 * s, w1 * s, d, 3, 0.22), x + Math.cos(a) * r0, y + Math.sin(a) * r0);
     o += k.hollow(pts, { depth: 1.5 });
-    const tx = x + Math.cos(a) * (r0 + len * s + w1 * s * 0.2), ty = y + Math.sin(a) * (r0 + len * s + w1 * s * 0.2);
-    pr += prick(tx, ty, d, 3.8 * s, 1.8 * s);
+    // the talon: a dark dent driven into the snow just past the toe's tip
+    const rr = r0 + len * s + w1 * s * 0.35, tx = x + Math.cos(a) * rr, ty = y + Math.sin(a) * rr;
+    dents += `<ellipse cx="${f(tx)}" cy="${f(ty)}" rx="${f(2.3 * s)}" ry="${f(1.3 * s)}" transform="rotate(${f(d)} ${f(tx)} ${f(ty)})" fill="${SNOW.deep}" opacity=".9"/>` +
+      `<ellipse cx="${f(tx + 0.4)}" cy="${f(ty + 0.5)}" rx="${f(1.5 * s)}" ry="${f(0.7 * s)}" transform="rotate(${f(d)} ${f(tx)} ${f(ty)})" fill="#5d6c86"/>`;
   }
-  o += k.hollow(k.oval(x, y, 6.6 * s, 6 * s, rot, 10), { depth: 1.6 });
+  o += k.hollow(k.oval(x, y, 7.2 * s, 6.6 * s, rot, 10), { depth: 1.6 });
   // the fish owl's soles are covered in sharp spicules for holding a slippery fish: a pebbled floor in each toe
   let pb = '';
-  for (const [deg, len] of toes) for (let t = 0.3; t < 0.95; t += 0.22) { const a = ((deg + rot) * Math.PI) / 180, rr = (3.4 + len * t) * s; pb += `<circle cx="${f(x + Math.cos(a) * rr + k.J(0.6))}" cy="${f(y + Math.sin(a) * rr + k.J(0.6))}" r="${f(0.55 * s)}"/>`; }
-  return o + `<g fill="${SNOW.wall}" opacity=".9">${pb}</g>` + pr;
+  for (const [deg, len] of toes) for (let t = 0.3; t < 0.95; t += 0.22) { const a = ((deg + rot) * Math.PI) / 180, rr = (5.4 + len * t) * s; pb += `<circle cx="${f(x + Math.cos(a) * rr + k.J(0.6))}" cy="${f(y + Math.sin(a) * rr + k.J(0.6))}" r="${f(0.55 * s)}"/>`; }
+  return o + `<g fill="${SNOW.wall}" opacity=".9">${pb}</g>` + dents;
 }
 /** One crane foot: three long thin toes forward (the middle longest), knobbly joints, a dot where the raised hind toe touched. */
 function craneFoot(k, x, y, rot, s = 1, hind = true) {
@@ -146,7 +155,9 @@ function craneFoot(k, x, y, rot, s = 1, hind = true) {
 /** One fox print: a small oval, four toe pads (the front two side by side, well forward), a chevron heel pad, two claw dots. */
 function foxPrint(k, x, y, rot, s = 1) {
   const P = (px, py) => ROT([[px, py]], x, y, rot, s)[0];
-  let o = '';
+  // the whole foot's shallow oval in the snow (a fox's foot is furred), the pads pressed deeper inside it
+  const [ox, oy] = P(0, -2.2);
+  let o = `<ellipse cx="${f(ox)}" cy="${f(oy)}" rx="${f(5.6 * s)}" ry="${f(8.2 * s)}" transform="rotate(${f(rot)} ${f(ox)} ${f(oy)})" fill="${SNOW.floor}" opacity=".42" stroke="${SNOW.wall}" stroke-width=".5" stroke-opacity=".6"/>`;
   const heel = [[-3.2, 2.2], [-1.2, 0.9], [0, 0.4], [1.2, 0.9], [3.2, 2.2], [2.8, 4], [1.2, 4.6], [0, 4], [-1.2, 4.6], [-2.8, 4]];
   o += k.hollow(ROT(heel, x, y, rot, s), { depth: 0.6, j: 0.05 });
   for (const [px, py, r] of [[-1.7, -5.2, 1.7], [1.7, -5.2, 1.7], [-4.1, -1.6, 1.6], [4.1, -1.6, 1.6]]) { const [cx, cy] = P(px, py); o += k.hollow(k.oval(cx, cy, r * s, r * 1.2 * s, rot, 8), { depth: 0.6, j: 0.05 }); }
@@ -163,17 +174,18 @@ function harePrint(k, x, y, rot, long, s = 1) {
   for (const dx of [-2, 0, 2]) { const [cx, cy] = ROT([[dx, toeY]], x, y, rot, s)[0]; o += `<circle cx="${f(cx)}" cy="${f(cy)}" r="${f(1 * s)}" fill="${SNOW.wall}" opacity=".9"/>`; }
   return o;
 }
-/** One sea eagle foot: three thick toes forward and one back, each with a big talon (the hind one biggest). */
+/** One sea eagle foot: three thick toes forward and a thick hind toe back, a dark talon dent at each tip (the hind one biggest). */
 function eagleFoot(k, x, y, rot, s = 1) {
-  let o = '', pr = '';
-  for (const [deg, len, w, tl] of [[-90 - 34, 17, 6, 4], [-90, 19, 6.2, 4.2], [-90 + 34, 16, 5.8, 3.8], [90, 13, 6.4, 5.4]]) {
-    const d = deg + rot, a = (d * Math.PI) / 180, r0 = 3 * s;
-    o += k.hollow(tr(toePts(len * s, w * s, w * 0.8 * s, d, 3, 0.2), x + Math.cos(a) * r0, y + Math.sin(a) * r0), { depth: 1.4 });
-    const tx = x + Math.cos(a) * (r0 + len * s + w * 0.4 * s), ty = y + Math.sin(a) * (r0 + len * s + w * 0.4 * s);
-    pr += `<path d="M${f(tx)} ${f(ty)}q${f(Math.cos(a) * tl * s * 0.7 + Math.cos(a + 1.3) * 1.2 * s)} ${f(Math.sin(a) * tl * s * 0.7 + Math.sin(a + 1.3) * 1.2 * s)} ${f(Math.cos(a) * tl * s + Math.cos(a + 1.5) * 1.6 * s)} ${f(Math.sin(a) * tl * s + Math.sin(a + 1.5) * 1.6 * s)}" ${ln(SNOW.deep, 2 * s)}/>`;
+  let o = '', dents = '';
+  for (const [deg, len, w, tl] of [[-90 - 34, 17, 6, 1], [-90, 19, 6.2, 1], [-90 + 34, 16, 5.8, 1], [90, 16, 7, 1.3]]) {
+    const d = deg + rot, a = (d * Math.PI) / 180, r0 = 3.6 * s;
+    o += k.hollow(tr(toePts(len * s, w * s, w * 0.82 * s, d, 3, 0.2), x + Math.cos(a) * r0, y + Math.sin(a) * r0), { depth: 1.4 });
+    const rr = r0 + len * s + w * 0.42 * s, tx = x + Math.cos(a) * rr, ty = y + Math.sin(a) * rr;
+    dents += `<ellipse cx="${f(tx)}" cy="${f(ty)}" rx="${f(2.6 * s * tl)}" ry="${f(1.4 * s * tl)}" transform="rotate(${f(d)} ${f(tx)} ${f(ty)})" fill="${SNOW.deep}" opacity=".9"/>` +
+      `<ellipse cx="${f(tx + 0.4)}" cy="${f(ty + 0.5)}" rx="${f(1.7 * s * tl)}" ry="${f(0.75 * s * tl)}" transform="rotate(${f(d)} ${f(tx)} ${f(ty)})" fill="#5d6c86"/>`;
   }
-  o += k.hollow(k.oval(x, y, 6 * s, 5.6 * s, rot, 10), { depth: 1.5 });
-  return o + pr;
+  o += k.hollow(k.oval(x, y, 4.8 * s, 4.6 * s, rot, 10), { depth: 1.4 });
+  return o + dents;
 }
 
 // ───────────────────────── feathers ─────────────────────────
@@ -182,7 +194,7 @@ function eagleFoot(k, x, y, rot, s = 1) {
  * inner vane on the other, a rounded tip. `bars`: how many dark bands; `fringe`: a soft hairy edge (an owl built for
  * silent flight) instead of a clean one.
  */
-function flightFeather(k, B, T, { outer = 5, inner = 12, base, bar, pale, quill, edge, bars = 6, barW = 0.5, fringe = false, comb = false }) {
+function flightFeather(k, B, T, { outer = 5, inner = 12, base, bar, pale, quill, edge, bars = 6, barW = 0.5, fringe = false, comb = false, soft = false }) {
   const dx = T[0] - B[0], dy = T[1] - B[1], L = Math.hypot(dx, dy), nx = -dy / L, ny = dx / L;
   const P = (t, w) => [B[0] + dx * t + nx * w, B[1] + dy * t + ny * w];
   const q0 = 0.13;   // the bare quill below the vanes
@@ -202,9 +214,9 @@ function flightFeather(k, B, T, { outer = 5, inner = 12, base, bar, pale, quill,
   for (let i = 0; i < bars; i++) {
     const t = q0 + 0.06 + ((0.92 - q0) * (i + 0.5)) / bars, w = ((0.92 - q0) / bars) * barW;
     const a = P(t - w / 2 - 0.04, inner + 3), b = P(t + w / 2 - 0.04, inner + 3), c = P(t + w / 2 + 0.05, -inner - 3), d = P(t - w / 2 + 0.05, -inner - 3);
-    marks += `<path d="M${f(a[0])} ${f(a[1])}L${f(b[0])} ${f(b[1])}L${f(c[0])} ${f(c[1])}L${f(d[0])} ${f(d[1])}Z" fill="${bar}"/>`;
+    marks += `<path d="M${f(a[0])} ${f(a[1])}L${f(b[0])} ${f(b[1])}L${f(c[0])} ${f(c[1])}L${f(d[0])} ${f(d[1])}Z" fill="${bar}"${soft ? ` opacity=".92" stroke="${bar}" stroke-width="1.6" stroke-opacity=".35" stroke-linejoin="round"` : ''}/>`;
     const e = P(t + w / 2 + 0.01, inner + 3), g = P(t + w / 2 + 0.035, inner + 3), hh = P(t + w / 2 + 0.115, -inner - 3), ii = P(t + w / 2 + 0.09, -inner - 3);
-    marks += `<path d="M${f(e[0])} ${f(e[1])}L${f(g[0])} ${f(g[1])}L${f(hh[0])} ${f(hh[1])}L${f(ii[0])} ${f(ii[1])}Z" fill="${pale}" opacity=".85"/>`;
+    marks += `<path d="M${f(e[0])} ${f(e[1])}L${f(g[0])} ${f(g[1])}L${f(hh[0])} ${f(hh[1])}L${f(ii[0])} ${f(ii[1])}Z" fill="${pale}" opacity="${soft ? '.45' : '.85'}"/>`;
   }
   // fine barb lines on the inner vane
   for (let t = q0 + 0.05; t < 0.96; t += 0.035) { const a = P(t, -0.8), b = P(t + 0.07, -inner * prof(t + 0.07) * 0.96); marks += `<path d="M${f(a[0])} ${f(a[1])}L${f(b[0])} ${f(b[1])}" ${ln(shade(base, -0.25), 0.35, 0.5)}/>`; }
@@ -232,15 +244,15 @@ function flightFeather(k, B, T, { outer = 5, inner = 12, base, bar, pale, quill,
 // ───────────────────────── the signs ─────────────────────────
 const SIGNS = {
   // two big fish owl prints, a left and a right, as a heavy bird walking down to the water
-  owl_prints: k => k.patch(50, 50, 40, 34, -30, 0.35) + owlFoot(k, 33, 64, -14, 1.02) + owlFoot(k, 66, 34, 8, 1.02),
+  owl_prints: k => owlFoot(k, 31, 72, -8, 1.1, true) + owlFoot(k, 66, 35, 6, 1.1),
 
   // three crane prints in a walking line: long thin toes, the outer two spread wide, the hind toe a dot
   crane_prints: k => craneFoot(k, 33, 92, -12, 0.95) + craneFoot(k, 60, 62, 10, 0.95, false) + craneFoot(k, 40, 33, -12, 0.95),
 
-  // a fox's neat single line of small prints, each set in front of the last
+  // a fox's neat, straight single line of oval four-toed prints, each set in front of the last
   fox_tracks: k => {
     let o = '';
-    for (let i = 0; i < 6; i++) { const t = i / 5, x = 17 + t * 64 + (i % 2 ? 1.6 : -1.6), y = 90 - t * 80; o += foxPrint(k, x, y, 38 + k.J(4), 0.95); }
+    for (let i = 0; i < 4; i++) { const t = i / 3, x = 22 + t * 56 + (i % 2 ? 0.6 : -0.6), y = 84 - t * 68; o += foxPrint(k, x, y, 39 + k.J(2), 1.45); }
     return o;
   },
 
@@ -257,7 +269,7 @@ const SIGNS = {
 
   // a sea eagle's print (three forward, one back, big talons) beside the torn tail end of a fish
   eagle_scraps: k => {
-    let o = k.patch(64, 32, 26, 18, -20, 0.5) + eagleFoot(k, 34, 66, -8, 1.08);
+    let o = eagleFoot(k, 34, 66, -8, 1.08);
     // the torn tail end of a fish: a ragged pink tear where the eagle pulled it apart, the white backbone sticking out
     // of it, a silver-grey body tapering to the tail fin
     const body = [[54, 22, 1], [58, 25.6, 1], [55.6, 28.4, 1], [59, 31.4, 1], [55.4, 34.4, 1], [58.6, 38.6, 1], [66, 36.4], [74, 33.2], [79, 31, 1], [88, 37, 1], [86, 27.6], [89, 17.6, 1], [79.4, 23.4, 1], [73, 21.6], [64, 21]];
@@ -266,15 +278,23 @@ const SIGNS = {
     o += `<path d="${pathD(k.wob([[54.4, 22.6, 1], [58, 25.6, 1], [55.6, 28.4, 1], [59, 31.4, 1], [55.4, 34.4, 1], [58.4, 38, 1], [61.6, 37.4], [62.4, 30], [60.6, 22.4]], 0.2))}" fill="#d89a90"/><path d="M58 25.6l1.6 .4M59 31.4l1.8 -.2M58.4 38l1.6 -1" ${ln('#b5615c', 0.8)}/>`;   // the torn flesh
     o += `<path d="M62 24.6q10 -1 18 1.4" ${ln('#7e8a8c', 1.4, 0.7)}/><path d="M63 34q8 -1 14 -3" ${ln('#e3e6e0', 1.2, 0.8)}/><path d="M62 29.6q10 0 18 -.4" ${ln('#5f6a6e', 0.5, 0.6)}/>`;
     o += `<path d="M80 24.4l6 -4.6M80.6 30.6l6 4M81 27.4h6" ${ln('#7e8a8c', 0.6, 0.8)}/>`;   // fin rays in the tail
-    o += `<g fill="#5f6a6e">${[[66, 25], [70, 27], [74, 25.6], [68, 31.4]].map(([x, y]) => `<circle cx="${x}" cy="${y}" r=".7"/>`).join('')}</g>`;
-    // a strip of skin and a few scraps flicked on the snow
-    o += k.piece([[24, 22], [33, 19], [38, 22], [30, 25]], '#9ea8aa', { edge: '#5f6a6e', w: 0.6 });
-    o += `<g fill="#cfd8da" stroke="#7e8a8c" stroke-width=".4">${[[20, 36], [26, 42], [44, 18], [16, 28]].map(([x, y]) => `<ellipse cx="${x}" cy="${y}" rx="1.6" ry="1.2"/>`).join('')}</g>`;
+    // torn scraps of the same fish flicked onto the snow: ragged bits of silvery skin, pink flesh along the torn edge
+    const scrap = (skin, flesh, lines) => {
+      const d = pathD(k.wob(skin, 0.2)), d2 = pathD(k.wob(flesh, 0.2));
+      return `<path d="${d}" fill="#5d6f8a" opacity=".18" transform="translate(.8 1.2)"/><path d="${d}" fill="#b3bcbe" stroke="#5f6a6e" stroke-width=".5" stroke-linejoin="round"/>` +
+        `<path d="${d2}" fill="#df9f95" stroke="#b5615c" stroke-width=".4" stroke-linejoin="round"/><path d="${lines}" ${ln('#e3e6e0', 0.7, 0.9)}/>`;
+    };
+    o += scrap([[15, 22], [21, 18.6], [27, 19.4], [31, 22.6, 1], [29.4, 23.8, 1], [30.6, 25.6, 1], [27.6, 26.4, 1], [27.8, 28.6, 1], [24.4, 27.6, 1], [21, 28.4, 1], [19.6, 26.4, 1], [16.4, 26]],
+      [[31, 22.6, 1], [29.4, 23.8, 1], [30.6, 25.6, 1], [27.6, 26.4, 1], [27.8, 28.6, 1], [24.4, 27.6, 1], [21, 28.4, 1], [19.6, 26.4, 1], [22.4, 25.4], [27, 24.4]],
+      'M17.4 22.4q4 -2 9 -1.4');
+    o += scrap([[63, 47], [67.4, 44.6], [71.6, 46, 1], [70, 47.4, 1], [71.2, 49.4, 1], [68, 50, 1], [65.6, 51.2, 1], [64, 49.4]],
+      [[71.6, 46, 1], [70, 47.4, 1], [71.2, 49.4, 1], [68, 50, 1], [65.6, 51.2, 1], [67.4, 48.4]],
+      'M64.4 47.2q2 -1.2 4.4 -1.2');
     return o;
   },
 
-  // a fish owl flight feather: big, warm brown, broad dark bars, a stiff clean edge
-  barred_feather: k => flightFeather(k, [15, 90], [86, 11], { outer: 5.2, inner: 12.6, base: '#9c7650', bar: '#4a3423', pale: '#c8a57a', quill: '#efe4cf', edge: '#3e2c1e', bars: 6, barW: 0.42 }),
+  // a fish owl flight feather: big, buff and brown, soft wide-spaced bars, a narrow leading vane, a stiff clean edge
+  barred_feather: k => flightFeather(k, [15, 90], [86, 11], { outer: 3.4, inner: 13.4, base: '#c29d6e', bar: '#6a4a2e', pale: '#dcc29c', quill: '#efe4cf', edge: '#5a4129', bars: 5, barW: 0.34, soft: true }),
 
   // a Ural owl flight feather: smaller, pale grey-brown, fine bars, a soft fringed trailing edge and a combed leading edge
   ural_feather: k => flightFeather(k, [28, 78], [72, 26], { outer: 4, inner: 9, base: '#d2c8b6', bar: '#968a78', pale: '#efe9dd', quill: '#f6f1e6', edge: '#8a7f6e', bars: 7, barW: 0.3, fringe: true, comb: true }),
@@ -309,54 +329,71 @@ const SIGNS = {
     return o;
   },
 
-  // small trout scales scattered and glinting on the snow, a few melted into it
+  // trout scales flicked onto the snow where the owl ate: a loose scatter of flat, see-through silvery discs, each
+  // with faint growth rings round its root and a soft sheen, and a tiny pink spot or two of blood
   trout_scales: k => {
-    let o = k.patch(50, 52, 34, 26, 10, 0.45);
-    const scale = (x, y, r, rot, fill) => {
-      const pts = ROT([[-r, -r * 0.55, 1], [r * 0.1, -r * 0.8], [r * 0.85, -r * 0.45], [r * 1.05, r * 0.15], [r * 0.7, r * 0.75], [-r * 0.1, r * 0.85], [-r, r * 0.55, 1]], x, y, rot);
-      const d = pathD(pts);
-      return `<path d="${d}" fill="#5d6f8a" opacity=".2" transform="translate(.6 .9)"/><path d="${d}" fill="${fill}" stroke="#7d8e9c" stroke-width=".45"/>` +
-        `<path d="M${f(x - r * 0.2)} ${f(y - r * 0.5)}q${f(r * 0.7)} ${f(r * 0.5)} 0 ${f(r)}M${f(x + r * 0.2)} ${f(y - r * 0.65)}q${f(r * 0.75)} ${f(r * 0.65)} 0 ${f(r * 1.3)}" ${ln('#9aa9b4', 0.3, 0.9)} transform="rotate(${f(rot)} ${f(x)} ${f(y)})"/>` +
-        `<path d="M${f(x - r * 0.6)} ${f(y - r * 0.3)}l${f(r * 0.8)} ${f(-r * 0.2)}" ${ln('#ffffff', 0.5, 0.9)} transform="rotate(${f(rot)} ${f(x)} ${f(y)})"/>`;
+    let o = '';
+    const scale = (x, y, r, rot, tint) => {
+      const g = `transform="rotate(${f(rot)} ${f(x)} ${f(y)})"`, rx = r, ry = r * 0.86;
+      let s = `<g ${g}><ellipse cx="${f(x + 0.4)}" cy="${f(y + 0.6)}" rx="${f(rx)}" ry="${f(ry)}" fill="#5d6f8a" opacity=".1"/>`;
+      s += `<ellipse cx="${f(x)}" cy="${f(y)}" rx="${f(rx)}" ry="${f(ry)}" fill="${tint}" opacity=".78" stroke="#8fa2b2" stroke-width=".45"/>`;
+      // growth rings: nested ovals crowded towards the root (the left end), like a tree's rings
+      for (const t of [0.72, 0.5, 0.3]) s += `<ellipse cx="${f(x - rx * (1 - t) * 0.55)}" cy="${f(y)}" rx="${f(rx * t)}" ry="${f(ry * t)}" ${ln('#a9b8c4', 0.25, 0.75)}/>`;
+      // the sheen: a soft pale crescent across the free edge
+      s += `<path d="M${f(x + rx * 0.1)} ${f(y - ry * 0.75)}Q${f(x + rx * 0.85)} ${f(y - ry * 0.2)} ${f(x + rx * 0.45)} ${f(y + ry * 0.6)}" ${ln('#ffffff', 0.9, 0.75)}/>`;
+      return s + '</g>';
     };
-    const fills = ['#dfe6ea', '#e8eef0', '#e6dcdc', '#d9e2e4', '#eef0f2', '#e2e8e6'];
-    for (let i = 0; i < 42; i++) {
-      const a = k.R() * Math.PI * 2, rr = Math.pow(k.R(), 0.75) * 30, x = 50 + Math.cos(a) * rr * 1.15, y = 52 + Math.sin(a) * rr * 0.8;
-      o += scale(x, y, 1.6 + k.R() * 1.3, k.R() * 360, fills[i % fills.length]);
-    }
-    // glints: little four-point sparkles off the wet scales
-    for (const [x, y, r] of [[38, 44, 4.2], [60, 58, 3.6], [54, 36, 3], [30, 62, 2.6], [70, 44, 2.8]]) {
-      o += `<path d="M${x} ${y - r}Q${x} ${y} ${x + r} ${y}Q${x} ${y} ${x} ${y + r}Q${x} ${y} ${x - r} ${y}Q${x} ${y} ${x} ${y - r}Z" fill="#ffffff" stroke="#9fd0e6" stroke-width=".4"/>`;
-    }
+    const tints = ['#e4ecf1', '#e9eef0', '#e6e4ee', '#e1eaee', '#ecefef'];
+    const spots = [[30, 40, 5.6], [47, 33, 4.8], [62, 44, 5.4], [38, 58, 5], [56, 62, 4.4], [72, 58, 4.8], [26, 66, 4.2], [46, 76, 4.6], [68, 74, 4], [80, 40, 3.8], [18, 50, 3.6]];
+    spots.forEach(([x, y, r], i) => { o += scale(x + k.J(1.5), y + k.J(1.5), r, k.R() * 360, tints[i % tints.length]); });
+    // a tiny pink blood spot or two
+    o += `<ellipse cx="52" cy="50" rx="1.1" ry=".8" fill="#d98c8c" opacity=".8"/><ellipse cx="35" cy="69" rx=".7" ry=".55" fill="#d98c8c" opacity=".7"/>`;
     return o;
   },
 
-  // a long fish owl pellet: grey, loosely packed, and mostly fish bones (vertebrae, fin rays, ribs, a bit of jaw)
+  // a long fish owl pellet: grey matted felt, packed with fish bones (hourglass vertebrae, fine curved ribs, a gill
+  // cover, a bit of jaw); only one rib pokes out
   fish_pellet: k => {
-    const cx = 50, cy = 52, rot = -32, len = 37, wd = 9;
+    const cx = 50, cy = 52, rot = -32, len = 37, wd = 9.6;
     const pts = [];
-    for (let i = 0; i < 26; i++) { const a = (i / 26) * Math.PI * 2, c = Math.cos(a), sn = Math.sin(a), r = 1 + k.J(0.09) + (i % 4 === 1 ? 0.06 : 0); pts.push([Math.sign(c) * Math.pow(Math.abs(c), 0.7) * len * r, Math.sign(sn) * Math.pow(Math.abs(sn), 0.9) * wd * r * (1 - c * 0.12)]); }
+    // a sausage with rounded ends (a stadium), slightly fatter at the left end, a little lumpy
+    const rR = wd * 0.9, rL = wd * 1.05, xR = len - rR, xL = -(len - rL);
+    for (let i = 0; i <= 6; i++) { const a = -Math.PI / 2 + (i / 6) * Math.PI; pts.push([xR + Math.cos(a) * rR * (1 + k.J(0.05)), Math.sin(a) * rR * (1 + k.J(0.05))]); }
+    for (let i = 1; i <= 4; i++) { const t = i / 5; pts.push([xR + (xL - xR) * t + k.J(0.8), rR + (rL - rR) * t + k.J(0.5)]); }
+    for (let i = 0; i <= 6; i++) { const a = Math.PI / 2 + (i / 6) * Math.PI; pts.push([xL + Math.cos(a) * rL * (1 + k.J(0.05)), Math.sin(a) * rL * (1 + k.J(0.05))]); }
+    for (let i = 1; i <= 4; i++) { const t = i / 5; pts.push([xL + (xR - xL) * t + k.J(0.8), -rL + (rL - rR) * t + k.J(0.5)]); }
     const body = pathD(ROT(pts, cx, cy, rot));
     const cid = k.id();
     const P = (x, y) => ROT([[x, y]], cx, cy, rot)[0];
-    const vert = (x, y, a, s = 1) => {   // one vertebra: a short spool with flared ends and a spine
+    const BONE = '#efe8da', BONE_E = '#8a8072';
+    // one vertebra from the side: an hourglass spool (wide ends, a pinched waist), a dot of a centre
+    const vert = (x, y, a, s = 1) => {
       const [px, py] = P(x, y);
-      return `<g transform="translate(${f(px)} ${f(py)}) rotate(${f(rot + a)}) scale(${s})"><path d="M-1.2 -1.6L-2.4 -3.8M1.2 1.6L2.4 3.8" ${ln('#7d7366', 1.5)}/><path d="M-1.2 -1.6L-2.4 -3.8M1.2 1.6L2.4 3.8" ${ln('#f2ece0', 0.7)}/><path d="M-1.8 -2Q0 -1.2 1.8 -2Q1.2 0 1.8 2Q0 1.2 -1.8 2Q-1.2 0 -1.8 -2Z" fill="#f2ece0" stroke="#7d7366" stroke-width=".5" stroke-linejoin="round"/><circle r=".55" fill="#c9bfae"/></g>`;
+      return `<g transform="translate(${f(px)} ${f(py)}) rotate(${f(rot + a)}) scale(${f(s)})"><path d="M-1.5 -2.3L1.5 -2.3Q.55 0 1.5 2.3L-1.5 2.3Q-.55 0 -1.5 -2.3Z" fill="${BONE}" stroke="${BONE_E}" stroke-width=".4" stroke-linejoin="round"/><path d="M-1.5 -2.3L1.5 -2.3M-1.5 2.3L1.5 2.3" ${ln(BONE_E, 0.55)}/></g>`;
     };
+    // one vertebra end-on: a ring
+    const ring = (x, y, s = 1) => { const [px, py] = P(x, y); return `<circle cx="${f(px)}" cy="${f(py)}" r="${f(1.7 * s)}" fill="${BONE}" stroke="${BONE_E}" stroke-width=".4"/><circle cx="${f(px)}" cy="${f(py)}" r="${f(0.6 * s)}" fill="#a39b8e"/>`; };
+    const rib = (x0, y0, x1, y1, bend, w = 0.55) => { const a = P(x0, y0), b = P(x1, y1), c = P((x0 + x1) / 2, (y0 + y1) / 2 + bend); const d = `M${f(a[0])} ${f(a[1])}Q${f(c[0])} ${f(c[1])} ${f(b[0])} ${f(b[1])}`; return `<path d="${d}" ${ln(BONE_E, w + 0.5, 0.8)}/><path d="${d}" ${ln(BONE, w)}/>`; };
     let o = `<path d="${body}" fill="#5d6f8a" opacity=".22" transform="translate(1.2 1.8)"/>`;
-    // fin rays and ribs sticking out of the ends and sides
-    const ray = (x0, y0, x1, y1, bend) => { const a = P(x0, y0), b = P(x1, y1), c = P((x0 + x1) / 2, (y0 + y1) / 2 + bend); return `<path d="M${f(a[0])} ${f(a[1])}Q${f(c[0])} ${f(c[1])} ${f(b[0])} ${f(b[1])}" ${ln('#7d7366', 1.5)}/><path d="M${f(a[0])} ${f(a[1])}Q${f(c[0])} ${f(c[1])} ${f(b[0])} ${f(b[1])}" ${ln('#f2ece0', 0.8)}/>`; };
-    o += ray(30, -4, 44, -12, -2) + ray(34, 2, 46, 6, 2) + ray(-30, -3, -42, -9, 1) + ray(-26, 4, -40, 10, -2) + ray(4, -7, 8, -14, 0) + ray(-12, 6, -16, 13, 0);
-    o += `<path d="${body}" fill="#9b968e" stroke="#5f5a53" stroke-width=".9" stroke-linejoin="round"/>`;
+    o += rib(28, -3, 43, -9, -2.4, 0.6);   // the one rib poking out of the far end
+    o += `<path d="${body}" fill="#a6a199" stroke="#5f5a53" stroke-width=".9" stroke-linejoin="round"/>`;
     o += `<clipPath id="${cid}"><path d="${body}"/></clipPath><g clip-path="url(#${cid})">`;
-    o += `<path d="${pathD(ROT([[-40, 4], [40, 2], [40, 12], [-40, 12]], cx, cy, rot))}" fill="#76716a" opacity=".5"/>`;
-    // the felt of the pellet: a few grey lumps, then bones packed all through it
-    for (let i = 0; i < 14; i++) { const [px, py] = P(-32 + i * 5 + k.J(2), k.J(5)); o += `<path d="${pathD(k.wob(k.oval(px, py, 2.4 + k.R() * 1.4, 1.6 + k.R(), rot + k.J(30), 7), 0.4))}" fill="${i % 2 ? '#aaa59c' : '#85807a'}" opacity=".55"/>`; }
-    for (let i = 0; i < 8; i++) o += vert(-28 + i * 8 + k.J(1.2), k.J(3.4), k.J(50), 0.9 + k.R() * 0.25);
-    o += ray(-20, -2, -6, 3, -2) + ray(6, 4, 20, -1, 2) + ray(-4, -5, 10, -6, -1);
+    o += `<path d="${pathD(ROT([[-40, 4], [40, 2], [40, 12], [-40, 12]], cx, cy, rot))}" fill="#76716a" opacity=".45"/>`;
+    // matted felt: short fine strokes running every way, darker and lighter greys
+    let mat = '', mat2 = '';
+    for (let i = 0; i < 110; i++) { const [px, py] = P(-36 + k.R() * 72, -9 + k.R() * 18), a = k.R() * Math.PI, l = 1.2 + k.R() * 1.6; const d = `M${f(px)} ${f(py)}q${f(Math.cos(a) * l * 0.5 + 0.4)} ${f(Math.sin(a) * l * 0.5 - 0.4)} ${f(Math.cos(a) * l)} ${f(Math.sin(a) * l)}`; if (i % 2) mat += d; else mat2 += d; }
+    o += `<path d="${mat}" ${ln('#6e6961', 0.35, 0.8)}/><path d="${mat2}" ${ln('#bcb7ae', 0.35, 0.8)}/>`;
+    // fine curved ribs lying in the felt
+    o += rib(-24, -4, -14, 4, -2) + rib(-20, -5, -10, 3, -2) + rib(8, -6, 16, 3, 2.2) + rib(12, -6, 20, 2, 2) + rib(-4, 3, 6, 7, 1.4, 0.45);
+    // a short run of backbone, and loose vertebrae
+    for (let i = 0; i < 4; i++) o += vert(-9 + i * 3.8, -1.2 + i * 0.25, 0, 1.05);
+    o += vert(-28, 2, 25, 1) + vert(25, -2, -30, 1.05) + vert(-16, 5, 70, 0.95) + ring(4, -4, 0.9) + ring(-30, -3.4, 0.8);
+    // the gill cover: a thin fan of bone with growth lines
+    const [gx, gy] = P(-22, -1);
+    o += `<g transform="translate(${f(gx)} ${f(gy)}) rotate(${f(rot + 200)})"><path d="M0 0Q4.6 -1.4 5.6 1.8Q4.8 5 1 5.2Q-.6 2.6 0 0Z" fill="${BONE}" opacity=".95" stroke="${BONE_E}" stroke-width=".4"/><path d="M.6 .8Q3.4 0 4.2 2.2M.6 1.8Q2.8 1.4 3.2 3.2" ${ln('#b9ae9c', 0.3)}/></g>`;
     // a bit of fish jaw with tiny teeth
-    const [jx, jy] = P(22, 3);
-    o += `<g transform="translate(${f(jx)} ${f(jy)}) rotate(${f(rot - 12)})"><path d="M-6 0Q0 -2.6 6 -.6L5.6 1.4Q0 -.4 -5.6 1.6Z" fill="#f2ece0" stroke="#7d7366" stroke-width=".55"/><path d="M-4 -.6l.3 -1.2M-2 -1.2l.3 -1.1M0 -1.5l.3 -1.1M2 -1.4l.3 -1.1M4 -1l.3 -1" ${ln('#7d7366', 0.5)}/></g>`;
+    const [jx, jy] = P(22, 4);
+    o += `<g transform="translate(${f(jx)} ${f(jy)}) rotate(${f(rot - 12)})"><path d="M-5.4 0Q0 -2.4 5.4 -.6L5 1.2Q0 -.4 -5 1.4Z" fill="${BONE}" stroke="${BONE_E}" stroke-width=".45"/><path d="M-3.6 -.6l.25 -1M-1.8 -1.1l.25 -1M0 -1.4l.25 -1M1.8 -1.3l.25 -1M3.6 -1l.25 -.9" ${ln(BONE_E, 0.4)}/></g>`;
     o += `</g><path d="${body}" fill="none" stroke="#5f5a53" stroke-width=".7" opacity=".7"/>`;
     return o;
   },
@@ -368,7 +405,7 @@ const SIGNS = {
     for (let i = 0; i < 22; i++) { const a = (i / 22) * Math.PI * 2, c = Math.cos(a), sn = Math.sin(a), r = 1 + k.J(0.1); pts.push([Math.sign(c) * Math.pow(Math.abs(c), 0.8) * len * r, Math.sign(sn) * Math.pow(Math.abs(sn), 0.85) * wd * r * (1 - c * 0.1)]); }
     const P = (x, y) => ROT([[x, y]], cx, cy, rot)[0];
     const body = pathD(ROT(pts, cx, cy, rot));
-    let o = k.patch(52, 56, 26, 18, -18, 0.4) + `<path d="${body}" fill="#5d6f8a" opacity=".22" transform="translate(1 1.5)"/>`;
+    let o = `<path d="${body}" fill="#5d6f8a" opacity=".22" transform="translate(1 1.5)"/>`;
     // a thin leg bone sticking out of the far end
     const b1 = P(14, -3), b2 = P(24, -7);
     o += `<path d="M${f(b1[0])} ${f(b1[1])}L${f(b2[0])} ${f(b2[1])}" ${ln('#7d7366', 2.2)}/><path d="M${f(b1[0])} ${f(b1[1])}L${f(b2[0])} ${f(b2[1])}" ${ln('#f2ece0', 1.2)}/><circle cx="${f(b2[0])}" cy="${f(b2[1])}" r="1.2" fill="#f2ece0" stroke="#7d7366" stroke-width=".5"/>`;
@@ -404,19 +441,20 @@ const SIGNS = {
     o += `<path d="${bd}" fill="#5d6f8a" opacity=".25" transform="translate(1.2 1.8)"/><path d="${bd}" fill="#dcd6c8" stroke="#55594f" stroke-width=".8" stroke-linejoin="round"/>`;
     o += `<clipPath id="${cid}"><path d="${bd}"/></clipPath><g clip-path="url(#${cid})">`;
     o += `<path d="M10 40H90V58.6Q62 60 42 59Q24 58.6 10 61Z" fill="#6c7363"/><path d="M10 58.6Q40 62.6 90 57.6V61Q40 65 10 61.6Z" fill="#a9ad9c" opacity=".8"/>`;   // olive-grey back, silver flank, pale belly
-    for (let i = 0; i < 24; i++) { const x = 24 + k.R() * 54, y = 52.6 + k.R() * 9 * (1 - Math.abs(x - 50) / 70); o += `<circle cx="${f(x)}" cy="${f(y)}" r="${f(0.9 + k.R() * 0.7)}" fill="#f1ede2"/>`; }   // the white spots
+    for (let i = 0; i < 34; i++) { const x = 24 + k.R() * 54, y = 52.6 + k.R() * 9 * (1 - Math.abs(x - 50) / 70); o += `<circle cx="${f(x)}" cy="${f(y)}" r="${f(0.45 + k.R() * 0.35)}" fill="#ece6d4" opacity=".9"/>`; }   // the char's own small pale spots (soft, round, no rim: unlike the holes)
     o += `<path d="M28 64q18 3 38 0" ${ln('#f4f1ea', 1.4, 0.8)}/><path d="M24 59.6q24 1.6 46 -.6" ${ln('#55594f', 0.5, 0.5)}/>`;   // the lateral line
     o += `</g>`;
     // fins: the dorsal and the adipose on top, pectoral, pelvic, anal below, each pale with a white leading edge
     o += k.piece([[44.6, 51.8, 1], [47.6, 46.6], [50.4, 46.2, 1], [55.6, 50.6], [56.6, 52, 1]], '#7c8270', { edge: '#55594f', w: 0.6, sh: 0.15 }) + `<path d="M47.6 51.4l.8 -4M50 51.4l.8 -4.4M52.6 51.6l.6 -3" ${ln('#55594f', 0.4, 0.7)}/>`;
     o += k.piece([[67, 54.4], [69, 51.4], [72, 52.4], [71.6, 55.6]], '#7c8270', { edge: '#55594f', w: 0.5, sh: 0.1 });
-    for (const [pts, lead] of [[[[27, 65], [24, 71], [30, 70.6], [32, 66.4]], 'M27 65L24 71'], [[[48, 69], [46, 74.6], [52, 74], [53, 69.4]], 'M48 69L46 74.6'], [[[60, 68.4], [59, 73.4], [66, 72], [66, 67.4]], 'M60 68.4L59 73.4']]) o += k.piece(pts, '#c9b49a', { edge: '#7d6a55', w: 0.5, sh: 0.12 }) + `<path d="${lead}" ${ln('#fbf8f0', 0.9)}/>`;
+    for (const [pts, lead] of [[[[27, 65], [24, 71], [30, 70.6], [32, 66.4]], 'M27 65L24 71'], [[[48, 69], [46, 74.6], [52, 74], [53, 69.4]], 'M48 69L46 74.6'], [[[60, 68.4], [59, 73.4], [66, 72], [66, 67.4]], 'M60 68.4L59 73.4']]) o += `<path d="${pathD(k.wob(pts, 0.2))}" fill="#eef0ea" opacity=".5" stroke="#a9ad9c" stroke-width=".4" stroke-opacity=".7" stroke-linejoin="round"/><path d="${lead}" ${ln('#ffffff', 0.7, 0.8)}/>`;   // pale, see-through fins
     o += `<path d="M77 57.6l8 -5.4M77.4 61.4h7.6M77 64.6l8 4.8" ${ln('#55594f', 0.5, 0.8)}/>`;   // rays in the tail
     // the head: a gill cover, a mouth, a dull eye
     o += `<path d="M27 54q-3 6 0 12" ${ln('#4a4e45', 0.8)}/><path d="M14.6 62.4l4 .2" ${ln('#3e4139', 0.8)}/>`;
     o += `<circle cx="20.4" cy="59" r="2.2" fill="#e9e2c8" stroke="#55594f" stroke-width=".5"/><circle cx="20.4" cy="59" r="1.1" fill="#1d1a18"/>`;
     // four talon holes across the back: two in front, two behind, set as an owl's foot grips (two toes forward, two back)
-    for (const [x, y, r] of [[37.6, 54.2, -30], [44.6, 57.2, -20], [58, 54, 30], [64.4, 57.6, 20]]) o += `<g transform="rotate(${r} ${x} ${y})"><path d="M${x - 2.7} ${y + 0.6}Q${x} ${y - 2.9} ${x + 2.7} ${y + 0.6}" ${ln('#e6dfcf', 1.3)}/><path d="M${x - 2} ${y}Q${x} ${y - 2.2} ${x + 2} ${y}Q${x} ${y + 2} ${x - 2} ${y}Z" fill="#241a18"/></g>`;
+    // small dark punctures with a thin red rim, no highlight: two forward and two back, as one foot gripped it
+    for (const [x, y, r] of [[38.4, 54.4, -35], [42.2, 59.6, -20], [57.4, 54.2, 35], [61.2, 59.4, 20]]) o += `<g transform="rotate(${r} ${x} ${y})"><ellipse cx="${x}" cy="${y}" rx="1.75" ry="1.3" fill="#b4443c" opacity=".85"/><ellipse cx="${x}" cy="${y}" rx="1.25" ry=".9" fill="#1e1210"/><path d="M${x} ${y + 1.2}q.2 1 -.1 1.9" ${ln('#a33a33', 0.5, 0.7)}/></g>`;
     return o;
   },
 };
@@ -434,11 +472,12 @@ export function signSVG(signId, { size = 100 } = {}) {
 
 // ───────────────────────── the bank ─────────────────────────
 const BW = 360, BH = 330;
-/** Where a round's six signs lie (bank viewBox units): the near row (bigger) first, then the far row by the water. */
+/** Where a round's six signs lie (bank viewBox units): the near row (bigger) first, then the far row by the water
+ * (smaller, and `far`: the sheet draws those a little softer, for depth). */
 export const BANK_SLOTS = {
   hokkaido_marsh: [
     { x: 64, y: 256, s: 112, r: -6 }, { x: 182, y: 266, s: 112, r: 5 }, { x: 298, y: 252, s: 112, r: -3 },
-    { x: 66, y: 136, s: 100, r: 8 }, { x: 182, y: 124, s: 100, r: -7 }, { x: 296, y: 138, s: 100, r: 4 },
+    { x: 66, y: 134, s: 96, r: 8, far: true }, { x: 182, y: 124, s: 96, r: -7, far: true }, { x: 296, y: 136, s: 96, r: 4, far: true },
   ],
 };
 const BANK_SKY = { dawn: '#f6dfd0', day: '#eef2f6', dusk: '#cdb6c0', night: '#9aa6bf' };
@@ -487,11 +526,21 @@ export function bankSVG(expeditionId, { timeOfDay = 'day', w = BW, h = BH } = {}
   o += torn(x => rB(x) - 4, P.ice, { rimC: '#b9cddd', so: 0.14, rim: 1.6, jag: 1.8, step: 9 });
   o += `<path d="M14 64l8 3M96 62l-5 4M170 66l9 2M250 62l-4 5M318 65l8 2" ${ln('#b6cadb', 0.8)}/>`;
   o += torn(x => rB(x) + 6 + Math.sin(x / 26) * 1.6, P.snow, { rimC: P.rim, so: 0.14, rim: 2.2, jag: 1.2 });
-  // drift lines and soft hollows: kept low and pale so the signs read on top
-  o += `<path d="M10 96q60 -5 130 0M190 92q80 -6 160 0M-4 196q40 -4 80 0M140 202q50 -3 90 1M268 190q50 -4 96 0M20 318q70 -5 150 0M210 322q70 -4 150 0" ${ln(P.shade, 2.2, 0.75)}/>`;
-  o += `<path d="${pathD(k.wob([[120, 188], [180, 180], [244, 186], [236, 196], [180, 192], [126, 196]], 1))}" fill="${P.shade}" opacity=".35"/>`;
-  // a few bent reed stems at the sides of the bank, clear of the signs
-  for (const [x0, n] of [[-2, 4], [348, 4]]) for (let i = 0; i < n; i++) { const x = x0 + i * 4 + J(2), base = 120 + i * 30 + J(8), hh = 18 + R() * 16, lean = (x0 < 10 ? 1 : -1) * (3 + R() * 4); o += `<path d="M${f(x)} ${f(base)}Q${f(x + lean * 0.2)} ${f(base - hh * 0.6)} ${f(x + lean)} ${f(base - hh)}" ${ln(P.reed, 1.2)}/>`; }
+  // drift lines: kept low and pale so the signs read on top,
+  // only in the open gaps (between the far and near rows, and along the foot), so no line runs through a sign
+  o += `<path d="M-4 194q40 -3 80 0M126 196q50 -3 96 0M268 193q50 -3 96 0M20 327q70 -3 150 0M210 328q70 -3 150 0" ${ln(P.shade, 2, 0.7)}/>`;
+  // a few tufts of dry reed and grass poking up through the snow at the water's edge, above the signs
+  for (const [x0, n] of [[12, 6], [104, 4], [226, 5], [338, 6]]) {
+    const base = rB(x0) + 9 + J(1);
+    for (let i = 0; i < n; i++) {
+      const x = x0 + (i - n / 2) * 1.8 + J(0.8), hh = 8 + R() * 8, lean = (i - n / 2) * 0.9 + J(1.2);
+      o += `<path d="M${f(x)} ${f(base)}Q${f(x + lean * 0.3)} ${f(base - hh * 0.6)} ${f(x + lean)} ${f(base - hh)}" ${ln(P.reed, 0.9, 0.9)}/>`;
+      if (i === 1 || i === n - 2) o += `<ellipse cx="${f(x + lean)}" cy="${f(base - hh - 1.6)}" rx="1" ry="2.4" transform="rotate(${f(lean * 4)} ${f(x + lean)} ${f(base - hh - 1.6)})" fill="${P.plume}"/>`;
+    }
+    o += `<path d="M${f(x0 - n * 1.4)} ${f(base + 0.6)}q${f(n * 1.4)} -1.6 ${f(n * 2.8)} 0" ${ln(P.rim, 1.6)}/>`;   // snow heaped at the tuft's foot
+  }
+  // a faint cold haze over the far half of the bank, fading out towards the near row: a touch of depth
+  o += `<defs><linearGradient id="${u}hz" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#eaf0f6" stop-opacity=".4"/><stop offset="1" stop-color="#e9eef5" stop-opacity="0"/></linearGradient></defs><rect x="0" y="68" width="${BW}" height="130" fill="url(#${u}hz)"/>`;
   // snow sparkle
   for (let i = 0; i < 40; i++) o += `<circle cx="${f(R() * BW)}" cy="${f(70 + R() * 260)}" r="${f(0.6 + R() * 0.8)}" fill="#ffffff" opacity="${f(0.6 + R() * 0.4)}"/>`;
   // the light of the hour: a warm morning wash, a dusky one, or a cold blue night
@@ -504,17 +553,28 @@ export function bankSVG(expeditionId, { timeOfDay = 'day', w = BW, h = BH } = {}
 }
 
 // ───────────────────────── the porch's marker ─────────────────────────
-// a short line of fresh prints along the near bank of the porch's Hokkaido scene, in the scene's own coordinates
-// (wilderness.js: 390x560, the near bank between the river (y ~420) and the hide's sill (y 462)), right of the fish
-// owl's rock and its splash and under the swan, clear of every bird's spot; the tag sits at their end
-export const BANK_MARK = { hokkaido_marsh: { x: 232 / 390, y: 438 / 560 } };
+// a short line of fresh, big fish owl prints walking along the near bank of the porch's Hokkaido scene, in the scene's
+// own coordinates (wilderness.js: 390x560, the near bank between the river (y ~420) and the hide's sill (y 462)), in the
+// gap between the reed clumps under the swan, clear of every bird's spot. Seen across the snow, so each print is
+// foreshortened; dimmed to the hour's light. The porch lays a see-through button over them (BANK_MARK, its centre).
+export const BANK_MARK = { hokkaido_marsh: { x: 260 / 390, y: 448 / 560, w: 100 / 390, h: 44 / 560 } };
+const MARK_LIGHT = {   // a colour matrix per hour, so the prints sit in the scene's own light
+  dawn: '1 0 0 0 0  0 .96 0 0 0  0 0 .94 0 .02  0 0 0 1 0',
+  day: null,
+  dusk: '.86 0 0 0 0  0 .82 0 0 0  0 0 .9 0 .02  0 0 0 1 0',
+  night: '.66 0 0 0 0  0 .68 0 0 0  0 0 .72 0 .02  0 0 0 .85 0',
+};
 export function bankMarkSVG(expeditionId, { timeOfDay = 'day' } = {}) {
   if (expeditionId !== 'hokkaido_marsh') return '';
-  const night = timeOfDay === 'night', col = night ? '#5d6b88' : '#9fb1c8', lip = night ? '#c3cde0' : '#ffffff';
+  const tod = Object.prototype.hasOwnProperty.call(MARK_LIGHT, timeOfDay) ? timeOfDay : 'day';
+  const k = kit('mark:' + expeditionId);
   let g = '';
-  for (const [x, y, r] of [[176, 452, 20], [190, 446, 20], [203, 451, 20], [216, 445, 20]]) {
-    g += `<g transform="translate(${x} ${y}) rotate(${r})"><ellipse cx=".5" cy=".8" rx="2.8" ry="1.9" fill="${lip}"/><ellipse rx="2.8" ry="1.9" fill="${col}"/>` +
-      `<circle cx="-1.6" cy="-2.6" r=".8" fill="${col}"/><circle cx="1.6" cy="-2.6" r=".8" fill="${col}"/></g>`;
-  }
-  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 390 560" preserveAspectRatio="xMidYMax slice" class="sg-mark-scene" aria-hidden="true">${g}</svg>`;
+  // four prints, left and right in turn, walking right along the bank towards the water
+  [[234, 452, false], [260, 445, true], [286, 451, false]].forEach(([x, y, left]) => {
+    g += `<g transform="translate(${x} ${y}) scale(1 .6) translate(${-x} ${-y})">${owlFoot(k, x, y, 94 + k.J(4), 0.66, left)}</g>`;
+  });
+  const m = MARK_LIGHT[tod];
+  const fid = k.u + 'lt';
+  const filt = m ? `<filter id="${fid}" color-interpolation-filters="sRGB"><feColorMatrix type="matrix" values="${m}"/></filter>` : '';
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 390 560" preserveAspectRatio="xMidYMax slice" class="sg-mark-scene" aria-hidden="true" data-time="${tod}">${filt}<g${m ? ` filter="url(#${fid})"` : ''}>${g}</g></svg>`;
 }
