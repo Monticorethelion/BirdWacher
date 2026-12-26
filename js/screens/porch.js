@@ -10,6 +10,8 @@ import { RARE_LOOK_NAMES, RARE_LOOK_NOTES, SEASON_LOOKS, SEASON_NOTES } from '..
 import { EXPEDITIONS, EXPEDITION_BY_ID, EXPEDITION_BIRD_BY_ID } from '../data/expeditions.js';
 import { souvenirSVG, expeditionBirdSVG } from '../art/expedition.js';
 import { wildernessSVG, wildSignSVG, WILD_SPOTS, WILD_Q } from '../art/wilderness.js';
+import { bankMarkSVG, BANK_MARK } from '../art/signs.js';
+import { openSigns, leadWords } from './signs.js';
 import { backdropSVG, porchLayersSVG, porchPlacement, PORCH_ANCHORS, seasonFxSVG, holidayFxSVG, flockSVG, batsSVG, witchSVG, moonSpot, holidayTapSpot } from '../art/scenery.js';
 import { itemSVG, ITEM_PERCH, ITEM_PERCH2, camBirdW, OWL_BOX_DOOR } from '../art/items.js';
 import { birdSVG, birdAnchor, birdHeldReach, keepsakeSVG } from '../art/bird.js';
@@ -347,7 +349,7 @@ export function mount(el, ctx) {
       <div class="pb-wild-panel" hidden>
         <b class="label">Your things stayed home</b>
         <span class="note pb-wild-sub"></span>
-        <button class="btn secondary small pb-wild-kit">Field notes &amp; route</button>
+        <div class="pb-wild-btns"><button class="btn sun small pb-wild-track" hidden>Walk the bank</button><button class="btn secondary small pb-wild-kit">Field notes &amp; route</button></div>
       </div>
       <div class="pb-actions">
         <button class="btn sun small pb-collect" hidden></button>
@@ -546,7 +548,7 @@ export function mount(el, ctx) {
   }
   function syncWild(s) {
     const wild = wildId(s), xs = wild ? E.expeditionStatus(s, now()) : null;
-    const key = xs ? JSON.stringify([wild, xs.sightings, xs.newSightings]) : '';
+    const key = xs ? JSON.stringify([wild, xs.sightings, xs.newSightings, !!(xs.signs && xs.signs.available)]) : '';
     if (key === wildKey) return;
     const before = wildKey ? new Set(JSON.parse(wildKey)[1]) : null;   // a bird revealed while we watch rustles in
     wildKey = key;
@@ -579,6 +581,20 @@ export function mount(el, ctx) {
       }
       wildEl.appendChild(el);
     }
+    // "Signs in the snow" (1.30.0): fresh prints along the near bank and a tag, while the round can be played
+    if (xs.signs && xs.signs.available && BANK_MARK[wild]) {
+      const m = BANK_MARK[wild], tod = E.timeOfDay(now());
+      wildEl.appendChild(h(bankMarkSVG(wild, { timeOfDay: tod })));
+      const tag = h(`<button class="pb-sg-mark" style="left:${(m.x * 100).toFixed(2)}%;top:${(m.y * 100).toFixed(2)}%" aria-label="Signs in the snow: walk the stream bank"><span>walk the bank</span></button>`);
+      tag.onclick = e => { e.stopPropagation(); openTracking(); };
+      wildEl.appendChild(tag);
+    }
+  }
+  /** The tracking round's sheet (js/screens/signs.js); afterwards the marker goes and the panel says how it went. */
+  function openTracking() {
+    if (!wildId()) return;
+    const sh = openSigns({ open: html => openMySheet(html), store, now, onDone: () => { wildKey = ''; wildPanelKey = ''; } });
+    if (!sh) note('No fresh signs on the bank just now.');
   }
 
   // ── birds ──
@@ -1521,14 +1537,19 @@ export function mount(el, ctx) {
   };
   $('.pb-trip-tag').onclick = e => { e.stopPropagation(); ctx.go('travel'); };
   $('.pb-wild-kit').onclick = () => ctx.go('travel');
+  $('.pb-wild-track').onclick = () => openTracking();
   let wildPanelKey = '';
   function renderWildPanel(s, t) {
-    const xs = E.expeditionStatus(s, t), n = xs ? xs.sightings.length : 0, gifts = s.gifts.length;
-    const key = `${n}|${gifts}|${E.timeOfDay(t)}`;
+    const xs = E.expeditionStatus(s, t), n = xs ? xs.sightings.length : 0, gifts = s.gifts.length, sg = xs && xs.signs;
+    const key = `${n}|${gifts}|${E.timeOfDay(t)}|${sg ? `${sg.available}${sg.played}${sg.points}` : ''}`;
     if (key === wildPanelKey) return;
     wildPanelKey = key;
     panelKey = '';   // the feeder panel draws itself again when home
-    $('.pb-wild-sub').textContent = 'Binoculars and a notebook, that is all. The porch waits at home just as I left it.';
+    // 1.30.0: the tracking round ("Walk the bank") while it can be played; once played, a quiet line says how it went
+    $('.pb-wild-track').hidden = !(sg && sg.available);
+    $('.pb-wild-sub').hidden = !!(sg && sg.available);   // the button says it: the panel keeps its height
+    $('.pb-wild-sub').textContent = sg && sg.played ? `Bank tracked: ${leadWords(sg.points)}. Binoculars and a notebook, that is all.`
+      : 'Binoculars and a notebook, that is all. The porch waits at home just as I left it.';
     const cb = $('.pb-collect');
     cb.hidden = !gifts;
     cb.innerHTML = `${ICONS.coin}<span>Collect ${gifts > 99 ? '99+' : gifts}</span>`;

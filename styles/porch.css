@@ -761,3 +761,71 @@
 .porch.wild[data-time="night"] .pb-wq-eyes { filter: drop-shadow(0 0 2px #ffd23a); }
 @keyframes pb-wq-peek { 0%, 44%, 52%, 100% { transform: scaleY(1); } 48% { transform: scaleY(.1); } }
 @media (prefers-reduced-motion: reduce) { .pb-wq-eyes, .pb-wq-eyes2, .pb-wbird.fresh, .pb-wbird.hop { animation: none; } }
+
+/* ── "Signs in the snow" (1.30.0): the Hokkaido expedition's tracking round (js/screens/signs.js, js/art/signs.js) ── */
+.pb-wild-btns { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 2px; }
+.pb-wild-btns .btn { min-height: 44px; }
+.pb-wild-btns .btn[hidden] { display: none; }
+.pb-wild-btns .pb-wild-kit { margin-top: 0; }
+/* in the scene: a line of fresh prints on the near bank and a small kraft tag at their end */
+.pb-wild > .sg-mark-scene { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+.pb-sg-mark { position: absolute; min-width: 44px; min-height: 44px; margin: -22px 0 0 -6px; padding: 0; border: 0; background: none; pointer-events: auto;
+  display: grid; place-items: center start; }
+.pb-sg-mark span { display: block; padding: 1px 8px 2px 12px; background: var(--kraft) var(--grain); color: var(--ink); border-radius: 2px 4px 4px 2px;
+  clip-path: polygon(8px 0, 100% 0, 100% 100%, 8px 100%, 0 50%); font: 700 1rem/1.25 var(--font-hand); white-space: nowrap;
+  transform: rotate(-5deg); filter: drop-shadow(0 1.5px 1.5px rgba(31,24,32,.35)); animation: pb-sg-nod 5s ease-in-out infinite; transform-origin: 0 50%; }
+.porch.wild[data-time="night"] .pb-sg-mark span { filter: brightness(.7) drop-shadow(0 1.5px 1.5px rgba(10,12,24,.5)); }
+@keyframes pb-sg-nod { 0%, 86%, 100% { transform: rotate(-5deg); } 91% { transform: rotate(-9deg); } 95% { transform: rotate(-3deg); } }
+
+/* the sheet */
+.sg-title { font-size: 1.9rem; }
+.sg-intro { margin: 2px 0 8px; line-height: 1.15; }
+.sg-guide { margin: 0 0 10px; padding: 6px 10px 6px 12px; background: var(--cream) var(--grain); border-radius: 3px; box-shadow: var(--shadow-paper);
+  transform: rotate(-.6deg); border-left: 3px solid var(--kraft-dark); }
+.sg-guide summary { min-height: 32px; display: flex; align-items: center; font: 700 1.15rem/1.1 var(--font-hand); color: var(--ink); cursor: pointer; }
+.sg-guide ul { margin: 2px 0 2px; padding-left: 18px; font-size: .95rem; line-height: 1.2; color: var(--ink-soft); }
+.sg-guide li + li { margin-top: 3px; }
+.sg-bank { position: relative; width: 100%; aspect-ratio: 360 / 330; border-radius: 3px; overflow: hidden;
+  box-shadow: 0 0 0 3px var(--cream), 0 2px 8px rgba(59,47,42,.3); }
+.sg-bank > svg { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+.sg-sign { position: absolute; padding: 0; border: 0; background: none; border-radius: 50%; line-height: 0; }
+.sg-sign-art { display: block; width: 100%; height: 100%; transform: rotate(var(--r, 0deg)); transition: opacity .3s, filter .3s; }
+.sg-sign-art svg { width: 100%; height: 100%; display: block; overflow: visible; }
+.sg-sign:focus-visible { outline: 3px dashed var(--berry); outline-offset: -6px; }
+.sg-sign.miss .sg-sign-art { opacity: .78; filter: saturate(.6); }
+.sg-sign.rest .sg-sign-art { opacity: .8; }
+.sg-sign.flip .sg-sign-art { animation: pb-sg-flip .45s cubic-bezier(.3,1.4,.5,1); }
+@keyframes pb-sg-flip { 0% { transform: rotate(var(--r, 0deg)) scaleX(1); } 40% { transform: rotate(var(--r, 0deg)) scaleX(.08); } 100% { transform: rotate(var(--r, 0deg)) scaleX(1); } }
+/* the name, on a little paper tag pinned under the sign once it is turned over */
+.sg-tag { position: absolute; left: 50%; bottom: 2%; width: max-content; max-width: 100%; transform: translateX(-50%) rotate(-2deg); padding: 1px 7px 2px; border-radius: 2px;
+  background: var(--paper-light) var(--grain); box-shadow: 0 1px 3px rgba(59,47,42,.35); font: 700 .98rem/1 var(--font-hand); color: var(--ink); text-align: center; }
+.sg-sign.miss .sg-tag { color: var(--pencil); font-weight: 400; transform: translateX(-50%) rotate(1.5deg); }
+.sg-sign.flip .sg-tag { animation: pb-sg-tag .35s .12s cubic-bezier(.3,1.5,.5,1) backwards; }
+@keyframes pb-sg-tag { from { opacity: 0; transform: translateX(-50%) translateY(6px) rotate(-6deg); } }
+/* the legend's: an ink stamp with a tick */
+.sg-stamp { position: absolute; right: 4%; top: 4%; width: 30px; height: 30px; display: grid; place-items: center; border: 2.5px solid var(--berry); border-radius: 50%;
+  color: var(--berry-ink); background: rgba(255,250,240,.7); font: 700 1.3rem/1 var(--font-hand); font-style: normal; transform: rotate(-12deg); }
+.sg-sign.flip .sg-stamp { animation: pb-sg-stamp .4s .1s cubic-bezier(.3,1.6,.5,1) backwards; }
+@keyframes pb-sg-stamp { from { opacity: 0; transform: scale(1.8) rotate(-30deg); } }
+.sg-stamp[hidden], .sg-tag[hidden], .sg-foot[hidden] { display: none; }
+.sg-foot { margin-top: 10px; }
+.sg-count { display: flex; align-items: center; gap: 8px; margin: 0; font: 700 1.2rem/1.1 var(--font-hand); color: var(--ink); }
+.sg-pips { display: inline-flex; gap: 5px; }
+.sg-pips i { width: 14px; height: 14px; border-radius: 50%; border: 2px solid var(--berry); background: transparent; transition: background .25s; }
+.sg-pips i.on { background: var(--berry); }
+.sg-log { min-height: 2.5em; margin: 6px 0 0; font-size: 1rem; line-height: 1.25; color: var(--ink-soft); }
+.sg-log b { font-family: var(--font-hand); font-size: 1.15rem; color: var(--ink); }
+.sg-log b.right { color: var(--berry-ink); }
+.sg-gentle { font-family: var(--font-hand); font-size: 1.1rem; color: var(--pencil); }
+/* the end card: the stamp, the place's own line, what the lead means */
+.sg-end { margin-top: 12px; padding: 12px 14px 14px; background: var(--cream) var(--grain); border-radius: 3px; box-shadow: var(--shadow-paper); transform: rotate(.5deg); text-align: center; }
+.sg-end[hidden] { display: none; }
+.sg-end.in { animation: pb-sg-end .45s cubic-bezier(.3,1.4,.5,1); }
+@keyframes pb-sg-end { from { opacity: 0; transform: translateY(14px) rotate(-2deg); } }
+.sg-end-stamp { font-size: 1.5rem; margin-bottom: 4px; }
+.sg-end-line { margin: 6px 0 4px; font: 700 1.3rem/1.15 var(--font-hand); color: var(--ink); }
+.sg-end-lead { margin: 0 0 10px; line-height: 1.2; }
+.sg-end-btn { min-width: 60%; }
+@media (prefers-reduced-motion: reduce) {
+  .pb-sg-mark span, .sg-sign.flip .sg-sign-art, .sg-sign.flip .sg-tag, .sg-sign.flip .sg-stamp, .sg-end.in { animation: none; }
+}
