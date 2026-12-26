@@ -14,6 +14,26 @@ Ideas, open questions and unbuilt plans. Nothing here is decided. When Monti app
 
 ## Ideas
 
+- **Holidays, the rest of the list** (Monti liked Claude's list on 2026-12-25 with the changes in
+  [DECISIONS.md](DECISIONS.md); Christmas, New Year, Valentine's Day, Lunar New Year and Easter are built (1.23.0, with the heart petals, the paper dragon and the wobbling egg); May Day, World Migratory Bird Day, Pride and the Fourth of July with their hats in 1.24.0; Wattle Day, the Day of the Dead, Diwali and Halloween (witch hats, bats, a witch) in 1.25.0; Bonfire Night, Thanksgiving and Hanukkah in 1.26.0; that is the whole list). Proposed lengths:
+  New Year (December 27 to January 1, fireworks; built in 1.22.0), Lunar New Year (15 days, red lanterns),
+  Valentine's Day (3 days, a heart garland), Easter (Good Friday to Easter Monday, painted eggs), Pride (all of June,
+  all three US homes), Fourth of July (July 3 to 5, fireworks on the 4th, all three US homes), Halloween (the week up to
+  October 31), Day of the Dead (November 1 and 2, Desert Canyon), Diwali (5 days, oil lamps), Hanukkah (8 nights, one
+  more candle each night, a switch that starts off), Thanksgiving (a week, harvest display, US homes), May Day and
+  Bonfire Night (3 days each, English Hedgerow), Wattle Day (a week from September 1, Outback; Australia Day skipped),
+  World Migratory Bird Day (second Saturdays of May and October, paper bird garlands, Rainforest Lodge, no country
+  named). Motion ideas, all approved by Monti ("All", 2026-12-25): lights that twinkle (built),
+  a bird in a tiny Santa hat (built; December 16 to 30, then a party hat on December 31 and January 1), heart petals drifting (Valentine's), an egg that wobbles when tapped (Easter), a rainbow
+  pinwheel or flag in the breeze (Pride), flickering flames (Hanukkah, Diwali), marigold petals and monarchs (Day of
+  the Dead), tumbling leaves (Thanksgiving), bats at dusk, a flickering pumpkin and a rare witch across the moon
+  (Halloween), a paper dragon gliding past (Lunar New Year), sparklers and distant fireworks (Bonfire Night), a big
+  flock crossing the sky (Migratory Bird Day). Big ones stay rare and pass behind the porch like the birds.
+  Holiday hats for later holidays, Monti's picks from Claude's list (2026-12-25): "Flower crown seems nice. Price
+  rainbow bow is good. 4th of July top hat is good. Explorer hat is good. Leave the rest of for now", then "Witch hat
+  is good too". So: a flower crown (May Day), a rainbow bow (Pride), a star-spangled top hat (Fourth of July), a tiny
+  explorer's hat (Migratory Bird Day; drawn as a soft birdwatcher's hat after Monti swapped out the first pith helmet) and a witch hat (Halloween), each arriving with its holiday. The rest of the
+  list (heart headband, bunny ears, wattle sprig, marigold crown, bobble hat, leaf crown) is left out for now.
 - **Random trip pick** (Monti's original idea, 2026-11-29): "Sessions on vacation could randomly select a bird you
   saw and add it to your home list." The game uses a player pick instead (decided 2026-12-19). The engine still
   supports a random pick, so this could come back as an option.
@@ -89,6 +109,15 @@ Ideas, open questions and unbuilt plans. Nothing here is decided. When Monti app
   - Tag the months of the second-wave birds as they land (wintering, breeding and passage birds among the 36).
 
 ## Critic leftovers (latest round of each part)
+
+**Porch views (1.20.0)**, final critic after 3 loops (out of 10), then a polish pass on the shapes it flagged (not
+re-scored): Hardwood woods 6.5, Salt marsh shore 8, Redwood grove 7, Mountain lake 7.5, Adobe town 7.5, Cottonwood
+creek 7, Village green 7, Seaside 7.5, Jungle river 7, Volcano view 7, Gum creek 7.5, Bush coast 7.5. Leftovers:
+woods' middle trees still a little toy-like and the band busy; redwoods have no open sky and spring is close to
+summer; the desert monsoon clouds touch the top-left toy zone; village and seaside crowd their buildings into a band
+with an empty lower meadow; jungle river water still reads a little flat; outback creek gum and coast headland fill
+part of the top-left zone; a "bush coast" is a loose fit for an "outback station" region (Monti may prefer another
+theme). The new views run 100-180 KB per SVG with a season, at or above the classic views' top.
 
 Latest scores, ours vs benchmark, out of 10:
 
@@ -239,8 +268,19 @@ What the critics still want:
   are hard to tell apart at phone size (sky and light per season, bare trees in March); the rare moment could still
   be bigger (a chime, a one-off keepsake); the budgie's back should be scalloped, not spotted; on Travel, use a
   colour other than gold for "in season".
+- **Stays and wilderness scenes (1.28.0)**, third critic round: Travel 6.5/10, stay porch 7, Hokkaido 7.5, Andes 6,
+  New Zealand 7. Left over: "Who comes home?" is still a long list of tall cards (a 3-column grid would help) and its
+  dots mean "shy" here but rarity on the desk; the stay postcard shows a heart row, a tally line and "2 of 2 invites
+  used" together, which reads as three counts; a desk place card runs past the nav bar before "Plan a stay"; "To the
+  porch" could be "See this porch"; the permit doesn't say an expedition brings no invite; the Andes scene still reads
+  more as jungle than farm (a tin-roofed shed or feeding-station sign), its legend sign (a small hummingbird squiggle)
+  doesn't read (a dropped spatule tail feather would); the Hokkaido low birch branch shows only its dashes and looks
+  like a dotted pointer; the New Zealand kākāpō chews look like cotton balls and the tree-fern fronds top right hang
+  from nothing; the recap card's tape sits over the title's first line.
 
 ## Known bugs
 
+- A female bird's card on the porch can show the male's journal note under her own text (seen 2026-12-26 on a female
+  Passerini's Tanager: "Black velvet… He sits…").
 - A bird on a back-row trellis seat (spot 3) can stand in front of the expedition souvenirs on the railing (seen
   2026-12-23 with the carved owl and the gourd; the trellis's second seat could also cover the third souvenir).

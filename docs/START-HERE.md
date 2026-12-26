@@ -4,8 +4,78 @@
 porch, wait for birds, photograph them, run a bird-feeder livestream, and travel to bring new birds home.
 114 real species across 6 regions (6 of them owls that come at night), plus 18 rare birds on 3 expeditions. Plain web code (no build step) wrapped as a signed Android app.
 
-## Status (2026-12-23)
+## Status (2026-12-26)
 
+- **Version 1.28.0** (2026-12-26): **trips are stays.** Book 3 hours, 1, 2 or 3 days or a week; your porch moves to
+  that place (its view, which you can change any time, its seasons, holidays and birds), starts bare with an option to
+  set out your home setup, and home pauses (grants too). Each full day earns one invite home, 3 hours earns half, and
+  halves carry over; tap "Invite home" on a bird. "Go home" on the Travel tab ends a stay early (full days count).
+  Expeditions are now 3-hour wilderness trips with a scene per place instead of the porch. Save version 14 (old saves
+  upgrade; a trip under way finishes the old way). See [DESIGN.md](DESIGN.md), "Travel".
+- **Version 1.27.0** (2026-12-25): the Travel desk hints at holidays kept at other homes. A "Holidays elsewhere" card
+  lists those on now and those starting within a month (or, when none are, the next one), with where, when and a
+  short line on what each holiday is; destination cards add "Pride on now" or "Bonfire Night in 3 days". Hanukkah is
+  hinted at everywhere until the player turns it on or off. Nothing shows while every holiday is switched off. No save
+  version change.
+- **Version 1.26.0** (2026-12-25): three more holidays: Bonfire Night at the English Hedgerow (a tin storm lantern,
+  sparklers, a bonfire far off, small fireworks over the village), Thanksgiving at the three US homes (a bundle of dried corn, tumbling leaves) and
+  Hanukkah at every home behind a switch that starts off (a paper star garland, a menorah that lights one more candle
+  each night). No save version change.
+- **Version 1.25.0** (2026-12-25): four autumn holidays: Wattle Day at the Outback Station (golden wattle), the Day
+  of the Dead at Desert Canyon (papel picado, marigolds, monarchs), Diwali (a paper star lantern, an oil lamp) and
+  Halloween (a pumpkin lantern, paper bats, bats and a rare witch in the sky, witch hats) at every home. No save version
+  change.
+- **Version 1.24.0** (2026-12-25): four more holidays with their hats: May Day at the English Hedgerow (a May garland,
+  flower crowns), World Migratory Bird Day at the Rainforest Lodge (a paper bird mobile, a rare flock, soft birdwatcher's hats),
+  Pride (a rainbow windsock, rainbow bows) and the Fourth of July (bunting, top hats, red, white and blue fireworks) at
+  the three US homes. Settings shows only the home's own holidays. No save version change.
+- **Version 1.23.0** (2026-12-25): three more holidays on the porch, every home: Valentine's Day (a paper heart
+  garland, heart petals drifting past), Lunar New Year (red paper lanterns that glow at night, a rare paper dragon) and
+  Easter (painted eggs, tap the big one to make it wobble, a spring wreath). Easter and Lunar New Year move each year
+  and are worked out on the phone. No save version change.
+- **Version 1.22.3** (2026-12-25): song marks fixed (Monti: "let's check bird singing lines. They appear to be
+  backwards"). A bird facing left drew its notes, coos and shout lines the wrong way round, back over its own head;
+  now they leave the bill the same way as on a bird facing right. And where a long bill reaches the edge of the
+  drawing (the blue jay, doves, thrashers), the marks rise above the bill instead of being pushed back over the
+  face. No save version change.
+- **Version 1.22.2** (2026-12-25): a bird in a holiday hat keeps the hat in its photos, also after the holiday
+  (Monti: "Santa hats are not making their way into pictures either ... players might expect to see that in the
+  photo"). Older photos look as before. No save version change.
+- **Version 1.22.1** (2026-12-25): New Year's redrawn in silver and gold (Monti: "Let's go with a silver and gold
+  look like sparkles"): a black and gold year banner as the focus, white string lights on the beam and the railing,
+  thin gold and silver spirals, gold and white fireworks, nothing on the floor. Settings has one "All holidays"
+  switch that turns every holiday off. No save version change.
+- **Version 1.22.0** (2026-12-25): **New Year** on the porch from December 27 to January 1 (streamers, a year banner,
+  a paper chain and confetti) with fireworks on New Year's Eve and New Year's night, and about one visitor in four
+  comes in a hat: a Santa hat from December 16 to 30, a party hat on December 31 and January 1. Both have a switch and a preview in Settings. No save change. See
+  [DESIGN.md](DESIGN.md), "Holidays".
+
+- **Version 1.21.0** (2026-12-25): **holiday decorations**, starting with Christmas. From December 13 to 26 by the
+  phone's date every porch gets coloured bulbs along the beam (they twinkle after dark), a wreath on the corner post
+  and greenery with bows on the railing, each home its own way (holly in England, a chile wreath and luminarias in the
+  desert, poinsettias at the lodge, gum leaves and tinsel in the Outback). Santa's sleigh crosses the sky from 6 PM on
+  Christmas Eve to 6 AM on Christmas morning. Settings has a switch per holiday and a "Preview on the porch" to see
+  any holiday and time of day at once, Santa included. No save version change (an optional `holidays` field). See
+  [DESIGN.md](DESIGN.md), "Holidays"; the rest of the holiday list is in [BACKLOG.md](BACKLOG.md).
+- **Version 1.20.0** (2026-12-25): **porch views**. Every home region has two new views from the porch beside the one
+  it always had, 18 in all, each with its own seasons: Eastern Backyard (Hardwood woods, Salt marsh shore), Pacific
+  Coast (Redwood grove, Mountain lake), Desert Canyon (Adobe town, Cottonwood creek), English Hedgerow (Village green,
+  Seaside), Rainforest Lodge (Jungle river, Volcano view) and Outback Station (Gum creek, Bush coast). You pick one
+  when you choose a home or move house, and can change it any time for free on the Travel screen ("Porch view").
+  A view is scenery only: birds, prices and seasons stay the region's. Current players keep the view they have. No
+  save version change (an optional `homeView` field). Birds flying past stay behind the porch and everything on it
+  in every view (tested). Built over 3 builder and critic loops per region, then a final critic and a polish pass:
+  final scores 6.5 to 8 of 10 (see [BACKLOG.md](BACKLOG.md)). See [DESIGN.md](DESIGN.md), "Porch views".
+- **Version 1.19.0** (2026-12-25): male and female nicknames. A species whose female looks different now has a
+  nickname for him and another for her, and the player can rename any bird from its journal page (or name it before
+  the porch does). The porch's bird card shows the visiting bird's own name. Names are kept in the save (an optional
+  `nick` field on journal entries, no save version change).
+- **Version 1.18.2** (2026-12-25): the star tag under fixed-up porch pieces is gone. Each of the 19 furniture pieces and
+  toys now shows its level in its own art, in three small steps (Spruced up, Hand-painted, Heirloom): for example
+  the pinwheel gets a brass pin, then painted dots and a slightly bigger head, then streamers; the rocking chair a
+  knitted throw, then painted flowers, then a gilded rail. The pieces keep their size and perches. The Shop and the
+  piece's card show the upgraded look and still name the level. No save change. Fresh critic over 3 loops: 6 → 6.5
+  → 6.5/10, then a polish pass on its must-fix points (not re-scored).
 - **Version 1.18.1** (2026-12-24): Remorce's PR 34. "Download .json" on Android no longer closes the app and leaves an
   empty file on a long game (the text waits in a temp file in the app's private cache); an import keeps both games
   (new kept slot `porchlight.save.before-update`), a full phone leaves storage as it was, and "Put this one back" brings

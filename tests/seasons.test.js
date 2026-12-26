@@ -117,18 +117,19 @@ test('seasons: the season turning and a migrant coming back are events, and the 
   assert.ok(back && back.speciesId === 'ruby_throated_hummingbird' && back.awayMs > 60 * DAY, JSON.stringify(back));
 });
 
-test('trips: a trip in January almost never sights the summer migrants; in July they are as likely as any bird', () => {
+test('trips: on a stay in January the summer migrants hardly come; in July they are as likely as any bird', () => {
   const count = t => {
     let n = 0;
-    for (let seed = 1; seed <= 150; seed++) {
+    for (let seed = 1; seed <= 30; seed++) {
       const s = home(t, 'english_hedgerow', seed);
-      assert.equal(E.actions.startTrip(s, { regionId: 'eastern_backyard' }, t).ok, true);
-      if (s.trip.plan.some(p => p.speciesId === 'ruby_throated_hummingbird' || p.speciesId === 'baltimore_oriole')) n++;
+      assert.equal(E.actions.startTrip(s, { regionId: 'eastern_backyard', lengthId: '1d' }, t).ok, true);
+      E.advance(s, t + 23 * HOUR);
+      for (const id of ['ruby_throated_hummingbird', 'baltimore_oriole']) n += s.journal[id]?.awayVisits || 0;   // their visits there
     }
     return n;
   };
   const jan = count(JAN), jul = count(JUL);
-  assert.ok(jul > 3 * jan, `jan ${jan} jul ${jul}`);
+  assert.ok(jul > 4 * jan, `jan ${jan} jul ${jul}`);
 });
 
 test('grants: never ask to log visits of a bird that is away for the season', () => {

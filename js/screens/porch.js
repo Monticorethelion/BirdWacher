@@ -4,17 +4,27 @@
 import * as E from '../engine.js';
 import { count, shortCall, withA, withThe } from '../ui.js';
 import { ITEM_BY_ID } from '../data/items.js';
-import { BIRD_BY_ID, REGIONS } from '../data/birds.js';
+import { BIRD_BY_ID, BIRDS_BY_REGION, REGIONS } from '../data/birds.js';
+import { VIEW_BY_ID } from '../data/views.js';
 import { RARE_LOOK_NAMES, RARE_LOOK_NOTES, SEASON_LOOKS, SEASON_NOTES } from '../data/seasons.js';
-import { EXPEDITIONS, EXPEDITION_BIRD_BY_ID } from '../data/expeditions.js';
-import { souvenirSVG } from '../art/expedition.js';
-import { backdropSVG, porchLayersSVG, porchPlacement, PORCH_ANCHORS, seasonFxSVG } from '../art/scenery.js';
+import { EXPEDITIONS, EXPEDITION_BY_ID, EXPEDITION_BIRD_BY_ID } from '../data/expeditions.js';
+import { souvenirSVG, expeditionBirdSVG } from '../art/expedition.js';
+import { wildernessSVG, wildSignSVG, WILD_SPOTS, WILD_Q } from '../art/wilderness.js';
+import { backdropSVG, porchLayersSVG, porchPlacement, PORCH_ANCHORS, seasonFxSVG, holidayFxSVG, flockSVG, batsSVG, witchSVG, moonSpot, holidayTapSpot } from '../art/scenery.js';
 import { itemSVG, ITEM_PERCH, ITEM_PERCH2, camBirdW, OWL_BOX_DOOR } from '../art/items.js';
 import { birdSVG, birdAnchor, birdHeldReach, keepsakeSVG } from '../art/bird.js';
-import { h, esc, openSheet, fmtNum, fmtDuration, hash01, shortfall, reduceMotion } from '../ui.js';
+import { h, esc, openSheet, fmtNum, fmtDuration, shortTime, hash01, shortfall, reduceMotion } from '../ui.js';
 import { ICONS } from '../art/icons.js';
 import { note, recentRecap } from './notify.js';
-import { beforeNotes } from './xwords.js';
+import { beforeNotes, hintLine, hintWord, legendWords } from './xwords.js';
+import { nickFor } from './nicknames.js';
+import { santaSVG } from '../art/santa.js';
+import { dragonSVG } from '../art/dragon.js';
+import { HOLIDAY_BY_ID, santaFlying, fireworksOn, hatsOn, visitorHat, hanukkahNight, HATS } from '../data/holidays.js';
+import { fireworkSVG, fireworkTrailSVG, FIREWORK_COLORS, FIREWORK_KINDS } from '../art/fireworks.js';
+// the year New Year's decorations welcome: from December 27 it is next year, on January 1 this one
+const newYearOf = (t) => { const d = new Date(t); return d.getFullYear() + (d.getMonth() === 11 ? 1 : 0); };
+import { getPreview, setPreview } from '../preview.js';
 
 const W = 390, H = 560;
 // Birds are drawn by their real size, the same rule the livestream cam uses (camBirdW: real length in cm, corrected for
@@ -45,6 +55,15 @@ function seasonTag(v) {
   return sl && (look === sl.variant || (sl.fVariant && look === sl.fVariant)) ? `<span class="pb-tag">${esc(sl.label)} plumage</span>` : '';
 }
 const seasonWord = (season) => ({ fall: 'autumn', dry: 'dry-season', green: 'rainy-season' })[season] || season;
+/** v14: the time left on a trip, as the luggage tag says it: "1 day 4 h", "5 h 20 min", "12 min". */
+export function leftWords(ms) {
+  const m = Math.max(0, Math.ceil(ms / 60000)), d = Math.floor(m / 1440), h = Math.floor((m % 1440) / 60), mm = m % 60;
+  if (d) return `${d} day${d > 1 ? 's' : ''}${h ? ` ${h} h` : ''}`;
+  if (h) return `${h} h${mm ? ` ${mm} min` : ''}`;
+  return m <= 1 ? 'a minute' : `${m} min`;
+}
+// v14: a trip porch left bare on arrival offers the home setup once per trip (dismissed: the trip's start time)
+const BARE_KEY = 'pb-bare-dismissed';
 /** Set while the porch is on screen, so the away recap can gather gifts with the porch's own animation. */
 export const porchHooks = { collectAll: null };
 
@@ -262,6 +281,7 @@ const SOUV_X = 40 / 390, SOUV_W = 0.13;   // on the railing at the far left, cle
 const SOUV_STEP = SOUV_W + 0.01;            // each expedition has its own place on the rail, left to right in EXPEDITIONS order, so none overlap and none move
 const SOUV_SEEN_KEY = 'pb-souvenirs-seen';   // souvenirs already welcomed with a glow and a note
 function porchSouvenirs(s) {
+  if (E.awayFromHome(s)) return [];   // v14: they stay on the home porch's rail while you are away
   s = beforeNotes(s);   // a souvenir waits for the field notes' reveal
   return EXPEDITIONS.map((ex, slot) => ({ expedition: ex, slot, x: SOUV_X + slot * SOUV_STEP }))
     .filter(v => s.expeditions && s.expeditions[v.expedition.id] && s.expeditions[v.expedition.id].souvenir)
@@ -290,23 +310,34 @@ export function mount(el, ctx) {
   const { store } = ctx;
   const now = () => ctx.now();
   const st = () => store.get();
-  const homeNow = () => st().homeRegion || 'eastern_backyard';   // read each time: another open tab can move house
+  // v14: the porch is wherever you are staying (its region's scenery, seasons and holidays), else home; on an
+  // expedition it is the wilderness (no porch, no feeder, none of your things)
+  const where = () => E.porchRegionOf(st()) || 'eastern_backyard';
+  const wildId = (s = st()) => (E.onExpedition(s) && s.expedition && EXPEDITION_BY_ID[s.expedition.expeditionId] ? s.expedition.expeditionId : null);
+  const regionName = id => (REGIONS.find(r => r.id === id) || {}).name;
 
   el.innerHTML = '';
   const root = h(`<div class="porch">
     <div class="porch-head">
       <div class="porch-head-text">
-        <div class="porch-title"><span class="label pb-where" role="heading" aria-level="1"></span><span class="note pb-when"></span></div>
+        <div class="porch-title"><span class="label pb-where" role="heading" aria-level="1">${esc(regionName(where()) || 'My porch')}</span><span class="note pb-when"></span></div>
         <div class="note pb-status" aria-live="polite"></div>
       </div>
+      <button class="pb-trip-tag" hidden><i class="pb-trip-hole" aria-hidden="true"></i><span class="pb-trip-k"></span><span class="pb-trip-left"></span><span class="pb-trip-sub"></span></button>
       <button class="btn secondary small pb-arrange">Arrange</button>
     </div>
     <div class="porch-scene">
       <div class="pb-box">
-        <div class="pb-backdrop"></div><div class="pb-sfx"></div><div class="pb-sky"></div><div class="pb-porch"></div><div class="pb-yard"></div><div class="pb-frame"></div><div class="pb-items"></div><div class="pb-moths" aria-hidden="true"></div><div class="pb-spots"></div><div class="pb-birds"></div><div class="pb-gifts"></div>
+        <div class="pb-backdrop"></div><div class="pb-sfx"></div><div class="pb-hfx"></div><div class="pb-sky"></div><div class="pb-porch"></div><div class="pb-yard"></div><div class="pb-wild"></div><div class="pb-frame"></div><div class="pb-items"></div><div class="pb-moths" aria-hidden="true"></div><div class="pb-spots"></div><div class="pb-birds"></div><div class="pb-gifts"></div>
         <span class="pb-empty-note" hidden><b>empty!</b><small>fill me up below</small></span>
       </div>
+      <div class="pb-preview" hidden role="status"><span class="pb-preview-text"></span><button class="btn small pb-preview-done">Done</button></div>
       <button class="pb-guests" hidden aria-label="Invited birds you are expecting"></button>
+      <div class="pb-bare paper" hidden role="group" aria-label="A bare porch"><i class="tape"></i>
+        <button class="pb-bare-x" aria-label="Not now">${ICONS.close}</button>
+        <p class="pb-bare-text"></p>
+        <div class="pb-bare-btns"><button class="btn sun small" data-act="home-setup">Set out my home setup</button></div>
+      </div>
     </div>
     <div class="porch-panel">
       <button class="pb-jar" aria-label="Feeder and seed"><span class="pb-jar-svg"></span></button>
@@ -314,6 +345,11 @@ export function mount(el, ctx) {
         <div class="pb-seed-name label"></div>
         <div class="pb-seed-sub note"></div>
         <button class="btn small pb-refill"></button>
+      </div>
+      <div class="pb-wild-panel" hidden>
+        <b class="label">Your things stayed home</b>
+        <span class="note pb-wild-sub"></span>
+        <button class="btn secondary small pb-wild-kit">Field notes &amp; route</button>
       </div>
       <div class="pb-actions">
         <button class="btn sun small pb-collect" hidden></button>
@@ -325,7 +361,7 @@ export function mount(el, ctx) {
   const $ = sel => root.querySelector(sel);
   const scene = $('.porch-scene'), backdropEl = $('.pb-backdrop'), itemsEl = $('.pb-items'), spotsEl = $('.pb-spots'),
     birdsEl = $('.pb-birds'), giftsEl = $('.pb-gifts'), yardEl = $('.pb-yard'), skyEl = $('.pb-sky'), boxEl = $('.pb-box'),
-    porchEl = $('.pb-porch'), frameEl = $('.pb-frame');
+    porchEl = $('.pb-porch'), frameEl = $('.pb-frame'), wildEl = $('.pb-wild');
   const birdEls = new Map();   // visitorId -> {el, art, pose, spec}
   const giftEls = new Map();   // giftId -> el
   const firstVisit = new Set();
@@ -339,26 +375,45 @@ export function mount(el, ctx) {
     return list;
   }
   function renderPorch(force) {
-    const s = st(), home = homeNow(), tod = E.timeOfDay(now()), empty = E.feederInfo(s, now()).empty;
+    const s = st(), wild = wildId(s);
+    if (wild) return renderWild(s, force, wild);
+    if (root.classList.contains('wild')) { root.classList.remove('wild'); wildEl.innerHTML = ''; wildKey = ''; backdropEl.dataset.key = ''; $('.pb-where').style.fontSize = ''; }
+    // a holiday preview (Settings) changes only the scenery: the time of day it shows and the holiday it is dressed for
+    const pv = getPreview();
+    const home = where(), away = E.awayFromHome(s);   // v14: on a stay, the place you are staying at
+    const tod = pv ? pv.timeOfDay : E.timeOfDay(now()), empty = E.feederInfo(s, now()).empty;
     const season = E.seasonOf(home, now());
-    const souv = porchSouvenirs(s);
+    const holiday = pv ? pv.holiday : (E.holidayOf(s, now())?.id || null);   // the porch dressed for a holiday (by the phone's date), looks only
+    showPreviewBar(pv);
+    const souv = away ? [] : porchSouvenirs(s);   // the expedition souvenirs stand on the home porch's rail: not on a trip porch
     const roost = s.visitors.find(isRoost);
-    const key = JSON.stringify([home, tod, season, s.porch.feeder.itemId, s.porch.spots, s.upgrades, arranging, E.nextSpotPrice(s), empty, souv.map(x => x.souvenir.id), roost ? [roost.id, E.visitorLook(roost)] : null]);
+    const view = E.porchViewOf(s) || home;   // the porch view the player picked (scenery only): at home, or on this stay
+    const key = JSON.stringify([home, view, tod, season, holiday, newYearOf(now()), !!pv, s.porch.feeder.itemId, s.porch.spots, s.upgrades, arranging, E.nextSpotPrice(s), empty, souv.map(x => x.souvenir.id), roost ? [roost.id, E.visitorLook(roost)] : null]);
     if (key === porchKey && !force) return false;
     porchKey = key;
     root.dataset.time = tod;
     root.dataset.season = season;
-    $('.pb-where').textContent = REGIONS.find(r => r.id === home)?.name || 'My porch';
-    $('.pb-when').textContent = '· ' + seasonWord(season) + ' ' + TOD_WORD[tod];
+    root.classList.toggle('away', away);
+    const wn = $('.pb-where'), name = regionName(home) || 'My porch';
+    if (wn.textContent !== name) wn.textContent = name;
+    $('.pb-when').textContent = seasonWord(season) + ' ' + TOD_WORD[tod];   // (the "· " in front is CSS: on a stay this goes on its own line, no bullet)
     const list = placedList(s);
     // layers, back to front: the view, birds crossing the sky, railing + boards, birds on the railing,
     // the porch frame (posts, beam, eave), then placed items and the porch birds
-    if (backdropEl.dataset.key !== home + tod + season) {
-      backdropEl.innerHTML = backdropSVG(home, { timeOfDay: tod, season, porch: false, foreground: false }); backdropEl.dataset.key = home + tod + season;
-      $('.pb-sfx').innerHTML = seasonFxSVG(home, { season, timeOfDay: tod });   // snow, petals, leaves or rain drifting past
+    if (backdropEl.dataset.key !== home + view + tod + season) {
+      backdropEl.innerHTML = backdropSVG(home, { timeOfDay: tod, season, view, porch: false, foreground: false }); backdropEl.dataset.key = home + view + tod + season;
+      $('.pb-sfx').innerHTML = seasonFxSVG(home, { season, timeOfDay: tod, view });   // snow, petals, leaves or rain drifting past
     }
-    const layers = porchLayersSVG({ regionId: home, timeOfDay: tod, season, items: list });
+    const layers = porchLayersSVG({ regionId: home, timeOfDay: tod, season, holiday, year: newYearOf(now()), night: pv ? 8 : hanukkahNight(now()) || 8, items: list });
     porchEl.innerHTML = layers.floor; frameEl.innerHTML = layers.frame;
+    $('.pb-hfx').innerHTML = holidayFxSVG(holiday, { timeOfDay: tod, view });   // Valentine's petals drifting past
+    // Easter: tap the painted egg in the middle of the garland and it wobbles on its string
+    const tap = holidayTapSpot(home, holiday);
+    if (tap) {
+      const eb = h(`<button class="pb-holtap" aria-label="Painted egg" style="left:${((tap.x - tap.r) * 100).toFixed(2)}%;top:${((tap.y - tap.r * W / H) * 100).toFixed(2)}%;width:${(tap.r * 200).toFixed(2)}%;aspect-ratio:1"></button>`);
+      eb.onclick = (e) => { e.stopPropagation(); const g = frameEl.querySelector('.hol-wobble'); if (!g || reduceMotion()) return; g.getAnimations().forEach(a => a.cancel()); g.animate([{ transform: 'rotate(0)' }, { transform: 'rotate(14deg)' }, { transform: 'rotate(-10deg)' }, { transform: 'rotate(6deg)' }, { transform: 'rotate(-3deg)' }, { transform: 'rotate(0)' }], { duration: 1400, easing: 'ease-out' }); };
+      frameEl.appendChild(eb);
+    }
     // expedition souvenirs (each legend's keepsake: the carved owl, the carved gourd) stand at the left of the railing, each in its own place
     for (const x of souv) {
       const w = SOUV_W, hh = w * W / H;
@@ -381,7 +436,8 @@ export function mount(el, ctx) {
     const mothsEl = $('.pb-moths');
     mothsEl.innerHTML = '';
     if (dark) {
-      const spots = [[0.3, 0.07], [0.58, 0.06], [0.82, 0.075]];
+      const mothY = holiday ? 0.04 : 0;   // below a holiday strand, not in among its bulbs
+      const spots = [[0.3, 0.07 + mothY], [0.58, 0.06 + mothY], [0.82, 0.075 + mothY]];
       for (const p of list) if (p.id === 'lantern') { const pl = placements[p.spot]; spots.push([pl.left + pl.width * 0.5, pl.top + pl.height * 0.42], [pl.left + pl.width * 0.5, pl.top + pl.height * 0.42]); }
       spots.slice(0, tod === 'night' ? 7 : 4).forEach(([x, y], i) => {
         const r = hash01('moth' + i + x);
@@ -395,12 +451,13 @@ export function mount(el, ctx) {
       if (dark) for (const a of lanterns) { const d = Math.hypot(a.x - pl.anchor.x, (a.y - pl.anchor.y) * H / W); warm = Math.max(warm, 1 - d / 0.35); }
       const tier = p.spot === 'feeder' ? 0 : (s.upgrades[p.id] || 0);
       const occ = p.id === 'owl_box' && roost && roost.spot === p.spot ? { occupant: roost.speciesId, pose: 'sleep', variant: E.visitorLook(roost) || undefined } : {};
-      let art = itemSVG(p.id, { size: Math.round(pl.width * W), placed: true, timeOfDay: tod, warm: Math.max(0, warm), ...occ });
+      let art = itemSVG(p.id, { size: Math.round(pl.width * W), placed: true, timeOfDay: tod, warm: Math.max(0, warm), tier, ...occ });
       if (p.spot === 'feeder' && empty) art = emptyFeederArt(art);
-      const b = h(`<button class="pb-item ${p.spot === 'feeder' ? 'is-feeder' : ''}" data-spot="${p.spot}" data-item="${p.id}" aria-label="${esc(itemName(p.id))}"
+      // a fixed-up piece shows its level in its own art (itemSVG tier), so no badge sits on the porch; the name says it
+      const b = h(`<button class="pb-item ${p.spot === 'feeder' ? 'is-feeder' : ''}" data-spot="${p.spot}" data-item="${p.id}" aria-label="${esc(itemName(p.id))}${tier ? `, ${esc(E.upgradeInfo(s, p.id).tierName.toLowerCase())}` : ''}"
         style="left:${pl.left * 100}%;top:${pl.top * 100}%;width:${pl.width * 100}%;height:${pl.height * 100}%;z-index:${pl.z * 10}">
         ${art}
-        ${tier ? `<span class="pb-tier" aria-label="upgrade tier ${tier}"${tierLift(pl)}>${'✦'.repeat(tier)}</span>` : ''}${arranging && p.spot !== 'feeder' ? `<span class="pb-no" aria-hidden="true">${p.spot + 1}</span>` : ''}</button>`);
+        ${arranging && p.spot !== 'feeder' ? `<span class="pb-no" aria-hidden="true">${p.spot + 1}</span>` : ''}</button>`);
       b.onclick = e => { e.stopPropagation(); p.spot === 'feeder' ? openFeederSheet() : openItemCard(p.spot); };
       itemsEl.appendChild(b);
     }
@@ -430,11 +487,102 @@ export function mount(el, ctx) {
     return true;
   }
 
-  /** A piece standing at the very front of the boards: its tier tag tucks up inside the print's bottom edge. */
-  function tierLift(pl) {
-    const over = pl.top + pl.height + 0.008 - 0.968;   // the tag hangs ~0.8% below the piece; keep it above 96.8%
-    return over > 0 ? ` style="bottom:${((over / pl.height) * 100).toFixed(1)}%"` : '';
+  // ── v14: an expedition. The porch screen becomes the wilderness: no boards, no feeder, none of your things (Monti: "a
+  // bit more of a Wilderness trip"). The place is drawn in two layers (js/art/wilderness.js) with the birds found so far
+  // in between, each on its own spot; a first find stays a silhouette (the legend not even that: a small sign and a "?") until
+  // the field notes are opened, as on the travel desk's postcard. ──
+  /** Out in the wild the place's name keeps to one line: shrink it a little to fit, then ellipsize (CSS). */
+  function fitWhere() {
+    const wn = $('.pb-where');
+    wn.style.fontSize = '';
+    if (!root.classList.contains('wild')) return;
+    requestAnimationFrame(() => {
+      let size = parseFloat(getComputedStyle(wn).fontSize);
+      const floor = size * 0.76;
+      while (wn.scrollWidth > wn.clientWidth + 1 && size > floor) { size -= 1; wn.style.fontSize = size + 'px'; }
+    });
   }
+  let wildKey = '';
+  // the "?" on a first find is pinned just above and right of its own bird's head, a little pointer down to the crown,
+  // so it never floats off by a neighbour: HEAD_AT is the crown in the 100x100 art box, the bird facing right (unflipped)
+  const HEAD_AT = {
+    blakistons_fish_owl: [78, 18], red_crowned_crane: [66, 9], whooper_swan: [72, 9], stellers_sea_eagle: [70, 22],
+    crested_kingfisher: [62, 14], ural_owl: [62, 10], marvelous_spatuletail: [62, 20], andean_cock_of_the_rock: [80, 28],
+    giant_antpitta: [60, 16], sword_billed_hummingbird: [66, 54], jocotoco_antpitta: [60, 19], plate_billed_mountain_toucan: [60, 20],
+    kakapo: [78, 30], takahe: [80, 32], hihi: [70, 34], kaka: [68, 14], kea: [76, 30], north_island_brown_kiwi: [62, 30],
+  };
+  const markAt = (id, flip) => { const [x, y] = HEAD_AT[id] || [50, 20]; return `left:${flip ? 100 - x : x}%;top:${y}%`; };
+  // the legend before it is named: only a sign of it in the scene with a little "?" over it (not a glowing button). Where
+  // wilderness.js draws the sign into the scene (wildSignSVG: the fish owl's eyes in the elm and its splash) the "?" goes by
+  // it; else this small sign goes under the "?": a whirr of wings by the feeder
+  const WQ_SIGN = {
+    andes_antpitta_farm: `<svg class="pb-wq-sign" viewBox="0 0 48 32" aria-hidden="true"><g fill="none" stroke-linecap="round"><path d="M14 12q6-8 12-2M34 12q-6-8-12-2" stroke="#fff" stroke-width="2.4" opacity=".7"/><path d="M12 18q8-4 12 0M36 18q-8-4-12 0" stroke="#fff" stroke-width="1.6" opacity=".45"/><path d="M8 9l-4-2M8 14l-5 0M40 9l4-2M40 14l5 0" stroke="#3b4a3a" stroke-width="1.2" opacity=".6"/></g><ellipse cx="24" cy="14" rx="3" ry="4.2" fill="#2f6a4e"/><path d="M24 18q-2 6-7 10M24 18q3 6 8 9" stroke="#2a2a30" stroke-width=".9" fill="none"/><circle cx="16.4" cy="28.4" r="2" fill="#2a3a7a"/><circle cx="32.6" cy="27.4" r="2" fill="#2a3a7a"/></svg>`,
+  };
+  const HOVERING = new Set(['sword_billed_hummingbird', 'marvelous_spatuletail']);   // in the air at a flower or feeder: no shadow under them
+  function renderWild(s, force, wild) {
+    const tod = E.timeOfDay(now()), ex = EXPEDITION_BY_ID[wild];
+    const key = JSON.stringify(['wild', wild, tod]);
+    if (key === porchKey && !force) return false;
+    porchKey = key;
+    if (arranging) { arranging = false; root.classList.remove('arranging'); for (const n of [birdsEl, yardEl, giftsEl]) n.inert = false; $('.pb-arrange').textContent = 'Arrange'; $('.pb-arrange').classList.remove('sun'); }
+    root.classList.add('wild'); root.classList.remove('away');
+    root.dataset.time = tod; root.dataset.season = '';
+    const wn = $('.pb-where');
+    if (wn.textContent !== ex.name) wn.textContent = ex.name;
+    $('.pb-when').textContent = TOD_WORD[tod];   // (hidden out here: the time leads the status line instead)
+    fitWhere();
+    if (backdropEl.dataset.key !== 'wild' + wild + tod) {
+      backdropEl.innerHTML = wildernessSVG(wild, { timeOfDay: tod }); backdropEl.dataset.key = 'wild' + wild + tod;
+      // snow drifting past the hide's window in Hokkaido (the same falling snow as a winter porch)
+      $('.pb-sfx').innerHTML = wild === 'hokkaido_marsh' ? seasonFxSVG('eastern_backyard', { season: 'winter', timeOfDay: tod }) : '';
+    }
+    $('.pb-hfx').innerHTML = '';
+    porchEl.innerHTML = '';
+    frameEl.innerHTML = wildernessSVG(wild, { timeOfDay: tod, layer: 'front' });
+    itemsEl.innerHTML = ''; spotsEl.innerHTML = ''; $('.pb-moths').innerHTML = '';
+    placements = {};
+    $('.pb-empty-note').hidden = true;
+    wildKey = '';
+    syncWild(s);
+    return true;
+  }
+  function syncWild(s) {
+    const wild = wildId(s), xs = wild ? E.expeditionStatus(s, now()) : null;
+    const key = xs ? JSON.stringify([wild, xs.sightings, xs.newSightings]) : '';
+    if (key === wildKey) return;
+    const before = wildKey ? new Set(JSON.parse(wildKey)[1]) : null;   // a bird revealed while we watch rustles in
+    wildKey = key;
+    wildEl.innerHTML = '';
+    if (!xs) return;
+    wildEl.dataset.x = wild;   // the first finds' silhouettes take this place's own dark (styles/porch.css)
+    const spots = WILD_SPOTS[wild] || {}, fresh = new Set(xs.newSightings), words = legendWords(wild);
+    for (const id of xs.sightings) {
+      const b = EXPEDITION_BIRD_BY_ID[id], sp = spots[id];
+      if (!b || !sp) continue;
+      const isNew = !!before && !before.has(id), hh = sp.w * W / H;
+      let el;
+      if (fresh.has(id) && b.legend) {
+        // the legend's first find is not even drawn: only a sign of it with a small "?" where it showed up ("something at the stream")
+        const q = WILD_Q[wild] || { x: sp.x, y: sp.y - hh / 2 };
+        const big = wildSignSVG(wild, { timeOfDay: E.timeOfDay(now()) });   // a sign drawn into the scene itself (eyes in the elm...)
+        if (big) wildEl.appendChild(h(big));
+        el = h(`<button class="pb-wq${isNew ? ' fresh' : ''}${big ? ' scene' : ''}" data-x="${esc(wild)}" style="left:${(q.x * 100).toFixed(2)}%;top:${(q.y * 100).toFixed(2)}%" aria-label="${esc(cap(words.spot))}">${big ? '' : WQ_SIGN[wild] || ''}<i class="pb-wq-mark" aria-hidden="true">?</i></button>`);
+        el.onclick = e => { e.stopPropagation(); note(cap(words.sighting)); };
+      } else {
+        const found = !fresh.has(id);
+        const label = found ? `${b.name}, found on an earlier expedition` : `A bird I haven't found before: ${hintLine(b)}`;
+        el = h(`<button class="pb-wbird${found ? '' : ' secret'}${isNew ? ' fresh' : ''}" style="left:${((sp.x - sp.w / 2) * 100).toFixed(2)}%;top:${((sp.y - hh) * 100).toFixed(2)}%;width:${(sp.w * 100).toFixed(2)}%;height:${(hh * 100).toFixed(2)}%" aria-label="${esc(label)}">
+          ${HOVERING.has(id) ? '' : '<i class="pb-wshadow" aria-hidden="true"></i>'}${expeditionBirdSVG(id, { size: 96, found, flip: !!sp.flip, prop: false })}${found ? '' : `<i class="pb-wmark" style="${markAt(id, !!sp.flip)}" aria-hidden="true">?</i>`}</button>`);
+        el.onclick = e => {
+          e.stopPropagation();
+          if (!reduceMotion()) { el.classList.remove('hop'); void el.offsetWidth; el.classList.add('hop'); }
+          note(found ? `${cap(/'s /.test(b.name) ? b.name : 'the ' + b.name)} again. I got it on film; the footage pays when I'm home.` : `Something ${hintLine(b)}... a ${hintWord(b)} bird I haven't found before. I'll know for sure when I open the field notes.`);
+        };
+      }
+      wildEl.appendChild(el);
+    }
+  }
+
   // ── birds ──
   function perchPoint(v, mirror = false) {
     if (v.spot === 'night') { const p = NIGHT_PERCH[(v.perch || 0) % NIGHT_PERCH.length]; return { x: p.x, y: p.y, flip: mirror ? !p.flip : p.flip, row: 1 }; }
@@ -595,11 +743,17 @@ export function mount(el, ctx) {
     const sr = scene.getBoundingClientRect(), br = boxEl.getBoundingClientRect();
     return br.height > 0 ? Math.max(0, (sr.top - br.top) / br.height) : 0.04;
   }
+  // Christmas: about one visitor in four comes in a tiny Santa hat (the same bird keeps it for its whole visit)
+  // about one visitor in four wears a holiday hat: a Santa hat from December 16 to 30, a party hat on December 31 and
+  // January 1 (js/data/holidays.js HATS); a preview shows its holiday's hat
+  function hatsNow() { const pv = getPreview(); if (pv) return HATS.filter(x => x.holiday === pv.holiday).map(x => x.id); return hatsOn(where(), now(), st().holidays); }
+  const hatOf = (v) => (v ? visitorHat(v.id, where(), now(), st().holidays, hatsNow()) : undefined);   // v14: the hats of the place you are staying   // its photos keep it (engine storePhoto)
   function drawPose(b, v, pose) {
-    if (b.pose === pose && b.drawnFlip === b.flip) return;
-    b.pose = pose; b.drawnFlip = b.flip;
+    const hat = hatOf(v);
+    if (b.pose === pose && b.drawnFlip === b.flip && b.drawnHat === hat) return;
+    b.pose = pose; b.drawnFlip = b.flip; b.drawnHat = hat;
     if (isRoost(v)) { b.art.innerHTML = ''; b.el.dataset.pose = pose; b.el.classList.add('roost'); return; }   // the owl box draws the face in its door
-    b.art.innerHTML = birdSVG(v.speciesId, { pose, size: 64, flip: b.flip, props: false, bath: bathAt(v.itemId), variant: b.look || undefined, morph: b.morph });
+    b.art.innerHTML = birdSVG(v.speciesId, { pose, size: 64, flip: b.flip, props: false, bath: bathAt(v.itemId), variant: b.look || undefined, morph: b.morph, hat });
     b.el.dataset.pose = pose;
     // over the dust bath a fluttering bird hangs a little higher, so its wingtips stay clear of the dish
     if (bathAt(v.itemId) === 'dust') b.el.dataset.bath = 'dust'; else delete b.el.dataset.bath;
@@ -686,7 +840,7 @@ export function mount(el, ctx) {
           const tx = br.left + (box.left + box.w / 2) * br.width, ty = br.top + (box.top + box.h) * br.height;
           const dx = tx - (from.left + from.width / 2), dy = ty - from.bottom, sc = box.w * br.width / from.width;
           yardReserve.set(b.speciesId, x);
-          b.art.innerHTML = birdSVG(b.speciesId, { pose: 'fly', size: 64, flip: dx < 0, variant: b.look || undefined, morph: b.morph });
+          b.art.innerHTML = birdSVG(b.speciesId, { pose: 'fly', size: 64, flip: dx < 0, variant: b.look || undefined, morph: b.morph, hat: b.drawnHat });
           const a = b.el.querySelector('.pb-bird-move').animate([
             { transform: 'none' }, { transform: `translate(${dx * 0.5}px, ${dy * 0.5 - 40}px) scale(${(1 + sc) / 2})`, offset: 0.5 },
             { transform: `translate(${dx}px, ${dy}px) scale(${sc})` }], { duration: 900, easing: 'cubic-bezier(.4,.2,.5,1)', fill: 'forwards' });
@@ -854,11 +1008,12 @@ export function mount(el, ctx) {
     if (E.waitingBirds(s, t).some(w => w.speciesId === id)) return `The ${name} is waiting on the railing for a free seat. It hops down as soon as one comes free.`;
     if (E.timeOfDay(t) === 'night') return `The ${name} is dozing on the railing.`;
     if (!row) return `The ${name} is about the garden.`;
-    const every = row.everyMs && isFinite(row.everyMs) ? ` It drops in about every ${fmtDuration(row.everyMs).replace(/ \d+s$/, '')}.` : '';
+    const every = row.everyMs && isFinite(row.everyMs) ? ` It drops in about every ${shortTime(row.everyMs)}.` : '';
     if (row.coolingUntil && row.coolingUntil > t) return `The ${name} was just here and is resting nearby.${every}`;
     return `The ${name} is eyeing the porch.${every}`;
   }
   function syncYard(s, t) {
+    if (wildId(s)) { for (const [id] of [...yard]) yardLeave(id); return; }   // v14: no railing out in the wild
     if (holding()) { yardFilled = true; yardRefresh = true; return; }   // after the recap they arrive one by one
     const rt = performance.now();
     if (rt < yardPause) return;
@@ -894,8 +1049,9 @@ export function mount(el, ctx) {
   function skyFlyby() {
     skyTimer = setTimeout(skyFlyby, 16000 + hash01('sky' + skyN) * 22000);
     const s = st(), t = now();
-    if (!mounted || document.hidden || reduceMotion() || E.timeOfDay(t) === 'night' || holding() || !s.homeList || !s.homeList.length) return;
-    const ids = s.homeList.filter(id => !s.hidden[id]);
+    if (!mounted || document.hidden || reduceMotion() || (getPreview()?.timeOfDay || E.timeOfDay(t)) === 'night' || holding() || !s.homeList || !s.homeList.length || wildId(s)) return;
+    // v14: on a stay the birds of that place fly past (day birds; the owls keep to the night)
+    const ids = E.awayFromHome(s) ? (BIRDS_BY_REGION[where()] || []).filter(b => !b.night).map(b => b.id) : s.homeList.filter(id => !s.hidden[id]);
     const id = ids[Math.floor(hash01('skyb' + skyN++) * ids.length)];
     if (!id) return;
     const ltr = hash01('skyd' + skyN) < 0.5;
@@ -907,6 +1063,174 @@ export function mount(el, ctx) {
     a.onfinish = () => el.remove();
   }
   skyTimer = setTimeout(skyFlyby, 5000);
+
+  // ── Christmas Eve: Santa's sleigh crosses the sky now and then (6 PM on the 24th to 6 AM on the 25th, phone time),
+  // far off and behind the porch frame like the birds. A preview of Christmas Eve sends him over every few seconds. ──
+  let santaTimer = null, santaN = 0;
+  function santaDue() {
+    const pv = getPreview();
+    if (pv) return pv.santa;
+    return !wildId() && santaFlying(where(), now(), st().holidays);   // v14: over the place you are staying; never out in the wild
+  }
+  function santaTick() {
+    const pv = getPreview();
+    santaTimer = setTimeout(santaTick, pv && pv.santa ? 15000 : 60000 + hash01('santa' + santaN) * 90000);
+    if (mounted && !document.hidden && !reduceMotion() && santaDue()) santaPass();
+  }
+  function santaPass() {
+    const ltr = hash01('santad' + santaN++) < 0.6;
+    const el = h(`<span class="pb-santa" aria-hidden="true" style="top:${(15 + hash01('santay' + santaN) * 6).toFixed(1)}%">${santaSVG({ flip: !ltr })}</span>`);
+    skyEl.appendChild(el);
+    const w = skyEl.clientWidth, x = f => `translateX(${((ltr ? -0.36 + 1.42 * f : 1.06 - 1.42 * f) * w).toFixed(1)}px)`;
+    const a = el.animate([{ transform: `${x(0)} translateY(18px)` }, { transform: `${x(0.35)} translateY(-4px)`, offset: 0.35 }, { transform: `${x(0.7)} translateY(6px)`, offset: 0.7 }, { transform: `${x(1)} translateY(-16px)` }],
+      { duration: 11000 + hash01('santat' + santaN) * 3000, easing: 'linear' });
+    a.onfinish = () => el.remove();
+  }
+  santaTimer = setTimeout(santaTick, getPreview()?.santa ? 800 : 6000);
+
+  // ── Lunar New Year: now and then a paper dragon glides across the sky, far off behind the porch frame. Rare (every few
+  // minutes) so spotting one feels lucky; a preview of the holiday sends it over every quarter minute. ──
+  let dragonTimer = null, dragonN = 0;
+  function dragonDue() {
+    const pv = getPreview();
+    if (pv) return pv.holiday === 'lunar_new_year';
+    return !wildId() && E.holidayOf(st(), now())?.id === 'lunar_new_year';
+  }
+  function dragonTick() {
+    dragonTimer = setTimeout(dragonTick, getPreview() ? 15000 : 150000 + hash01('dragon' + dragonN) * 210000);
+    if (mounted && !document.hidden && !reduceMotion() && dragonDue()) dragonPass();
+  }
+  function dragonPass() {
+    const ltr = hash01('dragond' + dragonN++) < 0.5;
+    const el = h(`<span class="pb-dragon" aria-hidden="true" style="top:${(17 + hash01('dragony' + dragonN) * 8).toFixed(1)}%">${dragonSVG({ flip: !ltr, phase: hash01('dragonp' + dragonN) * 6 })}</span>`);
+    skyEl.appendChild(el);
+    const w = skyEl.clientWidth, x = f => `translateX(${((ltr ? -0.5 + 1.6 * f : 1.1 - 1.6 * f) * w).toFixed(1)}px)`;
+    const a = el.animate([{ transform: `${x(0)} translateY(10px)` }, { transform: `${x(0.25)} translateY(-8px)`, offset: 0.25 }, { transform: `${x(0.5)} translateY(6px)`, offset: 0.5 }, { transform: `${x(0.75)} translateY(-6px)`, offset: 0.75 }, { transform: `${x(1)} translateY(4px)` }],
+      { duration: 16000 + hash01('dragont' + dragonN) * 4000, easing: 'linear' });
+    a.onfinish = () => el.remove();
+  }
+  dragonTimer = setTimeout(dragonTick, getPreview() ? 900 : 9000);
+
+  // ── World Migratory Bird Day: now and then a big flock crosses the sky far off, a long loose skein of small birds.
+  // Rare like the dragon; a preview of the day sends one every quarter minute. ──
+  let flockTimer = null, flockN = 0;
+  function flockDue() {
+    const pv = getPreview();
+    if (pv) return pv.holiday === 'migratory_bird_day';
+    return !wildId() && E.holidayOf(st(), now())?.id === 'migratory_bird_day';
+  }
+  function flockTick() {
+    flockTimer = setTimeout(flockTick, getPreview() ? 15000 : 120000 + hash01('flock' + flockN) * 180000);
+    if (mounted && !document.hidden && !reduceMotion() && flockDue()) flockPass();
+  }
+  function flockPass() {
+    const ltr = hash01('flockd' + flockN++) < 0.5;
+    const el = h(`<span class="pb-flock" aria-hidden="true" style="top:${(14 + hash01('flocky' + flockN) * 10).toFixed(1)}%">${flockSVG({ flip: !ltr, seed: flockN })}</span>`);
+    skyEl.appendChild(el);
+    const w = skyEl.clientWidth, x = f => `translateX(${((ltr ? -0.65 + 1.7 * f : 1.05 - 1.7 * f) * w).toFixed(1)}px)`;
+    const a = el.animate([{ transform: `${x(0)} translateY(8px)` }, { transform: `${x(0.5)} translateY(-6px)`, offset: 0.5 }, { transform: `${x(1)} translateY(4px)` }],
+      { duration: 22000 + hash01('flockt' + flockN) * 6000, easing: 'linear' });
+    a.onfinish = () => el.remove();
+  }
+  flockTimer = setTimeout(flockTick, getPreview() ? 900 : 12000);
+
+  // ── Halloween: a few bats flap across at dusk and after dark, every minute or two; and at night, rarely (every quarter
+  // hour or so), a witch on her broom crosses the sky at the height of the moon. A preview sends them more often. ──
+  let batTimer = null, batN = 0, witchAt = 0;
+  function halloweenTod() {
+    const pv = getPreview();
+    if (pv) return pv.holiday === 'halloween' ? pv.timeOfDay : null;
+    return !wildId() && E.holidayOf(st(), now())?.id === 'halloween' ? E.timeOfDay(now()) : null;
+  }
+  function batTick() {
+    const pv = getPreview(), tod = halloweenTod();
+    batTimer = setTimeout(batTick, pv ? 9000 : 60000 + hash01('bat' + batN) * 60000);
+    if (!mounted || document.hidden || reduceMotion() || !(tod === 'dusk' || tod === 'night')) return;
+    const witchDue = tod === 'night' && (pv ? batN % 2 === 1 : now() - witchAt > 900000 && hash01('witch' + batN) < 0.3);
+    if (witchDue) { witchAt = now(); witchPass(); batN++; } else batsPass();
+  }
+  function crossSky(el, ltr, ms, bob, over = 0.4) {
+    skyEl.appendChild(el);
+    const w = skyEl.clientWidth, x = f => `translateX(${((ltr ? -over + (1 + 2 * over) * f : 1 + over - (1 + 2 * over) * f) * w).toFixed(1)}px)`;
+    const a = el.animate([{ transform: `${x(0)} translateY(${bob}px)` }, { transform: `${x(0.5)} translateY(${-bob}px)`, offset: 0.5 }, { transform: `${x(1)} translateY(${bob * 0.5}px)` }], { duration: ms, easing: 'linear' });
+    a.onfinish = () => el.remove();
+  }
+  function batsPass() {
+    const ltr = hash01('batd' + batN++) < 0.5;
+    crossSky(h(`<span class="pb-bats" aria-hidden="true" style="top:${(12 + hash01('baty' + batN) * 16).toFixed(1)}%">${batsSVG({ flip: !ltr, seed: batN })}</span>`), ltr, 7000 + hash01('batt' + batN) * 3000, 14);
+  }
+  function witchPass() {
+    // at the moon's height (the moon sits where the sun does by day)
+    const ltr = hash01('witchd' + batN) < 0.5, top = Math.max(4, moonSpot(where()).y * 100 - 6);
+    crossSky(h(`<span class="pb-witch" aria-hidden="true" style="top:${top.toFixed(1)}%">${witchSVG({ flip: !ltr })}</span>`), ltr, 9000, 4, 0.3);
+  }
+  batTimer = setTimeout(batTick, getPreview() ? 900 : 15000);
+
+  // ── fireworks: New Year's Eve and New Year's night at dusk and after dark (busiest round midnight), bursting far off
+  // in the sky behind the porch frame. A preview of the holiday at dusk or night shows them too. ──
+  let fwTimer = null, fwN = 0;
+  function fireworksNow() {
+    const pv = getPreview();
+    if (pv) { const ph = HOLIDAY_BY_ID[pv.holiday]; return ph && (ph.fireworks || ph.fireworksNights) && (pv.timeOfDay === 'dusk' || pv.timeOfDay === 'night') ? { holiday: pv.holiday, busy: true, finale: !!ph.fireworks && pv.timeOfDay === 'night' } : null; }
+    return wildId() ? null : fireworksOn(where(), now(), st().holidays);
+  }
+  function fwTick() {
+    const fw = fireworksNow(), finale = fw && fw.finale;
+    fwTimer = setTimeout(fwTick, !fw ? 30000 : finale ? 1100 + hash01('fwt' + fwN) * 500 : (fw.busy ? 1300 : 2400) + hash01('fwt' + fwN) * (fw.busy ? 900 : 3600));
+    if (!fw || !mounted || document.hidden || reduceMotion()) return;
+    burst(fw.holiday);
+    // when it is busy, now and then a second burst goes up on the other side (one or two in the sky at a time)
+    if (fw.busy && hash01('fw2' + fwN) < (finale ? 0.6 : 0.35)) setTimeout(() => mounted && burst(fw.holiday), 180 + hash01('fwd' + fwN) * 320);
+  }
+  function burst(holiday) {
+    const n = fwN++, pal = FIREWORK_COLORS[holiday] || FIREWORK_COLORS.new_year;
+    let colors = pal[Math.floor(hash01('fwc' + n) * pal.length)]; const kind = FIREWORK_KINDS[Math.floor(hash01('fwk' + n) * FIREWORK_KINDS.length)];
+    // across the open sky left of the moon and the feeder bracket (the right third), each at its own height under the
+    // year banner and the porch lights. Bigger as the year turns.
+    const box = skyEl.getBoundingClientRect(), hFrac = box.height ? box.width / box.height : 0.7, big = fireworksNow()?.finale ? 1.1 : 1;
+    // high on either side of the year banner, taking turns: below the spirals out to the left, or below its right end short of the moon
+    // New Year's: the left ones big and gold, the right ones smaller and silver-white, so two never look alike
+    const left = n % 2 === 0, ny = holiday === 'new_year', w = (ny ? (left ? 15 + hash01('fws' + n) * 4 : 9 + hash01('fws' + n) * 3) : (holiday === 'bonfire_night' ? 7 + hash01('fws' + n) * 4 : 11 + hash01('fws' + n) * 6)) * big;   // Bonfire Night's are smaller, far off over the village
+    if (ny) colors = left ? (hash01('fwg' + n) < 0.5 ? ['#ffd76a', '#fff6dc'] : ['#f2c75a', '#ffffff']) : ['#ffffff', '#dfe3ee'];
+    const ccx = left ? 10 + hash01('fwx' + n) * 8 : 54 + hash01('fwx' + n) * 8, ccy = left ? 21 + hash01('fwy' + n) * 3 : 25 + hash01('fwy' + n) * 3;
+    const x = ccx - w / 2, y = ccy - (w * hFrac) / 2, cy = ccy;
+    const trail = h(`<span class="pb-fw-trail" aria-hidden="true" style="left:${(x + w / 2).toFixed(1)}%;top:${cy.toFixed(1)}%">${fireworkTrailSVG(colors[0], 'fwt' + n)}</span>`);
+    const el = h(`<span class="pb-firework" aria-hidden="true" style="left:${x.toFixed(1)}%;top:${y.toFixed(1)}%;width:${w.toFixed(1)}%">${fireworkSVG({ seed: n + holiday, colors, kind })}</span>`);
+    skyEl.appendChild(trail);
+    const rise = (box.height || 400) * 0.26, wob = (hash01('fww' + n) - 0.5) * 10;
+    const t = trail.animate([
+      { transform: `translate(${(-wob).toFixed(1)}px, ${rise.toFixed(0)}px)`, opacity: 0 },
+      { transform: `translate(${(wob * 0.6).toFixed(1)}px, ${(rise * 0.45).toFixed(0)}px)`, opacity: 1, offset: 0.45 },
+      { transform: 'translate(0, 0)', opacity: 0.9 }], { duration: 560, easing: 'cubic-bezier(.3,.6,.4,1)' });
+    t.onfinish = () => {
+      trail.remove();
+      if (!mounted) return;
+      skyEl.appendChild(el);
+      // it keeps its full gold and white as it drifts and shrinks, then winks out in two quick steps (a half-faded burst
+      // over the night sky reads as grey)
+      const a = el.animate([{ transform: 'scale(.12)', opacity: 1 }, { transform: 'scale(.9)', opacity: 1, offset: 0.35 }, { transform: 'scale(.96) translateY(4%)', opacity: 1, offset: 0.86, easing: 'steps(2, end)' }, { transform: 'scale(.9) translateY(6%)', opacity: 0 }], { duration: 1800, easing: 'cubic-bezier(.2,.7,.3,1)' });
+      a.onfinish = () => el.remove();
+    };
+  }
+  fwTimer = setTimeout(fwTick, 1500);
+
+  // ── the preview bar: what is being previewed, and Done to go back to the real day ──
+  function showPreviewBar(pv) {
+    const bar = $('.pb-preview'); if (!bar) return;
+    bar.hidden = !pv;
+    if (pv) $('.pb-preview-text').textContent = `Previewing ${pv.santa ? 'Christmas Eve' : HOLIDAY_BY_ID[pv.holiday]?.name || 'no holiday'}, ${TOD_WORD[pv.timeOfDay] || pv.timeOfDay}`;
+  }
+  $('.pb-preview-done').onclick = () => { setPreview(null); skyEl.querySelectorAll('.pb-santa, .pb-dragon, .pb-flock, .pb-bats, .pb-witch, .pb-firework, .pb-fw-trail').forEach(n => n.remove()); };
+  const onPreview = () => {
+    renderPorch(true);
+    const pv = getPreview();
+    if (pv && pv.santa) { clearTimeout(santaTimer); santaTimer = setTimeout(santaTick, 800); }
+    if (pv && pv.holiday === 'lunar_new_year') { clearTimeout(dragonTimer); dragonTimer = setTimeout(dragonTick, 900); }
+    if (pv && pv.holiday === 'migratory_bird_day') { clearTimeout(flockTimer); flockTimer = setTimeout(flockTick, 900); }
+    if (pv && pv.holiday === 'halloween') { clearTimeout(batTimer); batTimer = setTimeout(batTick, 900); }
+    clearTimeout(fwTimer); fwTimer = setTimeout(fwTick, 600);
+  };
+  window.addEventListener('porchlight:preview', onPreview);
 
   // ── gifts on the boards: one tidy pile ──
   // Every gift waits in a single basket with a count, set down in whichever gap on the boards is clear of
@@ -1101,6 +1425,8 @@ export function mount(el, ctx) {
   }
 
   function renderPanel(s, t) {
+    renderTrip(s, t);
+    if (wildId(s)) return renderWildPanel(s, t);
     const fi = E.feederInfo(s, t);
     const q = quickRefill(s);
     const gifts = s.gifts.length;
@@ -1147,15 +1473,73 @@ export function mount(el, ctx) {
     const stEl = $('.pb-status'); if (stEl.textContent !== status) stEl.textContent = status;
     // guests: trip birds invited home that have not found the porch yet
     const inv = E.inviteInfo(s, t);
-    const gk = (arranging ? 'A' : '') + inv.map(x => x.speciesId + (x.lured ? '+' : '-')).join(',');
+    const gk = (arranging ? 'A' : '') + (E.awayFromHome(s) ? 'W' : '') + inv.map(x => x.speciesId + (x.lured ? '+' : '-')).join(',');
     if (gk !== guestKey) {
       guestKey = gk;
       const gb = $('.pb-guests');
-      gb.hidden = !inv.length || arranging;
+      gb.hidden = !inv.length || arranging || E.awayFromHome(s);   // v14: the porch they are looking for is at home
       gb.innerHTML = `<span class="pb-guests-k">expecting</span>${inv.map(x => `<span class="pb-guest ${x.lured ? 'lured' : ''}">${birdSVG(x.speciesId, { size: 34 })}<i>${x.lured ? '♥' : '?'}</i></span>`).join('')}`;
     }
   }
   let guestKey = '', guestSpot = '';
+  // ── v14: away from home: the luggage tag, the bare trip porch, the wilderness panel ──
+  let tripKey = '';
+  function renderTrip(s, t) {
+    const wild = wildId(s), ts = !wild && E.awayFromHome(s) ? E.tripStatus(s, t) : null, xs = wild ? E.expeditionStatus(s, t) : null;
+    const wp = $('.pb-wild-panel');
+    if (wp.hidden === !!wild) { wp.hidden = !wild; wildPanelKey = ''; }
+    const tag = $('.pb-trip-tag');
+    let k = '', left = '', label = '', sub = '';
+    if (xs) { k = 'Out in the wild'; left = `${leftWords(xs.remainingMs)} left`; sub = 'Home paused'; label = `Out in the wild at ${withThe(EXPEDITION_BY_ID[wild].name)}, ${left}. Home is paused. Open the travel desk.`; }
+    else if (ts && ts.stay) { k = 'On a trip'; left = `${leftWords(ts.remainingMs)} left`; sub = 'Home paused'; label = `Staying at ${withThe(regionName(ts.regionId) || '')}, ${left}. Home is paused. Open the travel desk.`; }
+    const key = k + left + sub;
+    if (key !== tripKey) {
+      tripKey = key;
+      tag.hidden = !k;
+      $('.pb-trip-k').textContent = k; $('.pb-trip-left').textContent = left; $('.pb-trip-sub').textContent = sub;
+      tag.setAttribute('aria-label', label);
+    }
+    // a bare trip porch right after arriving: offer the home setup once (Monti: "There could be an option to use current set up")
+    const bare = $('.pb-bare');
+    let show = false;
+    if (ts && ts.stay && s.homeStash) {
+      let gone = null;
+      try { gone = sessionStorage.getItem(BARE_KEY); } catch {}
+      const mine = String(ts.startedAt);
+      if (s.porch.spots.some(Boolean)) { if (gone !== mine) try { sessionStorage.setItem(BARE_KEY, mine); } catch {} }   // something is out: never again this trip
+      else show = gone !== mine && s.homeStash.spots.some(Boolean) && !arranging;
+      if (show && bare.hidden) $('.pb-bare-text').textContent = 'Your porch things are packed (the feeder came along). Set them out?';
+    }
+    if (bare.hidden === show) bare.hidden = !show;
+  }
+  const dismissBare = () => { const ts = E.tripStatus(st(), now()); if (ts) try { sessionStorage.setItem(BARE_KEY, String(ts.startedAt)); } catch {} $('.pb-bare').hidden = true; };
+  $('.pb-bare-x').onclick = e => { e.stopPropagation(); dismissBare(); };
+  $('.pb-bare [data-act="home-setup"]').onclick = e => {
+    e.stopPropagation();
+    const r = store.dispatch('useHomeSetup', {});
+    if (!r.ok) { note(r.error === 'same_setup' ? 'That is already how it is set out.' : 'That did not work.'); return; }
+    dismissBare();
+    note('Out come your things, set out just like at home.');
+    update();
+    if (!reduceMotion()) itemsEl.querySelectorAll('.pb-item:not(.is-feeder)').forEach(it => it.classList.add('plop'));
+  };
+  $('.pb-trip-tag').onclick = e => { e.stopPropagation(); ctx.go('travel'); };
+  $('.pb-wild-kit').onclick = () => ctx.go('travel');
+  let wildPanelKey = '';
+  function renderWildPanel(s, t) {
+    const xs = E.expeditionStatus(s, t), n = xs ? xs.sightings.length : 0, gifts = s.gifts.length;
+    const key = `${n}|${gifts}|${E.timeOfDay(t)}`;
+    if (key === wildPanelKey) return;
+    wildPanelKey = key;
+    panelKey = '';   // the feeder panel draws itself again when home
+    $('.pb-wild-sub').textContent = 'Binoculars and a notebook, that is all. The porch waits at home just as I left it.';
+    const cb = $('.pb-collect');
+    cb.hidden = !gifts;
+    cb.innerHTML = `${ICONS.coin}<span>Collect ${gifts > 99 ? '99+' : gifts}</span>`;
+    const status = `${TOD_WORD[E.timeOfDay(t)]} · ${n ? `${n} spotted · keep still` : 'binoculars at the ready'}`;
+    const stEl = $('.pb-status'); if (stEl.textContent !== status) stEl.textContent = status;
+    root.classList.remove('feeder-empty');
+  }
   /** The "expecting" tag sits in a corner of the picture that has no bird in it (top left if it can). */
   function placeGuests() {
     const gb = $('.pb-guests');
@@ -1193,7 +1577,7 @@ export function mount(el, ctx) {
       const b = BIRD_BY_ID[x.speciesId], n = x.needs;
       let how;
       if (n.night) how = x.lured ? `It knows your porch now. Look for it after dark.` : `It hunts at night. It may come once the sun is down.`;
-      else if (x.lured) how = `Your porch tempts it. About one visit every ${fmtDuration(x.everyMs).replace(/ \d+s$/, '')}.`;
+      else if (x.lured) how = `Your porch tempts it. About one visit every ${shortTime(x.everyMs)}.`;
       else {
         const food = n.foods.find(f => f.feederOwned) || n.foods[0];
         const like = n.likes.find(l => l.owned) || n.likes[0];
@@ -1227,12 +1611,13 @@ export function mount(el, ctx) {
     if (!v) return;
     const bird = BIRD_BY_ID[v.speciesId] || { name: '?', blurb: '' };
     const status = E.birdStatus(s, v.speciesId);
+    const nick = nickFor(s, v.speciesId, bird.female && E.femaleLook(E.visitorLook(v)) ? 'f' : 'm');   // his name or hers
     const tilt = hash01(vid) < 0.5 ? 'tilt-l' : 'tilt-r';
     const sh = openMySheet(`<div class="pb-card">
       <div class="pb-card-top">
         <div class="pb-card-bird ${tilt}"><i class="tape corner-l"></i><div class="pb-card-bird-art"></div><div class="pb-flash"></div></div>
         <div class="pb-card-id">
-          <h2>${esc(bird.name)}</h2>
+          <h2>${esc(bird.name)}</h2>${nick ? `<div class="pb-card-nick">"${esc(nick)}"</div>` : ''}
           <div class="note"><i>${esc(bird.sci || '')}</i></div>
           <div class="pb-card-tags">
             ${v.morph ? '' : `<span class="pb-tag">${RARITY_WORD[bird.rarity] || ''}</span>`}
@@ -1248,6 +1633,7 @@ export function mount(el, ctx) {
       </div>
       ${v.morph ? '' : SEASON_LOOKS[v.speciesId] && E.visitorLook(v) && E.visitorLook(v) !== 'f' ? `<p class="pb-blurb">${esc(SEASON_NOTES[v.speciesId] || '')}</p>` : `<p class="pb-blurb">${esc(bird.blurb || '')}</p>`}
       <div class="pb-card-stay note"></div>
+      <div class="pb-invite" aria-live="polite"></div>
       <div class="pb-shoot">
         <button class="btn sun pb-snap">${ICONS.camera}<span>Snap photo</span></button>
         <div class="pb-odds"></div>
@@ -1255,15 +1641,41 @@ export function mount(el, ctx) {
       <div class="pb-result" role="status"></div>
     </div>`, {}, tick);
     const q = sel => sh.el.querySelector(sel);
-    let lastPose = null, gone = false;
+    let lastPose = null, gone = false, invKey = null;
+    // v14: on a stay, a bird that is not on your list yet can be asked home ("Invite home")
+    q('.pb-invite').onclick = e => {
+      const b = e.target.closest('[data-inv]');
+      if (!b) return;
+      const r = store.dispatch(b.dataset.inv === 'un' ? 'uninviteHome' : 'inviteHome', { speciesId: v.speciesId });
+      if (!r.ok) note({ no_invites_left: 'No invites left on this trip.', not_seen: 'Give it a moment to settle in first.', already_home: 'It is already on your list at home.' }[r.error] || 'That did not work.');
+      else if (b.dataset.inv !== 'un') note(`The ${birdName(v.speciesId)} is invited home. It comes along when the stay is over.`);
+      invKey = null; tick();
+    };
+    function renderInvite(s2, t) {
+      const ts = E.awayFromHome(s2) ? E.tripStatus(s2, t) : null;
+      const el2 = q('.pb-invite');
+      if (!ts || !ts.stay) { if (!el2.hidden) { el2.hidden = true; el2.innerHTML = ''; } return; }
+      const id = v.speciesId, onList = s2.homeList.includes(id), marked = ts.invites.includes(id), left = ts.inviteCap - ts.invites.length;
+      const key = [onList, marked, left, ts.inviteCap].join('|');
+      if (key === invKey) return;
+      invKey = key;
+      let html;
+      if (onList) html = `<p class="pb-inv-line"><span class="pb-inv-check" aria-hidden="true">✓</span> Already on your list at home.</p>`;
+      else if (marked) html = `<button class="btn small pb-inv-btn on" data-inv="un" aria-pressed="true">✓ Invited home <small>· tap to undo</small></button><p class="note pb-inv-note">It comes home with you when the stay is over.${left > 0 ? ` ${left === 1 ? 'One invite' : `${left} invites`} still free.` : ''}</p>`;
+      else if (ts.inviteCap <= 0) html = `<p class="note pb-inv-note">A three-hour stay earns half an invite. Two short stays make a whole one, so the next can bring a bird home.</p>`;
+      else if (left <= 0) html = `<button class="btn small secondary pb-inv-btn" disabled>Invite home</button><p class="note pb-inv-note">Every invite on this trip is spoken for. Undo one if you'd rather bring this one home.</p>`;
+      else html = `<button class="btn small pb-inv-btn" data-inv="do">Invite home</button><p class="note pb-inv-note">${left === 1 ? 'One invite' : `${left} invites`} left on this trip.</p>`;
+      el2.innerHTML = html; el2.hidden = false;
+    }
     function tick() {
       const s2 = st(), v2 = s2.visitors.find(x => x.id === vid), t = now();
+      renderInvite(s2, t);
       if (!v2) {
         if (!gone) { gone = true; q('.pb-card-stay').textContent = 'It has flown off. It will be back another time.'; q('.pb-snap').disabled = true; q('.pb-odds').textContent = ''; q('.pb-card-bird').classList.add('gone'); }
         return;
       }
       const pose = E.visitorPose(v2, t);
-      if (pose !== lastPose) { lastPose = pose; q('.pb-card-bird-art').innerHTML = birdSVG(v2.speciesId, { pose, size: 132, props: false, bath: bathAt(v2.itemId), variant: E.visitorLook(v2) || undefined, morph: v2.morph }); }
+      if (pose !== lastPose) { lastPose = pose; q('.pb-card-bird-art').innerHTML = birdSVG(v2.speciesId, { pose, size: 132, props: false, bath: bathAt(v2.itemId), variant: E.visitorLook(v2) || undefined, morph: v2.morph, hat: hatOf(v2) }); }
       const stay = `${stayWords(v2.leaveAt - t)} · ${whyWords(v2)}${v2.liked ? ` · loves the ${itemName(v2.itemId).toLowerCase()}` : ''}`;
       if (q('.pb-card-stay').textContent !== stay) q('.pb-card-stay').textContent = stay;
       const o = E.photoOdds(s2, v2, t);
@@ -1302,8 +1714,8 @@ export function mount(el, ctx) {
       const photoTod = p.timeOfDay || E.timeOfDay(now());
       q('.pb-result').innerHTML = `<div class="pb-photo-row">
         <figure class="polaroid pb-polaroid${rareEv ? ' pb-rare-photo' : ''}">
-          <div class="pb-photo"><div class="pb-photo-bg">${backdropSVG(homeNow(), { timeOfDay: photoTod, season: p.season, porch: false })}</div>
-            <div class="pb-photo-bird">${birdSVG(p.speciesId, { pose: p.pose, size: 120, props: false, bath: bathAt(p.itemId), variant: p.look || undefined, morph: p.morph })}</div></div>
+          <div class="pb-photo"><div class="pb-photo-bg">${backdropSVG((p.view && VIEW_BY_ID[p.view] && VIEW_BY_ID[p.view].region) || where(), { timeOfDay: photoTod, season: p.season, view: p.view || E.porchViewOf(st()), porch: false })}</div>
+            <div class="pb-photo-bird">${birdSVG(p.speciesId, { pose: p.pose, size: 120, props: false, bath: bathAt(p.itemId), variant: p.look || undefined, morph: p.morph, hat: p.hat })}</div></div>
           <figcaption>${starsHTML(p.quality)}</figcaption>${stamps.join('')}
         </figure>
         <div class="pb-photo-words">${lines.map(l => `<p>${l}</p>`).join('')}</div></div>`;
@@ -1380,7 +1792,7 @@ export function mount(el, ctx) {
       const where = at != null ? `<span class="pb-tag">now in spot ${at + 1}</span>` : '';
       const word = at == null ? 'Place' : current ? 'Swap' : 'Move here';
       const fresh = prev.newToJournal.length ? `<span class="pb-tag new">${prev.newToJournal.length} not seen yet</span>` : '';
-      return `<div class="pb-row"><span class="pb-row-icon sticker">${itemSVG(id, { size: 44 })}</span>
+      return `<div class="pb-row"><span class="pb-row-icon sticker">${itemSVG(id, { size: 44, tier })}</span>
         <div class="pb-row-text"><b>${esc(it.name)}</b>${tier ? ` <span class="pb-tier-inline">${'✦'.repeat(tier)}</span>` : ''} ${where}
           <div class="pb-minis">${prev.listed.length ? miniBirds(prev.listed, 5) : '<span class="note">none of your birds care for it yet</span>'}${fresh}</div>
           ${prev.elsewhere ? `<div class="note pb-small">+${prev.elsewhere} far-off bird${prev.elsewhere > 1 ? 's' : ''} like it too</div>` : ''}</div>
@@ -1429,7 +1841,7 @@ export function mount(el, ctx) {
       const others = [];
       for (let i = 0; i < s.porch.spots.length; i++) if (i !== spot) others.push(i);
       sh.el.querySelector('.pb-itemcard').innerHTML = `
-        <div class="pb-feeder-top"><span class="sticker pb-itemcard-art">${itemSVG(id, { size: 84 })}</span>
+        <div class="pb-feeder-top"><span class="sticker pb-itemcard-art">${itemSVG(id, { size: 84, tier: up ? up.tier : 0 })}</span>
           <div><h2>${esc(it.name)}</h2><div class="note">spot ${spot + 1} · ${tierLine}</div><p class="pb-small">${esc(it.desc || '')}</p></div></div>
         ${sitter ? `<p class="pb-small note">${esc(cap(aBird(sitter.speciesId)))} is sitting on it. Moving it will send the bird off early.</p>` : ''}
         <h3 class="pb-h">Who likes it</h3>
@@ -1499,6 +1911,7 @@ export function mount(el, ctx) {
     const s = st(), t = now();
     if (renderPorch(false)) hushFor = undefined;   // birds were re-placed: let a rare visitor turn heads again
     syncBirds(s, t);
+    syncWild(s);
     syncYard(s, t);
     syncGifts(s);
     renderPanel(s, t);
@@ -1609,7 +2022,7 @@ export function mount(el, ctx) {
   const fitter = typeof ResizeObserver === 'function' ? new ResizeObserver(fit) : null;
   if (fitter) for (const n of [el, $('.porch-head'), $('.porch-panel')]) fitter.observe(n);   // these change size when our fonts arrive, too
   // pre-open a sheet when asked (e.g. go('porch', {open: 'feeder'}))
-  if (ctx.params && ctx.params.open === 'feeder') openFeederSheet();
+  if (ctx.params && ctx.params.open === 'feeder' && !wildId()) openFeederSheet();   // (the feeder stays home on an expedition)
 
   return () => {
     mounted = false;
@@ -1617,7 +2030,8 @@ export function mount(el, ctx) {
     if (ro) ro.disconnect();
     if (fitter) fitter.disconnect();
     document.removeEventListener('keydown', onKey);
-    clearTimeout(skyTimer); clearTimeout(hushTagTimer);
+    clearTimeout(skyTimer); clearTimeout(hushTagTimer); clearTimeout(santaTimer); clearTimeout(dragonTimer); clearTimeout(flockTimer); clearTimeout(batTimer); clearTimeout(fwTimer);
+    window.removeEventListener('porchlight:preview', onPreview);
     if (porchHooks.collectAll === collectAll) porchHooks.collectAll = null;
     if (sheet) { try { sheet.close(); } catch {} }
   };

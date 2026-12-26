@@ -27,7 +27,7 @@ function element(html = '') {
 function cards(t, s, play) {
   const overlay = element(), doc = { body: element(), hidden: false, activeElement: null, addEventListener() {}, removeEventListener() {}, getElementById: id => (id === 'overlay' ? overlay : null), querySelector: () => null, querySelectorAll: () => [],
     createElement: tag => { let made; return tag !== 'template' ? element() : { set innerHTML(html) { made = element(html); }, get content() { return { firstElementChild: made }; } }; } };
-  const stub = { document: doc, MutationObserver: class { observe() {} disconnect() {} }, requestAnimationFrame: () => 0, cancelAnimationFrame() {}, matchMedia: () => ({ matches: true }) };
+  const stub = { window: { addEventListener() {}, removeEventListener() {} }, document: doc, MutationObserver: class { observe() {} disconnect() {} }, requestAnimationFrame: () => 0, cancelAnimationFrame() {}, matchMedia: () => ({ matches: true }) };
   const before = Object.keys(stub).map(k => [k, globalThis[k]]);
   Object.assign(globalThis, stub);
   t.mock.timers.enable({ apis: ['setTimeout'] });

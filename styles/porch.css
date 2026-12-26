@@ -16,6 +16,13 @@
 .porch-title .label { font-size: 1.45rem; line-height: 1; }
 .porch-title .note { font-size: 1.1rem; }
 .pb-status { font-size: 1.08rem; line-height: 1.1; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+.pb-when::before { content: '\00b7\00a0'; }
+/* on a stay the luggage tag and Arrange take the right of the strip: the time and season go on their own line under the
+   place's name (no stray leading bullet) and the status keeps to two lines, its room kept so the strip never jumps */
+.porch.away .porch-title { flex-wrap: wrap; row-gap: 0; }
+.porch.away .pb-when { flex-basis: 100%; line-height: 1.1; }
+.porch.away .pb-when::before { content: none; }
+.porch.away .pb-status, .porch.away.tall .pb-status { display: -webkit-box; white-space: normal; -webkit-line-clamp: 2; line-clamp: 2; min-height: 2.2em; }
 
 /* The scene keeps the design box's aspect (390x560) at most: when space is short only sky is cropped. */
 .porch-scene {
@@ -37,6 +44,7 @@
 /* back to front: the view, birds crossing the sky, railing + boards, birds on the railing, the porch frame
    (posts, beam, eave). Each is its own stacking layer; items (z 10-50), spots and porch birds go above. */
 .pb-box > .pb-sfx { z-index: 1; }   /* the season drifting past (snow, petals, leaves, rain): in front of the view, behind the porch */
+.pb-box > .pb-hfx { z-index: 1; }   /* a holiday's drifting things (Valentine's petals) */
 .pb-box > .pb-sky { z-index: 1; }
 .pb-box > .pb-porch { z-index: 2; }
 .pb-box > .pb-yard { z-index: 3; }
@@ -47,7 +55,7 @@
    the birds), and let taps through to the piece a bird sits on */
 .arranging .pb-birds { z-index: 100; }
 .arranging .pb-bird { pointer-events: none; }
-.pb-backdrop svg, .pb-porch svg, .pb-frame svg, .pb-sfx svg { width: 100%; height: 100%; display: block; }
+.pb-backdrop svg, .pb-porch svg, .pb-frame svg, .pb-sfx svg, .pb-hfx svg { width: 100%; height: 100%; display: block; }
 .porch .pb-arrange {
   flex: 0 0 auto; min-height: 44px; min-width: 88px; white-space: nowrap; margin-bottom: 2px;
   transform: rotate(2deg); box-shadow: 0 3px 0 rgba(59,47,42,.3), var(--shadow-paper);
@@ -63,11 +71,6 @@
 .pb-item.is-feeder { animation: pb-sway 6s ease-in-out infinite; transform-origin: 50% 3%; }
 .pb-item.jiggle { animation: pb-jiggle .7s cubic-bezier(.3,1.6,.5,1); }
 .pb-item.plop { animation: pb-plop .5s cubic-bezier(.3,1.7,.5,1); }
-.pb-tier {
-  position: absolute; left: 50%; bottom: -4px; transform: translateX(-50%) rotate(-3deg);
-  font-size: 12px; line-height: 1; color: var(--tier-ink); background: var(--cream); border-radius: 3px;
-  padding: 1px 4px; box-shadow: var(--shadow-paper); letter-spacing: 1px; pointer-events: none;
-}
 @keyframes pb-sway { 0%, 100% { transform: rotate(-1.1deg); } 50% { transform: rotate(1.1deg); } }
 @keyframes pb-jiggle { 20% { transform: rotate(-5deg); } 45% { transform: rotate(4deg); } 70% { transform: rotate(-2deg); } }
 @keyframes pb-plop { from { transform: translateY(-14%) scale(.85); opacity: .3; } }
@@ -211,6 +214,57 @@
 .arranging .pb-yard { opacity: .45; }
 .pb-flyby { position: absolute; left: 0; width: 7.5%; aspect-ratio: 1; pointer-events: none; opacity: .9; z-index: 2; }
 .pb-flyby svg { width: 100%; height: 100%; display: block; }
+/* Christmas Eve: Santa's sleigh, far off in the sky (behind the porch frame, like the birds) */
+.pb-santa { position: absolute; left: 0; width: 37%; aspect-ratio: 224 / 88; pointer-events: none; z-index: 2; filter: drop-shadow(0 0 6px rgba(255,236,180,.45)); }
+.pb-santa svg { width: 100%; height: 100%; display: block; }
+.pb-dragon { position: absolute; left: 0; width: 48%; aspect-ratio: 264 / 96; pointer-events: none; z-index: 2; filter: drop-shadow(0 1px 1px rgba(31,24,32,.25)); }
+.pb-dragon svg { width: 100%; height: 100%; display: block; }
+.porch[data-time="night"] .pb-dragon { filter: brightness(.8) saturate(.8); }
+.porch[data-time="dusk"] .pb-dragon { filter: brightness(.92) saturate(.9); }
+/* the tap target over Easter's centre egg (the egg itself wobbles in the frame layer) */
+.pb-holtap { position: absolute; padding: 0; border: 0; background: none; border-radius: 50%; pointer-events: auto; cursor: pointer; }
+.pb-frame .hol-wobble { transform-box: view-box; }
+/* holiday cloth and paper stirring in the breeze: ribbons and streamers sway from their tops (May Day, Pride), the paper
+   birds of the Migratory Bird Day mobile turn on their threads */
+.pb-frame .hol-sway, .pb-frame .hol-turn { transform-box: view-box; }
+.pb-frame .hol-sway { animation: hol-sway var(--ht, 3.6s) ease-in-out var(--hd, 0s) infinite alternate; }
+.pb-frame .hol-turn { animation: hol-turn var(--ht, 6s) ease-in-out var(--hd, 0s) infinite alternate; }
+@keyframes hol-sway { from { transform: rotate(-5deg); } to { transform: rotate(5deg); } }
+/* lantern light that flickers (Diwali's star lantern, Halloween's pumpkin) and a small flame (Diwali's oil lamp) */
+.pb-frame .hol-flicker { animation: hol-flicker 2.6s steps(1, end) infinite; }
+.pb-frame .hol-flame { transform-box: view-box; animation: hol-flame .9s ease-in-out infinite alternate; }
+@keyframes hol-flicker { 0%, 100% { opacity: 1; } 18% { opacity: .86; } 22% { opacity: 1; } 51% { opacity: .9; } 56% { opacity: 1; } 80% { opacity: .82; } 84% { opacity: 1; } }
+/* Bonfire Night: a lit sparkler, two sets of sparks taking turns so it crackles */
+.pb-frame .hol-crackle { animation: hol-crackle .34s steps(1, end) infinite; }
+.pb-frame .hol-crackle-b { animation-delay: -.17s; }
+@keyframes hol-crackle { 0% { opacity: 1; } 50% { opacity: 0; } }
+@keyframes hol-flame { from { transform: scale(1, 1) skewX(-4deg); } to { transform: scale(.88, 1.12) skewX(4deg); } }
+/* Halloween fly-bys: bats flapping across at dusk and night, and (rare) a witch across the moon */
+.pb-bats { position: absolute; left: 0; width: 34%; aspect-ratio: 120 / 50; pointer-events: none; z-index: 2; }
+.pb-bats svg, .pb-witch svg { width: 100%; height: 100%; display: block; }
+.pb-bats .hol-flap { transform-box: view-box; animation: hol-flap .28s ease-in-out infinite alternate; }
+@keyframes hol-flap { from { transform: scaleY(1); } to { transform: scaleY(-.5); } }
+.pb-witch { position: absolute; left: 0; width: 26%; aspect-ratio: 108 / 54; pointer-events: none; z-index: 2; }
+@keyframes hol-turn { from { transform: rotate(-4deg) scaleX(1); } 50% { transform: rotate(0deg) scaleX(.82); } to { transform: rotate(4deg) scaleX(1); } }
+/* World Migratory Bird Day: a big flock far off behind the porch */
+.pb-flock { position: absolute; left: 0; width: 60%; aspect-ratio: 300 / 80; pointer-events: none; z-index: 2; opacity: .85; }
+.pb-flock svg { width: 100%; height: 100%; display: block; }
+/* fireworks (New Year), far off in the sky behind the porch frame */
+.pb-firework { position: absolute; aspect-ratio: 1; pointer-events: none; z-index: 1; filter: drop-shadow(0 0 2px rgba(255, 236, 180, .55)); }
+.pb-firework svg { position: relative; width: 100%; height: 100%; display: block; }
+/* a soft round glow behind each burst */
+.pb-firework::before { content: ''; position: absolute; inset: 8%; border-radius: 50%; background: radial-gradient(circle, rgba(255, 244, 205, .6) 0%, rgba(255, 236, 180, .24) 42%, rgba(255, 236, 180, 0) 70%); }
+.pb-fw-trail { position: absolute; width: 10px; height: 40px; margin-left: -5px; margin-top: -3px; pointer-events: none; z-index: 1; }
+.pb-fw-trail svg { width: 100%; height: 100%; display: block; }
+.porch[data-time="night"] .pb-santa { filter: brightness(.76) saturate(.7) drop-shadow(0 0 5px rgba(255,236,180,.35)); }
+.porch[data-time="dusk"] .pb-santa { filter: brightness(.9) saturate(.88) drop-shadow(0 0 5px rgba(255,236,180,.35)); }
+/* holiday lights twinkle slowly, each bulb out of step (the groups come from js/art/scenery.js) */
+.porch .hol-tw { animation: pb-bulb-twinkle 3.6s ease-in-out infinite; }
+@keyframes pb-bulb-twinkle { 0%, 100% { opacity: 1; } 45% { opacity: .5; } 60% { opacity: .85; } }
+/* the holiday preview bar (Settings, "Preview on the porch") */
+.pb-preview { position: absolute; left: 50%; bottom: 10px; transform: translateX(-50%); z-index: 70; display: flex; align-items: center; gap: 10px; padding: 6px 8px 6px 14px; background: var(--cream); border: 1px solid var(--kraft); border-radius: 8px; box-shadow: 0 2px 6px rgba(59,47,42,.25); font-family: var(--font-hand); font-size: 1.2rem; white-space: nowrap; max-width: calc(100% - 16px); }
+.pb-preview[hidden] { display: none; }
+.pb-preview-text { overflow: hidden; text-overflow: ellipsis; }
 
 /* ---------- placed pieces nobody sits on move a little by themselves ---------- */
 .pb-item:not(.occupied)[data-item="wind_chime"] svg,
@@ -306,6 +360,7 @@
 @keyframes pb-flash { 0% { opacity: .95; } 100% { opacity: 0; } }
 .pb-card-id { min-width: 0; flex: 1; }
 .pb-card-id h2 { font-size: 1.85rem; overflow-wrap: anywhere; }
+.pb-card-nick { font-family: var(--font-hand); font-size: 1.3rem; line-height: 1.05; color: var(--plum); margin: -2px 0 2px; overflow-wrap: anywhere; }
 .pb-card-tags { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; margin: 4px 0; }
 .pb-card-call { font-size: 1.15rem; }
 .pb-card-look { font-size: 1.1rem; line-height: 1.25; margin-top: 4px; }
@@ -451,7 +506,8 @@
 
 @media (prefers-reduced-motion: reduce) {
   .nt-note.in, .nt-note.out, .pb-empty-note, .pb-sparkles, .pb-item svg, .pb-bird.hop, .pb-ybird.hop, .pb-ybird .pb-bird-bob { animation: none !important; }
-  .pb-flyby { display: none; }
+  .pb-flyby, .pb-santa, .pb-dragon, .pb-flock, .pb-bats, .pb-witch, .pb-firework, .pb-fw-trail { display: none; }
+  .porch .hol-tw, .porch .hol-sway, .porch .hol-turn, .porch .hol-flicker, .porch .hol-flame, .porch .hol-crackle { animation: none !important; }
   .pb-item.is-feeder, .pb-bird-bob, .pb-bird-art, .pb-spot, .pb-refill.nudge, .pb-reveal-rays, .pb-gift.keepsake svg { animation: none !important; }
   .pb-bird { transition: none; }
 }
@@ -587,3 +643,121 @@
 @keyframes pb-moth-flap { from { transform: scaleX(1); } to { transform: scaleX(.45); } }
 .pb-bird.roost .pb-bird-art { visibility: hidden; }   /* the owl box draws the dozing owl in its doorway; the button stays as the tap target */
 @media (prefers-reduced-motion: reduce) { .pb-moth, .pb-moth svg { animation: none; } }
+/* New Year: a few glints round the year banner twinkle slowly (js/art/scenery.js nyTwinkle) */
+.ny-twinkle { transform-box: fill-box; transform-origin: center; animation: ny-glint-twinkle 3.6s ease-in-out infinite; }
+@keyframes ny-glint-twinkle { 0%, 100% { opacity: .35; transform: scale(.6); } 45% { opacity: 1; transform: scale(1.15); } 60% { opacity: .9; transform: scale(1); } }
+@media (prefers-reduced-motion: reduce) { .ny-twinkle { animation: none; } }
+
+/* ---------- v14: away from home (trips are stays; expeditions are the wilderness) ---------- */
+/* the luggage tag in the title strip: where you are staying and how long is left; a tap opens the travel desk */
+.pb-trip-tag {
+  flex: 0 0 auto; position: relative; display: flex; flex-direction: column; align-items: flex-start; justify-content: center;
+  width: 118px; height: 58px; align-self: flex-start; margin-top: 2px; padding: 3px 6px 3px 20px; border: 0; cursor: pointer; overflow: hidden;
+  background: var(--kraft) var(--grain); color: var(--ink);
+  clip-path: polygon(12px 0, 100% 0, 100% 100%, 12px 100%, 0 50%);
+  transform: rotate(-3deg); filter: drop-shadow(0 2px 0 rgba(59,47,42,.28));
+}
+.pb-trip-tag[hidden] { display: none; }
+.porch-head > .pb-trip-tag { order: 2; }   /* pinned in the top-right corner, after the Arrange button on a stay */
+.pb-trip-hole { position: absolute; left: 8px; top: 50%; width: 7px; height: 7px; margin-top: -3.5px; border-radius: 50%; background: var(--paper); box-shadow: inset 0 0 0 1.5px var(--kraft-dark); }
+.pb-trip-k { font: 700 .95rem/1 var(--font-hand); color: var(--ink-soft); white-space: nowrap; }
+.pb-trip-left { font: 700 1.08rem/1.05 var(--font-hand); white-space: nowrap; }
+.pb-trip-sub { font: 700 .82rem/1 var(--font-hand); color: #7a5a2e; white-space: nowrap; margin-top: 2px; }
+.pb-trip-sub:empty { display: none; }
+.pb-trip-tag:active { transform: rotate(-3deg) scale(.97); }
+
+/* a bare trip porch: a note over the boards offering the home setup */
+/* low on the right, over the open boards between the railing's "+" and the floor's three: the sky, the feeder's hook and
+   every dashed slot stay uncovered (the slots sit at fixed fractions of the scene, so these fractions follow them) */
+.pb-bare { position: absolute; left: 35%; right: 8px; bottom: 15%; z-index: 40; transform: rotate(-1deg);
+  padding: 12px 10px 8px 12px; border-radius: 3px; box-shadow: var(--shadow-paper), 0 4px 10px rgba(59,47,42,.25); }
+.pb-bare[hidden] { display: none; }
+.pb-bare > .tape { top: -16px; left: 38%; }   /* stuck on above the first line, never over its letters */
+.pb-bare-text { margin: 0 34px 6px 0; font-size: .98rem; line-height: 1.12; }
+.pb-bare-btns { display: flex; flex-wrap: wrap; gap: 8px; }
+.pb-bare-btns .btn { min-height: 44px; }
+.pb-bare-x { position: absolute; right: 2px; top: 2px; width: 44px; height: 44px; border: 0; background: none; display: grid; place-items: center; color: var(--ink-soft); }
+.pb-bare-x svg { width: 18px; height: 18px; }
+.arranging .pb-bare { display: none; }
+
+/* the bird card's "Invite home" */
+.pb-invite { margin: 2px 0 8px; }
+.pb-invite[hidden] { display: none; }
+.pb-inv-btn { min-height: 44px; }
+.pb-inv-btn.on { background-color: #dcebd2; }
+.pb-inv-btn small { font-family: var(--font-body); font-size: .85rem; }
+.pb-inv-note { margin: 4px 0 0; font-size: .98rem; line-height: 1.2; }
+.pb-inv-line { margin: 0; font-family: var(--font-hand); font-size: 1.15rem; font-weight: 700; color: var(--ink-soft); }
+.pb-inv-check { color: #4f8a46; }
+
+/* an expedition: no boards, no feeder, none of your things; the panel says why */
+.porch.wild .pb-arrange, .porch.wild .pb-jar, .porch.wild .pb-seed, .porch.wild .pb-gifts, .porch.wild .pb-spots,
+.porch.wild .pb-items, .porch.wild .pb-empty-note, .porch.wild .pb-guests, .porch.wild .pb-bare { display: none !important; }
+/* out in the wild the title strip keeps to two lines: the place's name on one, "time · count · keep still" below */
+.porch.wild .pb-when { display: none; }
+.porch.wild .porch-title { flex-wrap: nowrap; min-width: 0; }
+.porch.wild .porch-head-text { padding-right: 14px; }   /* the long names stop short of the luggage tag's notch */
+.porch.wild .pb-where { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.porch.wild .pb-status { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pb-wild-panel { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; align-items: flex-start; gap: 3px; }
+.pb-wild-panel[hidden] { display: none; }
+.pb-wild-panel .label { font-size: 1.25rem; line-height: 1; }
+.pb-wild-sub { font-size: 1.02rem; line-height: 1.15; }
+.pb-wild-kit { min-height: 44px; margin-top: 2px; }
+/* the birds found so far stand in the scene, between the land and the near frame (the hide, the log) */
+.pb-box > .pb-wild { z-index: 3; }
+.pb-wbird { position: absolute; padding: 0; border: 0; background: none; pointer-events: auto; line-height: 0; transform-origin: 50% 100%;
+  filter: drop-shadow(0 0 1.2px #fffaf0) drop-shadow(0 0 .8px #fffaf0) drop-shadow(0 2px 1.5px rgba(31,24,32,.3)); }
+.pb-wbird svg { width: 100%; height: 100%; display: block; position: relative; }
+/* a soft contact shadow where the feet meet the branch or the ground (the birds have no perch of their own here) */
+.pb-wshadow { position: absolute; left: 20%; width: 60%; top: 87%; height: 8%; border-radius: 50%; background: radial-gradient(closest-side, rgba(24,18,22,.55) 30%, rgba(24,18,22,0)); pointer-events: none; }
+/* the birds take the scene's light: dimmer and greyer at dusk, much more so at night (never daylit decals) */
+.porch.wild[data-time="dusk"] .pb-wbird:not(.secret) { filter: drop-shadow(0 0 .8px rgba(255,250,240,.45)) drop-shadow(0 2px 1.5px rgba(31,24,32,.3)); }
+.porch.wild[data-time="night"] .pb-wbird:not(.secret) { filter: drop-shadow(0 0 .8px rgba(200,212,235,.3)) drop-shadow(0 2px 1.5px rgba(10,12,24,.4)); }
+.porch.wild[data-time="dawn"] .pb-wbird:not(.secret) svg { filter: brightness(.94) saturate(.9) sepia(.08); }
+.porch.wild[data-time="dusk"] .pb-wbird:not(.secret) svg { filter: brightness(.8) saturate(.8) sepia(.1); }
+.porch.wild[data-time="night"] .pb-wbird:not(.secret) svg { filter: brightness(.6) saturate(.7) hue-rotate(-8deg); }
+/* a first find: a solid ink silhouette with a soft pale rim (no see-through ghost) */
+.pb-wbird.secret { filter: drop-shadow(0 0 1.6px rgba(255,250,240,.75)) drop-shadow(0 0 4px rgba(255,250,240,.3)); }
+/* at night the same soft moonlit rim in every place, strong enough to lift the shape off dark water, bush or snow-shadow */
+.porch.wild[data-time="night"] .pb-wbird.secret { filter: drop-shadow(0 0 1.2px rgba(226,233,250,.85)) drop-shadow(0 0 4.5px rgba(214,224,245,.38)); }
+.pb-wbird.secret svg { opacity: 1; }
+/* ...in the place's own dark, not flat cocoa (cut-outs that read as holes): each scene's darkest mark mixed a third of
+   the way toward its sky, dimmed with the light at dusk and night (the ink is expedition.js's silhouette INK) */
+.pb-wild { --sil: #4a3d36; }
+.pb-wild[data-x="hokkaido_marsh"] { --sil: #636366; }
+.pb-wild[data-x="andes_antpitta_farm"] { --sil: #5b6a5e; }
+.pb-wild[data-x="nz_sanctuary_island"] { --sil: #4a606e; }
+.porch.wild[data-time="dusk"] .pb-wild[data-x="hokkaido_marsh"] { --sil: #655a65; }
+.porch.wild[data-time="dusk"] .pb-wild[data-x="andes_antpitta_farm"] { --sil: #5f5f5f; }
+.porch.wild[data-time="dusk"] .pb-wild[data-x="nz_sanctuary_island"] { --sil: #52586b; }
+.porch.wild[data-time="night"] .pb-wild[data-x="hokkaido_marsh"] { --sil: #2a2e40; }
+.porch.wild[data-time="night"] .pb-wild[data-x="andes_antpitta_farm"] { --sil: #1a2525; }
+.porch.wild[data-time="night"] .pb-wild[data-x="nz_sanctuary_island"] { --sil: #171e34; }
+.pb-wbird.secret svg [fill="#4a3d36"] { fill: var(--sil); }
+.pb-wbird.secret svg [stroke="#4a3d36"] { stroke: var(--sil); }
+/* the "?" sits just up and right of the bird's crown (left/top set per bird), a little kraft pointer down to the head */
+.pb-wmark { position: absolute; width: 20px; height: 20px; margin: -27px 0 0 5px; display: grid; place-items: center; border-radius: 50%;
+  background: var(--paper-light); box-shadow: 0 0 0 1.5px var(--kraft-dark), 0 2px 3px rgba(31,24,32,.3); font: 700 1rem/1 var(--font-hand); font-style: normal; color: var(--ink); }
+.pb-wmark::before { content: ""; position: absolute; left: -4px; bottom: -6px; width: 9px; height: 9px; background: var(--kraft-dark);
+  clip-path: polygon(0 100%, 30% 0, 100% 62%); z-index: -1; }
+.pb-wbird.hop { animation: pb-wild-hop .5s cubic-bezier(.3,1.6,.5,1); }
+.pb-wbird.fresh { animation: pb-wild-in 1.4s ease-out; }
+@keyframes pb-wild-hop { 40% { transform: translateY(-5%) scaleY(1.03); } 70% { transform: translateY(1%) scaleY(.96); } }
+@keyframes pb-wild-in { from { opacity: 0; transform: translateY(4%); } }
+.pb-wq { position: absolute; width: 56px; height: 48px; margin: -30px 0 0 -28px; padding: 0; border: 0; background: none; pointer-events: auto; display: block; }
+.pb-wq-sign { position: absolute; left: 4px; bottom: 0; width: 48px; height: 32px; overflow: visible; }
+.pb-wq-mark { position: absolute; left: 50%; top: -6px; width: 18px; height: 18px; margin-left: -9px; display: grid; place-items: center; border-radius: 50%;
+  background: var(--paper-light); box-shadow: 0 0 0 1.5px var(--kraft-dark), 0 2px 3px rgba(31,24,32,.3); font: 700 .95rem/1 var(--font-hand); font-style: normal; color: var(--ink); }
+.pb-wq-eyes { animation: pb-wq-peek 4.6s ease-in-out infinite; transform-origin: 24px 18.6px; transform-box: view-box; }
+/* a sign drawn into the scene itself (wilderness.js wildSignSVG), under the "?" button */
+.pb-wild > .pb-wq-scene { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+.pb-wq.scene { width: 44px; height: 44px; margin: -22px 0 0 -22px; }
+.pb-wq.scene .pb-wq-mark { top: -16px; }
+.pb-wq-eyes2 { animation: pb-wq-peek 4.6s ease-in-out infinite; transform-origin: 85.5px 287px; transform-box: view-box; }
+.porch.wild[data-time="night"] .pb-wq-eyes2 { filter: drop-shadow(0 0 2.5px #ffc21a); }
+.porch.wild[data-time="night"] .pb-wq:not([data-x="hokkaido_marsh"]) .pb-wq-sign, .porch.wild[data-time="night"] .pb-wq-sign > path { filter: brightness(.55) saturate(.7); }
+.porch.wild[data-time="dusk"] .pb-wq-sign { filter: brightness(.85) saturate(.85); }
+.porch.wild[data-time="night"] .pb-wq-eyes { filter: drop-shadow(0 0 2px #ffd23a); }
+@keyframes pb-wq-peek { 0%, 44%, 52%, 100% { transform: scaleY(1); } 48% { transform: scaleY(.1); } }
+@media (prefers-reduced-motion: reduce) { .pb-wq-eyes, .pb-wq-eyes2, .pb-wbird.fresh, .pb-wbird.hop { animation: none; } }

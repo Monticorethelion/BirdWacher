@@ -31,7 +31,7 @@ function open(mount, s, use, params = {}) {
   const changed = [], later = [], went = [];
   const update = () => { for (const fn of changed) fn(s); };
   const stub = {
-    window: {}, MutationObserver: class { observe() {} }, requestAnimationFrame: () => 0, cancelAnimationFrame() {}, matchMedia: () => ({ matches: true }), setTimeout(fn) { later.push(fn); return 0; }, clearTimeout() {},
+    window: { addEventListener() {}, removeEventListener() {} }, MutationObserver: class { observe() {} }, requestAnimationFrame: () => 0, cancelAnimationFrame() {}, matchMedia: () => ({ matches: true }), setTimeout(fn) { later.push(fn); return 0; }, clearTimeout() {},
     document: { body: element(), hidden: false, activeElement: null, addEventListener() {}, removeEventListener() {}, getElementById: id => (id === 'overlay' ? overlay : null), querySelector: () => null, querySelectorAll: () => [],
       createElement: () => { let made; return { set innerHTML(html) { made = element(html); }, get content() { return { firstElementChild: made }; } }; } },
   };
@@ -56,9 +56,16 @@ function game() {
 }
 const act = (s, name, payload) => { const r = E.actions[name](s, payload, s.lastTick); assert.equal(r.ok, true, `${name}: ${r.error}`); return r; };
 function trip(s, regionId) {
-  const { endsAt } = act(s, 'startTrip', { regionId });
-  while (s.lastTick < endsAt) E.advance(s, Math.min(endsAt, s.lastTick + 5 * MIN));
-  return act(s, 'finishTrip', {}).speciesId;
+  const before = new Set(s.homeList);
+  const { endsAt } = act(s, 'startTrip', { regionId, lengthId: '1d' });
+  while (s.lastTick < endsAt) {
+    E.advance(s, Math.min(endsAt, s.lastTick + 15 * MIN));
+    const st = E.tripStatus(s);
+    if (st && st.newSeen.length && !st.invites.length) act(s, 'inviteHome', { speciesId: st.newSeen[0] });
+  }
+  const brought = s.homeList.find(id => !before.has(id));
+  assert.ok(brought, 'stay brought a bird home');
+  return brought;
 }
 
 test('only birds from trips count as brought home after a move', () => {
@@ -93,7 +100,7 @@ test('a screen left open follows a move made in another tab', () => {
   const regions = part => [...part('.jr-body').innerHTML.matchAll(/<section class="jr-page[^>]* data-region="(\w+)"/g)].map(m => m[1]);
   const marked = part => /<b>([^<]+) <span class="note">\(home\)/.exec(part('.tv-res-wrap').innerHTML)[1];
   open(porch, s, p => open(journal, s, j => open(travel, s, t => {
-    const shows = () => ({ scenery: /^[a-z]+_[a-z]+?(?=dawn|day|dusk|night)/.exec(p.part('.pb-backdrop').dataset.key)[0], firstInJournal: regions(j.part)[0], homeReserve: marked(t.part) });
+    const shows = () => ({ scenery: ['english_hedgerow', 'outback_station'].find(r => p.part('.pb-backdrop').dataset.key.startsWith(r)), firstInJournal: regions(j.part)[0], homeReserve: marked(t.part) });
     assert.deepEqual(shows(), { scenery: 'english_hedgerow', firstInJournal: 'english_hedgerow', homeReserve: 'English Hedgerow' });
     act(s, 'moveHome', { regionId: 'outback_station' });
     for (const screen of [p, j, t]) screen.update();
@@ -118,7 +125,9 @@ test('after a move the porch opens by itself, unless the player has closed the c
 
 test('a region with a finished trip to unpack is not "visiting right now"', () => {
   const s = game();
-  const { endsAt } = act(s, 'startTrip', { regionId: 'pacific_coast' });
+  const endsAt = s.lastTick + 60 * MIN;
+  // an older (pre-v14) trip saved before stays: blocks only its own region until unpacked
+  s.trip = { regionId: 'pacific_coast', startedAt: s.lastTick, endsAt, cost: 100, ready: false, guide: false, plan: [], sightings: [] };
   open(travel, s, ({ part, update }) => {
     const says = () => [...part('.tv-move-wrap').innerHTML.matchAll(/<span class="tv-short">([^<]+)</g)].map(m => m[1]);
     assert.deepEqual(says(), ["you're visiting right now"]);

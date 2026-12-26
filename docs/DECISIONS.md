@@ -3,6 +3,101 @@
 What Monti decided, newest first, and why. Quotes are Monti's own words from the project chat. Only things Monti
 clearly asked for or approved are here; ideas and open questions live in [BACKLOG.md](BACKLOG.md).
 
+## 2026-12-25
+
+- **Trips become stays (1.28.0):** "I thought the travel feature would change your porch location and view for a
+  certain amount of time, not just passively give your their birds after a few hours. The goal in my mind is to be
+  able to change your scenery as well as see other birds and invite some home." Lengths: "Durations should be a few
+  hours like currently, then a full day, multiples of days, then a week." Grants: "I think pause is the best way."
+  A "go home" button on the travel tab; porch items come along but are laid out again, with an option to use the
+  current setup; "Pictures work like normal". On Claude's questions: "1. Home pauses. 2. The main point is to change
+  scenery and see some different birds, so I think 1 for full day trips, but two 3 hour trips gets you a bird too.
+  Additional days let you get additional birds based on how many days you spend there. 1 per day. 3. i think the
+  "porch" should change for those but you don't get your items and it's a bit more of a Wilderness trip. They are
+  limited to the 3 hour trip option only. 4. Yes, you choose the view and should be able to change at will like a
+  temp home. Assumptions are good." Then: "Invites for two 3 hours trips sounds good". The assumptions Monti
+  accepted (Claude's): distance sets the fare and longer stays add a little per night; trip birds leave coins and
+  trinkets, keepsakes only at home; even a 3-hour stay shows a new bird; the place's own seasons and holidays; the
+  guide makes rare birds likelier; a running livestream keeps going but none can start while away; no moving house
+  mid-trip; a trip under way at the update finishes the old way. Claude's own choices: going home early keeps only
+  full days, the fares and length multipliers, the invite cap, and dropping the two-open-invitations block. Pacing
+  note: at one invite per day, collecting every bird takes about 5 months of play against 2.5 to 7 weeks before.
+  Monti on that (2026-12-26): "Not really concerned with pacing or competing the game in x amount of time. It's
+  valuable to know but I'm not making decisions based on that". One invite per day stays.
+- **Hints at other homes' holidays:** "Can we drop some hints if there are holidays going on in other places? Maybe in
+  the travel tab it says something about active holidays or upcoming ones? Ideally there are some descriptions about
+  them that are tasteful and informative but also short". Built in 1.27.0. The 30-day window, the wording of each
+  holiday's description and showing Hanukkah while it is off are Claude's.
+- **The rest of the holidays now:** "Let's implement the other holidays and hats too please", then on the first three
+  (Valentine's Day, Lunar New Year, Easter): "Holidays look pretty good". Built in date order, in batches; batch 1 in
+  1.23.0. Lengths are Claude's from the list Monti answered. Where Valentine's Day falls during Lunar New Year, the
+  hearts show for their three days and then the lanterns come back (told to Monti in the project chat, no objection).
+- **The bird day hat swapped:** asked whether to replace the pith helmet first drawn for World Migratory Bird Day (which
+  some people link with colonial times) with a soft, wide-brimmed birdwatcher's hat: "Swap it". In 1.24.0; the hat's
+  look (sage cotton, stitched brim, a feather in the band) is Claude's.
+- **The Lunar New Year dragon's head redrawn:** "Redraw the head. Looks like a Carp". Now a parade dragon's head; the body
+  is unchanged (in 1.23.0).
+- **Hats in photos:** "Santa hats are not making their way into pictures either. Not a huge deal but players might
+  expect to see that in the photo". Built in 1.22.2: the photo keeps the hat the bird wore when it was taken, also
+  after the holiday. Keeping it after the holiday, and party hats too, is how the request was read, not Monti's words.
+- **Holiday decorations on the porch:** "Can we include holiday decorations on the porches? I'm thinking it would be
+  nice to have some Christmas lights. We could also do other holidays celebrated in the regions. So major holidays
+  plus regional." On Claude's proposed list: "Let's use pride and 4th of July for all US locations. How long should
+  each holiday last? I'm thinking 12 days of Christmas. New year's and fourth of July could use similar fireworks.
+  Hanukkah could be a toggle option." For the lodge: "I'm hesitant to specify costa Rica, so maybe we find a new
+  general regional holiday or just leave our regional if necessary." Dates: "Christmas should be the 12 days before
+  and up till Christmas and the 26th. New year's can take over on the 27th through the first. I like the ideas though
+  and would love to start on Christmas". Christmas (December 13 to 26) built in 1.21.0; the rest is in
+  [BACKLOG.md](BACKLOG.md), "Holidays". Claude's choices, not Monti's: the start on the 13th (read as 12 days before
+  the 25th), each home's own Christmas dress, and the switch per holiday in Settings.
+- **Santa and a preview:** "Maybe a little Santa flying by on the evening of the 24th and into the early morning of
+  the 25th. Maybe like 6pm to 6am." Built in 1.21.0, with a holiday preview in Settings so the fly-by can be seen
+  outside its window (Monti's message asked for a way to check it after the window had passed). Fireworks for the
+  Fourth of July and New Year come with those holidays.
+- **Holiday hats:** on the Santa hat's look: "Keep a triangular classic look without the over the back style please.
+  Maybe a little bit of curve backwards. More recognizable than the curvy s looking hat right now." With a picture:
+  "This might even be too much. But this idea. Don't get complicated with it", then "can we move the pompous up and
+  back a little, and draw a little line like the attached picture to separate the parts of the hat visually" and
+  "Redraw the whole thing vs making minor corrections please." Then: "Santa hat should be one bent hershey kiss shape
+  with pompom and fur lining on the hat. Right now it's a blob with weirdly placed lines inside it. Redraw again
+  please" (built that way). Dates: "Christmas hats should last for the last half
+  of December", and on New Year hats: "Let's do new year's hats from the 31st through the 1st. No overlapping hats".
+  Built: Santa hats December 16 to 30, paper party hats December 31 and January 1. The party hat's look (a striped
+  cone with a paper tuft) is Claude's.
+- **New Year's look:** "Let's push new years up a bit. Balloons are very small in comparison with everything else,
+  which might be a good decision so they aren't huge and dominate the frame. They might be better left out." The
+  balloons are gone; the year banner is bigger and the fireworks spread across the sky (Claude's polish).
+  Then "Let's push new years at least to 7", and after seeing the colourful paper version: "The decorations look a lot
+  like toys. Let's go with a silver and gold look like sparkles. Keep hanging items simple and make sure it all focuses
+  on the 2027 banner. Keep some white string lights involved." (with two reference pictures of gold and black party
+  kits). Monti confirmed the plan ("Assumed correctly"): a black and gold year banner, white string lights, a few thin
+  gold and silver spirals; the pink swags, coloured rosettes, coloured paper chain and floor confetti go; the fireworks
+  turn gold, silver and white; balloons stay out and the party hats stay as they are.
+- **One switch for every holiday:** "Add the general option to turn off holiday decorations". Settings has an "All
+  holidays" switch above the per-holiday ones; off means no decorations, hats, Santa or fireworks.
+- **More porch views per region:** "I would like to make a bunch more porch views pet [per] region. Different styles of
+  porch views based on views in the region. Eastern backyard could have a forest view, maybe a coastal view. Moving
+  house could offer different views in the same region. The goal is to match views to any players general
+  situation. Let's start with two additional views per livable region with seasonal changes for all." Built in
+  1.20.0. The other choices are Claude's, not Monti's: the view themes besides the Eastern forest and coast; a view
+  is scenery only (birds, prices and seasons stay the region's); the view is picked when choosing a home or moving
+  and can be changed free at any time; current players keep their view. Monti also asked that birds flying by go
+  behind the porch objects in the new views ("Make sure to test birds flying by go behind the porch objects too!");
+  there is a test for it.
+- **Male and female nicknames:** "Bird nicknames stay static even with male and female birds. Make and female should
+  get unique nicknames and the player should have the option to rename them as they see fit." Built in 1.19.0 (see
+  [DESIGN.md](DESIGN.md), "Nicknames"). These parts are Claude's choices, not yet confirmed by Monti: the old nickname
+  stays with the male, except the seven that read as a she (Mabel, Rosie, Clementine, Hazel, Peaches, Mrs. Fig,
+  Duchess), which go to the female while he gets a new name; look-alike pairs keep one name; any bird can be named
+  once it has visited home, even before the porch names it at 8 visits; renaming is on the bird's journal page.
+- **Porch upgrades show in the piece itself, not as a star tag:** "the star icon on trinkets on the porch is bright
+  white background with the star icon and looks out of place. Either remove the star and white background entirely
+  or figure out how to include it without [intruding on] the space." Then: "what if the actual item for a change
+  rather than increasing stars? Small regular pinwheel at first becomes a bit bigger and more exciting, then
+  eventually gets streamers or something. Changes should be small and not dominate the space, but visual difference
+  feels nice". The ✦ tag is gone from the porch; each of the 19 pieces gets three small art steps (1.18.2). Lists and
+  cards still name the level.
+
 ## 2026-12-23
 
 - **Keepsakes may take longer as birds are added:** on Claude's card "Should keepsake collection take longer now

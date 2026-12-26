@@ -8,6 +8,8 @@
 //   signaturePose(speciesId)                                        -> the pose where that species does its own thing
 //   birdSVG(id, { props: false }) leaves out the bird's own branch, wire or snag (and hanging poses) so it sits on the porch.
 //   birdSVG(id, { gift: true }) draws the bird carrying its keepsake. Unknown ids warn and return a dashed "?" placeholder.
+//   birdSVG(id, { hat }) puts a tiny holiday hat on its head (visitors on the porch and in their photos): 'santa' | 'party' |
+//     'flower_crown' | 'rainbow_bow' | 'top_hat' | 'birder_hat' | 'witch_hat' (see HAT_ART; an unknown id draws no hat).
 //
 // On top of the shared six-pose rig every species has a signature layer (see SIG): woodpeckers cling to a snag and
 // hammer, hummingbirds hover on blurred wings, some birds hang upside down, others stride, hop, fan a tail or crest,
@@ -2465,6 +2467,188 @@ const WING_FLY = [[-0.04, -0.34], [0.3, -0.5], [0.68, -0.42], [0.92, -0.24], [1.
 const WING_HUM = [[0, -0.2], [0.45, -0.34], [0.86, -0.2], [1.02, 0.04, 1], [0.6, 0.3], [0.2, 0.34], [0, 0.22]];
 const hhOf = (a, b, t) => Math.hypot(a * Math.sin(t * D2R), b * Math.cos(t * D2R));
 
+// A tiny Santa hat in head space (unit = head radius, +x toward the bill, -y up): set back on the crown at a jaunty
+// angle, its red tip flopping down behind the head, a white fur band and pompom. lift: sits a little higher on a crest.
+// a tiny Santa hat in head space (unit R, +x toward the bill, -y up), drawn in its own hat space and set on the crown.
+// One plain shape, like a chocolate kiss bent over once: a round base that narrows to a point, the point flopped back
+// with a pom-pom on it, and a white fur band along the bottom (Monti: "one bent hershey kiss shape with pompom and fur
+// lining on the hat"). No lines inside the red. A cream paper edge round it keeps it apart from any plumage; on a red
+// bird the cloth goes a deeper crimson. A crested bird wears it pushed forward (opts: { lift, dx, deep })
+function santaHatSVG(R, { lift = 0, dx = 0.1, deep = false } = {}) {
+  const S = 0.86, cx = dx - 0.12, cy = -0.44;
+  const X = (u) => (u * S + cx) * R, Y = (v) => (v * S + cy - lift) * R;
+  const P = (u, v) => `${f(X(u))} ${f(Y(v))}`;
+  const red = deep ? '#a31d2a' : '#d42f2a', fur = '#fbf6ec', line = '#5a463a', edge = '#fffaf0';
+  // the kiss: up the front with a full belly, narrowing into the point, which bends over the top and down the back
+  const tip = [-1.02, -1.3];
+  const capD = `M${P(0.86, -0.3)}`
+    + `C${P(0.98, -0.72)} ${P(0.5, -0.96)} ${P(0.3, -1.3)}`          // the front: round at the base, pinching in
+    + `C${P(0.16, -1.5)} ${P(-0.3, -1.68)} ${P(-0.7, -1.55)}`        // over the bend
+    + `C${P(-0.84, -1.5)} ${P(-0.96, -1.42)} ${P(...tip)}`           // down to the point
+    + `C${P(-0.76, -1.3)} ${P(-0.6, -1.18)} ${P(-0.56, -0.98)}`      // back under the bend, only a little hollow
+    + `C${P(-0.54, -0.76)} ${P(-0.9, -0.62)} ${P(-0.86, -0.3)}Z`;    // and the back's belly down to the band
+  // the fur band: a soft rounded roll arched over the crown
+  const bandD = `M${P(-1.02, -0.34)}C${P(-1.08, -0.6)} ${P(-0.6, -0.66)} ${P(0, -0.66)}C${P(0.6, -0.66)} ${P(1.08, -0.6)} ${P(1.02, -0.34)}`
+    + `C${P(1.1, -0.1)} ${P(0.98, 0.02)} ${P(0.84, 0)}C${P(0.4, -0.12)} ${P(-0.4, -0.12)} ${P(-0.84, 0)}C${P(-0.98, 0.02)} ${P(-1.1, -0.1)} ${P(-1.02, -0.34)}Z`;
+  const pc = [tip[0] - 0.06, tip[1] + 0.06], pr = 0.3 * S * R;
+  const ew = f(Math.max(1.8, R * 0.18)), lw = f(Math.max(0.6, R * 0.055));
+  return `<g class="bird-hat" stroke-linejoin="round">`
+    + `<g fill="${edge}" stroke="${edge}" stroke-width="${ew}"><path d="${capD}"/><path d="${bandD}"/><circle cx="${f(X(pc[0]))}" cy="${f(Y(pc[1]))}" r="${f(pr)}"/></g>`
+    + `<path d="${capD}" fill="${red}" stroke="${line}" stroke-width="${lw}"/>`
+    + `<circle cx="${f(X(pc[0]))}" cy="${f(Y(pc[1]))}" r="${f(pr)}" fill="${fur}" stroke="${line}" stroke-width="${lw}"/>`
+    + `<path d="${bandD}" fill="${fur}" stroke="${line}" stroke-width="${lw}"/>`
+    + `</g>`;
+}
+// a paper party hat for New Year in head space: a striped cone set a little back on the crown with a paper tuft on the
+// point, in one of four party colourings (picked by the species, so every bird of a kind matches) (opts: { lift, dx, id })
+const PARTY_COLS = [['#f2b632', '#e8506a'], ['#3f9a9a', '#f2b632'], ['#e8506a', '#fff2d0'], ['#5a6fd0', '#f2b632']];
+function partyHatSVG(R, { lift = 0, dx = 0.1, id = '' } = {}) {
+  let hsh = 7; for (const ch of String(id)) hsh = (hsh * 31 + ch.charCodeAt(0)) >>> 0;
+  const [c1, c2] = PARTY_COLS[hsh % PARTY_COLS.length], line = '#5a463a', edge = '#fffaf0';
+  const X = (u) => (u + dx - 0.1) * R, Y = (v) => (v - lift) * R, P = ([u, v]) => `${f(X(u))} ${f(Y(v))}`;
+  const bl = [-0.66, -0.74], br = [0.44, -0.84], ap = [-0.32, -1.84];
+  const at = (a, t) => [a[0] + (ap[0] - a[0]) * t, a[1] + (ap[1] - a[1]) * t];
+  const cone = `M${P(bl)}L${P(ap)}L${P(br)}Q${P([-0.1, -0.68])} ${P(bl)}Z`;
+  // two diagonal stripes, each a band between the cone's sides
+  let stripes = '';
+  for (const [t1, t2] of [[0.18, 0.32], [0.5, 0.64]]) stripes += `<path d="M${P(at(bl, t1))}L${P(at(br, t1 + 0.1))}L${P(at(br, t2 + 0.1))}L${P(at(bl, t2))}Z" fill="${c2}"/>`;
+  // the paper tuft on the point: a little fan of cut strips
+  let tuft = '';
+  for (let i = 0; i < 5; i++) { const a = -Math.PI / 2 + (i - 2) * 0.42, l = 0.28; tuft += `<path d="M${P(ap)}L${P([ap[0] + Math.cos(a) * l, ap[1] + Math.sin(a) * l])}" stroke="${i % 2 ? c1 : c2}" stroke-width="${f(R * 0.13)}" stroke-linecap="round"/>`; }
+  const ew = f(Math.max(1.8, R * 0.18)), lw = f(Math.max(0.6, R * 0.055));
+  return `<g class="bird-hat" stroke-linejoin="round">`
+    + `<g fill="${edge}" stroke="${edge}" stroke-width="${ew}"><path d="${cone}"/></g>`
+    + tuft
+    + `<path d="${cone}" fill="${c1}"/>${stripes}<path d="${cone}" fill="none" stroke="${line}" stroke-width="${lw}"/>`
+    + `<path d="M${P(at(bl, 0.08))}L${P(at(bl, 0.86))}" stroke="#ffffff" stroke-width="${f(R * 0.08)}" stroke-linecap="round" opacity=".35"/>`
+    + `</g>`;
+}
+// ── the other holiday hats (Monti, 2026-12-25: "Let's implement the other holidays and hats too please"). Each is one
+// clear shape in head space like the two above: a cream paper edge round the whole hat first, then the flat fills,
+// then one ink outline per piece and no stray lines inside. Each is drawn in its own little frame (hatFrame): local
+// (u, v) about the hat's seat (ox, oy) on the crown, scaled s and turned deg (negative tips it back toward the tail);
+// the seat in build() keeps it upright on top of the head in every pose. A pattern inside a piece (stripes, a band) is
+// clipped to that piece, so it never spills past the outline (uid: the bird's own id prefix, for the clip ids).
+const HAT_INK = '#5a463a', HAT_EDGE = '#fffaf0';
+function hatFrame(R, { lift = 0, dx = 0.1 }, ox, oy, s = 1, deg = 0) {
+  const a = deg * D2R, ca = Math.cos(a), sa = Math.sin(a);
+  const X = (u, v) => ((u * ca - v * sa) * s + ox + dx - 0.1) * R, Y = (u, v) => ((u * sa + v * ca) * s + oy - lift) * R;
+  const P = (u, v) => `${f(X(u, v))} ${f(Y(u, v))}`;
+  return { X, Y, P, k: s * R };
+}
+const hatW = (R) => ({ ew: f(Math.max(1.8, R * 0.18)), lw: f(Math.max(0.6, R * 0.055)) });
+const hatWrap = (R, edgeD, body) => `<g class="bird-hat" stroke-linejoin="round"><g fill="${HAT_EDGE}" stroke="${HAT_EDGE}" stroke-width="${hatW(R).ew}">${edgeD}</g>${body}</g>`;
+// a closed path through local points; a point [u, v, 'c', u1, v1, u2, v2] is reached by a curve with those two handles
+const hatPath = (P, pts) => pts.map((p, i) => (i ? (p[2] === 'c' ? `C${P(p[3], p[4])} ${P(p[5], p[6])} ${P(p[0], p[1])}` : `L${P(p[0], p[1])}`) : `M${P(p[0], p[1])}`)).join('') + 'Z';
+const hatStar = (P, u, v, r) => { let d = ''; for (let i = 0; i < 10; i++) { const a = -Math.PI / 2 + (i * Math.PI) / 5, q = i % 2 ? r * 0.45 : r; d += (i ? 'L' : 'M') + P(u + Math.cos(a) * q, v + Math.sin(a) * q); } return d + 'Z'; };
+
+// Fourth of July: a small star-spangled top hat, tipped back a touch: a flat navy brim with the ends just turned up, a
+// tall crown flaring a little to its flat top in red and white stripes, a blue band round the bottom with three white
+// stars (opts: { lift, dx, uid })
+function topHatSVG(R, o = {}) {
+  const { P } = hatFrame(R, o, -0.12, -0.8, 0.74, -8), { lw } = hatW(R), cid = (o.uid || 'pb') + 'tH';
+  const crown = hatPath(P, [[-0.42, -0.04], [-0.5, -1.04, 'c', -0.4, -0.4, -0.47, -0.78], [-0.44, -1.1, 'c', -0.51, -1.08, -0.48, -1.1], [0.44, -1.1], [0.5, -1.04, 'c', 0.48, -1.1, 0.51, -1.08], [0.42, -0.04, 'c', 0.47, -0.78, 0.4, -0.4]]);
+  const brim = hatPath(P, [[-0.84, -0.14], [0.84, -0.14, 'c', -0.6, -0.04, 0.6, -0.04], [0.52, 0.1, 'c', 0.88, -0.04, 0.72, 0.1], [-0.52, 0.1], [-0.84, -0.14, 'c', -0.72, 0.1, -0.88, -0.04]]);
+  const rect = (u0, v0, u1, v1, c) => `<path d="M${P(u0, v0)}L${P(u1, v0)}L${P(u1, v1)}L${P(u0, v1)}Z" fill="${c}"/>`;
+  let stripes = '';
+  for (const u of [-0.5, -0.1, 0.3]) stripes += rect(u, -0.36, u + 0.2, -1.2, '#d6393a');
+  const band = rect(-0.6, -0.36, 0.6, 0, '#2f58b0') + `<path d="M${P(-0.6, -0.36)}L${P(0.6, -0.36)}" stroke="${HAT_INK}" stroke-width="${lw}"/>`;
+  const stars = [-0.25, 0, 0.25].map((u) => hatStar(P, u, -0.19, 0.1)).join('');
+  return hatWrap(R, `<path d="${crown}"/><path d="${brim}"/>`,
+    `<clipPath id="${cid}"><path d="${crown}"/></clipPath>`
+    + `<path d="${crown}" fill="#fbf6ec"/><g clip-path="url(#${cid})">${stripes}${band}</g>`
+    + `<path d="${stars}" fill="#fffdf6"/>`
+    + `<path d="${crown}" fill="none" stroke="${HAT_INK}" stroke-width="${lw}"/>`
+    + `<path d="${brim}" fill="#22356e" stroke="${HAT_INK}" stroke-width="${lw}"/>`);
+}
+
+// Halloween: a little witch hat, deep purple, a wide brim and a cone whose point bends over backward, an orange band
+// with a gold buckle at the front. Cute, not scary (opts: { lift, dx, uid })
+function witchHatSVG(R, o = {}) {
+  const { P } = hatFrame(R, o, -0.14, -0.84, 0.78, -6), { lw } = hatW(R), cid = (o.uid || 'pb') + 'wH';
+  const cone = hatPath(P, [[0.42, -0.06], [0.08, -1.12, 'c', 0.3, -0.45, 0.16, -0.85], [-0.4, -1.34, 'c', 0.02, -1.32, -0.2, -1.42], [-0.72, -1.06, 'c', -0.52, -1.28, -0.64, -1.18], [-0.14, -1.02, 'c', -0.56, -1.14, -0.32, -1.16], [-0.42, -0.06, 'c', -0.2, -0.7, -0.34, -0.36]]);
+  const brim = hatPath(P, [[-0.96, 0], [0.96, 0, 'c', -0.66, -0.22, 0.66, -0.22], [-0.96, 0, 'c', 0.66, 0.18, -0.66, 0.18]]);
+  const band = `<path d="M${P(-0.6, -0.46)}L${P(0.6, -0.46)}L${P(0.6, 0)}L${P(-0.6, 0)}Z" fill="#f08a24"/><path d="M${P(-0.6, -0.46)}L${P(0.6, -0.46)}" stroke="${HAT_INK}" stroke-width="${lw}"/>`;
+  const buckle = `<path d="M${P(0.02, -0.5)}L${P(0.3, -0.5)}L${P(0.3, -0.2)}L${P(0.02, -0.2)}Z" fill="#f6d04d" stroke="${HAT_INK}" stroke-width="${lw}"/><path d="M${P(0.1, -0.41)}L${P(0.22, -0.41)}L${P(0.22, -0.29)}L${P(0.1, -0.29)}Z" fill="#4b3366"/>`;
+  return hatWrap(R, `<path d="${cone}"/><path d="${brim}"/>`,
+    `<clipPath id="${cid}"><path d="${cone}"/></clipPath>`
+    + `<path d="${cone}" fill="#4b3366"/><g clip-path="url(#${cid})">${band}</g>`
+    + `<path d="${cone}" fill="none" stroke="${HAT_INK}" stroke-width="${lw}"/>${buckle}`
+    + `<path d="${brim}" fill="#3d2a55" stroke="${HAT_INK}" stroke-width="${lw}"/>`);
+}
+
+// World Migratory Bird Day at the rainforest lodge: a soft, floppy birdwatcher's hat in faded sage cotton: a rounded
+// crown with a dent in the top, a darker band with a small feather tucked in at the back, and a wide brim that droops
+// at the front and back, stitched in rings (opts: { lift, dx, uid })
+function birderHatSVG(R, o = {}) {
+  const { P, k } = hatFrame(R, o, -0.1, -0.8, 0.86, -6), { lw } = hatW(R), cid = (o.uid || 'pb') + 'bH';
+  const crown = hatPath(P, [[-0.5, -0.04], [-0.36, -0.6, 'c', -0.56, -0.3, -0.52, -0.52], [0.02, -0.6, 'c', -0.22, -0.68, -0.1, -0.56], [0.4, -0.58, 'c', 0.14, -0.66, 0.32, -0.68], [0.5, -0.04, 'c', 0.52, -0.46, 0.54, -0.26]]);
+  const brim = hatPath(P, [[-0.98, 0.32], [0, -0.1, 'c', -0.76, 0.02, -0.4, -0.1], [1.04, 0.36, 'c', 0.42, -0.1, 0.86, 0.06], [0.96, 0.44, 'c', 1.08, 0.4, 1.04, 0.45], [0.1, 0.14, 'c', 0.8, 0.36, 0.46, 0.18], [-0.9, 0.4, 'c', -0.36, 0.12, -0.72, 0.32], [-0.98, 0.32, 'c', -0.98, 0.42, -1.0, 0.36]]);   // soft cotton: the brim droops down all round
+  const stitch = hatPath(P, [[-0.84, 0.26], [0, 0, 'c', -0.62, 0.06, -0.32, -0.02], [0.9, 0.3, 'c', 0.36, 0, 0.74, 0.1]]);
+  const feather = hatPath(P, [[-0.34, -0.12], [-0.72, -0.48, 'c', -0.48, -0.28, -0.6, -0.4], [-0.38, -0.2, 'c', -0.7, -0.36, -0.54, -0.26]]);
+  const quill = `M${P(-0.34, -0.12)}Q${P(-0.54, -0.28)} ${P(-0.7, -0.47)}`;
+  return hatWrap(R, `<path d="${crown}"/><path d="${brim}"/><path d="${feather}"/>`,
+    `<clipPath id="${cid}"><path d="${crown}"/></clipPath>`
+    + `<path d="${feather}" fill="#e9e1cf" stroke="${HAT_INK}" stroke-width="${lw}"/><path d="${quill}" fill="none" stroke="#6b5a44" stroke-width="${f(Math.max(0.4, 0.03 * k))}"/>`
+    + `<path d="M${P(-0.6, -0.44)}L${P(-0.72, -0.48)}L${P(-0.64, -0.36)}Z" fill="#4a4036"/>`
+    + `<path d="${crown}" fill="#a4a876"/><g clip-path="url(#${cid})"><path d="M${P(-0.7, -0.22)}L${P(0.7, -0.22)}L${P(0.7, 0)}L${P(-0.7, 0)}Z" fill="#5e6040"/><path d="M${P(-0.04, -0.6)}Q${P(0.02, -0.4)} ${P(0.06, -0.24)}" fill="none" stroke="#7e8456" stroke-width="${f(Math.max(0.4, 0.03 * k))}"/></g>`
+    + `<path d="${crown}" fill="none" stroke="${HAT_INK}" stroke-width="${lw}"/>`
+    + `<path d="${brim}" fill="#94995f" stroke="${HAT_INK}" stroke-width="${lw}"/>`
+    + `<path d="${stitch}" fill="none" stroke="#c8c99a" stroke-width="${f(Math.max(0.35, 0.025 * k))}" stroke-dasharray="${f(0.05 * k)} ${f(0.04 * k)}"/>`);
+}
+
+// Pride: a small hair bow of rainbow ribbon on top of the head toward the back, tipped a little: two rounded loops and
+// a knot, the stripes running along the ribbon, red at the top to violet at the bottom (opts: { lift, dx, uid })
+const RAINBOW = ['#e0403a', '#f28c28', '#f6d23a', '#4caf50', '#3f73d6', '#8a4fc4'];
+function rainbowBowSVG(R, o = {}) {
+  const { P } = hatFrame(R, o, -0.3, -1.0, 1.0, -16), { lw } = hatW(R), cid = (o.uid || 'pb') + 'rB';
+  const loop = (m) => hatPath((u, v) => P(u * m, v), [[-0.04, -0.06], [-0.6, -0.26, 'c', -0.22, -0.26, -0.5, -0.42], [-0.54, 0.24, 'c', -0.7, -0.1, -0.66, 0.16], [-0.04, 0.06, 'c', -0.4, 0.3, -0.18, 0.16]]);
+  const loops = loop(1) + loop(-1);
+  const knot = hatPath(P, [[-0.11, -0.12], [0.11, -0.12], [0.13, 0.12], [-0.13, 0.12]]);
+  const bands = (v0, v1) => RAINBOW.map((c, i) => { const a = v0 + ((v1 - v0) * i) / 6, b = v0 + ((v1 - v0) * (i + 1)) / 6 + 0.01; return `<path d="M${P(-0.8, a)}L${P(0.8, a)}L${P(0.8, b)}L${P(-0.8, b)}Z" fill="${c}"/>`; }).join('');
+  return hatWrap(R, `<path d="${loops}"/><path d="${knot}"/>`,
+    `<clipPath id="${cid}l"><path d="${loops}"/></clipPath><clipPath id="${cid}k"><path d="${knot}"/></clipPath>`
+    + `<g clip-path="url(#${cid}l)">${bands(-0.34, 0.28)}</g><path d="${loops}" fill="none" stroke="${HAT_INK}" stroke-width="${lw}"/>`
+    + `<g clip-path="url(#${cid}k)">${bands(-0.12, 0.12)}</g><path d="${knot}" fill="none" stroke="${HAT_INK}" stroke-width="${lw}"/>`);
+}
+
+// May Day: a crown of real spring flowers round the top of the head, not a hat: a green stem along the crown with
+// little leaves, white hawthorn blossom, buttercups and a sprig of bluebells hanging at the back (opts: { lift, dx })
+function flowerCrownSVG(R, o = {}) {
+  const { P, X, Y, k } = hatFrame(R, o, 0, 0, 1, 0), { ew, lw } = hatW(R);
+  const ar = (t, r = 1) => [Math.sin(t * D2R) * 0.9 * r, -Math.cos(t * D2R) * 0.94 * r - 0.04]; // a point on the crown's arc, t degrees from the top
+  const vine = (() => { let d = ''; for (let t = -76; t <= 60; t += 4) { const [u, v] = ar(t); d += (d ? 'L' : 'M') + P(u, v); } return d; })();
+  const leaf = (t, side) => { const [u, v] = ar(t), a = (t + side * 26) * D2R, L = 0.36, [tu, tv] = [u + Math.sin(a) * L, v - Math.cos(a) * L], nu = Math.cos(a) * 0.17, nv = Math.sin(a) * 0.17, mu = (u + tu) / 2, mv = (v + tv) / 2;
+    return `M${P(u, v)}Q${P(mu + nu, mv + nv)} ${P(tu, tv)}Q${P(mu - nu, mv - nv)} ${P(u, v)}Z`; };
+  const leaves = [[-72, 1], [-44, -1], [-18, 1], [6, -1], [30, 1], [56, -1]].map(([t, s]) => leaf(t, s)).join('');
+  const bloom = (t, r, c, mid) => { const [u, v] = ar(t, 1.02); let petals = ''; for (let i = 0; i < 5; i++) { const a = (i * 72 + t) * D2R; petals += `<circle cx="${f(X(u + Math.sin(a) * r, v - Math.cos(a) * r))}" cy="${f(Y(u + Math.sin(a) * r, v - Math.cos(a) * r))}" r="${f(r * 0.95 * k)}"/>`; }
+    return { edge: petals, body: `<g stroke="${HAT_INK}" stroke-width="${lw}">${petals}</g><g fill="${c}">${petals}</g><circle cx="${f(X(u, v))}" cy="${f(Y(u, v))}" r="${f(r * 0.55 * k)}" fill="${mid}"/>` }; };
+  const flowers = [bloom(-58, 0.12, '#f6cf2c', '#e39a1c'), bloom(-30, 0.135, '#fffdf6', '#d9748c'), bloom(-6, 0.12, '#f6cf2c', '#e39a1c'), bloom(18, 0.145, '#fffdf6', '#d9748c'), bloom(42, 0.12, '#fffdf6', '#d9748c')];
+  // the bluebells: a stem arching up and back off the back of the crown, with two round bells hanging from it
+  const [su, sv] = ar(-74), stem = `M${P(su, sv)}Q${P(su - 0.16, sv - 0.24)} ${P(su - 0.36, sv - 0.04)}`;
+  const bell = (u, v, s) => `M${P(u - 0.05 * s, v)}C${P(u - 0.13 * s, v + 0.02 * s)} ${P(u - 0.13 * s, v + 0.14 * s)} ${P(u - 0.12 * s, v + 0.2 * s)}Q${P(u - 0.17 * s, v + 0.26 * s)} ${P(u - 0.08 * s, v + 0.25 * s)}Q${P(u, v + 0.2 * s)} ${P(u + 0.08 * s, v + 0.25 * s)}Q${P(u + 0.17 * s, v + 0.26 * s)} ${P(u + 0.12 * s, v + 0.2 * s)}C${P(u + 0.13 * s, v + 0.14 * s)} ${P(u + 0.13 * s, v + 0.02 * s)} ${P(u + 0.05 * s, v)}Z`;
+  const bells = bell(su - 0.17, sv - 0.13, 1) + bell(su - 0.36, sv - 0.04, 1.1);
+  const green = '#5f8f3c';
+  return `<g class="bird-hat" stroke-linejoin="round" stroke-linecap="round">`
+    + `<g fill="${HAT_EDGE}" stroke="${HAT_EDGE}" stroke-width="${ew}"><path d="${vine}" fill="none"/><path d="${stem}" fill="none"/><path d="${leaves}"/><path d="${bells}"/>${flowers.map((b) => b.edge).join('')}</g>`
+    + `<path d="${vine}${stem}" fill="none" stroke="${green}" stroke-width="${f(Math.max(0.8, 0.08 * k))}"/>`
+    + `<path d="${leaves}" fill="#7aab4a" stroke="${HAT_INK}" stroke-width="${lw}"/>`
+    + `<path d="${bells}" fill="#5c62c9" stroke="${HAT_INK}" stroke-width="${lw}"/>`
+    + flowers.map((b) => b.body).join('')
+    + `</g>`;
+}
+// a body colour that a red hat would vanish into
+function reddish(hex) { const m = /^#?([0-9a-f]{6})$/i.exec(hex || ''); if (!m) return false; const n = parseInt(m[1], 16), r = n >> 16, g = (n >> 8) & 255, b = n & 255; return r > 150 && g < 110 && b < 110; }
+// every hat a visitor can wear, by id (data/holidays.js hands them out); an id not listed here draws no hat
+const HAT_ART = {
+  santa: (R, o) => santaHatSVG(R, { lift: o.lift, dx: o.dx, deep: o.deep }),
+  party: (R, o) => partyHatSVG(R, { lift: o.lift, dx: o.dx, id: o.id }),
+  flower_crown: flowerCrownSVG,
+  rainbow_bow: rainbowBowSVG,
+  top_hat: topHatSVG,
+  birder_hat: birderHatSVG,
+  witch_hat: witchHatSVG,
+};
 function build(id, c0, pose, uid, flip, opts = {}) {
   RND = rngFrom(id);
   CUID = uid; PN = 0;
@@ -2755,6 +2939,19 @@ function build(id, c0, pose, uid, flip, opts = {}) {
   if (P.blush && !c.dark && !c.noBlush) H += `<ellipse cx="${f(0.2 * R)}" cy="${f(0.34 * R)}" rx="${f(0.2 * R)}" ry="${f(0.13 * R)}" fill="#f0817a" opacity=".42"/>`; // noBlush: a species whose face patch must stay clean (default off)
   if (front) H += bill;
   H += eyeSVG(c.eye, R, P.eye, c.dark, P.eye === 'open' ? face : {});
+  const hatArt = opts.hat && Object.prototype.hasOwnProperty.call(HAT_ART, opts.hat) ? HAT_ART[opts.hat] : null;
+  if (hatArt && !P.tuck) {
+    // the hat stays upright on top of the head whatever the head does: its seat goes to the point of the crown that is
+    // highest in the scene right now (not the head's own top, which slides to the back when a bird throws its head
+    // back to sing), and it is turned back level. It answers the pose: tipped forward to peck, squashed in a fluff; a
+    // little bigger than life so it reads at porch size
+    const m = P.flipHead ? -1 : 1, d = 0.6 * R;
+    // a head thrown back (bill up) takes the hat back with it part of the way, tipped back and toward the tail (Monti)
+    const tipBack = headRot < 0 ? 0.55 : 0, rest = headRot * (1 - tipBack), th = (rest * Math.PI) / 180;
+    const poseLean = pose === 'peck' ? 14 : 0, sq = pose === 'fluff' ? ' scale(1.1 .86)' : '';
+    const seat = `translate(${f(-Math.sin(th) * d * m)} ${f(-Math.cos(th) * d)}) rotate(${f(-rest * m + poseLean)})`;
+    H += `<g transform="${seat} scale(1.12)${sq} translate(0 ${f(d)})">${hatArt(R, { lift: c.crest ? 0.12 : 0, dx: c.crest ? 0.3 : 0.1, id, uid, deep: reddish(c.body) || reddish(hc) })}</g>`;
+  }   // a holiday hat for a visitor (porch only)
   const headT = `translate(${f(hx)} ${f(hy)}) rotate(${f(headRot)})${P.tuck || P.flipHead ? ' scale(-1 1)' : ''}`;
   const headG = `<g transform="${headT}">${H}</g>`;
   if (c.hlow && !P.tuck && !P.sink) out += `<clipPath id="${uid}hl"><use href="#${uid}bs" transform="${bodyT}"/></clipPath><g clip-path="url(#${uid}hl)"><g transform="${headT}">${c.hlow.filter((m) => !(m.off && (m.off.includes(pose) || offNp(m) || (P.flipHead && m.off.includes('flip'))))).map((m) => markSVG(hsp, m)).join('')}</g></g>`; // hlow: head-space marks carried on down over the body under the head (clipped to the body), so a throat patch can hang below the round head with a straight lower edge and move with the head; a mark's off: the poses that hide it, 'flip' also whenever the head is turned round (a nape patch that would land on the throat) (default none)
@@ -2994,14 +3191,22 @@ function build(id, c0, pose, uid, flip, opts = {}) {
     const tB = toBox(tipG[0], tipG[1]);
     let dx = tB[0] - hB[0], dy = tB[1] - hB[1];
     const dl = Math.hypot(dx, dy) || 1; dx /= dl; dy /= dl;
-    const sx = dx >= -0.2 ? (flip ? -1 : 1) : (flip ? 1 : -1);
+    // dx is in the box, after the mirror, so a bird facing left has its bill at -x: read it in the bird's own frame
+    // (fw) to tell a bill pointing forward from one thrown back, then send the marks the way the bill points on screen
+    const fw = flip ? -1 : 1;
+    const sx = dx * fw >= -0.2 ? fw : -fw;
     const facing = hang ? (dx >= 0 ? 1 : -1) : sx;
     const off = hang ? 15 : 7;
     let nx = tB[0] + dx * off + facing * (hang ? 6 : 2), ny = tB[1] + dy * off - (hang ? -3 : 5);
     if (hang && P.flipHead) { nx = tB[0] + facing * 4; ny = tB[1] - 13; } // upright head on a hanging bird: shout up and out over the bill
     else if (P.callAt) { nx = tB[0] + facing * P.callAt[0] * R * s; ny = tB[1] + P.callAt[1] * R * s; } // callAt [ahead, down] (head radii from the bill tip): where a bowing crested bird's call goes, clear of its crest (default: over the head when bowing)
     else if (!hang && dy > 0.45) { nx = hB[0] + facing * R * s * 0.3; ny = hB[1] - R * s * 1.5; } // bowing, bill down: the song rises up over the head, not into the face
-    nx = Math.max(facing > 0 ? 10 : 28, Math.min(facing > 0 ? 92 : 110, nx)); ny = Math.max(24, Math.min(104, ny));
+    // the marks need about 18 units of room ahead of where they start. A bill near the edge of the box leaves none, and
+    // pulling the marks straight back laid them over the bird's own face (the blue jay's shout lines across its eyes):
+    // lift them by as much as they are pulled back, so they rise up and away above the bill instead
+    const nxIn = Math.max(facing > 0 ? 10 : 28, Math.min(facing > 0 ? 92 : 110, nx));
+    if (!hang) ny -= Math.abs(nx - nxIn);
+    nx = nxIn; ny = Math.max(P.call === 'gurgle' ? 30 : 24, Math.min(104, ny)); // the gurgle's notes climb highest, so it needs the most headroom
     svg += callSVG(P.call, nx, ny, facing, c.callInk); // callInk: the call marks drawn in the plain dark motion-line ink (default the purple-and-red call colours)
   }
   if (pose === 'sleep' && !opts.noZ) {
@@ -3056,7 +3261,7 @@ function unknownBird(id, size, flip) {
  * species fluffs in its puddle or sand only there; elsewhere without props (a feeder, the cam's dishes) it fluffs up dry.
  * An unknown species id warns once on the console and returns a dashed "?" placeholder (data-unknown="1").
  */
-export function birdSVG(speciesId, { pose = 'perch', size = 96, flip = false, gift = false, strict = false, edge, variant, props, morph, bath } = {}) {
+export function birdSVG(speciesId, { pose = 'perch', size = 96, flip = false, gift = false, strict = false, edge, variant, props, morph, bath, hat } = {}) {
   if (morph === 'blue') { if (VARIANTS[speciesId] && VARIANTS[speciesId].blue) variant = 'blue'; morph = undefined; }   // the budgie's blue is its own look
   if (morph && !BIRD_MORPHS.includes(morph)) { if (strict) throw new Error(`[bird art] unknown morph "${morph}"`); morph = undefined; }
   if (isOwl(speciesId)) return owlSVG(speciesId, { pose, size, flip, gift, variant, props, morph, edge, strict });
@@ -3069,7 +3274,7 @@ export function birdSVG(speciesId, { pose = 'perch', size = 96, flip = false, gi
   LOD = px <= 56 ? 1 : 0;
   let inner;
   try {
-    inner = build(String(speciesId), cfg, pose, uid, !!flip, { gift, variant, props, morph, bath });
+    inner = build(String(speciesId), cfg, pose, uid, !!flip, { gift, variant, props, morph, bath, hat });
     if (pose === 'sleep' && props !== false && !gift && SIG[speciesId] && SIG[speciesId].huddle) {
       // a roosting huddle (Inca dove): one more dove beside it and one sitting on top of the pair, a little pyramid; the
       // three are drawn smaller so the stack fits the box, the front bird keeps its Zs

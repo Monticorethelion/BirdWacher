@@ -75,18 +75,6 @@ test('an ordinary bird\'s page has its rare look, once it has visited home', () 
   }
 });
 
-test('a bird keeps its nickname when new birds come', () => {
-  // as in 1.18.0; the places of these birds in the list have moved with every wave of new birds
-  for (const [id, name] of [['northern_cardinal', 'Tuppence'], ['european_robin', 'Ziggy'], ['house_sparrow', 'Nutmeg'], ['great_kiskadee', 'The Professor'], ['galah', 'Peaches'], ['elf_owl', 'Bramble']]) {
-    const s = game();
-    s.journal[id] = { ...s.journal[id], seenHome: true, visits: 8, firstSeenAt: T0, photos: [], photoCount: 0 };
-    const html = page(s, { speciesId: id });
-    assert.ok(html.includes(`I started calling it ${name}.`) && html.includes(`known on the porch as "${name}"`), `${id} is ${name}`);
-  }
-  for (const b of BIRDS) assert.ok(journal.nickFor(b.id), b.id);
-  assert.match(journal.nickFor('a_bird_of_a_later_version'), /^[A-Z]/);
-});
-
 test('the last ordinary bird of an expedition is sure to be found next time, and its page says so', () => {
   for (const ex of EXPEDITIONS) {
     const others = ex.birds.filter(id => id !== ex.legend), last = others.at(-1);
@@ -132,4 +120,20 @@ test('a page quotes what a bird calls, not how its song is described', () => {
     assert.ok(quote, `${b.id}: the note is there`);
     assert.doesNotMatch(quote[1], /, an? /, b.id);
   }
+});
+
+test('a bird\'s page shows his name and hers, and offers to rename them once they have visited home', async () => {
+  const { porchName, NICK_AT } = await import('../js/screens/nicknames.js');
+  const s = game(), id = 'northern_cardinal';
+  assert.ok(!page(s, { speciesId: id }).includes('data-rename'), 'not met yet: nothing to name');
+  const e = s.journal[id] = { ...s.journal[id], seenHome: true, visits: 2, firstSeenAt: T0, photos: [], photoCount: 0, looks: { m: true, f: false } };
+  let html = page(s, { speciesId: id });
+  assert.ok(html.includes('data-rename') && html.includes('>Give him a nickname<') && !html.includes('known on the porch'), 'can name him, no name yet');
+  e.visits = NICK_AT; e.looks.f = true;
+  html = page(s, { speciesId: id });
+  assert.ok(html.includes(`known on the porch as "${porchName(id, 'm')}"`) && html.includes(`"${porchName(id, 'f')}"`) && html.includes('>Rename<'), 'both names, and Rename');
+  assert.ok(html.includes(`calling him ${porchName(id, 'm')} and her ${porchName(id, 'f')}.`), 'the porch note names both');
+  e.nick = { f: 'Rosa' };
+  html = page(s, { speciesId: id });
+  assert.ok(html.includes('"Rosa"') && html.includes(`I call him ${porchName(id, 'm')} and her Rosa.`), 'my own name for her');
 });

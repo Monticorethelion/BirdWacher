@@ -67,6 +67,14 @@ explains that currency: where it comes from and what it buys (`js/help.js`).
   as male or female, about half each. She is drawn in her own plumage on the porch, the bird card, photos and the
   feeder cam. Both share one journal page, which has a "Male & female" section (tap a look to show it big), a diary
   line about her, and a "pair seen" stamp once both have visited home. The journal grid marks ♂ and ♀ after the name.
+- **Nicknames (1.19.0):** after 8 visits home the porch gives a species a nickname. A species whose female looks
+  different gets one for him and one for her, each shown once that bird has visited home (the journal page reads
+  "known on the porch as "Tuppence" ♂ and "Biddy" ♀", the grid "Tuppence & Biddy", and the porch's bird card
+  shows the name of the one that is visiting). Look-alike pairs keep one name. The old names stay with the male,
+  except the seven that read as a she, which go to the female. "Rename" on the journal page (or "Give it a
+  nickname" before the porch names it) opens a field for each bird seen; an empty field goes back to the porch's
+  name. Own names are saved in the journal entry (`nick: {m, f}`; `m` is also the one name of a look-alike pair) and
+  kept by updates and exports. Names and rules live in `js/screens/nicknames.js`.
 - Your home region's birds are your starting list. Every other bird has to come home from a trip.
 
 ## The porch (the main idle loop)
@@ -100,6 +108,8 @@ explains that currency: where it comes from and what it buys (`js/help.js`).
 - **Camera gear:** phone (starter), point-and-shoot, zoom lens, tripod, trail cam, streaming kit, parabolic mic.
 - **Decor upgrades:** furniture and toys can be upgraded three times with trinkets (Spruced up, Hand-painted,
   Heirloom). Upgrades bring their birds more often, keep them longer, and raise keepsake odds.
+  The level shows in the piece's own art on the porch (for example the pinwheel: a brass pin and stitched edges, then
+  painted dots and a bigger head, then streamers), never as a badge; lists and cards still name it.
 - **Pantry:** holds bought seed. It grows from Kitchen shelf to Seed bins, Potting shed and Seed barn. Seed comes in
   bags, sacks (cheaper) and crates (cheapest).
 - **Currencies:** coins (seed, feeders, travel), trinkets (furniture, toys, upgrades, guides, decor), golden
@@ -107,14 +117,44 @@ explains that currency: where it comes from and what it buys (`js/help.js`).
 
 ## Travel
 
-- One trip at a time, and home keeps running while you're away.
-- A trip sights 4 birds of that region. At least one is always a bird you don't have yet.
-- When the trip ends, **you pick** one of the new birds to bring home. It's never a repeat, so every bird can be
-  collected (one trip per bird).
-- A new trip bird is *invited*: it still has to find your porch, through its food or a favourite item. While two
-  invitations are open, you can't start another trip.
-- Fares depend on distance and grow a little as you collect a region. A local guide (paid in trinkets) makes a trip
-  shorter and rare birds likelier. A finished region pays back the fare as a souvenir.
+Trips are **stays** since 1.28.0. Monti: "The goal in my mind is to be able to change your scenery as well as see other
+birds and invite some home."
+
+- **Booking:** pick a place, a length (3 hours, 1 day, 2 days, 3 days or 1 week; `TUNING.stay.lengths`) and the view
+  there (the place's three porch views). Distance sets the fare; longer stays cost a little more per night (`fareMult`).
+  A local guide (trinkets) makes rarer birds come more often (`TUNING.stay.rareBoost`); it no longer shortens anything.
+- **Your porch moves there:** for the stay the porch shows the place's scenery, season, holidays and birds (day and night
+  follow the phone's clock). The view can be changed at will on the stay postcard, like a temporary home. The trip
+  porch starts bare: feeder and seed come along (an empty feeder is filled with mixed seed), and you lay your things out
+  again, or tap "Set out my home setup" (or tick it when booking). A luggage tag on the porch shows time left and
+  "Home paused". Photos work as at home. Even a 3-hour stay shows you a bird you don't have yet, early on.
+- **Home pauses:** no visits, gifts or keepsakes at home while away; science grant clocks and offers pause and move on
+  by the time away (Monti: "Home pauses."). A livestream already running keeps going until its food runs out, but you
+  can't start one while away. You can't move house during a stay.
+- **Invites:** "1 for full day trips, but two 3 hour trips gets you a bird too. Additional days let you get additional
+  birds based on how many days you spend there. 1 per day." (Monti). Counted in halves: a 3-hour stay earns half an
+  invite, each full day one; halves carry over between trips (`inviteHalves`, capped at 14 invites). Tap "Invite home"
+  on a bird's card (on the porch or on the stay postcard) to mark it; marked birds come home when the stay ends, in the
+  order you marked them. Unused invites wait on the Travel desk ("Who comes home?").
+- **Go home early:** the Travel tab's "Go home" button ends the stay. Only full days count; marked birds past that wait
+  there for another trip. The fare is not paid back.
+- **Coming home:** the home porch is put back as you left it; the birds you invited still have to find your porch
+  through its food or a favourite item. A place whose birds all live with you pays the fare back as a souvenir when you
+  stay the whole time. Trip birds leave coins and trinkets; keepsakes come only at home.
+- The old "two open invitations block another trip" rule is gone. A trip that was under way when 1.28.0 arrived
+  finishes the old way.
+
+**Before 1.28.0 (archived):**
+
+  - One trip at a time, and home keeps running while you're away.
+  - A trip sights 4 birds of that region. At least one is always a bird you don't have yet.
+  - When the trip ends, **you pick** one of the new birds to bring home. It's never a repeat, so every bird can be
+    collected (one trip per bird).
+  - A new trip bird is *invited*: it still has to find your porch, through its food or a favourite item. While two
+    invitations are open, you can't start another trip.
+  - Fares depend on distance and grow a little as you collect a region. A local guide (paid in trinkets) makes a trip
+    shorter and rare birds likelier. A finished region pays back the fare as a souvenir.
+
 - **Moving house (1.16.0):** the Travel screen's "Move house" panel makes another region home. It costs coins
   (`TUNING.move`: 300 + 60 per new local). The new region's birds all join the list as locals; the old home's birds
   you have seen at the porch stay, and the ones you never saw go back to being trip finds (Monti's choice;
@@ -122,8 +162,22 @@ explains that currency: where it comes from and what it buys (`js/help.js`).
   see you off and leave their gifts. The old home becomes a trip destination. You can't move to the region you are
   visiting on a trip right now. Seasons follow the new home's calendar.
 
+- **Porch views (1.20.0):** each home region has three views from the porch: its classic one and two more
+  (`js/data/views.js`). A view is only the scenery past the railing; the porch itself, the birds, prices, seasons and
+  luck stay the region's. The view is picked on the "Make this home" page and in the Move house sheet (default: the
+  new region's classic view), and changed any time, free, in the Travel screen's "Porch view" panel (`setView`).
+  The save keeps `homeView` (null = the classic view; a view of another region is ignored). Art: one file per region
+  in `js/art/views/`, registered at the bottom of `js/art/scenery.js`; every view has its own season recipes and
+  falling things, and keeps the two calm zones (top left under the beam, behind the feeder).
+
 ## Expeditions
 
+- **Since 1.28.0:** every expedition takes 3 hours (Monti: "They are limited to the 3 hour trip option only"), and a
+  guide makes birds likelier but no longer shortens it. It is "a bit more of a Wilderness trip": the porch screen
+  becomes a wilderness scene of the place (a plank hide over the Hokkaido marsh, the Andes farm's worm stump and
+  cloud forest, a bush track on the New Zealand island), with no feeder and none of your things; rare birds found so
+  far appear in it, a first find stays a dark silhouette with a "?" until its field notes, and the legend shows only
+  as signs of it. Home pauses as on a stay. The durations below are from before 1.28.0.
 - Special trips to places that are nobody's home, to look for extremely rare birds. They open after your fifth trip.
 - The first is the **Hokkaido Winter Marsh** (Japan, in winter): Red-crowned Crane, Whooper Swan, Steller's Sea Eagle,
   Crested Kingfisher, Ural Owl, and the legend, **Blakiston's Fish Owl**. It costs 500 coins and a golden feather and
@@ -339,6 +393,147 @@ nice addition to the more boring night scenes." Monti chose "Two parts, owls fir
 - **Without the phone's clock** (an old save before its first tick) there is no night: the porch plays as before.
 - **Part 2, still to build:** the other six night birds (nighthawks, pauraque, frogmouth, saw-whet, barn owl),
   "heard" journal pages, and the trail cam's night look.
+
+## Holidays
+
+Added in 1.21.0 (Monti, 2026-12-25: "Can we include holiday decorations on the porches? I'm thinking it would be nice
+to have some Christmas lights. We could also do other holidays celebrated in the regions. So major holidays plus
+regional."). Christmas comes first; the rest of the agreed list follows in date order (see [BACKLOG.md](BACKLOG.md)).
+
+- **By the phone's date.** Decorations go up on the player's own local calendar (not UTC), free and only for looks:
+  no birds, prices or luck change. The list and dates are in `js/data/holidays.js`.
+- **Christmas, December 13 to 26** (Monti's dates: "the 12 days before and up till Christmas and the 26th"). New Year
+  takes over on the 27th (to come). Every home gets a strand of coloured bulbs along the beam in place of the warm
+  porch lights (coloured glass by day; at dusk and night they glow and slowly twinkle, each out of step), a wreath on
+  the corner post above the feeder bracket and swags of greenery with red bows on the face of the railing (the top,
+  where birds stand, stays clear). Each home dresses it its own way: a fir wreath and garland in the Eastern Backyard,
+  pine cones on the Pacific Coast wreath, holly in England, a red chile wreath and paper-bag luminarias along the foot
+  of the wall at the Desert Canyon, poinsettias and broad leaves at the Rainforest Lodge, a gum-leaf wreath and gold
+  tinsel with baubles for the Outback's summer Christmas. Decorations are drawn with their own random stream, so
+  nothing of the porch moves.
+- **Santa on Christmas Eve.** From 6 PM on December 24 to 6 AM on December 25 (phone time; Monti's window) Santa's
+  sleigh and four reindeer, the lead one with a glowing red nose, cross the sky every minute or two, far off and behind
+  the porch frame like the birds. Not with reduced motion, and not with Christmas switched off.
+- **Holiday hats.** From December 16 to 30 (Monti: "the last half of December", with no overlap) about one visitor in four wears a little red Santa hat for its whole visit, and on December 31 and January 1 a paper party hat instead (a striped cone with a paper tuft, one of four colourings per species). Each goes with its holiday's switch, and a preview shows its holiday's hat. The hat is shown on the porch and on the bird's card, and a photo of a bird in a hat keeps the hat for good, also after the holiday (Monti: "Santa hats are not making their way into pictures either. Not a huge deal but players might expect to see that in the photo"); photos taken before 1.22.2 have no hat. Owls stay as they are. It has a cream paper edge, goes a deeper crimson on red birds, sits forward on crested birds so the crest still shows, and is one plain shape, like a chocolate kiss bent over once, with a pom-pom on the point and a white fur band along the bottom, and no lines inside the red (Monti: "Santa hat should be one bent hershey kiss shape with pompom and fur lining on the hat"). The hat sits on the highest point of the head in every pose (Monti: "make sure the hat stays on top of their head when the move around"). It stays upright, except that when the head is thrown back (like the kookaburra laughing) it tips back toward the tail with it (Monti: "The hats should tilt back and left on top of the kookaburra pose"). It leans forward a little to peck and squashes in a fluff.
+- **New Year, December 27 to January 1** (Monti: "New year's can take over on the 27th through the first"), in silver
+  and gold (Monti: "Let's go with a silver and gold look like sparkles. Keep hanging items simple and make sure it all
+  focuses on the 2027 banner. Keep some white string lights involved."). The same at every home: white string lights
+  in small scallops along the beam (clear glass by day, glowing at dusk and night, in place of the warm porch lights),
+  the year banner in the middle on a gold cord (black swallowtail flags trimmed in silver foil, with big gold-foil digits
+  and a fringe of glitter; from
+  December 27 it shows next year) hung from a gold and a silver pleated paper-fan rosette, gold and white glints and soft dots
+  clustered round it, thinning out away from it, and a pair of thin gold and silver spirals either side. A loose swag of small white lights on the railing; the
+  floor stays clear (no confetti, no balloons: Monti, "They might be better left out"). The set is centred on the
+  opening; at the Pacific coast, whose moon sits further left, it slides left, and a spiral above the sun or moon
+  stops short of it. After dark the gold and silver take only a touch of the night tint.
+  For shine (Monti: "Do shine now") the gold and silver are foil gradients with a bright band and a darker fold,
+  the rosettes have a bright edge, and a few glints round the banner twinkle slowly (not with reduced motion).
+  From each rosette a dense twist of gold and silver tinsel with white glints swags out to the beam's corner, behind
+  the lights. (Monti: "Do a few rounds, starting from the original(shine) and only make one change at a time." Each
+  change was kept only if a fresh critic, shown the version before and after unlabelled, picked it: the tinsel, then
+  denser foil tinsel, then the paper-fan rosettes in place of petal pom-poms, then the fireworks below. A warm glow
+  behind the banner was tried and dropped, because it greyed the black flags.)
+- **Fireworks** (Monti: "Fireworks for 4th of July and new years") on December 31 and January 1 from 5 PM to 5 AM
+  (the porch's dusk and night), bursting far off in the sky behind the porch frame every few seconds, faster in the
+  half hour either side of midnight on New Year's Eve (often two at once), and in quick volleys in the first three
+  minutes of the new year. Each shell rises as a spark with a wavy tail, then bursts in cut paper: three kinds
+  (a starburst of thin rays from a bright flash with a star at each tip, or a willow). For New Year's the ones on the
+  left are big and gold, the ones on the right small and silver-white, each with a soft round glow behind it, one or two at a time, taking turns below the spirals out to the left and below the banner's right end. A burst keeps its full colour as it drifts and shrinks, then winks out in two quick steps, so it
+  never turns grey over the night sky. Apart from that soft glow they stay crisp paper, and fade in steps. They burst
+  in the open sky, higher out to the left and lower under the banner, clear of the rosettes and the moon
+  (`js/art/fireworks.js`, to be shared with the Fourth of July). Not with reduced motion.
+- **The rest of the year, batch 1** (Monti: "Let's implement the other holidays and hats too please"; on the first
+  pictures: "Holidays look pretty good"). Each keeps to what Monti chose for New Year's: one clear piece in the middle
+  of the beam (centred like the year banner, sliding left where the sun sits further left), at most one small piece on
+  the post, nothing on the floor, real materials. Lengths are Claude's, from the list Monti answered. Every home.
+  - **Valentine's Day, February 13 to 15:** a twine garland of five cut-paper hearts in reds, pinks and cream, the big
+    middle one on a white paper doily with a scalloped, pierced edge; a heart of twigs tied with a red bow on the post.
+    A few heart-shaped petals drift past (`holidayFxSVG`, in its own layer in front of the view). Porch lights as usual.
+  - **Lunar New Year, its first fifteen days** (to the lantern festival): three round red paper lanterns with gold caps
+    and long gold tassels, the middle one bigger, with a gold paper-cut window flower; a red diamond with a gold paper-cut
+    flower on the post. The lanterns glow at dusk and night in place of the warm porch lights. Every few minutes (rare)
+    a red and gold paper dragon with a pearl glides across the sky behind the porch (`js/art/dragon.js`; its head redrawn as a parade dragon's after Monti: "Redraw the head. Looks like a Carp": open jaws with teeth, a long snout with a curled nose, a big eye under a heavy gold brow, branching horns, long whiskers, a beard and a flowing mane over the neck); its preview
+    sends one every 15 seconds. Where Valentine's Day falls inside it (as in 2027), the hearts show for their three days
+    and then the lanterns come back.
+  - **Easter, Good Friday to Easter Monday:** seven painted eggs on twine (bands, zigzags, dots), the big middle one
+    painted in bands like a pysanka; tap it and it wobbles on its string. A spring wreath of willow twigs with daffodils,
+    pink tulips and two eggs on the post.
+  - Dates that move are worked out on the phone with no network: Easter Sunday by the Gregorian computus, Lunar New Year
+    from a table of its first day in China for 2026 to 2050, checked against two published tables (not shown after 2050).
+  - Each change was kept only if a fresh critic, shown the version before and after unlabelled, picked it (scores 6.5,
+    6.5 and 7 out of 10). The lanterns on one shared cord were tried and dropped.
+- **Batch 2, late spring and summer**, at the homes Monti named or picked from Claude's list. Lengths are Claude's.
+  - **May Day, April 30 to May 2, English Hedgerow:** a May garland, three hoops bound crosswise into a ball and wound
+    with greenery, hawthorn blossom, cowslips and bluebells, hung from a pink ribbon, with six ribbons streaming from its
+    foot that sway in the breeze; a posy of bluebells and cowslips tied with a ribbon on the post.
+  - **World Migratory Bird Day, the second weekend of May and of October, Rainforest Lodge** (a holiday no country owns;
+    Monti: "I'm hesitant to specify costa Rica"): a mobile of five cut-paper swallows in flight on a bleached driftwood
+    branch, each turning slowly on its thread. Every few minutes (rare) a big loose flock crosses the sky behind the
+    porch; its preview sends one every 15 seconds.
+  - **Pride, all of June, the three US homes** (Monti: "Let's use pride and 4th of July for all US locations"): a
+    rainbow windsock on a swivel, an open cloth tube in six bands with six long streamers stirring in the breeze; a
+    rainbow ribbon rosette on the post.
+  - **Fourth of July, July 3 to 5, the three US homes:** a pleated half-round fan of bunting (a blue band of white stars,
+    then white, red, white and red, with a rosette at the top) that hangs in front of the porch lights; a red, white and
+    blue rosette on the post. Fireworks in red, white and blue on the night of the Fourth, from 5 PM into the small hours
+    of the 5th (Monti: "New year's and fourth of July could use similar fireworks"), busiest from 9 to 11 PM.
+  - Settings lists only the holidays the player's home keeps (switches and previews).
+  - **Hats** (Monti's picks: "Flower crown seems nice. Price rainbow bow is good. 4th of July top hat is good. Explorer
+    hat is good"), on about one visitor in four during their holiday at its homes, kept in photos like the Santa hat: a
+    crown of hawthorn blossom and buttercups with a bluebell sprig at the back (May Day), a rainbow ribbon bow (Pride), a
+    small star-spangled top hat (Fourth of July) and a soft, floppy birdwatcher's hat in sage cotton with a feather in
+    its band (World Migratory Bird Day; it replaced a pith helmet, which some link with colonial times: Monti, "Swap it").
+    The witch hat (Monti: "Witch hat is good too") is drawn and comes with Halloween.
+  - Critic scores: Fourth of July 8, the bird mobile 7.5, Pride 7 (after the open mouth won its unlabelled pick),
+    May Day 6.5 (the third hoop won; flowers on the inner hoops and leafy hoops each lost); hats: top hat 8.5, witch hat
+    8, flower crown 7.5 (a tidier band of five lost), rainbow bow 7, the pith helmet it replaced 7; the birdwatcher's hat 6.5 to 7 (a brim drooping all round won 7 to 6
+    over a flatter one; a round crown lost 6 to 6.5 to the dented one).
+- **Batch 3, early autumn** (lengths and homes from Claude's list, which Monti liked):
+  - **Wattle Day, September 1 to 7, Outback Station:** a generous bunch of golden wattle (fluffy yellow flower balls,
+    grey-green leaves) hung head-down from the middle of the beam to dry, tied with twine and a green bow.
+  - **Day of the Dead, November 1 and 2, Desert Canyon:** papel picado, seven cut tissue-paper flags in bright colours
+    with a flower and a border of diamonds cut out, on a string in front of the porch lights, each stirring a little; a
+    garland of ruffled marigolds in orange and gold down the post to the railing. Marigold petals drift past, and by day
+    three monarch butterflies flutter slowly across.
+  - **Diwali, its five days (two either side of the main day), every home:** an akash kandil, a folded paper star
+    lantern with paper tails, glowing from inside at dusk and night with a flicker; a clay oil lamp on a little shelf on
+    the post, its flame flickering. Dates from a table of the main day for 2026 to 2043 (2026 to 2035 checked against
+    two published lists, the rest from one; not shown after 2043).
+  - **Halloween, October 25 to 31, every home:** a ribbed paper pumpkin lantern with a cut face, lit from inside after
+    dark with a flicker, and two cut-paper bats on threads that sway (in lighter grey paper after dark). At dusk and
+    night a few bats flap across the sky every minute or two; at night, rarely (every quarter hour or so at most), a
+    witch on her broom crosses at the height of the moon. Some visitors wear the witch hat.
+  - Where they meet, the shorter holiday wins its days, as Valentine's Day does: the Day of the Dead over Diwali at
+    Desert Canyon, Diwali over the Halloween week (as in 2027); but October 31 itself is always Halloween.
+  - Critic scores after one-change-at-a-time unlabelled picks: Wattle Day 7.5, Day of the Dead 7.5 (the fuller marigold
+    garland won), Diwali 7 (the folded star won), Halloween 7 (the ribbed pumpkin won), the fly-bys 7 (bats with ears
+    and scalloped wings, a wider witch's brim).
+- **Batch 4, late autumn and winter** (lengths and homes from Claude's list, which Monti liked):
+  - **Bonfire Night, November 4 to 6, English Hedgerow:** an old tin storm lantern with a candle hung from the middle of
+    the beam, lit after dark with a glow; a little tin pail of sparklers on a shelf on the post, one lit and crackling
+    from dusk; a bonfire far off in the view after dusk (in a field, on the village green or on the beach, by view), its
+    flames dancing and sparks rising; small fireworks far off over the village from dusk on each of the three nights.
+  - **Thanksgiving, the week round the fourth Thursday of November (three days either side), the three US homes:** a
+    bundle of three ears of dried flint corn in red, gold and purple, their husks fanned up behind them, tied with oak
+    leaves and a bow, hung in front of the porch lights. Autumn leaves tumble past.
+  - **Hanukkah, its eight nights, every home, a switch that starts off** (Monti: "Hanukkah could be a toggle option"): a
+    garland of blue and white folded paper stars of David on twine, the end ones on longer strings so they clear the
+    porch lights; a small brass menorah on a shelf on the post with one more candle lit each night, from right to left,
+    the helper candle always lit (all eight in a preview). The dates are worked out on the phone from the Hebrew
+    calendar (checked against hebcal.com for 2024 to 2031), so they never run out.
+  - Where they meet: Hanukkah, once a player switches it on, keeps all eight nights over Christmas and New Year (in 2027
+    they run December 24 to 31), with New Year's fireworks still going up in the sky on New Year's Eve; Bonfire Night wins
+    over Diwali (as in 2029).
+  - Critic scores: Thanksgiving 7 (a teardrop cob packed with rows of kernels, the husks fanned up behind, won 6.5 to 5
+    over round cobs), Hanukkah 7 (folded paper stars won 7 to 5 over flat ones), Bonfire Night 6 (the lantern alone read
+    as any cozy evening; the sparklers then won 5 to 3.5, and the far bonfire 6 to 4.5).
+- **Settings, "Holiday decorations":** one "All holidays" switch (Monti: "Add the general option to turn off holiday
+  decorations"; on by default), and under it, while it is on, a switch per holiday (Christmas on by default). With it
+  off there are no decorations, hats, Santa or fireworks; the previews still work. The save keeps only choices that
+  differ from the default (`holidays`, an optional field, `{all: false}` while everything is off; no save version change).
+- **Preview on the porch** (Settings): show any holiday at dawn, day, dusk or night right away, or "Christmas Eve, with
+  Santa", which sends the sleigh over every 15 seconds. Scenery only (the birds keep the real time), never saved; a
+  bar on the porch says what is shown and "Done" goes back to the real day.
 
 ## Long game
 

@@ -32,12 +32,22 @@ test('keepsakes are a long tail: few on day 1, they lag the home list for weeks,
     // reaches the home list later. Instead each bird's keepsake comes within 60 days of its first visit home (the
     // worst of 24 sample games, seeds 1-8 in these three homes, was 54 days at 108 birds), and the set completes.
     const DAYMS = 24 * 3600 * 1000;
+    // v14: home pauses on a trip, so count only the days at home; and with one bird a day away the roster is still
+    // growing at day 100, so every bird that has had 60 home days since its first visit must have left its keepsake
+    const end = r.state.lastTick;
+    const awayIn = (a, b) => r.state.tripLog.filter(x => x.lengthId).reduce((n, x) => n + Math.max(0, Math.min(x.finishedAt, b) - Math.max(x.startedAt, a)), 0)
+      + (r.state.trip && r.state.trip.kind === 'stay' ? Math.max(0, Math.min(end, b) - Math.max(r.state.trip.startedAt, a)) : 0);
+    let checked = 0;
     for (const b of BIRDS) {
       const e = r.state.journal[b.id];
-      assert.ok(e?.keepsakeAt, `${home}: ${b.id} left no keepsake in ${r.days.length} days`);
-      const gap = (e.keepsakeAt - e.firstSeenAt) / DAYMS;
-      assert.ok(gap <= 60, `${home}: ${b.id} took ${gap.toFixed(1)} days from its first visit home to leave a keepsake`);
+      if (!e?.firstSeenAt) continue;
+      const until = e.keepsakeAt || end;
+      const gap = (until - e.firstSeenAt - awayIn(e.firstSeenAt, until)) / DAYMS;
+      if (!e.keepsakeAt && gap < 60) continue;
+      checked++;
+      assert.ok(e.keepsakeAt && gap <= 60, `${home}: ${b.id} took ${gap.toFixed(1)} home days from its first visit home${e.keepsakeAt ? ' to leave a keepsake' : ' and has left none'}`);
     }
+    assert.ok(checked >= 40, `${home}: ${checked} birds old enough to check`);
     assert.equal(r.days.at(-1).lost, 0);
   }
 });
@@ -161,32 +171,30 @@ test('an upgraded favourite pulls its birds in more often and keeps them longer'
   assert.equal(m.upgrades.bird_bath, undefined, 'not owned');
 });
 
-test('trip guides: trinkets buy a shorter trip that favours rarer birds; refusals; recorded on the trip', () => {
+test('trip guides: trinkets buy a stay where the rarer birds come more often; refusals; recorded on the trip', () => {
   const s = start(5);
   s.coins = 10000; s.trinkets = 0;
   const opt = E.tripOptions(s).find(o => o.regionId === 'rainforest_lodge');
-  assert.ok(opt.guidePrice.trinkets > 0 && opt.guideDurationMs < opt.durationMs && opt.guideAffordable === false);
-  const r0 = E.actions.startTrip(s, { regionId: 'rainforest_lodge', guide: true }, T0);
-  assert.equal(r0.error, 'cannot_afford'); assert.equal(r0.price.trinkets, opt.guidePrice.trinkets);
+  const day = opt.lengths.find(l => l.id === '1d');
+  assert.ok(day.guidePrice.trinkets > 0 && day.guideAffordable === false);
+  assert.ok(opt.lengths.at(-1).guidePrice.trinkets > day.guidePrice.trinkets, 'a guide for a week costs more than for a day');
+  const r0 = E.actions.startTrip(s, { regionId: 'rainforest_lodge', lengthId: '1d', guide: true }, T0);
+  assert.equal(r0.error, 'cannot_afford'); assert.equal(r0.price.trinkets, day.guidePrice.trinkets);
   assert.equal(s.coins, 10000);
   s.trinkets = 500;
-  const r = E.actions.startTrip(s, { regionId: 'rainforest_lodge', guide: true }, T0);
+  const r = E.actions.startTrip(s, { regionId: 'rainforest_lodge', lengthId: '1d', guide: true }, T0);
   assert.equal(r.ok, true); assert.equal(r.guide, true);
-  assert.equal(s.trinkets, 500 - opt.guidePrice.trinkets); assert.equal(s.coins, 10000 - opt.cost);
-  assert.equal(s.trip.endsAt - T0, opt.guideDurationMs);
+  assert.equal(s.trinkets, 500 - day.guidePrice.trinkets); assert.equal(s.coins, 10000 - day.price.coins);
+  assert.equal(s.trip.endsAt - T0, DAY, 'a guide no longer shortens the stay');
   assert.equal(E.tripStatus(s).guide, true);
   E.advance(s, s.trip.endsAt);
-  const f = E.actions.finishTrip(s, {}, s.lastTick);
-  assert.ok(f.ok && f.speciesId);
   assert.equal(s.tripLog.at(-1).guide, true);
-  // rarer birds come home more often with a guide (first trip to a region, many seeds)
+  // rarer birds come more often with a guide (3-hour stays, many seeds)
   const rare = { plain: 0, guide: 0 };
-  for (let seed = 1; seed <= 300; seed++) for (const guide of [false, true]) {
+  for (let seed = 1; seed <= 60; seed++) for (const guide of [false, true]) {
     const x = start(seed); x.coins = 5000; x.trinkets = 500;
-    E.actions.startTrip(x, { regionId: 'pacific_coast', guide }, T0);
-    E.advance(x, x.trip.endsAt);
-    const id = E.actions.finishTrip(x, {}, x.lastTick).speciesId;
-    if (BIRD_BY_ID[id].rarity >= 3) rare[guide ? 'guide' : 'plain']++;
+    E.actions.startTrip(x, { regionId: 'pacific_coast', lengthId: '3h', guide }, T0);
+    for (let k = T0 + 5 * MIN; k < x.trip.endsAt; k += 5 * MIN) for (const ev of E.advance(x, k)) if (ev.type === 'birdArrived' && BIRD_BY_ID[ev.speciesId].rarity >= 3) rare[guide ? 'guide' : 'plain']++;
   }
   assert.ok(rare.guide > rare.plain * 1.3, JSON.stringify(rare));
 });
@@ -194,13 +202,15 @@ test('trip guides: trinkets buy a shorter trip that favours rarer birds; refusal
 test('trinkets keep a use all game: a casual player never sits on a pile of them', () => {
   // (seed 7, not 6, for the hedgerow since the 49th bird reshuffled the PRNG stream: seed 6 became a lone 1-guide outlier,
   //  seeds 1-12 otherwise hire 3-7 guides)
+  let guides = 0;
   for (const [seed, home] of [[3, 'rainforest_lodge'], [7, 'english_hedgerow']]) {
     const r = simulate({ profile: 'casual', days: 50, seed, home });
     const peak = Math.max(...r.days.slice(14).map(d => d.trinkets));
     assert.ok(peak < 500, `${home}: ${peak} trinkets unspent after day 15`);
     assert.ok(Object.keys(r.state.upgrades).length >= 8, `${home}: ${Object.keys(r.state.upgrades).length} items upgraded`);
-    assert.ok(r.state.tripLog.filter(t => t.guide).length >= 2, 'guides still get hired');
+    guides += r.state.tripLog.filter(t => t.guide).length;
   }
+  assert.ok(guides >= 2, `guides still get hired (${guides})`);   // v14: a guide for a 2-day stay costs more, so fewer are hired
 });
 
 // ───────────── opening ─────────────

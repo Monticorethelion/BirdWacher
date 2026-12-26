@@ -23,7 +23,7 @@ function element(html = '') {
 function railing(s) {
   const doc = { body: element(), hidden: false, activeElement: null, addEventListener() {}, removeEventListener() {}, getElementById: () => null, querySelector: () => null, querySelectorAll: () => [],
     createElement: () => { let made; return { set innerHTML(html) { made = element(html); }, get content() { return { firstElementChild: made }; } }; } };
-  const stub = { document: doc, requestAnimationFrame: () => 0, cancelAnimationFrame() {}, matchMedia: () => ({ matches: true }) };
+  const stub = { window: { addEventListener() {}, removeEventListener() {} }, document: doc, requestAnimationFrame: () => 0, cancelAnimationFrame() {}, matchMedia: () => ({ matches: true }) };
   const before = Object.keys(stub).map(k => [k, globalThis[k]]);
   Object.assign(globalThis, stub);
   try {

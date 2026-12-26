@@ -1,6 +1,8 @@
-// Travel screen: the travel desk (open destinations with a featured/wanted bird and exact bring-home odds,
-// filled pages folded away), the boarding pass, the trip postcard with live suitcase odds, the bring-home
-// reveal, and the habitat reserves. Owned by the travel part.
+// Travel screen: the travel desk (open destinations with who lives there and a wanted bird, filled pages folded
+// away), the booking sheet for a stay (v14: the porch moves to the place for a length the player picks), the stay's
+// postcard (time left, the view there, birds seen and "Invite home", Go home), "Who comes home?" after a stay, the
+// habitat reserves, porch view and moving house. A timer trip from a save before v14 keeps its old postcard,
+// suitcase odds and bring-home reveal. Owned by the travel part.
 import { glide } from '../ui.js';
 import * as E from '../engine.js';
 import { count, withA, withThe } from '../ui.js';
@@ -11,22 +13,42 @@ import { birdSVG, signaturePose } from '../art/bird.js';
 import { expeditionBirdSVG, expeditionSceneSVG, expeditionKeepsakeSVG, souvenirSVG } from '../art/expedition.js';
 import { itemSVG } from '../art/items.js';
 import { backdropSVG } from '../art/scenery.js';
+import { VIEWS_BY_REGION, VIEW_BY_ID } from '../data/views.js';
+import { holidayHints } from '../data/holidays.js';
 import { ICONS } from '../art/icons.js';
 import { chanceWord, hintWord, hintLine, beforeNotes, shortName, legendWords } from './xwords.js';
-import { h, esc, openSheet, fmtNum, fmtDuration, hash01 } from '../ui.js';
+import { h, esc, openSheet, fmtNum, fmtDuration, shortTime, hash01 } from '../ui.js';
 
 // ───────────────────────── shared bits ─────────────────────────
 const IMG = new Map();
-/** A region's scenery (no porch) as a cached image URL, cheap to show many times. */
-export function postcardImage(regionId, season) {
-  const key = regionId + '|' + (season || '');
+/** A region's scenery (no porch) as a cached image URL, cheap to show many times. view: one of its porch views. */
+export function postcardImage(regionId, season, view) {
+  const key = regionId + '|' + (season || '') + '|' + (view && view !== regionId ? view : '');
   if (IMG.has(key)) return IMG.get(key);
-  const svg = backdropSVG(regionId, { timeOfDay: 'day', season, porch: false });
+  const svg = backdropSVG(regionId, { timeOfDay: 'day', season, view, porch: false });
   let url;
   try { url = URL.createObjectURL(new Blob([svg], { type: 'image/svg+xml' })); }
   catch { url = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg); }
   IMG.set(key, url);
   return url;
+}
+
+/**
+ * The porch-view picker: one small taped photo per view of a region, the selected one pressed. Used when choosing a
+ * home, when moving house, and on the "Porch view" panel. Each button carries data-view; the caller handles taps.
+ */
+export function viewPickerHTML(regionId, selectedId, { season, label = 'Pick the view from your porch' } = {}) {
+  const views = VIEWS_BY_REGION[regionId] || [];
+  const sel = views.some(v => v.id === selectedId) ? selectedId : regionId;
+  return `<div class="vw-pick" role="radiogroup" aria-label="${esc(label)}">
+    ${views.map((v, i) => `
+    <button type="button" class="vw-card${v.id === sel ? ' on' : ''}" role="radio" aria-checked="${v.id === sel}" data-view="${v.id}" style="--tilt:${tilt(v.id, 1.4)}deg">
+      <span class="vw-photo"><img alt="" src="${postcardImage(regionId, season, v.id)}" loading="lazy"></span>
+      <span class="vw-name">${esc(v.name)}</span>
+      ${v.id === sel ? '<i class="vw-tick" aria-hidden="true">✓</i>' : ''}
+    </button>`).join('')}
+  </div>
+  <p class="vw-blurb note" aria-live="polite">${esc((VIEW_BY_ID[sel] || {}).blurb || '')}</p>`;
 }
 
 const REGION = Object.fromEntries(REGIONS.map(r => [r.id, r]));
@@ -37,14 +59,61 @@ const CUR = [['coins', 'coin'], ['trinkets', 'trinket'], ['feathers', 'feather']
 const tilt = (key, amp = 1.6) => ((hash01(key) - 0.5) * 2 * amp).toFixed(2);
 const hereWord = trip => (trip.ready ? 'Trip over' : "You're here");
 const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
+/** v14: a stay under way (the porch is there), as opposed to a timer trip from an older save. */
+const isStay = trip => !!(trip && trip.kind === 'stay');
+/** The cheapest way to go: the 3-hour stay's fare (the old trip fare for a row without lengths). */
+const fromPrice = o => (o.lengths && o.lengths[0] ? o.lengths[0].price.coins : o.cost);
+// ── the one invite unit (v14): "invite", with a small heart, counted in halves ("½", "1", "1½") ──
+/** Halves as a number: "½", "1", "1½", "0". */
+const halfNum = halves => { const w = Math.floor(halves / 2), h = halves % 2; return w ? `${w}${h ? '½' : ''}` : h ? '½' : '0'; };
+/** Halves in words: "½ invite", "1 invite", "1½ invites", "no invite". */
+const invWord = halves => (halves ? `${halfNum(halves)} ${halves > 2 ? 'invites' : 'invite'}` : 'no invite');
+/** Halves for a screen reader: "half an invite", "1 invite and a half". */
+const invSaid = halves => { const w = Math.floor(halves / 2), h = halves % 2; return !w ? (h ? 'half an invite' : 'no invites') : `${plural(w, 'invite', 'invites')}${h ? ' and a half' : ''}`; };
+/** The small heart that stands for an invite everywhere on the travel screens. */
+const heartMini = `<svg class="tv-heart" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 14s-5.6-3.4-5.6-7.3A3 3 0 0 1 8 4.6a3 3 0 0 1 5.6 2.1C13.6 10.6 8 14 8 14z" fill="currentColor"/></svg>`;
+/**
+ * The invite tally, the same on the booking pass, the stay postcard, Go home and Home again: a heart, then short parts
+ * joined by dots, e.g. "♥ 1 earned · 2 if you stay · +½ saved". `parts`: [text]; `said`: the line for a screen reader.
+ */
+function tallyHTML(parts, said) {
+  const shown = parts.filter(Boolean);
+  if (!shown.length) return '';
+  return `<p class="tv-tally-inv" aria-label="${esc(said || shown.join(', '))}">${heartMini}<span>${shown.join(' &middot; ')}</span></p>`;
+}
+/** Invites a stay has earned so far, in halves, not counting saved ones: only full days count before its end. */
+const stayEarnedHalves = t => (t.ready ? t.length.halves : 2 * Math.floor(Math.max(0, t.endsAt - t.remainingMs - t.startedAt) / 86400000));
+/** The stay's tally: earned so far, what staying the whole time brings, any saved half or more. */
+function stayTally(t) {
+  const got = stayEarnedHalves(t), all = t.length.halves, kept = t.keptHalves || 0;
+  const parts = [got ? `${halfNum(got)} earned` : 'none earned yet'];
+  if (all > got) parts.push(`${halfNum(all)} if you stay`);
+  if (kept) parts.push(`+${halfNum(kept)} saved`);
+  const said = `Invites: ${got ? `${invSaid(got)} earned` : 'none earned yet'}${all > got ? `, ${invSaid(all)} if you stay the whole time` : ''}${kept ? `, plus ${invSaid(kept)} saved` : ''}.`;
+  return tallyHTML(parts, said);
+}
+/** A row of hearts for the stay: one per invite it can bring (saved ones first), filled as they are earned, a half for a half. */
+function inviteMeterHTML(t) {
+  const kept = t.keptHalves || 0, all = kept + t.length.halves, have = kept + stayEarnedHalves(t);
+  const n = Math.ceil(all / 2);
+  if (!n) return '';
+  const hearts = Array.from({ length: n }, (_, i) => {
+    const f = Math.max(0, Math.min(2, have - 2 * i)), size = Math.min(2, all - 2 * i);
+    return `<i class="tv-mh ${f === 2 ? 'full' : f === 1 ? 'half' : ''} ${size === 1 ? 'small' : ''}">${heartMini}${heartMini}</i>`;
+  }).join('');
+  return `<span class="tv-meter" aria-hidden="true">${hearts}</span>`;
+}
+/** "the Rainforest Lodge" for a region name, "the X and the Y" for a list of birds. */
+const theList = ids => ids.map(id => `the ${esc(bName(id))}`).reduce((s, x, i, a) => (i === 0 ? x : i === a.length - 1 ? `${s} and ${x}` : `${s}, ${x}`), '');
 
 function priceChips(price) {
   return CUR.filter(([k]) => price && price[k]).map(([k, icon]) => `<span class="chip tv-chip">${ICONS[icon]}<b>${fmtNum(price[k])}</b><span class="sr-only"> ${price[k] === 1 ? icon : k}</span></span>`).join('');
 }
-function shortTime(ms) {
-  const m = Math.round(ms / 60000), hh = Math.floor(m / 60), mm = m % 60;
-  return hh ? (mm ? `${hh}h ${mm}m` : `${hh}h`) : `${mm}m`;
-}
+const NUM_WORDS = ['no', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten'];
+/** A small number in words ("five"), a big one in figures. */
+const numWord = n => NUM_WORDS[n] || String(n);
+/** Bird names without "the", joined: "A", "A and B", "A, B and C". */
+const nameList = ids => andList(ids.map(id => esc(bName(id))));
 function shortfall(state, price) {
   const miss = [];
   for (const [k, icon] of CUR) if (price && price[k] && state[k] < price[k]) miss.push(`<span class="tv-need">${ICONS[icon]}${fmtNum(price[k] - Math.floor(state[k]))}</span>`);
@@ -69,7 +138,8 @@ function rarityDots(r) {
 }
 const timeIcon = `<svg viewBox="0 0 32 32" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="16" cy="17" r="11"/><path d="M16 10v7l5 3"/></svg>`;
 
-// ───────────────────────── spotting odds ─────────────────────────
+// ───────────────────────── spotting odds (legacy) ─────────────────────────
+// Only for a timer trip from a save before v14 (its postcard). Stays have no odds on screen: they are told in words.
 // The engine's own rules, worked out exactly (no peeking at the hidden trip plan): a trip sights
 // `tripSightings` different birds of the region, the first always one not yet home, the rest drawn by
 // rarity weight (rare ones doubled with a guide). Any new bird you spot can be the one you bring home:
@@ -123,42 +193,80 @@ function featured(state, o) {
   if (!birds.length) return null;
   const want = wishes[o.regionId];
   if (want && o.missing.includes(want)) return { b: BIRD_BY_ID[want], wanted: true };
-  // Spotted-but-not-home birds first (the rarest of them), else the bird likeliest to come home next.
+  // Spotted-but-not-home birds first (the rarest of them), else the rarest bird still out there that is around now.
   const seen = birds.filter(b => seenAway(state, b.id));
   if (seen.length) return { b: seen.reduce((m, b) => (!m || b.rarity > m.rarity ? b : m), null), wanted: false };
-  const odds = bringHomeOdds(state, o.regionId, false) || {};
-  return { b: birds.reduce((m, b) => (!m || (odds[b.id] || 0) > (odds[m.id] || 0) ? b : m), null), wanted: false, likeliest: true };
+  const around = birds.filter(b => E.presenceOf(b.id, state.lastTick) > 0);
+  return { b: (around.length ? around : birds).reduce((m, b) => (!m || b.rarity > m.rarity ? b : m), null), wanted: false };
 }
 
 // ───────────────────────── badge ─────────────────────────
 export function badge(state) {
   if (!state) return '';
   const back = x => x && (x.ready || state.lastTick >= x.endsAt);
-  return back(state.trip) || back(state.expedition) || state.expeditionNotes ? '!' : '';   // unopened field notes too
+  // a stay ends by itself; after it, "Who comes home?" waits on the desk (state.tripReturn)
+  return (back(state.trip) && !isStay(state.trip)) || back(state.expedition) || state.expeditionNotes || state.tripReturn ? '!' : '';   // unopened field notes too
 }
 
 // ───────────────────────── sections ─────────────────────────
+const MONTH_NAMES = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+const dayKey = t => { const d = new Date(t); return `${d.getFullYear()}-${d.getMonth()}-${d.getDate()}`; };
+const soonWord = n => (n <= 0 ? 'today' : n === 1 ? 'tomorrow' : `in ${n} days`);
+/** "June 1 to 30", "April 30 to May 2", "November 1 and 2", "May 8" */
+function dayRange(from, to) {
+  const a = new Date(from), b = new Date(to), am = MONTH_NAMES[a.getMonth()], bm = MONTH_NAMES[b.getMonth()];
+  if (from === to) return `${am} ${a.getDate()}`;
+  const sep = b.getDate() - a.getDate() === 1 && a.getMonth() === b.getMonth() ? 'and' : 'to';
+  return a.getMonth() === b.getMonth() ? `${am} ${a.getDate()} ${sep} ${b.getDate()}` : `${am} ${a.getDate()} to ${bm} ${b.getDate()}`;
+}
+const andList = list => (list.length < 2 ? list.join('') : `${list.slice(0, -1).join(', ')} and ${list.at(-1)}`);
+
+/** Holidays kept at other homes (and one that starts off, like Hanukkah), on now or coming soon, each with a few words
+ *  on what it is. The porch only dresses for its own home's holidays, so this is where a player hears of the rest. */
+export function holidaysHTML(state, now) {
+  const hints = holidayHints(state.homeRegion, now, state.holidays);
+  if (!hints.length) return '';
+  const regional = hints.some(x => x.regions !== 'all');
+  const rows = hints.map(x => {
+    const where = x.regions === 'all' ? 'Everywhere, but off on your porch' : `At ${andList(x.regions.map(id => esc(REGION[id] ? REGION[id].name : id)))}`;
+    const when = x.now ? (x.to === x.from ? 'today' : `till ${dayRange(x.to, x.to)}`) : `${dayRange(x.from, x.to)}`;
+    return `
+      <div class="tv-hol-row${x.now ? ' now' : ''}">
+        <div class="tv-hol-top"><b>${esc(x.holiday.name)}</b><span class="${x.now ? 'stamp tv-hol-on' : 'note tv-hol-soon'}">${x.now ? 'On now' : soonWord(x.inDays)}</span></div>
+        <p class="tv-hol-where note">${where} &middot; ${when}</p>
+        <p class="tv-hol-about">${esc(x.holiday.about || '')}</p>
+        ${x.regions === 'all' ? '<p class="tv-hol-tip note">Turn it on in Settings to see it on your porch.</p>' : ''}
+      </div>`;
+  }).join('');
+  return `
+  <div class="tv-hol paper tilt-l">
+    <i class="tape blue"></i>
+    <p class="label">Holidays elsewhere</p>
+    ${rows}
+    ${regional ? '<p class="tv-hol-foot note">Each porch dresses up for its own home\'s holidays. Move house and theirs come with you.</p>' : ''}
+  </div>`;
+}
 function headHTML(state) {
   const brought = E.tripBirds(state).length;
   const total = brought + BIRDS.length - state.homeList.length;   // and the birds still out there to bring home
   // Before the first trip, show the savings jar for the cheapest ticket so the wait has a visible goal.
   let jar = '';
   if (!state.trip && !(state.tripLog && state.tripLog.length)) {
-    const cheapest = E.tripOptions(state).reduce((m, o) => (!m || o.cost < m.cost ? o : m), null);
-    if (cheapest && state.coins < cheapest.cost) {
-      const p = Math.min(100, state.coins / cheapest.cost * 100);
+    const cheapest = E.tripOptions(state).reduce((m, o) => (!m || fromPrice(o) < fromPrice(m) ? o : m), null);
+    if (cheapest && state.coins < fromPrice(cheapest)) {
+      const p = Math.min(100, state.coins / fromPrice(cheapest) * 100);
       jar = `
     <div class="tv-jar paper tilt-r">
       <i class="tape mint"></i>
-      <p class="label">Saving for a first ticket</p>
-      <div class="tv-tally"><span class="tv-bar sun"><i data-jar style="width:${p.toFixed(1)}%"></i></span><b>${ICONS.coin}<span data-jar-n>${fmtNum(state.coins)}</span> / ${fmtNum(cheapest.cost)}</b></div>
-      <p class="tv-jar-note">Nearest: ${esc(cheapest.region.name)}. Porch gifts and the channel fill the jar in a few hours.</p>
+      <p class="label">Saving for a first trip</p>
+      <div class="tv-tally"><span class="tv-bar sun"><i data-jar style="width:${p.toFixed(1)}%"></i></span><b>${ICONS.coin}<span data-jar-n>${fmtNum(state.coins)}</span> / ${fmtNum(fromPrice(cheapest))}</b></div>
+      <p class="tv-jar-note">A 3-hour stay at the ${esc(cheapest.region.name)}. Porch gifts and the channel fill the jar in a few hours.</p>
     </div>`;
     }
   }
   return `
     <h1>Travel desk</h1>
-    <p class="tv-rule">Spot birds abroad, <b>invite one home</b>, then lure it to your porch.</p>
+    <p class="tv-rule">Take your porch somewhere new for a while and <b>invite birds home</b>. Invited birds will look for your porch.</p>
     <div class="tv-tally">
       <span class="label">Brought home</span>
       <span class="tv-bar"><i style="width:${(brought / (total || 1) * 100).toFixed(1)}%"></i></span>
@@ -168,14 +276,13 @@ function headHTML(state) {
 
 /** Standing invitations: trip birds that still have to find the porch. The porch setup is what brings them. */
 function invitesHTML(state, now) {
+  if (E.awayFromHome(state)) return '';   // home pauses: the guests wait for you to come back
   const rows = E.inviteInfo(state, now);
   if (!rows.length) return '';
-  const max = (T.invite && T.invite.max) || 2;
-  const full = rows.length >= max;
   return `
   <div class="tv-inv paper">
     <i class="tape pink"></i>
-    <p class="label">Invited home <span class="note">${rows.length}/${max}</span></p>
+    <p class="label">Invited home <span class="note">${rows.length === 1 ? 'on its way' : `${rows.length} on their way`}</span></p>
     ${rows.map(x => {
       const n = x.needs, b = BIRD_BY_ID[x.speciesId];
       let how;
@@ -189,7 +296,6 @@ function invitesHTML(state, now) {
       }
       return `<div class="tv-inv-row ${x.lured ? 'lured' : ''}"><span class="sticker">${bird(x.speciesId, 44)}</span><span><b>${esc(b.name)}</b>${rarityDots(b.rarity)}<br><small>${how}</small></span></div>`;
     }).join('')}
-    ${full ? `<p class="tv-inv-full">Your guests need to visit before the next trip.</p>` : ''}
     <button class="btn small secondary" data-go="porch">Set up the porch</button>
   </div>`;
 }
@@ -255,15 +361,233 @@ function tripHTML(state, now, freshFrom) {
   </article>`;
 }
 
+/**
+ * Who a "Go home" now would bring and who would wait. The engine gives the invites earned so far (saved ones included)
+ * to the marked birds in the order they were marked, skipping any already home; the rest stay behind.
+ */
+function leaveNow(state, t) {
+  const marked = t.invites.filter(id => !state.homeList.includes(id));
+  return { comes: marked.slice(0, t.earnedNow), waits: marked.slice(t.earnedNow), marked };
+}
+/** The invite line under the birds seen on a stay: plain words, never a percent. */
+function inviteLine(state, t) {
+  if (t.complete) return 'Every bird from here lives with you already: this one is a holiday. Stay the whole time and the fare comes back as a souvenir.';
+  const used = t.invites.length, cap = t.inviteCap;
+  if (!cap) return `This short stay earns ½ invite. Two short stays make 1 invite.`;
+  if (!used) return `Tap <b>Invite</b> on a new bird: ${cap === 1 ? 'one bird' : `up to ${numWord(cap)} birds`} can come home with you.`;
+  const { comes, waits } = leaveNow(state, t);
+  const head = `${used} of ${plural(cap, 'invite', 'invites')} used.`;
+  if (!waits.length) return head;
+  const verb = (ids, one, many) => `${nameList(ids)} ${ids.length === 1 ? one : many}`;
+  return `${head} Leave now: ${comes.length ? `${verb(comes, 'comes', 'come')}, ` : ''}${verb(waits, 'waits', 'wait')}.`;
+}
+const SEEN_SHOWN = 8;   // birds seen on a stay before "+N more"
+let seenAllOpen = false;
+const heartIcon = on => `<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 14s-5.6-3.4-5.6-7.3A3 3 0 0 1 8 4.6a3 3 0 0 1 5.6 2.1C13.6 10.6 8 14 8 14z" fill="${on ? 'currentColor' : 'none'}" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/></svg>`;
+/**
+ * The stay under way (v14): a postcard from the place with the time left and Go home up top, the birds seen so far (new
+ * ones can be invited home), then the porch there: its view (free to change, "like a temp home") and the home setup.
+ */
+function stayHTML(state, now, freshFrom) {
+  const t = E.tripStatus(state, now);
+  if (!t || !t.stay) return '';
+  const r = REGION[t.regionId];
+  const season = E.seasonOf(t.regionId, now);
+  const homeSet = new Set(state.homeList);
+  const want = wishes[t.regionId];
+  const inv = new Set(t.invites);
+  const full = t.invites.length >= t.inviteCap;
+  // new birds first (in the order they were met), then the ones already home; the index keeps the "fresh" wiggle right
+  const order = t.seen.map((id, i) => ({ id, i })).sort((a, b) => (homeSet.has(a.id) - homeSet.has(b.id)) || a.i - b.i);
+  const extra = Math.max(0, order.length - SEEN_SHOWN);
+  const shown = seenAllOpen || extra <= 1 ? order : order.slice(0, SEEN_SHOWN);
+  const stickers = shown.map(({ id, i }) => {
+    const isNew = !homeSet.has(id), on = inv.has(id);
+    const btn = !isNew || !t.inviteCap ? '' : `<button type="button" class="tv-invbtn ${on ? 'on' : ''}" data-invite="${id}" aria-pressed="${on}" ${!on && full ? 'aria-disabled="true"' : ''} aria-label="Invite home: ${esc(bName(id))}">${heartIcon(on)}<span>${on ? 'Invited' : 'Invite'}</span></button>`;
+    return `<figure class="tv-seen ${i >= freshFrom ? 'fresh' : ''} ${isNew ? 'is-new' : 'is-home'} ${on ? 'invited' : ''} ${id === want ? 'wanted' : ''}" style="--tilt:${tilt(id, 5)}deg">
+        <span class="sticker">${bird(id, 58)}</span>
+        <figcaption>${esc(bName(id))}</figcaption>
+        ${id === want && isNew ? '<span class="tv-new want">wanted!</span>' : isNew ? '<span class="tv-new">new!</span>' : '<span class="tv-old">already home</span>'}
+        ${btn}
+      </figure>`;
+  });
+  const more = extra > 1 ? `<button type="button" class="tv-more" data-act="seenmore" aria-expanded="${seenAllOpen}">${seenAllOpen ? 'Show fewer' : `+${extra} more`}</button>` : '';
+  const unseen = (BIRDS_BY_REGION[t.regionId] || []).filter(b => !homeSet.has(b.id) && !t.seen.includes(b.id)).length;
+  const spotted = t.seen.length
+    ? `Seen here so far${t.newSeen.length ? ` &middot; ${t.newSeen.length} new` : ''}:`
+    : t.complete ? 'Nobody yet. Old friends will drop by once the feeder is out.' : 'Nobody yet. Keep the feeder full: someone new always drops in soon after you arrive.';
+  const len = t.length;
+  return `
+  <article class="tv-card tv-stay" style="--accent:${r.palette.accent}">
+    <div class="tv-front">
+      <img alt="" src="${postcardImage(t.regionId, season, t.viewId)}">
+      <span class="tv-greet">Greetings from<br><b>${esc(r.name)}</b></span>
+      <span class="tv-stay-len">${esc(len.name)} stay</span>
+      ${t.guide ? '<span class="tv-guide-tag">with a local guide</span>' : ''}
+    </div>
+    <div class="tv-back paper">
+      <i class="tape corner-l"></i>
+      <p class="tv-wish">Wish you were here!</p>
+      <p class="tv-pencil">${esc(r.travelNote)}</p>
+      <div class="tv-route" aria-label="stay progress"><i style="width:${(t.progress * 100).toFixed(1)}%"></i><span class="tv-plane" style="left:${(t.progress * 100).toFixed(1)}%">&#9992;</span><span class="tv-route-home" aria-hidden="true">${ICONS.porch}</span></div>
+      <p class="tv-left">${timeIcon}<span>Stay ends in <b data-left>${fmtDuration(t.remainingMs)}</b></span></p>
+      ${t.complete ? '' : `<div class="tv-meter-row" data-meter>${inviteMeterHTML(t)}${stayTally(t)}</div>`}
+      <div class="tv-stay-btns">
+        <button class="btn secondary" data-go="porch">To the porch</button>
+        <button class="btn berry" data-act="gohome">${ICONS.porch}<span>Go home</span></button>
+      </div>
+      <p class="note tv-spotted">${spotted}</p>
+      ${stickers.length ? `<div class="tv-sightings">${stickers.join('')}</div>` : ''}
+      ${more}
+      ${unseen && !t.complete ? `<p class="tv-unseen note">${plural(unseen, 'more bird lives', 'more birds live')} here that you haven't met yet.</p>` : ''}
+      <p class="tv-invline" data-invline>${inviteLine(state, t)}</p>
+      <div class="tv-stay-porch">
+        <div class="tv-stay-view tv-vstrip">
+          <p class="tv-vstrip-head"><span class="label">Porch view here</span><span class="note">change it any time</span></p>
+          ${viewPickerHTML(t.regionId, t.viewId, { season, label: 'The view from the porch here' })}
+        </div>
+        ${t.setupDiffers ? `<div class="tv-stay-setup"><span>Want your things laid out as at home?</span><button class="btn small secondary" data-act="usehome">Set out my home setup</button></div>` : ''}
+      </div>
+      <p class="tv-home-note">Home is paused till you're back. Your home porch waits, just as you left it.</p>
+    </div>
+  </article>`;
+}
+
+/** A time to wait, in short words that can't be read as metres: "21h 59m", "3 hours", "45 minutes". */
+const waitWords = ms => shortTime(Math.max(60000, ms));
+/**
+ * Why "Go home" now keeps what it keeps, in one plain line: the full days stayed and their invites, the unfinished part
+ * and what it would have earned, and any saved invites. E.g. "Leaving now keeps 1 full day, so 1 invite. Day 2 isn't
+ * finished, so its invite is lost. Your saved ½ stays."
+ */
+function leaveReason(t) {
+  const got = stayEarnedHalves(t), days = got / 2, all = t.length.halves, kept = t.keptHalves || 0;
+  const parts = [`Leaving now keeps ${days ? `${plural(days, 'full day', 'full days')}, so ${invWord(got)}` : 'no full day, so no invite'}.`];
+  const lost = all - got;
+  if (lost > 0) {
+    const totalDays = Math.ceil(all / 2);
+    if (all < 2) parts.push(`The ${esc(t.length.name)} aren't finished, so the ½ invite is lost.`);
+    else if (totalDays - days === 1) parts.push(`Day ${days + 1} isn't finished, so its invite is lost.`);
+    else parts.push(`Days ${days + 1} to ${totalDays} aren't finished, so their ${invWord(lost)} are lost.`);
+  }
+  if (kept) parts.push(kept < 2 ? `Your saved ½ stays.` : `Your saved ${halfNum(kept)} counts too.`);
+  return parts.join(' ');
+}
+/**
+ * What "Go home" now keeps and drops: the invite tally and one plain reason line, the bird groups side by side (comes /
+ * waits, matching endStay: marked birds in the order they were marked get the invites earned so far), one line on what
+ * staying on would change, and the fare footnote.
+ */
+function goHomeHTML(state, t) {
+  const r = REGION[t.regionId];
+  const { comes, waits, marked } = leaveNow(state, t);
+  const spare = Math.max(0, t.earnedNow - marked.length);
+  const fresh = t.newSeen.filter(id => !marked.includes(id));
+  const rows = [];
+  let after = '', head = '';
+  if (t.complete) rows.push(`<p>Every bird from here lives with you already. The souvenir comes only with the full stay.</p>`);
+  else {
+    head = `${stayTally(t)}<p class="tv-gohome-why">${leaveReason(t)}</p>`;
+    const group = (title, ids, cls) => `<div class="tv-gh-col ${cls}"><p class="tv-gh-k">${title}</p>${namedBirdsHTML(ids)}</div>`;
+    if (comes.length || waits.length) {
+      rows.push(`<div class="tv-gh-cols${comes.length && waits.length ? ' two' : ''}">${comes.length ? group('Comes home', comes, 'comes') : ''}${waits.length ? group('Waits there', waits, 'waits') : ''}</div>`);
+    }
+    const it = spare === 1 ? 'it' : 'them';
+    if (!marked.length && t.earnedNow) rows.push(fresh.length ? `<p>Nobody invited yet. Once you're home you can pick ${t.earnedNow === 1 ? 'a bird' : `up to ${numWord(t.earnedNow)} birds`} seen here, or save the ${t.earnedNow === 1 ? 'invite' : 'invites'}.</p>`
+      : `<p>Nobody new to invite yet, so your ${plural(t.earnedNow, 'invite is', 'invites are')} saved for another trip.</p>`);
+    else if (spare && marked.length) rows.push(`<p>${plural(spare, 'invite is', 'invites are')} left over: ${fresh.length ? `give ${it} to another bird once you're home, or save ${it}` : `saved for another trip`}.</p>`);
+    else if (!t.earnedNow && !marked.length) rows.push(`<p>Nobody comes home this time.</p>`);
+    const more = waitWords(t.remainingMs);
+    if (t.invitesAtEnd > t.earnedNow) {
+      const who = waits.length ? (marked.length === 2 ? 'both come' : marked.length > 2 ? `all ${numWord(marked.length)} come` : `the ${nameList(waits)} comes${comes.length ? ' too' : ''}`)
+        : `you get ${t.invitesAtEnd - t.earnedNow === 1 ? 'one more invite' : `${numWord(t.invitesAtEnd - t.earnedNow)} more invites`}`;
+      after = `Stay ${more} more and ${who}.`;
+    } else if (t.length.halves % 2) after = `Stay ${more} more to earn ½ invite.`;
+  }
+  return `
+  <div class="tv-spon tv-gohome" style="--accent:${r.palette.accent}">
+    <p class="label">Go home from the ${esc(r.name)}?</p>
+    ${head}
+    ${rows.join('')}
+    ${after ? `<p class="tv-gohome-after">${after}</p>` : ''}
+    <div class="tv-pass-foot">
+      <button class="btn secondary" data-act="cancel">Stay longer</button>
+      <button class="btn berry" data-act="gohome-yes">Go home</button>
+    </div>
+    <p class="tv-foot-note">The fare is not paid back.</p>
+  </div>`;
+}
+
+/**
+ * The home-again tally: what this stay earned (from its log line: a full stay earns its length's halves, an early one
+ * only its full days), how many were given, and what is left (to give on the desk, or saved).
+ */
+function homeTally(state, res) {
+  const last = (state.tripLog || []).at(-1);
+  const len = last && ((T.stay && T.stay.lengths) || []).find(l => l.id === last.lengthId);
+  if (!len) return '';
+  const got = res.early ? 2 * Math.floor((last.finishedAt - last.startedAt) / 86400000) : len.halves;
+  const left = state.inviteHalves || 0, given = res.invited.length;
+  const parts = [got ? `${halfNum(got)} earned` : 'none earned', given ? `${given} given` : ''];
+  if (state.tripReturn) parts.push(`${Math.floor(left / 2)} to give`, left % 2 ? '+½ saved' : '');
+  else if (left) parts.push(`+${halfNum(left)} saved`);
+  const said = `Invites: ${got ? invSaid(got) : 'none'} earned${given ? `, ${given} given` : ''}${state.tripReturn ? `, ${Math.floor(left / 2)} to give` : ''}${left && (!state.tripReturn || left % 2) ? `, ${state.tripReturn ? 'half an invite' : invSaid(left)} saved` : ''}.`;
+  return tallyHTML(parts, said);
+}
+/** Back home: the invite tally, who is coming (they still have to find the porch), who waits there, and a souvenir. */
+function homeAgainHTML(state, res) {
+  const r = REGION[res.regionId];
+  const lines = [];
+  if (res.invited.length) lines.push(`<p><b>${res.invited.length === 1 ? 'Coming home:' : `${capFirst(numWord(res.invited.length))} birds coming home:`}</b></p>${namedBirdsHTML(res.invited)}<p class="note">${res.invited.length === 1 ? 'It still has' : 'They still have'} to find your porch: put out ${res.invited.length === 1 ? 'its' : 'their'} food or a favourite thing.</p>`);
+  if (res.dropped.length) lines.push(`<p>${capFirst(theList(res.dropped))} ${res.dropped.length === 1 ? 'waits' : 'wait'} there for another stay.</p>`);
+  const left = Math.floor((state.inviteHalves || 0) / 2);
+  if (state.tripReturn) lines.push(`<p>Pick who comes home on the desk, or save ${left === 1 ? 'the invite' : 'them'} for another trip.</p>`);
+  else if (res.invitesLeft) lines.push(`<p>${plural(res.invitesLeft, 'invite is', 'invites are')} saved for another trip.</p>`);
+  else if ((state.inviteHalves || 0) % 2) lines.push(`<p class="note">One more short stay makes the ½ a whole invite.</p>`);
+  if (res.souvenir) lines.push(`<p>A souvenir from the trip: ${priceChips(res.souvenir)}</p>`);
+  if (!lines.length) lines.push(`<p>Nobody new this time, but what a view.</p>`);
+  return `
+  <div class="tv-spon tv-homeagain" style="--accent:${r.palette.accent}">
+    <p class="label">Home again from the ${esc(r.name)}</p>
+    ${homeTally(state, res)}
+    ${lines.join('')}
+    <div class="tv-pass-foot">
+      <button class="btn secondary" data-act="cancel">Back to the desk</button>
+      <button class="btn" data-act="porch">To the porch</button>
+    </div>
+  </div>`;
+}
+
+/** After a stay with invites still to give: "Who comes home?" (pickTripBird), or keep the invite (keepTripInvites). */
+function returnHTML(state, pick) {
+  const ret = state.tripReturn;
+  if (!ret || !ret.choices.length) return '';
+  const r = REGION[ret.regionId];
+  const n = Math.floor((state.inviteHalves || 0) / 2);
+  const want = wishes[ret.regionId];
+  return `
+  <article class="tv-return paper" style="--accent:${r.palette.accent}">
+    <i class="tape pink"></i>
+    <p class="tv-kicker">Back from the ${esc(r.name)}</p>
+    <h2>Who comes home?</h2>
+    ${tallyHTML([`${plural(n, 'invite', 'invites')} to give`, (state.inviteHalves || 0) % 2 ? '+½ saved' : ''])}
+    <p class="note">Birds whose food you have come first. Fewer dots: sooner at your porch.</p>
+    <div class="tv-choices">${sortChoices(state, ret.choices, want).map(id => choiceHTML(state, id, { picked: pick === id, wanted: id === want })).join('')}</div>
+    <div class="tv-pass-foot tv-return-foot">
+      <button class="btn secondary" data-act="keepinvite">Keep the ${n === 1 ? 'invite' : 'invites'} for another trip</button>
+      <button class="btn berry" data-act="takebird" ${pick ? '' : 'disabled'}>${pick ? `Invite the ${esc(bName(pick))}` : 'Pick a bird'}</button>
+    </div>
+  </article>`;
+}
+
 function hookHTML(state, o) {
   const f = featured(state, o);
   if (!f) return '';
   const b = f.b, seen = seenAway(state, b.id);
-  const plain = bringHomeOdds(state, o.regionId, false) || {};
-  const guided = bringHomeOdds(state, o.regionId, true) || {};
-  const kicker = f.wanted ? 'Your wanted bird' : seen ? 'Spotted here, not home yet' : f.likeliest ? 'Likeliest to be spotted' : 'Still out there';
+  const kicker = f.wanted ? 'Your wanted bird' : seen ? 'Seen here, not home yet' : 'Still out there';
   const who = seen ? esc(b.name) : `${withA(RARITY[b.rarity])} ${{ s: 'little', m: 'mid-sized', l: 'big' }[b.size] || ''} bird`;
-  const gBetter = Math.round((guided[b.id] || 0) * 100) > Math.round((plain[b.id] || 0) * 100);
+  // no odds for a stay: what helps, in words
+  const tip = b.rarity >= 3 ? 'Shy here: a longer stay or a local guide helps.' : 'A regular there, if the food suits it.';
   return `
   <div class="tv-hook ${f.wanted ? 'wanted' : ''}">
     <span class="tv-hook-art ${seen ? 'seen' : 'sil'}">${bird(b.id, 66, seen ? undefined : 'perch')}${seen ? '' : '<i>?</i>'}</span>
@@ -271,7 +595,7 @@ function hookHTML(state, o) {
       <span class="tv-hook-k">${kicker}${rarityDots(b.rarity)}</span>
       <b class="tv-hook-who">${who}</b>
       ${b.call ? `<span class="tv-hook-call">listen for &ldquo;${esc(b.call)}&rdquo;</span>` : ''}
-      <span class="tv-hook-odds">Spotted next trip: <b>${pct(plain[b.id])}</b>${gBetter ? ` &middot; with a guide <b>${pct(guided[b.id])}</b>` : ''}</span>
+      <span class="tv-hook-odds">${tip}</span>
     </div>
   </div>`;
 }
@@ -290,6 +614,10 @@ function seasonLineHTML(state, regionId) {
   if (inSeason.length) parts.push(`${inSeason.length > 2 ? `${inSeason.length} birds are` : `${names(inSeason)} ${inSeason.length === 1 ? 'is' : 'are'}`} in season`);
   if (away.length === 1) parts.push(`the ${esc(away[0].name)} is away${backWord(away[0])}`);
   else if (away.length) parts.push(`${away.length} birds are away for the season`);
+  // a holiday kept there and not at home: on now, or within the week (the "Holidays elsewhere" card says more)
+  for (const x of holidayHints(state.homeRegion, t, state.holidays, 7)) {
+    if (x.regions !== 'all' && x.regions.includes(regionId)) parts.push(`${esc(x.holiday.name)} ${x.now ? 'on now' : soonWord(x.inDays)}`);
+  }
   return `<p class="tv-season note">${parts.join(' &middot; ')}</p>`;
 }
 function destCardHTML(state, o, i) {
@@ -312,11 +640,11 @@ function destCardHTML(state, o, i) {
   if (here) action = `<span class="stamp tv-here">${hereWord(trip)}</span>`;
   else if (trip) action = `<button class="btn secondary small" disabled>One trip at a time</button>`;
   else if (o.reason === 'expedition_in_progress') action = `<button class="btn secondary small" disabled>Away on an expedition</button>`;
-  else if (o.reason === 'invites_waiting') action = `<span class="tv-short">guests first</span>`;
-  else if (!o.affordable) action = `<span class="tv-short">need ${shortfall(state, { coins: o.cost })} more</span>`;
-  else action = `<button class="btn" data-book="${o.regionId}">Book trip</button>`;
+  else if (!o.affordable) action = `<span class="tv-short">need ${shortfall(state, { coins: fromPrice(o) })} more</span>`;
+  else action = `<button class="btn" data-book="${o.regionId}">Plan a stay</button>`;
   const seenCount = o.seenAway.length;
   const fi = fareInfo(state, o);
+  const longest = o.lengths && o.lengths.length ? o.lengths[o.lengths.length - 1].name : '';
   return `
   <article class="tv-dest" style="--tilt:${tilt(o.regionId)}deg;--accent:${r.palette.accent}">
     <i class="tape ${TAPES[i % 4]}"></i>
@@ -329,10 +657,10 @@ function destCardHTML(state, o, i) {
     ${seasonLineHTML(state, o.regionId)}
     ${hookHTML(state, o)}
     <div class="tv-slots">${slots}</div>
-    <p class="tv-slots-note">${o.owned.length ? `${o.owned.length} home` : 'none home yet'}${seenCount ? ` &middot; ${seenCount} spotted, not home yet` : ''} &middot; ${plural(o.missing.length - seenCount, 'never seen', 'never seen')}</p>
+    <p class="tv-slots-note">${o.owned.length ? `${o.owned.length} home` : 'none home yet'}${seenCount ? ` &middot; ${seenCount} seen, not home yet` : ''} &middot; ${plural(o.missing.length - seenCount, 'never seen', 'never seen')}</p>
     <div class="tv-dest-foot">
-      <span class="chip tv-chip" title="+${fmtNum(fi.step)} for each bird you bring home from here">${ICONS.coin}<b>${fmtNum(o.cost)}</b></span>
-      <span class="chip tv-chip tv-time">${timeIcon}<b>${shortTime(o.durationMs)}</b></span>
+      <span class="chip tv-chip tv-from" title="+${fmtNum(fi.step)} for each bird you bring home from here"><small>from</small>${ICONS.coin}<b>${fmtNum(fromPrice(o))}</b></span>
+      <span class="chip tv-chip tv-time">${timeIcon}<b>3h to ${esc(longest || '1 week')}</b></span>
       <span class="grow"></span>
       ${action}
     </div>
@@ -349,13 +677,14 @@ export function doneCardHTML(state, o) {
   else if (o.reason === 'invites_waiting') action = `<span class="tv-short">guests first</span>`;
   else if (trip || state.expedition || !o.affordable) action = '';
   else action = `<button class="btn secondary small" data-book="${o.regionId}" aria-label="Holiday: ${esc(r.name)}">Holiday</button>`;
+  const one = (o.lengths || []).find(l => l.id === '1d');   // a full stay pays its own fare back: show the 1-day one
   return `
   <div class="tv-done-row" style="--accent:${r.palette.accent}">
     <span class="tv-done-stamp" aria-hidden="true"><img alt="" src="${postcardImage(o.regionId)}"><i>${esc(r.name.split(' ')[0])}</i></span>
     <div class="tv-done-text">
       <b>${esc(r.name)}</b>
       <span class="tv-done-birds">${birds.map(b => bird(b.id, 26, 'perch')).join('')}</span>
-      <small>All ${birds.length} live with you. Holiday: <span>costs ${ICONS.coin}${fmtNum(o.cost)}</span>, <span>brings back ${ICONS.coin}${fmtNum(fi.souvenir.coins)} ${ICONS.trinket}${fi.souvenir.trinkets} ${ICONS.feather}${fi.souvenir.feathers}</span></small>
+      <small>All ${birds.length} live with you. A day's holiday: <span>costs ${ICONS.coin}${fmtNum(one ? one.price.coins : o.cost)}</span>, <span>brings back ${ICONS.coin}${fmtNum(fi.souvenir.coins)} ${ICONS.trinket}${fi.souvenir.trinkets} ${ICONS.feather}${fi.souvenir.feathers}</span></small>
     </div>
     ${action}
   </div>`;
@@ -369,14 +698,14 @@ function destHTML(state) {
   return `
     ${open.length ? `
     <h2 class="tv-h2">Where to next?</h2>
-    <p class="tv-dest-help">Tap a bird to mark it <b>wanted</b>. Guides make rare ones easier to find.</p>
+    <p class="tv-dest-help">Stay 3 hours or up to a week. Your porch moves there and the birds of the place come to it. Tap a bird to mark it <b>wanted</b>.</p>
     <div class="tv-dests">${open.map((o, i) => destCardHTML(state, o, i)).join('')}</div>` : `
     <h2 class="tv-h2">Every trip is done!</h2>
     <p class="tv-dest-help">All ${BIRDS.length} birds can visit your porch. The holidays below are just for the view.</p>`}
     ${done.length ? `
     <details class="tv-donebox paper" ${doneOpen || !open.length ? 'open' : ''}>
       <summary><span class="label">Filled pages</span><span class="tv-done-count">${done.length}</span><span class="note">every bird home</span></summary>
-      <p class="tv-done-what">A holiday here pays the fare back, plus trinkets and a feather.</p>
+      <p class="tv-done-what">A holiday here pays the fare back when you stay the whole time, plus trinkets and a feather.</p>
       ${done.map(o => doneCardHTML(state, o)).join('')}
     </details>` : ''}`;
 }
@@ -407,6 +736,18 @@ function reservesHTML(state) {
   </details>`;
 }
 
+let viewOpen = false;
+function viewPanelHTML(state, season) {
+  if (!state.homeRegion || isStay(state.trip)) return '';   // on a stay the view there is picked on its postcard
+  const cur = E.homeViewOf(state);
+  return `
+  <details class="tv-res tv-view paper" ${viewOpen ? 'open' : ''}>
+    <summary><span class="label">Porch view</span><span class="note">${esc((VIEW_BY_ID[cur] || {}).name || '')} · free to change</span></summary>
+    <p class="tv-res-what">Pick what you see past the railing. It's free, and nothing else changes: same birds, same porch.</p>
+    ${viewPickerHTML(state.homeRegion, cur, { season, label: 'The view from your porch' })}
+  </details>`;
+}
+
 let moveOpen = false;
 function movesHTML(state) {
   const rows = E.moveOptions(state).sort((a, b) => E.tripDistance(state, a.regionId) - E.tripDistance(state, b.regionId));
@@ -415,8 +756,10 @@ function movesHTML(state) {
   <details class="tv-res tv-move paper" ${moveOpen ? 'open' : ''}>
     <summary><span class="label">Move house</span><span class="note">make somewhere else home</span></summary>
     <p class="tv-res-what">Your porch, purse and journal come with you, and the new place's birds become your locals.</p>
+    ${rows.some(o => o.reason === 'away') ? `<p class="tv-fare-why warn">You're away from home right now. You can move once you're home.</p>` : ''}
     ${rows.map(o => {
-      const act = o.reason === 'trip_there' ? `<span class="tv-short">${state.trip.ready ? 'unpack from your trip first' : "you're visiting right now"}</span>`
+      const act = o.reason === 'away' ? ''   // the note above says it once
+        : o.reason === 'trip_there' ? `<span class="tv-short">${state.trip && state.trip.ready ? 'unpack from your trip first' : "you're visiting right now"}</span>`
         : `<button class="btn small ${o.affordable ? '' : 'secondary'}" data-move="${o.regionId}">Look around</button>`;
       return `
       <div class="tv-res-row" style="--accent:${o.region.palette.accent}">
@@ -429,14 +772,21 @@ function movesHTML(state) {
     }).join('')}
   </details>`;
 }
+/** Birds with their names under them, for the Go home and Home again sheets. */
+function namedBirdsHTML(ids) {
+  return `<div class="tv-named">${ids.map(id => `<figure style="--tilt:${tilt(id, 4)}deg"><span class="sticker">${bird(id, 52)}</span><figcaption>${esc(bName(id))}</figcaption></figure>`).join('')}</div>`;
+}
+const capFirst = t => t.charAt(0).toUpperCase() + t.slice(1);
 function moveBirdsHTML(ids) {
   return `<div class="tv-move-birds">${ids.map(id => `<span title="${esc(bName(id))}">${bird(id, 44)}</span>`).join('')}</div>`;
 }
-function moveSheetHTML(state, o) {
+function moveSheetHTML(state, o, viewId, season) {
   const old = REGION[state.homeRegion];
   return `
   <div class="tv-spon tv-move-sheet" style="--accent:${o.region.palette.accent}">
     <p class="label">Move to ${esc(o.region.name)}?</p>
+    <p class="tv-move-q">Which view from the new porch?</p>
+    <div class="tv-move-views">${viewPickerHTML(o.regionId, viewId, { season, label: 'The view from the new porch' })}</div>
     ${o.gain.length ? `<p><b>${plural(o.gain.length, 'new local joins', 'new locals join')}</b> your list:</p>${moveBirdsHTML(o.gain)}`
       : `<p>Every bird from here is already on your list. They would all become locals.</p>`}
     ${o.keep.length ? `<p>${plural(o.keep.length, 'bird', 'birds')} from ${esc(old.name)} that you've seen at the porch ${o.keep.length === 1 ? 'stays' : 'stay'} on your list.</p>` : ''}
@@ -452,27 +802,37 @@ function moveSheetHTML(state, o) {
 }
 
 // ───────────────────────── sheets ─────────────────────────
-function passOddsHTML(state, o, guide) {
-  const odds = bringHomeOdds(state, o.regionId, guide) || {};
-  const want = wishes[o.regionId];
-  const birds = (BIRDS_BY_REGION[o.regionId] || []).filter(b => o.missing.includes(b.id)).sort((a, b) => a.rarity - b.rarity);
-  return `<div class="tv-pass-odds" aria-label="chance each bird comes home">
-    ${birds.map(b => {
-      const seen = seenAway(state, b.id);
-      return `<span class="tv-po ${seen ? 'seen' : 'sil'} ${b.id === want ? 'wanted' : ''}" title="${esc(seen ? b.name : `${withA(RARITY[b.rarity])} bird`)}">${bird(b.id, 34, 'perch')}<b>${pct(odds[b.id])}</b></span>`;
-    }).join('')}
-  </div>`;
-}
-
-function boardingPassHTML(state, o, guide) {
+/**
+ * The booking sheet for a stay (v14): how long (each length with its fare and how many birds it can bring home), the
+ * view from the porch there, whether to set out the home setup when you get there (off by default: Monti, "you keep
+ * your current porch items but have to lay them out again. There could be an option to use current set up"), the
+ * local guide, and what home does meanwhile. `pick`: {len, view, guide, home}.
+ */
+function stayPassHTML(state, o, pick, season) {
   const home = REGION[state.homeRegion];
-  const dur = guide ? o.guideDurationMs : o.durationMs;
-  const gp = o.guidePrice || { trinkets: 0 };
-  const left = Math.floor(state.coins) - o.cost;
-  const want = wishes[o.regionId] && o.missing.includes(wishes[o.regionId]) ? BIRD_BY_ID[wishes[o.regionId]] : null;
-  const wOdds = want ? [bringHomeOdds(state, o.regionId, false)[want.id], bringHomeOdds(state, o.regionId, true)[want.id]] : null;
+  const kept = state.inviteHalves || 0;
+  const len = o.lengths.find(l => l.id === pick.len) || o.lengths[0];
+  const price = pick.guide ? len.guidePrice : len.price;
+  const ok = pick.guide ? len.guideAffordable : len.affordable;
+  const left = Math.floor(state.coins) - price.coins;
+  const lens = o.lengths.map(l => {
+    const can = pick.guide ? l.guideAffordable : l.affordable;
+    // this length's own invites (saved ones are counted in the total by Go)
+    const brings = o.complete ? 'fare back' : `${heartMini}${halfNum(l.halves)}<span class="sr-only"> ${l.halves > 2 ? 'invites' : 'invite'}</span>`;
+    return `<button type="button" class="tv-len${l.id === len.id ? ' on' : ''}" role="radio" aria-checked="${l.id === len.id}" data-len="${l.id}" ${can ? '' : 'aria-disabled="true"'}>
+        <b class="tv-len-name">${esc(l.name)}</b>
+        <span class="tv-len-price">${ICONS.coin}${fmtNum(l.price.coins)}</span>
+        <span class="tv-len-brings">${brings}</span>
+      </button>`;
+  }).join('');
+  const howMany = o.complete
+    ? `Every bird here lives with you already. Stay the whole time and the fare comes back, with trinkets and a feather.`
+    : `Each full day earns ${heartMini}1 invite, for one bird to come home with you. 3 hours earns ½.${kept ? ` <b class="tv-saved-note">+${halfNum(kept)} saved counts too.</b>` : ''}`;
+  const total = kept + len.halves;
+  const brings = o.complete ? 'fare back as a souvenir' : kept ? `brings ${heartMini}${halfNum(len.halves)} + ${halfNum(kept)} saved = ${invWord(total)}` : `brings ${heartMini}${invWord(total)}`;
+  const gp = len.guidePrice || { trinkets: 0 };
   return `
-  <div class="tv-pass" style="--accent:${o.region.palette.accent}">
+  <div class="tv-pass tv-stay-pass" style="--accent:${o.region.palette.accent}">
     <div class="tv-pass-main">
       <p class="tv-pass-kicker">boarding pass</p>
       <div class="tv-pass-route">
@@ -480,31 +840,34 @@ function boardingPassHTML(state, o, guide) {
         <span class="tv-pass-arrow">&#9992;</span>
         <div><span class="tv-pass-k">to</span><b>${esc(o.region.name)}</b></div>
       </div>
-      <div class="tv-pass-grid">
-        <div><span class="tv-pass-k">away for</span><b data-dur>${shortTime(dur)}</b></div>
-        <div><span class="tv-pass-k">fare</span><b>${ICONS.coin}${fmtNum(o.cost)}</b></div>
-        <div><span class="tv-pass-k">you'll spot</span><b>4 birds</b></div>
-      </div>
-      ${o.complete ? (() => { const sv = fareInfo(state, o).souvenir; return `
-      <p class="tv-pass-promise">You have every bird from here, so this is a holiday.</p>
-      <p class="tv-pass-warn">Souvenir: ${ICONS.coin}${fmtNum(sv.coins)} back (your fare), plus ${ICONS.trinket}${sv.trinkets} and ${ICONS.feather}${sv.feathers}.</p>`; })() : `
-      <p class="tv-pass-promise">At least one is new. Invite one home; your porch does the rest.</p>
-      <p class="tv-pass-k tv-pass-ok">chance you spot each one ${guide ? '(with your guide)' : ''}</p>
-      ${passOddsHTML(state, o, guide)}
-      ${want ? `<p class="tv-pass-want">Your wanted bird: <b>${pct(wOdds[guide ? 1 : 0])}</b>${Math.round(wOdds[1] * 100) === Math.round(wOdds[0] * 100) ? '' : guide ? ` (${pct(wOdds[0])} without the guide)` : ` (a guide makes it ${pct(wOdds[1])})`}</p>` : ''}`}
-      ${left < 60 ? `<p class="tv-pass-warn">Leaves you ${ICONS.coin}${fmtNum(Math.max(0, left))}. Mixed seed is free.</p>` : ''}
+      <p class="tv-pass-k tv-pass-q">how long?</p>
+      <div class="tv-lens" role="radiogroup" aria-label="How long to stay">${lens}</div>
+      <p class="tv-lens-note">${howMany}</p>
+      <p class="tv-pass-k tv-pass-q">the view there <span class="tv-pass-sub">change it any time</span></p>
+      <div class="tv-stay-views tv-vstrip">${viewPickerHTML(o.regionId, pick.view, { season, label: 'The view from the porch there' })}</div>
+      <p class="tv-pass-k tv-pass-q">your porch things</p>
+      <button type="button" class="tv-guide tv-opt ${pick.home ? 'on' : ''}" data-act="homesetup" aria-pressed="${pick.home}">
+        <span class="tv-check">${pick.home ? '&#10003;' : ''}</span>
+        <span><b>Set out my home setup</b><br>
+        <small>${pick.home ? 'Furniture and toys go out as at home.' : 'Off: the porch there starts bare.'} Feeder and seed come along.</small></span>
+      </button>
+      <p class="tv-pass-pause">${ICONS.porch}<span>Home pauses while you're away. Come home early any time.</span></p>
     </div>
     <div class="tv-pass-stub">
-      <button class="tv-guide ${guide ? 'on' : ''}" data-act="guide" aria-pressed="${guide}" ${o.guideAffordable ? '' : 'disabled'}>
-        <span class="tv-check">${guide ? '&#10003;' : ''}</span>
+      <button class="tv-guide ${pick.guide ? 'on' : ''}" data-act="guide" aria-pressed="${pick.guide}" ${len.guideAffordable || pick.guide ? '' : 'disabled'}>
+        <span class="tv-check">${pick.guide ? '&#10003;' : ''}</span>
         <span><b>Hire a local guide</b> ${ICONS.trinket}${fmtNum(gp.trinkets)}<br>
-        <small>${o.guideAffordable ? `Back in ${shortTime(o.guideDurationMs)}${o.complete ? '.' : ', and rare birds are easier to spot (common ones a little harder).'}` : `Needs ${fmtNum(gp.trinkets)} trinkets (you have ${fmtNum(state.trinkets)}).`}</small></span>
+        <small>${len.guideAffordable || pick.guide ? 'Rarer birds come more often.' : `Needs ${fmtNum(gp.trinkets)} trinkets for ${esc(len.name)} (you have ${fmtNum(state.trinkets)}).`}</small></span>
       </button>
+      ${ok && left < 60 ? `<p class="tv-pass-warn">Leaves you ${ICONS.coin}${fmtNum(Math.max(0, left))}. Mixed seed is free.</p>` : ''}
     </div>
   </div>
-  <div class="tv-pass-foot">
-    <button class="btn secondary" data-act="cancel">Not yet</button>
-    <button class="btn berry" data-act="board">Board!</button>
+  <div class="tv-pass-go">
+    <p class="tv-pass-total"><span class="tv-pass-k">fare</span>${priceChips(price)}<span class="tv-pass-brings">&middot; ${brings}</span>${ok ? '' : `<span class="tv-short">need ${shortfall(state, price)} more</span>`}</p>
+    <div class="tv-pass-foot">
+      <button class="btn secondary" data-act="cancel">Not yet</button>
+      <button class="btn berry" data-act="board" ${ok ? '' : 'disabled'}>Go!</button>
+    </div>
   </div>`;
 }
 
@@ -524,20 +887,30 @@ function burstHTML() {
 
 /** How a food gets to the birds: the feeder that is hanging takes it, one in the shed does, or it needs a new one. */
 function feederFor(state, f) {
-  if (f.feeders.includes(state.porch.feeder.itemId)) return 'your feeder takes it';
+  if (f.feeders.includes(state.porch.feeder.itemId)) return 'you have this food';
   const own = f.feeders.find(x => state.owned[x]);
   return own ? `hang up your ${esc(iName(own))}` : `needs a ${esc(iName(f.feeders[0]))}`;
 }
 /** The food to suggest first: one the hanging feeder takes, then one for a feeder in the shed. */
 const easiestFood = (state, foods) => foods.find(f => f.feeders.includes(state.porch.feeder.itemId)) || foods.find(f => f.feederOwned) || foods[0];
 
+/** How ready the porch is for a bird: 0 its food is out or free (or it hunts at night), 1 a feeder for it is in the shed, 2 it needs a new feeder. */
+function foodRank(state, id) {
+  const n = E.birdNeeds(state, id);
+  if (!n || n.night || n.eatsFreeSeed || n.foods.some(f => f.feeders.includes(state.porch.feeder.itemId))) return 0;
+  return n.foods.some(f => f.feederOwned) ? 1 : 2;
+}
+/** "Who comes home?" order: the wanted bird, then birds whose food you already have, then the rest, each in the order met. */
+function sortChoices(state, ids, want) {
+  return ids.map((id, i) => ({ id, i, k: id === want ? -1 : foodRank(state, id) })).sort((a, b) => a.k - b.k || a.i - b.i).map(x => x.id);
+}
 /** One bird on the "Who comes home with you?" card. Exported for the tests. */
 export function choiceHTML(state, id, { picked = false, wanted = false } = {}) {
   const b = BIRD_BY_ID[id];
   const n = E.birdNeeds(state, id);
   const f = n && easiestFood(state, n.foods);   // none for an owl
   const eats = !n ? '' : n.night ? 'hunts moths and mice after dark' : n.eatsFreeSeed ? 'eats the free mixed seed' : `eats ${esc(iName(f.seedId).toLowerCase())}: ${feederFor(state, f)}`;
-  return `<button class="tv-choice ${picked ? 'on' : ''}" data-pick="${id}" aria-pressed="${picked}" style="--tilt:${tilt(id, 3)}deg">
+  return `<button class="tv-choice ${picked ? 'on' : ''}" data-pick="${id}" aria-pressed="${picked}" style="--tilt:${tilt(id, 3)}deg">${picked ? '<i class="tv-choice-tick" aria-hidden="true">&#10003;</i>' : ''}
               <span class="sticker">${bird(id, 64)}</span>
               <span class="tv-choice-text"><b>${esc(b.name)}</b>${rarityDots(b.rarity)}<small>${eats}</small>${wanted ? '<span class="tv-new want">wanted!</span>' : ''}</span>
             </button>`;
@@ -563,9 +936,9 @@ function leftBehindHTML(state, res) {
   // New birds you saw but could not fit in the suitcase: they stay out there, and you know where to look.
   const behind = (res.sightings || []).filter(x => x !== res.speciesId && !state.homeList.includes(x));
   if (!behind.length) return '';
-  const odds = bringHomeOdds(state, res.regionId, false) || {};
+  // the next trip is a stay (v14): no odds, just where to find it
   return `<div class="tv-behind"><p class="label">Seen, but left behind for next time</p><div class="tv-behind-row">
-    ${behind.map(id => `<figure style="--tilt:${tilt(id, 6)}deg"><span class="sticker">${bird(id, 50)}</span><figcaption>${esc(bName(id))}<small>${pct(odds[id])} to spot it next trip</small></figcaption></figure>`).join('')}
+    ${behind.map(id => `<figure style="--tilt:${tilt(id, 6)}deg"><span class="sticker">${bird(id, 50)}</span><figcaption>${esc(bName(id))}<small>invite it on a stay there</small></figcaption></figure>`).join('')}
   </div></div>`;
 }
 
@@ -577,7 +950,6 @@ function revealHTML(state, res, want) {
     const b = BIRD_BY_ID[res.speciesId];
     const granted = want && want === res.speciesId;
     const wantB = want && !granted && !state.homeList.includes(want) ? BIRD_BY_ID[want] : null;
-    const wantOdds = wantB ? (bringHomeOdds(state, res.regionId, false) || {})[want] : 0;
     const left = (BIRDS_BY_REGION[res.regionId] || []).filter(x => !state.homeList.includes(x.id)).length;
     return `
     <div class="tv-reveal" style="--accent:${r.palette.accent}">
@@ -601,7 +973,7 @@ function revealHTML(state, res, want) {
         <div class="tv-reveal-text">
           ${needsHTML(state, res.speciesId)}
           ${leftBehindHTML(state, res)}
-          ${wantB && !(res.sightings || []).includes(want) ? `<p class="tv-also note">No sign of your wanted bird this time. ${pct(wantOdds)} to spot it on the next trip.</p>` : ''}
+          ${wantB && !(res.sightings || []).includes(want) ? `<p class="tv-also note">No sign of your wanted bird this time. A longer stay there gives it more time to turn up.</p>` : ''}
           ${homeAgain.length ? `<p class="tv-also note">Also waved at: ${homeAgain.map(bName).map(esc).join(', ')} (already home).</p>` : ''}
         </div>
       </div>
@@ -855,7 +1227,7 @@ function expTripHTML(state, now, freshFrom, notes) {
       <div class="tv-route" aria-label="expedition progress"><i style="width:${(t.progress * 100).toFixed(1)}%"></i><span class="tv-plane" style="left:${(t.progress * 100).toFixed(1)}%">&#9992;</span></div>
       <p class="tv-left">${timeIcon}<span>back in <b data-xleft>${fmtDuration(t.remainingMs)}</b></span></p>
       <p class="tv-pencil tv-x-letter">${esc(ex.travelNote)}</p>
-      <p class="tv-home-note">Your porch carries on without you.</p>`}
+      <p class="tv-home-note">${E.onExpedition(state) ? "Home is paused till you're back: your porch is just as you left it." : 'Your porch carries on without you.'}</p>`}
     </div>
   </article>`;
 }
@@ -863,7 +1235,7 @@ function expTripHTML(state, now, freshFrom, notes) {
 export function expPermitHTML(state, o, guide) {
   const home = REGION[state.homeRegion];
   const ex = o.expedition;
-  const dur = guide ? o.guideDurationMs : o.durationMs;
+  const dur = o.durationMs;   // v14: every expedition is 3 hours, guide or not
   const gp = o.guidePrice || { trinkets: 0 };
   const chances = E.expeditionChances(state, o.expeditionId, guide) || [];
   const legendRow = o.legendFound ? null : chances.find(c => c.legend);
@@ -886,6 +1258,7 @@ export function expPermitHTML(state, o, guide) {
         <div class="tv-x-nobox"><span class="tv-pass-k">expedition</span><b class="tv-x-no"><small>No.</small>${o.trips + 1}</b></div>
       </div>
       <p class="tv-pass-promise">${promise}</p>
+      <p class="tv-pass-pause">${ICONS.porch}<span>A wilderness trip: none of your porch things come along, and home pauses till you're back.</span></p>
       ${legendRow ? `<p class="tv-x-permit-legend"><span class="tv-pass-k">the legend${guide ? ', with your guide' : ''}</span><b>${legendRow.chance >= 0.995 ? 'sure this time' : chanceWord(legendRow.chance)}</b></p>` : ''}
       ${left < 60 ? `<p class="tv-pass-warn">Leaves you ${ICONS.coin}${fmtNum(Math.max(0, left))}. Mixed seed is free.</p>` : ''}
     </div>
@@ -893,7 +1266,7 @@ export function expPermitHTML(state, o, guide) {
       <button class="tv-guide ${guide ? 'on' : ''}" data-act="guide" aria-pressed="${guide}" ${o.guideAffordable ? '' : 'disabled'}>
         <span class="tv-check">${guide ? '&#10003;' : ''}</span>
         <span><b>Hire a local guide</b> ${ICONS.trinket}${fmtNum(gp.trinkets)}<br>
-        <small>${o.guideAffordable ? `Back in ${shortTime(o.guideDurationMs)}, and every bird is likelier, the legend too.` : `Needs ${fmtNum(gp.trinkets)} trinkets (you have ${fmtNum(state.trinkets)}).`}</small></span>
+        <small>${o.guideAffordable ? 'Every bird is likelier, the legend too.' : `Needs ${fmtNum(gp.trinkets)} trinkets (you have ${fmtNum(state.trinkets)}).`}</small></span>
       </button>
     </div>
   </div>
@@ -988,25 +1361,34 @@ export function mount(el, ctx) {
   const { store } = ctx;
   const root = h(`<div class="tv">
     <header class="tv-head screen-title"></header>
+    <section class="tv-return-wrap"></section>
     <section class="tv-trip"></section>
     <section class="tv-xtrip-wrap"></section>
     <section class="tv-inv-wrap"></section>
     <section class="tv-dest-wrap"></section>
+    <section class="tv-hol-wrap"></section>
     <section class="tv-exp-wrap"></section>
     <section class="tv-res-wrap"></section>
+    <section class="tv-view-wrap"></section>
     <section class="tv-move-wrap"></section>
   </div>`);
   el.appendChild(root);
   const $ = sel => root.querySelector(sel);
-  const keys = { head: '', trip: '', xtrip: '', dest: '', exp: '', res: '', inv: '', move: '' };
-  let sheet = null, sightCount = -1, xCount = -1;
+  const keys = { head: '', ret: '', trip: '', xtrip: '', dest: '', hol: '', exp: '', res: '', inv: '', move: '', view: '' };
+  let sheet = null, sightCount = -1, xCount = -1, returnPick = null;
 
-  function keyTrip(s) {
+  function keyTrip(s, now) {
     const t = s.trip;
-    return t ? `${t.regionId}|${t.guide}|${t.ready || s.lastTick >= t.endsAt}|${t.sightings.length}|${wishes[t.regionId] || ''}` : '';
+    if (!t) return '';
+    if (isStay(t)) {
+      const st = E.tripStatus(s, now);
+      return `stay|${t.regionId}|${t.guide}|${st.viewId}|${st.lengthId}|${st.seen.join('.')}|${st.invites.join('.')}|${st.inviteCap}|${st.earnedNow}|${st.setupDiffers}|${s.homeList.length}|${E.seasonOf(t.regionId, now)}|${wishes[t.regionId] || ''}|${seenAllOpen}`;
+    }
+    return `${t.regionId}|${t.guide}|${t.ready || s.lastTick >= t.endsAt}|${t.sightings.length}|${wishes[t.regionId] || ''}`;
   }
+  const seenCount = s => (!s.trip ? 0 : isStay(s.trip) ? s.trip.seen.length : s.trip.sightings.length);
   function keyDest(s) {
-    return E.tripOptions(s).map(o => `${o.regionId}:${o.cost}:${o.affordable ? 1 : 0}:${o.reason}:${o.owned.length}:${o.seenAway.join('.')}:${wishes[o.regionId] || ''}`).join(',') + '|' + (s.trip ? `${s.trip.regionId}:${s.trip.ready}` : '') + '|' + (s.expedition ? s.expedition.expeditionId : '');
+    return E.tripOptions(s).map(o => `${o.regionId}:${fromPrice(o)}:${o.affordable ? 1 : 0}:${o.reason}:${o.owned.length}:${o.seenAway.join('.')}:${wishes[o.regionId] || ''}`).join(',') + '|' + (s.trip ? `${s.trip.regionId}:${s.trip.ready}` : '') + '|' + (s.expedition ? s.expedition.expeditionId : '') + '|' + dayKey(s.lastTick) + '|' + JSON.stringify(s.holidays || null);
   }
   function keyXTrip(s, now, notes) {
     const x = s.expedition;
@@ -1018,7 +1400,7 @@ export function mount(el, ctx) {
     if (!s.homeRegion) return '';
     if (!E.expeditionsUnlocked(s)) return `locked|${s.stats.trips}`;
     const gear = ['trail_cam', 'zoom_lens', 'tripod', 'parabolic_mic'].map(id => (s.owned[id] ? 1 : 0)).join('');
-    return E.expeditionOptions(s).map(o => `${o.expeditionId}:${o.reason}:${o.affordable ? 1 : 0}:${o.guideAffordable ? 1 : 0}:${o.found.length}:${o.clues}:${o.pityAt}:${o.complete ? 1 : 0}:${o.trips}:${o.cost.coins}`).join(',') + '|' + gear + '|' + (s.expedition ? `${s.expedition.expeditionId}:${s.expedition.ready}` : '');
+    return E.expeditionOptions(s).map(o => `${o.expeditionId}:${o.reason}:${o.affordable ? 1 : 0}:${o.guideAffordable ? 1 : 0}:${o.found.length}:${o.clues}:${o.pityAt}:${o.complete ? 1 : 0}:${o.trips}:${o.cost.coins}`).join(',') + '|' + gear + '|' + (s.expedition ? `${s.expedition.expeditionId}:${s.expedition.ready}` : '') + '|' + E.awayFromHome(s);
   }
   function keyRes(s) {
     return `${s.homeRegion}|` + E.reserveOptions(s).map(o => `${o.level}:${o.reason}`).join(',');
@@ -1035,20 +1417,24 @@ export function mount(el, ctx) {
     // until the field notes are opened, the desk shows the game as it was before them (no spoilers behind the sheet)
     const s = beforeNotes(store.get()), now = ctx.now(), notes = pendingNotes();
     if (!s.homeRegion) return;
-    const jarOn = !s.trip && !(s.tripLog && s.tripLog.length) && E.tripOptions(s).some(o => !o.affordable) && !E.tripOptions(s).some(o => o.affordable);
-    const kh = `${E.tripBirds(s).length}|${s.homeList.length}|${jarOn}|${jarOn ? Math.min(...E.tripOptions(s).map(o => o.cost)) : ''}`;
+    const opts = E.tripOptions(s);
+    const jarOn = !s.trip && !(s.tripLog && s.tripLog.length) && opts.some(o => !o.affordable) && !opts.some(o => o.affordable);
+    const cheapest = jarOn ? Math.min(...opts.map(fromPrice)) : 0;
+    const kh = `${E.tripBirds(s).length}|${s.homeList.length}|${jarOn}|${cheapest}`;
     if (kh !== keys.head) { keys.head = kh; $('.tv-head').innerHTML = headHTML(s); }
     else if (jarOn) {
-      const cheapest = Math.min(...E.tripOptions(s).map(o => o.cost));
       const bar = $('[data-jar]'), n = $('[data-jar-n]');
       if (bar) bar.style.width = Math.min(100, s.coins / cheapest * 100).toFixed(1) + '%';
       if (n) n.textContent = fmtNum(s.coins);
     }
-    const kt = keyTrip(s);
+    if (returnPick && !(s.tripReturn && s.tripReturn.choices.includes(returnPick))) returnPick = null;
+    const kret = `${JSON.stringify(s.tripReturn || null)}|${s.inviteHalves || 0}|${returnPick || ''}|${s.porch.feeder.itemId}|${Object.keys(s.owned || {}).length}`;
+    if (kret !== keys.ret) { keys.ret = kret; $('.tv-return-wrap').innerHTML = returnHTML(s, returnPick); }
+    const kt = keyTrip(s, now);
     if (kt !== keys.trip) {
       keys.trip = kt;
-      const n = s.trip ? s.trip.sightings.length : 0;
-      $('.tv-trip').innerHTML = tripHTML(s, now, sightCount < 0 ? Infinity : sightCount);
+      const n = seenCount(s), from = sightCount < 0 ? Infinity : sightCount;
+      $('.tv-trip').innerHTML = isStay(s.trip) ? stayHTML(s, now, from) : tripHTML(s, now, from);
       sightCount = n;
     } else if (s.trip) {
       const t = E.tripStatus(s, now);
@@ -1073,51 +1459,98 @@ export function mount(el, ctx) {
       if (bar) bar.style.width = (t.progress * 100).toFixed(1) + '%';
       if (plane) plane.style.left = (t.progress * 100).toFixed(1) + '%';
     }
-    const inv = E.inviteInfo(s, now);
+    const inv = E.awayFromHome(s) ? [] : E.inviteInfo(s, now);
     const ki = inv.map(x => `${x.speciesId}:${x.lured}:${Math.round((x.everyMs || 0) / 600000)}`).join(',');
     if (ki !== keys.inv) { keys.inv = ki; $('.tv-inv-wrap').innerHTML = invitesHTML(s, now); }
     const kd = keyDest(s);
     if (kd !== keys.dest) { keys.dest = kd; $('.tv-dest-wrap').innerHTML = destHTML(s); }
+    const kho = `${s.homeRegion}|${dayKey(now)}|${JSON.stringify(s.holidays || null)}`;
+    if (kho !== keys.hol) { keys.hol = kho; $('.tv-hol-wrap').innerHTML = holidaysHTML(s, now); }
     const ke = keyExp(s);
     if (ke !== keys.exp) { keys.exp = ke; $('.tv-exp-wrap').innerHTML = expSectionHTML(s); }
     const kr = keyRes(s);
     if (kr !== keys.res) { keys.res = kr; $('.tv-res-wrap').innerHTML = reservesHTML(s); }
     const km = `${s.homeRegion}|${s.trip?.ready}|` + E.moveOptions(s).map(o => `${o.regionId}:${o.price.coins}:${o.reason}`).join(',');
     if (km !== keys.move) { keys.move = km; $('.tv-move-wrap').innerHTML = movesHTML(s); }
+    const season = s.homeRegion ? E.seasonOf(s.homeRegion, ctx.now()) : null;
+    const kv = `${s.homeRegion}|${E.homeViewOf(s)}|${season}|${isStay(s.trip)}`;
+    if (kv !== keys.view) { keys.view = kv; $('.tv-view-wrap').innerHTML = viewPanelHTML(s, season); }
   }
 
+  /** The booking sheet for a stay: length, view, home setup, guide (v14). */
   function openBooking(regionId) {
-    let guide = false;
-    const draw = () => {
-      const o = E.tripOptions(store.get()).find(x => x.regionId === regionId);
-      if (!o) return;
-      sheet.el.innerHTML = boardingPassHTML(store.get(), o, guide);
-    };
+    const first = E.tripOptions(store.get()).find(x => x.regionId === regionId);
+    if (!first) return;
+    const pick = { len: (first.lengths.find(l => l.id === '1d' && l.affordable) || first.lengths.find(l => l.affordable) || first.lengths[0]).id, view: regionId, guide: false, home: false };
+    const season = E.seasonOf(regionId, ctx.now());
     sheet = openSheet('', { center: true, label: 'Boarding pass', onClose: () => { sheet = null; } });
     sheet.el.classList.add('tv-sheet');
+    const s2 = sheet;
+    const draw = () => {
+      const o = E.tripOptions(store.get()).find(x => x.regionId === regionId);
+      if (!o) { s2.close(); return; }
+      s2.el.innerHTML = stayPassHTML(store.get(), o, pick, season);
+    };
     draw();
-    sheet.el.addEventListener('click', e => {
+    const refocus = sel => s2.el.querySelector(sel)?.focus({ preventScroll: true });
+    s2.el.addEventListener('click', e => {
+      const len = e.target.closest('[data-len]');
+      if (len) { pick.len = len.dataset.len; draw(); refocus(`[data-len="${pick.len}"]`); return; }
+      const vw = e.target.closest('[data-view]');
+      if (vw) { pick.view = vw.dataset.view; draw(); refocus(`[data-view="${pick.view}"]`); return; }
       const act = e.target.closest('[data-act]')?.dataset.act;
-      if (act === 'guide') { guide = !guide; draw(); }
-      else if (act === 'cancel') sheet.close();
+      if (act === 'guide') { pick.guide = !pick.guide; draw(); refocus('[data-act="guide"]'); }
+      else if (act === 'homesetup') { pick.home = !pick.home; draw(); refocus('[data-act="homesetup"]'); }
+      else if (act === 'cancel') s2.close();
       else if (act === 'board') {
-        const res = store.dispatch('startTrip', { regionId, guide });
+        const res = store.dispatch('startTrip', { regionId, lengthId: pick.len, viewId: pick.view, guide: pick.guide, setup: pick.home ? 'home' : 'bare' });
         if (!res.ok) {
           if (res.error === 'cannot_afford') ctx.toast(`Not quite enough for that ticket yet.`);
           else if (res.error === 'trip_in_progress') ctx.toast('You are already on a trip.');
           else if (res.error === 'expedition_in_progress') ctx.toast('You are away on an expedition. One journey at a time!');
-          else if (res.error === 'invites_waiting') ctx.toast('Your invited birds have not visited yet. Lure them to the porch first.');
           else ctx.toast('The ticket desk is closed. Try again?');
           return;
         }
-        const s2 = sheet;
         s2.el.querySelector('.tv-pass').appendChild(h(`<span class="stamp tv-stamp">Bon voyage</span>`));
         s2.el.querySelectorAll('button').forEach(b => { b.disabled = true; });
         sightCount = 0;
-        setTimeout(() => { if (s2.el.isConnected) s2.close(); }, 1000);
         render();
-        el.scrollTop = 0;   // the trip and its countdown are at the top
+        el.scrollTop = 0;   // the stay and its countdown are at the top
+        // the porch is there now: go and see it
+        setTimeout(() => { if (s2.el.isConnected) s2.close(); if (alive) ctx.go('porch'); }, 1100);
       }
+    });
+  }
+
+  /** "Go home": what is kept and what is dropped, then home. */
+  function openGoHome() {
+    const t = E.tripStatus(store.get(), ctx.now());
+    if (!t || !t.stay) return;
+    sheet = openSheet(goHomeHTML(store.get(), t), { center: true, label: 'Go home', onClose: () => { sheet = null; } });
+    sheet.el.classList.add('tv-sheet');
+    const s2 = sheet;
+    s2.el.addEventListener('click', e => {
+      const act = e.target.closest('[data-act]')?.dataset.act;
+      if (act === 'cancel') s2.close();
+      else if (act === 'gohome-yes') {
+        const res = store.dispatch('goHome', {});
+        if (!res.ok) { s2.close(); if (res.error === 'no_stay') ctx.toast('You are home already.'); return; }
+        s2.close();
+        sightCount = -1;
+        render();
+        try { el.scrollTo({ top: 0, behavior: glide() }); } catch { el.scrollTop = 0; }
+        openHomeAgain(res);
+      }
+    });
+  }
+  function openHomeAgain(res) {
+    sheet = openSheet(homeAgainHTML(store.get(), res), { center: true, label: 'Home again', onClose: () => { sheet = null; } });
+    sheet.el.classList.add('tv-sheet');
+    const s2 = sheet;
+    s2.el.addEventListener('click', e => {
+      const act = e.target.closest('[data-act]')?.dataset.act;
+      if (act === 'cancel') s2.close();
+      else if (act === 'porch') { s2.close(); ctx.go('porch'); }
     });
   }
 
@@ -1147,17 +1580,27 @@ export function mount(el, ctx) {
   function openMove(regionId) {
     const o = E.moveOptions(store.get()).find(x => x.regionId === regionId);
     if (!o) return;
-    sheet = openSheet(moveSheetHTML(store.get(), o), { center: true, label: 'Move house', onClose: () => { sheet = null; } });
+    let viewId = regionId;   // the new region's classic view unless another is picked
+    const season = E.seasonOf(regionId, ctx.now());
+    sheet = openSheet(moveSheetHTML(store.get(), o, viewId, season), { center: true, label: 'Move house', onClose: () => { sheet = null; } });
     sheet.el.classList.add('tv-sheet');
     const s2 = sheet;
     s2.el.addEventListener('click', e => {
+      const pick = e.target.closest('[data-view]');
+      if (pick && !pick.closest('[disabled]')) {
+        viewId = pick.dataset.view;
+        s2.el.querySelector('.tv-move-views').innerHTML = viewPickerHTML(regionId, viewId, { season, label: 'The view from the new porch' });
+        s2.el.querySelector(`.tv-move-views [data-view="${viewId}"]`)?.focus();
+        return;
+      }
       const act = e.target.closest('[data-act]')?.dataset.act;
       if (act === 'cancel') s2.close();
       else if (act === 'move') {
-        const res = store.dispatch('moveHome', { regionId });
+        const res = store.dispatch('moveHome', { regionId, viewId });
         if (!res.ok) {
           s2.el.querySelector('.tv-spon-have').textContent = res.error === 'cannot_afford' ? 'Not quite enough saved up for the move yet.'
-            : res.error === 'trip_there' ? 'You are visiting there right now. Come home from the trip first.' : 'The movers did not turn up. Try again?';
+            : res.error === 'trip_there' ? 'You are visiting there right now. Come home from the trip first.'
+            : res.error === 'away' ? 'You are away right now. You can move once you are home.' : 'The movers did not turn up. Try again?';
           return;
         }
         s2.el.querySelector('.tv-spon').appendChild(h(`<span class="stamp tv-stamp">Home sweet home</span>`));
@@ -1350,6 +1793,59 @@ export function mount(el, ctx) {
   root.addEventListener('click', e => {
     const book = e.target.closest('[data-book]');
     if (book) { openBooking(book.dataset.book); return; }
+    // ── a stay (v14) ──
+    const invite = e.target.closest('[data-invite]');
+    if (invite) {
+      const id = invite.dataset.invite, on = store.get().trip?.invites?.includes(id);
+      const res = store.dispatch(on ? 'uninviteHome' : 'inviteHome', { speciesId: id });
+      if (!res.ok) {
+        if (res.error === 'no_invites_left') ctx.toast('No invites left on this stay. Take one back to invite another bird.');
+        else if (res.error === 'already_home') ctx.toast(`The ${bName(id)} is on your list already.`);
+        else ctx.toast('That did not work. Try again?');
+      }
+      root.querySelector(`[data-invite="${id}"]`)?.focus({ preventScroll: true });
+      return;
+    }
+    if (e.target.closest('[data-act="gohome"]')) { openGoHome(); return; }
+    if (e.target.closest('[data-act="seenmore"]')) {
+      seenAllOpen = !seenAllOpen;
+      render();
+      root.querySelector('[data-act="seenmore"]')?.focus({ preventScroll: true });
+      return;
+    }
+    if (e.target.closest('[data-act="usehome"]')) {
+      const res = store.dispatch('useHomeSetup', {});
+      if (res.ok) ctx.toast('Your home setup is out on the porch here.');
+      else if (res.error !== 'same_setup') ctx.toast('That did not work. Try again?');
+      return;
+    }
+    const svw = e.target.closest('.tv-stay-view [data-view]');
+    if (svw) {
+      const res = store.dispatch('setView', { viewId: svw.dataset.view });
+      if (res.ok) ctx.toast(`The porch here now looks out on the ${((VIEW_BY_ID[svw.dataset.view] || {}).name || 'view').toLowerCase()}.`);
+      else if (res.error !== 'same_view') ctx.toast('The view would not change. Try again?');
+      root.querySelector(`.tv-stay-view [data-view="${svw.dataset.view}"]`)?.focus({ preventScroll: true });
+      return;
+    }
+    // ── who comes home after a stay ──
+    const rp = e.target.closest('.tv-return [data-pick]');
+    if (rp) { returnPick = returnPick === rp.dataset.pick ? null : rp.dataset.pick; render(); root.querySelector(`.tv-return [data-pick="${rp.dataset.pick}"]`)?.focus({ preventScroll: true }); return; }
+    if (e.target.closest('[data-act="takebird"]') && returnPick) {
+      const id = returnPick;
+      const res = store.dispatch('pickTripBird', { speciesId: id });
+      returnPick = null;
+      if (res.ok) ctx.toast(`Invited home: the ${bName(id)}. It still has to find your porch.`);
+      else ctx.toast('That did not work. Try again?');
+      render();
+      return;
+    }
+    if (e.target.closest('[data-act="keepinvite"]')) {
+      const res = store.dispatch('keepTripInvites', {});
+      returnPick = null;
+      if (res.ok) ctx.toast(res.invitesLeft === 1 ? 'Kept: the invite waits for your next trip.' : `Kept: ${res.invitesLeft} invites wait for your next trip.`);
+      render();
+      return;
+    }
     if (e.target.closest('[data-act="finish"]')) { finish(); return; }
     const xbook = e.target.closest('[data-xbook]');
     if (xbook) { openExpBooking(xbook.dataset.xbook); return; }
@@ -1373,9 +1869,17 @@ export function mount(el, ctx) {
     if (sp) openSponsor(sp.dataset.sponsor);
     const mv = e.target.closest('[data-move]');
     if (mv) openMove(mv.dataset.move);
+    const vw = e.target.closest('.tv-view [data-view]');
+    if (vw) {
+      const res = store.dispatch('setView', { viewId: vw.dataset.view });
+      if (res.ok) ctx.toast(`The porch now looks out on the ${(VIEW_BY_ID[vw.dataset.view] || {}).name.toLowerCase()}.`);
+      else if (res.error !== 'same_view') ctx.toast('The view would not change. Try again?');
+      root.querySelector(`.tv-view [data-view="${vw.dataset.view}"]`)?.focus();
+    }
   });
   root.addEventListener('toggle', e => {
     if (e.target.matches('.tv-move')) moveOpen = e.target.open;
+    else if (e.target.matches('.tv-view')) viewOpen = e.target.open;
     else if (e.target.matches('.tv-res')) reservesOpen = e.target.open;
     if (e.target.matches('.tv-donebox')) doneOpen = e.target.open;
     if (e.target.matches('.tv-x-kit')) kitOpen = e.target.open;

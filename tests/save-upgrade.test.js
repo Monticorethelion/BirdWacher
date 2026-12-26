@@ -619,10 +619,13 @@ test('save upgrade v10 -> v11: expeditions start empty; the trip, the recap and 
   E.actions.chooseHome(s0, { regionId: 'eastern_backyard' }, T0);
   E.actions.refillSeed(s0, {}, T0);
   s0.coins = 2000; s0.feathers = 4; s0.stats.trips = 5;
-  assert.equal(E.actions.startTrip(s0, { regionId: 'pacific_coast' }, T0).ok, true);
+  // a v10 trip (the old kind: a timer while home keeps running)
+  s0.trip = { regionId: 'pacific_coast', startedAt: T0, endsAt: T0 + 4.5 * HOUR, cost: 180, guide: false, ready: false,
+    plan: [{ speciesId: 'stellers_jay', at: T0 + HOUR }, { speciesId: 'annas_hummingbird', at: T0 + 3 * HOUR }].filter(p => BIRD_BY_ID[p.speciesId]), sightings: [] };
   E.advance(s0, T0 + 2 * HOUR);
   const old = JSON.parse(JSON.stringify(s0));
   old.version = 10;
+  for (const k of ['homeStash', 'tripReturn', 'inviteHalves']) delete old[k];
   for (const k of ['expedition', 'expeditions', 'expeditionLog']) delete old[k];
   if (old.away) { delete old.away.expeditionSightings; delete old.away.expeditionReady; }
   const raw = JSON.stringify(old);

@@ -19,14 +19,14 @@ function game() {
 test('a holiday is offered only when it can start', () => {
   const s = game(), [there, other] = E.tripOptions(s).map(o => o.regionId);
   for (const b of BIRDS_BY_REGION[there]) { s.homeList.push(b.id); s.journal[b.id] = { ...s.journal[b.id], seenHome: true, visits: 1 }; }
-  const card = () => { const o = E.tripOptions(s).find(x => x.regionId === there); assert.ok(o.complete); return { html: travel.doneCardHTML(s, o), starts: E.actions.startTrip(structuredClone(s), { regionId: there }, T0).ok }; };
+  const card = () => { const o = E.tripOptions(s).find(x => x.regionId === there); assert.ok(o.complete); return { html: travel.doneCardHTML(s, o), starts: E.actions.startTrip(structuredClone(s), { regionId: there, lengthId: '1d' }, T0).ok }; };
   let c = card();
   assert.ok(c.starts && c.html.includes('data-book'));
-  s.homeList.push(...BIRDS_BY_REGION[other].slice(0, E.TUNING.invite.max).map(b => b.id));   // guests that have not visited yet
+  // while away on another trip, no new holiday button is offered
+  assert.equal(E.actions.startTrip(s, { regionId: other, lengthId: '3h' }, T0).ok, true);
   c = card();
   assert.equal(c.starts, false);
-  assert.ok(!c.html.includes('data-book'), 'no button');
-  assert.match(words(c.html), /guests first$/);
+  assert.ok(!c.html.includes('data-book'), 'no button while away');
 });
 
 const X = EXPEDITIONS[0], find = (s, ids, trips) => { s.expeditions[X.id] = { ...s.expeditions[X.id], trips, found: Object.fromEntries(ids.map(id => [id, T0])) }; };

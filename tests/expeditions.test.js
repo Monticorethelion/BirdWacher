@@ -153,13 +153,13 @@ test('every refusal, and nothing changes on a refusal', () => {
   assert.equal(startX(c, { expeditionId: X }, T0).ok, true);
 });
 
-test('the shared trip slot: no trip during an expedition and no expedition during a trip; open invitations only block trips', () => {
+test('the shared trip slot: no trip during an expedition and no expedition during a trip; waiting invitations block neither (v14)', () => {
   const s = ready(1);
-  assert.ok(E.actions.startTrip(s, { regionId: 'pacific_coast' }, T0).ok);
+  assert.ok(E.actions.startTrip(s, { regionId: 'pacific_coast', lengthId: '3h' }, T0).ok);
   assert.equal(startX(s, { expeditionId: X }, T0).error, 'trip_in_progress');
   assert.equal(E.expeditionOptions(s)[0].reason, 'trip_in_progress');
   E.advance(s, s.trip.endsAt);
-  assert.ok(E.actions.finishTrip(s, {}, s.lastTick).ok);
+  assert.equal(s.trip, null, 'a stay ends by itself');
   const r = startX(s, { expeditionId: X }, s.lastTick);
   assert.equal(r.ok, true);
   assert.equal(startX(s, { expeditionId: X }, s.lastTick).error, 'expedition_in_progress');
@@ -170,20 +170,19 @@ test('the shared trip slot: no trip during an expedition and no expedition durin
   E.advance(s, s.expedition.endsAt);
   assert.ok(E.actions.finishExpedition(s, {}, s.lastTick).ok);
   assert.ok(E.tripOptions(s).every(o => o.reason !== 'expedition_in_progress'));
-  // two invitations waiting block trips, not expeditions
+  // invitations waiting block nothing
   const w = ready(3);
   w.homeList.push(...BIRDS.filter(b => b.region === 'pacific_coast').slice(0, 2).map(b => b.id));
   assert.equal(E.openInvites(w).length, 2);
-  assert.equal(E.actions.startTrip(w, { regionId: 'desert_canyon' }, T0).error, 'invites_waiting');
   assert.equal(startX(w, { expeditionId: X }, T0).ok, true);
 });
 
-test('costs are paid: coins and a feather (the first expedition too), plus the guide in trinkets; a guide also makes it shorter', () => {
+test('costs are paid: coins and a feather (the first expedition too), plus the guide in trinkets; every expedition takes 3 hours (v14)', () => {
   const s = ready(1);
   const r = startX(s, { expeditionId: X }, T0);
   assert.deepEqual(r.price, { coins: 500, feathers: 1 }, 'the first expedition there costs the full fare');
   assert.deepEqual([s.coins, s.feathers, s.trinkets], [100000 - 500, 999, 10000]);
-  assert.equal(r.endsAt - T0, 8 * HOUR);
+  assert.equal(r.endsAt - T0, 3 * HOUR);
   assert.equal(r.durationMs, E.expeditionDuration(X));
   assert.deepEqual(s.expedition.cost, { coins: 500, feathers: 1, trinkets: 0 });
   assert.equal(r.events.at(-1).type, 'expeditionStarted');
@@ -193,7 +192,7 @@ test('costs are paid: coins and a feather (the first expedition too), plus the g
   assert.deepEqual([g.coins, g.feathers, g.trinkets], [100000 - 500, 999, 10000 - 60]);
   assert.deepEqual(g.expedition.cost, { coins: 500, feathers: 1, trinkets: 60 }, 'everything paid is remembered (for a refund)');
   assert.equal(rg.endsAt - T0, E.expeditionDuration(X, true));
-  assert.equal(E.expeditionDuration(X, true), Math.round(8 * HOUR * TX.guide.durationMult / (15 * MIN)) * 15 * MIN);
+  assert.equal(E.expeditionDuration(X, true), 3 * HOUR, 'a guide no longer shortens it (Monti: "limited to the 3 hour trip option only")');
   assert.equal(g.expedition.guide, true);
   // any truthy guide flag hires the guide, like startTrip
   for (const flag of [1, 'yes']) {
@@ -204,7 +203,7 @@ test('costs are paid: coins and a feather (the first expedition too), plus the g
   assert.equal(E.expeditionChances(g, X, 1)[1].guideMult, TX.guide.findMult);
   const o = E.expeditionOptions(ready(1))[0];
   assert.deepEqual([o.cost, o.fullFare, o.revisit, o.guidePrice, o.durationMs, o.guideDurationMs, o.available, o.affordable, o.guideAffordable],
-    [{ coins: 500, feathers: 1 }, { coins: 500, feathers: 1 }, false, { trinkets: 60 }, 8 * HOUR, E.expeditionDuration(X, true), true, true, true]);
+    [{ coins: 500, feathers: 1 }, { coins: 500, feathers: 1 }, false, { trinkets: 60 }, 3 * HOUR, 3 * HOUR, true, true, true]);
   assert.equal('firstVisit' in o, false);
   assert.equal(E.expeditionDuration('moon'), 0);
 });
@@ -784,7 +783,7 @@ test('migrate: an expedition can never be stuck: endsAt within its duration, sta
     Object.assign(save.expedition, { startedAt, endsAt });
     save.expedition.plan = save.expedition.plan.map((p, i) => ({ ...p, at: i % 2 ? -1e15 : 9e15 }));
     const m = E.migrate(save);
-    const x = m.expedition, dur = E.expeditionDuration(X, true);
+    const x = m.expedition, dur = Math.round(8 * HOUR * TX.guide.durationMult / (15 * MIN)) * 15 * MIN;   // the length it had when it set off (before v14)
     assert.ok(x, JSON.stringify([startedAt, endsAt]));
     assert.ok(x.startedAt <= m.lastTick && x.startedAt <= x.endsAt);
     assert.ok(x.endsAt <= x.startedAt + dur);
@@ -1181,7 +1180,7 @@ test('three expeditions: New Zealand keeps its own record; the others are untouc
   assert.deepEqual([o.cost.coins, o.cost.feathers], [800, 1]);
   // one at a time across all three
   assert.equal(startX(s, { expeditionId: N, guide: true }, T0).ok, true);
-  assert.equal(s.expedition.endsAt - s.expedition.startedAt, Math.round(10 * HOUR * TX.guide.durationMult));
+  assert.equal(s.expedition.endsAt - s.expedition.startedAt, 3 * HOUR);
   for (const id of [X, A]) assert.deepEqual([startX(s, { expeditionId: id }, T0).error, s.expedition.expeditionId], ['expedition_in_progress', N]);
   E.advance(s, s.expedition.endsAt);
   const f = E.actions.finishExpedition(s, {}, s.lastTick);

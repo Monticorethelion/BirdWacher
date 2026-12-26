@@ -61,3 +61,18 @@ test('on a crowded porch the swing makes no railing bird go missing', () => {
   assert.equal(fill(x => (x >= 0.42 && x <= 0.6) || (x >= 0.74 && x <= 0.76), left).length, 3, 'the same with a gap further along');
   assert.equal(fill(x => x <= 0.12 || (x >= 0.58 && x <= 0.81), middle).length, 3, 'only the very end is free on the left');
 });
+
+test('porch layers: a bird flying past in the sky goes behind the porch and everything on it, in every view', async () => {
+  // the sky layer (fly-bys) sits over the view and under the railing, the porch frame, the feeder and every placed piece
+  const sky = zOf(rule('.pb-box > .pb-sky'));
+  const under = [zOf(rule('.pb-box > .pb-porch')), zOf(rule('.pb-box > .pb-yard')), zOf(rule('.pb-box > .pb-frame')), porchPlacement('tray_feeder', 'feeder').z * 10,
+    ...ITEMS.filter(i => ['furniture', 'toy'].includes(i.category)).flatMap(i => [0, 1, 2, 3, 4, 5].map(spot => porchPlacement(i.id, spot).z * 10))];
+  assert.ok(Number.isFinite(sky));
+  for (const z of under) assert.ok(sky < z, `fly-bys (z-index ${sky}) are behind a porch layer at ${z}`);
+  assert.ok(zOf(rule('.pb-box > .pb-backdrop')) < sky || !rule('.pb-box > .pb-backdrop').includes('z-index'), 'and in front of the view');
+  // the view is only the backdrop: whichever porch view is picked, the porch layers on top are the same ones
+  const { porchLayersSVG } = await import('../js/art/scenery.js');
+  const norm = s => s.replace(/\bpbs\d+/g, 'pbs#');
+  const a = porchLayersSVG({ regionId: 'pacific_coast', season: 'summer', view: 'pacific_redwoods' }), b = porchLayersSVG({ regionId: 'pacific_coast', season: 'summer' });
+  assert.equal(norm(a.floor + a.frame), norm(b.floor + b.frame));
+});

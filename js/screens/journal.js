@@ -13,6 +13,7 @@ import { ICONS } from '../art/icons.js';
 import { h, esc, openSheet, closeSheet, hash01, glide } from '../ui.js';
 import { store as STORE } from '../store.js';
 import { chanceWord, hintLine, beforeNotes, legendWords } from './xwords.js';
+import { NICK_AT, nicknames, nickLine, nameable, ownName, porchName } from './nicknames.js';
 
 // ---------------------------------------------------------------------------
 // "Seen in journal" bookkeeping (per viewer, so localStorage is fine).
@@ -113,7 +114,7 @@ function stars(q, cls = '') {
 /** One photographed moment: the bird in the pose it was shot in, against that hour's light.
  *  A photo of a female (p.look 'f') shows her plumage, as she looked on the porch. */
 function shotHTML(id, p, size) {
-  return `<span class="jr-shot" style="background:${shotBg(id, p)}">${E.femaleLook(p.look) ? '<b class="jr-fem" title="female">♀</b>' : ''}<i class="jr-ground" style="background:${groundCol(id)}"></i>${birdSVG(id, { pose: p.pose || 'perch', size, flip: hash01('f' + p.id) < 0.35, props: false, variant: p.look || undefined, morph: p.morph })}${p.morph ? '<b class="jr-rare-mark" title="rare look">✦</b>' : ''}${p.timeOfDay === 'night' ? '<i class="jr-night"></i>' : ''}</span>`;
+  return `<span class="jr-shot" style="background:${shotBg(id, p)}">${E.femaleLook(p.look) ? '<b class="jr-fem" title="female">♀</b>' : ''}<i class="jr-ground" style="background:${groundCol(id)}"></i>${birdSVG(id, { pose: p.pose || 'perch', size, flip: hash01('f' + p.id) < 0.35, props: false, variant: p.look || undefined, morph: p.morph, hat: p.hat })}${p.morph ? '<b class="jr-rare-mark" title="rare look">✦</b>' : ''}${p.timeOfDay === 'night' ? '<i class="jr-night"></i>' : ''}</span>`;
 }
 const MONTH_NAMES = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
 /** A migrant's line for its journal page (v12): "Here May to September · away now, back around May". */
@@ -396,36 +397,6 @@ installLedger();
 // happened in this game; habits are only claimed when the log shows them, and items the
 // player does not have only appear as "to try" wishes, never as habits.
 // ---------------------------------------------------------------------------
-const NICKNAMES = ['Pudding', 'Biscuit', 'Captain Crumb', 'Pip', 'Mrs. Fig', 'Sir Reginald', 'Pebble', 'Juniper',
-  'Toast', 'Button', 'Doodle', 'Marmalade', 'Waffle', 'Clementine', 'Bramble', 'Nutmeg', 'The Professor', 'Sprocket',
-  'Pickle', 'Mabel', 'Tuppence', 'Sprout', 'Fennel', 'Dumpling', 'Admiral', 'Teacup', 'Scone', 'Gus', 'Hazel', 'Pockets',
-  'Little Lord Seed', 'Rosie', 'Bean', 'Duchess', 'Muffin', 'Old Tom', 'Kettle', 'Pepper', 'Wobble', 'Clover', 'Fudge',
-  'Ziggy', 'Noodle', 'Peaches', 'Bartholomew', 'Crumpet', 'Twig', 'Maple'];
-// The first 114 birds in the order in which they got their nicknames. Leave this list and NICKNAMES as they are, or birds change their names.
-const NAMED = `
-  black_capped_chickadee mourning_dove american_goldfinch northern_cardinal blue_jay carolina_wren baltimore_oriole ruby_throated_hummingbird pileated_woodpecker
-  tufted_titmouse downy_woodpecker white_breasted_nuthatch eastern_bluebird american_robin red_bellied_woodpecker indigo_bunting white_throated_sparrow red_winged_blackbird
-  rose_breasted_grosbeak dark_eyed_junco house_finch chestnut_backed_chickadee stellers_jay annas_hummingbird acorn_woodpecker varied_thrush western_tanager spotted_towhee
-  bushtit red_breasted_nuthatch black_headed_grosbeak northern_flicker rufous_hummingbird california_scrub_jay golden_crowned_sparrow band_tailed_pigeon townsends_warbler
-  gambels_quail white_winged_dove lesser_goldfinch cactus_wren gila_woodpecker costas_hummingbird vermilion_flycatcher greater_roadrunner curve_billed_thrasher verdin
-  pyrrhuloxia phainopepla inca_dove hooded_oriole gilded_flicker black_throated_sparrow aberts_towhee european_robin blue_tit common_chaffinch european_goldfinch
-  long_tailed_tit great_spotted_woodpecker eurasian_bullfinch bohemian_waxwing eurasian_blackbird great_tit common_starling eurasian_wren house_sparrow song_thrush
-  eurasian_jay dunnock coal_tit eurasian_nuthatch rufous_collared_sparrow blue_gray_tanager clay_colored_thrush green_honeycreeper white_necked_jacobin lessons_motmot
-  keel_billed_toucan resplendent_quetzal passerinis_tanager great_kiskadee red_legged_honeycreeper montezuma_oropendola rufous_tailed_hummingbird bananaquit
-  collared_aracari buff_throated_saltator golden_hooded_tanager hoffmanns_woodpecker galah zebra_finch crested_pigeon budgerigar australian_magpie laughing_kookaburra
-  splendid_fairywren pink_cockatoo diamond_dove willie_wagtail apostlebird australian_ringneck cockatiel spinifex_pigeon crimson_chat yellow_throated_miner
-  spiny_cheeked_honeyeater mulga_parrot eastern_screech_owl western_screech_owl elf_owl tawny_owl black_and_white_owl australian_boobook`.trim().split(/\s+/);
-const NICK_ORDER = NICKNAMES.slice().sort((a, b) => hash01('nk' + a) - hash01('nk' + b));
-/** A bird's nickname. It depends on the bird's id alone, so it stays when birds are added. */
-export function nickFor(id) {
-  const at = NAMED.indexOf(id);
-  return NICK_ORDER[at < 0 ? Math.floor(hash01(id) * NICK_ORDER.length) : at % NICK_ORDER.length];
-}
-const NICK_AT = 8;
-function nicknameOf(state, id) {
-  const e = entryOf(state, id);
-  return e && (e.visits || 0) >= NICK_AT ? nickFor(id) : '';
-}
 const POSE_WORD = { perch: 'perched', peck: 'pecking', sing: 'singing', fluff: 'all fluffed up', fly: 'taking off', sleep: 'dozing' };
 const TOD_LONG = { dawn: 'at dawn', day: 'in the middle of the day', dusk: 'at dusk', night: 'after dark' };
 const times = n => n === 1 ? 'once' : n === 2 ? 'twice' : `${n} times`;
@@ -500,16 +471,20 @@ function porchNotes(state, id) {
     add(`Has left me ${g.length > 1 ? g.slice(0, -1).join(', ') + ' and ' + g[g.length - 1] : g[0]} so far.`, 'gift');
   }
   // 9. Trips (from the trip log).
-  const trip = (state.tripLog || []).find(t => (t.sightings || []).includes(id) || t.speciesId === id);
+  const trip = (state.tripLog || []).find(t => (t.sightings || []).includes(id) || t.speciesId === id || (t.invited || []).includes(id));
   if (trip) {
     const rn = REGION_BY_ID[trip.regionId] ? REGION_BY_ID[trip.regionId].name : 'far';
-    add(`Spotted it on my ${rn} trip (${fmtDate(trip.finishedAt || trip.startedAt)})${trip.speciesId === id ? ', and it came home with me' : ''}.`, 'trip');
+    add(`Spotted it on my ${rn} trip (${fmtDate(trip.finishedAt || trip.startedAt)})${trip.speciesId === id || (trip.invited || []).includes(id) ? ', and it came home with me' : ''}.`, 'trip');
   }
   // 10. Visits nobody watched.
   const unseen = Math.max(0, (e.visits || 0) - n);
   if (e.seenHome && unseen > 0 && unseen >= n) add(n ? `It came by ${unseen} more time${unseen === 1 ? '' : 's'} while I was out.` : `${unseen === 1 ? 'Its only visit' : `All ${unseen} of its visits`} so far came while I was out. Next time I'll take notes.`, 'away');
   // 11. The name I gave it, and the keepsake.
-  if ((e.visits || 0) >= NICK_AT) add(`After ${NICK_AT} visits I started calling it ${nickFor(id)}.`, 'nick');
+  const nn = nicknames(state, id);
+  if (nn.length) {
+    const list = nn.map(x => `${x.sex === 'f' ? 'her' : x.sex === 'm' ? 'him' : 'it'} ${x.name}`).join(' and ');
+    add(nn.some(x => x.own) ? `I call ${list}.` : `After ${NICK_AT} visits I started calling ${list}.`, 'nick');
+  }
   if (e.keepsakeAt) add(`Left me its ${lc(b.keepsake.name)} on ${fmtDate(e.keepsakeAt)}. It's on the shelf.`, 'keep');
 
   // "To try": things the guidebook says, kept apart from what I have seen.
@@ -537,7 +512,7 @@ function entrySig(state, id) {
   const p = e && e.photos && e.photos[0];
   return [kindOf(state, id), p ? p.id : '', e ? e.keepsakeAt || 0 : 0, isEnabled(state, id) ? 1 : 0,
     state.homeList.includes(id) ? 1 : 0, newBits(state, id),
-    state.visitors.some(v => v.speciesId === id) ? 1 : 0, nicknameOf(state, id) ? 1 : 0].join('|');
+    state.visitors.some(v => v.speciesId === id) ? 1 : 0, nickLine(state, id)].join('|');
 }
 function sheetSig(state, id) {
   const e = entryOf(state, id);
@@ -676,7 +651,7 @@ export function mount(el, ctx) {
     const keepPin = e && e.keepsakeAt ? `<span class="jr-ks-pin" title="keepsake: ${esc(b.keepsake.name)}"><span class="jr-ks-ros">${keepsakeSVG(b.keepsake.id, { size: 26 })}</span></span>` : '';
     const flags = `${here ? '<span class="jr-here" title="on the porch now">here now</span>' : ''}${keepPin}${off ? `<span class="jr-off" title="not today">${ICONS.eyeOff}</span>` : ''}`;
     const data = `data-id="${id}" data-k="${kind}"${e && e.keepsakeAt ? ' data-ks="1"' : ''}`;
-    const nick = nicknameOf(state, id);
+    const nick = nickLine(state, id);
     // species with a different-looking female: ♂♀ after the name, the unseen one faded, so missing pairs can be spotted
     const mSeen = !!(e && (e.looks?.m || (SEASON_LOOKS[id] && SEASON_LOOKS[id].who === 'm' && e.looks?.[SEASON_LOOKS[id].variant])));   // a winter or eclipse male counts
     const pm = b.female && e && e.seenHome ? `<span class="jr-pairmark" title="${mSeen && e.looks?.f ? 'pair seen' : 'one of the pair still to see'}"><i class="${mSeen ? 'on' : ''}">♂</i><i class="${e.looks?.f ? 'on' : ''}">♀</i></span>` : '';
@@ -1192,7 +1167,6 @@ export function mount(el, ctx) {
       ? `<span class="jr-hero-art sticker">${birdSVG(id, { pose: signaturePose(id), size: 170 })}</span>`
       : silhouette(id, 150, false);
     const title = seen || listed ? esc(b.name) : 'A bird you have not met';
-    const nick = nicknameOf(state, id);
     const sci = seen || listed ? `<p class="jr-sci">${esc(b.sci)}</p>` : '';
     const tagRow = `<div class="jr-tags">
       <span class="jr-chip" style="--c:${r.palette.accent}">${esc(r.name)}</span>
@@ -1314,7 +1288,7 @@ export function mount(el, ctx) {
     return `<div class="jr-sheet" data-id="${id}">
       <button class="sheet-x jr-x" aria-label="Close">${ICONS.close}</button>
       <div class="jr-hero" style="--sky:${r.palette.sky};--ground:${r.palette.ground};--sil:url(#jr-sil-${b.region})">${hero}</div>
-      <h2 class="jr-name">${title}</h2>${nick ? `<p class="jr-nick big">known on the porch as "${esc(nick)}"</p>` : ''}${sci}
+      <h2 class="jr-name">${title}</h2>${nickRowHTML(state, id)}${sci}
       ${tagRow}
       ${pairBlock}${alikeBlock}${seasonBlock}${formsBlock}
       ${story}
@@ -1326,6 +1300,57 @@ export function mount(el, ctx) {
       ${wants}
       <h3 class="jr-sec">Visiting</h3>${toggle}
     </div>`;
+  }
+  // The names it goes by, with a button to give it (or him, or her) a name of my own once it has visited home.
+  const SEX_MARK = { m: '♂', f: '♀', '': '' };
+  function nickRowHTML(state, id) {
+    const nn = nicknames(state, id), can = nameable(state, id);
+    if (!nn.length && !can.length) return '';
+    const shown = nn.map(x => `"${esc(x.name)}"${x.sex ? `<span class="jr-nick-sex" aria-label="${x.sex === 'f' ? 'female' : 'male'}"> ${SEX_MARK[x.sex]}</span>` : ''}`).join(' and ');
+    const label = nn.length ? 'Rename' : can.length > 1 ? 'Name them' : `Give ${{ m: 'him', f: 'her', '': 'it' }[can[0]]} a nickname`;
+    return `<div class="jr-nickrow">${shown ? `<p class="jr-nick big">known on the porch as ${shown}</p>` : ''}${can.length
+      ? `<button class="jr-rename" data-rename="${id}" aria-label="${esc(label)}${nn.length ? `, ${esc(BIRD_BY_ID[id].name)}` : ''}">${esc(label)}</button>` : ''}</div>`;
+  }
+  // the inline editor: one field per bird I can name (him and her, or the pair), filled with the name it goes by now
+  function nickEditHTML(state, id) {
+    const earned = ((entryOf(state, id) || {}).visits || 0) >= NICK_AT;
+    const fields = nameable(state, id).map(sex => {
+      const porch = earned ? porchName(id, sex === 'f' ? 'f' : 'm') : '';
+      const now = ownName(state, id, sex) || porch;
+      const who = sex === 'f' ? '♀ Her name' : sex === 'm' ? '♂ His name' : 'Nickname';
+      return `<label class="jr-nickfield"><span class="label">${who}</span><input class="st-input" data-sex="${sex}" maxlength="${E.NICK_MAX}" autocomplete="off" enterkeyhint="done" value="${esc(now)}" placeholder="${esc(porch || 'a nickname')}"></label>`;
+    }).join('');
+    return `<form class="jr-nickedit" novalidate>${fields}
+      <p class="note jr-nickhint">${earned ? 'Leave it empty to go back to the name the porch gave it.' : 'Leave it empty for no nickname.'}</p>
+      <div class="row"><button class="btn small" type="submit">Save</button><button class="btn small secondary" type="button" data-nick-cancel>Cancel</button></div></form>`;
+  }
+  function openNickEdit(sel, id) {
+    const row = sel.querySelector('.jr-nickrow');
+    if (!row || !sheet) return;
+    sheet.editing = true;   // the 1 s tick must not redraw the page under the keyboard
+    row.innerHTML = nickEditHTML(store.get(), id);
+    const form = row.querySelector('form');
+    const done = () => { if (!sheet) return; sheet.editing = false; sheet.sig = ''; rerenderSheet(store.get()); sheet?.el.querySelector('.jr-rename')?.focus({ preventScroll: true }); };
+    form.onsubmit = ev => {
+      ev.preventDefault();
+      const state = store.get();
+      const earned = ((entryOf(state, id) || {}).visits || 0) >= NICK_AT;
+      let bad = false, changed = false;
+      for (const inp of form.querySelectorAll('input[data-sex]')) {
+        const sex = inp.dataset.sex;
+        let name = inp.value.trim();
+        if (earned && name === porchName(id, sex === 'f' ? 'f' : 'm')) name = '';   // the porch's own name needs no saving
+        if (name === ownName(state, id, sex)) continue;
+        const res = store.dispatch('renameBird', { speciesId: id, sex, name });
+        if (res && res.ok === false) bad = true; else changed = true;
+      }
+      if (bad) ctx.toast?.('That name will not fit in the journal');
+      else if (changed) ctx.toast?.('Name saved in the journal');
+      done();
+    };
+    form.querySelector('[data-nick-cancel]').onclick = done;
+    form.onkeydown = ev => { if (ev.key === 'Escape') { ev.preventDefault(); done(); } };
+    form.querySelector('input')?.focus();
   }
   function openDetail(id) {
     const state = store.get();
@@ -1339,6 +1364,7 @@ export function mount(el, ctx) {
   }
   function rerenderSheet(state) {
     if (!sheet || !sheet.el.isConnected) { sheet = null; return; }
+    if (sheet.editing) return;
     const sig = sheetSig(state, sheet.id);
     if (sig === sheet.sig) return;
     sheet.sig = sig;
@@ -1356,6 +1382,8 @@ export function mount(el, ctx) {
     for (const ph of sel.querySelectorAll('[data-photo]')) ph.onclick = () => openViewer(sheet ? sheet.id : sel.querySelector('.jr-sheet').dataset.id, +ph.dataset.photo);
     const ks = sel.querySelector('.jr-keep[data-kview]');
     if (ks) ks.onclick = () => openKeepsake(ks.dataset.kview);
+    const rn = sel.querySelector('[data-rename]');
+    if (rn) rn.onclick = () => openNickEdit(sel, rn.dataset.rename);
     // tapping a seen look shows that plumage in the big picture at the top
     const heroArt = sel.querySelector('.jr-hero-art'), sid = sel.querySelector('.jr-sheet')?.dataset.id;
     for (const lk of sel.querySelectorAll('.jr-look.seen[data-look]')) lk.onclick = () => {
@@ -1457,7 +1485,7 @@ export function mount(el, ctx) {
         <p class="jr-knote">${esc(b.keepsake.note)}</p>
         <div class="jr-kfrom">
           <span class="jr-kbird">${birdSVG(id, { pose: 'perch', size: 56 })}</span>
-          <span><span class="jr-kwho">left by the <b>${esc(b.name)}</b>${nicknameOf(state, id) ? ` ("${esc(nicknameOf(state, id))}")` : ''}</span>
+          <span><span class="jr-kwho">left by the <b>${esc(b.name)}</b>${nickLine(state, id) ? ` ("${esc(nickLine(state, id))}")` : ''}</span>
           <span class="jr-kdate">${st.keepsakeAt ? `on ${esc(fmtDate(st.keepsakeAt))}${st.keepsakeVisits ? `, after ${st.keepsakeVisits} visit${st.keepsakeVisits === 1 ? '' : 's'}` : ''}` : ''}</span></span>
         </div>
         <button class="btn small secondary jr-kopen" data-open="${id}">Open its journal page</button>
@@ -1633,7 +1661,7 @@ export function mount(el, ctx) {
   journalOpen = true;
   const fresh = BIRDS.map(b => b.id).filter(id => newBits(store.get(), id));
   const unsub = store.subscribe(() => refreshNow(false));
-  const onKey = e => { if (e.key === 'Escape' && !viewer && ((sheet && sheet.el.isConnected) || (xSheet && xSheet.el.isConnected))) closeSheet(); };
+  const onKey = e => { if (e.key === 'Escape' && !e.defaultPrevented && !viewer && ((sheet && sheet.el.isConnected) || (xSheet && xSheet.el.isConnected))) closeSheet(); };
   document.addEventListener('keydown', onKey);
   return () => {
     unsub();

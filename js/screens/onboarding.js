@@ -3,7 +3,7 @@
 import { REGIONS, BIRDS_BY_REGION, BIRD_BY_ID } from '../data/birds.js';
 import { birdSVG, signaturePose } from '../art/bird.js';
 import { h, esc, hash01 } from '../ui.js';
-import { postcardImage } from './travel.js';
+import { postcardImage, viewPickerHTML } from './travel.js';
 
 const TAPES = ['', 'pink', 'mint', 'blue'];
 const starters = rid => (BIRDS_BY_REGION[rid] || []).filter(b => b.rarity === 1).slice(0, 3);
@@ -63,7 +63,7 @@ function choosePage() {
 }
 
 // ── page 4: confirm ───────────────────────────────────────────────
-function confirmPage(rid) {
+function confirmPage(rid, view) {
   const r = REGIONS.find(x => x.id === rid);
   const birds = starters(rid);
   const rare = (BIRDS_BY_REGION[rid] || []).reduce((m, b) => (!m || b.rarity > m.rarity ? b : m), null);
@@ -71,11 +71,15 @@ function confirmPage(rid) {
   <section class="ob-page ob-confirm" data-page="confirm" style="--accent:${r.palette.accent}">
     <div class="ob-big polaroid tilt-l">
       <i class="tape mint"></i>
-      <span class="ob-photo big"><img alt="" src="${postcardImage(rid)}"></span>
+      <span class="ob-photo big"><img alt="" src="${postcardImage(rid, undefined, view)}"></span>
       <span class="caption">home, sweet home</span>
     </div>
     <h2 class="ob-h">${esc(r.name)}</h2>
     <p class="ob-tagline">${esc(r.tagline)}</p>
+    <div class="ob-views">
+      <p class="note">Which view feels most like home? <span>(you can change it later, free)</span></p>
+      <div class="ob-views-pick">${viewPickerHTML(rid, view, { label: 'The view from your porch' })}</div>
+    </div>
     <div class="ob-first">
       <p class="note">First on the porch, probably:</p>
       <div class="ob-first-birds">
@@ -94,12 +98,12 @@ function confirmPage(rid) {
 export function mount(el, ctx) {
   const root = h(`<div class="ob" data-step="cover"></div>`);
   el.appendChild(root);
-  let picked = null, busy = false, page = 'cover';
+  let picked = null, view = null, busy = false, page = 'cover';
 
   function show(name, dir = 1) {
     page = name;
     root.dataset.step = name;
-    root.innerHTML = name === 'cover' ? coverPage() : name === 'choose' ? choosePage() : confirmPage(picked);
+    root.innerHTML = name === 'cover' ? coverPage() : name === 'choose' ? choosePage() : confirmPage(picked, view);
     const pg = root.firstElementChild;
     pg.classList.add(dir > 0 ? 'turn-in' : 'turn-back');
     el.scrollTop = 0;
@@ -110,14 +114,22 @@ export function mount(el, ctx) {
   root.addEventListener('click', e => {
     if (busy) return;
     const card = e.target.closest('[data-region]');
-    if (card) { picked = card.dataset.region; show('confirm'); return; }
+    if (card) { picked = card.dataset.region; view = picked; show('confirm'); return; }
+    const vw = e.target.closest('[data-view]');
+    if (vw && picked) {
+      view = vw.dataset.view;
+      root.querySelector('.ob-views-pick').innerHTML = viewPickerHTML(picked, view, { label: 'The view from your porch' });
+      root.querySelector('.ob-big img').src = postcardImage(picked, undefined, view);
+      root.querySelector(`.ob-views-pick [data-view="${view}"]`)?.focus();
+      return;
+    }
     const act = e.target.closest('[data-act]')?.dataset.act;
     if (!act) return;
     if (act === 'skip') show('choose');
     else if (act === 'next') show('choose');
     else if (act === 'back') back();
     else if (act === 'home') {
-      const res = ctx.store.dispatch('chooseHome', { regionId: picked });
+      const res = ctx.store.dispatch('chooseHome', { regionId: picked, viewId: view });
       if (!res.ok && res.error !== 'already_home') { ctx.toast('Hmm, that page will not stick. Try again?'); return; }
       busy = true;
       const pg = root.firstElementChild;
