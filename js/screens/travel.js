@@ -827,9 +827,9 @@ function stayPassHTML(state, o, pick, season) {
   }).join('');
   const howMany = o.complete
     ? `Every bird here lives with you already. Stay the whole time and the fare comes back, with trinkets and a feather.`
-    : `Each full day earns ${heartMini}1 invite. 3 hours earns ½.${kept ? ` <b class="tv-saved-note">+${halfNum(kept)} saved counts too.</b>` : ''}`;
+    : `Each full day earns ${heartMini}1 invite, for one bird to come home with you. 3 hours earns ½.${kept ? ` <b class="tv-saved-note">+${halfNum(kept)} saved counts too.</b>` : ''}`;
   const total = kept + len.halves;
-  const brings = o.complete ? 'fare back as a souvenir' : `brings ${heartMini}${invWord(total)}`;
+  const brings = o.complete ? 'fare back as a souvenir' : kept ? `brings ${heartMini}${halfNum(len.halves)} + ${halfNum(kept)} saved = ${invWord(total)}` : `brings ${heartMini}${invWord(total)}`;
   const gp = len.guidePrice || { trinkets: 0 };
   return `
   <div class="tv-pass tv-stay-pass" style="--accent:${o.region.palette.accent}">

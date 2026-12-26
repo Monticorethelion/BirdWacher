@@ -1486,7 +1486,7 @@ export function mount(el, ctx) {
     if (wp.hidden === !!wild) { wp.hidden = !wild; wildPanelKey = ''; }
     const tag = $('.pb-trip-tag');
     let k = '', left = '', label = '', sub = '';
-    if (xs) { k = 'Out in the wild'; left = `${leftWords(xs.remainingMs)} left`; label = `Out in the wild at ${withThe(EXPEDITION_BY_ID[wild].name)}, ${left}. Open the travel desk.`; }
+    if (xs) { k = 'Out in the wild'; left = `${leftWords(xs.remainingMs)} left`; sub = 'Home paused'; label = `Out in the wild at ${withThe(EXPEDITION_BY_ID[wild].name)}, ${left}. Home is paused. Open the travel desk.`; }
     else if (ts && ts.stay) { k = 'On a trip'; left = `${leftWords(ts.remainingMs)} left`; sub = 'Home paused'; label = `Staying at ${withThe(regionName(ts.regionId) || '')}, ${left}. Home is paused. Open the travel desk.`; }
     const key = k + left + sub;
     if (key !== tripKey) {

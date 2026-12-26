@@ -66,12 +66,14 @@ export function homeLine(state, h, { opener = true } = {}) {
   const where = regionName(h.regionId);
   const invited = (h.invited || []).filter(id => BIRD_BY_ID[id]);
   const parts = opener ? [`Home again from the ${where}!`] : [];
-  if (invited.length) parts.push(`${cap(listNames(invited.map(id => `the ${birdName(id)}`)))} ${invited.length === 1 ? 'is' : 'are'} coming ${opener ? 'too' : 'home with you'}, and still ${invited.length === 1 ? 'has' : 'have'} to find your porch.`);
+  // a bird that has already found the porch gets its own "Invitation accepted" line, so only the ones still on the way
+  const coming = invited.filter(id => !(state && state.journal && state.journal[id] && state.journal[id].seenHome));
+  if (coming.length) parts.push(`${cap(listNames(coming.map(id => `the ${birdName(id)}`)))} ${coming.length === 1 ? 'is' : 'are'} coming ${opener ? 'too' : 'home with you'}, and still ${coming.length === 1 ? 'has' : 'have'} to find your porch.`);
   if (state && state.tripReturn) parts.push(`You have ${count(Math.floor((state.inviteHalves || 0) / 2), 'invite')} to give: pick who comes home on the travel desk.`);
   else if (h.invitesLeft) parts.push(`${count(h.invitesLeft, 'invite')} saved for another trip.`);
   else if (!invited.length && state && (state.inviteHalves || 0) % 2) parts.push(halfWords(state, h));
   if (h.souvenir) parts.push(`A souvenir too: ${priceText(h.souvenir)}.`);
-  if (!opener && !parts.length) parts.push('Nobody new came home this time, but what a view.');
+  if (!opener && !parts.length && !invited.length) parts.push('Nobody new came home this time, but what a view.');
   return parts.join(' ');
 }
 const currentScreen = () => (document.getElementById('screen') || {}).dataset?.screen || '';
@@ -359,7 +361,8 @@ export function install(ctx) {
     const stayWho = stayNew.length > 2 ? `${cap(numWord(stayNew.length))} new birds at the ${esc(regionName(stayNow && stayNow.regionId))}!`
       : `New at the ${esc(regionName(stayNow && stayNow.regionId))}: ${esc(listNames(stayNew.map(id => `the ${birdName(id)}`)))}!`;
     if (stayNew.length && stayNow && stayNow.stay && !recap.tripHome) lines.push(`${stayWho} You can invite ${stayNew.length === 1 ? 'it' : 'them'} home from the travel desk.${currentScreen() !== 'travel' ? '<div class="nt-act"><button class="btn small secondary" data-go="travel">See the trip</button></div>' : ''}`);
-    if (recap.tripHome) lines.push(`${esc(homeLine(store.get(), recap.tripHome, { opener: false }))}${store.get().tripReturn && currentScreen() !== 'travel' ? '<div class="nt-act"><button class="btn small secondary" data-go="travel">Who comes home?</button></div>' : ''}`);
+    const homeWords = recap.tripHome ? homeLine(store.get(), recap.tripHome, { opener: false }) : '';
+    if (homeWords || (recap.tripHome && store.get().tripReturn)) lines.push(`${esc(homeWords)}${store.get().tripReturn && currentScreen() !== 'travel' ? '<div class="nt-act"><button class="btn small secondary" data-go="travel">Who comes home?</button></div>' : ''}`);
     if (recap.tripReady) lines.push(`Your trip is over. ${holiday ? 'The suitcase is full of souvenirs.' : 'Come and see who is coming home with you.'}${currentScreen() !== 'travel' ? '<div class="nt-act"><button class="btn small secondary" data-go="travel">See the trip</button></div>' : ''}`);
     if (recap.grantsCompleted && recap.grantsCompleted.length) lines.push(`${recap.grantsCompleted.length} grant${recap.grantsCompleted.length > 1 ? 's' : ''} finished: claim ${recap.grantsCompleted.length > 1 ? 'them' : 'it'} in the studio.`);
     if (recap.seedEmpty && visits.length) lines.push('The feeder ran dry while you were out.');
