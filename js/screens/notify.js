@@ -286,9 +286,15 @@ export function install(ctx) {
       return '';
     }
     const g = recap.streamGuests || 0;
+    const so = `${fmtNum(a.guestCount)} guest${a.guestCount === 1 ? '' : 's'} of ${a.species} kind${a.species === 1 ? '' : 's'} so far`;
+    // 1.29.0: out in the wild the stream is on hold (frozen where it was), and picks up when you're home
+    if (a.paused) return `Your livestream is on hold till you're back from the wild: ${so}, and the food is still out for when it picks up again.`;
     const best = a.bestClip || (recap.streamClips || [])[0];
-    const left = a.wrapAt ? 'it is wrapping up (only scraps left)' : `seed for about ${spanWords(a.remainingMs >= 3600000 ? Math.floor(a.remainingMs / 3600000) * 3600000 : a.remainingMs)} more`;
+    const hrs = ms => spanWords(ms >= 3600000 ? Math.floor(ms / 3600000) * 3600000 : ms);
+    const tripLeft = a.tripEndsAt ? Math.max(0, a.tripEndsAt - ctx.now()) : null;
+    const left = a.wrapAt ? 'it is wrapping up (only scraps left)' : tripLeft !== null && tripLeft <= a.remainingMs + 60000 ? `it ends with your trip in about ${hrs(tripLeft)}` : `seed for about ${hrs(a.remainingMs)} more`;
     const away = g ? ` (${g >= a.guestCount ? 'all' : fmtNum(g)} of them while you were out)` : '';
+    if (a.region) return `Your livestream from the ${regionName(a.region)} is still on air, with extra buzz for somewhere new: ${so}${away}${best ? `, and a moment worth clipping (${birdName(best.speciesId)})` : ''}. ${a.birds.length ? `${a.birds.length} on the stage right now` : 'The stage is quiet right now'}, ${fmtNum(a.viewers)} watching, ${left}.`;
     return `Your livestream is still on air: ${fmtNum(a.guestCount)} guest${a.guestCount === 1 ? '' : 's'} of ${a.species} kind${a.species === 1 ? '' : 's'} so far${away}${best ? `, and a moment worth clipping (${birdName(best.speciesId)})` : ''}. ${a.birds.length ? `${a.birds.length} on the stage right now` : 'The stage is quiet right now'}, ${fmtNum(a.viewers)} watching, ${left}.`;
   }
   /** Two away stretches seen as one (a second gap while the card was still open). */
@@ -386,7 +392,10 @@ export function install(ctx) {
     else if (xLegend) lines.push(`<b>${esc(xWords.news)}</b> The field notes will tell, once the expedition is home.`);
     if (recap.streams && recap.streams.length) {
       const g = recap.streams.reduce((a, x) => a + (x.guestCount || 0), 0), c = recap.streams.reduce((a, x) => a + (x.total || 0), 0);
-      small.push(`The livestream ran out of seed: ${fmtNum(g)} guest${g === 1 ? '' : 's'} on camera${recap.streamGuests && recap.streamGuests < g ? ` in all (${fmtNum(recap.streamGuests)} while you were out)` : ''}, ${count(c, 'coin')} in the tip jar. The recap is in the studio.`);
+      // why it ended: the last stream's own recap says (1.29.0: a stream from a trip porch ends with the trip)
+      const last = recap.streams[recap.streams.length - 1], cr = store.get().channel.recap;
+      const why = last.reason || (cr && cr.id === last.id ? cr.reason : '');
+      small.push(`${why === 'tripOver' ? 'The livestream from your trip wrapped up when the trip did' : why === 'eaten' || why === 'scraps' || !why ? 'The livestream ran out of seed' : 'The livestream has wrapped up'}: ${fmtNum(g)} guest${g === 1 ? '' : 's'} on camera${recap.streamGuests && recap.streamGuests < g ? ` in all (${fmtNum(recap.streamGuests)} while you were out)` : ''}, ${count(c, 'coin')} in the tip jar. The recap is in the studio.`);
     }
     const ll = liveLine(recap);
     if (ll) small.push(`<span data-nt="live">${esc(ll)}</span>`);
@@ -517,7 +526,7 @@ export function install(ctx) {
       }
       case 'grantComplete': say(`Grant finished! Claim it in the studio.`, { key: 'grant:' + ev.grantId, prio: 2 }); break;
       case 'milestone': if (scr !== 'studio') say(`The channel reached ${fmtNum(ev.subscribers)} fans!${ev.reward ? ' +' + priceText(ev.reward) : ''}`, { key: 'ms:' + ev.subscribers, prio: 2 }); break;
-      case 'streamEnded': if (scr !== 'studio') say(`Stream over! ${count(ev.recap.guestCount, 'guest')}, peak ${count(ev.recap.peak, 'viewer')}. The recap is in the studio.`, { key: 'stream:' + ev.recap.id, prio: 2 }); break;
+      case 'streamEnded': if (scr !== 'studio') say(`${ev.recap.reason === 'tripOver' ? 'Your trip is over, so the stream from there wrapped up' : 'Stream over'}! ${count(ev.recap.guestCount, 'guest')}, peak ${count(ev.recap.peak, 'viewer')}. The recap is in the studio.`, { key: 'stream:' + ev.recap.id, prio: 2 }); break;
       case 'giftPileFull': say('The gift pile is full. Collect a few so birds can leave more.', { key: 'full', prio: 2, cooldown: 300000 }); break;
       case 'autoPhoto': if (ev.first) say(`The trail cam caught your first photo of ${aBird(ev.speciesId)}.`, { key: 'auto:' + ev.speciesId }); break;
       default: break;

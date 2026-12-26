@@ -165,7 +165,7 @@ function channelHeadHTML(state, info) {
       <span class="st-avatar sticker">${birdSVG(state.homeList[0], { size: 52, pose: 'sing', props: false })}</span>
       <div class="grow">
         <h2 class="st-cname">${esc(info.name)}</h2>
-        <div class="st-csub"><b data-t="subs">${fmtNum(info.subscribers)}</b> fans · ${info.streams} stream${info.streams === 1 ? '' : 's'}${info.live ? ' · <b class="st-livetag">on air</b>' : ''}</div>
+        <div class="st-csub"><b data-t="subs">${fmtNum(info.subscribers)}</b> fans · ${info.streams} stream${info.streams === 1 ? '' : 's'}${info.live ? (state.channel.live && state.channel.live.pausedAt != null ? ' · <b class="st-livetag hold">on hold</b>' : ' · <b class="st-livetag">on air</b>') : ''}</div>
       </div>
       <button class="st-rename" data-act="rename" aria-label="Rename channel">✎</button>
     </div>
@@ -183,7 +183,8 @@ function channelHeadHTML(state, info) {
  */
 function camSceneHTML(state, o, now) {
   const tod = E.timeOfDay(now);
-  const bg = camPlaceSVG(o.location, { regionId: state.homeRegion, timeOfDay: tod });
+  const regionId = o.regionId || state.homeRegion;   // 1.29.0: a stream from a trip porch shows that place
+  const bg = camPlaceSVG(o.location, { regionId, timeOfDay: tod });
   const light = camPlaceLight(o.location, tod);
   const roofs = o.vessels.map((v, k) => (VESSEL_BY_ID[v]?.roof ? roofArt(o.roofs[k]) : null));
   const base = { stage: o.stage, vessels: o.vessels, foods: o.foods, roofs, decor: o.decor, sign: o.sign, place: o.location, select: o.mode === 'setup' && !o.decorMode ? o.select : -1, ghosts: o.mode === 'setup' };
@@ -203,12 +204,12 @@ function camSceneHTML(state, o, now) {
     <div class="cam-lay front" style="filter:${light.filter}">${camLayerSVG({ ...base, layer: 'front' })}<div class="cam-birds" data-layer="front"></div></div>
     ${o.mode === 'live' ? '<div class="cam-crit" aria-hidden="true"></div><div class="cam-moment near" aria-hidden="true"></div>' : ''}
     <div class="cam-light" aria-hidden="true" style="background:${light.overlay}"></div>
-    <div class="cam-fg" aria-hidden="true">${camPlaceFrontSVG(o.location, { regionId: state.homeRegion, timeOfDay: tod })}</div>
+    <div class="cam-fg" aria-hidden="true">${camPlaceFrontSVG(o.location, { regionId, timeOfDay: tod })}</div>
     ${hot ? `<div class="cam-hot">${hot}</div>` : ''}
-  </div>${o.mode === 'live' ? '<div class="cam-cut" aria-hidden="true"></div>' : ''}</div>`;
+  </div>${o.tag ? `<span class="st-buzztag">${esc(o.tag)}</span>` : ''}${o.mode === 'live' ? '<div class="cam-cut" aria-hidden="true"></div>' : ''}</div>`;
 }
 // ----- the recap -----
-const END_WORD = { stopped: 'wrapped early', tired: 'the light went', quiet: 'the viewers drifted off', eaten: 'every crumb eaten', scraps: 'only scraps left' };
+const END_WORD = { stopped: 'wrapped early', tired: 'the light went', quiet: 'the viewers drifted off', eaten: 'every crumb eaten', scraps: 'only scraps left', tripOver: 'wrapped up with your trip' };
 export function recapHTML(state, r) {
   const st = STAGE_BY_ID[r.stage];
   const loc = LOCATION_BY_ID[r.loc] || LOCATION_BY_ID.backyard;
@@ -338,7 +339,8 @@ function setupFoods(state, st) {
 function setupSceneHTML(state, info, now) {
   const st = info.stage;
   return camSceneHTML(state, { stage: st, vessels: info.rig.vessels, roofs: info.rig.roofs, decor: info.rig.decor, sign: info.sign, location: info.location,
-    foods: setupFoods(state, st), mode: 'setup', select: mode === 'food' || mode === 'vessel' ? selSlot : -1, decorMode: mode === 'decor' }, now);
+    foods: setupFoods(state, st), mode: 'setup', select: mode === 'food' || mode === 'vessel' ? selSlot : -1, decorMode: mode === 'decor',
+    regionId: E.porchRegionOf(state), tag: E.awayFromHome(state) && !E.onExpedition(state) ? `trip buzz x${E.TUNING.stream.awayBuzz}` : '' }, now);
 }
 const DOTS = v => (v >= 1.3 ? 3 : v >= 1.05 ? 2 : v >= 0.85 ? 1 : 0);
 function suitsHTML(suits) {
@@ -479,7 +481,17 @@ function warnShort(w) {
   return w.text;
 }
 /** The three headline readouts right under the cam, so every tap shows its effect. */
-const AWAY_LINE = "The feeder cam stays home. You can go live again once you're back.";   // v14: no new stream while away
+const AWAY_LINE = "The feeder cam waits at home while you're out in the wild.";   // 1.29.0: no new stream on an expedition (a stay can go live)
+/** A place's name for the studio's lines ("the English Hedgerow"). */
+const placeName = id => { const r = REGIONS.find(x => x.id === id); return r ? `the ${r.name}` : 'your trip'; };
+/** Before going live on a stay: the place's birds come, a new place draws extra buzz, and the stream ends with the trip. */
+function tripNoteHTML(state, f) {
+  if (f.tripCapMs == null) return '';
+  const st = state.trip;
+  const where = placeName(E.porchRegionOf(state));
+  const ends = st && st.endsAt ? `<span data-exp="${st.endsAt}">${fmtDuration(f.tripCapMs)}</span>` : esc(fmtDuration(f.tripCapMs));
+  return `<p class="note center st-tripnote">${icon('studio')} Live from ${esc(where)}: the birds here come, and somewhere new draws extra buzz (+${Math.round((f.buzz - 1) * 100)}% viewers, fans and tips). It ends with your trip in ${ends}.</p>`;
+}
 function miniHTML(f) {
   if (f.reason === 'away') return `<span class="st-mnote">${AWAY_LINE}</span>`;
   if (f.reason === 'empty_layout') return '<span class="st-mnote">Pick a food, then tap a nook.</span>';
@@ -581,7 +593,7 @@ function buyNote(f) {
 function goLiveHTML(state, f) {
   if (f.reason === 'away') return `<div class="st-gobar"><button class="btn berry st-golive" disabled>${icon('studio')} Go live</button></div>
     <p class="note center st-uses st-away">${AWAY_LINE}</p>`;
-  if (f.reason) return `<div class="st-gobar"><button class="btn berry st-golive" disabled>${icon('studio')} Go live</button></div>`;
+  if (f.reason) return `<div class="st-gobar"><button class="btn berry st-golive" disabled>${icon('studio')} Go live</button></div>${tripNoteHTML(state, f)}`;
   const can = f.ready || E.canAfford(state, f.buyPrice);
   const risky = f.warnings.filter(w => w.kind === 'dead' || w.kind === 'loss');
   const free = Object.keys(f.units).every(id => ITEM_BY_ID[id].free) && !Object.keys(f.treats).length;
@@ -592,7 +604,7 @@ function goLiveHTML(state, f) {
     </div>`;
   const w = shortWords(f);
   return `<div class="st-gobar"><button class="btn berry st-golive ${risky.length ? 'risky' : ''}" data-act="golive" ${risky.length ? 'data-risky="1"' : ''} ${can ? '' : 'disabled'}>${icon('studio')} Go live${f.ready ? '' : ` · buy for ${fmtNum(f.buyPrice.coins)}`}</button></div>
-    <p class="note center st-uses">${f.ready ? `Uses ${count(f.totalUnits, 'scoop')}${free ? ' of free mixed seed' : ' from the pantry'}${Object.keys(f.treats).length ? ' and the treats' : ''}. Leftovers come back.` : can ? `Short of ${esc(w.list)}: bought as you go live.${buyNote(f)}` : `Short of ${esc(w.list)} and not enough coins: use what is in the pantry.`}</p>`;
+    <p class="note center st-uses">${f.ready ? `Uses ${count(f.totalUnits, 'scoop')}${free ? ' of free mixed seed' : ' from the pantry'}${Object.keys(f.treats).length ? ' and the treats' : ''}. Leftovers come back.` : can ? `Short of ${esc(w.list)}: bought as you go live.${buyNote(f)}` : `Short of ${esc(w.list)} and not enough coins: use what is in the pantry.`}</p>${tripNoteHTML(state, f)}`;
 }
 /** The bar at the bottom: Go live, and Done in front of it while one part is open. */
 function goBarHTML(state, f) {
@@ -769,16 +781,46 @@ function camCast(si, wide = false) {
   }
   return out;
 }
-function liveHTML(state, now) {
-  const si = E.streamInfo(state, now);
+/** A stream on hold while you are out in the wild (1.29.0): the cam is frozen where it was, nothing ticks, and it picks
+ *  up again when you are home. Monti: "Expeditions should pause all grants and streams." */
+function holdHTML(state, si) {
   const st = si.stage;
   const loc = LOCATION_BY_ID[si.location] || LOCATION_BY_ID.backyard;
   const foods = si.spots.map(s => (s ? { cell: s.cell, fill: bucket(s.pct) } : null));
+  const total = si.spots.reduce((a, s) => a + (s ? s.units : 0), 0);
+  return `<section class="st-live st-hold paper">
+    <i class="tape pink"></i>
+    <div class="st-tv"><div class="st-tvscreen on">
+      ${camSceneHTML(state, { stage: st, vessels: si.vessels, roofs: si.roofs, decor: si.decor, sign: si.sign, location: si.location, foods, mode: 'hold', regionId: si.region }, si.startedAt + si.elapsedMs)}
+      <span class="st-onair hold"><i></i>ON HOLD</span>
+      <span class="st-loctag">${esc(loc.name)}</span>
+      <span class="stamp st-holdstamp">back soon</span>
+    </div></div>
+    <p class="st-holdline">On hold till you're back from the wild.</p>
+    <p class="note st-holdnote">The cam waits just as it was, with the food still out. It picks up again when you're home.</p>
+    <div class="st-livestats">
+      <span><small>on air</small><b>${hoursShort(si.elapsedMs)}</b></span>
+      <span><small>guests</small><b>${fmtNum(si.guestCount)} · ${si.species} kind${si.species === 1 ? '' : 's'}</b></span>
+      <span><small>new fans</small><b>+${Math.floor(si.subs)}</b></span>
+      <span><small>earned</small><b>${icon('coin')}<em>${fmtNum(si.coins)}</em></b></span>
+    </div>
+    <div class="st-seedbar"><span class="note">food left</span><span class="st-sbar"><i style="width:${(si.unitsLeft / Math.max(1, total) * 100).toFixed(1)}%"></i></span><span class="note">${Math.round(si.unitsLeft)} / ${Math.round(total)} scoops</span></div>
+  </section>`;
+}
+function liveHTML(state, now) {
+  const si = E.streamInfo(state, now);
+  if (si.paused) return holdHTML(state, si);
+  const st = si.stage;
+  const loc = LOCATION_BY_ID[si.location] || LOCATION_BY_ID.backyard;
+  const foods = si.spots.map(s => (s ? { cell: s.cell, fill: bucket(s.pct) } : null));
+  // 1.29.0: live from a trip porch (its birds, extra buzz, ends with the trip), or a home stream carrying on while you travel
+  const trip = si.region ? `<p class="st-tripline">${icon('star')} Live from ${esc(placeName(si.region))}: somewhere new, so extra buzz (+${Math.round((si.buzz - 1) * 100)}%).${si.tripEndsAt ? ` Ends with your trip in <span data-exp="${si.tripEndsAt}">${fmtDuration(si.tripEndsAt - now)}</span>.` : ''}</p>`
+    : E.awayFromHome(state) ? '<p class="note st-tripline home">Still streaming from home while you travel.</p>' : '';
   return `<section class="st-live paper">
     <i class="tape pink"></i>
     <div class="st-tv"><div class="st-tvscreen on">
-      ${camSceneHTML(state, { stage: st, vessels: si.vessels, roofs: si.roofs, decor: si.decor, sign: si.sign, location: si.location, foods, mode: 'live' }, now)}
-      <span class="st-onair live"><i></i>LIVE</span>
+      ${camSceneHTML(state, { stage: st, vessels: si.vessels, roofs: si.roofs, decor: si.decor, sign: si.sign, location: si.location, foods, mode: 'live', regionId: si.region }, now)}
+      <span class="st-onair live"><i></i>LIVE</span>${si.region ? `<span class="st-buzztag">trip buzz x${si.buzz}</span>` : ''}
       <span class="st-watch">${icon('eye')}<b data-t="viewers">${si.viewers}</b></span>
       <span class="st-loctag">${esc(loc.name)}</span>
       <span class="st-camtag" data-t="camtag">cam 1</span>
@@ -786,6 +828,7 @@ function liveHTML(state, now) {
       <span class="cam-crash" data-t="crash"></span>
       ${onAirUntil > now ? `<span class="stamp st-onairstamp">on air! · ~${hoursText(si.remainingMs)}</span>` : ''}
     </div></div>
+    ${trip}
     <div class="st-chatbox"><div class="label">Live chat <span class="st-chatn" data-t="chatn"></span></div><ul class="st-chatlog" aria-live="off"></ul></div>
     <div class="st-livestats">
       <span><small>on air</small><b data-t="elapsed"></b></span>
@@ -1098,10 +1141,11 @@ function camDirect(body, si, now) {
 }
 export function tickLive(body, state, now) {
   const si = E.streamInfo(state, now);
-  if (!si) return;
+  if (!si || si.paused) return;   // on hold for an expedition: nothing moves
   const set = (k, v) => { const n = body.querySelector(`[data-t="${k}"]`); if (n && n.textContent !== v) n.textContent = v; };
   set('viewers', fmtNum(si.viewers));
-  set('timer', si.wrapAt ? `wraps in ${hoursShort(si.remainingMs)}` : `food for ~${hoursShort(si.remainingMs)}`);
+  const tripCap = si.tripEndsAt && si.tripEndsAt - now <= si.remainingMs + 60000;   // the trip ends before the food runs out
+  set('timer', si.wrapAt ? `wraps in ${hoursShort(si.remainingMs)}` : tripCap ? `trip ends in ${hoursShort(Math.max(0, si.tripEndsAt - now))}` : `food for ~${hoursShort(si.remainingMs)}`);
   set('wrap', si.wrapAt ? 'Only scraps left: the viewers are saying goodbye. Leftover food goes back to the pantry.'
     : `The snack fund so far: ${fmtNum(si.snack)} coin${Math.floor(si.snack) === 1 ? '' : 's'}${si.cost ? ` (the food out cost ${fmtNum(si.cost)})` : ''}.`);
   set('elapsed', hoursShort(si.elapsedMs));
@@ -1541,6 +1585,14 @@ function helpHTML(state, g, now, kind) {
 function sealSVG(color) {
   return `<svg viewBox="0 0 48 48" class="st-seal" aria-hidden="true"><circle cx="24" cy="24" r="21" fill="none" stroke="${color}" stroke-width="2.5"/><circle cx="24" cy="24" r="16" fill="none" stroke="${color}" stroke-width="1.2" stroke-dasharray="2 2"/><path d="M15 27c4-7 11-9 18-6-3 1-5 3-6 6-4 1-8 1-12 0z" fill="${color}"/><circle cx="29" cy="20" r="1.4" fill="#fffaf0"/></svg>`;
 }
+/** 1.29.0: this grant waits right now (every grant out in the wild; on a stay, the ones tied to the home porch). */
+const grantWaitsNow = (state, g) => E.onExpedition(state) || (E.awayFromHome(state) && E.grantAtHomeOnly(g));
+/** What happens to grants while you travel, in a line under the heading. */
+function grantsAwayHTML(state) {
+  if (E.onExpedition(state)) return `<p class="note st-gaway">Out in the wild, every grant waits with its clock stopped, and new letters wait at home. All of it picks up when you're back.</p>`;
+  if (E.awayFromHome(state)) return `<p class="note st-gaway">On your trip, grants you can do anywhere carry on: photos and stream footage from here count. The ones tied to your home porch wait, clocks stopped, till you're home.</p>`;
+  return '';
+}
 function grantHTML(state, g, now, kind, stamp) {
   const d = E.describeGrant(g);
   const ink = SPONSOR_INK[d.sponsor] || '#6b5a50';
@@ -1552,14 +1604,16 @@ function grantHTML(state, g, now, kind, stamp) {
   if (g.type === 'photo_group' && kind !== 'offer' && g.species?.length && (kind === 'funded' || p?.done)) body += `<div class="st-gspecies">${g.species.map(id => `<span class="sticker" title="${esc(birdName(id))}">${birdSVG(id, { size: 34 })}</span>`).join('')}</div>`;
   if (g.type === 'log_visits' && g.params?.speciesId) body = `<div class="row st-gbirdrow"><span class="sticker">${birdSVG(g.params.speciesId, { size: 48 })}</span><p class="st-gtext grow">${esc(task)}</p></div>`;
   let tag = '';
-  if (kind !== 'funded' && !p?.done) {
+  const waits = grantWaitsNow(state, g) && kind !== 'funded' && !p?.done;   // 1.29.0: its clock is stopped till you're home
+  if (waits) tag = `<span class="st-gtag wait">waits till you're home</span>`;
+  else if (kind !== 'funded' && !p?.done) {
     const help = grantHelp(state, g, now);
     tag = help.ready ? '<span class="st-gtag ok">doable now</span>' : `<span class="st-gtag todo">needs: ${esc(help.need)}</span>`;
   }
   let foot = '';
   if (kind === 'offer') {
     const full = state.grants.active.length >= E.TUNING.grantActiveMax;
-    foot = `<div class="st-gfoot"><span class="note">offer ends in <span data-exp="${g.expiresAt}">${fmtDuration(g.expiresAt - now)}</span></span><span class="grow"></span>
+    foot = `<div class="st-gfoot"><span class="note">${waits ? 'the offer keeps till you\'re home' : `offer ends in <span data-exp="${g.expiresAt}">${fmtDuration(g.expiresAt - now)}</span>`}</span><span class="grow"></span>
       <button class="btn ${full ? 'secondary' : ''}" data-act="accept" data-id="${g.id}" ${full ? 'disabled' : ''}>Accept</button></div>
       ${full ? '<div class="note center">Two grants on the go already: finish one first.</div>' : ''}`;
   } else if (kind === 'active') {
@@ -1567,18 +1621,18 @@ function grantHTML(state, g, now, kind, stamp) {
     foot = `<div class="st-bar grant"><i data-gp="${g.id}" style="width:${(p.pct * 100).toFixed(1)}%"></i></div>
       <div class="st-gfoot"><span class="note"><b data-gpt="${g.id}">${prog}</b></span><span class="grow"></span>
       ${p.done ? `<button class="btn berry" data-act="claimgrant" data-id="${g.id}">Collect funding</button>`
-        : `<span class="note">due in <span data-exp="${g.expiresAt}">${fmtDuration(g.expiresAt - now)}</span></span><button class="st-withdraw" data-act="abandon" data-id="${g.id}">withdraw</button>`}</div>`;
+        : `<span class="note">${waits ? 'clock stopped for now' : `due in <span data-exp="${g.expiresAt}">${fmtDuration(g.expiresAt - now)}</span>`}</span><button class="st-withdraw" data-act="abandon" data-id="${g.id}">withdraw</button>`}</div>`;
   } else if (kind === 'funded') {
     foot = `<div class="st-gfoot"><span class="note">paid out:</span>${rewardHTML(stamp)}</div>`;
   }
-  return `<article class="st-letter ${kind} ${p?.done ? 'done' : ''}" style="--tilt:${tilt}deg;--seal:${ink}" data-grant="${g.id}">
+  return `<article class="st-letter ${kind} ${p?.done ? 'done' : ''} ${waits ? 'waiting' : ''}" style="--tilt:${tilt}deg;--seal:${ink}" data-grant="${g.id}">
     <i class="tape ${kind === 'offer' ? 'corner-r' : 'mint'}"></i>
     <header class="st-lhead">${sealSVG(ink)}<div class="grow"><div class="st-sponsor">${esc(d.sponsor)}</div><div class="st-fileno">${kind === 'offer' ? 'grant offer' : 'application'} · file no. ${fileNo}</div></div></header>
     ${tag}
     <h3 class="st-gtitle">Re: ${esc(d.title)}</h3>
     ${body}
     <div class="st-greward"><span class="note">award</span>${rewardHTML(g.reward)}</div>
-    ${helpHTML(state, g, now, kind)}
+    ${waits ? '' : helpHTML(state, g, now, kind)}
     ${foot}
     ${kind === 'active' && p.done ? '<span class="st-gstamp ready">COMPLETE</span>' : ''}
     ${kind === 'funded' ? '<span class="st-gstamp funded">FUNDED</span>' : ''}
@@ -1591,14 +1645,14 @@ function grantsHTML(state, now) {
   const going = gr.active.filter(g => !g.done);
   const parts = [];
   parts.push(`<div class="st-ghead paper kraft tilt-l"><h2>Science grants</h2><p>Paid porch research. Two at a time, four days each.</p>
-    <div class="st-gstats"><span><b>${gr.completed}</b> funded</span><span><b>${gr.active.length}</b>/${E.TUNING.grantActiveMax} on the go</span></div></div>`);
+    <div class="st-gstats"><span><b>${gr.completed}</b> funded</span><span><b>${gr.active.length}</b>/${E.TUNING.grantActiveMax} on the go</span></div>${grantsAwayHTML(state)}</div>`);
   for (const f of funded) parts.push(grantHTML(state, f.grant, now, 'funded', f.reward));
   for (const g of done) parts.push(grantHTML(state, g, now, 'active'));
   for (const g of going) parts.push(grantHTML(state, g, now, 'active'));
   if (gr.offers.length) parts.push(`<div class="label st-sect">In the post</div>`);
   const offers = gr.offers.map(g => ({ g, ready: grantHelp(state, g, now).ready })).sort((a, b) => b.ready - a.ready);
   for (const { g } of offers) parts.push(grantHTML(state, g, now, 'offer'));
-  if (gr.offers.length < E.TUNING.grantSlots && gr.nextOfferAt) parts.push(`<p class="note center st-nextpost">${icon('journal')} next letter in about <span data-exp="${gr.nextOfferAt}">${fmtDuration(gr.nextOfferAt - now)}</span></p>`);
+  if (gr.offers.length < E.TUNING.grantSlots && gr.nextOfferAt && !E.onExpedition(state)) parts.push(`<p class="note center st-nextpost">${icon('journal')} next letter in about <span data-exp="${gr.nextOfferAt}">${fmtDuration(gr.nextOfferAt - now)}</span></p>`);
   if (!gr.offers.length && !gr.active.length && !funded.length) parts.push(`<p class="note center">The mailbox is empty for now.</p>`);
   return parts.join('');
 }
@@ -1627,7 +1681,7 @@ export function mount(el, ctx) {
     if (!c.started) base.push(s.stats.visits >= 1);
     else if (tab !== 'grants') {
       // the live view updates itself every tick: only a new stream (or its end) rebuilds the page
-      base.push(c.live ? 'live:' + c.live.id : 'off', c.recap ? c.recap.id + ':' + c.recap.seen : '', c.stage, Object.keys(c.stages).join(','), c.streams, Math.floor(c.bank) >= 1,
+      base.push(c.live ? 'live:' + c.live.id + (c.live.pausedAt != null ? ':hold' : '') : 'off', E.awayFromHome(s), E.onExpedition(s), c.recap ? c.recap.id + ':' + c.recap.seen : '', c.stage, Object.keys(c.stages).join(','), c.streams, Math.floor(c.bank) >= 1,
         Math.floor(c.subscribers / 10), Math.floor(s.feathers), s.grants.offers.length + ':' + s.grants.active.length);
       if (!c.live) base.push(JSON.stringify(c.layout), JSON.stringify(c.rigs), JSON.stringify(c.kit), c.location, Object.keys(c.locations).join(','), c.sign, mode, selSlot, selDecor, JSON.stringify(s.pantry), JSON.stringify(s.treats), s.pantryLevel, Math.floor(s.coins / 10), s.homeList.length, Object.keys(s.hidden).join(','));
     }
@@ -1635,7 +1689,7 @@ export function mount(el, ctx) {
       let empty = false; try { empty = E.feederInfo(s).empty; } catch {}
       base.push(s.grants.offers.map(g => g.id).join(','), s.grants.active.map(g => `${g.id}:${g.done}:${(g.species || []).length}`).join(','), s.grants.completed,
         JSON.stringify(s.owned), JSON.stringify(s.pantry), s.porch.feeder.itemId, s.porch.feeder.seedId, empty, s.porch.spots.join(','), s.homeList.length, Object.keys(s.hidden).join(','),
-        Math.floor(s.coins / 5), Math.floor(s.trinkets), Math.floor(s.feathers), !!s.channel.live);
+        Math.floor(s.coins / 5), Math.floor(s.trinkets), Math.floor(s.feathers), !!s.channel.live, E.awayFromHome(s), E.onExpedition(s));
     }
     return base.join('|');
   };
@@ -1655,7 +1709,8 @@ export function mount(el, ctx) {
     const offers = !done && s.grants.offers.length && s.grants.active.length < E.TUNING.grantActiveMax;
     setTabBadge('grants', done ? String(done) : offers ? '✉' : '', done ? `Grants, ${done} ready` : offers ? 'Grants, new offers' : 'Grants');
     const recap = s.channel.recap && !s.channel.recap.seen;
-    setTabBadge('channel', s.channel.live ? '●' : recap ? '!' : '', s.channel.live ? 'Livestream, live now' : recap ? 'Livestream, new recap' : 'Livestream');
+    const held = !!(s.channel.live && s.channel.live.pausedAt != null);   // on hold for an expedition
+    setTabBadge('channel', s.channel.live && !held ? '●' : recap ? '!' : '', held ? 'Livestream, on hold' : s.channel.live ? 'Livestream, live now' : recap ? 'Livestream, new recap' : 'Livestream');
     if (force || (k !== sig && !editing)) {
       sig = k; editing = false;
       const y = el.scrollTop;

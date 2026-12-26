@@ -1798,7 +1798,7 @@ function endStream(state, t, events, reason) {
     subs: Math.round(L.subs * 10) / 10, coins: tips, bonus, total: tips + bonus.coins, bestClip: best, clips: L.clips.slice(),
     layout: L.spots.map(s => (s ? { ...s.cell } : null)), units: L.units, returned, treatsBack, appeal: L.appeal, cost: L.cost || 0,
     snack: Math.floor(L.snack || 0), ads: Math.floor(L.ads || 0), fed: Math.round(L.fed || 0), used, net: tips + bonus.coins - used,
-    loc: L.loc || 'backyard', vessels: (L.vessels || []).slice(), roofs: (L.roofs || []).slice(), decor: (L.decor || []).slice(), sign: L.sign || '', critters: L.critters || 0, seen: false };
+    region: L.region || null, loc: L.loc || 'backyard', vessels: (L.vessels || []).slice(), roofs: (L.roofs || []).slice(), decor: (L.decor || []).slice(), sign: L.sign || '', critters: L.critters || 0, seen: false };
   c.recap = recap;
   c.live = null;
   events.push({ type: 'streamEnded', at: t, recap });
@@ -2402,7 +2402,7 @@ function addToRecap(r, events) {
       case 'grantComplete': r.grantsCompleted.push(ev.grantId); break;
       case 'streamGuest': r.streamGuests = (r.streamGuests || 0) + 1; (r.streamSpecies ||= {})[ev.speciesId] = (r.streamSpecies[ev.speciesId] || 0) + 1; break;
       case 'streamClip': (r.streamClips ||= []).push({ ...ev.clip }); r.streamClips.sort((a, b) => b.score - a.score || a.at - b.at); if (r.streamClips.length > 3) r.streamClips.length = 3; break;
-      case 'streamEnded': (r.streams ||= []).push({ id: ev.recap.id, endedAt: ev.at, peak: ev.recap.peak, guestCount: ev.recap.guestCount, durationMs: ev.recap.durationMs, coins: ev.recap.coins, bonus: ev.recap.bonus.coins, total: ev.recap.total, feathers: ev.recap.bonus.feathers, bestClip: ev.recap.bestClip, stage: ev.recap.stage }); break;
+      case 'streamEnded': (r.streams ||= []).push({ id: ev.recap.id, endedAt: ev.at, peak: ev.recap.peak, guestCount: ev.recap.guestCount, durationMs: ev.recap.durationMs, coins: ev.recap.coins, bonus: ev.recap.bonus.coins, total: ev.recap.total, feathers: ev.recap.bonus.feathers, bestClip: ev.recap.bestClip, stage: ev.recap.stage, reason: ev.recap.reason, region: ev.recap.region || null }); break;
     }
   }
 }

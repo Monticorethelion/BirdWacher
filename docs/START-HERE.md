@@ -6,6 +6,10 @@ porch, wait for birds, photograph them, run a bird-feeder livestream, and travel
 
 ## Status (2026-12-26)
 
+- **Version 1.29.0** (2026-12-26): streams and grants while travelling. On a stay you can go live: the place's birds
+  come, a new place draws extra buzz (x1.5), and the stream ends with the trip. Grants you can do anywhere carry on;
+  ones tied to home wait till you're back. An expedition puts every grant and any stream on hold. No save version
+  change. See [DESIGN.md](DESIGN.md), "Travel".
 - **Version 1.28.0** (2026-12-26): **trips are stays.** Book 3 hours, 1, 2 or 3 days or a week; your porch moves to
   that place (its view, which you can change any time, its seasons, holidays and birds), starts bare with an option to
   set out your home setup, and home pauses (grants too). Each full day earns one invite home, 3 hours earns half, and
