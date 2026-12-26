@@ -3,33 +3,49 @@
 // they call store.dispatch(actionName, payload) and re-render on store.subscribe().
 import { now } from './clock.js';
 import * as engine from './engine.js';
-import { SAVE_KEY, loadSave, writeImport } from './save.js';
+import { SAVE_KEY, isNewer, loadSave, writeImport } from './save.js';
 
+const RELOAD_KEY = 'porchlight.reloadedForUpdate';   // this tab's own (sessionStorage): it has just reloaded to get a newer version
 const listeners = new Set();
 const eventListeners = new Set();
 let state = null;
 let saved = null;          // the save text this tab last read or wrote: other text in storage is another tab's newer save
 let readOnly = false;      // set when an unreadable save could not be set aside: never overwrite it
+let failing = false;       // the last save did not go through: storage is full or blocked
+let failedAt = 0;          // when that last happened; 0 again once a minute of saving has gone well
+let toldFailed = false;    // the player knows about this spell
+let replaced = false;      // another game has been put in, and the page is about to load again
+let newerUnsaved = false;  // the save is from a newer version and there is no room to set it aside: leave it alone
+let outdated = false;      // another tab runs a newer version and reloading didn't bring it: this tab leaves the save alone
 let notice = null;         // 'upgraded' | 'corrupt' | 'corrupt-unsaved' | null, shown once by the shell
 
 function storage() { try { return window.localStorage; } catch { return { getItem: () => null, setItem() { throw new Error('no storage'); } }; } }
 function stored() { try { return storage().getItem(SAVE_KEY); } catch { return null; } }
 function load() {
   saved = stored();
-  const r = loadSave(storage(), now());
-  readOnly = r.readOnly; notice = r.notice;
+  try { outdated = !!sessionStorage.getItem(RELOAD_KEY) && isNewer(saved); sessionStorage.removeItem(RELOAD_KEY); } catch {}   // still the old files (offline, or a cached answer)
+  const r = loadSave(outdated ? { getItem: () => saved, setItem() {} } : storage(), now());   // read-only: no copy needed
+  readOnly = outdated || r.readOnly; notice = outdated ? 'outdated' : r.notice; newerUnsaved = notice === 'newer-unsaved';
   if (notice === 'corrupt' || notice === 'corrupt-unsaved') console.info('save unreadable, starting fresh:', notice);
   return r.state;
 }
 function save() {
   if (readOnly || stored() !== saved) return;   // another tab's newer save stays
   const text = JSON.stringify(state);
-  try { localStorage.setItem(SAVE_KEY, text); saved = text; } catch (e) { console.warn('save failed', e); }
+  try {
+    localStorage.setItem(SAVE_KEY, text); saved = text; failing = false;
+    if (now() - failedAt > 60_000) { failedAt = 0; toldFailed = false; }
+  } catch (e) { console.warn('save failed', e); failing = true; failedAt = now(); }
 }
 /** Carry on from the save another open tab has written since this one last looked. True when there was one. */
 function takeOver() {
   const text = stored();
   if (readOnly || text === saved) return false;
+  if (isNewer(text)) {   // the game was updated and runs in another tab: stop writing, and reload once to get the new version too
+    readOnly = true;
+    try { sessionStorage.setItem(RELOAD_KEY, '1'); location.reload(); } catch {}
+    return true;
+  }
   const r = loadSave(storage(), now());
   if (r.notice === 'corrupt' || r.notice === 'corrupt-unsaved') { saved = text; return false; }   // damaged: the open game replaces it
   if (r.state.createdAt !== state.createdAt) { readOnly = true; location.reload(); return true; }   // imported or reset there: another game
@@ -82,12 +98,21 @@ export const store = {
   onEvent(fn) { eventListeners.add(fn); return () => eventListeners.delete(fn); },
   /** One-time load notice for the shell ('upgraded' | 'corrupt' | 'corrupt-unsaved' | null). */
   takeNotice() { const n = notice; notice = null; return n; },
-  /** True when saving is switched off to protect an unreadable save. */
+  /** True while saves do not go through because storage is full or blocked. */
+  get failing() { return failing; },
+  /** True once each time saving stops working, for the shell to tell the player. */
+  takeFailing() { const tell = failing && !toldFailed; if (tell) toldFailed = true; return tell; },
+  /** True when this tab has an older version than another one and so leaves the save alone. */
+  get outdated() { return outdated; },
+  /** True when saving is switched off to protect a save from a newer version. */
+  get newerUnsaved() { return newerUnsaved; },
+  /** True when saving is switched off to protect a save. */
   get readOnly() { return readOnly; },
   /** Replace the whole game with an imported (already migrated) state. The old save goes to the backup slot, or to the one given. */
   replace(next, extras, slot) {
+    if (replaced) return true;   // a second tap before the page has loaded again: it would put the new game over the kept one
     if (!writeImport(storage(), next, extras, slot)) return false;
-    readOnly = true;          // the pagehide/visibility save must not write the old state back over it
+    replaced = readOnly = true;          // the pagehide/visibility save must not write the old state back over it
     location.reload();
     return true;
   },

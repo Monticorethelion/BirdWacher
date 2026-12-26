@@ -405,6 +405,26 @@ test('moveHome: new locals join, seen old locals stay, unseen ones go back to be
   assert.ok(t2 > t);
 });
 
+test('moveHome: grants for birds that leave the list go, the others stay', () => {
+  const s = rich(3, 'english_hedgerow');
+  const t = until(s, x => Object.values(x.journal).some(e => e.seenHome));
+  const { keep, drop } = E.movePlan(s, 'desert_canyon');
+  assert.ok(keep.length && drop.length);
+  const grant = (id, type, params, goal, more) => ({ id, type, params, goal, reward: { coins: 50 }, offeredAt: t, expiresAt: t + DAY, progress: 0, species: [], done: false, ...more });
+  const hedgerow = { group: { kind: 'region', value: 'english_hedgerow' } }, canyon = { group: { kind: 'region', value: 'desert_canyon' } };
+  const grants = [
+    grant('gone', 'log_visits', { speciesId: drop[0] }, 4), grant('kept', 'log_visits', { speciesId: keep[0] }, 4),
+    grant('too_few', 'photo_group', hedgerow, keep.length + 1), grant('enough', 'photo_group', hedgerow, keep.length), grant('new_home', 'photo_group', canyon, 2),
+    grant('portrait', 'quality_photo', { minQuality: 3, minRarity: 3 }, 1), grant('footage', 'footage', { hours: 2 }, 2 * HOUR),
+  ];
+  const begun = [grant('begun', 'photo_group', hedgerow, keep.length + 1, { progress: 1, species: [keep[0]] }), grant('done', 'photo_group', hedgerow, 1, { progress: 1, species: [keep[0]], done: true })];
+  s.grants.offers = structuredClone(grants); s.grants.active = structuredClone([...grants, ...begun]);
+  assert.equal(E.actions.moveHome(s, { regionId: 'desert_canyon' }, t).ok, true);
+  const stay = ['kept', 'enough', 'new_home', 'portrait', 'footage'];
+  assert.deepEqual(s.grants.offers.map(g => g.id), stay);
+  assert.deepEqual(s.grants.active.map(g => g.id), [...stay, 'begun', 'done'], 'nothing the player has begun is taken away');
+});
+
 test('moveHome: no move while you are away on a trip (v14); an older trip still blocks only its own region', () => {
   const s = rich(4);
   assert.equal(E.actions.startTrip(s, { regionId: 'pacific_coast', lengthId: '3h' }, T0).ok, true);

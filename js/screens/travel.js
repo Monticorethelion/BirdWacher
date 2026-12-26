@@ -184,6 +184,7 @@ let kitOpen = false;   // the expedition card's "Field kit and notes", kept open
 const WISH_KEY = 'pb-travel-wanted';
 let wishes = {};
 try { wishes = JSON.parse(localStorage.getItem(WISH_KEY) || '{}') || {}; } catch { wishes = {}; }
+if (typeof window !== 'undefined') window.addEventListener?.('storage', e => { if (e.key === WISH_KEY) try { wishes = JSON.parse(e.newValue) || {}; } catch {} });   // chosen in another tab
 function saveWishes() { try { localStorage.setItem(WISH_KEY, JSON.stringify(wishes)); } catch {} }
 const seenAway = (state, id) => !!(state.journal && state.journal[id] && state.journal[id].seenAway);
 /** The bird a destination card features: your wanted one, else the best one you have already spotted there, else its rarest. */
@@ -246,10 +247,8 @@ export function holidaysHTML(state, now) {
   </div>`;
 }
 function headHTML(state) {
-  const home = state.homeRegion;
-  const homeCount = (BIRDS_BY_REGION[home] || []).length;
-  const brought = Math.max(0, state.homeList.length - homeCount);
-  const total = BIRDS.length - homeCount;
+  const brought = E.tripBirds(state).length;
+  const total = brought + BIRDS.length - state.homeList.length;   // and the birds still out there to bring home
   // Before the first trip, show the savings jar for the cheapest ticket so the wait has a visible goal.
   let jar = '';
   if (!state.trip && !(state.tripLog && state.tripLog.length)) {
@@ -270,7 +269,7 @@ function headHTML(state) {
     <p class="tv-rule">Take your porch somewhere new for a while and <b>invite birds home</b>. Invited birds will look for your porch.</p>
     <div class="tv-tally">
       <span class="label">Brought home</span>
-      <span class="tv-bar"><i style="width:${(brought / total * 100).toFixed(1)}%"></i></span>
+      <span class="tv-bar"><i style="width:${(brought / (total || 1) * 100).toFixed(1)}%"></i></span>
       <b>${brought} / ${total}</b>
     </div>${jar}`;
 }
@@ -668,13 +667,14 @@ function destCardHTML(state, o, i) {
   </article>`;
 }
 
-function doneCardHTML(state, o) {
+export function doneCardHTML(state, o) {
   const r = o.region;
   const trip = state.trip;
   const fi = fareInfo(state, o);
   const birds = BIRDS_BY_REGION[o.regionId] || [];
   let action;
   if (trip && trip.regionId === o.regionId) action = `<span class="stamp tv-here">${hereWord(trip)}</span>`;
+  else if (o.reason === 'invites_waiting') action = `<span class="tv-short">guests first</span>`;
   else if (trip || state.expedition || !o.affordable) action = '';
   else action = `<button class="btn secondary small" data-book="${o.regionId}" aria-label="Holiday: ${esc(r.name)}">Holiday</button>`;
   const one = (o.lengths || []).find(l => l.id === '1d');   // a full stay pays its own fare back: show the 1-day one
@@ -759,7 +759,7 @@ function movesHTML(state) {
     ${rows.some(o => o.reason === 'away') ? `<p class="tv-fare-why warn">You're away from home right now. You can move once you're home.</p>` : ''}
     ${rows.map(o => {
       const act = o.reason === 'away' ? ''   // the note above says it once
-        : o.reason === 'trip_there' ? `<span class="tv-short">you're visiting right now</span>`
+        : o.reason === 'trip_there' ? `<span class="tv-short">${state.trip && state.trip.ready ? 'unpack from your trip first' : "you're visiting right now"}</span>`
         : `<button class="btn small ${o.affordable ? '' : 'secondary'}" data-move="${o.regionId}">Look around</button>`;
       return `
       <div class="tv-res-row" style="--accent:${o.region.palette.accent}">
@@ -1129,12 +1129,12 @@ function expGearHTML(state, o, chances) {
     }).join('')}</div>`;
 }
 
-function expCardHTML(state, o) {
+export function expCardHTML(state, o) {
   const ex = o.expedition;
   const chances = E.expeditionChances(state, o.expeditionId, false) || [];
   const x = state.expedition;
   let action;
-  if (x && x.expeditionId === o.expeditionId) action = `<span class="stamp tv-here">You're there</span>`;
+  if (x && x.expeditionId === o.expeditionId) action = `<span class="stamp tv-here">${x.ready ? 'Trip over' : "You're there"}</span>`;
   else if (o.reason === 'trip_in_progress') action = `<button class="btn secondary small" disabled>Back from your trip first</button>`;
   else if (o.reason === 'expedition_in_progress') action = `<button class="btn secondary small" disabled>One expedition at a time</button>`;
   else if (o.reason === 'notes_unopened') action = `<button class="btn berry" data-act="xnotes">Open the field notes</button>`;
@@ -1232,7 +1232,7 @@ function expTripHTML(state, now, freshFrom, notes) {
   </article>`;
 }
 
-function expPermitHTML(state, o, guide) {
+export function expPermitHTML(state, o, guide) {
   const home = REGION[state.homeRegion];
   const ex = o.expedition;
   const dur = o.durationMs;   // v14: every expedition is 3 hours, guide or not
@@ -1241,7 +1241,7 @@ function expPermitHTML(state, o, guide) {
   const legendRow = o.legendFound ? null : chances.find(c => c.legend);
   const left = Math.floor(state.coins) - o.cost.coins;
   const promise = o.complete ? `A revisit: no new birds, but footage fees for every bird you film, ${esc(legendWords(o.expeditionId).revisit)}.`
-    : o.missing.some(id => id !== o.legend) ? 'At least one bird you haven\u2019t found yet. If the legend stays hidden, a clue for the diary.'
+    : o.missing.some(id => id !== o.legend) ? `At least one bird you haven\u2019t found yet.${o.legendFound ? '' : ' If the legend stays hidden, a clue for the diary.'}`
     : o.clues >= o.pityAt ? 'Enough clues: this time the legend shows itself.' : 'The legend, or a clue for the diary. Never home empty-handed.';
   return `
   <div class="tv-pass tv-xpass" style="--accent:${ex.palette.accent}">
@@ -1277,7 +1277,7 @@ function expPermitHTML(state, o, guide) {
 }
 
 /** Coming home from an expedition: new finds with their keepsakes, the clue and its diary note, footage, the legend. */
-function expResultHTML(state, res, prev = {}) {
+export function expResultHTML(state, res, prev = {}) {
   const ex = EXPEDITION_BY_ID[res.expeditionId];
   const words = legendWords(ex.id, ex.name);
   const legendNew = res.newFinds.includes(ex.legend);
@@ -1286,6 +1286,7 @@ function expResultHTML(state, res, prev = {}) {
   const hero = heroId ? xb(heroId) : null;
   const rec = state.expeditions[res.expeditionId] || {};
   const opt = E.expeditionOptions(state).find(o => o.expeditionId === res.expeditionId) || {};
+  const firstEver = Object.values(state.expeditions).reduce((n, r) => n + (r.trips || 0), 0) <= 1;
   const legendFeathers = legendNew ? (XT.legendFeathers || 0) : 0, completeFeathers = res.completed ? (XT.completeFeathers || 0) : 0;
   const keepRow = id => {
     const b = xb(id);
@@ -1308,7 +1309,7 @@ function expResultHTML(state, res, prev = {}) {
         <span class="stamp tv-x-legendstamp">The legend!</span>
         <h2 class="tv-x-legendname">${esc(hero.name)}</h2>
         <p class="tv-sci">${esc(hero.sci)}</p>
-        <p class="tv-x-legendline">${rec.trips > 1 ? `${plural(rec.trips, 'expedition', 'expeditions')}${prev.clues ? ` and ${plural(prev.clues, 'clue', 'clues')} in the diary` : ''}, and` : 'On my very first expedition,'} there it was: ${esc(words.there)}.</p>
+        <p class="tv-x-legendline">${rec.trips > 1 ? `${plural(rec.trips, 'expedition', 'expeditions')}${prev.clues ? ` and ${plural(prev.clues, 'clue', 'clues')} in the diary` : ''}, and` : firstEver ? 'On my very first expedition,' : 'On my very first visit,'} there it was: ${esc(words.there)}.</p>
       </div>` : `
       <div class="tv-reveal-name">
         <h2>${esc(hero.name)}</h2>
@@ -1387,7 +1388,7 @@ export function mount(el, ctx) {
   }
   const seenCount = s => (!s.trip ? 0 : isStay(s.trip) ? s.trip.seen.length : s.trip.sightings.length);
   function keyDest(s) {
-    return E.tripOptions(s).map(o => `${o.regionId}:${fromPrice(o)}:${o.affordable ? 1 : 0}:${o.reason}:${o.owned.length}:${o.seenAway.join('.')}:${wishes[o.regionId] || ''}`).join(',') + '|' + (s.trip ? s.trip.regionId : '') + '|' + (s.expedition ? s.expedition.expeditionId : '') + '|' + dayKey(s.lastTick) + '|' + JSON.stringify(s.holidays || null);
+    return E.tripOptions(s).map(o => `${o.regionId}:${fromPrice(o)}:${o.affordable ? 1 : 0}:${o.reason}:${o.owned.length}:${o.seenAway.join('.')}:${wishes[o.regionId] || ''}`).join(',') + '|' + (s.trip ? `${s.trip.regionId}:${s.trip.ready}` : '') + '|' + (s.expedition ? s.expedition.expeditionId : '') + '|' + dayKey(s.lastTick) + '|' + JSON.stringify(s.holidays || null);
   }
   function keyXTrip(s, now, notes) {
     const x = s.expedition;
@@ -1399,10 +1400,10 @@ export function mount(el, ctx) {
     if (!s.homeRegion) return '';
     if (!E.expeditionsUnlocked(s)) return `locked|${s.stats.trips}`;
     const gear = ['trail_cam', 'zoom_lens', 'tripod', 'parabolic_mic'].map(id => (s.owned[id] ? 1 : 0)).join('');
-    return E.expeditionOptions(s).map(o => `${o.expeditionId}:${o.reason}:${o.affordable ? 1 : 0}:${o.guideAffordable ? 1 : 0}:${o.found.length}:${o.clues}:${o.pityAt}:${o.complete ? 1 : 0}:${o.trips}:${o.cost.coins}`).join(',') + '|' + gear + '|' + (s.expedition ? s.expedition.expeditionId : '') + '|' + E.awayFromHome(s);
+    return E.expeditionOptions(s).map(o => `${o.expeditionId}:${o.reason}:${o.affordable ? 1 : 0}:${o.guideAffordable ? 1 : 0}:${o.found.length}:${o.clues}:${o.pityAt}:${o.complete ? 1 : 0}:${o.trips}:${o.cost.coins}`).join(',') + '|' + gear + '|' + (s.expedition ? `${s.expedition.expeditionId}:${s.expedition.ready}` : '') + '|' + E.awayFromHome(s);
   }
   function keyRes(s) {
-    return E.reserveOptions(s).map(o => `${o.level}:${o.reason}`).join(',');
+    return `${s.homeRegion}|` + E.reserveOptions(s).map(o => `${o.level}:${o.reason}`).join(',');
   }
 
   /** The unopened field notes (state.expeditionNotes), with whether that expedition had a guide (from its log line). */
@@ -1419,7 +1420,7 @@ export function mount(el, ctx) {
     const opts = E.tripOptions(s);
     const jarOn = !s.trip && !(s.tripLog && s.tripLog.length) && opts.some(o => !o.affordable) && !opts.some(o => o.affordable);
     const cheapest = jarOn ? Math.min(...opts.map(fromPrice)) : 0;
-    const kh = `${s.homeList.length}|${jarOn}|${cheapest}`;
+    const kh = `${E.tripBirds(s).length}|${s.homeList.length}|${jarOn}|${cheapest}`;
     if (kh !== keys.head) { keys.head = kh; $('.tv-head').innerHTML = headHTML(s); }
     else if (jarOn) {
       const bar = $('[data-jar]'), n = $('[data-jar-n]');
@@ -1469,7 +1470,7 @@ export function mount(el, ctx) {
     if (ke !== keys.exp) { keys.exp = ke; $('.tv-exp-wrap').innerHTML = expSectionHTML(s); }
     const kr = keyRes(s);
     if (kr !== keys.res) { keys.res = kr; $('.tv-res-wrap').innerHTML = reservesHTML(s); }
-    const km = `${s.homeRegion}|` + E.moveOptions(s).map(o => `${o.regionId}:${o.price.coins}:${o.reason}`).join(',');
+    const km = `${s.homeRegion}|${s.trip?.ready}|` + E.moveOptions(s).map(o => `${o.regionId}:${o.price.coins}:${o.reason}`).join(',');
     if (km !== keys.move) { keys.move = km; $('.tv-move-wrap').innerHTML = movesHTML(s); }
     const season = s.homeRegion ? E.seasonOf(s.homeRegion, ctx.now()) : null;
     const kv = `${s.homeRegion}|${E.homeViewOf(s)}|${season}|${isStay(s.trip)}`;
@@ -1604,7 +1605,7 @@ export function mount(el, ctx) {
         }
         s2.el.querySelector('.tv-spon').appendChild(h(`<span class="stamp tv-stamp">Home sweet home</span>`));
         s2.el.querySelectorAll('button').forEach(b => { b.disabled = true; });
-        setTimeout(() => { if (s2.el.isConnected) s2.close(); ctx.go('porch'); }, 1300);
+        setTimeout(() => { if (s2.el.isConnected) { s2.close(); ctx.go('porch'); } }, 1300);   // the card is gone: I went somewhere else
       }
     });
   }

@@ -3,7 +3,7 @@ import { openSheet, esc, fmtNum, toast } from './ui.js';
 import { ICONS } from './art/icons.js';
 import * as engine from './engine.js';
 import { REGIONS } from './data/birds.js';
-import { BACKUP_KEY, UPDATE_KEY, CORRUPT_KEY, GAME_VERSION, exportSave, readImport, summarize } from './save.js';
+import { BACKUP_KEY, UPDATE_KEY, NEWER_KEY, CORRUPT_KEY, GAME_VERSION, exportSave, readImport, summarize } from './save.js';
 import { openHelp } from './help.js';
 import { HOLIDAYS, ALL_HOLIDAYS, holidayWanted, holidaysAllOn } from './data/holidays.js';
 import { setPreview } from './preview.js';
@@ -72,11 +72,12 @@ export function openSettings(ctx) {
   const { store } = ctx;
   const state = store.get();
   const corrupt = storageGet(CORRUPT_KEY);
-  const kept = [BACKUP_KEY, UPDATE_KEY].map(slot => ({ slot, ...readImport(storageGet(slot)) })).filter(k => k.ok);
+  const kept = [BACKUP_KEY, UPDATE_KEY, NEWER_KEY].map(slot => ({ slot, ...readImport(storageGet(slot)) })).filter(k => k.ok);
   const sheet = openSheet(`
     <button class="sheet-x" data-act="close" aria-label="Close">${ICONS.close}</button>
     <h2 class="set-h">Settings</h2>
-    ${store.readOnly ? `<p class="set-warn">Your save could not be read, so nothing is being saved right now to keep it safe. Copy the damaged save below before closing the game.</p>` : ''}
+    ${store.outdated || store.newerUnsaved ? `<p class="set-warn">${esc(noticeText(store.outdated ? 'outdated' : 'newer-unsaved'))}</p>` : store.readOnly ? `<p class="set-warn">Your save could not be read, so nothing is being saved right now to keep it safe. Copy the damaged save below before closing the game.</p>` : ''}
+    ${store.failing ? `<p class="set-warn">Nothing is being saved right now, because storage is full or blocked here. Download your save below before closing the game.</p>` : ''}
     <button class="btn secondary help-open" data-act="help">How the porch works</button>
     ${holidaysCardHTML(state)}
     <section class="paper set-card">
@@ -106,7 +107,7 @@ export function openSettings(ctx) {
       <span class="tape mint"></span>
       <div class="label">Kept copies</div>
       ${kept.map((k, i) => `<p class="note">An earlier save was set aside (before an update or an import).</p>${summaryHTML(k.summary)}
-        <div class="set-btns"><button class="btn secondary" data-act="restore" data-kept="${i}">Put this one back</button></div>`).join('')}
+        ${k.newer ? '<p class="note">It is from a newer version of the game. Update the game to put it back.</p>' : `<div class="set-btns"><button class="btn secondary" data-act="restore" data-kept="${i}">Put this one back</button></div>`}`).join('')}
       ${corrupt ? `<p class="note">A save that could not be read is kept here, untouched.</p>
         <div class="set-btns"><button class="btn secondary" data-act="copy-corrupt">Copy damaged save</button></div>` : ''}
     </section>` : ''}
@@ -123,6 +124,7 @@ export function openSettings(ctx) {
 
   function check(text) {
     const r = readImport(text);
+    if (r.newer) Object.assign(r, { ok: false, error: 'That save is from a newer version of the game, and this one would lose the birds it doesn\'t know. Update the game first, then bring it in.' });
     pending = r.ok ? r : null;
     checkOut.innerHTML = r.ok
       ? `<div class="set-confirm">${summaryHTML(r.summary)}
@@ -165,7 +167,7 @@ export function openSettings(ctx) {
     else if (act === 'copy') toast(await copyText(text(), out) ? 'Save copied. Paste it somewhere safe.' : 'Could not copy. Use "Show text" and copy it by hand.');
     else if (act === 'download') { try { if (await download(text())) toast('Save downloaded.'); } catch { toast('Download is blocked here. Try "Copy save".'); } }
     else if (act === 'show') { out.hidden = !out.hidden; if (!out.hidden) { out.value = text(); out.focus(); out.select(); } }
-    else if (act === 'file') fileInput.click();
+    else if (act === 'file') { fileInput.value = ''; fileInput.click(); }   // emptied, so that the same file counts as a new choice
     else if (act === 'check') check(inp.value);
     else if (act === 'cancel') { pending = null; checkOut.innerHTML = ''; }
     else if (act === 'apply') swapIn(pending, b);
@@ -178,8 +180,27 @@ export function openSettings(ctx) {
   return sheet;
 }
 
+/** The card for when saving has stopped working. */
+export function openNotSaving(ctx) {
+  const { el, close } = openSheet(`
+    <button class="sheet-x" data-act="close" aria-label="Close">${ICONS.close}</button>
+    <h2>Your porch isn't being saved</h2>
+    <p>Storage is full or blocked here. If you close the game now, what you did since the last save is lost.</p>
+    <p>Download your save in Settings first, then free some space. Once there is room, the game saves again by itself.</p>
+    <button class="btn" data-act="settings">Open Settings</button>`, { center: true });
+  el.classList.add('help-sheet');
+  el.addEventListener('click', e => {
+    const act = e.target.closest('[data-act]')?.dataset.act;
+    if (act === 'close') close();
+    else if (act === 'settings') openSettings(ctx);
+  });
+}
+
 /** The one-off toast after loading, if the save needed care. */
 export function noticeText(notice) {
+  if (notice === 'outdated') return 'The game was updated in another tab, but this one still has the old version. Nothing is saved here, so carry on in the other tab.';
+  if (notice === 'newer-unsaved') return 'Your save is from a newer version of the game, and there is no room to set it aside. Nothing will be saved this visit, so it stays safe. Update the game to play on.';
+  if (notice === 'newer') return 'Your save is from a newer version of the game, and this one doesn\'t know everything in it. The whole save is set aside safely, behind the gear button up top.';
   if (notice === 'corrupt') return 'Your old save could not be read, so a fresh porch was started. The old one is set aside safely, behind the gear button up top.';
   if (notice === 'corrupt-unsaved') return 'Your save could not be read. Nothing will be saved this visit, so it stays safe. See Settings.';
   return '';

@@ -1,7 +1,7 @@
 // Journal screen: the birding scrapbook. Catalog by region, entry detail sheets, the show/hide
 // visiting list and the keepsake shadow boxes. Owned by the journal part.
 import * as E from '../engine.js';
-import { count } from '../ui.js';
+import { count, withA } from '../ui.js';
 import { REGIONS, BIRDS, BIRD_BY_ID, BIRDS_BY_REGION } from '../data/birds.js';
 import { EXPEDITIONS, EXPEDITION_BY_ID, EXPEDITION_BIRD_BY_ID } from '../data/expeditions.js';
 import { ITEM_BY_ID } from '../data/items.js';
@@ -28,6 +28,7 @@ function loadViewed() {
   try { const raw = localStorage.getItem(SEEN_KEY); if (raw) { const o = JSON.parse(raw); if (o && typeof o === 'object') viewed = o; } } catch {}
   return viewed;
 }
+if (typeof window !== 'undefined') window.addEventListener?.('storage', e => { if (e.key === SEEN_KEY) viewed = null; });   // another tab looked at some: read them again
 function saveViewed() { try { localStorage.setItem(SEEN_KEY, JSON.stringify(viewed || {})); } catch {} }
 function maskOf(state, id) {
   const e = state.journal && state.journal[id];
@@ -118,7 +119,13 @@ function shotHTML(id, p, size) {
 const MONTH_NAMES = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
 /** A migrant's line for its journal page (v12): "Here May to September · away now, back around May". */
 function migrantWords(m) {
-  const span = m.from >= 0 && m.to >= 0 ? `here ${MONTH_NAMES[m.from]} to ${MONTH_NAMES[m.to]}` : 'comes and goes with the seasons';
+  const full = i => m.months[(i + 12) % 12] >= 1, spans = [];
+  for (let from = 0; from < 12; from++) {              // some pass through twice: May, then August and September
+    if (!full(from) || full(from - 1)) continue;
+    let to = from; while (full(to + 1) && to < from + 11) to++;
+    spans.push(MONTH_NAMES[from] + (to > from ? ` to ${MONTH_NAMES[to % 12]}` : ''));
+  }
+  const span = spans.length ? `here ${spans.join(' and ')}` : 'comes and goes with the seasons';
   if (m.here >= 1) return `${span} · here now`;
   if (m.back) return `${span} · ${m.here > 0 ? 'only a few around now' : 'away now'}, back around ${MONTH_NAMES[new Date(m.back).getUTCMonth()]}`;
   return span;
@@ -148,7 +155,7 @@ function hintFor(state, id) {
   if (b.night) return 'only about after dark';
   if (food) return `fond of ${food}`;
   const like = b.likes && b.likes[0];
-  return like ? `likes a ${lc(itemName(like))}` : 'still a mystery';
+  return like ? `likes ${withA(lc(itemName(like)))}` : 'still a mystery';
 }
 /** A paper crescent moon for the "after dark" chip of night birds. */
 const MOON_ICON = '<svg viewBox="0 0 30 30" width="30" height="30" aria-hidden="true"><path d="M19 4.5a11 11 0 1 0 6.5 17.6A9 9 0 0 1 19 4.5z" fill="#f3e2a6" stroke="#6b5a2e" stroke-width="1.4" stroke-linejoin="round"/><circle cx="12" cy="17" r="1.6" fill="#d9c27e"/><circle cx="16" cy="23" r="1.1" fill="#d9c27e"/></svg>';
@@ -250,7 +257,7 @@ function cluesFor(id) {
     : [`a flash of ${word}`, `a splash of ${word}`, `${word} somewhere on it`][Math.floor(r * 3)];
   const segs = String(b.call || '').split(/[,.!?…()]/).map(s => s.trim()).filter(Boolean);
   let call = segs[0] || '';
-  if (call.length < 7 && segs[1]) call += ', ' + segs[1];
+  if (call.length < 7 && segs[1] && !/^an? /.test(segs[1])) call += ', ' + segs[1];
   if (call.length > 18) { const cut = call.slice(0, 17); const k = Math.max(cut.lastIndexOf('-'), cut.lastIndexOf(' ')); call = (k > 6 ? cut.slice(0, k) : cut) + '…'; }
   clueCache[id] = { dabs: dabs.map(d => d.hex), colourLine, size: sizeWord[Math.floor(hash01('sz' + id) * sizeWord.length)], call };
   return clueCache[id];
@@ -486,8 +493,8 @@ function porchNotes(state, id) {
   if (needs) {
     for (const l of needs.likes) {
       if (l.placed) continue;
-      if (l.owned) todo.push(`I own a ${lc(itemName(l.itemId))} it's meant to like. Put it out?`);
-      else todo.push(`The guidebook says it likes a ${lc(itemName(l.itemId))}. I don't have one yet.`);
+      if (l.owned) todo.push(`I own ${withA(lc(itemName(l.itemId)))} it's meant to like. Put it out?`);
+      else todo.push(`The guidebook says it likes ${withA(lc(itemName(l.itemId)))}. I don't have one yet.`);
       if (todo.length >= 2) break;
     }
     if (needs.night && todo.length < 3) todo.push('It hunts moths and mice after dark and wants no seed. The porch light draws the moths in.');
@@ -602,6 +609,7 @@ export function mount(el, ctx) {
   let sigs = {};          // speciesId -> entrySig shown in the current view
   let lastPorch = '';
   let lastHead = '';
+  let lastHome = '';
   let sheet = null;       // { id, close, el, sig }
   const inView = new Set();
   let io = null;
@@ -878,7 +886,9 @@ export function mount(el, ctx) {
     const list = state.homeList.slice();
     const onCount = list.filter(id => isEnabled(state, id)).length;
     const homeIds = list.filter(id => BIRD_BY_ID[id] && BIRD_BY_ID[id].region === state.homeRegion);
-    const tripIds = list.filter(id => BIRD_BY_ID[id] && BIRD_BY_ID[id].region !== state.homeRegion);
+    const brought = E.tripBirds(state);
+    const awayIds = list.filter(id => BIRD_BY_ID[id] && BIRD_BY_ID[id].region !== state.homeRegion);
+    const tripIds = awayIds.filter(id => brought.includes(id)), keptIds = awayIds.filter(id => !brought.includes(id));
     const notListed = BIRDS.length - list.length;
     body.innerHTML = `<section class="jr-listpage paper lined">
       <i class="tape mint"></i>
@@ -888,6 +898,7 @@ export function mount(el, ctx) {
       <h3 class="jr-list-h">From around home</h3>
       <div class="jr-rows">${homeIds.map(id => rowHTML(state, id)).join('')}</div>
       ${tripIds.length ? `<h3 class="jr-list-h">Brought home from trips</h3><div class="jr-rows">${tripIds.map(id => rowHTML(state, id)).join('')}</div>` : ''}
+      ${keptIds.length ? `<h3 class="jr-list-h">From an earlier home</h3><div class="jr-rows">${keptIds.map(id => rowHTML(state, id)).join('')}</div>` : ''}
       <p class="jr-list-status" role="status" hidden></p>
       ${notListed ? `<p class="note jr-list-foot">${notListed} more bird${notListed === 1 ? '' : 's'} can join this list: every trip brings one home.</p>` : '<p class="note jr-list-foot">Every bird that can visit a porch is on your list. What a porch.</p>'}
     </section>`;
@@ -1082,11 +1093,12 @@ export function mount(el, ctx) {
           <div class="jr-stat"><b>${ICONS.coin}${fee.coins}${fee.feathers ? `<small> + ${ICONS.feather}${fee.feathers}</small>` : ''}</b><span>if filmed again</span></div>
         </div>`;
     } else {
+      const sure = !b.legend && opt.missing?.every(x => x === id || x === opt.legend);   // the new bird of the next expedition can only be this one
       const help = gear ? `${row.gearOwned ? 'My' : 'A'} ${lc(gear.name)} ${row.gearOwned ? 'helps' : 'would help'} with this one.` : '';
       story = `<div class="jr-blurb paper lined tilt-l"><i class="tape"></i><p class="jr-pencil">${b.legend
         ? `${esc(legendWords(b.expedition).rumour)} ${opt.clues ? `I have ${opt.clues} clue${opt.clues === 1 ? '' : 's'}; at ${opt.pityAt} I'll find it for sure.` : esc(legendWords(b.expedition).hidden)}`
         : `Not found yet: something ${esc(hintLine(b))}. ${help}`}</p></div>
-        <p class="jr-xodds note">Next expedition: ${esc(chanceWord(row.chance))}${b.legend ? '' : '. Every expedition finds a new bird until the other five are found; only the legend can hide'}.</p>`;
+        <p class="jr-xodds note">Next expedition: ${esc(chanceWord(sure ? 1 : row.chance))}${b.legend ? '' : '. Every expedition finds a new bird until the other five are found; only the legend can hide'}.</p>`;
     }
     const keep = at && rec.keepsakes[b.keepsake.id] !== undefined
       ? `<div class="jr-keep"><span class="jr-keep-box">${expeditionKeepsakeSVG(b.keepsake.id, { size: 76 })}</span>
@@ -1243,7 +1255,7 @@ export function mount(el, ctx) {
         const tip = (odds.tips || [])[0];
         if (tip && st.seenHome) {
           if (tip.kind === 'food') hint += ` Its favourite is ${lc(itemName(tip.seedId))}.`;
-          else if (tip.kind === 'seat') hint += ` A ${lc(itemName(tip.itemId))} on the porch would help.`;
+          else if (tip.kind === 'seat') hint += ` ${withA(lc(itemName(tip.itemId))).replace('a', 'A')} on the porch would help.`;
           else if (tip.kind === 'upgrade') hint += ` Sprucing up the ${lc(itemName(tip.itemId))} would help.`;
         }
       } else if (!listed) hint = 'Bring it home from a trip first; keepsakes are left on your own porch.';
@@ -1484,7 +1496,7 @@ export function mount(el, ctx) {
       const odds = E.keepsakeOdds(state, id);
       hint = `It is ${MOOD_WORD[odds && odds.mood] || 'getting to know you'}.`;
       const tip = odds && (odds.tips || [])[0];
-      if (tip) hint += tip.kind === 'food' ? ` Its favourite food, ${lc(itemName(tip.seedId))}, would help.` : tip.kind === 'seat' ? ` A ${lc(itemName(tip.itemId))} on the porch would help.` : ` Sprucing up the ${lc(itemName(tip.itemId))} would help.`;
+      if (tip) hint += tip.kind === 'food' ? ` Its favourite food, ${lc(itemName(tip.seedId))}, would help.` : tip.kind === 'seat' ? ` ${withA(lc(itemName(tip.itemId))).replace('a', 'A')} on the porch would help.` : ` Sprucing up the ${lc(itemName(tip.itemId))} would help.`;
     } else if (st.onHomeList) hint = 'It is on your list but has not visited yet. Keepsakes come after a few visits.';
     else if (seen) hint = `You've seen it on a trip. Bring it home from the ${r.name} and let it visit for a while.`;
     else hint = `It belongs to a bird from the ${r.name} you haven't met yet.`;
@@ -1558,6 +1570,7 @@ export function mount(el, ctx) {
   function render() {
     const state = store.get();
     sigs = {};
+    lastHome = state.homeRegion;
     setTabs();
     if (view === 'birds') renderCatalog(state);
     else { if (io) { io.disconnect(); io = null; } if (view === 'list') renderList(state); else if (view === 'exp') renderExp(state); else renderShelf(state); }
@@ -1579,7 +1592,8 @@ export function mount(el, ctx) {
   function refreshNow(force) {
     const state = store.get();
     if (force) lastHead = '';
-    if (view === 'birds') updateCatalog(state);
+    if (state.homeRegion !== lastHome) render();   // another open tab moved house: home comes first on every page
+    else if (view === 'birds') updateCatalog(state);
     else if (view === 'list') updateList(state);
     else if (view === 'exp') updateExp(state);
     else updateShelf(state);

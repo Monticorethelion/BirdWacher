@@ -1823,6 +1823,11 @@ function groupHas(group, bird) {
   if (group.kind === 'diet') return bird.diet.includes(group.value);
   return false;
 }
+/** Are the birds a grant asks for on the home list, enough of them? */
+function grantFits(state, g) {
+  if (g.type === 'log_visits') return state.homeList.includes(g.params.speciesId);
+  return g.type !== 'photo_group' || state.homeList.filter(id => groupHas(g.params.group, BIRD_BY_ID[id])).length >= g.goal;
+}
 /** Can the player bring this bird in with what they already own (free mixed seed, an owned feeder, owned decor)? */
 function reachable(state, bird) {
   if (bird.night || bird.diet.includes('mixed_seed')) return true;   // owls come after dark whatever is out
@@ -2126,6 +2131,7 @@ function depart(state, v, t, events, reason = 'left') {
   const bird = BIRD_BY_ID[v.speciesId];
   state.cooldowns[bird.id] = t + T.revisitMs[bird.rarity - 1];
   const e = entry(state, bird.id);
+  e.wore = { look: visitorLook(v), morph: v.morph || '' };   // for the railing, where it may rest a while (restingLook)
   // trail cam: an automatic snap of anybody the player did not photograph
   if (state.owned.trail_cam && v.photos === 0 && rnd(state) < ITEM_BY_ID.trail_cam.autoPhoto) {
     const pose = visitorPose(v, Math.floor((v.arrivedAt + t) / 2));
@@ -2506,6 +2512,9 @@ export const actions = {
     for (const id of plan.gain) state.homeList.push(id);
     for (const id of plan.drop) delete state.hidden[id];
     if (state.homeList.every(id => state.hidden[id])) delete state.hidden[state.homeList[0]];
+    // grants for birds that left the list can't be finished any more. One with photos in it already stays, like a finished one
+    state.grants.offers = state.grants.offers.filter(g => grantFits(state, g));
+    state.grants.active = state.grants.active.filter(g => g.done || g.progress > 0 || grantFits(state, g));
     if (state.tripReturn) {                                     // v14: a bird that just became a local is no longer a choice
       state.tripReturn.choices = state.tripReturn.choices.filter(id => !state.homeList.includes(id));
       if (!state.tripReturn.choices.length) state.tripReturn = null;
@@ -3460,6 +3469,15 @@ export function birdNeeds(state, speciesId, now = state.lastTick) {
 export function waitingBirds(state, now = state.lastTick) {
   return state.waiting.filter(w => w.until > now && !isPresent(state, w.speciesId));
 }
+/**
+ * What a bird on the railing wears: {look, morph}. One that rests there wears what it wore on its last visit; one that
+ * waits for a seat (or whose last visit was not written down) has a look that fits its species and the month.
+ */
+export function restingLook(state, speciesId, now = state.lastTick) {
+  const e = state.journal[speciesId], wore = e?.wore;
+  if (wore && !isWaiting(state, speciesId, now) && (wore.look === '' || e.looks[wore.look] === true)) return { look: wore.look, morph: wore.morph ? rareLookOf(speciesId) : '' };
+  return { look: lookOf(speciesId, hashInt(e?.lastSeenAt || 0, e?.visits || 0), now), morph: '' };
+}
 /** Price of the next porch spot, or null when all are unlocked. */
 export function nextSpotPrice(state) {
   return T.spotPrices[state.porch.spots.length - T.startSpots] || null;
@@ -3661,9 +3679,10 @@ export function tripCost(state, regionId) {
 export function tripBaseFare(state, regionId) {
   return round5((T.tripCostBase + T.tripCostPerDist * tripDistance(state, regionId)) * T.travel[regionId].rich);
 }
-/** Birds brought home from trips so far. */
+/** Birds on the home list that were brought home from a trip: [speciesId]. A bird kept from an earlier home was not. */
 export function tripBirds(state) {
-  return state.homeList.filter(id => BIRD_BY_ID[id].region !== state.homeRegion).length;
+  const brought = new Set(state.tripLog.map(x => x.speciesId));
+  return state.homeList.filter(id => brought.has(id));
 }
 /**
  * Standing invitations: trip birds on the home list (enabled) that have not visited the porch yet, oldest first.
@@ -3937,7 +3956,7 @@ export function stageOptions(state) {
  *  kit: [{vessel, vesselId, owned, used (in this stage's slots), free, max, subs, price, canBuy, reason}],
  *  decor: [{decor, decorId, owned, price, canBuy}], decorSpots: [{index, layer, x, decorId}], sign,
  *  locations: [{location, locationId, unlocked, selected, subs, price, canUnlock, reason}], location,
- *  roofBirds: [speciesId] (species I have met, for a hopper roof; no owls, they never come to the stream)}
+ *  roofBirds: [speciesId] (species I have met, for a hopper roof; only birds that can come to the stream: on the home list, no owls)}
  */
 export function setupInfo(state, stageId) {
   const c = state.channel;
@@ -3967,7 +3986,7 @@ export function setupInfo(state, stageId) {
       return { location: l, locationId: l.id, unlocked, selected: c.location === l.id, subs: l.subs, price: l.price, canUnlock: c.started && !unlocked && !reason, reason };
     }),
     location: c.location,
-    roofBirds: Object.keys(state.journal).filter(id => BIRD_BY_ID[id] && !BIRD_BY_ID[id].night && (state.journal[id].seenHome || state.journal[id].seenAway)),
+    roofBirds: Object.keys(state.journal).filter(id => state.homeList.includes(id) && !BIRD_BY_ID[id].night && (state.journal[id].seenHome || state.journal[id].seenAway)),
   };
 }
 /** Stage neighbours of a spot (for the UI and tests): nooks side by side, vessel to vessel along a layer, back to front. */

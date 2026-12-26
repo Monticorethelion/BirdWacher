@@ -2,7 +2,7 @@
 // mount(el, ctx) builds the scene once, then a 1 s store subscription diffs visitors / gifts / panel
 // in place (by visitorId and giftId), so animations and taps survive the tick.
 import * as E from '../engine.js';
-import { count, withA, withThe } from '../ui.js';
+import { count, shortCall, withA, withThe } from '../ui.js';
 import { ITEM_BY_ID } from '../data/items.js';
 import { BIRD_BY_ID, BIRDS_BY_REGION, REGIONS } from '../data/birds.js';
 import { VIEW_BY_ID } from '../data/views.js';
@@ -42,6 +42,8 @@ const RARITY_WORD = ['', 'common', 'uncommon', 'scarce', 'rare', 'very rare'];
 // v13: where the owls sit at night (design-box fractions, feet): 0 the top of the railing at the left, 1 the arm of the
 // feeder bracket on the corner post, close to the porch light
 const NIGHT_PERCH = [{ x: 0.17, y: PORCH_ANCHORS.railTop + 0.003, flip: false }, { x: 0.83, y: PORCH_ANCHORS.railTop + 0.003, flip: true }];
+/** How far along the "empty!" tag its string is tied (0..1): in the middle, or near the right end while an owl sits on the right perch, so the tag hangs clear of its face. */
+export const tagHang = visitors => (visitors.some(v => v.spot === 'night' && v.perch === 1) ? 0.96 : 0.5);
 // a moth: two pale paper wings, drawn once
 const MOTH_SVG = '<svg viewBox="0 0 20 14" width="100%" height="100%"><path d="M10 7C6 0 0 1 1 6C2 10 7 10 10 7Z" fill="#efe3c4" stroke="#8a7a5c" stroke-width=".8"/><path d="M10 7C14 0 20 1 19 6C18 10 13 10 10 7Z" fill="#e6d6b0" stroke="#8a7a5c" stroke-width=".8"/><path d="M10 3.500V11" stroke="#6b5a3e" stroke-width="1.600" stroke-linecap="round"/></svg>';
 const isRoost = v => v && v.why === 'roost';   // an owl dozing in the owl box doorway by day: drawn by the box itself
@@ -779,7 +781,7 @@ export function mount(el, ctx) {
     if (holding()) { el.classList.add('held'); held.push(v.id); }
     else if (animate && fromRect && fromRect.width && !reduceMotion()) flyFromRect(b, fromRect);
     else if (animate) el.classList.add(hash01(v.id + 'side') < 0.5 ? 'arrive-l' : 'arrive-r');
-    el.onclick = e => { e.stopPropagation(); if (arranging) return; poke(el, v.speciesId); setTimeout(() => openBirdCard(v.id), reduceMotion() ? 0 : 380); };
+    el.onclick = e => { e.stopPropagation(); if (arranging) return; poke(el, v.speciesId); setTimeout(() => { if (mounted) openBirdCard(v.id); }, reduceMotion() ? 0 : 380); };
     birdsEl.appendChild(el);
   }
   /** Hop down from the railing (fromRect, screen px) onto the bird's perch. */
@@ -803,7 +805,7 @@ export function mount(el, ctx) {
   function poke(el, speciesId) {
     if (reduceMotion()) return;
     el.classList.remove('hop'); void el.offsetWidth; el.classList.add('hop');
-    const call = ((BIRD_BY_ID[speciesId] && BIRD_BY_ID[speciesId].call) || 'chip!').split(/[,;.]/)[0].trim().slice(0, 18);
+    const call = shortCall(BIRD_BY_ID[speciesId]?.call);
     el.querySelectorAll('.pb-call').forEach(c => c.remove());
     const c = h(`<span class="pb-call ${el.classList.contains('flip') ? 'flip' : ''}" aria-hidden="true">${esc(call)}${/[!?]$/.test(call) ? '' : '!'}</span>`);
     el.appendChild(c);
@@ -830,7 +832,7 @@ export function mount(el, ctx) {
     const t = now();
     const waitingIds = new Set(E.waitingBirds(st(), t).map(w => w.speciesId));
     const resting = [...yard.keys()].filter(id => !waitingIds.has(id)).length + yardReserve.size;
-    if (!b.el.classList.contains('startled') && E.timeOfDay(t) !== 'night' && !yard.has(b.speciesId) && hash01(vid + 'rail') < 0.6 && resting < 1 && yard.size < 5) {
+    if (!b.el.classList.contains('startled') && !BIRD_BY_ID[b.speciesId]?.night && E.timeOfDay(t) !== 'night' && !yard.has(b.speciesId) && hash01(vid + 'rail') < 0.6 && resting < 1 && yard.size < 5) {
       const x = yardSpot(b.box ? b.box.left + b.box.w / 2 : 0.5);
       if (x != null) {
         const box = yardBox(b.speciesId, x), br = boxEl.getBoundingClientRect(), from = b.el.getBoundingClientRect();
@@ -845,7 +847,7 @@ export function mount(el, ctx) {
           a.onfinish = () => {
             b.el.remove(); yardReserve.delete(b.speciesId);
             if (!mounted || yard.has(b.speciesId) || st().visitors.some(v => v.speciesId === b.speciesId)) return;
-            addYardBird(b.speciesId, x, false, Math.min(st().cooldowns[b.speciesId] || 0, now() + 150000), b.look);
+            addYardBird(b.speciesId, x, false, Math.min(st().cooldowns[b.speciesId] || 0, now() + 150000));
           };
           setTimeout(() => b.el.remove(), 1600);
           return;
@@ -954,6 +956,7 @@ export function mount(el, ctx) {
     for (const w of E.waitingBirds(s, t)) out.set(w.speciesId, { waiting: true, until: w.until, score: 10 });
     if (fi.empty) return out;
     for (const r of E.visitChances(s, t)) {
+      if (r.night) continue;   // an owl does not rest here: it flies off to hunt
       if (!r.enabled || r.present || yardReserve.has(r.speciesId) || out.has(r.speciesId)) continue;
       if (!(r.coolingUntil && r.coolingUntil > t)) continue;
       out.set(r.speciesId, { cooling: true, until: Math.min(r.coolingUntil, t + 150000), score: 1 + hash01(r.speciesId + Math.floor(t / 240000)) });
@@ -965,15 +968,15 @@ export function mount(el, ctx) {
     const k = Math.floor((t + hash01(id + 'p') * 12000) / 12000);
     return ['perch', 'sing', 'perch', 'fluff', 'peck', 'perch'][Math.floor(hash01(id + k) * 6)];
   }
-  function addYardBird(id, x, animate, until, look) {
-    const box = yardBox(id, x);
+  function addYardBird(id, x, animate, until) {
+    const box = yardBox(id, x), { look, morph } = E.restingLook(st(), id, now());
     const el = h(`<button class="pb-ybird" data-species="${id}" aria-label="${esc(birdName(id))} on the railing: tap to say hello"
       style="left:${box.left * 100}%;top:${box.top * 100}%;width:${box.w * 100}%;height:${box.h * 100}%">
       <span class="pb-bird-move"><span class="pb-bird-bob"><span class="pb-bird-art"></span></span></span></button>`);
     if (box.flip) el.classList.add('flip');
     const r = hash01(id + 'yb');
     el.querySelector('.pb-bird-bob').style.animationDelay = `-${(r * 3).toFixed(2)}s`;
-    const y = { el, art: el.querySelector('.pb-bird-art'), x, until, pose: null, flip: box.flip, look: look || '' };
+    const y = { el, art: el.querySelector('.pb-bird-art'), x, until, pose: null, flip: box.flip, look, morph };
     yard.set(id, y);
     drawYardPose(id, y, now());
     if (animate && !reduceMotion()) el.classList.add(x < 0.5 ? 'arrive-l' : 'arrive-r');
@@ -984,7 +987,7 @@ export function mount(el, ctx) {
     const pose = yardPose(id, y, t);
     if (pose === y.pose) return;
     y.pose = pose;
-    y.art.innerHTML = birdSVG(id, { pose, size: 56, flip: y.flip, props: false, variant: y.look || undefined });
+    y.art.innerHTML = birdSVG(id, { pose, size: 56, flip: y.flip, props: false, variant: y.look || undefined, morph: y.morph || undefined });
     y.el.dataset.pose = pose;
   }
   function yardLeave(id) {
@@ -1321,7 +1324,7 @@ export function mount(el, ctx) {
     if (res.feathers) setTimeout(() => flyToHud(r, 'feathers', res.feathers), 240);
   }
   function revealKeepsakes(list) {
-    const next = () => { const k = list.shift(); if (k) showKeepsakeReveal(k.speciesId, k.keepsakeId, { onDone: next, go: ctx.go }); };
+    const next = () => { const k = list.shift(); if (k) showKeepsakeReveal(k.speciesId, k.keepsakeId, { onDone: next, go: list.length ? null : ctx.go }); };   // the journal would hide the cards still to come: only the last one leads there
     next();
   }
   function collectOne(giftId, gel) {
@@ -1446,6 +1449,7 @@ export function mount(el, ctx) {
       root.classList.toggle('feeder-empty', fi.empty);
       $('.pb-empty-note').hidden = !fi.empty || arranging;
     }
+    $('.pb-empty-note').style.setProperty('--hang', tagHang(s.visitors) * 100 + '%');
     // seed sub-line updates each tick (cheap)
     let sub;
     if (fi.empty) sub = 'birds waiting';
@@ -1731,6 +1735,7 @@ export function mount(el, ctx) {
       const key = JSON.stringify([Math.round(fi.pct * 100), fi.itemId, fi.seedId, opts.map(o => [o.stock, o.buyCost, o.canRefill, Math.floor(o.need)]), feeders, s.coins]);
       if (key === lastKey) return;
       lastKey = key;
+      sh.el.setAttribute('aria-label', fi.item.name); sh.el.dataset.title = fi.item.name;   // the name at the top of a scrolled sheet follows a swap
       const loadedOpt = opts.find(o => o.loaded);
       const seedRows = opts.map(o => {
         const { bags, cost } = bagsBought(o, s.coins);

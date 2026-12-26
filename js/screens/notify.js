@@ -2,7 +2,7 @@
 // install(ctx) is called once at startup by main.js. It shows friendly toasts for the important
 // moments (throttled, de-duplicated, never a flood) and the "While you were away" scrapbook page.
 import * as E from '../engine.js';
-import { count, withA } from '../ui.js';
+import { count, withA, withThe } from '../ui.js';
 import { BIRDS, BIRD_BY_ID, REGIONS } from '../data/birds.js';
 import { EXPEDITION_BY_ID, EXPEDITION_BIRD_BY_ID } from '../data/expeditions.js';
 import { birdSVG } from '../art/bird.js';
@@ -35,7 +35,7 @@ export function newLookLine(id, look, usualSeen) {
 const birdName = id => (BIRD_BY_ID[id] && BIRD_BY_ID[id].name) || 'a bird';
 const regionName = id => (REGIONS.find(r => r.id === id) || {}).name || 'far away';
 const xBirdName = id => (EXPEDITION_BIRD_BY_ID[id] && EXPEDITION_BIRD_BY_ID[id].name) || 'a rare bird';
-const expeditionName = id => (EXPEDITION_BY_ID[id] && EXPEDITION_BY_ID[id].name) || 'the expedition';
+export const expeditionPlace = id => withThe((EXPEDITION_BY_ID[id] && EXPEDITION_BY_ID[id].name) || 'expedition');
 /** Expedition finds in a recap that are new (not found on an earlier expedition: finds are recorded when you come home). */
 function xNewFinds(state, ids) {
   return [...new Set(ids || [])].filter(id => { const b = EXPEDITION_BIRD_BY_ID[id]; const r = b && state && state.expeditions && state.expeditions[b.expedition]; return b && !(r && r.found && r.found[id] !== undefined); });
@@ -378,11 +378,11 @@ export function install(ctx) {
     const xIds = [...new Set(recap.expeditionSightings || [])].filter(id => EXPEDITION_BIRD_BY_ID[id]);
     const xNew = xNewFinds(store.get(), xIds);
     const xLegend = xNew.find(id => EXPEDITION_BIRD_BY_ID[id].legend);
-    const xWhere = expeditionName((store.get().expedition || {}).expeditionId || (xIds[0] && EXPEDITION_BIRD_BY_ID[xIds[0]].expedition));
+    const xWhere = expeditionPlace((store.get().expedition || {}).expeditionId || (xIds[0] && EXPEDITION_BIRD_BY_ID[xIds[0]].expedition));
     // first finds are the field notes' surprise: the cards below show them as silhouettes (the legend as "something at
     // the stream"), so the lines name nobody; one closing line says where the notes are
     const xWords = legendWords(xLegend ? EXPEDITION_BIRD_BY_ID[xLegend].expedition : null);
-    if (recap.expeditionReady) lines.push(`${xLegend ? `<b>${esc(xWords.news)}</b> ` : ''}The expedition to the ${esc(xWhere)} is over, and the field notes are waiting.`);
+    if (recap.expeditionReady) lines.push(`${xLegend ? `<b>${esc(xWords.news)}</b> ` : ''}The expedition to ${esc(xWhere)} is over, and the field notes are waiting.`);
     else if (xLegend) lines.push(`<b>${esc(xWords.news)}</b> The field notes will tell, once the expedition is home.`);
     if (recap.streams && recap.streams.length) {
       const g = recap.streams.reduce((a, x) => a + (x.guestCount || 0), 0), c = recap.streams.reduce((a, x) => a + (x.total || 0), 0);
@@ -449,7 +449,7 @@ export function install(ctx) {
       const ks = [...(res.keepsakes || [])];
       setTimeout(() => {
         if (sh.el.isConnected) sh.close();
-        const next = () => { const k = ks.shift(); if (k) showKeepsakeReveal(k.speciesId, k.keepsakeId, { onDone: next, go: ctx.go }); };
+        const next = () => { const k = ks.shift(); if (k) showKeepsakeReveal(k.speciesId, k.keepsakeId, { onDone: next, go: ks.length ? null : ctx.go }); };   // only the last card leads to the journal
         next();
       }, ks.length ? 1100 : 1500);
     };
@@ -507,7 +507,7 @@ export function install(ctx) {
         say(homeLine(store.get(), ev), { key: 'home:' + ev.at, prio: 4, cooldown: 0 });   // above any sighting notes still waiting
         break;
       case 'tripSighting': if (ev.isNew && scr !== 'travel') say(`Trip note: spotted ${aBird(ev.speciesId)}!`, { key: 'sight:' + ev.speciesId, prio: 1 }); break;
-      case 'expeditionReady': if (scr !== 'travel') say(`Your expedition to the ${expeditionName(ev.expeditionId)} is over. Open the field notes!`, { key: 'xready', prio: 3, cooldown: 60000, notOn: 'travel' }); break;   // the travel desk shows it on the postcard
+      case 'expeditionReady': if (scr !== 'travel') say(`Your expedition to ${expeditionPlace(ev.expeditionId)} is over. Open the field notes!`, { key: 'xready', prio: 3, cooldown: 60000, notOn: 'travel' }); break;   // the travel desk shows it on the postcard
       case 'expeditionSighting': {
         const b = EXPEDITION_BIRD_BY_ID[ev.speciesId];
         if (!b || !ev.isNew) break;   // a bird filmed again is told on the way home
@@ -529,6 +529,6 @@ export function install(ctx) {
   // field notes left unopened (the app was closed with them up): the travel tab has its "!", and a note says where they are
   setTimeout(() => {
     const st = store.get(), n = st && st.expeditionNotes;
-    if (n && currentScreen() !== 'travel') say(`The field notes from the ${expeditionName(n.expeditionId)} are waiting on the travel desk.`, { key: 'xnotes', prio: 3, notOn: 'travel' });
+    if (n && currentScreen() !== 'travel') say(`The field notes from ${expeditionPlace(n.expeditionId)} are waiting on the travel desk.`, { key: 'xnotes', prio: 3, notOn: 'travel' });
   }, 1600);
 }
