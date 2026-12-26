@@ -516,6 +516,7 @@ export function migrate(saved) {
     s.away.migrantsBack = Array.isArray(s.away.migrantsBack) ? s.away.migrantsBack.filter(id => MIGRANT_MONTHS[id]) : [];
     s.away.season = SEASON_NAMES[s.away.season] ? s.away.season : null;
     s.away.staySightings = Array.isArray(s.away.staySightings) ? s.away.staySightings.filter(id => BIRD_BY_ID[id]) : [];   // v14
+    s.away.awayVisitCount = Math.max(0, Math.min(s.away.visitCount || 0, Math.floor(Number(s.away.awayVisitCount) || 0)));   // v14: visits at a trip porch
     const th = s.away.tripHome;
     s.away.tripHome = th && typeof th === 'object' && REGION_BY_ID[th.regionId] ? { regionId: th.regionId, early: !!th.early,
       invited: (Array.isArray(th.invited) ? th.invited : []).filter(id => BIRD_BY_ID[id]), choices: (Array.isArray(th.choices) ? th.choices : []).filter(id => BIRD_BY_ID[id]),
@@ -2326,12 +2327,12 @@ function sync(state, t) {
 }
 function blankRecap(from, to) {
   return { from, to, visitCount: 0, visits: {}, newSpecies: [], coins: 0, trinkets: 0, feathers: 0, keepsakes: [], autoPhotos: [], giftsLost: 0, seedEmpty: false, sightings: [], tripReady: false, expeditionSightings: [], expeditionReady: false, milestones: [], grantsCompleted: [], subscribersGained: 0, streams: [],
-    streamGuests: 0, streamSpecies: {}, streamClips: [], onAir: null, rareVisits: [], migrantsBack: [], season: null, staySightings: [], tripHome: null };
+    streamGuests: 0, streamSpecies: {}, streamClips: [], onAir: null, rareVisits: [], migrantsBack: [], season: null, staySightings: [], tripHome: null, awayVisitCount: 0 };
 }
 function addToRecap(r, events) {
   for (const ev of events) {
     switch (ev.type) {
-      case 'birdArrived': r.visitCount++; r.visits[ev.speciesId] = (r.visits[ev.speciesId] || 0) + 1; break;
+      case 'birdArrived': r.visitCount++; if (ev.away) r.awayVisitCount = (r.awayVisitCount || 0) + 1; r.visits[ev.speciesId] = (r.visits[ev.speciesId] || 0) + 1; break;
       case 'newSpecies': if (!r.newSpecies.includes(ev.speciesId)) r.newSpecies.push(ev.speciesId); break;
       case 'giftLeft': r.coins += ev.coins; r.trinkets += ev.trinkets; r.feathers += ev.feathers; break;
       case 'keepsake': r.keepsakes.push(ev.speciesId); break;

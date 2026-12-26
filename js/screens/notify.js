@@ -398,10 +398,10 @@ export function install(ctx) {
     const vc = recap.visitCount || 0, vWord = `${vc} visit${vc === 1 ? '' : 's'}`;
     let whenLine;
     if (backFrom) {
-      const last = (store.get().tripLog || []).at(-1);
-      const endedAt = last && last.regionId === backFrom.regionId ? last.finishedAt : recap.to;
       const there = esc(regionName(backFrom.regionId));
-      whenLine = `${span} away · ${!vc ? 'no visits' : recap.to - endedAt < 5 * 60000 ? `${vWord} at the ${there}` : `${vWord}, at the ${there} and then at home`}`;
+      const av = Math.min(vc, recap.awayVisitCount ?? vc), hv = vc - av;
+      const visitWord = n => `${n} visit${n === 1 ? '' : 's'}`;
+      whenLine = `${span} away · ${!vc ? 'no visits' : `${visitWord(av)} at the ${there}${hv ? ` · ${visitWord(hv)} at home since you got back` : ''}`}`;
     } else whenLine = `${span} on the porch${E.porchRegionOf(store.get()) !== home ? ` at the ${esc(regionName(E.porchRegionOf(store.get())))}` : ''} · ${vWord}`;
     const html = `<div class="nt-recap">
         <i class="tape"></i>
