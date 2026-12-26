@@ -464,10 +464,10 @@ function porchNotes(state, id) {
     add(`Has left me ${g.length > 1 ? g.slice(0, -1).join(', ') + ' and ' + g[g.length - 1] : g[0]} so far.`, 'gift');
   }
   // 9. Trips (from the trip log).
-  const trip = (state.tripLog || []).find(t => (t.sightings || []).includes(id) || t.speciesId === id);
+  const trip = (state.tripLog || []).find(t => (t.sightings || []).includes(id) || t.speciesId === id || (t.invited || []).includes(id));
   if (trip) {
     const rn = REGION_BY_ID[trip.regionId] ? REGION_BY_ID[trip.regionId].name : 'far';
-    add(`Spotted it on my ${rn} trip (${fmtDate(trip.finishedAt || trip.startedAt)})${trip.speciesId === id ? ', and it came home with me' : ''}.`, 'trip');
+    add(`Spotted it on my ${rn} trip (${fmtDate(trip.finishedAt || trip.startedAt)})${trip.speciesId === id || (trip.invited || []).includes(id) ? ', and it came home with me' : ''}.`, 'trip');
   }
   // 10. Visits nobody watched.
   const unseen = Math.max(0, (e.visits || 0) - n);

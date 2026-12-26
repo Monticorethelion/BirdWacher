@@ -482,7 +482,10 @@ button.tv-slot:active { background: rgba(59,47,42,.08); }
 .tv-choice-text b { font-family: var(--font-hand); font-size: 1.35rem; line-height: 1; }
 .tv-choice-text small { font-size: .9rem; line-height: 1.15; }
 .tv-choice-text .tv-new { position: static; align-self: flex-start; transform: none; margin-top: 2px; }
-.tv-choice.on { border-style: solid; border-color: var(--accent, var(--berry)); box-shadow: 0 4px 0 color-mix(in srgb, var(--accent, var(--berry)) 35%, transparent); transform: rotate(0) scale(1.02); }
+.tv-choice { position: relative; }
+/* the picked bird: a solid teal outline and a tick, the same in every region */
+.tv-choice.on { border: 3px solid var(--tv-teal, #2c7f7b); background: color-mix(in srgb, #2c7f7b 10%, var(--paper)); box-shadow: 0 4px 0 color-mix(in srgb, #2c7f7b 35%, transparent); transform: rotate(0) scale(1.02); }
+.tv-choice-tick { position: absolute; top: -9px; right: -7px; width: 24px; height: 24px; display: grid; place-items: center; border-radius: 50%; background: #2c7f7b; color: var(--cream); font: 700 .9rem/1 var(--font-body); font-style: normal; box-shadow: 0 1px 2px rgba(0,0,0,.3); }
 .tv-choose .tv-pass-foot { margin-top: 14px; }
 .tv-filled { display: flex; flex-direction: column; align-items: center; gap: 6px; margin: 4px 0 10px; }
 .tv-filled .stamp { border-color: var(--berry); color: var(--berry-ink); font-size: 1.5rem; transform: rotate(-6deg); animation: tv-stamp-thud .4s 1.2s cubic-bezier(.2,1.6,.4,1) backwards; }
@@ -801,3 +804,145 @@ button.tv-slot:active { background: rgba(59,47,42,.08); }
 .tv-hol-about { margin: 0; font-size: .92rem; line-height: 1.3; }
 .tv-hol-tip { margin: 3px 0 0; font-size: .85rem; font-style: italic; }
 .tv-hol-foot { margin: 6px 0 0; padding-top: 6px; border-top: 1px dashed rgba(59,47,42,.18); font-size: .85rem; line-height: 1.25; }
+
+/* ---------- stays (v14): the porch moves to the place for a while ---------- */
+.tv-from small { font-size: .8rem; color: var(--pencil); margin-right: 1px; }
+.tv-return-wrap:empty { display: none; }
+.tv-return-wrap { padding: 10px 16px 0; }
+.tv-return { position: relative; padding: 14px 12px 12px; text-align: center; transform: rotate(.5deg); border-top: 6px solid var(--accent); }
+.tv-return h2 { margin: 2px 0 4px; font-size: 1.9rem; line-height: 1.05; }
+.tv-return > .note { margin: 0 0 10px; }
+.tv-return .tv-pass-foot .btn { font-size: 1.05rem; line-height: 1.1; }
+
+/* the booking sheet */
+.tv-pass-q { margin: 10px 0 4px; }
+.tv-lens { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 5px; }
+.tv-len { display: flex; flex-direction: column; align-items: center; gap: 2px; min-height: 76px; padding: 6px 2px 5px; border: 2px dashed rgba(59,47,42,.28); border-radius: 8px; background: var(--paper-light, var(--cream)); color: var(--ink); font: inherit; line-height: 1.05; text-align: center; transform: rotate(var(--tilt, 0deg)); }
+.tv-len:nth-child(odd) { --tilt: -.8deg; } .tv-len:nth-child(even) { --tilt: .7deg; }
+.tv-len-name { font: 700 1.12rem/1 var(--font-hand); }
+.tv-len-price { display: inline-flex; align-items: center; gap: 1px; font-size: .86rem; }
+.tv-len-price svg { width: 14px; height: 14px; }
+.tv-len-brings { font: 700 .98rem/1 var(--font-hand); color: var(--moss-ink, var(--ink)); }
+.tv-len.on { border-style: solid; border-color: var(--accent); background: color-mix(in srgb, var(--accent) 16%, var(--cream)); box-shadow: 0 3px 0 color-mix(in srgb, var(--accent) 35%, transparent); transform: rotate(0) translateY(-2px); }
+.tv-len[aria-disabled="true"] { opacity: .5; }
+.tv-len:focus-visible { outline: 3px solid var(--ink); outline-offset: 2px; }
+.tv-lens-note { margin: 6px 0 0; font-size: .88rem; line-height: 1.25; color: var(--ink-soft); }
+.tv-stay-views .vw-pick { gap: 8px; padding-top: 4px; }
+.tv-stay-views .vw-photo { aspect-ratio: 4 / 3; }
+.tv-stay-views .vw-blurb { min-height: 0; font-size: .95rem; }
+.tv-opt { margin-top: 2px; }
+.tv-pass-pause { display: flex; align-items: flex-start; gap: 6px; margin: 10px 0 0; padding: 6px 8px; font-size: .88rem; line-height: 1.25; background: color-mix(in srgb, var(--sky, #8fb8d8) 18%, transparent); border-left: 3px solid var(--sky, #8fb8d8); }
+.tv-pass-pause svg { flex: 0 0 18px; width: 18px; height: 18px; margin-top: 1px; color: var(--ink-soft); }
+.tv-pass-total { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; margin: 0; }
+.tv-pass-total .tv-short { font-size: 1.05rem; margin-left: auto; }
+
+/* the stay's postcard */
+.tv-stay-len { position: absolute; left: 8px; bottom: 8px; background: var(--cream); padding: 2px 8px; font-family: var(--font-hand); font-size: 1.05rem; transform: rotate(1.5deg); box-shadow: 0 1px 2px rgba(0,0,0,.25); }
+.tv-route-home { position: absolute; right: -14px; bottom: -8px; width: 20px; height: 20px; color: var(--accent); }
+.tv-route-home svg { width: 20px; height: 20px; }
+.tv-stay .tv-route { margin-right: 22px; }
+.tv-stay .tv-sightings { row-gap: 10px; }
+.tv-stay .tv-seen .tv-old { position: static; margin-top: 3px; }
+/* "Invite": a small heart stamp; the tap area reaches past its edges so it stays easy to hit */
+.tv-invbtn { position: relative; display: inline-flex; align-items: center; gap: 3px; margin-top: 4px; min-height: 26px; padding: 1px 7px 1px 5px; border: 1.5px solid var(--berry-ink); border-radius: 6px; background: var(--cream); color: var(--berry-ink); font: 700 .9rem/1 var(--font-hand); white-space: nowrap; transform: rotate(-2deg); }
+.tv-invbtn::after { content: ''; position: absolute; inset: -9px -6px; }
+.tv-invbtn svg { width: 13px; height: 13px; flex: none; }
+.tv-invbtn.on { background: var(--berry-fill); border-color: var(--berry-fill); color: var(--cream); }
+.tv-invbtn[aria-disabled="true"] { opacity: .4; }
+.tv-more { display: block; margin: 8px auto 0; min-height: 36px; padding: 2px 14px; border: 1.5px dashed rgba(59,47,42,.35); border-radius: 18px; background: transparent; color: var(--ink); font: 700 1.05rem/1 var(--font-hand); }
+.tv-more:focus-visible { outline: 3px solid var(--ink); outline-offset: 2px; }
+.tv-invbtn:focus-visible { outline: 3px solid var(--ink); outline-offset: 2px; }
+.tv-seen.invited .sticker { box-shadow: 0 0 0 3px var(--accent); border-radius: 50%; }
+.tv-unseen { margin: 6px 0 0; font-size: .9rem; }
+.tv-invline { margin: 8px 0 0; padding: 6px 8px; font-family: var(--font-hand); font-size: 1.2rem; line-height: 1.15; background: rgba(242,193,78,.2); border-left: 3px solid var(--sun); }
+.tv-stay-btns { display: flex; gap: 10px; margin: 6px 0 12px; }
+.tv-stay-btns .btn { flex: 1; display: inline-flex; align-items: center; justify-content: center; gap: 6px; }
+.tv-stay-btns .btn svg { width: 22px; height: 22px; }
+.tv-stay-porch { margin: 10px 0 0; border-top: 1px dashed rgba(59,47,42,.22); }
+.tv-stay-porch .tv-stay-view { margin: 0; border-top: 0; }
+.tv-stay-setup { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 10px; margin: 2px 0 4px; font-size: .92rem; color: var(--ink-soft); }
+.tv-stay-setup span { flex: 1 1 140px; }
+.tv-stay-view { margin: 10px 0 0; border-top: 1px dashed rgba(59,47,42,.22); }
+.tv-stay-view .label { font-size: 1.15rem; }
+
+/* go home, home again */
+.tv-gohome .tv-move-birds, .tv-homeagain .tv-move-birds { margin-bottom: 2px; }
+.tv-gohome p b, .tv-homeagain p b { font-weight: 400; color: var(--berry-ink); }
+.tv-homeagain .chip { font-size: .95rem; }
+.tv-gohome-after { font-family: var(--font-hand); font-size: 1.25rem; line-height: 1.15; }
+.tv-spon .tv-foot-note { margin: 8px 0 0; text-align: center; font-size: .8rem; color: var(--pencil); }
+
+/* the away recap (notify.js): a single news line needs no bullet */
+.nt-lines.nt-one li { padding-left: 0; }
+.nt-lines.nt-one li::before { display: none; }
+.nt-lines .nt-act { display: block; margin-top: 6px; }
+.nt-lines .nt-act .btn { margin: 0; }
+.tv-named { display: flex; flex-wrap: wrap; gap: 4px 8px; margin: 2px 0 6px; }
+.tv-named figure { margin: 0; width: 76px; display: flex; flex-direction: column; align-items: center; transform: rotate(var(--tilt, 0deg)); }
+.tv-named svg { width: 52px; height: 52px; }
+.tv-named figcaption { font-family: var(--font-hand); font-size: .98rem; line-height: 1; text-align: center; }
+/* after a stay many birds can be on offer: two to a row, stacked */
+.tv-return .tv-choices { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.tv-return .tv-choice { flex-direction: column; justify-content: flex-start; gap: 2px; min-height: 0; padding: 6px 6px 8px; text-align: center; }
+.tv-return .tv-choice .sticker { width: auto; }
+.tv-return .tv-choice .sticker svg { width: 54px; height: 54px; }
+.tv-return .tv-choice-text { align-items: center; }
+.tv-return .tv-choice-text b { font-size: 1.15rem; }
+.tv-return .tv-choice-text small { font-size: .82rem; }
+.tv-return .tv-choice-text .tv-new { align-self: center; }
+
+/* ---------- the invite unit (v14): one small heart, "invite", halves ---------- */
+.tv-heart { display: inline-block; width: 14px; height: 14px; vertical-align: -2px; color: var(--berry-fill, var(--berry)); flex: none; }
+.tv-tally-inv { display: flex; align-items: center; justify-content: center; gap: 5px; margin: 4px 0; font: 700 1.12rem/1.15 var(--font-hand); color: var(--ink); text-align: center; }
+.tv-tally-inv .tv-heart { width: 16px; height: 16px; }
+.tv-spon .tv-tally-inv { justify-content: flex-start; text-align: left; }
+.tv-meter-row { display: flex; flex-direction: column; align-items: center; gap: 0; margin: 0 0 4px; }
+.tv-meter { display: inline-flex; gap: 3px; }
+.tv-mh { position: relative; display: inline-block; width: 20px; height: 20px; }
+.tv-mh .tv-heart { position: absolute; inset: 0; width: 100%; height: 100%; }
+.tv-mh .tv-heart:first-child { color: color-mix(in srgb, var(--berry-fill, #b5493a) 22%, transparent); }
+.tv-mh .tv-heart:last-child { clip-path: inset(0 100% 0 0); }
+.tv-mh.half .tv-heart:last-child { clip-path: inset(0 50% 0 0); }
+.tv-mh.full .tv-heart:last-child { clip-path: none; }
+.tv-mh.small { width: 14px; height: 14px; align-self: center; }
+.tv-len-brings { display: inline-flex; align-items: center; gap: 2px; }
+.tv-len-brings .tv-heart { width: 12px; height: 12px; }
+.tv-lens-note .tv-heart { width: 12px; height: 12px; vertical-align: -1px; margin-right: 2px; }
+.tv-saved-note { font-weight: 700; color: var(--moss-ink, var(--ink)); }
+.tv-pass-sub { margin-left: 6px; text-transform: none; letter-spacing: 0; font-size: .8rem; color: var(--ink-soft); }
+/* the total sits by Go, and both stay in reach while the pass scrolls */
+.tv-pass-go { position: sticky; bottom: 0; z-index: 2; margin: 0 -12px -14px; padding: 10px 12px 14px; background: var(--paper-light) var(--grain); border-top: 1px dashed rgba(59,47,42,.22); }
+.tv-pass-go .tv-pass-foot { margin-top: 8px; }
+.tv-pass-brings { display: inline-flex; align-items: center; gap: 3px; font: 700 1.15rem/1 var(--font-hand); }
+.tv-pass-brings .tv-heart { width: 15px; height: 15px; }
+.tv-stay-pass .tv-pass-route { margin: 2px 0 4px; }
+.tv-stay-pass .tv-pass-route b { font-size: 1.3rem; }
+.tv-stay-pass .tv-pass-pause { margin-top: 8px; padding: 4px 8px; }
+.tv-stay-pass .tv-pass-stub { padding: 8px 10px; }
+.tv-stay-pass .tv-guide small { display: inline; }
+
+/* view picker as a strip of small polaroids (booking pass and the stay postcard): always visible, tap to change */
+.tv-vstrip .vw-pick { gap: 8px; padding: 4px 2px 2px; }
+.tv-vstrip .vw-card { padding: 3px 3px 4px; gap: 2px; }
+.tv-vstrip .vw-photo { aspect-ratio: 3 / 2; }
+.tv-vstrip .vw-name { font-size: .95rem; }
+.tv-vstrip .vw-tick { width: 20px; height: 20px; font-size: 12px; line-height: 20px; }
+.tv-vstrip .vw-blurb { min-height: 0; margin-top: 4px; font-size: .9rem; }
+.tv-vstrip-head { display: flex; align-items: baseline; gap: 10px; margin: 8px 0 0; }
+.tv-vstrip-head .note { font-size: .88rem; }
+
+/* Go home: one plain reason line, then who comes and who waits, side by side */
+.tv-gohome-why { font-size: .95rem; line-height: 1.3; color: var(--ink); padding: 5px 8px; background: rgba(242,193,78,.18); border-left: 3px solid var(--sun); }
+.tv-gh-cols { display: grid; gap: 8px; margin: 6px 0 2px; }
+.tv-gh-cols.two { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.tv-gh-col { min-width: 0; padding: 4px 6px 2px; border-radius: 8px; }
+.tv-gh-col.comes { background: color-mix(in srgb, var(--accent) 12%, transparent); }
+.tv-gh-col.waits { border: 1.5px dashed rgba(59,47,42,.25); }
+.tv-gh-col .tv-named { margin-bottom: 2px; }
+.tv-gh-cols.two .tv-named figure { width: 68px; }
+.tv-gh-k { margin: 0 !important; font: 700 1.1rem/1.1 var(--font-hand); color: var(--berry-ink); }
+.tv-gh-col.waits .tv-gh-k { color: var(--ink-soft); }
+
+/* "Who comes home?": the Invite bar stays at the bottom of the screen while the cards scroll */
+.tv-return-foot { position: sticky; bottom: 0; z-index: 2; margin: 10px -12px -12px; padding: 10px 12px 12px; background: var(--paper) var(--grain); border-top: 1px dashed rgba(59,47,42,.25); box-shadow: 0 -6px 10px -8px rgba(0,0,0,.25); }
+.tv-return .tv-tally-inv { margin: 2px 0 2px; }

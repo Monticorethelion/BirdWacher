@@ -6,7 +6,9 @@
 // so each one is a dedicated drawing in one signature pose, built from shared helpers below. The screens only ever call
 // the four functions below:
 //
-//   expeditionBirdSVG(speciesId, { size = 96, found = true, flip = false })
+//   expeditionBirdSVG(speciesId, { size = 96, found = true, flip = false, prop = true })
+//          prop: false leaves out the perch or patch of ground under a perched or standing bird (the porch's wilderness
+//          has its own); a hovering bird keeps its flower or feeder, the hihi its feeder.
 //       -> the bird in a 100x100 box facing right, transparent background, feet (or waterline) near the bottom
 //          (y ~ 88-94, like birdSVG's 'perch'), standing on its own little prop (stream rock, branch, ice floe, water).
 //          found: false draws a flat ink silhouette of the bird alone (no prop, no colours, no markings), so the true
@@ -33,6 +35,7 @@ const clean = s => String(s).replace(/[^\w-]/g, '');
 let RND = Math.random;
 let LOD = 0; // 1 for small sprites: no layer shadows, bolder cut edges, fewer and bigger marks
 let SIL = 0; // 1 while drawing an unfound bird: every piece in flat ink, no marks, no props
+let PROP = 1; // 0 when the bird is laid into a bigger picture that has its own branch or ground (the wilderness): perches and mats left out
 let CU = 'xp', PN = 0; // id prefix for this call + counter
 const f = n => String(Math.round(n * 10) / 10);
 function rngFrom(str) {
@@ -145,7 +148,7 @@ function pool(x0, x1, top, bot, fill, { rimC = shade(fill, 0.5), seed = 1 } = {}
 // big bare grey toes made for gripping fish.
 function fishOwl() {
   const BR = '#8a6a48', TU = '#765a3e', WG = '#6c5038', FR = '#b8946a', DK = '#3e2c1e';
-  let s = SIL ? '' : streamRock();
+  let s = SIL || !PROP ? '' : streamRock();
   // the ear tufts: short, broad-based and floppy, drooping at the tips like a shaggy dog's ears
   const tuft = [[42, 17.6], [34, 16.2], [26.6, 16.8], [20.8, 18.8], [17.2, 22], [15.4, 26.2, 1], [19.4, 24.8], [16.6, 29.4, 1], [21, 27.6], [20, 32, 1], [24.4, 29.4], [31, 31]];
   const tm = sx => line(`M${sx(33)} 19.6Q${sx(24)} 19.6 ${sx(18.6)} 24.4M${sx(32)} 23.6Q${sx(24)} 23.4 ${sx(19.6)} 28.2M${sx(30)} 27.4Q${sx(25)} 27.6 ${sx(22.4)} 30.4`, DK, LOD ? 1.2 : 0.9, 0.7);
@@ -197,9 +200,9 @@ function uralOwl() {
   let s = '';
   const tail = [[40, 70], [41.4, 84], [43, 93.4], [45.6, 97.8], [50, 99.2], [54.4, 97.8], [57, 93.4], [58.6, 84], [60, 70]]; // the long tail: one tapered, round-tipped wedge
   s += cut(tail, TAIL, { id: 't' }) + inside('t', (LOD ? [84, 91] : [82.6, 86.8, 91, 95.2]).map(y => line(`M40 ${y}q5 1.5 10 0t10 0`, '#9a9082', LOD ? 1.4 : 1)).join('') + line('M50 74V98', '#b9b1a3', 0.6)) + rim('t', TAIL);
-  if (!SIL) s += snowyBranch(4, 84.5, 98, 80.5, 4.6, '#5e4b40');
+  if (!SIL && PROP) s += snowyBranch(4, 84.5, 98, 80.5, 4.6, '#5e4b40');
   // broad shoulders, as wide as the head, so the big round head sits down into the body
-  const wing = [[35.4, 34.6], [28.8, 41.6], [26.6, 52], [26.8, 66], [31, 79], [38.6, 83.4], [43, 72], [42, 50]];
+  const wing = SIL ? [[37, 41], [29.6, 46], [26.6, 55], [26.8, 66], [31, 79], [38.6, 83.4], [43, 72], [42, 50]] : [[35.4, 34.6], [28.8, 41.6], [26.6, 52], [26.8, 66], [31, 79], [38.6, 83.4], [43, 72], [42, 50]];
   const wm = sx => (LOD ? [[30, 58], [30.4, 69]] : [[30, 50], [29, 56.4], [28.8, 62.6], [29.4, 69], [31, 75.4]]).map(([x, y]) => line(`M${f(sx(x - 1.4))} ${y}q${f(sx(1.4) - sx(0))} 1 ${f(sx(2.8) - sx(0))} 0`, '#f4f0e8', LOD ? 1.4 : 1.1)).join('') + line(`M${sx(31)} 74.6q3 1.5 7 0M${sx(30.6)} 62q3 1 6 0`, '#968c7e', 0.8, 0.7);
   s += cut(wing, WING, { id: 'wl' }) + inside('wl', wm(x => x)) + rim('wl', WING);
   s += cut(mir(wing), WING, { id: 'wr' }) + inside('wr', wm(x => 100 - x)) + rim('wr', WING);
@@ -212,7 +215,9 @@ function uralOwl() {
     s += cut([[x - 2.8, 79], [x + 2.8, 79], [x + 3, 83.4], [x - 3, 83.4]], '#efebe3', { sh: 0 });
     s += line(`M${x - 2} 83.4l-.4 1.6M${x} 83.6v1.8M${x + 2} 83.4l.4 1.6`, '#3a302a', 0.9);
   }
-  const head = []; for (let i = 0; i < 12; i++) { const a = (i / 12) * Math.PI * 2; head.push([50 + Math.cos(a) * 18.8, 30 + Math.sin(a) * 16.8]); }
+  // (unfound, the round head is drawn a little bigger and the wings' shoulders a touch lower, so the big tuftless owl head
+  // still stands out from the body as a notch each side in a small ink silhouette and doesn't melt into an egg)
+  const hr = SIL ? 1.12 : 1, head = []; for (let i = 0; i < 12; i++) { const a = (i / 12) * Math.PI * 2; head.push([50 + Math.cos(a) * 18.8 * hr, (SIL ? 25.6 : 29) + Math.sin(a) * 16.8 * hr]); }
   s += cut(head, BODY, { id: 'h' });
   let hm = '';
   for (const [x, y] of [[44, 15.5], [50, 14.6], [56, 15.5], [40, 18.5], [47, 18], [53, 18], [60, 18.5], [35.5, 23], [64.5, 23]]) hm += streak(x, y, 3.2, 0.55, STK);
@@ -263,24 +268,25 @@ function crane() {
 function swan() {
   const WH = '#fbfaf6', WG = '#f2eee5', YEL = '#f3c623', BK = '#262220', WATER = '#9fc2db';
   let s = '';
-  if (!SIL) s += pool(4, 96, 79.4, 99.6, '#b7d3e6', { rimC: '#e4eff7', seed: 3 });
+  if (!SIL && PROP) s += pool(4, 96, 79.4, 99.6, '#b7d3e6', { rimC: '#e4eff7', seed: 3 });
   // neck and head in one piece: a long straight neck, thick at its base, and the Whooper's long wedge of a head, the
   // crown sloping straight down into the bill with no step at the forehead
-  const nh = [[59.6, 68], [63, 52], [65.8, 38], [67.4, 26.4], [68.2, 20], [70.2, 16.4], [73.4, 15], [76.6, 15.8], [80, 18.2], [79.4, 23.4], [76.2, 25.6], [74.8, 28.4], [74.2, 37], [74.4, 52], [77.4, 66]];
+  const nh = [[61.6, 66], [64.6, 50], [66, 36], [66.6, 24], [66.8, 16.6], [67.6, 12.2], [70.4, 9.4], [73.2, 9], [75.4, 10.2], [76.6, 13.6], [75.4, 16.4], [73.6, 19.4], [73.4, 30], [73.8, 46], [78, 64]];
   s += cut(nh, WH, { id: 'n' });
-  s += inside('n', flat([[72.4, 16.6], [80.6, 18.4], [80.4, 24.6], [75.6, 24.2], [73.6, 21.6]], YEL, 0, 0.1));
+  s += inside('n', flat([[71.8, 9.8], [77, 11], [77, 16.6], [74, 16.4], [72.6, 13.4]], YEL, 0, 0.1));
   s += rim('n', WH);
-  // the bill: long, flat-topped, black, the lemon-yellow wedge from the lores reaching forward to a point past the nostril
-  s += cut([[76.4, 16.6], [81.6, 19], [86.8, 21.8], [91.2, 24.2], [92.4, 25.8], [91.2, 27, 1], [86, 26.8], [81, 25.6], [76.6, 25]], BK, { id: 'bl', sh: 0 });
-  s += inside('bl', flat([[75, 16], [81.6, 18.8], [87.8, 22.6, 1], [82.4, 24.2], [76.6, 25.2]], YEL, 0, 0.1) + (LOD ? '' : line('M83.4 22.2l1.7 .6', '#8a6a10', 0.8)));
-  s += eye(74, 19.4, LOD ? 1.3 : 1.05, null);
+  // the bill: long, straight, flat-topped, black, carrying the crown's line on down to the tip (a wedge, no forehead step),
+  // the lemon-yellow wedge from the lores reaching forward to a point past the nostril
+  s += cut([[73.6, 9.8, 1], [79, 11.4], [85, 13.2], [89.4, 14.8], [90.6, 16.2], [89.6, 17.4, 1], [84.6, 17.4], [79.4, 17], [74.6, 16.6, 1]], BK, { id: 'bl', sh: 0 });
+  s += inside('bl', flat([[72, 9.4], [79, 11.2], [84.4, 13.8, 1], [79.4, 16.4], [74, 16.8]], YEL, 0, 0.1) + (LOD ? '' : line('M80.2 13.4l1.7 .5', '#8a6a10', 0.8)));
+  s += eye(71.4, 12.6, LOD ? 1.3 : 1.05, null);
   const body = [[78, 70], [75, 62], [66, 57.5], [48, 56], [32, 57], [19, 59], [7.5, 61.5, 1], [11.5, 68], [15.5, 77], [25, 83.5], [48, 85.5], [66, 84], [75, 78.5]];
   s += cut(body, WH, { id: 'b' }) + inside('b', flat([[12, 74], [30, 80], [60, 81], [78, 74], [78, 90], [10, 90]], '#e8e4da')) + rim('b', WH);
   const wing = [[67, 61], [52, 58.8], [36, 59.2], [22, 60.4], [11.4, 60.6, 1], [18.6, 63.6], [13.6, 66.4, 1], [21.6, 68], [34, 74.4], [52, 75], [66, 69]];
   let wm = '';
   if (!LOD) for (const [x, y] of [[24, 66], [30, 69], [37, 71.5], [32, 64.5], [40, 67], [47, 69]]) wm += line(`M${x} ${y}q3 2.4 6 0`, '#d7d0c2', 0.8);
   s += cut(wing, WG, { id: 'w' }) + inside('w', wm) + rim('w', WG);
-  if (!SIL) {
+  if (!SIL && PROP) {
     s += pool(6, 94, 84.6, 99.4, WATER, { rimC: '#e6f1f8', seed: 5 });
     s += line('M12 90h10M32 89.4h16M62 90.2h14M16 95h14M52 95.4h18', '#e6f1f8', 1.1, 0.9);
   }
@@ -291,7 +297,7 @@ function swan() {
 // wedge-shaped tail, a massive arched yellow-orange bill and yellow feet.
 function eagle(prop = true) {
   const DK = '#34291f', WG = '#2a211a', WH = '#f6f3ec', BILL = '#f39a1d', FOOT = '#f4c63c';
-  let s = SIL || !prop ? '' : driftIce();
+  let s = SIL || !prop || !PROP ? '' : driftIce();
   // the long white wedge of the tail, hanging steeply behind the floe
   const tail = [[40.6, 70], [33.6, 82], [27.8, 92.6], [26.6, 99.4, 1], [33.4, 98], [41.4, 92.4], [47, 84], [50, 76]];
   s += cut(tail, WH, { id: 't' }) + inside('t', line('M37 84L29.6 97M44 84L37.4 95M47 82L41 91', '#d6d0c4', 0.8)) + rim('t', WH);
@@ -332,7 +338,7 @@ function kingfisher() {
   let s = '';
   const tail = [[38.5, 71], [30, 93.6], [34.8, 97.4], [39.8, 96], [45.2, 74]];
   s += cut(tail, SL, { id: 't' }) + inside('t', [78, 83, 88, 93].map(y => line(`M28 ${y + 4}L46 ${y - 2}`, SP, LOD ? 1.5 : 1.1)).join('')) + rim('t', SL);
-  if (!SIL) s += snowyBranch(2, 86.5, 98, 79.5, 4.4, '#6e5547');
+  if (!SIL && PROP) s += snowyBranch(2, 86.5, 98, 79.5, 4.4, '#6e5547');
   // the male's breast band: slate, scalloped with white, only washed and flecked with rufous, right across the breast
   const band = (x0, x1) => {
     let q = '', r2 = '';
@@ -469,9 +475,10 @@ function cockOfTheRock() {
   let s = '';
   // the black tail, angled down behind the branch, its tip just showing below it
   s += cut([[31, 68], [26.6, 77.6], [24.2, 88.6], [27, 92.2, 1], [30.2, 88.4], [34.8, 79.4], [38.6, 72.6]], BK, { id: 't' }) + inside('t', LOD ? '' : line('M31 76l-4 11M34 77l-3.6 9', '#3c3536', 0.7)) + rim('t', BK);
-  if (!SIL) s += bough([[3, 90.6], [24, 87.6], [48, 84.8], [72, 82.2], [96, 78.8]], LOD ? 6.4 : 5.8, 3.2, '#6e5442', { id: 'br', moss: LOD ? 3 : 2.6, from: 0.04, to: 0.9 });
+  if (!SIL && PROP) s += bough([[3, 90.6], [24, 87.6], [48, 84.8], [72, 82.2], [96, 78.8]], LOD ? 6.4 : 5.8, 3.2, '#6e5442', { id: 'br', moss: LOD ? 3 : 2.6, from: 0.04, to: 0.9 });
   // the bill: only its yellowish tip peeks out from under the front of the crest
-  s += cut([[83.4, 56.4], [87.8, 56.2], [91.8, 57.6, 1], [88.6, 58.8], [84.2, 58.8]], '#eec456', { sh: 0, j: 0.1 });
+  // (a little longer than it was, with a dark brown edge, so the pale tip still shows against the orange at phone size)
+  s += cut([[82.4, 54.8], [88.6, 54.2], [96.4, 57.6, 1], [90, 60.8], [83.4, 61]], '#f2d266', { sh: 0, j: 0.1, id: 'bi' }) + (SIL ? '' : `<use href="#${CU}bi" fill="none" stroke="#7a4a16" stroke-width="${LOD ? 1.2 : 0.9}" stroke-linejoin="round"/>`) + line('M85 57.8L94.6 57.6', '#9a6a1e', 0.7, 0.9);
   // body, head and crest in one piece, the bird bowing forward: the crest a tall rounded half-disc from the nape right
   // out over the bill, sweeping down and forward to a soft point above the bill tip, its underside running smoothly back
   // into the throat
@@ -489,7 +496,9 @@ function cockOfTheRock() {
   wm += line(LOD ? 'M42 58.4q-7 1 -12 7' : 'M43.4 57.6q-7 .8 -12 6.4M44.4 60.6q-5.6 1 -10.4 5.6M40.4 63.8q-3.6 1.4 -7 3.6', '#8e9295', LOD ? 1.1 : 0.8) + (LOD ? '' : line('M33 72l-5 .6M39.4 71l-6 1.6M46 69.4l-6.4 1.8', '#3c3536', 0.7));
   s += cut(wing, BK, { id: 'w' }) + inside('w', wm) + rim('w', BK);
   s += limb('M50 80.2l1 4M56.4 79.2l1 3.8', '#f2a62a', LOD ? 2.4 : 1.8) + limb('M51 84.2l3.6 -.4M51 84.2l-2.6 .8M57.4 83l3.4 -.6M57.4 83l-2.4 1', '#f2a62a', LOD ? 1.6 : 1.1);
-  s += eye(75.4, 51.8, LOD ? 2 : 1.75, '#f7c463', 0.45);
+  // the pale eye set in the crest, ringed darker so it reads against the orange even small
+  if (!SIL) s += dot(77, 51.8, LOD ? 4.4 : 4, shade(OR, -0.6));
+  s += eye(77, 51.8, LOD ? 3.4 : 3, '#f6e3a2', 0.42);
   return s;
 }
 
@@ -499,7 +508,7 @@ function cockOfTheRock() {
 function giantAntpitta() {
   const RU = '#b2582c', GY = '#8c8b7c', OL = '#6f6040', BAR = '#2e1d14', LEG = '#bdb3ab';
   let s = '';
-  if (!SIL) {
+  if (!SIL && PROP) {
     s += pool(5, 95, 88.4, 99.6, '#5c4231', { rimC: '#8b6a4c', seed: 6 });
     s += line('M14 95q6 -2 11 0M62 96q7 -2 13 .4M40 98h8', '#7b5c43', 1, 0.8);
     // a curl of young fern and some moss at the edge of the trail
@@ -527,9 +536,9 @@ function giantAntpitta() {
   // the heavy bill
   g += cut([[62, 27.8], [67.4, 28.4], [72, 30.8], [74.6, 33.4, 1], [70.2, 34.2], [63.6, 35.4]], '#2f2a28', { sh: 0, id: 'bi' }) + inside('bi', flat([[63, 33.2], [70.4, 33], [74.6, 33.6], [69.6, 35.6], [63, 36]], '#6b625c'));
   g += eye(56, 30.6, LOD ? 2.5 : 2.2, null);
-  // the worm, dangling from the bill (a limb, so it stays in the silhouette)
+  // the worm, dangling from the bill (left out of the silhouette: in ink it hooked off the bill like a teapot's spout)
   const wd = 'M73.4 34.4Q75.6 38 73.6 41.6T74.6 48.6Q75.4 51.4 73 52.6';
-  g += limb(wd, '#8e4a4a', LOD ? 3 : 2.4) + line(wd, '#d88a84', LOD ? 1.8 : 1.5);
+  if (!SIL) g += limb(wd, '#8e4a4a', LOD ? 3 : 2.4) + line(wd, '#d88a84', LOD ? 1.8 : 1.5);
   if (!LOD) g += line('M73.4 38.4l1.6 .4M74.2 44l1.6 .2M74.4 49l1.6 0', '#9b5552', 0.55);
   return s + `<g transform="matrix(1.16 0 0 1.1 -7.7 -7.8)">${g}</g>`;
 }
@@ -540,7 +549,7 @@ function giantAntpitta() {
 function jocotoco() {
   const BK = '#221f20', WH = '#fbfaf6', GY = '#c5c8c3', OL = '#6f6447', CH = '#a75a2c', LEG = '#8396ad';
   let s = '';
-  if (!SIL) { // the bamboo (Chusquea) behind: two slender jointed canes arching over, with sprays of narrow leaves
+  if (!SIL && PROP) { // the bamboo (Chusquea) behind: two slender jointed canes arching over, with sprays of narrow leaves
     for (const [x0, x1, x2, y2, w] of [[12, 8, 40, 6, LOD ? 2.6 : 2], [90, 96, 80, 26, LOD ? 2.4 : 1.8]]) {
       const B = t => [(1 - t) ** 2 * x0 + 2 * t * (1 - t) * x1 + t * t * x2, (1 - t) ** 2 * 96 + 2 * t * (1 - t) * 44 + t * t * y2];
       s += line(`M${x0} 96Q${x1} 44 ${x2} ${y2}`, '#9a9a46', w + 0.8) + line(`M${x0} 96Q${x1} 44 ${x2} ${y2}`, '#c9c46a', w);
@@ -633,7 +642,7 @@ function mountainToucan() {
   let s = '';
   // the long dark tail hanging below the branch, chestnut-tipped
   s += cut([[34.4, 68], [27.6, 80], [22.6, 92.6], [24.8, 96.8, 1], [29.4, 94.4], [36, 82], [41.4, 71]], '#2b2a2b', { id: 't' }) + inside('t', flat([[20, 92], [26, 90.4], [31.4, 92.2], [26, 99]], '#7a3e1c')) + rim('t', '#2b2a2b');
-  if (!SIL) s += bough([[3, 80], [26, 78.4], [52, 77.2], [76, 75.4], [95, 73.2]], LOD ? 5.4 : 4.8, 2.8, '#6b5444', { id: 'br', moss: LOD ? 2.2 : 1.8, from: 0.5, to: 0.95 });
+  if (!SIL && PROP) s += bough([[3, 80], [26, 78.4], [52, 77.2], [76, 75.4], [95, 73.2]], LOD ? 5.4 : 4.8, 2.8, '#6b5444', { id: 'br', moss: LOD ? 2.2 : 1.8, from: 0.5, to: 0.95 });
   // body and head in one piece
   const body = [[46, 22.6], [52.6, 20.6], [58.4, 22], [61.4, 26.4, 1], [61.8, 31.6], [61.4, 37], [62.6, 44], [62.4, 53], [59, 63], [53, 70.6], [45.4, 74.2], [38.8, 73.2], [34.4, 68], [33.2, 58], [35.2, 46], [38.6, 35.4], [42, 27.4]];
   let m = flat([[30, 20], [50, 17], [60, 20], [62.6, 26.6], [58, 26.4], [53.6, 28], [49.4, 31.4], [45.4, 35.6], [40.4, 38.6], [30, 41]], BK); // the black cap, down the nape
@@ -714,7 +723,7 @@ function kakapo() {
   const GR = '#78993c', DK = '#5d7f2c', WG = '#6e9036', BE = '#b7c25c', DISC = '#b5b26a', BILL = '#cfcbc1', FOOT = '#8c8781', BAR = shade(GR, -0.3), YE = '#e8dc78';
   const bw = LOD ? 0.8 : 0.5, bx = LOD ? 6.4 : 4.4, by = LOD ? 5 : 3.4; // soft, sparse vermiculation
   let s = '';
-  if (!SIL) {
+  if (!SIL && PROP) {
     s += frond(16, 92, 4, 62, 14, 40, 5.4, '#4f7a2e') + frond(24, 92, 20, 66, 34, 50, 4.4, '#5f8a3a');
     s += pool(4, 96, 87.6, 99.6, '#5a4632', { rimC: '#86704f', seed: 9 });
     for (const [x, y, r, c] of [[12, 93.6, -14, '#9a6a3a'], [34, 96.4, 10, '#b98a4a'], [70, 95.8, -8, '#8a5a32'], [88, 92.6, 16, '#a8743e'], [58, 98, 4, '#c49a5a']]) s += ell(x, y, LOD ? 4 : 3.4, LOD ? 1.4 : 1.1, c, r);
@@ -776,7 +785,7 @@ function kakapo() {
 function takahe() {
   const BL = '#33509c', IN = '#22336e', OL = '#5f7d3c', TE = '#3f7d78', RD = '#d8282e', LEG = '#d9493e', WH = '#f8f6f0';
   let s = '';
-  if (!SIL) {
+  if (!SIL && PROP) {
     s += pool(3, 97, 87.4, 99.6, '#7da24a', { rimC: '#a9c86e', seed: 10 });
     let g = '';
     for (const [x, h, l] of [[8, 7, -2], [16, 5, 1.6], [26, 8, 2], [70, 6, -1.4], [80, 7, 2.4], [94, 6, -2]]) g += `M${x} 93q${f(l * 0.4)} ${f(-h * 0.6)} ${f(l)} ${-h}M${x + 1.4} 93.4q${f(-l * 0.2)} ${f(-h * 0.5)} ${f(-l * 0.6)} ${f(-h * 0.8)}`;
@@ -879,7 +888,7 @@ function kaka() {
   let s = '';
   // the tail, short and square-ended, hanging below the branch
   s += cut([[44, 70], [40, 78.4], [37.2, 87.2, 1], [45.6, 88.6, 1], [48.6, 80], [52.4, 72]], WG, { id: 't' }) + inside('t', LOD ? '' : line('M41.4 80.4l-1.6 6.6M45.4 80.6l-1.4 6.6', '#3e3220', 0.7)) + rim('t', WG);
-  if (!SIL) s += bough([[3, 86.4], [28, 84.2], [54, 82.6], [78, 80.8], [97, 78.6]], LOD ? 6.4 : 5.8, 3.4, '#5e4a3c', { id: 'br', moss: LOD ? 2.2 : 1.8, mossC: '#7a9a46', from: 0.05, to: 0.5 });
+  if (!SIL && PROP) s += bough([[3, 86.4], [28, 84.2], [54, 82.6], [78, 80.8], [97, 78.6]], LOD ? 6.4 : 5.8, 3.4, '#5e4a3c', { id: 'br', moss: LOD ? 2.2 : 1.8, mossC: '#7a9a46', from: 0.05, to: 0.5 });
   // the strip of bark it has just torn off, held in the bill: flat and wide, its pale fibrous inner face towards us, the
   // rough brown outer bark rolled over along one edge, ragged where it tore
   if (!SIL) {
@@ -925,7 +934,7 @@ function kaka() {
 function kea() {
   const GR = '#6a8a3a', DK = '#53722c', OR = '#ee5a24', EDGE = '#2f4220', BILL = '#3f3e3c', FOOT = '#6e6a66';
   let s = '';
-  if (!SIL) { // the tripod leg coming down from the top right, its lock and rubber foot; a wet grey rock; a tussock
+  if (!SIL && PROP) { // the tripod leg coming down from the top right, its lock and rubber foot; a wet grey rock; a tussock
     s += cut([[91.6, -2], [96.4, -2], [93.6, 50], [90, 50]], '#2e2f33', { id: 'tl', sh: 1, j: 0.05 }) + inside('tl', line('M93.4 -2L91.4 50', '#5c5e64', 0.8));
     s += cut([[89.4, 48.6], [94.4, 48.6], [94, 55.6], [89.2, 55.6]], '#8e9096', { sh: 1, j: 0.05 });
     s += cut([[90.4, 55], [93.2, 55], [92.4, 78], [89.8, 78]], '#3a3b40', { sh: 0, j: 0.05 });
@@ -971,7 +980,7 @@ function kea() {
 function kiwi() {
   const BR = '#6b4a2c', DK = '#2e2016', LT = '#a3845e', BILL = '#e6dcc6', LEG = '#a7988a';
   let s = '';
-  if (!SIL) {
+  if (!SIL && PROP) {
     s += frond(10, 90, 2, 60, 22, 36, 4.6, '#4d6e34') + frond(88, 88, 98, 58, 78, 42, 4, '#56783a');
     s += pool(3, 97, 86.4, 99.6, '#4a3a2a', { rimC: '#6e5a44', seed: 12 });
     for (const [x, y, r, c] of [[16, 90.6, -16, '#a8743e'], [30, 94.6, 8, '#c49a5a'], [52, 96.6, -6, '#8a5a32'], [70, 94, 14, '#b98a4a'], [80, 97, -10, '#9a6a3a'], [92, 92.4, 20, '#c49a5a'], [40, 98.4, 2, '#a8743e']]) s += ell(x, y, LOD ? 4.2 : 3.6, LOD ? 1.5 : 1.2, c, r);
@@ -1022,7 +1031,7 @@ const BIRD_ART = { blakistons_fish_owl: fishOwl, ural_owl: uralOwl, red_crowned_
   kakapo, takahe, hihi, kaka, kea, north_island_brown_kiwi: kiwi };
 
 /** An expedition bird. `found: false` draws an ink silhouette of the bird alone. */
-export function expeditionBirdSVG(speciesId, { size = 96, found = true, flip = false } = {}) {
+export function expeditionBirdSVG(speciesId, { size = 96, found = true, flip = false, prop = true } = {}) {
   const draw = Object.prototype.hasOwnProperty.call(BIRD_ART, speciesId) ? BIRD_ART[speciesId] : null;
   const b = EXPEDITION_BIRD_BY_ID[speciesId];
   const px = Number(size) || 96;
@@ -1030,7 +1039,8 @@ export function expeditionBirdSVG(speciesId, { size = 96, found = true, flip = f
   const u = 'xp' + (++UID).toString(36);
   let inner;
   RND = rngFrom(String(speciesId)); LOD = px <= 60 ? 1 : 0; SIL = found ? 0 : 1; CU = u; PN = 0;
-  try { inner = draw(); } finally { LOD = 0; SIL = 0; RND = Math.random; }
+  PROP = prop ? 1 : 0;
+  try { inner = draw(); } finally { LOD = 0; SIL = 0; PROP = 1; RND = Math.random; }
   inner = `<g${flip ? ' transform="translate(100 0) scale(-1 1)"' : ''}>${inner}</g>`;
   if (found && px <= 64) { // bird.js's die-cut rim: a cream edge round the whole sticker so a small bird reads on any ground
     const r = Math.max(1.8, Math.min(4.2, (100 / px) * 1.5));

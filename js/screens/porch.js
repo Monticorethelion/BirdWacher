@@ -4,17 +4,19 @@
 import * as E from '../engine.js';
 import { count, withA, withThe } from '../ui.js';
 import { ITEM_BY_ID } from '../data/items.js';
-import { BIRD_BY_ID, REGIONS } from '../data/birds.js';
+import { BIRD_BY_ID, BIRDS_BY_REGION, REGIONS } from '../data/birds.js';
+import { VIEW_BY_ID } from '../data/views.js';
 import { RARE_LOOK_NAMES, RARE_LOOK_NOTES, SEASON_LOOKS, SEASON_NOTES } from '../data/seasons.js';
-import { EXPEDITIONS, EXPEDITION_BIRD_BY_ID } from '../data/expeditions.js';
-import { souvenirSVG } from '../art/expedition.js';
+import { EXPEDITIONS, EXPEDITION_BY_ID, EXPEDITION_BIRD_BY_ID } from '../data/expeditions.js';
+import { souvenirSVG, expeditionBirdSVG } from '../art/expedition.js';
+import { wildernessSVG, wildSignSVG, WILD_SPOTS, WILD_Q } from '../art/wilderness.js';
 import { backdropSVG, porchLayersSVG, porchPlacement, PORCH_ANCHORS, seasonFxSVG, holidayFxSVG, flockSVG, batsSVG, witchSVG, moonSpot, holidayTapSpot } from '../art/scenery.js';
 import { itemSVG, ITEM_PERCH, ITEM_PERCH2, camBirdW, OWL_BOX_DOOR } from '../art/items.js';
 import { birdSVG, birdAnchor, birdHeldReach, keepsakeSVG } from '../art/bird.js';
-import { h, esc, openSheet, fmtNum, fmtDuration, hash01, shortfall, reduceMotion } from '../ui.js';
+import { h, esc, openSheet, fmtNum, fmtDuration, shortTime, hash01, shortfall, reduceMotion } from '../ui.js';
 import { ICONS } from '../art/icons.js';
 import { note, recentRecap } from './notify.js';
-import { beforeNotes } from './xwords.js';
+import { beforeNotes, hintLine, hintWord, legendWords } from './xwords.js';
 import { nickFor } from './nicknames.js';
 import { santaSVG } from '../art/santa.js';
 import { dragonSVG } from '../art/dragon.js';
@@ -51,6 +53,15 @@ function seasonTag(v) {
   return sl && (look === sl.variant || (sl.fVariant && look === sl.fVariant)) ? `<span class="pb-tag">${esc(sl.label)} plumage</span>` : '';
 }
 const seasonWord = (season) => ({ fall: 'autumn', dry: 'dry-season', green: 'rainy-season' })[season] || season;
+/** v14: the time left on a trip, as the luggage tag says it: "1 day 4 h", "5 h 20 min", "12 min". */
+export function leftWords(ms) {
+  const m = Math.max(0, Math.ceil(ms / 60000)), d = Math.floor(m / 1440), h = Math.floor((m % 1440) / 60), mm = m % 60;
+  if (d) return `${d} day${d > 1 ? 's' : ''}${h ? ` ${h} h` : ''}`;
+  if (h) return `${h} h${mm ? ` ${mm} min` : ''}`;
+  return m <= 1 ? 'a minute' : `${m} min`;
+}
+// v14: a trip porch left bare on arrival offers the home setup once per trip (dismissed: the trip's start time)
+const BARE_KEY = 'pb-bare-dismissed';
 /** Set while the porch is on screen, so the away recap can gather gifts with the porch's own animation. */
 export const porchHooks = { collectAll: null };
 
@@ -268,6 +279,7 @@ const SOUV_X = 40 / 390, SOUV_W = 0.13;   // on the railing at the far left, cle
 const SOUV_STEP = SOUV_W + 0.01;            // each expedition has its own place on the rail, left to right in EXPEDITIONS order, so none overlap and none move
 const SOUV_SEEN_KEY = 'pb-souvenirs-seen';   // souvenirs already welcomed with a glow and a note
 function porchSouvenirs(s) {
+  if (E.awayFromHome(s)) return [];   // v14: they stay on the home porch's rail while you are away
   s = beforeNotes(s);   // a souvenir waits for the field notes' reveal
   return EXPEDITIONS.map((ex, slot) => ({ expedition: ex, slot, x: SOUV_X + slot * SOUV_STEP }))
     .filter(v => s.expeditions && s.expeditions[v.expedition.id] && s.expeditions[v.expedition.id].souvenir)
@@ -296,25 +308,34 @@ export function mount(el, ctx) {
   const { store } = ctx;
   const now = () => ctx.now();
   const st = () => store.get();
-  const home = st().homeRegion || 'eastern_backyard';
-  const region = REGIONS.find(r => r.id === home);
+  // v14: the porch is wherever you are staying (its region's scenery, seasons and holidays), else home; on an
+  // expedition it is the wilderness (no porch, no feeder, none of your things)
+  const where = () => E.porchRegionOf(st()) || 'eastern_backyard';
+  const wildId = (s = st()) => (E.onExpedition(s) && s.expedition && EXPEDITION_BY_ID[s.expedition.expeditionId] ? s.expedition.expeditionId : null);
+  const regionName = id => (REGIONS.find(r => r.id === id) || {}).name;
 
   el.innerHTML = '';
   const root = h(`<div class="porch">
     <div class="porch-head">
       <div class="porch-head-text">
-        <div class="porch-title"><span class="label pb-where" role="heading" aria-level="1">${esc(region ? region.name : 'My porch')}</span><span class="note pb-when"></span></div>
+        <div class="porch-title"><span class="label pb-where" role="heading" aria-level="1">${esc(regionName(where()) || 'My porch')}</span><span class="note pb-when"></span></div>
         <div class="note pb-status" aria-live="polite"></div>
       </div>
+      <button class="pb-trip-tag" hidden><i class="pb-trip-hole" aria-hidden="true"></i><span class="pb-trip-k"></span><span class="pb-trip-left"></span><span class="pb-trip-sub"></span></button>
       <button class="btn secondary small pb-arrange">Arrange</button>
     </div>
     <div class="porch-scene">
       <div class="pb-box">
-        <div class="pb-backdrop"></div><div class="pb-sfx"></div><div class="pb-hfx"></div><div class="pb-sky"></div><div class="pb-porch"></div><div class="pb-yard"></div><div class="pb-frame"></div><div class="pb-items"></div><div class="pb-moths" aria-hidden="true"></div><div class="pb-spots"></div><div class="pb-birds"></div><div class="pb-gifts"></div>
+        <div class="pb-backdrop"></div><div class="pb-sfx"></div><div class="pb-hfx"></div><div class="pb-sky"></div><div class="pb-porch"></div><div class="pb-yard"></div><div class="pb-wild"></div><div class="pb-frame"></div><div class="pb-items"></div><div class="pb-moths" aria-hidden="true"></div><div class="pb-spots"></div><div class="pb-birds"></div><div class="pb-gifts"></div>
         <span class="pb-empty-note" hidden><b>empty!</b><small>fill me up below</small></span>
       </div>
       <div class="pb-preview" hidden role="status"><span class="pb-preview-text"></span><button class="btn small pb-preview-done">Done</button></div>
       <button class="pb-guests" hidden aria-label="Invited birds you are expecting"></button>
+      <div class="pb-bare paper" hidden role="group" aria-label="A bare porch"><i class="tape"></i>
+        <button class="pb-bare-x" aria-label="Not now">${ICONS.close}</button>
+        <p class="pb-bare-text"></p>
+        <div class="pb-bare-btns"><button class="btn sun small" data-act="home-setup">Set out my home setup</button></div>
+      </div>
     </div>
     <div class="porch-panel">
       <button class="pb-jar" aria-label="Feeder and seed"><span class="pb-jar-svg"></span></button>
@@ -322,6 +343,11 @@ export function mount(el, ctx) {
         <div class="pb-seed-name label"></div>
         <div class="pb-seed-sub note"></div>
         <button class="btn small pb-refill"></button>
+      </div>
+      <div class="pb-wild-panel" hidden>
+        <b class="label">Your things stayed home</b>
+        <span class="note pb-wild-sub"></span>
+        <button class="btn secondary small pb-wild-kit">Field notes &amp; route</button>
       </div>
       <div class="pb-actions">
         <button class="btn sun small pb-collect" hidden></button>
@@ -333,7 +359,7 @@ export function mount(el, ctx) {
   const $ = sel => root.querySelector(sel);
   const scene = $('.porch-scene'), backdropEl = $('.pb-backdrop'), itemsEl = $('.pb-items'), spotsEl = $('.pb-spots'),
     birdsEl = $('.pb-birds'), giftsEl = $('.pb-gifts'), yardEl = $('.pb-yard'), skyEl = $('.pb-sky'), boxEl = $('.pb-box'),
-    porchEl = $('.pb-porch'), frameEl = $('.pb-frame');
+    porchEl = $('.pb-porch'), frameEl = $('.pb-frame'), wildEl = $('.pb-wild');
   const birdEls = new Map();   // visitorId -> {el, art, pose, spec}
   const giftEls = new Map();   // giftId -> el
   const firstVisit = new Set();
@@ -347,26 +373,33 @@ export function mount(el, ctx) {
     return list;
   }
   function renderPorch(force) {
+    const s = st(), wild = wildId(s);
+    if (wild) return renderWild(s, force, wild);
+    if (root.classList.contains('wild')) { root.classList.remove('wild'); wildEl.innerHTML = ''; wildKey = ''; backdropEl.dataset.key = ''; $('.pb-where').style.fontSize = ''; }
     // a holiday preview (Settings) changes only the scenery: the time of day it shows and the holiday it is dressed for
     const pv = getPreview();
-    const s = st(), tod = pv ? pv.timeOfDay : E.timeOfDay(now()), empty = E.feederInfo(s, now()).empty;
+    const home = where(), away = E.awayFromHome(s);   // v14: on a stay, the place you are staying at
+    const tod = pv ? pv.timeOfDay : E.timeOfDay(now()), empty = E.feederInfo(s, now()).empty;
     const season = E.seasonOf(home, now());
     const holiday = pv ? pv.holiday : (E.holidayOf(s, now())?.id || null);   // the porch dressed for a holiday (by the phone's date), looks only
     showPreviewBar(pv);
-    const souv = porchSouvenirs(s);
+    const souv = away ? [] : porchSouvenirs(s);   // the expedition souvenirs stand on the home porch's rail: not on a trip porch
     const roost = s.visitors.find(isRoost);
-    const key = JSON.stringify([tod, season, holiday, newYearOf(now()), !!pv, s.homeView, s.porch.feeder.itemId, s.porch.spots, s.upgrades, arranging, E.nextSpotPrice(s), empty, souv.map(x => x.souvenir.id), roost ? [roost.id, E.visitorLook(roost)] : null]);
+    const view = E.porchViewOf(s) || home;   // the porch view the player picked (scenery only): at home, or on this stay
+    const key = JSON.stringify([home, view, tod, season, holiday, newYearOf(now()), !!pv, s.porch.feeder.itemId, s.porch.spots, s.upgrades, arranging, E.nextSpotPrice(s), empty, souv.map(x => x.souvenir.id), roost ? [roost.id, E.visitorLook(roost)] : null]);
     if (key === porchKey && !force) return false;
     porchKey = key;
     root.dataset.time = tod;
     root.dataset.season = season;
-    $('.pb-when').textContent = '· ' + seasonWord(season) + ' ' + TOD_WORD[tod];
+    root.classList.toggle('away', away);
+    const wn = $('.pb-where'), name = regionName(home) || 'My porch';
+    if (wn.textContent !== name) wn.textContent = name;
+    $('.pb-when').textContent = seasonWord(season) + ' ' + TOD_WORD[tod];   // (the "· " in front is CSS: on a stay this goes on its own line, no bullet)
     const list = placedList(s);
     // layers, back to front: the view, birds crossing the sky, railing + boards, birds on the railing,
     // the porch frame (posts, beam, eave), then placed items and the porch birds
-    const view = E.homeViewOf(s) || home;   // the porch view the player picked (scenery only)
-    if (backdropEl.dataset.key !== view + tod + season) {
-      backdropEl.innerHTML = backdropSVG(home, { timeOfDay: tod, season, view, porch: false, foreground: false }); backdropEl.dataset.key = view + tod + season;
+    if (backdropEl.dataset.key !== home + view + tod + season) {
+      backdropEl.innerHTML = backdropSVG(home, { timeOfDay: tod, season, view, porch: false, foreground: false }); backdropEl.dataset.key = home + view + tod + season;
       $('.pb-sfx').innerHTML = seasonFxSVG(home, { season, timeOfDay: tod, view });   // snow, petals, leaves or rain drifting past
     }
     const layers = porchLayersSVG({ regionId: home, timeOfDay: tod, season, holiday, year: newYearOf(now()), night: pv ? 8 : hanukkahNight(now()) || 8, items: list });
@@ -450,6 +483,102 @@ export function mount(el, ctx) {
     const fp = placements.feeder, tag = $('.pb-empty-note');
     if (fp) { tag.style.left = (fp.anchor.x * 100) + '%'; tag.style.top = `calc(${((fp.top + fp.height * 0.9) * 100).toFixed(2)}% + 10px)`; }
     return true;
+  }
+
+  // ── v14: an expedition. The porch screen becomes the wilderness: no boards, no feeder, none of your things (Monti: "a
+  // bit more of a Wilderness trip"). The place is drawn in two layers (js/art/wilderness.js) with the birds found so far
+  // in between, each on its own spot; a first find stays a silhouette (the legend not even that: a small sign and a "?") until
+  // the field notes are opened, as on the travel desk's postcard. ──
+  /** Out in the wild the place's name keeps to one line: shrink it a little to fit, then ellipsize (CSS). */
+  function fitWhere() {
+    const wn = $('.pb-where');
+    wn.style.fontSize = '';
+    if (!root.classList.contains('wild')) return;
+    requestAnimationFrame(() => {
+      let size = parseFloat(getComputedStyle(wn).fontSize);
+      const floor = size * 0.76;
+      while (wn.scrollWidth > wn.clientWidth + 1 && size > floor) { size -= 1; wn.style.fontSize = size + 'px'; }
+    });
+  }
+  let wildKey = '';
+  // the "?" on a first find is pinned just above and right of its own bird's head, a little pointer down to the crown,
+  // so it never floats off by a neighbour: HEAD_AT is the crown in the 100x100 art box, the bird facing right (unflipped)
+  const HEAD_AT = {
+    blakistons_fish_owl: [78, 18], red_crowned_crane: [66, 9], whooper_swan: [72, 9], stellers_sea_eagle: [70, 22],
+    crested_kingfisher: [62, 14], ural_owl: [62, 10], marvelous_spatuletail: [62, 20], andean_cock_of_the_rock: [80, 28],
+    giant_antpitta: [60, 16], sword_billed_hummingbird: [66, 54], jocotoco_antpitta: [60, 19], plate_billed_mountain_toucan: [60, 20],
+    kakapo: [78, 30], takahe: [80, 32], hihi: [70, 34], kaka: [68, 14], kea: [76, 30], north_island_brown_kiwi: [62, 30],
+  };
+  const markAt = (id, flip) => { const [x, y] = HEAD_AT[id] || [50, 20]; return `left:${flip ? 100 - x : x}%;top:${y}%`; };
+  // the legend before it is named: only a sign of it in the scene with a little "?" over it (not a glowing button). Where
+  // wilderness.js draws the sign into the scene (wildSignSVG: the fish owl's eyes in the elm and its splash) the "?" goes by
+  // it; else this small sign goes under the "?": a whirr of wings by the feeder
+  const WQ_SIGN = {
+    andes_antpitta_farm: `<svg class="pb-wq-sign" viewBox="0 0 48 32" aria-hidden="true"><g fill="none" stroke-linecap="round"><path d="M14 12q6-8 12-2M34 12q-6-8-12-2" stroke="#fff" stroke-width="2.4" opacity=".7"/><path d="M12 18q8-4 12 0M36 18q-8-4-12 0" stroke="#fff" stroke-width="1.6" opacity=".45"/><path d="M8 9l-4-2M8 14l-5 0M40 9l4-2M40 14l5 0" stroke="#3b4a3a" stroke-width="1.2" opacity=".6"/></g><ellipse cx="24" cy="14" rx="3" ry="4.2" fill="#2f6a4e"/><path d="M24 18q-2 6-7 10M24 18q3 6 8 9" stroke="#2a2a30" stroke-width=".9" fill="none"/><circle cx="16.4" cy="28.4" r="2" fill="#2a3a7a"/><circle cx="32.6" cy="27.4" r="2" fill="#2a3a7a"/></svg>`,
+  };
+  const HOVERING = new Set(['sword_billed_hummingbird', 'marvelous_spatuletail']);   // in the air at a flower or feeder: no shadow under them
+  function renderWild(s, force, wild) {
+    const tod = E.timeOfDay(now()), ex = EXPEDITION_BY_ID[wild];
+    const key = JSON.stringify(['wild', wild, tod]);
+    if (key === porchKey && !force) return false;
+    porchKey = key;
+    if (arranging) { arranging = false; root.classList.remove('arranging'); for (const n of [birdsEl, yardEl, giftsEl]) n.inert = false; $('.pb-arrange').textContent = 'Arrange'; $('.pb-arrange').classList.remove('sun'); }
+    root.classList.add('wild'); root.classList.remove('away');
+    root.dataset.time = tod; root.dataset.season = '';
+    const wn = $('.pb-where');
+    if (wn.textContent !== ex.name) wn.textContent = ex.name;
+    $('.pb-when').textContent = TOD_WORD[tod];   // (hidden out here: the time leads the status line instead)
+    fitWhere();
+    if (backdropEl.dataset.key !== 'wild' + wild + tod) {
+      backdropEl.innerHTML = wildernessSVG(wild, { timeOfDay: tod }); backdropEl.dataset.key = 'wild' + wild + tod;
+      // snow drifting past the hide's window in Hokkaido (the same falling snow as a winter porch)
+      $('.pb-sfx').innerHTML = wild === 'hokkaido_marsh' ? seasonFxSVG('eastern_backyard', { season: 'winter', timeOfDay: tod }) : '';
+    }
+    $('.pb-hfx').innerHTML = '';
+    porchEl.innerHTML = '';
+    frameEl.innerHTML = wildernessSVG(wild, { timeOfDay: tod, layer: 'front' });
+    itemsEl.innerHTML = ''; spotsEl.innerHTML = ''; $('.pb-moths').innerHTML = '';
+    placements = {};
+    $('.pb-empty-note').hidden = true;
+    wildKey = '';
+    syncWild(s);
+    return true;
+  }
+  function syncWild(s) {
+    const wild = wildId(s), xs = wild ? E.expeditionStatus(s, now()) : null;
+    const key = xs ? JSON.stringify([wild, xs.sightings, xs.newSightings]) : '';
+    if (key === wildKey) return;
+    const before = wildKey ? new Set(JSON.parse(wildKey)[1]) : null;   // a bird revealed while we watch rustles in
+    wildKey = key;
+    wildEl.innerHTML = '';
+    if (!xs) return;
+    wildEl.dataset.x = wild;   // the first finds' silhouettes take this place's own dark (styles/porch.css)
+    const spots = WILD_SPOTS[wild] || {}, fresh = new Set(xs.newSightings), words = legendWords(wild);
+    for (const id of xs.sightings) {
+      const b = EXPEDITION_BIRD_BY_ID[id], sp = spots[id];
+      if (!b || !sp) continue;
+      const isNew = !!before && !before.has(id), hh = sp.w * W / H;
+      let el;
+      if (fresh.has(id) && b.legend) {
+        // the legend's first find is not even drawn: only a sign of it with a small "?" where it showed up ("something at the stream")
+        const q = WILD_Q[wild] || { x: sp.x, y: sp.y - hh / 2 };
+        const big = wildSignSVG(wild, { timeOfDay: E.timeOfDay(now()) });   // a sign drawn into the scene itself (eyes in the elm...)
+        if (big) wildEl.appendChild(h(big));
+        el = h(`<button class="pb-wq${isNew ? ' fresh' : ''}${big ? ' scene' : ''}" data-x="${esc(wild)}" style="left:${(q.x * 100).toFixed(2)}%;top:${(q.y * 100).toFixed(2)}%" aria-label="${esc(cap(words.spot))}">${big ? '' : WQ_SIGN[wild] || ''}<i class="pb-wq-mark" aria-hidden="true">?</i></button>`);
+        el.onclick = e => { e.stopPropagation(); note(cap(words.sighting)); };
+      } else {
+        const found = !fresh.has(id);
+        const label = found ? `${b.name}, found on an earlier expedition` : `A bird I haven't found before: ${hintLine(b)}`;
+        el = h(`<button class="pb-wbird${found ? '' : ' secret'}${isNew ? ' fresh' : ''}" style="left:${((sp.x - sp.w / 2) * 100).toFixed(2)}%;top:${((sp.y - hh) * 100).toFixed(2)}%;width:${(sp.w * 100).toFixed(2)}%;height:${(hh * 100).toFixed(2)}%" aria-label="${esc(label)}">
+          ${HOVERING.has(id) ? '' : '<i class="pb-wshadow" aria-hidden="true"></i>'}${expeditionBirdSVG(id, { size: 96, found, flip: !!sp.flip, prop: false })}${found ? '' : `<i class="pb-wmark" style="${markAt(id, !!sp.flip)}" aria-hidden="true">?</i>`}</button>`);
+        el.onclick = e => {
+          e.stopPropagation();
+          if (!reduceMotion()) { el.classList.remove('hop'); void el.offsetWidth; el.classList.add('hop'); }
+          note(found ? `${cap(/'s /.test(b.name) ? b.name : 'the ' + b.name)} again. I got it on film; the footage pays when I'm home.` : `Something ${hintLine(b)}... a ${hintWord(b)} bird I haven't found before. I'll know for sure when I open the field notes.`);
+        };
+      }
+      wildEl.appendChild(el);
+    }
   }
 
   // ── birds ──
@@ -615,8 +744,8 @@ export function mount(el, ctx) {
   // Christmas: about one visitor in four comes in a tiny Santa hat (the same bird keeps it for its whole visit)
   // about one visitor in four wears a holiday hat: a Santa hat from December 16 to 30, a party hat on December 31 and
   // January 1 (js/data/holidays.js HATS); a preview shows its holiday's hat
-  function hatsNow() { const pv = getPreview(); if (pv) return HATS.filter(x => x.holiday === pv.holiday).map(x => x.id); return hatsOn(home, now(), st().holidays); }
-  const hatOf = (v) => (v ? visitorHat(v.id, home, now(), st().holidays, hatsNow()) : undefined);   // its photos keep it (engine storePhoto)
+  function hatsNow() { const pv = getPreview(); if (pv) return HATS.filter(x => x.holiday === pv.holiday).map(x => x.id); return hatsOn(where(), now(), st().holidays); }
+  const hatOf = (v) => (v ? visitorHat(v.id, where(), now(), st().holidays, hatsNow()) : undefined);   // v14: the hats of the place you are staying   // its photos keep it (engine storePhoto)
   function drawPose(b, v, pose) {
     const hat = hatOf(v);
     if (b.pose === pose && b.drawnFlip === b.flip && b.drawnHat === hat) return;
@@ -876,11 +1005,12 @@ export function mount(el, ctx) {
     if (E.waitingBirds(s, t).some(w => w.speciesId === id)) return `The ${name} is waiting on the railing for a free seat. It hops down as soon as one comes free.`;
     if (E.timeOfDay(t) === 'night') return `The ${name} is dozing on the railing.`;
     if (!row) return `The ${name} is about the garden.`;
-    const every = row.everyMs && isFinite(row.everyMs) ? ` It drops in about every ${fmtDuration(row.everyMs).replace(/ \d+s$/, '')}.` : '';
+    const every = row.everyMs && isFinite(row.everyMs) ? ` It drops in about every ${shortTime(row.everyMs)}.` : '';
     if (row.coolingUntil && row.coolingUntil > t) return `The ${name} was just here and is resting nearby.${every}`;
     return `The ${name} is eyeing the porch.${every}`;
   }
   function syncYard(s, t) {
+    if (wildId(s)) { for (const [id] of [...yard]) yardLeave(id); return; }   // v14: no railing out in the wild
     if (holding()) { yardFilled = true; yardRefresh = true; return; }   // after the recap they arrive one by one
     const rt = performance.now();
     if (rt < yardPause) return;
@@ -916,8 +1046,9 @@ export function mount(el, ctx) {
   function skyFlyby() {
     skyTimer = setTimeout(skyFlyby, 16000 + hash01('sky' + skyN) * 22000);
     const s = st(), t = now();
-    if (!mounted || document.hidden || reduceMotion() || (getPreview()?.timeOfDay || E.timeOfDay(t)) === 'night' || holding() || !s.homeList || !s.homeList.length) return;
-    const ids = s.homeList.filter(id => !s.hidden[id]);
+    if (!mounted || document.hidden || reduceMotion() || (getPreview()?.timeOfDay || E.timeOfDay(t)) === 'night' || holding() || !s.homeList || !s.homeList.length || wildId(s)) return;
+    // v14: on a stay the birds of that place fly past (day birds; the owls keep to the night)
+    const ids = E.awayFromHome(s) ? (BIRDS_BY_REGION[where()] || []).filter(b => !b.night).map(b => b.id) : s.homeList.filter(id => !s.hidden[id]);
     const id = ids[Math.floor(hash01('skyb' + skyN++) * ids.length)];
     if (!id) return;
     const ltr = hash01('skyd' + skyN) < 0.5;
@@ -936,7 +1067,7 @@ export function mount(el, ctx) {
   function santaDue() {
     const pv = getPreview();
     if (pv) return pv.santa;
-    return santaFlying(home, now(), st().holidays);
+    return !wildId() && santaFlying(where(), now(), st().holidays);   // v14: over the place you are staying; never out in the wild
   }
   function santaTick() {
     const pv = getPreview();
@@ -960,7 +1091,7 @@ export function mount(el, ctx) {
   function dragonDue() {
     const pv = getPreview();
     if (pv) return pv.holiday === 'lunar_new_year';
-    return E.holidayOf(st(), now())?.id === 'lunar_new_year';
+    return !wildId() && E.holidayOf(st(), now())?.id === 'lunar_new_year';
   }
   function dragonTick() {
     dragonTimer = setTimeout(dragonTick, getPreview() ? 15000 : 150000 + hash01('dragon' + dragonN) * 210000);
@@ -983,7 +1114,7 @@ export function mount(el, ctx) {
   function flockDue() {
     const pv = getPreview();
     if (pv) return pv.holiday === 'migratory_bird_day';
-    return E.holidayOf(st(), now())?.id === 'migratory_bird_day';
+    return !wildId() && E.holidayOf(st(), now())?.id === 'migratory_bird_day';
   }
   function flockTick() {
     flockTimer = setTimeout(flockTick, getPreview() ? 15000 : 120000 + hash01('flock' + flockN) * 180000);
@@ -1006,7 +1137,7 @@ export function mount(el, ctx) {
   function halloweenTod() {
     const pv = getPreview();
     if (pv) return pv.holiday === 'halloween' ? pv.timeOfDay : null;
-    return E.holidayOf(st(), now())?.id === 'halloween' ? E.timeOfDay(now()) : null;
+    return !wildId() && E.holidayOf(st(), now())?.id === 'halloween' ? E.timeOfDay(now()) : null;
   }
   function batTick() {
     const pv = getPreview(), tod = halloweenTod();
@@ -1027,7 +1158,7 @@ export function mount(el, ctx) {
   }
   function witchPass() {
     // at the moon's height (the moon sits where the sun does by day)
-    const ltr = hash01('witchd' + batN) < 0.5, top = Math.max(4, moonSpot(home).y * 100 - 6);
+    const ltr = hash01('witchd' + batN) < 0.5, top = Math.max(4, moonSpot(where()).y * 100 - 6);
     crossSky(h(`<span class="pb-witch" aria-hidden="true" style="top:${top.toFixed(1)}%">${witchSVG({ flip: !ltr })}</span>`), ltr, 9000, 4, 0.3);
   }
   batTimer = setTimeout(batTick, getPreview() ? 900 : 15000);
@@ -1038,7 +1169,7 @@ export function mount(el, ctx) {
   function fireworksNow() {
     const pv = getPreview();
     if (pv) { const ph = HOLIDAY_BY_ID[pv.holiday]; return ph && (ph.fireworks || ph.fireworksNights) && (pv.timeOfDay === 'dusk' || pv.timeOfDay === 'night') ? { holiday: pv.holiday, busy: true, finale: !!ph.fireworks && pv.timeOfDay === 'night' } : null; }
-    return fireworksOn(home, now(), st().holidays);
+    return wildId() ? null : fireworksOn(where(), now(), st().holidays);
   }
   function fwTick() {
     const fw = fireworksNow(), finale = fw && fw.finale;
@@ -1291,6 +1422,8 @@ export function mount(el, ctx) {
   }
 
   function renderPanel(s, t) {
+    renderTrip(s, t);
+    if (wildId(s)) return renderWildPanel(s, t);
     const fi = E.feederInfo(s, t);
     const q = quickRefill(s);
     const gifts = s.gifts.length;
@@ -1336,15 +1469,73 @@ export function mount(el, ctx) {
     const stEl = $('.pb-status'); if (stEl.textContent !== status) stEl.textContent = status;
     // guests: trip birds invited home that have not found the porch yet
     const inv = E.inviteInfo(s, t);
-    const gk = (arranging ? 'A' : '') + inv.map(x => x.speciesId + (x.lured ? '+' : '-')).join(',');
+    const gk = (arranging ? 'A' : '') + (E.awayFromHome(s) ? 'W' : '') + inv.map(x => x.speciesId + (x.lured ? '+' : '-')).join(',');
     if (gk !== guestKey) {
       guestKey = gk;
       const gb = $('.pb-guests');
-      gb.hidden = !inv.length || arranging;
+      gb.hidden = !inv.length || arranging || E.awayFromHome(s);   // v14: the porch they are looking for is at home
       gb.innerHTML = `<span class="pb-guests-k">expecting</span>${inv.map(x => `<span class="pb-guest ${x.lured ? 'lured' : ''}">${birdSVG(x.speciesId, { size: 34 })}<i>${x.lured ? '♥' : '?'}</i></span>`).join('')}`;
     }
   }
   let guestKey = '', guestSpot = '';
+  // ── v14: away from home: the luggage tag, the bare trip porch, the wilderness panel ──
+  let tripKey = '';
+  function renderTrip(s, t) {
+    const wild = wildId(s), ts = !wild && E.awayFromHome(s) ? E.tripStatus(s, t) : null, xs = wild ? E.expeditionStatus(s, t) : null;
+    const wp = $('.pb-wild-panel');
+    if (wp.hidden === !!wild) { wp.hidden = !wild; wildPanelKey = ''; }
+    const tag = $('.pb-trip-tag');
+    let k = '', left = '', label = '', sub = '';
+    if (xs) { k = 'Out in the wild'; left = `${leftWords(xs.remainingMs)} left`; sub = 'Home paused'; label = `Out in the wild at ${withThe(EXPEDITION_BY_ID[wild].name)}, ${left}. Home is paused. Open the travel desk.`; }
+    else if (ts && ts.stay) { k = 'On a trip'; left = `${leftWords(ts.remainingMs)} left`; sub = 'Home paused'; label = `Staying at ${withThe(regionName(ts.regionId) || '')}, ${left}. Home is paused. Open the travel desk.`; }
+    const key = k + left + sub;
+    if (key !== tripKey) {
+      tripKey = key;
+      tag.hidden = !k;
+      $('.pb-trip-k').textContent = k; $('.pb-trip-left').textContent = left; $('.pb-trip-sub').textContent = sub;
+      tag.setAttribute('aria-label', label);
+    }
+    // a bare trip porch right after arriving: offer the home setup once (Monti: "There could be an option to use current set up")
+    const bare = $('.pb-bare');
+    let show = false;
+    if (ts && ts.stay && s.homeStash) {
+      let gone = null;
+      try { gone = sessionStorage.getItem(BARE_KEY); } catch {}
+      const mine = String(ts.startedAt);
+      if (s.porch.spots.some(Boolean)) { if (gone !== mine) try { sessionStorage.setItem(BARE_KEY, mine); } catch {} }   // something is out: never again this trip
+      else show = gone !== mine && s.homeStash.spots.some(Boolean) && !arranging;
+      if (show && bare.hidden) $('.pb-bare-text').textContent = 'Your porch things are packed (the feeder came along). Set them out?';
+    }
+    if (bare.hidden === show) bare.hidden = !show;
+  }
+  const dismissBare = () => { const ts = E.tripStatus(st(), now()); if (ts) try { sessionStorage.setItem(BARE_KEY, String(ts.startedAt)); } catch {} $('.pb-bare').hidden = true; };
+  $('.pb-bare-x').onclick = e => { e.stopPropagation(); dismissBare(); };
+  $('.pb-bare [data-act="home-setup"]').onclick = e => {
+    e.stopPropagation();
+    const r = store.dispatch('useHomeSetup', {});
+    if (!r.ok) { note(r.error === 'same_setup' ? 'That is already how it is set out.' : 'That did not work.'); return; }
+    dismissBare();
+    note('Out come your things, set out just like at home.');
+    update();
+    if (!reduceMotion()) itemsEl.querySelectorAll('.pb-item:not(.is-feeder)').forEach(it => it.classList.add('plop'));
+  };
+  $('.pb-trip-tag').onclick = e => { e.stopPropagation(); ctx.go('travel'); };
+  $('.pb-wild-kit').onclick = () => ctx.go('travel');
+  let wildPanelKey = '';
+  function renderWildPanel(s, t) {
+    const xs = E.expeditionStatus(s, t), n = xs ? xs.sightings.length : 0, gifts = s.gifts.length;
+    const key = `${n}|${gifts}|${E.timeOfDay(t)}`;
+    if (key === wildPanelKey) return;
+    wildPanelKey = key;
+    panelKey = '';   // the feeder panel draws itself again when home
+    $('.pb-wild-sub').textContent = 'Binoculars and a notebook, that is all. The porch waits at home just as I left it.';
+    const cb = $('.pb-collect');
+    cb.hidden = !gifts;
+    cb.innerHTML = `${ICONS.coin}<span>Collect ${gifts > 99 ? '99+' : gifts}</span>`;
+    const status = `${TOD_WORD[E.timeOfDay(t)]} · ${n ? `${n} spotted · keep still` : 'binoculars at the ready'}`;
+    const stEl = $('.pb-status'); if (stEl.textContent !== status) stEl.textContent = status;
+    root.classList.remove('feeder-empty');
+  }
   /** The "expecting" tag sits in a corner of the picture that has no bird in it (top left if it can). */
   function placeGuests() {
     const gb = $('.pb-guests');
@@ -1382,7 +1573,7 @@ export function mount(el, ctx) {
       const b = BIRD_BY_ID[x.speciesId], n = x.needs;
       let how;
       if (n.night) how = x.lured ? `It knows your porch now. Look for it after dark.` : `It hunts at night. It may come once the sun is down.`;
-      else if (x.lured) how = `Your porch tempts it. About one visit every ${fmtDuration(x.everyMs).replace(/ \d+s$/, '')}.`;
+      else if (x.lured) how = `Your porch tempts it. About one visit every ${shortTime(x.everyMs)}.`;
       else {
         const food = n.foods.find(f => f.feederOwned) || n.foods[0];
         const like = n.likes.find(l => l.owned) || n.likes[0];
@@ -1438,6 +1629,7 @@ export function mount(el, ctx) {
       </div>
       ${v.morph ? '' : SEASON_LOOKS[v.speciesId] && E.visitorLook(v) && E.visitorLook(v) !== 'f' ? `<p class="pb-blurb">${esc(SEASON_NOTES[v.speciesId] || '')}</p>` : `<p class="pb-blurb">${esc(bird.blurb || '')}</p>`}
       <div class="pb-card-stay note"></div>
+      <div class="pb-invite" aria-live="polite"></div>
       <div class="pb-shoot">
         <button class="btn sun pb-snap">${ICONS.camera}<span>Snap photo</span></button>
         <div class="pb-odds"></div>
@@ -1445,9 +1637,35 @@ export function mount(el, ctx) {
       <div class="pb-result" role="status"></div>
     </div>`, {}, tick);
     const q = sel => sh.el.querySelector(sel);
-    let lastPose = null, gone = false;
+    let lastPose = null, gone = false, invKey = null;
+    // v14: on a stay, a bird that is not on your list yet can be asked home ("Invite home")
+    q('.pb-invite').onclick = e => {
+      const b = e.target.closest('[data-inv]');
+      if (!b) return;
+      const r = store.dispatch(b.dataset.inv === 'un' ? 'uninviteHome' : 'inviteHome', { speciesId: v.speciesId });
+      if (!r.ok) note({ no_invites_left: 'No invites left on this trip.', not_seen: 'Give it a moment to settle in first.', already_home: 'It is already on your list at home.' }[r.error] || 'That did not work.');
+      else if (b.dataset.inv !== 'un') note(`The ${birdName(v.speciesId)} is invited home. It comes along when the stay is over.`);
+      invKey = null; tick();
+    };
+    function renderInvite(s2, t) {
+      const ts = E.awayFromHome(s2) ? E.tripStatus(s2, t) : null;
+      const el2 = q('.pb-invite');
+      if (!ts || !ts.stay) { if (!el2.hidden) { el2.hidden = true; el2.innerHTML = ''; } return; }
+      const id = v.speciesId, onList = s2.homeList.includes(id), marked = ts.invites.includes(id), left = ts.inviteCap - ts.invites.length;
+      const key = [onList, marked, left, ts.inviteCap].join('|');
+      if (key === invKey) return;
+      invKey = key;
+      let html;
+      if (onList) html = `<p class="pb-inv-line"><span class="pb-inv-check" aria-hidden="true">✓</span> Already on your list at home.</p>`;
+      else if (marked) html = `<button class="btn small pb-inv-btn on" data-inv="un" aria-pressed="true">✓ Invited home <small>· tap to undo</small></button><p class="note pb-inv-note">It comes home with you when the stay is over.${left > 0 ? ` ${left === 1 ? 'One invite' : `${left} invites`} still free.` : ''}</p>`;
+      else if (ts.inviteCap <= 0) html = `<p class="note pb-inv-note">A three-hour stay earns half an invite. Two short stays make a whole one, so the next can bring a bird home.</p>`;
+      else if (left <= 0) html = `<button class="btn small secondary pb-inv-btn" disabled>Invite home</button><p class="note pb-inv-note">Every invite on this trip is spoken for. Undo one if you'd rather bring this one home.</p>`;
+      else html = `<button class="btn small pb-inv-btn" data-inv="do">Invite home</button><p class="note pb-inv-note">${left === 1 ? 'One invite' : `${left} invites`} left on this trip.</p>`;
+      el2.innerHTML = html; el2.hidden = false;
+    }
     function tick() {
       const s2 = st(), v2 = s2.visitors.find(x => x.id === vid), t = now();
+      renderInvite(s2, t);
       if (!v2) {
         if (!gone) { gone = true; q('.pb-card-stay').textContent = 'It has flown off. It will be back another time.'; q('.pb-snap').disabled = true; q('.pb-odds').textContent = ''; q('.pb-card-bird').classList.add('gone'); }
         return;
@@ -1492,7 +1710,7 @@ export function mount(el, ctx) {
       const photoTod = p.timeOfDay || E.timeOfDay(now());
       q('.pb-result').innerHTML = `<div class="pb-photo-row">
         <figure class="polaroid pb-polaroid${rareEv ? ' pb-rare-photo' : ''}">
-          <div class="pb-photo"><div class="pb-photo-bg">${backdropSVG(home, { timeOfDay: photoTod, season: p.season, view: E.homeViewOf(st()), porch: false })}</div>
+          <div class="pb-photo"><div class="pb-photo-bg">${backdropSVG((p.view && VIEW_BY_ID[p.view] && VIEW_BY_ID[p.view].region) || where(), { timeOfDay: photoTod, season: p.season, view: p.view || E.porchViewOf(st()), porch: false })}</div>
             <div class="pb-photo-bird">${birdSVG(p.speciesId, { pose: p.pose, size: 120, props: false, bath: bathAt(p.itemId), variant: p.look || undefined, morph: p.morph, hat: p.hat })}</div></div>
           <figcaption>${starsHTML(p.quality)}</figcaption>${stamps.join('')}
         </figure>
@@ -1688,6 +1906,7 @@ export function mount(el, ctx) {
     const s = st(), t = now();
     if (renderPorch(false)) hushFor = undefined;   // birds were re-placed: let a rare visitor turn heads again
     syncBirds(s, t);
+    syncWild(s);
     syncYard(s, t);
     syncGifts(s);
     renderPanel(s, t);
@@ -1798,7 +2017,7 @@ export function mount(el, ctx) {
   const fitter = typeof ResizeObserver === 'function' ? new ResizeObserver(fit) : null;
   if (fitter) for (const n of [el, $('.porch-head'), $('.porch-panel')]) fitter.observe(n);   // these change size when our fonts arrive, too
   // pre-open a sheet when asked (e.g. go('porch', {open: 'feeder'}))
-  if (ctx.params && ctx.params.open === 'feeder') openFeederSheet();
+  if (ctx.params && ctx.params.open === 'feeder' && !wildId()) openFeederSheet();   // (the feeder stays home on an expedition)
 
   return () => {
     mounted = false;

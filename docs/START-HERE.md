@@ -4,8 +4,14 @@
 porch, wait for birds, photograph them, run a bird-feeder livestream, and travel to bring new birds home.
 114 real species across 6 regions (6 of them owls that come at night), plus 18 rare birds on 3 expeditions. Plain web code (no build step) wrapped as a signed Android app.
 
-## Status (2026-12-25)
+## Status (2026-12-26)
 
+- **Version 1.28.0** (2026-12-26): **trips are stays.** Book 3 hours, 1, 2 or 3 days or a week; your porch moves to
+  that place (its view, which you can change any time, its seasons, holidays and birds), starts bare with an option to
+  set out your home setup, and home pauses (grants too). Each full day earns one invite home, 3 hours earns half, and
+  halves carry over; tap "Invite home" on a bird. "Go home" on the Travel tab ends a stay early (full days count).
+  Expeditions are now 3-hour wilderness trips with a scene per place instead of the porch. Save version 14 (old saves
+  upgrade; a trip under way finishes the old way). See [DESIGN.md](DESIGN.md), "Travel".
 - **Version 1.27.0** (2026-12-25): the Travel desk hints at holidays kept at other homes. A "Holidays elsewhere" card
   lists those on now and those starting within a month (or, when none are, the next one), with where, when and a
   short line on what each holiday is; destination cards add "Pride on now" or "Bonfire Night in 3 days". Hanukkah is

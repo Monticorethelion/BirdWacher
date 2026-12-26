@@ -405,13 +405,20 @@ test('moveHome: new locals join, seen old locals stay, unseen ones go back to be
   assert.ok(t2 > t);
 });
 
-test('moveHome: no move to a region you are visiting right now', () => {
+test('moveHome: no move while you are away on a trip (v14); an older trip still blocks only its own region', () => {
   const s = rich(4);
-  assert.equal(E.actions.startTrip(s, { regionId: 'pacific_coast' }, T0).ok, true);
-  assert.equal(E.actions.moveHome(s, { regionId: 'pacific_coast' }, T0 + 1000).error, 'trip_there');
-  assert.equal(E.moveOptions(s).find(o => o.regionId === 'pacific_coast').reason, 'trip_there');
-  assert.equal(E.actions.moveHome(s, { regionId: 'desert_canyon' }, T0 + 1000).ok, true);
-  assert.ok(s.trip && s.trip.regionId === 'pacific_coast');   // the trip carries on
+  assert.equal(E.actions.startTrip(s, { regionId: 'pacific_coast', lengthId: '3h' }, T0).ok, true);
+  assert.equal(E.actions.moveHome(s, { regionId: 'pacific_coast' }, T0 + 1000).error, 'away');
+  assert.equal(E.actions.moveHome(s, { regionId: 'desert_canyon' }, T0 + 1000).error, 'away');
+  assert.ok(E.moveOptions(s).every(o => o.reason === 'away'));
+  assert.equal(E.actions.goHome(s, {}, T0 + 2000).ok, true);
+  assert.equal(E.actions.moveHome(s, { regionId: 'desert_canyon' }, T0 + 3000).ok, true);
+  // a trip planned before v14 (no stay): home keeps running, so a move elsewhere is fine
+  const o = rich(6);
+  o.trip = { regionId: 'pacific_coast', startedAt: T0, endsAt: T0 + 5 * HOUR, cost: 100, ready: false, guide: false, plan: [], sightings: [] };
+  assert.equal(E.actions.moveHome(o, { regionId: 'pacific_coast' }, T0 + 1000).error, 'trip_there');
+  assert.equal(E.actions.moveHome(o, { regionId: 'desert_canyon' }, T0 + 1000).ok, true);
+  assert.ok(o.trip && o.trip.regionId === 'pacific_coast');   // the old trip carries on
 });
 
 test('moveHome: seasons follow the new home\'s calendar, with no false "season turned" note', () => {

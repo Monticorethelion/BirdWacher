@@ -479,7 +479,9 @@ function warnShort(w) {
   return w.text;
 }
 /** The three headline readouts right under the cam, so every tap shows its effect. */
+const AWAY_LINE = "The feeder cam stays home. You can go live again once you're back.";   // v14: no new stream while away
 function miniHTML(f) {
+  if (f.reason === 'away') return `<span class="st-mnote">${AWAY_LINE}</span>`;
   if (f.reason === 'empty_layout') return '<span class="st-mnote">Pick a food, then tap a nook.</span>';
   if (f.reason === 'no_guests') return '<span class="st-mwarn">! nobody here eats this</span>';
   return `<span data-fk="lasts"><small>lasts</small><b>~${hoursShort(f.estMs)}</b></span><span data-fk="birds"><small>birds</small><b>${fmtRate(f.perHour)}/h</b></span><span data-fk="fans"><small>fans</small><b>+${fmtNum(Math.round(f.fans))}</b></span><span data-fk="earn" class="${f.net < 0 ? 'st-neg' : ''}"><small>profit</small><b>${icon('coin')}${signed(f.net)}</b></span>`;
@@ -577,6 +579,8 @@ function buyNote(f) {
   return w.seeds ? ' Loose seed costs more than a sack from the shop.' : '';
 }
 function goLiveHTML(state, f) {
+  if (f.reason === 'away') return `<div class="st-gobar"><button class="btn berry st-golive" disabled>${icon('studio')} Go live</button></div>
+    <p class="note center st-uses st-away">${AWAY_LINE}</p>`;
   if (f.reason) return `<div class="st-gobar"><button class="btn berry st-golive" disabled>${icon('studio')} Go live</button></div>`;
   const can = f.ready || E.canAfford(state, f.buyPrice);
   const risky = f.warnings.filter(w => w.kind === 'dead' || w.kind === 'loss');
@@ -1715,6 +1719,7 @@ export function mount(el, ctx) {
     no_guests: 'None of your birds eat what is on the stage',
     empty_layout: 'Put some food on the stage first',
     already_live: 'Already live!',
+    away: AWAY_LINE,
   }[res.error] || 'Could not go live');
   const goLive = () => {
     const res = ctx.store.dispatch('goLive', { autoBuy: true });

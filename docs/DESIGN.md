@@ -117,14 +117,44 @@ explains that currency: where it comes from and what it buys (`js/help.js`).
 
 ## Travel
 
-- One trip at a time, and home keeps running while you're away.
-- A trip sights 4 birds of that region. At least one is always a bird you don't have yet.
-- When the trip ends, **you pick** one of the new birds to bring home. It's never a repeat, so every bird can be
-  collected (one trip per bird).
-- A new trip bird is *invited*: it still has to find your porch, through its food or a favourite item. While two
-  invitations are open, you can't start another trip.
-- Fares depend on distance and grow a little as you collect a region. A local guide (paid in trinkets) makes a trip
-  shorter and rare birds likelier. A finished region pays back the fare as a souvenir.
+Trips are **stays** since 1.28.0. Monti: "The goal in my mind is to be able to change your scenery as well as see other
+birds and invite some home."
+
+- **Booking:** pick a place, a length (3 hours, 1 day, 2 days, 3 days or 1 week; `TUNING.stay.lengths`) and the view
+  there (the place's three porch views). Distance sets the fare; longer stays cost a little more per night (`fareMult`).
+  A local guide (trinkets) makes rarer birds come more often (`TUNING.stay.rareBoost`); it no longer shortens anything.
+- **Your porch moves there:** for the stay the porch shows the place's scenery, season, holidays and birds (day and night
+  follow the phone's clock). The view can be changed at will on the stay postcard, like a temporary home. The trip
+  porch starts bare: feeder and seed come along (an empty feeder is filled with mixed seed), and you lay your things out
+  again, or tap "Set out my home setup" (or tick it when booking). A luggage tag on the porch shows time left and
+  "Home paused". Photos work as at home. Even a 3-hour stay shows you a bird you don't have yet, early on.
+- **Home pauses:** no visits, gifts or keepsakes at home while away; science grant clocks and offers pause and move on
+  by the time away (Monti: "Home pauses."). A livestream already running keeps going until its food runs out, but you
+  can't start one while away. You can't move house during a stay.
+- **Invites:** "1 for full day trips, but two 3 hour trips gets you a bird too. Additional days let you get additional
+  birds based on how many days you spend there. 1 per day." (Monti). Counted in halves: a 3-hour stay earns half an
+  invite, each full day one; halves carry over between trips (`inviteHalves`, capped at 14 invites). Tap "Invite home"
+  on a bird's card (on the porch or on the stay postcard) to mark it; marked birds come home when the stay ends, in the
+  order you marked them. Unused invites wait on the Travel desk ("Who comes home?").
+- **Go home early:** the Travel tab's "Go home" button ends the stay. Only full days count; marked birds past that wait
+  there for another trip. The fare is not paid back.
+- **Coming home:** the home porch is put back as you left it; the birds you invited still have to find your porch
+  through its food or a favourite item. A place whose birds all live with you pays the fare back as a souvenir when you
+  stay the whole time. Trip birds leave coins and trinkets; keepsakes come only at home.
+- The old "two open invitations block another trip" rule is gone. A trip that was under way when 1.28.0 arrived
+  finishes the old way.
+
+**Before 1.28.0 (archived):**
+
+  - One trip at a time, and home keeps running while you're away.
+  - A trip sights 4 birds of that region. At least one is always a bird you don't have yet.
+  - When the trip ends, **you pick** one of the new birds to bring home. It's never a repeat, so every bird can be
+    collected (one trip per bird).
+  - A new trip bird is *invited*: it still has to find your porch, through its food or a favourite item. While two
+    invitations are open, you can't start another trip.
+  - Fares depend on distance and grow a little as you collect a region. A local guide (paid in trinkets) makes a trip
+    shorter and rare birds likelier. A finished region pays back the fare as a souvenir.
+
 - **Moving house (1.16.0):** the Travel screen's "Move house" panel makes another region home. It costs coins
   (`TUNING.move`: 300 + 60 per new local). The new region's birds all join the list as locals; the old home's birds
   you have seen at the porch stay, and the ones you never saw go back to being trip finds (Monti's choice;
@@ -142,6 +172,12 @@ explains that currency: where it comes from and what it buys (`js/help.js`).
 
 ## Expeditions
 
+- **Since 1.28.0:** every expedition takes 3 hours (Monti: "They are limited to the 3 hour trip option only"), and a
+  guide makes birds likelier but no longer shortens it. It is "a bit more of a Wilderness trip": the porch screen
+  becomes a wilderness scene of the place (a plank hide over the Hokkaido marsh, the Andes farm's worm stump and
+  cloud forest, a bush track on the New Zealand island), with no feeder and none of your things; rare birds found so
+  far appear in it, a first find stays a dark silhouette with a "?" until its field notes, and the legend shows only
+  as signs of it. Home pauses as on a stay. The durations below are from before 1.28.0.
 - Special trips to places that are nobody's home, to look for extremely rare birds. They open after your fifth trip.
 - The first is the **Hokkaido Winter Marsh** (Japan, in winter): Red-crowned Crane, Whooper Swan, Steller's Sea Eagle,
   Crested Kingfisher, Ural Owl, and the legend, **Blakiston's Fish Owl**. It costs 500 coins and a golden feather and
