@@ -93,27 +93,50 @@ test('on a stay: the birds of the place come (and only they), a new one soon; ho
   }
 });
 
-test('grants pause while away: no new offers, no progress, and their clocks pick up where they were', () => {
+test('grants on a stay: ones you can do anywhere carry on, home-only ones wait and pick up where they were', () => {
+  // 1.29.0, Monti: "Grants that can be completed anywhere should be able to be completed. Any specific region grants
+  // should pause and resume when you return home."
   const s = start(5);
+  E.advance(s, T0 + 4 * HOUR);
+  const t0 = s.lastTick;
+  const home = { id: 'gh', type: 'log_visits', params: { speciesId: s.homeList[0] }, goal: 3, progress: 1, reward: { coins: 50 }, offeredAt: t0, expiresAt: t0 + 2 * DAY, accepted: true, done: false, species: [] };
+  const anywhere = { id: 'ga', type: 'quality_photo', params: { minQuality: 1, minRarity: 1 }, goal: 1, progress: 0, reward: { coins: 50 }, offeredAt: t0, expiresAt: t0 + 6 * DAY, accepted: true, done: false, species: [] };
+  const soon = { id: 'gs', type: 'photo_group', params: { group: { kind: 'any' } }, goal: 99, progress: 0, reward: { coins: 50 }, offeredAt: t0, expiresAt: t0 + DAY, accepted: true, done: false, species: [] };
+  s.grants.active = [home, anywhere, soon];
+  assert.equal(E.grantAtHomeOnly(home), true);
+  assert.equal(E.grantAtHomeOnly(anywhere), false);
+  E.actions.startTrip(s, { regionId: 'desert_canyon', lengthId: '3d' }, t0);
+  for (let t = t0 + HOUR; t < t0 + 3 * DAY; t += HOUR) E.advance(s, t);
+  const g = id => s.grants.active.find(x => x.id === id);
+  assert.equal(g('gh').progress, 1, 'a home bird\'s visits wait for home');
+  assert.ok(g('gh'), 'a home-only grant does not run out while you are away');
+  assert.ok(!g('gs'), 'a grant you could do anywhere runs out on its own clock');
+  assert.ok(s.grants.offers.some(o => o.offeredAt > t0), 'new offers still come');
+  assert.ok(!s.grants.offers.some(o => o.offeredAt > t0 && o.type === 'log_visits'), 'no home-only offers while away');
+  // a portrait at the trip porch counts
+  const v = s.visitors[0] || (E.advance(s, s.lastTick + HOUR), s.visitors[0]);
+  if (v) { const r = E.actions.takePhoto(s, { visitorId: v.id }, s.lastTick); if (r.ok) assert.equal(g('ga').done, true, 'a photo from the trip porch completes it'); }
+  E.advance(s, t0 + 3 * DAY);
+  assert.equal(s.trip, null);
+  assert.equal(g('gh').expiresAt - s.lastTick, 2 * DAY, 'the same time left as when you set off');
+});
+
+test('grants on an expedition: everything waits, no offers, and every clock picks up where it was', () => {
+  const s = start(15);
+  s.stats.trips = T.expedition.unlockTrips;
   E.advance(s, T0 + 4 * HOUR);
   assert.ok(s.grants.offers.length);
   E.actions.acceptGrant(s, { grantId: s.grants.offers[0].id }, s.lastTick);
-  const left = [...s.grants.offers, ...s.grants.active].map(g => [g.id, g.expiresAt - s.lastTick]);
-  const progress = s.grants.active.map(g => g.progress);
   const t0 = s.lastTick;
-  E.actions.startTrip(s, { regionId: 'desert_canyon', lengthId: '3d' }, t0);
+  const left = [...s.grants.offers, ...s.grants.active].map(g => [g.id, g.expiresAt - t0]);
+  const next = s.grants.nextOfferAt - t0;
+  assert.equal(E.actions.startExpedition(s, { expeditionId: 'hokkaido_marsh' }, t0).ok, true);
   const evs = [];
-  for (let t = t0 + HOUR; t < t0 + 3 * DAY; t += HOUR) evs.push(...E.advance(s, t));
+  for (let t = t0 + 5 * MIN; t <= t0 + 3 * HOUR; t += 5 * MIN) evs.push(...E.advance(s, t));
   assert.ok(!evs.some(e => e.type === 'grantOffered' || e.type === 'grantExpired' || e.type === 'grantComplete'));
-  assert.deepEqual(s.grants.active.map(g => g.progress), progress);
-  E.advance(s, t0 + 3 * DAY);
-  assert.equal(s.trip, null);
   const now = s.lastTick;
-  for (const [id, ms] of left) {
-    const g = [...s.grants.offers, ...s.grants.active].find(x => x.id === id);
-    assert.ok(g, id);
-    assert.equal(g.expiresAt - now, ms, 'the same time left as when you set off');
-  }
+  for (const [id, ms] of left) assert.equal([...s.grants.offers, ...s.grants.active].find(x => x.id === id).expiresAt - now, ms, id);
+  assert.equal(s.grants.nextOfferAt - now, next);
 });
 
 test('coming home: the trip birds leave their gifts, your home porch is back as it was, home runs again', () => {
@@ -165,14 +188,51 @@ test('the view: picked when you book, changed any time there, kept in photos; se
   assert.notEqual(E.holidayOf(w, sept)?.id, 'wattle_day');
 });
 
-test('while away: no new livestream, no moving house; the porch helpers describe the place you are at', () => {
+test('while away: no moving house; the porch helpers describe the place you are at', () => {
   const s = start(9);
-  E.actions.startChannel(s, { name: 'Cam' }, T0);
   E.actions.startTrip(s, { regionId: 'rainforest_lodge', lengthId: '3h' }, T0);
-  assert.equal(E.actions.goLive(s, { autoBuy: true }, T0).error, 'away');
   assert.equal(E.actions.moveHome(s, { regionId: 'desert_canyon' }, T0).error, 'away');
   assert.ok(E.visitChances(s, T0).every(r => BIRD_BY_ID[r.speciesId].region === 'rainforest_lodge'));
   assert.equal(E.actions.finishTrip(s, {}, T0 + MIN).error, 'stay');
+});
+
+test('a stream from a stay: the place\'s birds come, it draws extra buzz, and it ends with the trip', () => {
+  // 1.29.0, Monti: "streams should still work and be capped by any travel time limits. Streams while traveling should
+  // generate some additional buzz considering the new exciting location."
+  const s = start(9);
+  E.advance(s, T0 + HOUR);
+  assert.equal(E.actions.startChannel(s, { name: 'Cam' }, s.lastTick).ok, true);
+  const t0 = s.lastTick;
+  E.actions.startTrip(s, { regionId: 'rainforest_lodge', lengthId: '3h' }, t0);
+  const f = E.streamForecast(s);
+  assert.ok(f.tripCapMs <= 3 * HOUR && f.estMs <= f.tripCapMs, 'the forecast knows the trip ends');
+  assert.equal(f.buzz, T.stream.awayBuzz);
+  const r = E.actions.goLive(s, { autoBuy: true }, t0);
+  assert.equal(r.ok, true, r.error);
+  assert.equal(s.channel.live.region, 'rainforest_lodge');
+  const info = E.streamInfo(s, t0);
+  assert.equal(info.buzz, T.stream.awayBuzz);
+  assert.ok(info.remainingMs <= 3 * HOUR);
+  const guests = [], ended = [];
+  for (let t = t0 + MIN; t <= t0 + 3 * HOUR + MIN; t += MIN) for (const ev of E.advance(s, t)) {
+    if (ev.type === 'streamGuest') guests.push(ev.speciesId);
+    if (ev.type === 'streamEnded') ended.push(ev.recap);
+  }
+  assert.ok(guests.length >= 3, `${guests.length} guests`);
+  assert.ok(guests.every(id => BIRD_BY_ID[id].region === 'rainforest_lodge'), 'the guests are the place\'s birds');
+  assert.equal(ended.length, 1);
+  assert.ok(ended[0].endedAt <= t0 + 3 * HOUR);
+  assert.equal(s.channel.live, null);
+  // a stream started at home keeps going through a stay, with your home birds
+  const h = start(19);
+  E.advance(h, T0 + HOUR);
+  E.actions.startChannel(h, { name: 'Cam' }, h.lastTick);
+  assert.equal(E.actions.goLive(h, { autoBuy: true }, h.lastTick).ok, true);
+  assert.equal(h.channel.live.region, null);
+  E.actions.startTrip(h, { regionId: 'rainforest_lodge', lengthId: '1d' }, h.lastTick);
+  E.advance(h, h.lastTick + 30 * MIN);
+  assert.ok(h.channel.live, 'still on air');
+  assert.equal(E.streamInfo(h).buzz, 1);
 });
 
 test('unlocking a porch spot while away adds it at home too', () => {

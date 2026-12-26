@@ -115,6 +115,8 @@ export const TUNING = {
     critter: { firstMs: 12 * MIN, stayMs: [50000, 120000], bite: 5, treatMult: 1.4, score: 5.5, perScared: 0.7, scoreMax: 11, emptyScore: 2.5, calmMs: 20000 },
     // a new channel gets a little help: tips, the snack fund and ad money x(1 + rookie x (1 - fans / rookieFans)) until rookieFans
     rookie: 1.2, rookieFans: 300,
+    // a stream from a trip porch (1.29.0): somewhere new draws a crowd. Viewers, fans, tips and ad money x awayBuzz
+    awayBuzz: 1.5,
   },
   milestones: [
     { subs: 10, coins: 20 }, { subs: 25, coins: 30, trinkets: 5 }, { subs: 50, coins: 50 },
@@ -508,6 +510,11 @@ export function migrate(saved) {
     s.visitors = s.visitors.filter(v => v.spot === 'feeder' || v.spot === 'night' || s.porch.spots[v.spot] === v.itemId);
     if (typeof hs.seed === 'number' && s.porch.feeder.seedId) setSeed(s, Math.min(ITEM_BY_ID[s.porch.feeder.itemId].capacity, Math.max(0, hs.seed)), s.lastTick);
   }
+  if (s.channel.live) {                            // 1.29.0: a trip stream needs its trip; a stream on hold needs its expedition
+    const L = s.channel.live, st = stayOf(s);
+    if (L.region && !(st && st.regionId === L.region)) L.region = null;
+    if (L.pausedAt != null && !onExpedition(s)) resumeStream(s, s.lastTick);
+  }
   s.away = saved.away && typeof saved.away === 'object' && saved.away.visits && typeof saved.away.visits === 'object' ? { ...blankRecap(0, 0), ...saved.away } : null;
   if (s.away) {
     s.away.expeditionSightings = Array.isArray(s.away.expeditionSightings) ? s.away.expeditionSightings.filter(id => EXPEDITION_BIRD_BY_ID[id]) : [];
@@ -867,6 +874,8 @@ function migrateChannel(saved, s, num) {
       L.critters = Math.max(0, Math.floor(num(sl.critters)));
       L.critN = Math.max(0, Math.floor(num(sl.critN)));
       L.critAt = typeof sl.critAt === 'number' && isFinite(sl.critAt) ? Math.floor(sl.critAt) : null;
+      L.region = REGION_BY_ID[sl.region] ? sl.region : null;   // 1.29.0: started at a trip porch (its birds, its buzz; ends with the trip)
+      L.pausedAt = typeof sl.pausedAt === 'number' && isFinite(sl.pausedAt) ? Math.floor(sl.pausedAt) : null;   // 1.29.0: on hold for an expedition
       const cr = sl.crit;
       L.crit = cr && typeof cr === 'object' && CRITTER_BY_ID[cr.kind] && Number.isInteger(cr.spot) && cr.spot >= 0 && cr.spot < m && typeof cr.until === 'number' && isFinite(cr.until)
         ? { kind: cr.kind, spot: cr.spot, at: Math.floor(num(cr.at, cr.until)), until: Math.floor(cr.until) } : null;
@@ -1299,9 +1308,9 @@ function streamMult(state) {
 /** Ad money per hour right now: only while a stream is live (0 otherwise). */
 export function channelIncomeRate(state) {
   const L = state.channel.live;
-  if (!state.channel.started || !L) return 0;
+  if (!state.channel.started || !L || L.pausedAt != null) return 0;
   return T.stream.adPerRootSub * Math.sqrt(Math.max(0, state.channel.subscribers)) * L.appeal * (STAGE_BY_ID[L.stage]?.viewers || 1)
-    * (LOCATION_BY_ID[L.loc]?.viewers || 1) * rookieMult(state);
+    * (LOCATION_BY_ID[L.loc]?.viewers || 1) * rookieMult(state) * streamBuzz(L);
 }
 function channelUnclaimed(state) { return state.channel.started ? state.channel.bank : 0; }
 function addSubs(state, n, t, events) {
@@ -1431,8 +1440,7 @@ function stagePool(state, stage, cells, t) {
   const fame = porchFame(state, t);
   const rows = [];
   let total = 0;
-  if (used.length) for (const id of state.homeList) {
-    if (!isEnabled(state, id)) continue;
+  if (used.length) for (const id of streamBirds(state)) {
     const bird = BIRD_BY_ID[id];
     let food = 0, favourite = false;
     for (let i = 0; i < n; i++) {
@@ -1484,7 +1492,7 @@ const spotLeft = (L, i, t) => { const s = L.spots[i]; return !s || s.left <= 0 ?
 /** Catch the stream up to t: the piles go down and the ad money so far goes into the stream's takings. */
 function streamSettle(state, t) {
   const L = state.channel.live;
-  if (!L || t <= L.lastAt) return;
+  if (!L || L.pausedAt != null || t <= L.lastAt) return;
   const adNow = channelIncomeRate(state) * (t - L.lastAt) / HOUR;
   L.coins += adNow; L.ads = (L.ads || 0) + adNow;
   const left = L.spots.map((s, i) => spotLeft(L, i, t));
@@ -1521,7 +1529,34 @@ function streamSpotEmptyAt(L) {
 function streamViewers(state, L, birdsOnStage) {
   const S = T.stream, stage = STAGE_BY_ID[L.stage];
   return Math.max(1, Math.round((S.viewersBase + S.viewersPerRootSub * Math.sqrt(state.channel.subscribers)) * L.appeal * stage.viewers * (LOCATION_BY_ID[L.loc]?.viewers || 1)
-    * Math.sqrt(streamMult(state)) * (1 + S.viewersPerBird * birdsOnStage)));
+    * Math.sqrt(streamMult(state)) * (1 + S.viewersPerBird * birdsOnStage) * streamBuzz(L)));
+}
+/** A stream from a trip porch draws extra buzz (1.29.0; Monti: "Streams while traveling should generate some additional buzz"). */
+const streamBuzz = L => (L && L.region ? T.stream.awayBuzz : 1);
+/** The birds a stream draws on: a trip porch's own birds for a stream started there (or being planned there), else your home list. */
+function streamBirds(state) {
+  const L = state.channel.live, st = stayOf(state);
+  const r = L ? L.region : st ? st.regionId : null;
+  return r ? BIRDS_IN[r].map(b => b.id) : state.homeList.filter(id => isEnabled(state, id));
+}
+/** An expedition puts a stream on hold (1.29.0; Monti: "Expeditions should pause all grants and streams"). */
+function pauseStream(state, t) {
+  const L = state.channel.live;
+  if (!L || L.pausedAt != null) return;
+  streamSettle(state, t);
+  L.pausedAt = t;
+}
+/** Back from the expedition: the stream picks up where it was, every clock on it moved on by the time away. */
+function resumeStream(state, t) {
+  const L = state.channel.live;
+  if (!L || L.pausedAt == null) return;
+  const d = Math.max(0, t - L.pausedAt);
+  const mv = x => (typeof x === 'number' ? x + d : x);
+  L.startedAt += d; L.lastAt = mv(L.lastAt); L.nextAt = mv(L.nextAt); L.quietFrom = mv(L.quietFrom); L.scrapsAt = mv(L.scrapsAt); L.critAt = mv(L.critAt);
+  if (L.crit) { L.crit.at += d; L.crit.until += d; }
+  for (const b of L.birds) { b.at += d; b.landedAt += d; b.until += d; b.hopAt = mv(b.hopAt); }
+  for (const k of Object.keys(L.cool)) L.cool[k] += d;
+  L.pausedAt = null;
 }
 function scheduleGuest(state, t, total) {
   const L = state.channel.live;
@@ -1588,9 +1623,9 @@ function streamArrive(state, t, events) {
         L.guestCount++;
         const first = !c.guestbook[bird.id];
         c.guestbook[bird.id] = (c.guestbook[bird.id] || 0) + 1;
-        L.coins += S.tip * T.rarityCoin[r] * show.tips * (1 + Math.sqrt(c.subscribers) / S.tipRootDiv) * rookieMult(state);
+        L.coins += S.tip * T.rarityCoin[r] * show.tips * (1 + Math.sqrt(c.subscribers) / S.tipRootDiv) * rookieMult(state) * streamBuzz(L);
         events.push({ type: 'streamGuest', at: t, speciesId: bird.id, spot, first, cell: s.cell, flock: spots.length });
-        addSubs(state, T.hype[r] * streamMult(state) * show.hype * L.appeal * S.subs, t, events);
+        addSubs(state, T.hype[r] * streamMult(state) * show.hype * L.appeal * S.subs * streamBuzz(L), t, events);
         // memorable moments: the best one of the stream is its "clip of the day" and pays a bonus at the end
         if (first) addClip(L, { kind: 'first', speciesId: bird.id, at: t, score: 2 + bird.rarity }, events);
         if (bird.rarity >= 3) addClip(L, { kind: 'rare', speciesId: bird.id, at: t, score: Math.round(bird.rarity * 1.5 * show.clip * 10) / 10 }, events);
@@ -1840,7 +1875,7 @@ function makeOffer(state, t) {
   // the best portrait the player's gear can honestly manage (a decent pose, a bit of luck) per rarity floor
   const minRarity = list.some(b => b.rarity >= 3) ? 3 : 2;
   const bestShot = list.filter(b => b.rarity >= minRarity).reduce((m, b) => Math.max(m, photoScore(state, b, 'sing', 0.7, false)), 0);
-  let types = GRANT_TYPES.filter(ty => (ty !== 'footage' || state.channel.started) && (ty !== 'quality_photo' || bestShot >= 3));
+  let types = GRANT_TYPES.filter(ty => (ty !== 'footage' || state.channel.started) && (ty !== 'quality_photo' || bestShot >= 3) && !(state.homeStash && ty === 'log_visits'));
   const fresh = types.filter(ty => !taken.has(ty));
   if (fresh.length) types = fresh;
   const type = types[Math.floor(rnd(state) * types.length)];
@@ -1879,15 +1914,26 @@ function makeOffer(state, t) {
   }
   return g;
 }
+/**
+ * A grant tied to the home porch (1.29.0): logging visits of one home bird (or photos of one region's birds) can only
+ * be done at home, so it waits while you travel. Photos of a kind of bird, a fine portrait and feeder-cam footage can be
+ * done anywhere. Monti: "Grants that can be completed anywhere should be able to be completed. Any specific region
+ * grants should pause and resume when you return home."
+ */
+export const grantAtHomeOnly = g => !!g && (g.type === 'log_visits' || (g.type === 'photo_group' && g.params && g.params.group && g.params.group.kind === 'region'));
+/** Everything about grants waits: on an expedition (Monti: "Expeditions should pause all grants and streams"). */
+const grantsAllPaused = state => onExpedition(state);
+/** This grant waits right now: everything on an expedition, the home-only ones on a stay. */
+const grantWaits = (state, g) => grantsAllPaused(state) || (!!state.homeStash && grantAtHomeOnly(g));
 function grantTick(state, t, events) {
   const gr = state.grants;
   const kept = [];
   for (const o of gr.offers) {
-    if (o.expiresAt <= t) events.push({ type: 'grantExpired', at: t, grantId: o.id });
+    if (o.expiresAt <= t && !grantWaits(state, o)) events.push({ type: 'grantExpired', at: t, grantId: o.id });
     else kept.push(o);
   }
   gr.offers = kept;
-  for (const g of gr.active.slice()) if (!g.done && g.expiresAt <= t) {     // an accepted grant that went nowhere frees its slot
+  for (const g of gr.active.slice()) if (!g.done && g.expiresAt <= t && !grantWaits(state, g)) {     // an accepted grant that went nowhere frees its slot
     gr.active.splice(gr.active.indexOf(g), 1);
     events.push({ type: 'grantExpired', at: t, grantId: g.id, active: true });
   }
@@ -1903,14 +1949,14 @@ function grantDone(g, t, events) {
   events.push({ type: 'grantComplete', at: t, grantId: g.id, grant: g });
 }
 function grantsOnVisit(state, speciesId, t, events) {
-  if (state.homeStash) return;                                  // v14: grants pause while away (Monti: "I think pause is the best way.")
+  if (state.homeStash) return;                                  // a home bird's visits count at home only (they wait while you travel)
   for (const g of state.grants.active) if (!g.done && g.type === 'log_visits' && g.params.speciesId === speciesId) { g.progress++; grantDone(g, t, events); }
 }
 function grantsOnPhoto(state, photo, t, events) {
-  if (state.homeStash) return;                                  // v14: grants pause while away
+  if (grantsAllPaused(state)) return;                           // 1.29.0: photos from a trip porch count too, except for home-only grants
   const bird = BIRD_BY_ID[photo.speciesId];
   for (const g of state.grants.active) {
-    if (g.done) continue;
+    if (g.done || grantWaits(state, g)) continue;
     if (g.type === 'photo_group' && groupHas(g.params.group, bird) && !g.species.includes(bird.id)) { g.species.push(bird.id); g.progress = g.species.length; grantDone(g, t, events); }
     if (g.type === 'quality_photo' && photo.quality >= g.params.minQuality && bird.rarity >= g.params.minRarity) { g.progress = 1; g.species = [bird.id]; grantDone(g, t, events); }
   }
@@ -2184,9 +2230,12 @@ function leaveHome(state, t, events, { keepSpots = false, freezeSeed = false } =
  * Come home: the birds at the trip porch leave their gifts, the home porch is set out as it was left, and everything
  * home pauses for (grant timers, a new porch's fame) picks up where it was.
  */
-function returnHome(state, t, events) {
+function returnHome(state, t, events, { wild = false } = {}) {
   const hs = state.homeStash;
   if (!hs) return;
+  // a stream started at the trip porch ends with the trip (Monti: "capped by any travel time limits"); one on hold resumes
+  if (state.channel.live && state.channel.live.region) endStream(state, t, events, 'tripOver');
+  if (state.channel.live && state.channel.live.pausedAt != null) resumeStream(state, t);
   for (const v of state.visitors.slice()) depart(state, v, t, events, 'tripOver');
   state.waiting = [];
   const spots = hs.spots.slice(0, state.porch.spots.length);
@@ -2194,10 +2243,11 @@ function returnHome(state, t, events) {
   state.porch.spots = spots;
   if (typeof hs.seed === 'number' && state.porch.feeder.seedId) setSeed(state, Math.min(ITEM_BY_ID[state.porch.feeder.itemId].capacity, hs.seed), t);
   state.homeStash = null;
+  // grants that waited move on by the time away: all of them after an expedition, the home-only ones after a stay
   const away = Math.max(0, t - hs.at), gr = state.grants;
-  for (const g of gr.offers) g.expiresAt += away;
-  for (const g of gr.active) if (!g.done) g.expiresAt += away;
-  if (typeof gr.nextOfferAt === 'number') gr.nextOfferAt += away;
+  for (const g of gr.offers) if (wild || grantAtHomeOnly(g)) g.expiresAt += away;
+  for (const g of gr.active) if (!g.done && (wild || grantAtHomeOnly(g))) g.expiresAt += away;
+  if (wild && typeof gr.nextOfferAt === 'number') gr.nextOfferAt += away;
   if (state.openingUntil && hs.at < state.openingUntil - T.openingMs + T.newPorchDays * DAY) state.openingUntil += away;
   scheduleArrival(state, t);
 }
@@ -2261,9 +2311,9 @@ function endStay(state, t, events, full) {
 }
 
 // ───────────────────────────── advance ─────────────────────────────
-const onAir = state => !!(state.channel.started && state.channel.live && state.channel.live.birds.length);
+const onAir = state => !!(state.channel.started && state.channel.live && state.channel.live.pausedAt == null && state.channel.live.birds.length);
 function footageNeed(state) {
-  if (!onAir(state) || state.homeStash) return null;
+  if (!onAir(state) || grantsAllPaused(state)) return null;
   let need = null;
   for (const g of state.grants.active) if (g.type === 'footage' && !g.done) need = need === null ? g.goal - g.progress : Math.min(need, g.goal - g.progress);
   return need;
@@ -2290,10 +2340,10 @@ function nextEvent(state) {
   }
   const need = footageNeed(state);
   if (need !== null) offer(state.lastTick + need, 'footage');
-  if (!state.homeStash) offer(state.grants.nextOfferAt, 'grant');   // v14: grants pause while away
+  if (!grantsAllPaused(state)) offer(state.grants.nextOfferAt, 'grant');   // 1.29.0: grants carry on during a stay (home-only ones wait), all wait on an expedition
   offer(nextMonthAt(state.lastTick), 'month');               // the calendar turns a page (v12): migrants come and go
   const L = state.channel.live;
-  if (L) {
+  if (L && L.pausedAt == null) {
     offer(L.nextAt, 'streamArrive');
     for (const b of L.birds) { offer(b.until, 'streamLeave'); offer(b.hopAt, 'streamHop'); }
     offer(streamSpotEmptyAt(L), 'streamSpot');
@@ -2319,7 +2369,7 @@ function monthTurns(state, t, events) {
 function accrue(state, dt) {
   if (dt <= 0 || !onAir(state)) return;
   state.channel.footageMs += dt;
-  if (!state.homeStash) for (const g of state.grants.active) if (g.type === 'footage' && !g.done) g.progress = Math.min(g.goal, g.progress + dt);
+  if (!grantsAllPaused(state)) for (const g of state.grants.active) if (g.type === 'footage' && !g.done) g.progress = Math.min(g.goal, g.progress + dt);
 }
 function sync(state, t) {
   state.porch.feeder.amount = seedAmount(state, t);
@@ -2406,7 +2456,7 @@ export function advance(state, now) {
         }
         case 'expEnd':
           state.expedition.ready = true;
-          if (state.expedition.away) returnHome(state, t, events);   // v14: back from the wilderness, home picks up where it was
+          if (state.expedition.away) returnHome(state, t, events, { wild: true });   // v14: back from the wilderness, home picks up where it was
           events.push({ type: 'expeditionReady', at: t, expeditionId: state.expedition.expeditionId });
           break;
         case 'stayNew': stayNewBird(state, t, events); break;
@@ -2897,7 +2947,7 @@ export const actions = {
     const c = state.channel;
     if (!c.started) return fail('not_started');
     if (c.live) return fail('already_live');
-    if (state.homeStash) return fail('away');                   // v14: the feeder cam is at home; no new stream while away
+    if (onExpedition(state)) return fail('away');               // 1.29.0: no stream from the wilderness; from a stay's porch, yes
     const st = draftRig(state);
     const cells = openOnly(st, c.layout);
     if (!cells.some(Boolean)) return fail('empty_layout');
@@ -2932,6 +2982,7 @@ export const actions = {
       seq: 0, quietFrom: now, log: [], cost: layoutValue(needs).total, fed: 0, snack: 0, ads: 0, scrapsAt: null,
       vessels: st.vessels.slice(), roofs: st.roofs.slice(), decor: (c.rigs[st.id]?.decor || []).slice(), loc: st.loc.id, sign: c.sign || '',
       crit: null, critAt: null, critters: 0, critN: 0,
+      region: stayOf(state) ? stayOf(state).regionId : null, pausedAt: null,
     };
     L.peak = streamViewers(state, L, 0);
     L.nextAt = now + Math.round(between(state, T.stream.firstGuestMs));   // somebody is always quick to notice fresh food
@@ -3259,6 +3310,7 @@ export const actions = {
     if (!canAfford(state, price)) return fail('cannot_afford', { price });
     pay(state, price);
     leaveHome(state, now, events, { freezeSeed: true });        // v14: a wilderness trip; home pauses, your things stay there
+    pauseStream(state, now);                                   // 1.29.0: and a stream on air waits for you too
     const chances = expeditionChances(state, ex.id, guide);
     const found = [];
     for (const c of chances) if (rnd(state) < c.chance) found.push(c.speciesId);   // one draw per bird, in display order
@@ -4065,14 +4117,19 @@ export function streamForecast(state, { stageId, spots, rig: rigIn, location, ad
   }
   // advice the maths agrees with: every suggestion is a real change tried through the same forecast, kept only if it pays
   const advise = advice && !lefts && filled && pool.rows.length ? streamAdvice(state, st, cells, now, est, advice) : [];
+  // 1.29.0: a stream from a trip porch ends with the trip (Monti: "capped by any travel time limits"), and draws extra buzz
+  const stay0 = stayOf(state), L0 = c.live;
+  const tripStream = !!(stay0 && (L0 ? L0.region : true));
+  const tripCapMs = tripStream ? Math.max(0, stay0.endsAt - now) : null;
   return { stageId: st.id, stage: st, spots: cells, filled, units: needs.units, treats: needs.treats, totalUnits: needs.total,
     ready: short.ok, missing: short.missing, missingTreats: short.missingTreats, buyPrice: short.price,
-    guests, perHour, onStage: run.onStage, peakOnStage: run.peak, busy, busyWord: BUSY_WORDS.find(([v]) => busy < v)[1], estMs: run.ms, busyMs: run.busyMs, lasts,
+    guests, perHour, onStage: run.onStage, peakOnStage: run.peak, busy, busyWord: BUSY_WORDS.find(([v]) => busy < v)[1], estMs: tripCapMs === null ? run.ms : Math.min(run.ms, tripCapMs), busyMs: run.busyMs, lasts,
+    tripCapMs, buzz: tripStream ? T.stream.awayBuzz : 1,
     appeal: pool.appeal, appealWord: APPEAL_WORDS.find(([v]) => pool.appeal < v)[1],
     rareChance: run.rare, clipChance: est.clipChance, clipWord, estCoins: est.estCoins, earn: est.earn, foodCost: est.foodCost, net: est.net,
     fans: run.fans, fansPerHour: hours > 0 ? run.fans / hours : 0, value, vsMixed, bet, idleFoods, warnings,
     mood, centrepiece: pool.centrepiece, distinct: pool.distinct, mixPairs: pool.mixPairs, sameEdges: pool.sameEdges,
-    reason: state.homeStash && !live ? 'away' : !filled ? 'empty_layout' : !pool.rows.length ? 'no_guests' : null, tips, advice: advise,
+    reason: onExpedition(state) && !live ? 'away' : !filled ? 'empty_layout' : !pool.rows.length ? 'no_guests' : null, tips, advice: advise,
     rig: { vessels: st.vessels.slice(), roofs: st.roofs.slice(), location: st.loc.id, charm: st.charm, open: st.open.slice() },
     crashes: est.crashes, styles: est.styles };
 }
@@ -4300,6 +4357,7 @@ function streamFluid(state, st, cells, lefts, now, live = null) {
 export function streamInfo(state, now = state.lastTick) {
   const L = state.channel.live;
   if (!L) return null;
+  if (L.pausedAt != null) now = L.pausedAt;                    // 1.29.0: on hold for an expedition, frozen where it was
   const st = STAGE_BY_ID[L.stage];
   const spots = L.spots.map((s, i) => { if (!s) return null; const left = spotLeft(L, i, now); return { index: i, cell: { ...s.cell }, units: s.units, left, pct: s.units ? left / s.units : 0 }; });
   const birds = L.birds.filter(b => b.until > now).map(b => ({ ...b, pose: streamPose(b, now) }));
@@ -4324,7 +4382,8 @@ export function streamInfo(state, now = state.lastTick) {
     appeal: L.appeal, perHour: f.perHour, estEndAt: now + remainingMs, remainingMs, unitsLeft, wrapAt, snack: Math.floor(snack), cost: L.cost || 0,
     log: (L.log || []).map(e => ({ ...e })),
     vessels: (L.vessels || []).slice(), roofs: (L.roofs || []).slice(), decor: (L.decor || []).slice(), location: L.loc || 'backyard', sign: L.sign || '',
-    critter: L.crit && L.crit.until > now ? { ...L.crit } : null, critters: L.critters || 0 };
+    critter: L.crit && L.crit.until > now ? { ...L.crit } : null, critters: L.critters || 0,
+    paused: L.pausedAt != null, region: L.region || null, buzz: streamBuzz(L), tripEndsAt: L.region && stayOf(state) ? stayOf(state).endsAt : null };
 }
 /** A stream guest's pose: 'fly' as it lands and leaves, otherwise peck / perch / sing / fluff in 12 s slots. */
 export function streamPose(b, now) {
