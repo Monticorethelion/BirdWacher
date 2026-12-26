@@ -948,8 +948,11 @@ button.tv-slot:active { background: rgba(59,47,42,.08); }
 .tv-return .tv-tally-inv { margin: 2px 0 2px; }
 
 /* "Signs in the snow" (1.30.0): a lead from the snow part-fills the next clue pip; its words beside the pips; its diary page */
-.tv-x-pips i.part { background: linear-gradient(to right, var(--berry) var(--part, 50%), var(--cream) var(--part, 50%)); border-color: var(--berry); }
-.tv-x-pips i.sure.part { background: linear-gradient(to right, var(--sun) var(--part, 50%), var(--cream) var(--part, 50%)); }
+/* part of a clue (tracking in the snow): a clear pie wedge from twelve o'clock, a quarter or a half; the same look on the
+   desk, in the field notes and on the bank's end card (js/screens/signs.js) */
+@property --part { syntax: '<percentage>'; inherits: false; initial-value: 0%; }
+.tv-x-pips i.part { background: conic-gradient(var(--berry) 0 var(--part, 50%), var(--cream) 0); border-color: var(--berry); }
+.tv-x-pips i.sure.part { background: conic-gradient(var(--sun) 0 var(--part, 50%), var(--cream) 0); border-color: var(--sun); }
 .tv-x-meter > .tv-x-lead { font-family: var(--font-hand); font-size: 1.02rem; color: var(--berry-ink); }
 .tv-x-leadk { margin: 6px 0 2px; font-family: var(--font-hand); font-size: 1.1rem; color: var(--berry-ink); }
 .tv-x-leadscrap { transform: rotate(.8deg); }

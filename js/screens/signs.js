@@ -3,10 +3,11 @@
 // and the round is js/data/fieldsigns.js's signRound, seeded by the expedition's start, so reopening shows the same bank.
 //
 // Once per expedition: tap the signs the legend left among the other marks on the bank. A tap flips a sign to its name
-// (under it) and a one-line note (the legend's get an ink stamp; any other fades gently: no buzz, no fail screen). The
-// round is over when every one of the legend's signs is found; then trackSigns is dispatched once, the end card shows
-// the part of a clue it adds, and the rest of the marks are free to tap and read (that changes nothing). Closing the
-// sheet midway saves nothing. No timer, no sound, taps only. The player reads "clues", never "leads".
+// (on a tag under it) and a short note (in the intro's place above the bank, so nothing below the bank moves) (the legend's get an ink stamp on the tag; any other fades gently: no buzz, no
+// fail screen). The round is over when every one of the legend's signs is found; then trackSigns is dispatched once,
+// the end card (one warm ending: "Tracked!", the clue pips, a line) shows the part of a clue it adds, and the rest of
+// the marks are free to tap and read (that changes nothing). Closing the sheet midway saves nothing.
+// No timer, no sound, taps only. The player reads "clues", never "leads".
 import * as E from '../engine.js';
 import { SIGN_GAMES, signRound } from '../data/fieldsigns.js';
 import { signSVG, bankSVG, BANK_SLOTS } from '../art/signs.js';
@@ -34,8 +35,9 @@ const STAMP_SVG = '<svg viewBox="0 0 32 32" aria-hidden="true"><circle cx="16" c
   '<circle cx="12.8" cy="17" r="1.2" fill="currentColor"/><circle cx="19.2" cy="17" r="1.2" fill="currentColor"/><path d="M15 19.6L16 21.8L17 19.6Z" fill="currentColor"/></svg>';
 
 /**
- * The legend's clue pips for the end card: the clues held, then the part this round's tracking adds (it fills in),
- * spilling into the next pip when it completes one. Only pips up to the sure one.
+ * The legend's clue pips for the end card, in the same style as the travel card's and the field notes' (tv-x-pips): the
+ * clues held, then the part this round's tracking adds as a pie wedge that fills in (a quarter, a half), spilling into
+ * the next pip when it completes one. Only pips up to the sure one.
  */
 function endPipsHTML(held, need, leadBefore, points, per) {
   const pips = [];
@@ -44,10 +46,11 @@ function endPipsHTML(held, need, leadBefore, points, per) {
     if (i < held) from = to = 1;
     else if (i === held) { from = Math.min(1, leadBefore / per); to = Math.min(1, (leadBefore + points) / per); }
     else if (i === held + 1 && leadBefore + points > per) to = Math.min(1, (leadBefore + points - per) / per);
-    const grow = to > from;
-    pips.push(`<i class="${from >= 1 ? 'on' : ''}${i === need - 1 ? ' sure' : ''}${grow ? ' grow' : ''}"><s style="width:${Math.round(from * 100)}%"></s>${grow ? `<u style="--from:${Math.round(from * 100)}%;--to:${Math.round(to * 100)}%"></u>` : ''}</i>`);
+    const grow = to > from, part = (to > 0 && to < 1) || grow;
+    const cls = [to >= 1 ? 'on' : '', i === need - 1 ? 'sure' : '', part ? 'part' : '', grow ? 'grow' : ''].filter(Boolean).join(' ');
+    pips.push(`<i class="${cls}"${part || grow ? ` style="--part:${Math.round(to * 100)}%;--from:${Math.round(from * 100)}%"` : ''}></i>`);
   }
-  return `<span class="sg-clue-pips" role="img" aria-label="${held} ${held === 1 ? 'clue' : 'clues'} held, and part of the next">${pips.join('')}</span>`;
+  return `<span class="tv-x-pips sg-clue-pips" role="img" aria-label="${held} ${held === 1 ? 'clue' : 'clues'} held, and part of the next">${pips.join('')}</span>`;
 }
 
 /**
@@ -62,8 +65,10 @@ export function openSigns({ open, store, now, onDone = () => {} }) {
   const round = signRound(id, x.startedAt, xs.signs.clues);
   if (!game || !slots || !round) return null;
   const legend = legendOf(id), need = round.signs.filter(g => g.legend).length;
-  // the field guide opens by itself on the very first round (no clue or tracking yet); after that it is a small tab
+  // the field guide opens by itself on the very first round (no clue or tracking yet) and whenever a near lookalike
+  // (a sign with close: true) lies on the bank; otherwise it is a small folded tab
   const first = !(xs.signs.clues > 0) && !(xs.signs.lead > 0);
+  const guideOpen = first || round.signs.some(g => g.close);
   const per = xs.signs.leadPerClue || 4, leadBefore = xs.signs.lead || 0, heldBefore = xs.signs.clues || 0;
   const opt = (E.expeditionOptions(s) || []).find(o => o.expeditionId === id);
   const pityAt = (opt && opt.pityAt) || E.TUNING.expedition.pityClues;
@@ -72,18 +77,16 @@ export function openSigns({ open, store, now, onDone = () => {} }) {
   const signsHTML = round.signs.map((g, i) => {
     const p = slots[i % slots.length];
     return `<button class="sg-sign${p.far ? ' far' : ''}" data-i="${i}" style="left:${((p.x - p.s / 2) / W * 100).toFixed(2)}%;top:${((p.y - p.s / 2) / H * 100).toFixed(2)}%;width:${(p.s / W * 100).toFixed(2)}%;height:${(p.s / H * 100).toFixed(2)}%;--r:${p.r}deg" aria-label="A mark in the snow, ${i + 1} of ${round.signs.length}">
-      <span class="sg-sign-art">${signSVG(g.id, { size: 100 })}</span><span class="sg-tag" hidden></span><i class="sg-stamp" aria-hidden="true" hidden>${STAMP_SVG}</i></button>`;
+      <span class="sg-sign-art">${signSVG(g.id, { size: 100 })}</span><span class="sg-tag" hidden><span class="sg-tag-name"></span><i class="sg-stamp" aria-hidden="true" hidden>${STAMP_SVG}</i></span></button>`;
   }).join('');
   const sheet = open(`<div class="sg" data-x="${esc(id)}">
     <h2 class="label sg-title">${esc(game.title)}</h2>
-    <p class="note sg-intro">${esc(game.intro)}</p>
-    <details class="sg-guide"${first ? ' open' : ''}><summary><span>Field guide</span><span class="sg-guide-more">: what ${esc(legend)} leaves</span></summary>
+    <p class="sg-say" aria-live="polite"><span class="note sg-intro">${esc(game.intro)}</span></p>
+    <details class="sg-guide"${guideOpen ? ' open' : ''}><summary><span class="sg-guide-chev" aria-hidden="true">▸</span><span>Field guide</span><span class="sg-guide-more">: what ${esc(legend)} leaves</span></summary>
       <ul>${game.guide.map(l => `<li>${esc(l)}</li>`).join('')}</ul></details>
     <div class="sg-bank" role="group" aria-label="The stream bank">${bankSVG(id, { timeOfDay: tod })}${signsHTML}</div>
-    <div class="sg-foot">
-      <p class="sg-count"><span class="sg-pips" aria-hidden="true">${'<i></i>'.repeat(need)}</span><span class="sg-count-text"></span></p>
-      <p class="sg-log" aria-live="polite">Tap the signs ${esc(legend)} left. Take your time.</p>
-    </div>
+    <p class="sg-count"><span class="sg-pips" aria-hidden="true">${'<i></i>'.repeat(need)}</span><span class="sg-count-text"></span></p>
+    <p class="sg-peek" aria-live="polite" hidden></p>
     <div class="sg-end" hidden></div>
   </div>`);
   if (!sheet) return null;
@@ -91,7 +94,7 @@ export function openSigns({ open, store, now, onDone = () => {} }) {
   el.classList.add('sg-sheet');
   let found = 0, wrong = 0, over = false;
   const count = () => {
-    $('.sg-count-text').textContent = `${found} of ${need} of its signs`;
+    $('.sg-count-text').textContent = `${found} of ${need} found`;
     el.querySelectorAll('.sg-pips i').forEach((p, i) => p.classList.toggle('on', i < found));
   };
   count();
@@ -100,8 +103,8 @@ export function openSigns({ open, store, now, onDone = () => {} }) {
       if (b.classList.contains('flipped')) return;
       const g = round.signs[Number(b.dataset.i)];
       if (!g) return;
-      const tag = b.querySelector('.sg-tag'), log = $('.sg-log');
-      tag.textContent = g.name; tag.hidden = false;
+      const tag = b.querySelector('.sg-tag'), log = over ? $('.sg-peek') : $('.sg-say');
+      tag.querySelector('.sg-tag-name').textContent = g.name; tag.hidden = false;
       if (!reduceMotion()) b.classList.add('flip');
       if (over) {
         // the round is scored: the rest are free to read, and change nothing
@@ -112,7 +115,7 @@ export function openSigns({ open, store, now, onDone = () => {} }) {
       }
       b.classList.add('flipped', g.legend ? 'right' : 'miss');
       if (g.legend) { b.querySelector('.sg-stamp').hidden = false; found++; }
-      else { wrong++; setTimeout(() => b.classList.add('tag-fade'), 2000); }   // the name fades; the note stays in the log
+      else { wrong++; setTimeout(() => b.classList.add('tag-fade'), 2000); }   // the name fades; the note stays above the bank
       b.setAttribute('aria-label', `${g.name}: ${g.note}${g.legend ? ` One of ${legend}'s signs.` : ''}`);
       log.innerHTML = `<b class="${g.legend ? 'right' : 'miss'}">${esc(g.name)}:</b> ${esc(g.note)}${g.legend ? '' : ` <span class="sg-gentle">Not ${esc(legend)}'s.</span>`}`;
       count();
@@ -123,13 +126,15 @@ export function openSigns({ open, store, now, onDone = () => {} }) {
     over = true;
     el.querySelectorAll('.sg-sign:not(.flipped)').forEach(b => b.classList.add('rest'));
     const r = store.dispatch('trackSigns', { wrong });
-    const sharp = r.ok ? !!r.sharp : !wrong;
+    const clean = r.ok ? !!r.sharp : !wrong;
     const end = $('.sg-end');
     let body;
     if (r.ok) {
-      body = `<span class="stamp sg-end-stamp">${sharp ? 'Sharp eyes!' : 'Tracked'}</span>
-        <p class="sg-end-line">${esc(sharp ? game.done.sharp : game.done.clumsy)}</p>
-        <div class="sg-end-clue">${heldBefore < pityAt ? endPipsHTML(heldBefore, pityAt, leadBefore, r.points, per) : ''}<span>${esc(cap(clueShare(r.points, per)))} toward ${esc(legend)}.</span></div>`;
+      // one warm ending whichever way it went: the stamp, the clue pips filling in, one line; a round with no wrong tap
+      // earns a small gold line, not a grade
+      body = `<span class="stamp sg-end-stamp">${esc(game.done.stamp)}</span>
+        <div class="sg-end-clue">${heldBefore < pityAt ? endPipsHTML(heldBefore, pityAt, leadBefore, r.points, per) : ''}<span class="sg-end-line">${esc(cap(clueShare(r.points, per)))} toward ${esc(legend)}.</span></div>
+        ${clean ? `<p class="sg-end-clean">${esc(game.done.clean)}</p>` : ''}`;
     } else {
       const why = r.error === 'expedition_over' ? 'The trip wrapped up before I got back to the hide. No clue this time, but I know these signs now.'
         : r.error === 'already_tracked' ? 'I already tracked this bank this trip.'
@@ -142,9 +147,12 @@ export function openSigns({ open, store, now, onDone = () => {} }) {
     end.querySelector('[data-act="sg-done"]').onclick = () => sheet.close();
     const show = () => {
       if (!el.isConnected) return;
+      // the guide keeps its place, so the bank does not jump; only the count under the bank gives way to the card
       $('.sg-count').hidden = true;
-      $('.sg-guide').hidden = true;
-      $('.sg-log').innerHTML = `<span class="sg-gentle">The other marks are free to read now: tap any of them.</span>`;
+      // under the bank, where the count was: the other marks are free to read now, and their notes show here
+      const pk = $('.sg-peek');
+      if (!pk.textContent) pk.innerHTML = `<span class="sg-gentle">The other marks are free to read now: tap any of them.</span>`;
+      pk.hidden = false;
       end.hidden = false;
       if (!reduceMotion()) end.classList.add('in');
       end.scrollIntoView({ block: 'nearest', behavior: reduceMotion() ? 'auto' : 'smooth' });

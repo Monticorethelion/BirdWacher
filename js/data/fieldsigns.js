@@ -4,11 +4,11 @@
 //
 // Once per expedition, while it is out, you walk the stream bank and tap the signs the legend left among other marks in
 // the snow. The round always ends well (it is over when every one of the legend's signs is found); a round with no wrong
-// tap is "sharp" and gives half a clue, any other round a quarter (engine: TUNING.expedition.signs, action trackSigns;
+// tap ("sharp" to the engine) gives half a clue, any other round a quarter (engine: TUNING.expedition.signs, action trackSigns;
 // the engine calls these points "lead"). They add up to clues, so a player who tracks well meets the legend sooner.
 // The player only ever reads "clues": never "lead".
 //
-// SIGN_GAMES[expeditionId] = { title, intro, guide: [lines], done: {sharp, clumsy}, signs: [Sign] }
+// SIGN_GAMES[expeditionId] = { title, intro, guide: [lines], done: {stamp, clean}, signs: [Sign] }
 // Sign: { id, legend (left by the legend), close (a near lookalike: only in later rounds), name (shown once tapped),
 //         note (one line once tapped) }
 // signRound(expeditionId, seed, clues) -> { signs: [Sign...] } in screen order (left to right, near to far), or null.
@@ -24,9 +24,9 @@ export const SIGN_GAMES = {
       'Long pellets packed with fish bones',
       'Big barred feathers, stiff at the edge: it hunts fish, so it never needed to fly quietly',
     ],
-    done: {
-      sharp: 'Every sign, and not one wrong.',
-      clumsy: 'Every sign found in the end.',
+    done: {   // one warm ending for every round; `clean` is the small gold line for a round with no wrong tap
+      stamp: 'Tracked!',
+      clean: 'Not one wrong step',
     },
     signs: [
       { id: 'owl_prints', legend: true, close: false, name: 'Fish owl prints',

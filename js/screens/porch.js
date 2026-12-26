@@ -352,7 +352,7 @@ export function mount(el, ctx) {
         <button class="btn secondary small pb-wild-kit">Field notes &amp; route</button>
       </div>
       <div class="pb-actions">
-        <button class="btn sun small pb-wild-track" hidden>Walk the bank</button>
+        <button class="btn secondary small pb-wild-track" hidden aria-label="Walk the bank, once this trip"><svg class="pb-track-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 17L5 11.6M7 17L9.4 11.8M7 17L10.6 19.4M7 17L4.6 18.4M16.4 9.4L14.6 4M16.4 9.4L18.8 4.2M16.4 9.4L20 11.8M16.4 9.4L14 10.8"/></svg><span class="pb-track-t"><span>Walk the bank</span><small>once this trip</small></span></button>
         <button class="btn sun small pb-collect" hidden></button>
       </div>
     </div>

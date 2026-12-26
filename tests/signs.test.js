@@ -43,7 +43,7 @@ test('sign data: Hokkaido has a game; every round is 3 of the legend\'s signs an
   for (const [id, g] of Object.entries(SIGN_GAMES)) {
     assert.ok(EXPEDITION_BY_ID[id], id);
     for (const k of ['title', 'intro']) assert.ok(g[k].length > 5);
-    assert.ok(g.guide.length >= 3 && g.done.sharp && g.done.clumsy);
+    assert.ok(g.guide.length >= 3 && g.done.stamp && g.done.clean);
     assert.ok(g.signs.filter(x => x.legend).length >= ROUND.legend);
     assert.ok(g.signs.filter(x => !x.legend && !x.close).length >= ROUND.others);
     assert.ok(g.signs.filter(x => x.close).length >= ROUND.closeAt.length);

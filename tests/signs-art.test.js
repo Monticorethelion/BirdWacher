@@ -87,7 +87,7 @@ test('the words for tracking: the player reads parts of a clue, never "lead"', (
   // nothing the player reads says "lead"
   for (const html of [leadMeterHTML(o), leadNotesHTML({ leadPoints: 1, lead: 1 }), page]) assert.doesNotMatch(html.replace(/class="[^"]*"/g, ''), /\blead/i);
   for (const g of Object.values(SIGN_GAMES)) {
-    for (const t of [g.title, g.intro, ...g.guide, g.done.sharp, g.done.clumsy, ...g.signs.flatMap(x => [x.name, x.note])]) assert.doesNotMatch(t, /\blead/i, t);
+    for (const t of [g.title, g.intro, ...g.guide, g.done.stamp, g.done.clean, ...g.signs.flatMap(x => [x.name, x.note])]) assert.doesNotMatch(t, /\blead/i, t);
     assert.ok(!g.signs.some(x => /barred owl/i.test(x.name)), 'no sign is named after the barred owl (a real species)');
   }
 });
