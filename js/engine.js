@@ -1533,6 +1533,11 @@ function streamViewers(state, L, birdsOnStage) {
 }
 /** A stream from a trip porch draws extra buzz (1.29.0; Monti: "Streams while traveling should generate some additional buzz"). */
 const streamBuzz = L => (L && L.region ? T.stream.awayBuzz : 1);
+/** For a forecast: the stay a stream would run in (the one on air, if it started there; else the one you are on), or null. */
+function tripOfStream(state) {
+  const st = stayOf(state), L = state.channel.live;
+  return st && (L ? L.region : true) ? st : null;
+}
 /** The birds a stream draws on: a trip porch's own birds for a stream started there (or being planned there), else your home list. */
 function streamBirds(state) {
   const L = state.channel.live, st = stayOf(state);
@@ -4118,8 +4123,7 @@ export function streamForecast(state, { stageId, spots, rig: rigIn, location, ad
   // advice the maths agrees with: every suggestion is a real change tried through the same forecast, kept only if it pays
   const advise = advice && !lefts && filled && pool.rows.length ? streamAdvice(state, st, cells, now, est, advice) : [];
   // 1.29.0: a stream from a trip porch ends with the trip (Monti: "capped by any travel time limits"), and draws extra buzz
-  const stay0 = stayOf(state), L0 = c.live;
-  const tripStream = !!(stay0 && (L0 ? L0.region : true));
+  const stay0 = tripOfStream(state), tripStream = !!stay0;
   const tripCapMs = tripStream ? Math.max(0, stay0.endsAt - now) : null;
   return { stageId: st.id, stage: st, spots: cells, filled, units: needs.units, treats: needs.treats, totalUnits: needs.total,
     ready: short.ok, missing: short.missing, missingTreats: short.missingTreats, buyPrice: short.price,
@@ -4170,7 +4174,7 @@ function streamEstimate(state, st, cells, lefts, now, live) {
   const crashes = st.loc ? st.loc.critterPerHour * (treat ? CR.treatMult : 1) * Math.max(0, hours - CR.firstMs / HOUR) : 0;
   if (crashes >= 0.7 && run.onStage >= 1) bestScore = Math.max(bestScore, Math.min(CR.scoreMax, CR.score + CR.perScared * run.onStage));
   const rook = rookieMult(state);
-  const ad = S.adPerRootSub * Math.sqrt(Math.max(0, c.subscribers)) * pool.appeal * st.viewers * (st.loc ? st.loc.viewers : 1) * rook;
+  const ad = S.adPerRootSub * Math.sqrt(Math.max(0, c.subscribers)) * pool.appeal * st.viewers * (st.loc ? st.loc.viewers : 1) * rook * (tripOfStream(state) ? S.awayBuzz : 1);
   const clipCoins = bestScore ? S.clipCoins * bestScore * (1 + Math.sqrt(c.subscribers) / S.clipRootDiv) : 0;
   const earn = { tips: Math.round(run.tips), ads: Math.round(ad * hours), snack: Math.round(run.snack), clip: Math.round(clipCoins) };
   const estCoins = earn.tips + earn.ads + earn.snack + earn.clip;
@@ -4261,11 +4265,12 @@ function streamFluid(state, st, cells, lefts, now, live = null) {
   const left = cells.map((cell, i) => (cell ? Math.max(0, lefts[i] || 0) : 0));
   const full = cells.map(cell => cellUnits(st, cell) || 1);
   const out = { ms: 0, birds: 0, parties: 0, species: {}, rare: 0, tips: 0, snack: 0, fed: 0, fans: 0, onStage: 0, peak: 0, busyMs: null, lasts: cells.map(() => null), left };
-  const rook = rookieMult(state), tipMult = (1 + Math.sqrt(c.subscribers) / S.tipRootDiv) * rook, mult = streamMult(state);
+  const trip = tripOfStream(state), buzz = trip ? S.awayBuzz : 1;   // 1.29.0: a trip stream draws extra buzz and ends with the trip
+  const rook = rookieMult(state), tipMult = (1 + Math.sqrt(c.subscribers) / S.tipRootDiv) * rook * buzz, mult = streamMult(state) * buzz;
   const all = live ? live.all : cells.filter(Boolean).length;
   const thr = scrapsAt(all);
   let scraps = live && live.scrapsLeftMs != null ? Math.max(0, live.scrapsLeftMs) / HOUR : null;
-  const capH = (S.maxMs - (live ? live.elapsedMs || 0 : 0)) / HOUR;
+  const capH = Math.min((S.maxMs - (live ? live.elapsedMs || 0 : 0)) / HOUR, trip ? Math.max(0, trip.endsAt - now) / HOUR : Infinity);
   let t = 0, occ = 0;
   for (let phase = 0; phase <= n; phase++) {
     const liveCells_ = cells.map((cell, i) => (cell && left[i] > 1e-6 ? cell : null));

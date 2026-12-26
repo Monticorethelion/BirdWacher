@@ -2,7 +2,7 @@
 import * as E from '../engine.js';
 import { count, withA } from '../ui.js';
 import { ITEM_BY_ID, ITEMS, STAGE_BY_ID, TREAT_BY_ID, STREAM_TREATS, STREAM_STYLES, STYLE_WORD, STREAM_LAYERS, VESSEL_BY_ID, LOCATION_BY_ID } from '../data/items.js';
-import { BIRD_BY_ID, REGIONS } from '../data/birds.js';
+import { BIRDS, BIRD_BY_ID, REGIONS } from '../data/birds.js';
 import { itemSVG, treatSVG, camFoodSVG, camFoodInner, vesselSVG, decorSVG, camSpotPoint, camLayerSVG, critterSVG, camSlotBox, camSlotPos, camDecorPos, camBirdW, camBirdLen, camCritterW, camPerchPoints, camMomentSVG } from '../art/items.js';
 import { birdSVG } from '../art/bird.js';
 import { camPlaceSVG, camPlaceFrontSVG, camPlaceLight } from '../art/scenery.js';
@@ -159,13 +159,14 @@ const cap = t => t.charAt(0).toUpperCase() + t.slice(1);
 const clipArt = (clip, size) => (clip.kind === 'critter' ? critterSVG(clip.critter, { size, pose: 'sit' }) : birdSVG(clip.speciesId, { size, pose: clip.kind === 'squabble' ? 'fluff' : 'sing' }));
 
 function channelHeadHTML(state, info) {
+  const n = info.streams + (info.live ? 1 : 0);   // the stream on air (or on hold) counts too, so the header agrees with its "aired" line
   return `<section class="st-channel paper">
     <i class="tape blue"></i>
     <div class="st-chead">
       <span class="st-avatar sticker">${birdSVG(state.homeList[0], { size: 52, pose: 'sing', props: false })}</span>
       <div class="grow">
         <h2 class="st-cname">${esc(info.name)}</h2>
-        <div class="st-csub"><b data-t="subs">${fmtNum(info.subscribers)}</b> fans · ${info.streams} stream${info.streams === 1 ? '' : 's'}${info.live ? (state.channel.live && state.channel.live.pausedAt != null ? ' · <b class="st-livetag hold">on hold</b>' : ' · <b class="st-livetag">on air</b>') : ''}</div>
+        <div class="st-csub"><b data-t="subs">${fmtNum(info.subscribers)}</b> fans · ${n} stream${n === 1 ? '' : 's'}${info.live ? (state.channel.live && state.channel.live.pausedAt != null ? ' · <b class="st-livetag hold">on hold</b>' : ' · <b class="st-livetag">on air</b>') : ''}</div>
       </div>
       <button class="st-rename" data-act="rename" aria-label="Rename channel">✎</button>
     </div>
@@ -340,7 +341,7 @@ function setupSceneHTML(state, info, now) {
   const st = info.stage;
   return camSceneHTML(state, { stage: st, vessels: info.rig.vessels, roofs: info.rig.roofs, decor: info.rig.decor, sign: info.sign, location: info.location,
     foods: setupFoods(state, st), mode: 'setup', select: mode === 'food' || mode === 'vessel' ? selSlot : -1, decorMode: mode === 'decor',
-    regionId: E.porchRegionOf(state), tag: E.awayFromHome(state) && !E.onExpedition(state) ? `trip buzz x${E.TUNING.stream.awayBuzz}` : '' }, now);
+    regionId: E.porchRegionOf(state), tag: E.awayFromHome(state) && !E.onExpedition(state) ? buzzWord() : '' }, now);
 }
 const DOTS = v => (v >= 1.3 ? 3 : v >= 1.05 ? 2 : v >= 0.85 ? 1 : 0);
 function suitsHTML(suits) {
@@ -483,20 +484,22 @@ function warnShort(w) {
 /** The three headline readouts right under the cam, so every tap shows its effect. */
 const AWAY_LINE = "The feeder cam waits at home while you're out in the wild.";   // 1.29.0: no new stream on an expedition (a stay can go live)
 /** A place's name for the studio's lines ("the English Hedgerow"). */
+/** One form for the trip's extra buzz everywhere: "trip buzz +50%". */
+const buzzWord = (b = E.TUNING.stream.awayBuzz) => `trip buzz +${Math.round((b - 1) * 100)}%`;
 const placeName = id => { const r = REGIONS.find(x => x.id === id); return r ? `the ${r.name}` : 'your trip'; };
-/** Before going live on a stay: the place's birds come, a new place draws extra buzz, and the stream ends with the trip. */
-function tripNoteHTML(state, f) {
-  if (f.tripCapMs == null) return '';
+/** On a stay, one line above the cam before going live: where you'd be live from and when it ends (a live countdown). */
+function tripSoonHTML(state, now) {
   const st = state.trip;
-  const where = placeName(E.porchRegionOf(state));
-  const ends = st && st.endsAt ? `<span data-exp="${st.endsAt}">${fmtDuration(f.tripCapMs)}</span>` : esc(fmtDuration(f.tripCapMs));
-  return `<p class="note center st-tripnote">${icon('studio')} Live from ${esc(where)}: the birds here come, and somewhere new draws extra buzz (+${Math.round((f.buzz - 1) * 100)}% viewers, fans and tips). It ends with your trip in ${ends}.</p>`;
+  if (!E.awayFromHome(state) || E.onExpedition(state) || !st || !st.endsAt) return '';
+  return `<p class="st-tripline st-tripsoon">${icon('studio')} Live from ${esc(placeName(E.porchRegionOf(state)))} · ends with your trip in <span data-exp="${st.endsAt}">${fmtDuration(st.endsAt - now)}</span></p>`;
 }
+/** On a stay the fans and profit readouts already count the trip buzz: a small tag in the sticker's colour says so. */
+const buzzMark = f => (f.buzz > 1 ? `<i class="st-buzzmark" title="${buzzWord(f.buzz)}">+${Math.round((f.buzz - 1) * 100)}%</i>` : '');
 function miniHTML(f) {
   if (f.reason === 'away') return `<span class="st-mnote">${AWAY_LINE}</span>`;
   if (f.reason === 'empty_layout') return '<span class="st-mnote">Pick a food, then tap a nook.</span>';
   if (f.reason === 'no_guests') return '<span class="st-mwarn">! nobody here eats this</span>';
-  return `<span data-fk="lasts"><small>lasts</small><b>~${hoursShort(f.estMs)}</b></span><span data-fk="birds"><small>birds</small><b>${fmtRate(f.perHour)}/h</b></span><span data-fk="fans"><small>fans</small><b>+${fmtNum(Math.round(f.fans))}</b></span><span data-fk="earn" class="${f.net < 0 ? 'st-neg' : ''}"><small>profit</small><b>${icon('coin')}${signed(f.net)}</b></span>`;
+  return `<span data-fk="lasts"><small>lasts</small><b>~${hoursShort(f.estMs)}</b></span><span data-fk="birds"><small>birds</small><b>${fmtRate(f.perHour)}/h</b></span><span data-fk="fans"><small>fans${buzzMark(f)}</small><b>+${fmtNum(Math.round(f.fans))}</b></span><span data-fk="earn" class="${f.net < 0 ? 'st-neg' : ''}"><small>profit${buzzMark(f)}</small><b>${icon('coin')}${signed(f.net)}</b></span>`;
 }
 /** The bet in coins: what the stream should bring in, the food it uses up, and the profit, plus the trade-off against free mixed seed. */
 function betHTML(f) {
@@ -593,7 +596,7 @@ function buyNote(f) {
 function goLiveHTML(state, f) {
   if (f.reason === 'away') return `<div class="st-gobar"><button class="btn berry st-golive" disabled>${icon('studio')} Go live</button></div>
     <p class="note center st-uses st-away">${AWAY_LINE}</p>`;
-  if (f.reason) return `<div class="st-gobar"><button class="btn berry st-golive" disabled>${icon('studio')} Go live</button></div>${tripNoteHTML(state, f)}`;
+  if (f.reason) return `<div class="st-gobar"><button class="btn berry st-golive" disabled>${icon('studio')} Go live</button></div>`;
   const can = f.ready || E.canAfford(state, f.buyPrice);
   const risky = f.warnings.filter(w => w.kind === 'dead' || w.kind === 'loss');
   const free = Object.keys(f.units).every(id => ITEM_BY_ID[id].free) && !Object.keys(f.treats).length;
@@ -604,7 +607,7 @@ function goLiveHTML(state, f) {
     </div>`;
   const w = shortWords(f);
   return `<div class="st-gobar"><button class="btn berry st-golive ${risky.length ? 'risky' : ''}" data-act="golive" ${risky.length ? 'data-risky="1"' : ''} ${can ? '' : 'disabled'}>${icon('studio')} Go live${f.ready ? '' : ` · buy for ${fmtNum(f.buyPrice.coins)}`}</button></div>
-    <p class="note center st-uses">${f.ready ? `Uses ${count(f.totalUnits, 'scoop')}${free ? ' of free mixed seed' : ' from the pantry'}${Object.keys(f.treats).length ? ' and the treats' : ''}. Leftovers come back.` : can ? `Short of ${esc(w.list)}: bought as you go live.${buyNote(f)}` : `Short of ${esc(w.list)} and not enough coins: use what is in the pantry.`}</p>${tripNoteHTML(state, f)}`;
+    <p class="note center st-uses">${f.ready ? `Uses ${count(f.totalUnits, 'scoop')}${free ? ' of free mixed seed' : ' from the pantry'}${Object.keys(f.treats).length ? ' and the treats' : ''}. Leftovers come back.` : can ? `Short of ${esc(w.list)}: bought as you go live.${buyNote(f)}` : `Short of ${esc(w.list)} and not enough coins: use what is in the pantry.`}</p>`;
 }
 /** The bar at the bottom: Go live, and Done in front of it while one part is open. */
 function goBarHTML(state, f) {
@@ -685,6 +688,7 @@ function setupHTML(state, now) {
   return `<section class="st-setup paper ${fresh ? 'fresh' : ''}">
     <i class="tape mint"></i>
     <h3 class="st-mtitle">Set up the cam</h3>
+    ${tripSoonHTML(state, now)}
     ${cam}
     <p class="st-locnote note">Tap a vessel to fill it.</p>
     ${mini}
@@ -796,10 +800,10 @@ function holdHTML(state, si) {
       <span class="st-loctag">${esc(loc.name)}</span>
       <span class="stamp st-holdstamp">back soon</span>
     </div></div>
-    <p class="st-holdline">On hold till you're back from the wild.</p>
-    <p class="note st-holdnote">The cam waits just as it was, with the food still out. It picks up again when you're home.</p>
+    <p class="st-holdline">On hold${si.remainingMs > 0 ? `, with ~${hoursShort(si.remainingMs)} left` : ''}. It picks up when you're home.</p>
+    <p class="note st-holdnote">The cam waits just as it was, with the food still out.</p>
     <div class="st-livestats">
-      <span><small>on air</small><b>${hoursShort(si.elapsedMs)}</b></span>
+      <span><small>aired</small><b>${hoursShort(si.elapsedMs)}</b></span>
       <span><small>guests</small><b>${fmtNum(si.guestCount)} · ${si.species} kind${si.species === 1 ? '' : 's'}</b></span>
       <span><small>new fans</small><b>+${Math.floor(si.subs)}</b></span>
       <span><small>earned</small><b>${icon('coin')}<em>${fmtNum(si.coins)}</em></b></span>
@@ -814,13 +818,13 @@ function liveHTML(state, now) {
   const loc = LOCATION_BY_ID[si.location] || LOCATION_BY_ID.backyard;
   const foods = si.spots.map(s => (s ? { cell: s.cell, fill: bucket(s.pct) } : null));
   // 1.29.0: live from a trip porch (its birds, extra buzz, ends with the trip), or a home stream carrying on while you travel
-  const trip = si.region ? `<p class="st-tripline">${icon('star')} Live from ${esc(placeName(si.region))}: somewhere new, so extra buzz (+${Math.round((si.buzz - 1) * 100)}%).${si.tripEndsAt ? ` Ends with your trip in <span data-exp="${si.tripEndsAt}">${fmtDuration(si.tripEndsAt - now)}</span>.` : ''}</p>`
+  const trip = si.region ? `<p class="st-tripline">${icon('star')} Live from ${esc(placeName(si.region))}: somewhere new, so ${buzzWord(si.buzz)}.${si.tripEndsAt ? ` Ends with your trip in <span data-exp="${si.tripEndsAt}">${fmtDuration(si.tripEndsAt - now)}</span>.` : ''}</p>`
     : E.awayFromHome(state) ? '<p class="note st-tripline home">Still streaming from home while you travel.</p>' : '';
   return `<section class="st-live paper">
     <i class="tape pink"></i>
     <div class="st-tv"><div class="st-tvscreen on">
       ${camSceneHTML(state, { stage: st, vessels: si.vessels, roofs: si.roofs, decor: si.decor, sign: si.sign, location: si.location, foods, mode: 'live', regionId: si.region }, now)}
-      <span class="st-onair live"><i></i>LIVE</span>${si.region ? `<span class="st-buzztag">trip buzz x${si.buzz}</span>` : ''}
+      <span class="st-onair live"><i></i>LIVE</span>${si.region ? `<span class="st-buzztag">${buzzWord(si.buzz)}</span>` : ''}
       <span class="st-watch">${icon('eye')}<b data-t="viewers">${si.viewers}</b></span>
       <span class="st-loctag">${esc(loc.name)}</span>
       <span class="st-camtag" data-t="camtag">cam 1</span>
@@ -1316,6 +1320,9 @@ function cameraHTML(state) {
 const RARITY_WORD = ['', 'common', 'uncommon', 'scarce', 'rare', 'very rare']; // same words as the porch, journal and travel screens
 const SIZE_WORD = { s: 'small', m: 'medium-sized', l: 'big' };
 const isOn = (state, id) => state.homeList.includes(id) && !state.hidden[id];
+/** On a stay (porch moved to another place): every bird of that place may come, so tips use them, not the home list. */
+const onStay = state => E.awayFromHome(state) && !E.onExpedition(state);
+const porchBirds = state => onStay(state) ? BIRDS.filter(b => b.region === E.porchRegionOf(state)).map(b => b.id) : state.homeList.filter(id => isOn(state, id));
 function groupHas(group, b) {
   if (!group || group.kind === 'any') return true;
   if (group.kind === 'region') return b.region === group.value;
@@ -1330,7 +1337,7 @@ function cheapestFeederFor(seedId) {
 function comingNow(state) {
   const out = {};
   try { for (const r of E.ratePreview(state, {}).rows) if (r.perHour > 0.001) out[r.speciesId] = r; } catch {}
-  for (const id of state.homeList) if (BIRD_BY_ID[id].night && isOn(state, id)) out[id] = { speciesId: id, why: 'night' };   // an owl needs nothing but the dark
+  for (const id of porchBirds(state)) if (BIRD_BY_ID[id].night) out[id] = { speciesId: id, why: 'night' };   // an owl needs nothing but the dark
   return out;
 }
 /** Best and usual stars my camera bag manages (optionally with extra gear). */
@@ -1390,7 +1397,7 @@ export function fmtEta(h) {
 export function attractSteps(state, speciesId) {
   const b = BIRD_BY_ID[speciesId]; const steps = [];
   if (!b) return steps;
-  if (state.hidden[speciesId]) steps.push({ kind: 'unhide', rank: 0, text: `Switch the ${b.name} back on in your journal` });
+  if (state.hidden[speciesId] && !onStay(state)) steps.push({ kind: 'unhide', rank: 0, text: `Switch the ${b.name} back on in your journal` });
   const hung = ITEM_BY_ID[state.porch.feeder.itemId];
   b.diet.forEach((sd, i) => {
     if (sd === 'mixed_seed') return;
@@ -1425,11 +1432,11 @@ function easiestTarget(state, ids) {
   }
   return best;
 }
-/** Plain wording of a grant's task (no jargon). */
-export function grantTask(g) {
+/** Plain wording of a grant's task (no jargon). `away`: on a trip, so a task tied to home names the home porch. */
+export function grantTask(g, away = false) {
   const p = g.params || {};
-  if (g.type === 'log_visits') return `Count ${g.goal} visits from the ${birdName(p.speciesId)} to your porch.`;
-  if (g.type === 'photo_group') return `Photograph ${g.goal} different ${groupWords(p.group)}. Trail-cam snaps count too.`;
+  if (g.type === 'log_visits') return `Count ${g.goal} visits from the ${birdName(p.speciesId)} to your ${away ? 'home ' : ''}porch.`;
+  if (g.type === 'photo_group') return `Photograph ${g.goal} different ${groupWords(p.group)}${away && E.grantAtHomeOnly(g) ? ' at your home porch' : ''}. Trail-cam snaps count too.`;
   if (g.type === 'quality_photo') return `Send in a ${p.minQuality}-star photo of a bird that is ${RARITY_WORD[p.minRarity]} or rarer.`;
   return `Keep the feeder cam rolling: ${p.hours} hours with a bird in frame.`;
 }
@@ -1463,7 +1470,7 @@ export function grantHelp(state, g, now, comes = comingNow(state)) {
     }
   } else if (g.type === 'photo_group') {
     const done = new Set(g.species || []);
-    const members = state.homeList.filter(id => isOn(state, id) && groupHas(p.group, BIRD_BY_ID[id]));
+    const members = porchBirds(state).filter(id => groupHas(p.group, BIRD_BY_ID[id]));
     out.birds = members.map(id => ({ id, comes: !!comes[id], done: done.has(id) }))
       .sort((a, b) => (b.done - a.done) || (b.comes - a.comes) || (BIRD_BY_ID[a.id].rarity - BIRD_BY_ID[b.id].rarity));
     const left = Math.max(0, g.goal - done.size);
@@ -1476,7 +1483,7 @@ export function grantHelp(state, g, now, comes = comingNow(state)) {
       if (tid) { out.lines.push(`Easiest to add: the ${birdName(tid)}. It eats ${dietWords(BIRD_BY_ID[tid])}.`); out.steps = attractSteps(state, tid).slice(0, 2); }
     }
   } else if (g.type === 'quality_photo') {
-    const members = state.homeList.filter(id => isOn(state, id) && BIRD_BY_ID[id].rarity >= p.minRarity);
+    const members = porchBirds(state).filter(id => BIRD_BY_ID[id].rarity >= p.minRarity);
     out.birds = members.map(id => ({ id, comes: !!comes[id] })).sort((a, b) => b.comes - a.comes);
     const cam = cameraStars(state);
     const coming = out.birds.filter(x => x.comes);
@@ -1484,7 +1491,7 @@ export function grantHelp(state, g, now, comes = comingNow(state)) {
     else {
       out.ready = false;
       const tid = easiestTarget(state, out.birds.map(x => x.id));
-      out.lines.push(tid ? `None of these visit yet. Easiest: the ${birdName(tid)}, which eats ${dietWords(BIRD_BY_ID[tid])}.` : 'No bird that rare is on your list yet.');
+      out.lines.push(tid ? `None of these visit yet. Easiest: the ${birdName(tid)}, which eats ${dietWords(BIRD_BY_ID[tid])}.` : (onStay(state) ? 'No bird that rare lives here.' : 'No bird that rare is on your list yet.'));
       if (tid) out.steps = attractSteps(state, tid).slice(0, 2);
     }
     out.lines.push(`My camera's best shot: ${count(cam.best, 'star')}${cam.best < p.minQuality ? ` (it needs ${p.minQuality})` : ''}. A singing or fluffed-up bird scores higher.`);
@@ -1589,8 +1596,8 @@ function sealSVG(color) {
 const grantWaitsNow = (state, g) => E.onExpedition(state) || (E.awayFromHome(state) && E.grantAtHomeOnly(g));
 /** What happens to grants while you travel, in a line under the heading. */
 function grantsAwayHTML(state) {
-  if (E.onExpedition(state)) return `<p class="note st-gaway">Out in the wild, every grant waits with its clock stopped, and new letters wait at home. All of it picks up when you're back.</p>`;
-  if (E.awayFromHome(state)) return `<p class="note st-gaway">On your trip, grants you can do anywhere carry on: photos and stream footage from here count. The ones tied to your home porch wait, clocks stopped, till you're home.</p>`;
+  if (E.onExpedition(state)) return `<p class="note st-gaway">Out in the wild, every grant waits, and its days don't count down while you're away. New letters wait at home. It all picks up when you're back.</p>`;
+  if (E.awayFromHome(state)) return `<p class="note st-gaway">On your trip, grants you can do anywhere carry on: photos and stream footage from here count. The ones tied to your home porch wait for you, and their days don't count down while you're away.</p>`;
   return '';
 }
 function grantHTML(state, g, now, kind, stamp) {
@@ -1599,16 +1606,18 @@ function grantHTML(state, g, now, kind, stamp) {
   const p = kind === 'active' ? E.grantProgress(g) : null;
   const tilt = (hash01(g.id) * 3 - 1.5).toFixed(2);
   const fileNo = String(g.id).replace(/\D/g, '').padStart(4, '0');
-  const task = grantTask(g);
+  const task = grantTask(g, E.awayFromHome(state));
   let body = `<p class="st-gtext">${esc(task)}</p>`;
   if (g.type === 'photo_group' && kind !== 'offer' && g.species?.length && (kind === 'funded' || p?.done)) body += `<div class="st-gspecies">${g.species.map(id => `<span class="sticker" title="${esc(birdName(id))}">${birdSVG(id, { size: 34 })}</span>`).join('')}</div>`;
   if (g.type === 'log_visits' && g.params?.speciesId) body = `<div class="row st-gbirdrow"><span class="sticker">${birdSVG(g.params.speciesId, { size: 48 })}</span><p class="st-gtext grow">${esc(task)}</p></div>`;
   let tag = '';
-  const waits = grantWaitsNow(state, g) && kind !== 'funded' && !p?.done;   // 1.29.0: its clock is stopped till you're home
+  const waits = grantWaitsNow(state, g) && kind !== 'funded' && !p?.done;   // 1.29.0: its days don't count down till you're home
   if (waits) tag = `<span class="st-gtag wait">waits till you're home</span>`;
   else if (kind !== 'funded' && !p?.done) {
     const help = grantHelp(state, g, now);
-    tag = help.ready ? '<span class="st-gtag ok">doable now</span>' : `<span class="st-gtag todo">needs: ${esc(help.need)}</span>`;
+    if (E.awayFromHome(state) && !E.onExpedition(state)) {   // 1.29.0: on a stay this one carries on; any need goes on a smaller second line
+      tag = `<span class="st-gtag here">counts here too${help.ready ? '' : `<small>needs: ${esc(help.need)}</small>`}</span>`;
+    } else tag = help.ready ? '<span class="st-gtag ok">doable now</span>' : `<span class="st-gtag todo">needs: ${esc(help.need)}</span>`;
   }
   let foot = '';
   if (kind === 'offer') {
@@ -1621,7 +1630,7 @@ function grantHTML(state, g, now, kind, stamp) {
     foot = `<div class="st-bar grant"><i data-gp="${g.id}" style="width:${(p.pct * 100).toFixed(1)}%"></i></div>
       <div class="st-gfoot"><span class="note"><b data-gpt="${g.id}">${prog}</b></span><span class="grow"></span>
       ${p.done ? `<button class="btn berry" data-act="claimgrant" data-id="${g.id}">Collect funding</button>`
-        : `<span class="note">${waits ? 'clock stopped for now' : `due in <span data-exp="${g.expiresAt}">${fmtDuration(g.expiresAt - now)}</span>`}</span><button class="st-withdraw" data-act="abandon" data-id="${g.id}">withdraw</button>`}</div>`;
+        : `<span class="note">${waits ? 'its days don\'t count down' : `due in <span data-exp="${g.expiresAt}">${fmtDuration(g.expiresAt - now)}</span>`}</span><button class="st-withdraw" data-act="abandon" data-id="${g.id}">withdraw</button>`}</div>`;
   } else if (kind === 'funded') {
     foot = `<div class="st-gfoot"><span class="note">paid out:</span>${rewardHTML(stamp)}</div>`;
   }

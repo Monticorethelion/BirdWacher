@@ -827,7 +827,7 @@ function stayPassHTML(state, o, pick, season) {
   }).join('');
   const howMany = o.complete
     ? `Every bird here lives with you already. Stay the whole time and the fare comes back, with trinkets and a feather.`
-    : `Each full day earns ${heartMini}1 invite, for one bird to come home with you. 3 hours earns ½.${kept ? ` <b class="tv-saved-note">+${halfNum(kept)} saved counts too.</b>` : ''}`;
+    : `Each full day earns ${heartMini}1 invite, for one bird to come home with you. 3 hours earns ½.${kept ? ` <b class="tv-saved-note">+${halfNum(kept)} ${kept > 2 ? 'invites' : 'invite'} saved from before.</b>` : ''}`;
   const total = kept + len.halves;
   const brings = o.complete ? 'fare back as a souvenir' : kept ? `brings ${heartMini}${halfNum(len.halves)} + ${halfNum(kept)} saved = ${invWord(total)}` : `brings ${heartMini}${invWord(total)}`;
   const gp = len.guidePrice || { trinkets: 0 };
@@ -851,7 +851,7 @@ function stayPassHTML(state, o, pick, season) {
         <span><b>Set out my home setup</b><br>
         <small>${pick.home ? 'Furniture and toys go out as at home.' : 'Off: the porch there starts bare.'} Feeder and seed come along.</small></span>
       </button>
-      <p class="tv-pass-pause">${ICONS.porch}<span>Home pauses while you're away. You can go live from there, and grants you can do anywhere carry on. Come home early any time.</span></p>
+      <p class="tv-pass-pause">${ICONS.porch}<span>Home grants wait for you. The rest keep going, and streams from there get trip buzz +${Math.round(((E.TUNING.stream?.awayBuzz ?? 1.5) - 1) * 100)}%. Come home early any time.</span></p>
     </div>
     <div class="tv-pass-stub">
       <button class="tv-guide ${pick.guide ? 'on' : ''}" data-act="guide" aria-pressed="${pick.guide}" ${len.guideAffordable || pick.guide ? '' : 'disabled'}>
@@ -1258,7 +1258,7 @@ function expPermitHTML(state, o, guide) {
         <div class="tv-x-nobox"><span class="tv-pass-k">expedition</span><b class="tv-x-no"><small>No.</small>${o.trips + 1}</b></div>
       </div>
       <p class="tv-pass-promise">${promise}</p>
-      <p class="tv-pass-pause">${ICONS.porch}<span>A wilderness trip: none of your porch things come along. Home, grants and the stream all wait till you're back.</span></p>
+      <p class="tv-pass-pause">${ICONS.porch}<span>A wilderness trip: none of your porch things come along. Home, grants and the stream all wait till you're home.</span></p>
       ${legendRow ? `<p class="tv-x-permit-legend"><span class="tv-pass-k">the legend${guide ? ', with your guide' : ''}</span><b>${legendRow.chance >= 0.995 ? 'sure this time' : chanceWord(legendRow.chance)}</b></p>` : ''}
       ${left < 60 ? `<p class="tv-pass-warn">Leaves you ${ICONS.coin}${fmtNum(Math.max(0, left))}. Mixed seed is free.</p>` : ''}
     </div>
