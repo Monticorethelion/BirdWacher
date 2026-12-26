@@ -35,8 +35,10 @@ test('keepsakes are a long tail: few on day 1, they lag the home list for weeks,
     for (const b of BIRDS) {
       const e = r.state.journal[b.id];
       assert.ok(e?.keepsakeAt, `${home}: ${b.id} left no keepsake in ${r.days.length} days`);
-      const gap = (e.keepsakeAt - e.firstSeenAt) / DAYMS;
-      assert.ok(gap <= 60, `${home}: ${b.id} took ${gap.toFixed(1)} days from its first visit home to leave a keepsake`);
+      // v14: home pauses on a trip, so count only the days at home between its first visit and its keepsake
+      const away = r.state.tripLog.filter(x => x.lengthId).reduce((n, x) => n + Math.max(0, Math.min(x.finishedAt, e.keepsakeAt) - Math.max(x.startedAt, e.firstSeenAt)), 0);
+      const gap = (e.keepsakeAt - e.firstSeenAt - away) / DAYMS;
+      assert.ok(gap <= 60, `${home}: ${b.id} took ${gap.toFixed(1)} days at home from its first visit home to leave a keepsake`);
     }
     assert.equal(r.days.at(-1).lost, 0);
   }
@@ -161,32 +163,30 @@ test('an upgraded favourite pulls its birds in more often and keeps them longer'
   assert.equal(m.upgrades.bird_bath, undefined, 'not owned');
 });
 
-test('trip guides: trinkets buy a shorter trip that favours rarer birds; refusals; recorded on the trip', () => {
+test('trip guides: trinkets buy a stay where the rarer birds come more often; refusals; recorded on the trip', () => {
   const s = start(5);
   s.coins = 10000; s.trinkets = 0;
   const opt = E.tripOptions(s).find(o => o.regionId === 'rainforest_lodge');
-  assert.ok(opt.guidePrice.trinkets > 0 && opt.guideDurationMs < opt.durationMs && opt.guideAffordable === false);
-  const r0 = E.actions.startTrip(s, { regionId: 'rainforest_lodge', guide: true }, T0);
-  assert.equal(r0.error, 'cannot_afford'); assert.equal(r0.price.trinkets, opt.guidePrice.trinkets);
+  const day = opt.lengths.find(l => l.id === '1d');
+  assert.ok(day.guidePrice.trinkets > 0 && day.guideAffordable === false);
+  assert.ok(opt.lengths.at(-1).guidePrice.trinkets > day.guidePrice.trinkets, 'a guide for a week costs more than for a day');
+  const r0 = E.actions.startTrip(s, { regionId: 'rainforest_lodge', lengthId: '1d', guide: true }, T0);
+  assert.equal(r0.error, 'cannot_afford'); assert.equal(r0.price.trinkets, day.guidePrice.trinkets);
   assert.equal(s.coins, 10000);
   s.trinkets = 500;
-  const r = E.actions.startTrip(s, { regionId: 'rainforest_lodge', guide: true }, T0);
+  const r = E.actions.startTrip(s, { regionId: 'rainforest_lodge', lengthId: '1d', guide: true }, T0);
   assert.equal(r.ok, true); assert.equal(r.guide, true);
-  assert.equal(s.trinkets, 500 - opt.guidePrice.trinkets); assert.equal(s.coins, 10000 - opt.cost);
-  assert.equal(s.trip.endsAt - T0, opt.guideDurationMs);
+  assert.equal(s.trinkets, 500 - day.guidePrice.trinkets); assert.equal(s.coins, 10000 - day.price.coins);
+  assert.equal(s.trip.endsAt - T0, DAY, 'a guide no longer shortens the stay');
   assert.equal(E.tripStatus(s).guide, true);
   E.advance(s, s.trip.endsAt);
-  const f = E.actions.finishTrip(s, {}, s.lastTick);
-  assert.ok(f.ok && f.speciesId);
   assert.equal(s.tripLog.at(-1).guide, true);
-  // rarer birds come home more often with a guide (first trip to a region, many seeds)
+  // rarer birds come more often with a guide (3-hour stays, many seeds)
   const rare = { plain: 0, guide: 0 };
-  for (let seed = 1; seed <= 300; seed++) for (const guide of [false, true]) {
+  for (let seed = 1; seed <= 60; seed++) for (const guide of [false, true]) {
     const x = start(seed); x.coins = 5000; x.trinkets = 500;
-    E.actions.startTrip(x, { regionId: 'pacific_coast', guide }, T0);
-    E.advance(x, x.trip.endsAt);
-    const id = E.actions.finishTrip(x, {}, x.lastTick).speciesId;
-    if (BIRD_BY_ID[id].rarity >= 3) rare[guide ? 'guide' : 'plain']++;
+    E.actions.startTrip(x, { regionId: 'pacific_coast', lengthId: '3h', guide }, T0);
+    for (let k = T0 + 5 * MIN; k < x.trip.endsAt; k += 5 * MIN) for (const ev of E.advance(x, k)) if (ev.type === 'birdArrived' && BIRD_BY_ID[ev.speciesId].rarity >= 3) rare[guide ? 'guide' : 'plain']++;
   }
   assert.ok(rare.guide > rare.plain * 1.3, JSON.stringify(rare));
 });

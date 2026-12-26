@@ -640,3 +640,67 @@
 .ny-twinkle { transform-box: fill-box; transform-origin: center; animation: ny-glint-twinkle 3.6s ease-in-out infinite; }
 @keyframes ny-glint-twinkle { 0%, 100% { opacity: .35; transform: scale(.6); } 45% { opacity: 1; transform: scale(1.15); } 60% { opacity: .9; transform: scale(1); } }
 @media (prefers-reduced-motion: reduce) { .ny-twinkle { animation: none; } }
+
+/* ---------- v14: away from home (trips are stays; expeditions are the wilderness) ---------- */
+/* the luggage tag in the title strip: where you are staying and how long is left; a tap opens the travel desk */
+.pb-trip-tag {
+  flex: 0 0 auto; position: relative; display: flex; flex-direction: column; align-items: flex-start; justify-content: center;
+  min-height: 44px; max-width: 112px; padding: 3px 9px 3px 20px; border: 0; cursor: pointer;
+  background: var(--kraft) var(--grain); color: var(--ink);
+  clip-path: polygon(12px 0, 100% 0, 100% 100%, 12px 100%, 0 50%);
+  transform: rotate(-3deg); filter: drop-shadow(0 2px 0 rgba(59,47,42,.28));
+}
+.pb-trip-tag[hidden] { display: none; }
+.pb-trip-hole { position: absolute; left: 8px; top: 50%; width: 7px; height: 7px; margin-top: -3.5px; border-radius: 50%; background: var(--paper); box-shadow: inset 0 0 0 1.5px var(--kraft-dark); }
+.pb-trip-k { font: 700 .95rem/1 var(--font-hand); color: var(--ink-soft); white-space: nowrap; }
+.pb-trip-left { font: 700 1.08rem/1.05 var(--font-hand); white-space: nowrap; }
+.pb-trip-tag:active { transform: rotate(-3deg) scale(.97); }
+
+/* a bare trip porch: a note over the boards offering the home setup */
+.pb-bare { position: absolute; left: 50%; bottom: 10px; z-index: 40; width: min(330px, calc(100% - 20px)); transform: translateX(-50%) rotate(-1deg);
+  padding: 12px 12px 10px; border-radius: 3px; box-shadow: var(--shadow-paper), 0 4px 10px rgba(59,47,42,.25); }
+.pb-bare[hidden] { display: none; }
+.pb-bare-text { margin: 0 30px 8px 0; font-size: 1.05rem; line-height: 1.2; }
+.pb-bare-btns { display: flex; flex-wrap: wrap; gap: 8px; }
+.pb-bare-btns .btn { min-height: 44px; }
+.pb-bare-x { position: absolute; right: 2px; top: 2px; width: 44px; height: 44px; border: 0; background: none; display: grid; place-items: center; color: var(--ink-soft); }
+.pb-bare-x svg { width: 18px; height: 18px; }
+.arranging .pb-bare { display: none; }
+
+/* the bird card's "Invite home" */
+.pb-invite { margin: 2px 0 8px; }
+.pb-invite[hidden] { display: none; }
+.pb-inv-btn { min-height: 44px; }
+.pb-inv-btn.on { background-color: #dcebd2; }
+.pb-inv-btn small { font-family: var(--font-body); font-size: .85rem; }
+.pb-inv-note { margin: 4px 0 0; font-size: .98rem; line-height: 1.2; }
+.pb-inv-line { margin: 0; font-family: var(--font-hand); font-size: 1.15rem; font-weight: 700; color: var(--ink-soft); }
+.pb-inv-check { color: #4f8a46; }
+
+/* an expedition: no boards, no feeder, none of your things; the panel says why */
+.porch.wild .pb-arrange, .porch.wild .pb-jar, .porch.wild .pb-seed, .porch.wild .pb-gifts, .porch.wild .pb-spots,
+.porch.wild .pb-items, .porch.wild .pb-empty-note, .porch.wild .pb-guests, .porch.wild .pb-bare { display: none !important; }
+.pb-wild-panel { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; align-items: flex-start; gap: 3px; }
+.pb-wild-panel[hidden] { display: none; }
+.pb-wild-panel .label { font-size: 1.25rem; line-height: 1; }
+.pb-wild-sub { font-size: 1.02rem; line-height: 1.15; }
+.pb-wild-kit { min-height: 44px; margin-top: 2px; }
+/* the birds found so far stand in the scene, between the land and the near frame (the hide, the log) */
+.pb-box > .pb-wild { z-index: 3; }
+.pb-wbird { position: absolute; padding: 0; border: 0; background: none; pointer-events: auto; line-height: 0; transform-origin: 50% 100%;
+  filter: drop-shadow(0 0 1.2px #fffaf0) drop-shadow(0 0 .8px #fffaf0) drop-shadow(0 2px 1.5px rgba(31,24,32,.3)); }
+.pb-wbird svg { width: 100%; height: 100%; display: block; }
+.pb-wbird.secret { filter: drop-shadow(0 0 1px rgba(255,250,240,.7)); }
+.pb-wbird.secret svg { opacity: .62; }
+.pb-wmark { position: absolute; right: 2%; top: 6%; width: 24px; height: 24px; display: grid; place-items: center; border-radius: 50%;
+  background: var(--paper-light); box-shadow: 0 0 0 2px var(--kraft-dark), 0 2px 3px rgba(31,24,32,.3); font: 700 1.15rem/1 var(--font-hand); font-style: normal; color: var(--ink); }
+.pb-wbird.hop { animation: pb-wild-hop .5s cubic-bezier(.3,1.6,.5,1); }
+.pb-wbird.fresh { animation: pb-wild-in 1.4s ease-out; }
+@keyframes pb-wild-hop { 40% { transform: translateY(-5%) scaleY(1.03); } 70% { transform: translateY(1%) scaleY(.96); } }
+@keyframes pb-wild-in { from { opacity: 0; transform: translateY(4%); } }
+.pb-wq { position: absolute; width: 52px; height: 52px; margin: -26px 0 0 -26px; padding: 0; border: 0; border-radius: 50%; pointer-events: auto; display: grid; place-items: center;
+  font: 700 1.9rem/1 var(--font-hand); color: #fff7dc; text-shadow: 0 0 8px var(--sun);
+  background: radial-gradient(circle, #2b3a55 52%, rgba(43,58,85,0) 72%); box-shadow: 0 0 0 3px var(--sun), 0 0 18px rgba(242,193,78,.85);
+  animation: pb-wq-glow 2.4s ease-in-out infinite; }
+@keyframes pb-wq-glow { 50% { box-shadow: 0 0 0 3px var(--sun), 0 0 30px rgba(242,193,78,1); } }
+@media (prefers-reduced-motion: reduce) { .pb-wq, .pb-wbird.fresh, .pb-wbird.hop { animation: none; } }

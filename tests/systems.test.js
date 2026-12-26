@@ -723,19 +723,23 @@ test('economy: a casual player reaches the pacing targets (simulated 50 days, 4 
     assert.ok(r.marks.firstPurchase * 24 * 60 <= 3.5, `something bought in the first minutes (${home}: ${r.marks.firstPurchase * 24 * 60})`);
     assert.ok(r.marks.channelStart * 24 * 60 <= 3, 'channel started in the first session');
     assert.ok(r.marks.firstTripStart <= 2, `first trip by day 2 (${home}: ${r.marks.firstTripStart})`);
-    assert.ok(r.marks.homeComplete >= 0.75 && r.marks.homeComplete <= 12, `home region seen in days (${home}: ${r.marks.homeComplete})`);
-    // trips are no longer a fare treadmill; the porch paces them (each invited bird has to be lured home first)
-    assert.ok(r.marks.rosterComplete >= 14 && r.marks.rosterComplete <= 49, `all ${BIRDS.length} birds listed in 2-7 weeks (${home}: ${r.marks.rosterComplete})`);
-    assert.ok(r.marks.allSeenAtHome <= 50, `all ${BIRDS.length} seen at home (${home})`);
-    reached.home.push(r.marks.homeComplete); reached.trip.push(r.marks.firstTripStart); reached.roster.push(r.marks.rosterComplete);
+    // v14: home pauses on a trip, so the home region fills in a little later than when it ran on meanwhile
+    assert.ok(r.marks.homeComplete >= 0.75 && r.marks.homeComplete <= 20, `home region seen in days (${home}: ${r.marks.homeComplete})`);
+    // v14: one bird per day away (Monti: "1 per day"), so the roster is a months-long goal: by day 50 the casual player
+    // (2-day stays, a day at home between) has about half of it, and has been on a trip every few days
+    const listed = r.days[49].listed;
+    assert.ok(listed >= 40 && listed <= 75 && listed < BIRDS.length, `about half the birds listed by day 50 (${home}: ${listed})`);
+    assert.ok(r.days[19].listed > r.days[9].listed && r.days[49].listed > r.days[29].listed, 'the roster keeps growing');
+    assert.ok(r.state.stats.trips >= 10, `${home}: ${r.state.stats.trips} trips`);
+    reached.home.push(r.marks.homeComplete); reached.trip.push(r.marks.firstTripStart); reached.roster.push(listed);
     const bad = r.errors.filter(e => !['cannot_afford', 'no_more_shots', 'bird_gone', 'feeder_full'].includes(e.error));
     assert.deepEqual(bad, [], 'the scripted player never hits an unexpected refusal');
     // an idle curve, not a wall: income per day keeps growing
     assert.ok(r.days[29].earned - r.days[19].earned > r.days[9].earned - r.days[0].earned);
   }
   const avg = a => a.reduce((x, y) => x + y, 0) / a.length;
-  assert.ok(avg(reached.home) >= 2 && avg(reached.home) <= 5, `home complete on average in 3-5 days: ${avg(reached.home)}`);
-  assert.ok(avg(reached.roster) >= 16 && avg(reached.roster) <= 45, `roster on average in 2.5-7 weeks: ${avg(reached.roster)}`);
+  assert.ok(avg(reached.home) >= 2 && avg(reached.home) <= 12, `home complete on average in 2-12 days: ${avg(reached.home)}`);
+  assert.ok(avg(reached.roster) >= 45 && avg(reached.roster) <= 65, `listed by day 50 on average: ${avg(reached.roster)}`);
 });
 
 test('economy: obsessive players are faster, neglectful players still progress and never get stuck', (tt) => {
@@ -744,10 +748,10 @@ test('economy: obsessive players are faster, neglectful players still progress a
   const st0 = E.TUNING.season.straggler; E.TUNING.season.straggler = 1; tt.after(() => { E.TUNING.season.straggler = st0; });
   const fast = simulate({ profile: 'obsessive', days: 40, seed: 7, home: 'pacific_coast', check: (s, now) => { if (now % 13 === 0) invariants(s); } });
   const slow = simulate({ profile: 'neglectful', days: 40, seed: 7, home: 'pacific_coast' });
-  assert.ok(fast.marks.rosterComplete >= 12 && fast.marks.rosterComplete <= 35, `obsessive roster: ${fast.marks.rosterComplete}`);
+  assert.ok(fast.days[39].listed > slow.days[39].listed + 3, `obsessive players list birds faster (${fast.days[39].listed} vs ${slow.days[39].listed})`);
   assert.ok(fast.marks.firstTripStart <= 1.5);
   assert.ok(slow.marks.firstTripStart <= 8, `neglectful first trip: ${slow.marks.firstTripStart}`);
-  assert.ok(slow.state.stats.trips >= 8 && slow.state.homeList.length < BIRDS.length);
+  assert.ok(slow.state.stats.trips >= 4 && slow.state.homeList.length < BIRDS.length, `neglectful trips: ${slow.state.stats.trips}`);
   assert.ok(slow.marks.homeComplete <= 30);
   invariants(slow.state); invariants(fast.state);
   for (let d = 1; d < slow.days.length; d++) assert.ok(slow.days[d].earned >= slow.days[d - 1].earned);

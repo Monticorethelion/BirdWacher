@@ -42,6 +42,21 @@ function xNewFinds(state, ids) {
 }
 /** Every bird from there is home already, so a trip there brings souvenirs instead of a bird. */
 const allHome = (s, regionId) => !BIRDS.some(b => b.region === regionId && !s.homeList.includes(b.id));
+/**
+ * v14: the line for coming home from a stay (the tripHome event, or the away recap's copy of it): who is coming (they
+ * still have to find the porch), whether invites are left to give, a souvenir.
+ */
+export function homeLine(state, h) {
+  const where = regionName(h.regionId);
+  const invited = (h.invited || []).filter(id => BIRD_BY_ID[id]);
+  const parts = [`Home again from the ${where}!`];
+  if (invited.length) parts.push(`${cap(listNames(invited.map(id => `the ${birdName(id)}`)))} ${invited.length === 1 ? 'is' : 'are'} coming too, and still ${invited.length === 1 ? 'has' : 'have'} to find your porch.`);
+  if (state && state.tripReturn) parts.push(`You have ${count(Math.floor((state.inviteHalves || 0) / 2), 'invite')} to give: pick who comes home on the travel desk.`);
+  else if (h.invitesLeft) parts.push(`${count(h.invitesLeft, 'invite')} saved for another trip.`);
+  else if (!invited.length && state && (state.inviteHalves || 0) % 2) parts.push('Half an invite is saved: one more short stay makes it whole.');
+  if (h.souvenir) parts.push(`A souvenir too: ${priceText(h.souvenir)}.`);
+  return parts.join(' ');
+}
 const currentScreen = () => (document.getElementById('screen') || {}).dataset?.screen || '';
 const priceText = (p = {}) => [p.coins && count(p.coins, 'coin'), p.trinkets && count(p.trinkets, 'trinket'), p.feathers && `${p.feathers} feather${p.feathers > 1 ? 's' : ''}`].filter(Boolean).join(', ');
 
@@ -306,7 +321,9 @@ export function install(ctx) {
     if (sum.feathers) loot.push(`<span class="chip" data-cur="feathers">${ICONS.feather}<b>${fmtNum(sum.feathers)}</b></span>`);
     const lines = [], small = [];   // the headlines, and the rest of the news
     const home = store.get().homeRegion;
-    const guests = [...isNew].filter(id => BIRD_BY_ID[id] && BIRD_BY_ID[id].region !== home), locals = [...isNew].filter(id => !guests.includes(id));
+    // a bird met at a trip porch for the first time is new too, but not a guest at home yet (v14: it has no home visit)
+    const metAway = id => BIRD_BY_ID[id] && BIRD_BY_ID[id].region !== home && !(store.get().journal[id] || {}).seenHome;
+    const guests = [...isNew].filter(id => BIRD_BY_ID[id] && BIRD_BY_ID[id].region !== home && !metAway(id)), locals = [...isNew].filter(id => !guests.includes(id) && !metAway(id));
     if (guests.length) lines.push(`Invitation accepted: the ${guests.map(birdName).join(' and the ')} found your porch!`);
     if (locals.length) lines.push(`First visit${locals.length > 1 ? 's' : ''} ever: ${locals.map(birdName).join(', ')}!`);
     // seasons and rare plumages (v12): a new season, migrants back for it, and any rare-look visitors
@@ -319,6 +336,11 @@ export function install(ctx) {
       lines.push(`<span class="nt-rare">${birdSVG(r1.speciesId, { size: 44, morph: r1.morph, props: false })}<span>A <b>${esc(RARE_LOOK_NAMES[r1.morph].toLowerCase())} ${esc(birdName(r1.speciesId))}</b> came by while you were out${rares.length > 1 ? `, and ${rares.length - 1} more rare look${rares.length > 2 ? 's' : ''}` : ''}!${photo ? ' The trail cam got its picture.' : ''}${store.get().visitors.some(v => v.morph) ? ' One is still on the porch.' : ''}</span></span>`);
     }
     if (kept.size) lines.push(`Something special is waiting on the boards: a keepsake from the ${[...kept].map(birdName).join(' and the ')}.`);
+    // v14: a stay. New birds met at the trip porch, and the homecoming
+    const stayNew = (recap.staySightings || []).filter(id => BIRD_BY_ID[id]);
+    const stayNow = E.tripStatus(store.get(), ctx.now());
+    if (stayNew.length && stayNow && stayNow.stay && !recap.tripHome) lines.push(`New at the ${esc(regionName(stayNow.regionId))}: ${esc(listNames(stayNew.map(id => `the ${birdName(id)}`)))}! You can invite ${stayNew.length === 1 ? 'it' : 'them'} home from the travel desk.${currentScreen() !== 'travel' ? ' <button class="btn small secondary" data-go="travel">See the trip</button>' : ''}`);
+    if (recap.tripHome) lines.push(`${esc(homeLine(store.get(), recap.tripHome))}${store.get().tripReturn && currentScreen() !== 'travel' ? ' <button class="btn small secondary" data-go="travel">Who comes home?</button>' : ''}`);
     if (recap.tripReady) lines.push(`Your trip is over. ${holiday ? 'The suitcase is full of souvenirs.' : 'Come and see who is coming home with you.'}${currentScreen() !== 'travel' ? ' <button class="btn small secondary" data-go="travel">See the trip</button>' : ''}`);
     if (recap.grantsCompleted && recap.grantsCompleted.length) lines.push(`${recap.grantsCompleted.length} grant${recap.grantsCompleted.length > 1 ? 's' : ''} finished: claim ${recap.grantsCompleted.length > 1 ? 'them' : 'it'} in the studio.`);
     if (recap.seedEmpty && visits.length) lines.push('The feeder ran dry while you were out.');
@@ -354,7 +376,7 @@ export function install(ctx) {
     const html = `<div class="nt-recap">
         <i class="tape"></i>
         <h2>While you were away</h2>
-        <div class="note nt-when">${span} on the porch · ${recap.visitCount || 0} visit${recap.visitCount === 1 ? '' : 's'}${recap.streamGuests ? ` · ${fmtNum(recap.streamGuests)} on the stream` : ''}${xIds.length ? ` · ${xIds.length} bird${xIds.length === 1 ? '' : 's'} on the expedition` : ''}</div>
+        <div class="note nt-when">${span} on the porch${E.porchRegionOf(store.get()) !== home ? ` at the ${esc(regionName(E.porchRegionOf(store.get())))}` : ''} · ${recap.visitCount || 0} visit${recap.visitCount === 1 ? '' : 's'}${recap.streamGuests ? ` · ${fmtNum(recap.streamGuests)} on the stream` : ''}${xIds.length ? ` · ${xIds.length} bird${xIds.length === 1 ? '' : 's'} on the expedition` : ''}</div>
         ${birds ? `<div class="nt-birds">${birds}</div>` : ''}${visits.length ? '' : `<p class="note">${E.feederInfo(store.get(), recap.to).empty ? 'The feeder was empty, so nobody stopped by. Fill it and they will be back within minutes.' : xIds.length || lines.length ? 'Nobody came by the porch.' : 'Nobody came by. It was a quiet one.'}</p>`}
         ${xIds.length ? `<div class="nt-xfinds"><div class="note">${birds ? 'and far away, on the expedition' : 'Far away, on the expedition'}</div><div class="nt-birds nt-xbirds">${xIds.map(id => id === xLegend
           ? `<div class="nt-bird nt-secret"><span class="nt-q">?</span><span class="nt-name">${esc(xWords.spot)}</span></div>`
@@ -422,6 +444,7 @@ export function install(ctx) {
       case 'newSpecies': {
         // a trip bird answering its invitation is the payoff of setting up the porch: say so, wherever we are
         const b = BIRD_BY_ID[ev.speciesId], st = store.get();
+        if (b && st && E.porchRegionOf(st) !== st.homeRegion) break;   // v14: a first sighting at a trip porch (staySighting says it)
         if (b && st && b.region !== st.homeRegion) say(`Invitation accepted! The ${b.name} found your porch.`, { key: 'inv:' + ev.speciesId, prio: 3 });
         else noteArrival('fresh', ev.speciesId);
         break;
@@ -444,6 +467,12 @@ export function install(ctx) {
       case 'keepsake': if (scr !== 'porch') say(`The ${birdName(ev.speciesId)} left something precious on the porch...`, { key: 'ks:' + ev.speciesId, prio: 3 }); break;
       case 'seedEmpty': if (scr !== 'porch') say('The feeder on the porch has run empty.', { key: 'empty', prio: 2, cooldown: 600000 }); break;   // the porch shows it on the feeder
       case 'tripReady': say(`Your trip to ${regionName(ev.regionId)} is over. ${allHome(store.get(), ev.regionId) ? 'The suitcase is full of souvenirs.' : 'Who is coming home?'}`, { key: 'trip', prio: 3, cooldown: 60000 }); break;
+      // v14: a stay. A new bird at the trip porch, and coming home (by itself at the end, or with Go home)
+      case 'staySighting': if (ev.isNew) say(`A new bird at the ${regionName(ev.regionId)}: the ${birdName(ev.speciesId)}! You can invite it home from the travel desk.`, { key: 'stay:' + ev.speciesId, prio: 3 }); break;
+      case 'tripHome':
+        if (store.get().away || (scr === 'travel' && ev.early)) break;   // the away recap tells it, or the desk's own "Home again" card
+        say(homeLine(store.get(), ev), { key: 'home:' + ev.at, prio: 4, cooldown: 0 });   // above any sighting notes still waiting
+        break;
       case 'tripSighting': if (ev.isNew && scr !== 'travel') say(`Trip note: spotted ${aBird(ev.speciesId)}!`, { key: 'sight:' + ev.speciesId, prio: 1 }); break;
       case 'expeditionReady': if (scr !== 'travel') say(`Your expedition to the ${expeditionName(ev.expeditionId)} is over. Open the field notes!`, { key: 'xready', prio: 3, cooldown: 60000, notOn: 'travel' }); break;   // the travel desk shows it on the postcard
       case 'expeditionSighting': {
