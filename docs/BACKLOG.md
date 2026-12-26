@@ -11,8 +11,6 @@ Ideas, open questions and unbuilt plans. Nothing here is decided. When Monti app
 - **Instant delivery:** a direct push from GitHub to the PC so builds arrive the moment they finish. Has a security
   trade-off because the repo is public. (Offered 2026-12-11.)
 - **Play Store:** a store release would need a Google developer account. Never discussed beyond a mention.
-- **Stay pacing (1.28.0):** at one invite per day, collecting every bird takes about 5 months of play, against 2.5 to
-  7 weeks before. Keep it, or make invites come faster (for example one per 12 hours)? (Raised 2026-12-26.)
 
 ## Ideas
 

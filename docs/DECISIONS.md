@@ -21,8 +21,9 @@ clearly asked for or approved are here; ideas and open questions live in [BACKLO
   guide makes rare birds likelier; a running livestream keeps going but none can start while away; no moving house
   mid-trip; a trip under way at the update finishes the old way. Claude's own choices: going home early keeps only
   full days, the fares and length multipliers, the invite cap, and dropping the two-open-invitations block. Pacing
-  note: at one invite per day, collecting every bird takes about 5 months of play against 2.5 to 7 weeks before;
-  Monti can change this after seeing it.
+  note: at one invite per day, collecting every bird takes about 5 months of play against 2.5 to 7 weeks before.
+  Monti on that (2026-12-26): "Not really concerned with pacing or competing the game in x amount of time. It's
+  valuable to know but I'm not making decisions based on that". One invite per day stays.
 - **Hints at other homes' holidays:** "Can we drop some hints if there are holidays going on in other places? Maybe in
   the travel tab it says something about active holidays or upcoming ones? Ideally there are some descriptions about
   them that are tasteful and informative but also short". Built in 1.27.0. The 30-day window, the wording of each
