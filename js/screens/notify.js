@@ -42,19 +42,36 @@ function xNewFinds(state, ids) {
 }
 /** Every bird from there is home already, so a trip there brings souvenirs instead of a bird. */
 const allHome = (s, regionId) => !BIRDS.some(b => b.region === regionId && !s.homeList.includes(b.id));
+/** A length of time that can't be read as metres: "45 minutes", "3 hours", "2h 15m" (the h shows what m is). */
+function spanWords(ms) {
+  const m = Math.max(1, Math.round(ms / 60000)), hh = Math.floor(m / 60), mm = m % 60;
+  return hh ? (mm ? `${hh}h ${mm}m` : `${hh} hour${hh === 1 ? '' : 's'}`) : `${mm} minute${mm === 1 ? '' : 's'}`;
+}
+const NUM_WORDS = ['no', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten'];
+const numWord = n => NUM_WORDS[n] || String(n);
+/**
+ * v14: where an odd half invite after a stay came from. A full 3-hour stay earns one; going home early keeps only full
+ * days, so then the half was saved from an earlier stay. The stay's length is on its tripLog line.
+ */
+function halfWords(state, h) {
+  const last = state && (state.tripLog || []).at(-1);
+  const len = last && ((E.TUNING.stay && E.TUNING.stay.lengths) || []).find(l => l.id === last.lengthId);
+  return !h.early && len && len.halves % 2 ? 'This short stay earned half an invite: one more short stay makes it whole.' : 'Your half invite from earlier is still saved.';
+}
 /**
  * v14: the line for coming home from a stay (the tripHome event, or the away recap's copy of it): who is coming (they
- * still have to find the porch), whether invites are left to give, a souvenir.
+ * still have to find the porch), whether invites are left to give, a souvenir. `opener`: false when a title says it.
  */
-export function homeLine(state, h) {
+export function homeLine(state, h, { opener = true } = {}) {
   const where = regionName(h.regionId);
   const invited = (h.invited || []).filter(id => BIRD_BY_ID[id]);
-  const parts = [`Home again from the ${where}!`];
-  if (invited.length) parts.push(`${cap(listNames(invited.map(id => `the ${birdName(id)}`)))} ${invited.length === 1 ? 'is' : 'are'} coming too, and still ${invited.length === 1 ? 'has' : 'have'} to find your porch.`);
+  const parts = opener ? [`Home again from the ${where}!`] : [];
+  if (invited.length) parts.push(`${cap(listNames(invited.map(id => `the ${birdName(id)}`)))} ${invited.length === 1 ? 'is' : 'are'} coming ${opener ? 'too' : 'home with you'}, and still ${invited.length === 1 ? 'has' : 'have'} to find your porch.`);
   if (state && state.tripReturn) parts.push(`You have ${count(Math.floor((state.inviteHalves || 0) / 2), 'invite')} to give: pick who comes home on the travel desk.`);
   else if (h.invitesLeft) parts.push(`${count(h.invitesLeft, 'invite')} saved for another trip.`);
-  else if (!invited.length && state && (state.inviteHalves || 0) % 2) parts.push('Half an invite is saved: one more short stay makes it whole.');
+  else if (!invited.length && state && (state.inviteHalves || 0) % 2) parts.push(halfWords(state, h));
   if (h.souvenir) parts.push(`A souvenir too: ${priceText(h.souvenir)}.`);
+  if (!opener && !parts.length) parts.push('Nobody new came home this time, but what a view.');
   return parts.join(' ');
 }
 const currentScreen = () => (document.getElementById('screen') || {}).dataset?.screen || '';
@@ -268,7 +285,7 @@ export function install(ctx) {
     }
     const g = recap.streamGuests || 0;
     const best = a.bestClip || (recap.streamClips || [])[0];
-    const left = a.wrapAt ? 'it is wrapping up (only scraps left)' : `seed for about ${fmtDuration(a.remainingMs).replace(/ \d+s$/, '').replace(/^(\d+h) \d+m$/, '$1')} more`;
+    const left = a.wrapAt ? 'it is wrapping up (only scraps left)' : `seed for about ${spanWords(a.remainingMs >= 3600000 ? Math.floor(a.remainingMs / 3600000) * 3600000 : a.remainingMs)} more`;
     const away = g ? ` (${g >= a.guestCount ? 'all' : fmtNum(g)} of them while you were out)` : '';
     return `Your livestream is still on air: ${fmtNum(a.guestCount)} guest${a.guestCount === 1 ? '' : 's'} of ${a.species} kind${a.species === 1 ? '' : 's'} so far${away}${best ? `, and a moment worth clipping (${birdName(best.speciesId)})` : ''}. ${a.birds.length ? `${a.birds.length} on the stage right now` : 'The stage is quiet right now'}, ${fmtNum(a.viewers)} watching, ${left}.`;
   }
@@ -298,7 +315,7 @@ export function install(ctx) {
     const merging = openRecap && openRecap.sh.el.isConnected;
     const recap = merging ? mergeRecap(openRecap.recap, fresh) : fresh;
     lastRecap = { visits: recap.visits || {}, newSpecies: recap.newSpecies || [], shownAt: performance.now() };
-    const span = fmtDuration(Math.max(0, recap.to - recap.from)).replace(/ \d+s$/, '');
+    const span = spanWords(Math.max(0, recap.to - recap.from));
     const visits = Object.entries(recap.visits || {}).sort((a, b) => b[1] - a[1]);
     const isNew = new Set(recap.newSpecies || []);
     const kept = new Set(recap.keepsakes || []);
@@ -324,23 +341,25 @@ export function install(ctx) {
     // a bird met at a trip porch for the first time is new too, but not a guest at home yet (v14: it has no home visit)
     const metAway = id => BIRD_BY_ID[id] && BIRD_BY_ID[id].region !== home && !(store.get().journal[id] || {}).seenHome;
     const guests = [...isNew].filter(id => BIRD_BY_ID[id] && BIRD_BY_ID[id].region !== home && !metAway(id)), locals = [...isNew].filter(id => !guests.includes(id) && !metAway(id));
-    if (guests.length) lines.push(`Invitation accepted: the ${guests.map(birdName).join(' and the ')} found your porch!`);
+    if (guests.length) lines.push(`Invitation accepted: ${listNames(guests.map(id => `the ${birdName(id)}`))} found your porch!`);
     if (locals.length) lines.push(`First visit${locals.length > 1 ? 's' : ''} ever: ${locals.map(birdName).join(', ')}!`);
     // seasons and rare plumages (v12): a new season, migrants back for it, and any rare-look visitors
     if (recap.season) lines.push(seasonLine(home, recap.season));
-    if (recap.migrantsBack && recap.migrantsBack.length) lines.push(`Back for the season: the ${recap.migrantsBack.map(birdName).join(' and the ')}!`);
+    if (recap.migrantsBack && recap.migrantsBack.length) lines.push(recap.migrantsBack.length > 2 ? `${cap(numWord(recap.migrantsBack.length))} birds are back for the season!` : `Back for the season: ${listNames(recap.migrantsBack.map(id => `the ${birdName(id)}`))}!`);
     const rares = recap.rareVisits || [];
     if (rares.length) {
       const st1 = store.get(), r1 = rares[0];
       const photo = st1.journal[r1.speciesId] && st1.journal[r1.speciesId].rare && st1.journal[r1.speciesId].rare.photo;
       lines.push(`<span class="nt-rare">${birdSVG(r1.speciesId, { size: 44, morph: r1.morph, props: false })}<span>A <b>${esc(RARE_LOOK_NAMES[r1.morph].toLowerCase())} ${esc(birdName(r1.speciesId))}</b> came by while you were out${rares.length > 1 ? `, and ${rares.length - 1} more rare look${rares.length > 2 ? 's' : ''}` : ''}!${photo ? ' The trail cam got its picture.' : ''}${store.get().visitors.some(v => v.morph) ? ' One is still on the porch.' : ''}</span></span>`);
     }
-    if (kept.size) lines.push(`Something special is waiting on the boards: a keepsake from the ${[...kept].map(birdName).join(' and the ')}.`);
+    if (kept.size) lines.push(`Something special is waiting on the boards: a keepsake from ${listNames([...kept].map(id => `the ${birdName(id)}`))}.`);
     // v14: a stay. New birds met at the trip porch, and the homecoming
     const stayNew = (recap.staySightings || []).filter(id => BIRD_BY_ID[id]);
     const stayNow = E.tripStatus(store.get(), ctx.now());
-    if (stayNew.length && stayNow && stayNow.stay && !recap.tripHome) lines.push(`New at the ${esc(regionName(stayNow.regionId))}: ${esc(listNames(stayNew.map(id => `the ${birdName(id)}`)))}! You can invite ${stayNew.length === 1 ? 'it' : 'them'} home from the travel desk.${currentScreen() !== 'travel' ? ' <button class="btn small secondary" data-go="travel">See the trip</button>' : ''}`);
-    if (recap.tripHome) lines.push(`${esc(homeLine(store.get(), recap.tripHome))}${store.get().tripReturn && currentScreen() !== 'travel' ? ' <button class="btn small secondary" data-go="travel">Who comes home?</button>' : ''}`);
+    const stayWho = stayNew.length > 2 ? `${cap(numWord(stayNew.length))} new birds at the ${esc(regionName(stayNow && stayNow.regionId))}!`
+      : `New at the ${esc(regionName(stayNow && stayNow.regionId))}: ${esc(listNames(stayNew.map(id => `the ${birdName(id)}`)))}!`;
+    if (stayNew.length && stayNow && stayNow.stay && !recap.tripHome) lines.push(`${stayWho} You can invite ${stayNew.length === 1 ? 'it' : 'them'} home from the travel desk.${currentScreen() !== 'travel' ? ' <button class="btn small secondary" data-go="travel">See the trip</button>' : ''}`);
+    if (recap.tripHome) lines.push(`${esc(homeLine(store.get(), recap.tripHome, { opener: false }))}${store.get().tripReturn && currentScreen() !== 'travel' ? ' <button class="btn small secondary" data-go="travel">Who comes home?</button>' : ''}`);
     if (recap.tripReady) lines.push(`Your trip is over. ${holiday ? 'The suitcase is full of souvenirs.' : 'Come and see who is coming home with you.'}${currentScreen() !== 'travel' ? ' <button class="btn small secondary" data-go="travel">See the trip</button>' : ''}`);
     if (recap.grantsCompleted && recap.grantsCompleted.length) lines.push(`${recap.grantsCompleted.length} grant${recap.grantsCompleted.length > 1 ? 's' : ''} finished: claim ${recap.grantsCompleted.length > 1 ? 'them' : 'it'} in the studio.`);
     if (recap.seedEmpty && visits.length) lines.push('The feeder ran dry while you were out.');
@@ -369,14 +388,25 @@ export function install(ctx) {
     const ll = liveLine(recap);
     if (ll) small.push(`<span data-nt="live">${esc(ll)}</span>`);
     else if (recap.streamGuests && !(recap.streams && recap.streams.length)) small.push(`${count(recap.streamGuests, 'guest')} dropped in on the livestream.`);
-    const list = (a, cls = '') => (a.length ? `<ul class="nt-lines ${cls}">${a.map(l => `<li>${l}</li>`).join('')}</ul>` : '');
+    const list = (a, cls = '') => (a.length ? `<ul class="nt-lines ${cls}${a.length === 1 ? ' nt-one' : ''}">${a.map(l => `<li>${l}</li>`).join('')}</ul>` : '');
     const gifts = (store.get().gifts || []).length;
     // an expedition is back: its field notes are the news, so they get the bright button and "Lovely" steps back
     const xNotes = recap.expeditionReady && !recap.tripReady && currentScreen() !== 'travel';
+    // v14: a stay ended in this stretch. Home was paused while you were there, so the visits were at the trip porch
+    // (and, if the stay ended a while before you looked, some at home after it): say which, and that home waited
+    const backFrom = recap.tripHome;
+    const vc = recap.visitCount || 0, vWord = `${vc} visit${vc === 1 ? '' : 's'}`;
+    let whenLine;
+    if (backFrom) {
+      const last = (store.get().tripLog || []).at(-1);
+      const endedAt = last && last.regionId === backFrom.regionId ? last.finishedAt : recap.to;
+      const there = esc(regionName(backFrom.regionId));
+      whenLine = `${span} away · ${!vc ? 'no visits' : recap.to - endedAt < 5 * 60000 ? `${vWord} at the ${there}` : `${vWord}, at the ${there} and then at home`}`;
+    } else whenLine = `${span} on the porch${E.porchRegionOf(store.get()) !== home ? ` at the ${esc(regionName(E.porchRegionOf(store.get())))}` : ''} · ${vWord}`;
     const html = `<div class="nt-recap">
         <i class="tape"></i>
-        <h2>While you were away</h2>
-        <div class="note nt-when">${span} on the porch${E.porchRegionOf(store.get()) !== home ? ` at the ${esc(regionName(E.porchRegionOf(store.get())))}` : ''} · ${recap.visitCount || 0} visit${recap.visitCount === 1 ? '' : 's'}${recap.streamGuests ? ` · ${fmtNum(recap.streamGuests)} on the stream` : ''}${xIds.length ? ` · ${xIds.length} bird${xIds.length === 1 ? '' : 's'} on the expedition` : ''}</div>
+        <h2>${backFrom ? `Back from the ${esc(regionName(backFrom.regionId))}` : 'While you were away'}</h2>
+        <div class="note nt-when">${whenLine}${recap.streamGuests ? ` · ${fmtNum(recap.streamGuests)} on the stream` : ''}${xIds.length ? ` · ${xIds.length} bird${xIds.length === 1 ? '' : 's'} on the expedition` : ''}</div>${backFrom ? '\n        <p class="note nt-waited">Your porch at home waited for you, just as you left it.</p>' : ''}
         ${birds ? `<div class="nt-birds">${birds}</div>` : ''}${visits.length ? '' : `<p class="note">${E.feederInfo(store.get(), recap.to).empty ? 'The feeder was empty, so nobody stopped by. Fill it and they will be back within minutes.' : xIds.length || lines.length ? 'Nobody came by the porch.' : 'Nobody came by. It was a quiet one.'}</p>`}
         ${xIds.length ? `<div class="nt-xfinds"><div class="note">${birds ? 'and far away, on the expedition' : 'Far away, on the expedition'}</div><div class="nt-birds nt-xbirds">${xIds.map(id => id === xLegend
           ? `<div class="nt-bird nt-secret"><span class="nt-q">?</span><span class="nt-name">${esc(xWords.spot)}</span></div>`

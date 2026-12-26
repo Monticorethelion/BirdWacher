@@ -645,22 +645,26 @@
 /* the luggage tag in the title strip: where you are staying and how long is left; a tap opens the travel desk */
 .pb-trip-tag {
   flex: 0 0 auto; position: relative; display: flex; flex-direction: column; align-items: flex-start; justify-content: center;
-  min-height: 44px; max-width: 112px; padding: 3px 9px 3px 20px; border: 0; cursor: pointer;
+  width: 118px; height: 58px; align-self: flex-start; margin-top: 2px; padding: 3px 6px 3px 20px; border: 0; cursor: pointer; overflow: hidden;
   background: var(--kraft) var(--grain); color: var(--ink);
   clip-path: polygon(12px 0, 100% 0, 100% 100%, 12px 100%, 0 50%);
   transform: rotate(-3deg); filter: drop-shadow(0 2px 0 rgba(59,47,42,.28));
 }
 .pb-trip-tag[hidden] { display: none; }
+.porch-head > .pb-trip-tag { order: 2; }   /* pinned in the top-right corner, after the Arrange button on a stay */
 .pb-trip-hole { position: absolute; left: 8px; top: 50%; width: 7px; height: 7px; margin-top: -3.5px; border-radius: 50%; background: var(--paper); box-shadow: inset 0 0 0 1.5px var(--kraft-dark); }
 .pb-trip-k { font: 700 .95rem/1 var(--font-hand); color: var(--ink-soft); white-space: nowrap; }
 .pb-trip-left { font: 700 1.08rem/1.05 var(--font-hand); white-space: nowrap; }
+.pb-trip-sub { font: 700 .82rem/1 var(--font-hand); color: #7a5a2e; white-space: nowrap; margin-top: 2px; }
+.pb-trip-sub:empty { display: none; }
 .pb-trip-tag:active { transform: rotate(-3deg) scale(.97); }
 
 /* a bare trip porch: a note over the boards offering the home setup */
-.pb-bare { position: absolute; left: 50%; bottom: 10px; z-index: 40; width: min(330px, calc(100% - 20px)); transform: translateX(-50%) rotate(-1deg);
-  padding: 12px 12px 10px; border-radius: 3px; box-shadow: var(--shadow-paper), 0 4px 10px rgba(59,47,42,.25); }
+.pb-bare { position: absolute; left: 50%; top: 8px; z-index: 40;   /* up in the sky, so the bare boards and the "+" slot show uncovered */
+  width: min(330px, calc(100% - 20px)); transform: translateX(-50%) rotate(-1deg);
+  padding: 9px 10px 8px 12px; border-radius: 3px; box-shadow: var(--shadow-paper), 0 4px 10px rgba(59,47,42,.25); }
 .pb-bare[hidden] { display: none; }
-.pb-bare-text { margin: 0 30px 8px 0; font-size: 1.05rem; line-height: 1.2; }
+.pb-bare-text { margin: 0 30px 6px 0; font-size: 1rem; line-height: 1.15; }
 .pb-bare-btns { display: flex; flex-wrap: wrap; gap: 8px; }
 .pb-bare-btns .btn { min-height: 44px; }
 .pb-bare-x { position: absolute; right: 2px; top: 2px; width: 44px; height: 44px; border: 0; background: none; display: grid; place-items: center; color: var(--ink-soft); }
@@ -680,6 +684,11 @@
 /* an expedition: no boards, no feeder, none of your things; the panel says why */
 .porch.wild .pb-arrange, .porch.wild .pb-jar, .porch.wild .pb-seed, .porch.wild .pb-gifts, .porch.wild .pb-spots,
 .porch.wild .pb-items, .porch.wild .pb-empty-note, .porch.wild .pb-guests, .porch.wild .pb-bare { display: none !important; }
+/* out in the wild the title strip keeps to two lines: the place's name on one, "time · count · keep still" below */
+.porch.wild .pb-when { display: none; }
+.porch.wild .porch-title { flex-wrap: nowrap; min-width: 0; }
+.porch.wild .pb-where { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.porch.wild .pb-status { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .pb-wild-panel { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; align-items: flex-start; gap: 3px; }
 .pb-wild-panel[hidden] { display: none; }
 .pb-wild-panel .label { font-size: 1.25rem; line-height: 1; }
@@ -689,18 +698,36 @@
 .pb-box > .pb-wild { z-index: 3; }
 .pb-wbird { position: absolute; padding: 0; border: 0; background: none; pointer-events: auto; line-height: 0; transform-origin: 50% 100%;
   filter: drop-shadow(0 0 1.2px #fffaf0) drop-shadow(0 0 .8px #fffaf0) drop-shadow(0 2px 1.5px rgba(31,24,32,.3)); }
-.pb-wbird svg { width: 100%; height: 100%; display: block; }
-.pb-wbird.secret { filter: drop-shadow(0 0 1px rgba(255,250,240,.7)); }
-.pb-wbird.secret svg { opacity: .62; }
-.pb-wmark { position: absolute; right: 2%; top: 6%; width: 24px; height: 24px; display: grid; place-items: center; border-radius: 50%;
-  background: var(--paper-light); box-shadow: 0 0 0 2px var(--kraft-dark), 0 2px 3px rgba(31,24,32,.3); font: 700 1.15rem/1 var(--font-hand); font-style: normal; color: var(--ink); }
+.pb-wbird svg { width: 100%; height: 100%; display: block; position: relative; }
+/* a soft contact shadow where the feet meet the branch or the ground (the birds have no perch of their own here) */
+.pb-wshadow { position: absolute; left: 20%; width: 60%; top: 87%; height: 8%; border-radius: 50%; background: radial-gradient(closest-side, rgba(24,18,22,.55) 30%, rgba(24,18,22,0)); pointer-events: none; }
+/* the birds take the scene's light: dimmer and greyer at dusk, much more so at night (never daylit decals) */
+.porch.wild[data-time="dusk"] .pb-wbird:not(.secret) { filter: drop-shadow(0 0 .8px rgba(255,250,240,.45)) drop-shadow(0 2px 1.5px rgba(31,24,32,.3)); }
+.porch.wild[data-time="night"] .pb-wbird:not(.secret) { filter: drop-shadow(0 0 .8px rgba(200,212,235,.3)) drop-shadow(0 2px 1.5px rgba(10,12,24,.4)); }
+.porch.wild[data-time="dawn"] .pb-wbird:not(.secret) svg { filter: brightness(.94) saturate(.9) sepia(.08); }
+.porch.wild[data-time="dusk"] .pb-wbird:not(.secret) svg { filter: brightness(.8) saturate(.8) sepia(.1); }
+.porch.wild[data-time="night"] .pb-wbird:not(.secret) svg { filter: brightness(.6) saturate(.7) hue-rotate(-8deg); }
+/* a first find: a solid ink silhouette with a soft pale rim (no see-through ghost) */
+.pb-wbird.secret { filter: drop-shadow(0 0 1.6px rgba(255,250,240,.75)) drop-shadow(0 0 4px rgba(255,250,240,.3)); }
+.porch.wild[data-time="night"] .pb-wbird.secret { filter: drop-shadow(0 0 1.6px rgba(214,224,245,.55)) drop-shadow(0 0 4px rgba(214,224,245,.22)); }
+.pb-wbird.secret svg { opacity: 1; }
+.pb-wmark { position: absolute; top: 2%; width: 20px; height: 20px; display: grid; place-items: center; border-radius: 50%;
+  background: var(--paper-light); box-shadow: 0 0 0 1.5px var(--kraft-dark), 0 2px 3px rgba(31,24,32,.3); font: 700 1rem/1 var(--font-hand); font-style: normal; color: var(--ink); }
+.pb-wmark.l { left: 4%; }
+.pb-wmark.r { right: 4%; }
 .pb-wbird.hop { animation: pb-wild-hop .5s cubic-bezier(.3,1.6,.5,1); }
 .pb-wbird.fresh { animation: pb-wild-in 1.4s ease-out; }
 @keyframes pb-wild-hop { 40% { transform: translateY(-5%) scaleY(1.03); } 70% { transform: translateY(1%) scaleY(.96); } }
 @keyframes pb-wild-in { from { opacity: 0; transform: translateY(4%); } }
-.pb-wq { position: absolute; width: 52px; height: 52px; margin: -26px 0 0 -26px; padding: 0; border: 0; border-radius: 50%; pointer-events: auto; display: grid; place-items: center;
-  font: 700 1.9rem/1 var(--font-hand); color: #fff7dc; text-shadow: 0 0 8px var(--sun);
-  background: radial-gradient(circle, #2b3a55 52%, rgba(43,58,85,0) 72%); box-shadow: 0 0 0 3px var(--sun), 0 0 18px rgba(242,193,78,.85);
-  animation: pb-wq-glow 2.4s ease-in-out infinite; }
-@keyframes pb-wq-glow { 50% { box-shadow: 0 0 0 3px var(--sun), 0 0 30px rgba(242,193,78,1); } }
-@media (prefers-reduced-motion: reduce) { .pb-wq, .pb-wbird.fresh, .pb-wbird.hop { animation: none; } }
+.pb-wq { position: absolute; width: 56px; height: 48px; margin: -30px 0 0 -28px; padding: 0; border: 0; background: none; pointer-events: auto; display: block; }
+.pb-wq-sign { position: absolute; left: 4px; bottom: 0; width: 48px; height: 32px; overflow: visible; }
+.pb-wq-mark { position: absolute; left: 50%; top: -6px; width: 18px; height: 18px; margin-left: -9px; display: grid; place-items: center; border-radius: 50%;
+  background: var(--paper-light); box-shadow: 0 0 0 1.5px var(--kraft-dark), 0 2px 3px rgba(31,24,32,.3); font: 700 .95rem/1 var(--font-hand); font-style: normal; color: var(--ink); }
+.pb-wq-eyes { animation: pb-wq-peek 4.6s ease-in-out infinite; transform-origin: 24px 18.6px; transform-box: view-box; }
+.pb-wq-leaves { animation: pb-wq-rustle 2.8s ease-in-out infinite; transform-origin: 24px 28px; transform-box: view-box; }
+.porch.wild[data-time="night"] .pb-wq:not([data-x="hokkaido_marsh"]) .pb-wq-sign, .porch.wild[data-time="night"] .pb-wq-sign > path { filter: brightness(.55) saturate(.7); }
+.porch.wild[data-time="dusk"] .pb-wq-sign { filter: brightness(.85) saturate(.85); }
+.porch.wild[data-time="night"] .pb-wq-eyes { filter: drop-shadow(0 0 2px #ffd23a); }
+@keyframes pb-wq-peek { 0%, 44%, 52%, 100% { transform: scaleY(1); } 48% { transform: scaleY(.1); } }
+@keyframes pb-wq-rustle { 0%, 70%, 100% { transform: none; } 76% { transform: rotate(-4deg) translateY(-1px); } 84% { transform: rotate(3deg); } 92% { transform: rotate(-1.5deg); } }
+@media (prefers-reduced-motion: reduce) { .pb-wq-eyes, .pb-wq-leaves, .pb-wbird.fresh, .pb-wbird.hop { animation: none; } }

@@ -13,7 +13,7 @@ import { wildernessSVG, WILD_SPOTS, WILD_Q } from '../art/wilderness.js';
 import { backdropSVG, porchLayersSVG, porchPlacement, PORCH_ANCHORS, seasonFxSVG, holidayFxSVG, flockSVG, batsSVG, witchSVG, moonSpot, holidayTapSpot } from '../art/scenery.js';
 import { itemSVG, ITEM_PERCH, ITEM_PERCH2, camBirdW, OWL_BOX_DOOR } from '../art/items.js';
 import { birdSVG, birdAnchor, birdHeldReach, keepsakeSVG } from '../art/bird.js';
-import { h, esc, openSheet, fmtNum, fmtDuration, hash01, shortfall, reduceMotion } from '../ui.js';
+import { h, esc, openSheet, fmtNum, fmtDuration, shortTime, hash01, shortfall, reduceMotion } from '../ui.js';
 import { ICONS } from '../art/icons.js';
 import { note, recentRecap } from './notify.js';
 import { beforeNotes, hintLine, hintWord, legendWords } from './xwords.js';
@@ -321,7 +321,7 @@ export function mount(el, ctx) {
         <div class="porch-title"><span class="label pb-where" role="heading" aria-level="1">${esc(regionName(where()) || 'My porch')}</span><span class="note pb-when"></span></div>
         <div class="note pb-status" aria-live="polite"></div>
       </div>
-      <button class="pb-trip-tag" hidden><i class="pb-trip-hole" aria-hidden="true"></i><span class="pb-trip-k"></span><span class="pb-trip-left"></span></button>
+      <button class="pb-trip-tag" hidden><i class="pb-trip-hole" aria-hidden="true"></i><span class="pb-trip-k"></span><span class="pb-trip-left"></span><span class="pb-trip-sub"></span></button>
       <button class="btn secondary small pb-arrange">Arrange</button>
     </div>
     <div class="porch-scene">
@@ -375,7 +375,7 @@ export function mount(el, ctx) {
   function renderPorch(force) {
     const s = st(), wild = wildId(s);
     if (wild) return renderWild(s, force, wild);
-    if (root.classList.contains('wild')) { root.classList.remove('wild'); wildEl.innerHTML = ''; wildKey = ''; backdropEl.dataset.key = ''; }
+    if (root.classList.contains('wild')) { root.classList.remove('wild'); wildEl.innerHTML = ''; wildKey = ''; backdropEl.dataset.key = ''; $('.pb-where').style.fontSize = ''; }
     // a holiday preview (Settings) changes only the scenery: the time of day it shows and the holiday it is dressed for
     const pv = getPreview();
     const home = where(), away = E.awayFromHome(s);   // v14: on a stay, the place you are staying at
@@ -487,9 +487,31 @@ export function mount(el, ctx) {
 
   // ── v14: an expedition. The porch screen becomes the wilderness: no boards, no feeder, none of your things (Monti: "a
   // bit more of a Wilderness trip"). The place is drawn in two layers (js/art/wilderness.js) with the birds found so far
-  // in between, each on its own spot; a first find stays a silhouette (the legend not even that: a glowing "?") until
+  // in between, each on its own spot; a first find stays a silhouette (the legend not even that: a small sign and a "?") until
   // the field notes are opened, as on the travel desk's postcard. ──
+  /** Out in the wild the place's name keeps to one line: shrink it a little to fit, then ellipsize (CSS). */
+  function fitWhere() {
+    const wn = $('.pb-where');
+    wn.style.fontSize = '';
+    if (!root.classList.contains('wild')) return;
+    requestAnimationFrame(() => {
+      let size = parseFloat(getComputedStyle(wn).fontSize);
+      const floor = size * 0.76;
+      while (wn.scrollWidth > wn.clientWidth + 1 && size > floor) { size -= 1; wn.style.fontSize = size + 'px'; }
+    });
+  }
   let wildKey = '';
+  // the "?" on a first find goes in the box's top corner behind the head, clear of the bird: top left for a bird facing
+  // right (before any flip), except these, whose tails or raised wings fill that corner
+  const WMARK_RIGHT = new Set(['kea', 'blakistons_fish_owl', 'ural_owl']);   // (the Ural owl's left corner is the elm's trunk)
+  // the legend before it is named: only a sign of it in the scene, small, with a little "?" over it (not a glowing
+  // button): eyeshine low in the reeds by the stream, a whirr of wings by the feeder, a rustle in the leaf litter
+  const WQ_SIGN = {
+    hokkaido_marsh: `<svg class="pb-wq-sign" viewBox="0 0 48 32" aria-hidden="true"><path d="M8 31q1-12-2-22M14 31q0-14 3-26M33 31q1-12 5-21M40 31q-1-10-4-18" stroke="#a88a52" stroke-width="1.6" fill="none" stroke-linecap="round"/><ellipse cx="24" cy="19" rx="11" ry="7" fill="#2a2420" opacity=".55"/><g class="pb-wq-eyes"><circle cx="19.6" cy="18.6" r="2.5" fill="#ffd23a"/><circle cx="28.4" cy="18.6" r="2.5" fill="#ffd23a"/><circle cx="19.6" cy="18.6" r="1.1" fill="#1d1612"/><circle cx="28.4" cy="18.6" r="1.1" fill="#1d1612"/></g><path d="M11 31q1-9-1-16M22 31q-1-8 1-13M27 31q1-7 0-11M37 31q0-9 2-15" stroke="#b8975a" stroke-width="1.4" fill="none" stroke-linecap="round"/></svg>`,
+    andes_antpitta_farm: `<svg class="pb-wq-sign" viewBox="0 0 48 32" aria-hidden="true"><g fill="none" stroke-linecap="round"><path d="M14 12q6-8 12-2M34 12q-6-8-12-2" stroke="#fff" stroke-width="2.4" opacity=".7"/><path d="M12 18q8-4 12 0M36 18q-8-4-12 0" stroke="#fff" stroke-width="1.6" opacity=".45"/><path d="M8 9l-4-2M8 14l-5 0M40 9l4-2M40 14l5 0" stroke="#3b4a3a" stroke-width="1.2" opacity=".6"/></g><ellipse cx="24" cy="14" rx="3" ry="4.2" fill="#2f6a4e"/><path d="M24 18q-2 6-7 10M24 18q3 6 8 9" stroke="#2a2a30" stroke-width=".9" fill="none"/><circle cx="16.4" cy="28.4" r="2" fill="#2a3a7a"/><circle cx="32.6" cy="27.4" r="2" fill="#2a3a7a"/></svg>`,
+    nz_sanctuary_island: `<svg class="pb-wq-sign" viewBox="0 0 48 32" aria-hidden="true"><g class="pb-wq-leaves"><ellipse cx="12" cy="25" rx="5" ry="2.2" transform="rotate(-24 12 25)" fill="#b0844e"/><ellipse cx="21" cy="21" rx="5" ry="2.2" transform="rotate(18 21 21)" fill="#8a6a40"/><ellipse cx="30" cy="24" rx="5" ry="2.2" transform="rotate(-10 30 24)" fill="#c49a5c"/><ellipse cx="37" cy="27" rx="4" ry="2" transform="rotate(30 37 27)" fill="#a8804e"/><ellipse cx="25" cy="28" rx="5" ry="2" fill="#7a5a36"/></g><path d="M8 16l-3-4M15 12l-1-5M33 12l1-5M40 16l3-4" stroke="#3a2e22" stroke-width="1.4" fill="none" stroke-linecap="round" opacity=".7"/></svg>`,
+  };
+  const HOVERING = new Set(['sword_billed_hummingbird', 'marvelous_spatuletail']);   // in the air at a flower or feeder: no shadow under them
   function renderWild(s, force, wild) {
     const tod = E.timeOfDay(now()), ex = EXPEDITION_BY_ID[wild];
     const key = JSON.stringify(['wild', wild, tod]);
@@ -500,7 +522,8 @@ export function mount(el, ctx) {
     root.dataset.time = tod; root.dataset.season = '';
     const wn = $('.pb-where');
     if (wn.textContent !== ex.name) wn.textContent = ex.name;
-    $('.pb-when').textContent = '· ' + TOD_WORD[tod];
+    $('.pb-when').textContent = '· ' + TOD_WORD[tod];   // (hidden out here: the time leads the status line instead)
+    fitWhere();
     if (backdropEl.dataset.key !== 'wild' + wild + tod) {
       backdropEl.innerHTML = wildernessSVG(wild, { timeOfDay: tod }); backdropEl.dataset.key = 'wild' + wild + tod;
       // snow drifting past the hide's window in Hokkaido (the same falling snow as a winter porch)
@@ -531,15 +554,15 @@ export function mount(el, ctx) {
       const isNew = !!before && !before.has(id), hh = sp.w * W / H;
       let el;
       if (fresh.has(id) && b.legend) {
-        // the legend's first find is not even drawn: a glowing "?" where it showed up ("something at the stream")
+        // the legend's first find is not even drawn: only a sign of it with a small "?" where it showed up ("something at the stream")
         const q = WILD_Q[wild] || { x: sp.x, y: sp.y - hh / 2 };
-        el = h(`<button class="pb-wq${isNew ? ' fresh' : ''}" style="left:${(q.x * 100).toFixed(2)}%;top:${(q.y * 100).toFixed(2)}%" aria-label="${esc(cap(words.spot))}"><span aria-hidden="true">?</span></button>`);
+        el = h(`<button class="pb-wq${isNew ? ' fresh' : ''}" data-x="${esc(wild)}" style="left:${(q.x * 100).toFixed(2)}%;top:${(q.y * 100).toFixed(2)}%" aria-label="${esc(cap(words.spot))}">${WQ_SIGN[wild] || WQ_SIGN.hokkaido_marsh}<i class="pb-wq-mark" aria-hidden="true">?</i></button>`);
         el.onclick = e => { e.stopPropagation(); note(cap(words.sighting)); };
       } else {
         const found = !fresh.has(id);
         const label = found ? `${b.name}, found on an earlier expedition` : `A bird I haven't found before: ${hintLine(b)}`;
         el = h(`<button class="pb-wbird${found ? '' : ' secret'}${isNew ? ' fresh' : ''}" style="left:${((sp.x - sp.w / 2) * 100).toFixed(2)}%;top:${((sp.y - hh) * 100).toFixed(2)}%;width:${(sp.w * 100).toFixed(2)}%;height:${(hh * 100).toFixed(2)}%" aria-label="${esc(label)}">
-          ${expeditionBirdSVG(id, { size: 96, found, flip: !!sp.flip })}${found ? '' : '<i class="pb-wmark" aria-hidden="true">?</i>'}</button>`);
+          ${HOVERING.has(id) ? '' : '<i class="pb-wshadow" aria-hidden="true"></i>'}${expeditionBirdSVG(id, { size: 96, found, flip: !!sp.flip, prop: false })}${found ? '' : `<i class="pb-wmark ${(WMARK_RIGHT.has(id) ? !sp.flip : !!sp.flip) ? 'r' : 'l'}" aria-hidden="true">?</i>`}</button>`);
         el.onclick = e => {
           e.stopPropagation();
           if (!reduceMotion()) { el.classList.remove('hop'); void el.offsetWidth; el.classList.add('hop'); }
@@ -974,7 +997,7 @@ export function mount(el, ctx) {
     if (E.waitingBirds(s, t).some(w => w.speciesId === id)) return `The ${name} is waiting on the railing for a free seat. It hops down as soon as one comes free.`;
     if (E.timeOfDay(t) === 'night') return `The ${name} is dozing on the railing.`;
     if (!row) return `The ${name} is about the garden.`;
-    const every = row.everyMs && isFinite(row.everyMs) ? ` It drops in about every ${fmtDuration(row.everyMs).replace(/ \d+s$/, '')}.` : '';
+    const every = row.everyMs && isFinite(row.everyMs) ? ` It drops in about every ${shortTime(row.everyMs)}.` : '';
     if (row.coolingUntil && row.coolingUntil > t) return `The ${name} was just here and is resting nearby.${every}`;
     return `The ${name} is eyeing the porch.${every}`;
   }
@@ -1454,14 +1477,14 @@ export function mount(el, ctx) {
     const wp = $('.pb-wild-panel');
     if (wp.hidden === !!wild) { wp.hidden = !wild; wildPanelKey = ''; }
     const tag = $('.pb-trip-tag');
-    let k = '', left = '', label = '';
+    let k = '', left = '', label = '', sub = '';
     if (xs) { k = 'Out in the wild'; left = `${leftWords(xs.remainingMs)} left`; label = `Out in the wild at ${withThe(EXPEDITION_BY_ID[wild].name)}, ${left}. Open the travel desk.`; }
-    else if (ts && ts.stay) { k = 'On a trip'; left = `${leftWords(ts.remainingMs)} left`; label = `Staying at ${withThe(regionName(ts.regionId) || '')}, ${left}. Open the travel desk.`; }
-    const key = k + left;
+    else if (ts && ts.stay) { k = 'On a trip'; left = `${leftWords(ts.remainingMs)} left`; sub = 'Home paused'; label = `Staying at ${withThe(regionName(ts.regionId) || '')}, ${left}. Home is paused. Open the travel desk.`; }
+    const key = k + left + sub;
     if (key !== tripKey) {
       tripKey = key;
       tag.hidden = !k;
-      $('.pb-trip-k').textContent = k; $('.pb-trip-left').textContent = left;
+      $('.pb-trip-k').textContent = k; $('.pb-trip-left').textContent = left; $('.pb-trip-sub').textContent = sub;
       tag.setAttribute('aria-label', label);
     }
     // a bare trip porch right after arriving: offer the home setup once (Monti: "There could be an option to use current set up")
@@ -1494,7 +1517,7 @@ export function mount(el, ctx) {
   let wildPanelKey = '';
   function renderWildPanel(s, t) {
     const xs = E.expeditionStatus(s, t), n = xs ? xs.sightings.length : 0, gifts = s.gifts.length;
-    const key = `${n}|${gifts}`;
+    const key = `${n}|${gifts}|${E.timeOfDay(t)}`;
     if (key === wildPanelKey) return;
     wildPanelKey = key;
     panelKey = '';   // the feeder panel draws itself again when home
@@ -1502,7 +1525,7 @@ export function mount(el, ctx) {
     const cb = $('.pb-collect');
     cb.hidden = !gifts;
     cb.innerHTML = `${ICONS.coin}<span>Collect ${gifts > 99 ? '99+' : gifts}</span>`;
-    const status = n ? `${n === 1 ? 'one bird' : `${n} birds`} spotted so far · keep still` : 'binoculars at the ready';
+    const status = `${TOD_WORD[E.timeOfDay(t)]} · ${n ? `${n} spotted · keep still` : 'binoculars at the ready'}`;
     const stEl = $('.pb-status'); if (stEl.textContent !== status) stEl.textContent = status;
     root.classList.remove('feeder-empty');
   }
@@ -1543,7 +1566,7 @@ export function mount(el, ctx) {
       const b = BIRD_BY_ID[x.speciesId], n = x.needs;
       let how;
       if (n.night) how = x.lured ? `It knows your porch now. Look for it after dark.` : `It hunts at night. It may come once the sun is down.`;
-      else if (x.lured) how = `Your porch tempts it. About one visit every ${fmtDuration(x.everyMs).replace(/ \d+s$/, '')}.`;
+      else if (x.lured) how = `Your porch tempts it. About one visit every ${shortTime(x.everyMs)}.`;
       else {
         const food = n.foods.find(f => f.feederOwned) || n.foods[0];
         const like = n.likes.find(l => l.owned) || n.likes[0];

@@ -13,7 +13,8 @@
 //       where each bird of the place stands: x the middle of its 100x100 art box, y the box's bottom (its feet and its
 //       own little prop), w the box width, all as fractions of the design box. Each spot sits on a matching piece of the
 //       scene (the elm's limb, the river, the drift ice, the farm's trail, the pōhutukawa's branch...).
-//   WILD_Q[expeditionId] = { x, y }: where the legend's glowing "?" goes before it is named (by the stream, the feeders, the track).
+//   WILD_Q[expeditionId] = { x, y }: where the sign of the legend goes before it is named (the porch screen draws a small
+//       sign there with a little "?" over it: eyeshine in the reeds, a whirr of wings, a rustle in the leaf litter).
 //
 // Unknown ids draw nothing (an empty svg), never throw. The same id and time always draw the same picture.
 
@@ -116,7 +117,7 @@ function hokkaidoBack(k, tod) {
     : { far: '#a9b9cc', cap: '#f1f5f9', fir: '#7d8d9f', bare: '#94848a', snow: '#f4f6f8', snowRim: '#ffffff', shade: '#d7e0ea', river: '#6f97b4', glint: '#d9e9f4', reed: '#b49358', plume: '#d8bf8a', elm: '#5a4b45', birch: '#f1eee6', mark: '#3a3330', ice: '#e6eef6', rock: '#6a625e', glow: '#fff6dc', sun: '#fdf1cc', cloud: '#fbfbf8' };
   P.sky = SKIES.hokkaido_marsh[tod];
   const { rnd, Jr } = k;
-  sky(k, P, tod, { sun: [300, 92], clouds: [[262, 48, 44], [356, 128, 30]], bottom: 250 });
+  sky(k, P, tod, { sun: [300, 92], clouds: [[262, 48, 44], [128, 76, 30]], bottom: 250 });
   // far mountains: the snowy volcano and its ridges
   const peaks = [[246, 124, 0.95], [130, 160, 0.6], [30, 168, 0.62], [372, 166, 0.62]];
   const mY = x => Math.min(210, ...peaks.map(([px, py, s]) => py + s * (Math.sqrt((x - px) ** 2 + 30) - 5.5)));
@@ -128,7 +129,7 @@ function hokkaidoBack(k, tod) {
     k.cut([...top, ...bot], P.cap, { sh: 0, smooth: false, j: 0.3 });
   }
   k.defs.push(`<filter id="${k.u}pl" x="-20%" y="-200%" width="140%" height="500%"><feGaussianBlur stdDeviation="1.6"/></filter>`);
-  k.raw(`<path d="M245 122q2 -8 11 -12t22 -6t28 -4" fill="none" stroke="${night ? '#8c99b6' : '#ffffff'}" stroke-width="4.4" stroke-linecap="round" opacity="${night ? 0.25 : 0.6}" filter="url(#${k.u}pl)"/>`);
+  k.raw(`<path d="M246 121q-1 -8 -9 -13t-20 -7t-24 -6" fill="none" stroke="${night ? '#8c99b6' : '#ffffff'}" stroke-width="4.4" stroke-linecap="round" opacity="${night ? 0.25 : 0.6}" filter="url(#${k.u}pl)"/>`);
   // the far woods: dark firs, then a band of bare purple-brown birch and larch
   const wood = (y0, fill, fir) => {
     const pts = [[-10, 330]]; let x = -10;
@@ -189,7 +190,7 @@ function hokkaidoBack(k, tod) {
     }
   }
   // white birches at the right edge and the low birch branch out over the water (the kingfisher's)
-  for (const [x, wd, top2] of [[352, 8, 130], [372, 6.4, 160], [388, 9, 96]]) {
+  for (const [x, wd, top2] of [[334, 6.4, 160], [352, 8, 130]]) {   // clear of the window's right post (x 374 on)
     k.cut([[x - wd / 2, 430, 1], [x - wd * 0.4, top2, 1], [x + wd * 0.4, top2, 1], [x + wd / 2, 430, 1]], P.birch, { smooth: false, j: 0.3, sh: 0.18 });
     for (let y = top2 + 8; y < 424; y += 9 + rnd() * 10) k.line(`M${f(x - wd * 0.45 + rnd())} ${f(y)}h${f(wd * (0.3 + rnd() * 0.5))}`, P.mark, 1.3 + rnd() * 0.8, 0.85);
     for (let i = 0; i < 6; i++) { const y0 = top2 + 6 + i * 9, s2 = i % 2 ? 1 : -1; k.line(`M${x} ${f(y0)}q${f(s2 * 8)} -5 ${f(s2 * (12 + rnd() * 8))} -${f(9 + rnd() * 8)}`, night ? '#3a3346' : '#7d6a6e', 1, 0.85); }
@@ -307,11 +308,16 @@ function andesBack(k, tod) {
   // tree ferns in the middle distance
   for (const [x, y0, y1, s] of [[150, 300, 236, 0.9], [236, 304, 228, 1.05], [288, 300, 248, 0.8], [80, 306, 254, 0.75]]) treeFern(k, x, y0, y1, s, P.fernT, P.fern, night ? 0.9 : 0.8);
   k.raw(`<rect x="-20" y="266" width="${W + 40}" height="30" fill="${P.mist}" opacity="${night ? 0.12 : 0.5}" filter="url(#${k.u}mi)"/>`);
-  // the clearing and the muddy trail winding up through it
+  // the clearing, and a short muddy track from our log up to the feeding stump (the antpittas' worm spot)
   k.torn(x => 300 + Math.sin(x / 50) * 3, P.ground, { rimC: shade(P.ground, 0.2), so: 0.1 });
-  // (wide at our feet, narrowing as it winds left, then right, up into the trees)
-  k.cut([[140, 474, 1], [164, 440], [176, 410], [172, 384], [186, 362], [210, 344], [222, 326], [218, 312], [224, 306], [230, 314], [234, 330], [226, 350], [206, 370], [198, 390], [206, 418], [228, 446], [276, 474, 1]], P.trail, { sh: 0.1, j: 0.8 });
-  k.cut([[150, 446, 1], [176, 438], [214, 436], [252, 440], [266, 448, 1]], P.mud, { sh: 0.08, j: 1 });   // the worm spot, trodden bare
+  k.cut([[128, 474, 1], [150, 462], [146, 448], [160, 436], [206, 428], [254, 434], [270, 446], [264, 462], [290, 474, 1]], P.trail, { sh: 0.1, j: 0.8 });
+  k.cut([[150, 452], [168, 440], [206, 434], [246, 438], [262, 450], [236, 458], [180, 458]], P.mud, { sh: 0.06, j: 1 });   // trodden bare round the stump
+  // the feeding stump: low and wide, its cut top pale, a few worms set out on it
+  const stump = night ? '#3a2e26' : '#7a5a40', stumpTop = night ? '#4e4234' : '#c9a77a';
+  k.cut([[170, 470, 1], [172, 452], [176, 444], [236, 444], [240, 452], [242, 470, 1]], stump, { sh: 0.2, j: 0.6 });
+  k.line('M184 448v20M198 447v22M214 447v22M228 448v20', shade(stump, -0.3), 1.2, 0.7);
+  k.raw(`<ellipse cx="206" cy="444" rx="35" ry="6.4" fill="${stumpTop}"/><ellipse cx="206" cy="444" rx="22" ry="3.8" fill="none" stroke="${shade(stumpTop, -0.22)}" stroke-width=".9"/><ellipse cx="206" cy="444" rx="10" ry="1.8" fill="none" stroke="${shade(stumpTop, -0.22)}" stroke-width=".8"/>`);
+  for (const d of ['M180 443q3 -2 6 0t6 0', 'M226 445q2 -2.4 5 -.6t4 -1', 'M214 441q3 1.6 6 0', 'M166 466q3 -2 6 0t5 1', 'M246 464q3 -2 5 0']) k.line(d, night ? '#7a4a4c' : '#d27c78', 1.8, 0.95);
   for (let i = 0; i < 30; i++) { const x = rnd() * W, y = 312 + rnd() * 150; k.line(`M${f(x)} ${f(y)}l-2 -6M${f(x)} ${f(y)}l1 -8M${f(x)} ${f(y)}l3 -5`, shade(P.ground, -0.2), 1, 0.7); }   // grass tufts
   // the bamboo thicket at the right (Chusquea, the Jocotoco's)
   for (let i = 0; i < 9; i++) {
@@ -351,7 +357,6 @@ function andesFront(k, tod) {
   k.cut([[-10, 486, 1], [40, 474], [120, 470], [220, 476], [300, 472], [400, 480, 1], [400, 566, 1], [-10, 566, 1]], log, { sh: 0.24, j: 1.2, sx: 2, sy: -2 });
   bark(k, log, 486);
   k.cut([[-10, 486], [30, 474], [100, 468], [170, 474], [230, 476], [290, 470], [400, 478], [400, 490], [300, 484], [220, 488], [140, 482], [60, 488], [-10, 494]], moss, { sh: 0.08, j: 1.2 });
-  k.cut([[392, 486, 1], [376, 520], [380, 556], [400, 560, 1]], shade(log, 0.12), { sh: 0, j: 0.6 });
   // ferns and bromeliads on the log's ends
   for (const [x, y, s, dir] of [[18, 478, 1.3, 1], [350, 478, 1.1, -1], [120, 474, 0.7, 1]]) {
     for (let i = 0; i < 6; i++) {
@@ -393,8 +398,12 @@ function nzBack(k, tod) {
   k.cut([[314, 152, 1], [324, 140, 1], [334, 152, 1]], night ? '#4a2a2a' : '#c0392b', { smooth: false, sh: 0, j: 0.2 });
   k.raw(`<rect x="318" y="152" width="12" height="7" fill="${night ? '#ffe28a' : '#3a4048'}"/>`);
   if (night) { k.defs.push(`<radialGradient id="${k.u}lh"><stop offset="0" stop-color="#ffe9a8" stop-opacity=".55"/><stop offset="1" stop-color="#ffe9a8" stop-opacity="0"/></radialGradient>`); k.raw(`<circle cx="324" cy="155" r="40" fill="url(#${k.u}lh)"/>`); }
-  // the bush behind the clearing
-  for (let x = 140; x < W + 10; x += 14 + rnd() * 10) k.raw(dot(x, 262 + Jr(4), 12 + rnd() * 8, rnd() < 0.5 ? P.bush : shade(P.bush, 0.12)));
+  // the bush closing round the clearing: a dark wall of canopy right across, the track going in through a gap, with
+  // ponga (tree ferns) standing up out of it, so this reads as an island bush track and not a coastal meadow
+  const bushD = shade(P.bush, -0.18), bushL = shade(P.bush, 0.12);
+  for (let x = -14; x < W + 14; x += 12 + rnd() * 8) { if (x > 250 && x < 292) continue; k.raw(dot(x, 252 + Jr(5) - (x < 120 || x > 330 ? 14 : 0), 18 + rnd() * 10, bushD)); }
+  for (const [x, y1, sc] of [[196, 214, 0.9], [318, 224, 0.8], [372, 206, 1]]) treeFern(k, x, 262, y1, sc, night ? '#2a2420' : '#5a4636', night ? '#16261a' : '#2f6a3a', 1);
+  for (let x = -10; x < W + 10; x += 14 + rnd() * 10) { if (x > 256 && x < 288) continue; k.raw(dot(x, 264 + Jr(4), 12 + rnd() * 8, rnd() < 0.5 ? P.bush : bushL)); }
   // the clearing
   k.torn(x => 270 + Math.sin(x / 40) * 3, P.grass, { rimC: shade(P.grass, 0.2), so: 0.1 });
   k.torn(x => 380 + Math.sin(x / 30 + 1) * 4, P.grassD, { so: 0.08, rim: 1.4, op: 0.6 });
@@ -464,7 +473,7 @@ export const WILD_SPOTS = {
     ural_owl: px(66, 224, 84),               // on the elm's long limb
     red_crowned_crane: px(156, 344, 120),    // out on the snowfield
     crested_kingfisher: px(312, 310, 70, true),   // on the low birch branch over the water
-    whooper_swan: px(212, 412, 104),         // on the open water
+    whooper_swan: px(234, 412, 104),         // on the open water (right of the crane, so its "?" stays clear of the crane's legs)
     stellers_sea_eagle: px(322, 424, 100, true),  // on the drift ice
     blakistons_fish_owl: px(88, 446, 110),   // on the snowy rock by the stream
   },
@@ -485,11 +494,11 @@ export const WILD_SPOTS = {
     kakapo: px(70, 458, 100),                // by the track under the bush
   },
 };
-/** The legend's "?" before it is named: by the stream, at the feeders, on the track at night. */
+/** Where the legend's sign goes before it is named: in the near reeds, under the feeder limb, in the leaf litter. */
 export const WILD_Q = {
-  hokkaido_marsh: { x: 88 / W, y: 400 / H },
-  andes_antpitta_farm: { x: 92 / W, y: 320 / H },
-  nz_sanctuary_island: { x: 70 / W, y: 420 / H },
+  hokkaido_marsh: { x: 178 / W, y: 446 / H },       // eyeshine low in the near-bank reeds, clear of the elm
+  andes_antpitta_farm: { x: 118 / W, y: 296 / H },  // a whirr of wings under the limb, by the feeder's wire
+  nz_sanctuary_island: { x: 104 / W, y: 446 / H },  // a rustle in the leaf litter, clear of the pōhutukawa and the fern
 };
 
 /** The wilderness behind the birds ('back') or in front of them ('front'). */

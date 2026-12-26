@@ -109,6 +109,11 @@ export function fmtDuration(ms) {
   const hh = Math.floor(s / 3600); s -= hh * 3600; const m = Math.floor(s / 60); s -= m * 60;
   if (hh) return `${hh}h ${m}m`; if (m) return `${m}m ${s}s`; return `${s}s`;
 }
+/** A rough length of time that can't be read as metres: "50 minutes", "3 hours", "1h 20m" (the h shows what m is). */
+export function shortTime(ms) {
+  const m = Math.max(1, Math.round(ms / 60000)), hh = Math.floor(m / 60), mm = m % 60;
+  return hh ? (mm ? `${hh}h ${mm}m` : `${hh} ${hh === 1 ? 'hour' : 'hours'}`) : `${mm} ${mm === 1 ? 'minute' : 'minutes'}`;
+}
 /** Small deterministic hash -> [0,1) for stable per-thing jitter (tilts, tape colours). */
 export function hash01(str) { let x = 2166136261; for (let i = 0; i < str.length; i++) { x ^= str.charCodeAt(i); x = Math.imul(x, 16777619); } return ((x >>> 0) % 10000) / 10000; }
 /** "1 coin", "12.5k coins": a number with its word. */
