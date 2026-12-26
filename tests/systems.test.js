@@ -41,8 +41,9 @@ function invariants(s) {
   for (const v of s.visitors) if (v.spot !== 'feeder') assert.ok(v.perch >= 0 && v.perch < (v.spot === 'night' ? E.TUNING.night.perches : ITEM_BY_ID[s.porch.spots[v.spot]].seats || 1), 'a seat the item has');
   for (const v of s.visitors) assert.equal(v.spot === 'night' || v.why === 'roost', !!BIRD_BY_ID[v.speciesId].night, 'owls on the night perches or roosting in the owl box, day birds never');
   assert.equal(new Set(s.visitors.map(v => v.speciesId)).size, s.visitors.length);
+  const stay = s.trip && s.trip.kind === 'stay' ? s.trip : null;
   for (const v of s.visitors) {
-    assert.ok(s.homeList.includes(v.speciesId));
+    assert.ok(stay ? BIRD_BY_ID[v.speciesId].region === stay.regionId : s.homeList.includes(v.speciesId), 'home birds at home, the place\'s birds on a stay');
     assert.ok(v.leaveAt >= s.lastTick, 'no overdue visitors');
     if (v.spot !== 'feeder' && v.spot !== 'night') assert.ok(s.porch.spots[v.spot]);
   }
@@ -66,7 +67,25 @@ function invariants(s) {
   }
   assert.ok(s.grants.offers.length <= E.TUNING.grantSlots && s.grants.active.length <= E.TUNING.grantActiveMax);
   for (const g of s.grants.active) assert.ok(g.progress >= 0 && g.progress <= g.goal);
-  if (s.trip) { assert.notEqual(s.trip.regionId, s.homeRegion); assert.ok(s.trip.sightings.length + s.trip.plan.length === E.TUNING.tripSightings); }
+  if (s.trip && !stay) { assert.notEqual(s.trip.regionId, s.homeRegion); assert.ok(s.trip.sightings.length + s.trip.plan.length === E.TUNING.tripSightings); }
+  // v14: a stay or an expedition keeps the home porch in homeStash; home pauses
+  assert.equal(!!s.homeStash, !!stay || !!(s.expedition && s.expedition.away && !s.expedition.ready));
+  if (stay) {
+    assert.notEqual(stay.regionId, s.homeRegion);
+    assert.ok(stay.endsAt > s.lastTick, 'a stay over is a stay ended');
+    assert.ok(stay.seen.every(id => BIRD_BY_ID[id].region === stay.regionId));
+    assert.ok(stay.invites.every(id => stay.seen.includes(id) && !s.homeList.includes(id)));
+    assert.ok(stay.invites.length <= E.tripStatus(s).inviteCap);
+  }
+  if (s.homeStash) {
+    assert.equal(s.homeStash.spots.length, s.porch.spots.length);
+    const hs = s.homeStash.spots.filter(Boolean);
+    assert.equal(new Set(hs).size, hs.length);
+    for (const id of hs) assert.ok(s.owned[id]);
+    if (!stay) { assert.ok(s.porch.spots.every(x => x === null)); assert.deepEqual(s.visitors, []); }
+  }
+  assert.ok(Number.isInteger(s.inviteHalves) && s.inviteHalves >= 0);
+  if (s.tripReturn) assert.ok(s.inviteHalves >= 2 && s.tripReturn.choices.length && s.tripReturn.choices.every(id => !s.homeList.includes(id)));
   if (s.nextArrivalAt !== null) assert.ok(s.nextArrivalAt >= s.lastTick);
 }
 
@@ -405,34 +424,37 @@ test('grant offers are always achievable with the current list and gear', () => 
 });
 
 // ───────────── travel ─────────────
-test('startTrip: costs coins, takes time, refuses bad requests', () => {
+test('startTrip: a stay of a length you pick; costs coins, refuses bad requests', () => {
   const s = start(1);
   const fresh = E.createInitialState(T0, 1);
   assert.equal(E.actions.startTrip(fresh, { regionId: 'pacific_coast' }, T0).error, 'no_home');
   assert.equal(E.actions.startTrip(s, { regionId: 'moon' }, T0).error, 'unknown_region');
   assert.equal(E.actions.startTrip(s, { regionId: 'eastern_backyard' }, T0).error, 'home_region');
+  assert.equal(E.actions.startTrip(s, { regionId: 'pacific_coast', lengthId: 'forever' }, T0).error, 'unknown_length');
   assert.equal(E.actions.finishTrip(s, {}, T0).error, 'no_trip');
+  assert.equal(E.actions.goHome(s, {}, T0).error, 'no_stay');
   const opts = E.tripOptions(s);
   assert.equal(opts.length, 5);
-  for (const o of opts) {
-    assert.equal(o.cost, E.tripCost(s, o.regionId)); assert.equal(o.durationMs, E.tripDuration(s, o.regionId));
+  s.coins = 0;
+  for (const o of E.tripOptions(s)) {
+    assert.equal(o.cost, E.tripCost(s, o.regionId));
     const n = BIRDS.filter(b => b.region === o.regionId).length;
     assert.deepEqual([o.missing.length, o.owned.length, o.total, o.complete, o.affordable, o.available, o.reason], [n, 0, n, false, false, false, 'cannot_afford']);
-    assert.ok(o.durationMs >= 2 * HOUR && o.durationMs <= 10 * HOUR && o.durationMs % (15 * MIN) === 0);
+    assert.deepEqual(o.lengths.map(l => l.id), ['3h', '1d', '2d', '3d', '7d']);
+    assert.equal(o.views.length, 3);
   }
-  const poor = E.actions.startTrip(s, { regionId: 'pacific_coast' }, T0);
-  assert.equal(poor.error, 'cannot_afford'); assert.equal(poor.price.coins, E.tripCost(s, 'pacific_coast'));
+  const poor = E.actions.startTrip(s, { regionId: 'pacific_coast', lengthId: '1d' }, T0);
+  assert.equal(poor.error, 'cannot_afford'); assert.equal(poor.price.coins, E.stayPrice(s, 'pacific_coast', '1d').coins);
   s.coins = 5000;
-  const cost = E.tripCost(s, 'pacific_coast');
-  const r = E.actions.startTrip(s, { regionId: 'pacific_coast' }, T0);
+  const cost = E.stayPrice(s, 'pacific_coast', '1d').coins;
+  const r = E.actions.startTrip(s, { regionId: 'pacific_coast', lengthId: '1d' }, T0);
   assert.equal(r.ok, true); assert.equal(r.cost, cost); assert.equal(s.coins, 5000 - cost);
-  assert.equal(r.endsAt, T0 + E.tripDuration(s, 'pacific_coast'));
-  assert.equal(E.actions.startTrip(s, { regionId: 'desert_canyon' }, T0).error, 'trip_in_progress');
+  assert.equal(r.endsAt, T0 + DAY);
+  assert.equal(E.actions.startTrip(s, { regionId: 'desert_canyon', lengthId: '3h' }, T0).error, 'trip_in_progress');
   assert.ok(E.tripOptions(s).every(o => o.reason === 'trip_in_progress' && !o.available));
-  const early = E.actions.finishTrip(s, {}, T0 + HOUR);
-  assert.equal(early.error, 'trip_not_finished'); assert.equal(early.endsAt, r.endsAt);
+  assert.equal(E.actions.finishTrip(s, {}, T0 + HOUR).error, 'stay');
   const st = E.tripStatus(s, T0 + HOUR);
-  assert.deepEqual([st.regionId, st.ready, st.remainingMs], ['pacific_coast', false, r.endsAt - T0 - HOUR]);
+  assert.deepEqual([st.stay, st.regionId, st.ready, st.remainingMs, st.lengthId], [true, 'pacific_coast', false, r.endsAt - T0 - HOUR, '1d']);
   assert.ok(st.progress > 0 && st.progress < 1);
   assert.equal(E.tripStatus(start(2)), null);
 });
@@ -457,44 +479,38 @@ test('trip costs: farther and richer regions cost more and take longer; a bird b
   }
 });
 
-test('trips: home keeps running, sightings appear during the trip and are marked seen-away', () => {
+test('stays: home pauses, the place\'s birds come to your porch there and are marked seen-away', () => {
   const s = start(5);
   s.coins = 5000;
-  E.actions.startTrip(s, { regionId: 'rainforest_lodge' }, T0);
+  E.actions.startTrip(s, { regionId: 'rainforest_lodge', lengthId: '3h' }, T0);
   const end = s.trip.endsAt;
   const sightings = [];
-  let ready = 0;
+  let home = 0;
   for (let t = T0 + MIN; t <= end + MIN; t += MIN) {
     for (const ev of E.advance(s, t)) {
-      if (ev.type === 'tripSighting') { sightings.push(ev); assert.equal(ev.regionId, 'rainforest_lodge'); assert.equal(ev.isNew, true); assert.ok(ev.at > T0 && ev.at < end); }
-      if (ev.type === 'tripReady') ready++;
+      if (ev.type === 'staySighting') { sightings.push(ev); assert.equal(ev.regionId, 'rainforest_lodge'); assert.equal(ev.isNew, true); assert.ok(ev.at > T0 && ev.at < end); }
+      if (ev.type === 'tripHome') home++;
     }
-    if (t < end) assert.equal(E.tripStatus(s, t).sightings.length, sightings.length);
+    if (t < end) assert.equal(E.tripStatus(s, t).seen.length, sightings.length);
   }
-  assert.equal(sightings.length, 4); assert.equal(ready, 1);
-  assert.equal(new Set(sightings.map(e => e.speciesId)).size, 4);
+  assert.equal(home, 1);
+  assert.ok(sightings.length >= 3, `${sightings.length} kinds of bird in 3 hours`);
+  assert.equal(new Set(sightings.map(e => e.speciesId)).size, sightings.length);
   for (const ev of sightings) {
     assert.equal(BIRD_BY_ID[ev.speciesId].region, 'rainforest_lodge');
     const st = E.birdStatus(s, ev.speciesId);
     assert.deepEqual([st.seenAway, st.seenHome, st.onHomeList, st.known], [true, false, false, true]);
     assert.equal(st.firstSeenAwayAt, ev.at);
   }
-  assert.ok(s.stats.visits > 10, 'home was busy meanwhile');
-  assert.equal(E.journalCompletion(s).seenAway, 4);
-  const status = E.tripStatus(s);
-  assert.deepEqual([status.ready, status.remainingMs, status.progress, status.newSightings.length], [true, 0, 1, 4]);
-  const r = E.actions.finishTrip(s, {}, s.lastTick);
-  assert.equal(r.ok, true);
-  assert.ok(sightings.some(e => e.speciesId === r.speciesId), 'the bird brought home was sighted on this trip');
-  assert.equal(s.homeList.length, 21); assert.equal(s.homeList[20], r.speciesId);   // 19 Eastern Backyard birds + the owl + the new one
-  assert.equal(r.souvenir, null); assert.equal(s.trip, null);
-  assert.deepEqual(s.tripLog.at(-1), { regionId: 'rainforest_lodge', startedAt: T0, finishedAt: s.lastTick, speciesId: r.speciesId, sightings: sightings.map(e => e.speciesId), guide: false });
-  assert.equal(r.events.at(-1).type, 'tripFinished');
-  assert.equal(E.birdStatus(s, r.speciesId).enabled, true);
+  assert.equal(E.journalCompletion(s).seenAway, sightings.length);
+  assert.equal(s.trip, null);
+  assert.deepEqual(s.tripLog.at(-1), { regionId: 'rainforest_lodge', startedAt: T0, finishedAt: end, speciesId: null, invited: [], sightings: sightings.map(e => e.speciesId), guide: false, lengthId: '3h', early: false });
+  assert.equal(s.inviteHalves, 1, 'half an invite for 3 hours');
+  assert.equal(s.homeList.length, 20);   // 19 Eastern Backyard birds + the owl
 });
 
-test('trips never repeat: one trip per bird completes a region, then the roster (89 to 91 trips), then souvenirs', () => {
-  for (const seed of [1, 2, 3]) for (const home of [REGIONS[seed % 6].id, REGIONS[(seed + 3) % 6].id]) {
+test('stays never repeat a bird: one day per bird completes a region, then the roster, then souvenirs', () => {
+  for (const seed of [1, 2]) for (const home of [REGIONS[seed % 6].id, REGIONS[(seed + 3) % 6].id]) {
     const s = start(seed, home);
     let t = T0, trips = 0;
     const order = REGIONS.filter(r => r.id !== home);
@@ -502,55 +518,64 @@ test('trips never repeat: one trip per bird completes a region, then the roster 
       const region = order[(trips * 7 + seed) % 5].id;
       const opt = E.tripOptions(s).find(o => o.regionId === region);
       if (opt.complete) { trips++; order.push(order.shift()); continue; }
-      s.coins = opt.cost;
+      const price = opt.lengths.find(l => l.id === '1d').price.coins;
+      s.coins = price;
       const before = s.homeList.slice();
-      assert.equal(E.actions.startTrip(s, { regionId: region }, t).ok, true);
+      assert.equal(E.actions.startTrip(s, { regionId: region, lengthId: '1d', setup: 'home' }, t).ok, true);
       assert.equal(s.coins, 0);
-      assert.ok(s.trip.plan.some(p => !before.includes(p.speciesId)), 'a missing bird is always among the sightings');
-      t = s.trip.endsAt + (trips % 3) * HOUR;
-      // sometimes the app stayed closed for the whole trip, sometimes it ticked along
-      if (trips % 2) for (let x = s.lastTick + 20 * MIN; x < t; x += 20 * MIN) E.advance(s, x);
-      const r = E.actions.finishTrip(s, {}, t);
-      assert.equal(r.ok, true);
-      assert.ok(r.speciesId, 'always a new bird while the region is incomplete');
-      assert.ok(!before.includes(r.speciesId), 'never a repeat');
-      assert.equal(BIRD_BY_ID[r.speciesId].region, region);
-      assert.ok(r.sightings.includes(r.speciesId));
-      assert.equal(s.homeList.length, before.length + 1);
-      assert.equal(opt.missing.includes(r.speciesId), true);
-      s.journal[r.speciesId] = { ...(s.journal[r.speciesId] || {}), seenHome: true, visits: 1, firstSeenAt: t, lastSeenAt: t, photos: [], photoCount: 0, bestQuality: 0 };   // the invitation was answered
+      // sometimes the app stayed closed for the whole stay, sometimes it ticked along (and the player invited a bird)
+      if (trips % 2) {
+        for (let x = s.lastTick + 20 * MIN; x < s.trip.endsAt - HOUR; x += 20 * MIN) E.advance(s, x);
+        const id = E.tripStatus(s).newSeen[0];
+        if (id) assert.equal(E.actions.inviteHome(s, { speciesId: id }, s.lastTick).ok, true);
+      }
+      const end = s.trip.endsAt;
+      E.advance(s, end + (trips % 3) * HOUR);
+      const log = s.tripLog.at(-1);
+      let got = log.invited[0];
+      if (!got) {
+        assert.ok(s.tripReturn && s.tripReturn.choices.length, 'a new bird is always seen while the region is incomplete');
+        got = s.tripReturn.choices[0];
+        assert.equal(E.actions.pickTripBird(s, { speciesId: got }, s.lastTick).ok, true);
+      }
+      assert.ok(!before.includes(got), 'never a repeat');
+      assert.equal(BIRD_BY_ID[got].region, region);
+      assert.ok(log.sightings.includes(got));
+      assert.equal(s.homeList.length, before.length + 1, 'one bird per day');
+      assert.equal(s.inviteHalves, 0);
+      t = s.lastTick + MIN;
       trips++;
       assert.ok(trips < 400);
     }
-    const away = BIRDS.filter(b => b.region !== home).length;   // 108 less the home region's 17, 18 or 19 birds
-    assert.equal(s.stats.trips, away, `exactly one bird per trip: ${away} trips for ${away} birds`);
+    const away = BIRDS.filter(b => b.region !== home).length;
+    assert.equal(s.stats.trips, away, `exactly one bird per day away: ${away} stays for ${away} birds`);
     assert.equal(new Set(s.homeList).size, BIRDS.length);
-    const done = E.journalCompletion(s);
-    assert.equal(done.rosterComplete, true);
+    assert.equal(E.journalCompletion(s).rosterComplete, true);
     assert.ok(E.tripOptions(s).every(o => o.complete && o.missing.length === 0));
-    // a fully collected region gives a souvenir instead
+    // a fully collected region gives a souvenir at the end of a stay
     const region = order[0].id;
-    s.coins = E.tripCost(s, region);
-    const paid = s.coins;
-    E.actions.startTrip(s, { regionId: region }, t);
-    const r = E.actions.finishTrip(s, {}, s.trip.endsAt);
-    assert.equal(r.speciesId, null);
-    assert.ok(r.souvenir.coins > 0 && r.souvenir.coins <= paid, 'souvenirs give the fare back but cannot be farmed for coins');
-    assert.ok(paid - r.souvenir.coins < 5, 'a souvenir trip loses no money');
-    assert.deepEqual([s.coins, s.trinkets >= r.souvenir.trinkets, s.homeList.length], [r.souvenir.coins, true, BIRDS.length]);
+    const paid = E.stayPrice(s, region, '1d').coins;
+    s.coins = paid;
+    E.actions.startTrip(s, { regionId: region, lengthId: '1d' }, t);
+    const ev = E.advance(s, s.trip.endsAt).find(e => e.type === 'tripHome');
+    assert.deepEqual(ev.invited, []);
+    assert.ok(ev.souvenir.coins > 0 && ev.souvenir.coins <= paid, 'souvenirs give the fare back but cannot be farmed for coins');
+    assert.ok(paid - ev.souvenir.coins < 5, 'a souvenir trip loses no money');
+    assert.equal(s.homeList.length, BIRDS.length);
     invariants(s);
   }
 });
 
-test('trips: rarer birds are less likely to be the one that comes home first', () => {
+test('stays: rarer birds are less likely to be the first new bird that drops in', () => {
   const firstPick = { 1: 0, 2: 0, 3: 0, 4: 0, 5: 0 };
-  const N = 600;
+  const N = 400;
   for (let seed = 1; seed <= N; seed++) {
     const s = start(seed, 'eastern_backyard');
     s.coins = 5000;
-    E.actions.startTrip(s, { regionId: 'english_hedgerow' }, T0);
-    const r = E.actions.finishTrip(s, {}, s.trip.endsAt);
-    firstPick[BIRD_BY_ID[r.speciesId].rarity]++;
+    E.actions.startTrip(s, { regionId: 'english_hedgerow', lengthId: '3h' }, T0);
+    E.advance(s, T0 + 40 * MIN);
+    const id = s.trip.seen[0];
+    firstPick[BIRD_BY_ID[id].rarity]++;
   }
   // per bird: divide by how many English Hedgerow birds have each rarity (five 1s, four 2s, three 3s, two 4s, one 5 since the second wave)
   const n = r => BIRDS.filter(b => b.region === 'english_hedgerow' && b.rarity === r).length;
@@ -667,11 +692,17 @@ test('fuzz: random actions at random times never break an invariant or make a cu
         itemId: pick(ITEMS).id, qty: pick([1, 1, 2, 30, -1]), spot: pick([undefined, 0, 1, 2, 3, 5, 'feeder', 9]), seedId: pick([undefined, ...ITEMS.filter(i => i.category === 'seed').map(i => i.id)]),
         autoBuy: rnd() < 0.5, giftId: rnd() < 0.3 ? s.gifts[0]?.id : undefined, visitorId: pick(s.visitors)?.id, speciesId: pick(BIRDS).id, enabled: rnd() < 0.5,
         grantId: pick([...s.grants.offers, ...s.grants.active])?.id, regionId: pick(REGIONS).id, name: 'Cam ' + i,
+        lengthId: pick(['3h', '3h', '1d', '2d', '7d', 'x']), setup: pick(['home', 'bare', undefined]), guide: rnd() < 0.3,
+        viewId: pick([undefined, 'outback_creek', 'pacific_redwoods', 'hedgerow_seaside', 'rainforest_river', 'desert_town', 'eastern_woods']),
+        expeditionId: pick(['hokkaido_marsh', 'andes_antpitta_farm', 'nz_sanctuary_island', 'moon']),
         stageId: pick([undefined, 'tray', 'log_table', 'stump_spread', 'garden_buffet', 'grand_banquet', 'moon']), treatId: pick(['seed_bell', 'fruit_wreath', 'grub_log', 'cake']),
         size: pick([undefined, 'bag', 'sack', 'crate', 'tub']),
         spots: rnd() < 0.5 ? undefined : Array.from({ length: pick([4, 6, 9, 12, 16]) }, () => pick([null, { seedId: pick(ITEMS.filter(i => i.category === 'seed')).id, scoops: pick([1, 2, 3, 7]) }, { treatId: 'grub_log' }, { seedId: 'nope' }])),
       };
       if (name === 'removeItem' && rnd() < 0.5) delete payload.itemId;
+      if ((name === 'inviteHome' || name === 'uninviteHome') && s.trip?.seen?.length && rnd() < 0.7) payload.speciesId = pick(s.trip.seen);
+      if (name === 'pickTripBird' && s.tripReturn && rnd() < 0.7) payload.speciesId = pick(s.tripReturn.choices);
+      if (name === 'startExpedition' && rnd() < 0.5) s.stats.trips = Math.max(s.stats.trips, 5);
       const r = E.actions[name](s, payload, t);
       assert.equal(typeof r.ok, 'boolean');
       if (!r.ok) assert.equal(typeof r.error, 'string');

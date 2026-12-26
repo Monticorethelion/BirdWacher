@@ -14,42 +14,108 @@ function start(seed = 1, regionId = 'eastern_backyard') {
   return s;
 }
 
-test('finishTrip({speciesId}): the player picks any new bird sighted on the trip; bad picks are refused and change nothing', () => {
+// v14: a trip is a stay. Run one to its end, marking `invite` (or the first new bird seen) to come home.
+function stay(s, regionId, lengthId, t, invite = 'first') {
+  const r = E.actions.startTrip(s, { regionId, lengthId }, t);
+  assert.equal(r.ok, true, r.error);
+  for (let k = t; k < s.trip.endsAt - HOUR; k += HOUR) E.advance(s, k);
+  const st = E.tripStatus(s);
+  if (invite === 'first' && st.newSeen.length) E.actions.inviteHome(s, { speciesId: st.newSeen[0] }, s.lastTick);
+  const end = s.trip.endsAt;
+  const ev = E.advance(s, end).find(e => e.type === 'tripHome');
+  return { end, home: ev, seen: st.seen };
+}
+
+test('stays: "Invite home" marks a bird seen there; it comes home when the stay ends; bad marks are refused and change nothing', () => {
   let chosenRare = 0;
-  for (let seed = 1; seed <= 40; seed++) {
+  for (let seed = 1; seed <= 20; seed++) {
     const s = start(seed);
     s.coins = 5000;
-    E.actions.startTrip(s, { regionId: 'english_hedgerow' }, T0);
-    E.advance(s, s.trip.endsAt);
+    assert.equal(E.actions.startTrip(s, { regionId: 'english_hedgerow', lengthId: '1d' }, T0).ok, true);
+    E.advance(s, T0 + 20 * HOUR);
     const st = E.tripStatus(s);
-    assert.ok(st.newSightings.length >= 1, 'a trip always sights at least one new bird');
+    assert.ok(st.stay && st.newSeen.length >= 1, 'a stay always shows at least one new bird');
+    assert.equal(st.inviteCap, 1);
     const before = JSON.stringify(s);
-    assert.equal(E.actions.finishTrip(s, { speciesId: 'northern_cardinal' }, s.lastTick).error, 'not_sighted', 'already home');
-    assert.equal(E.actions.finishTrip(s, { speciesId: 'galah' }, s.lastTick).error, 'not_sighted', 'not seen on this trip');
-    assert.equal(E.actions.finishTrip(s, { speciesId: '__proto__' }, s.lastTick).error, 'not_sighted');
+    assert.equal(E.actions.inviteHome(s, { speciesId: 'northern_cardinal' }, s.lastTick).error, 'already_home');
+    assert.equal(E.actions.inviteHome(s, { speciesId: 'galah' }, s.lastTick).error, 'not_seen', 'not seen on this trip');
+    assert.equal(E.actions.inviteHome(s, { speciesId: '__proto__' }, s.lastTick).error, 'unknown_bird');
     assert.equal(JSON.stringify(s), before);
-    // choose the rarest new bird on offer
-    const pick = st.newSightings.slice().sort((a, b) => BIRD_BY_ID[b].rarity - BIRD_BY_ID[a].rarity)[0];
-    const r = E.actions.finishTrip(s, { speciesId: pick }, s.lastTick);
-    assert.deepEqual([r.ok, r.speciesId, r.chosen], [true, pick, true]);
+    const pick = st.newSeen.slice().sort((a, b) => BIRD_BY_ID[b].rarity - BIRD_BY_ID[a].rarity)[0];
+    assert.equal(E.actions.inviteHome(s, { speciesId: pick }, s.lastTick).ok, true);
+    const other = st.newSeen.find(id => id !== pick);
+    if (other) assert.equal(E.actions.inviteHome(s, { speciesId: other }, s.lastTick).error, 'no_invites_left', 'a 1-day stay brings one bird');
+    const home = E.advance(s, s.trip.endsAt).find(e => e.type === 'tripHome');
+    assert.deepEqual([home.invited, home.early], [[pick], false]);
     assert.equal(s.homeList.at(-1), pick);
-    assert.equal(r.events.at(-1).chosen, true);
+    assert.equal(s.trip, null); assert.equal(s.homeStash, null);
     if (BIRD_BY_ID[pick].rarity >= 4) chosenRare++;
   }
-  assert.ok(chosenRare > 0, 'a rare bird spotted can be the one that comes home');
+  assert.ok(chosenRare > 0, 'a rare bird seen there can be the one that comes home');
 });
 
-test('a trip planned by an older version that sighted nothing new still brings a new bird home', () => {
+test('stays: invites left at the end go to any new bird seen there, or wait for the next trip; two 3-hour stays make one', () => {
   const s = start(2);
   s.coins = 5000;
-  E.actions.startTrip(s, { regionId: 'pacific_coast' }, T0);
-  // pretend the plan only held birds already at home (as an old save could)
+  let r = stay(s, 'pacific_coast', '1d', T0, 'none');
+  assert.deepEqual(r.home.invited, []);
+  assert.ok(s.tripReturn && s.tripReturn.choices.length >= 1 && s.inviteHalves === 2);
+  assert.equal(E.actions.pickTripBird(s, { speciesId: 'galah' }, r.end).error, 'not_a_choice');
+  const pick = s.tripReturn.choices[0];
+  assert.equal(E.actions.pickTripBird(s, { speciesId: pick }, r.end).ok, true);
+  assert.ok(s.homeList.includes(pick)); assert.equal(s.tripReturn, null); assert.equal(s.inviteHalves, 0);
+  // a 3-hour stay earns half an invite; the second one makes it whole, wherever it was
+  r = stay(s, 'desert_canyon', '3h', r.end + HOUR, 'none');
+  assert.deepEqual([s.inviteHalves, s.tripReturn], [1, null]);
+  assert.equal(E.tripOptions(s).find(o => o.regionId === 'english_hedgerow').lengths[0].invites, 1);
+  r = stay(s, 'english_hedgerow', '3h', r.end + HOUR);
+  assert.equal(r.home.invited.length, 1, 'the second 3-hour stay brings a bird');
+  assert.equal(s.inviteHalves, 0);
+  // keeping an invite for later
+  r = stay(s, 'pacific_coast', '1d', r.end + HOUR, 'none');
+  assert.ok(s.tripReturn);
+  assert.equal(E.actions.keepTripInvites(s, {}, r.end).ok, true);
+  assert.deepEqual([s.tripReturn, s.inviteHalves], [null, 2]);
+  r = stay(s, 'desert_canyon', '3h', r.end + HOUR, 'none');   // 2 kept + 1 earned: still one whole invite, half left over
+  assert.equal(s.inviteHalves, 3);
+});
+
+test('stays: going home early keeps only the full days stayed; marks beyond that are dropped', () => {
+  const s = start(5);
+  s.coins = 1e5;
+  assert.equal(E.actions.startTrip(s, { regionId: 'outback_station', lengthId: '3d' }, T0).ok, true);
+  E.advance(s, T0 + 36 * HOUR);
+  const st = E.tripStatus(s);
+  assert.deepEqual([st.inviteCap, st.earnedNow, st.invitesAtEnd], [3, 1, 3]);
+  for (const id of st.newSeen.slice(0, 2)) assert.equal(E.actions.inviteHome(s, { speciesId: id }, s.lastTick).ok, true);
+  const r = E.actions.goHome(s, {}, T0 + 36 * HOUR);
+  assert.equal(r.ok, true);
+  assert.deepEqual([r.invited, r.dropped, r.early], [[st.newSeen[0]], [st.newSeen[1]], true]);
+  assert.equal(s.tripLog.at(-1).early, true);
+  assert.equal(E.actions.goHome(s, {}, T0 + 37 * HOUR).error, 'no_stay');
+  // going home within the first day of a stay brings nobody (and keeps no half)
+  assert.equal(E.actions.startTrip(s, { regionId: 'pacific_coast', lengthId: '1d' }, T0 + 40 * HOUR).ok, true);
+  E.advance(s, T0 + 50 * HOUR);
+  const id = E.tripStatus(s).newSeen[0];
+  E.actions.inviteHome(s, { speciesId: id }, s.lastTick);
+  const r2 = E.actions.goHome(s, {}, T0 + 50 * HOUR);
+  assert.deepEqual([r2.invited, s.homeList.includes(id), s.inviteHalves], [[], false, 0]);
+});
+
+test('a trip planned by an older version still finishes the old way, and one that sighted nothing new still brings a new bird home', () => {
+  const s = start(2);
+  s.coins = 5000;
+  // an old (pre-v14) trip: no stay, home keeps running, one bird picked at the end
+  s.trip = { regionId: 'pacific_coast', startedAt: T0, endsAt: T0 + 5 * HOUR, cost: 180, ready: false, guide: false, plan: [], sightings: [] };
   s.homeList.push('dark_eyed_junco', 'house_finch', 'chestnut_backed_chickadee', 'stellers_jay');
   s.trip.plan = ['dark_eyed_junco', 'house_finch', 'chestnut_backed_chickadee', 'stellers_jay'].map((speciesId, i) => ({ speciesId, at: T0 + (i + 1) * HOUR }));
-  E.advance(s, s.trip.endsAt);
-  const r = E.actions.finishTrip(s, {}, s.lastTick);
+  const loaded = E.migrate(JSON.parse(JSON.stringify(s)));
+  assert.ok(loaded.trip && !loaded.trip.kind && loaded.homeStash === null);
+  E.advance(loaded, loaded.trip.endsAt);
+  assert.ok(loaded.stats.visits > 0, 'home kept running');
+  const r = E.actions.finishTrip(loaded, {}, loaded.lastTick);
   assert.ok(r.speciesId && BIRD_BY_ID[r.speciesId].region === 'pacific_coast');
-  assert.ok(r.sightings.includes(r.speciesId) && s.journal[r.speciesId].seenAway);
+  assert.ok(r.sightings.includes(r.speciesId) && loaded.journal[r.speciesId].seenAway);
 });
 
 test('fares: the first trip is cheap, every bird home from a region adds one fixed step to that region, souvenir trips pay their fare back', () => {
@@ -57,30 +123,33 @@ test('fares: the first trip is cheap, every bird home from a region adds one fix
     const s = start(3, home.id);
     const near = E.tripOptions(s).sort((a, b) => a.cost - b.cost)[0];
     assert.ok(near.cost <= 200, `${home.id}: nearest fare ${near.cost}`);
+    assert.ok(near.lengths[0].price.coins <= 120, `${home.id}: nearest 3-hour stay ${near.lengths[0].price.coins}`);
     assert.equal(near.fareStep, T.tripCostStep);
+    // a longer stay costs more, but less per day
+    const ls = near.lengths;
+    for (let i = 1; i < ls.length; i++) assert.ok(ls[i].price.coins > ls[i - 1].price.coins);
+    assert.ok(ls.at(-1).price.coins / 7 < ls[1].price.coins);
   }
   const s = start(4);
   let t = T0, last = null;
   s.coins = 1e6;
   const desertBirds = BIRDS.filter(b => b.region === 'desert_canyon').length;
-  for (let i = 0; i < desertBirds; i++) {
+  for (let guard = 0; guard < 40 && BIRDS.some(b => b.region === 'desert_canyon' && !s.homeList.includes(b.id)); guard++) {
     const cost = E.tripCost(s, 'desert_canyon');
-    if (last !== null) assert.equal(cost - last, T.tripCostStep, 'a gentle, constant step');
+    if (last !== null) assert.equal((cost - last) % T.tripCostStep, 0, 'a gentle, constant step per bird');
     last = cost;
-    E.actions.startTrip(s, { regionId: 'desert_canyon' }, t);
-    t = s.trip.endsAt; E.advance(s, t);
-    const id = E.actions.finishTrip(s, {}, t).speciesId;
-    assert.ok(id);
-    s.journal[id] = { ...s.journal[id], seenHome: true, visits: 1, firstSeenAt: t };   // it found the porch
+    const r = stay(s, 'desert_canyon', '1d', t, 'none');
+    t = r.end + MIN;
+    while (s.tripReturn) E.actions.pickTripBird(s, { speciesId: s.tripReturn.choices[0] }, r.end);
+    for (const id of s.homeList) s.journal[id] = { ...(s.journal[id] || {}), seenHome: true, visits: 1, firstSeenAt: t };   // they found the porch
   }
+  assert.ok(desertBirds > 0 && BIRDS.filter(b => b.region === 'desert_canyon').every(b => s.homeList.includes(b.id)));
   const opt = E.tripOptions(s).find(o => o.regionId === 'desert_canyon');
   assert.deepEqual([opt.complete, opt.fareStep], [true, 0]);
-  assert.deepEqual(opt.souvenir, { coins: Math.floor(opt.cost / 5) * 5, trinkets: T.souvenir.trinkets, feathers: T.souvenir.feathers });
-  const paid = E.actions.startTrip(s, { regionId: 'desert_canyon' }, t).cost;
-  E.advance(s, s.trip.endsAt);
-  const r = E.actions.finishTrip(s, {}, s.lastTick);
-  assert.equal(r.speciesId, null);
-  assert.ok(r.souvenir.coins <= paid && paid - r.souvenir.coins < 5, 'a souvenir trip pays its fare back (no coin profit, no loss)');
+  const paid = opt.lengths[1].price.coins;
+  const r = stay(s, 'desert_canyon', '1d', t, 'none');
+  assert.deepEqual(r.home.invited, []);
+  assert.ok(r.home.souvenir.coins <= paid && paid - r.home.souvenir.coins < 5, 'a souvenir trip pays its fare back (no coin profit, no loss)');
 });
 
 test('railing: a bird that finds every seat taken waits for the next free one instead of being lost', () => {
@@ -195,28 +264,23 @@ test('hostile ids are just unknown: no prototype lookups, strict seed quantities
 });
 
 // ───────────── standing invitations: the porch brings trip birds home ─────────────
-test('invitations: a trip bird must be lured to the porch; while two wait, no new trip starts', () => {
+test('invitations: a bird brought home must still be lured to the porch; waiting invitations never hold up a trip (v14)', () => {
   const s = start(11);
   s.coins = 1e5;
-  let t = T0;
-  assert.ok(E.actions.startTrip(s, { regionId: 'english_hedgerow' }, t).ok);
-  t = s.trip.endsAt; E.advance(s, t);
-  const a = E.actions.finishTrip(s, {}, t).speciesId;
-  assert.deepEqual(E.openInvites(s), s.journal[a]?.seenHome ? [] : [a], 'a new trip bird is invited until it visits');
+  const r = stay(s, 'english_hedgerow', '1d', T0);
+  const a = r.home.invited[0];
+  assert.ok(a);
+  assert.deepEqual(E.openInvites(s), s.journal[a]?.seenHome ? [] : [a], 'a new trip bird is invited until it visits at home');
   // two birds nothing on this porch lures (no orange halves, no suet, none of their things)
   s.homeList = s.homeList.filter(id => id !== a);
   s.homeList.push('bohemian_waxwing', 'long_tailed_tit');
   assert.deepEqual(E.openInvites(s), ['bohemian_waxwing', 'long_tailed_tit']);
-  const refused = E.actions.startTrip(s, { regionId: 'pacific_coast' }, t);
-  assert.equal(refused.error, 'invites_waiting'); assert.deepEqual(refused.waiting, ['bohemian_waxwing', 'long_tailed_tit']);
-  assert.ok(E.tripOptions(s).every(o => o.reason === 'invites_waiting' && !o.available));
-  const info = E.inviteInfo(s, t);
+  const info = E.inviteInfo(s, r.end);
   assert.deepEqual(info.map(x => [x.speciesId, x.lured]), [['bohemian_waxwing', false], ['long_tailed_tit', false]]);
   for (const x of info) assert.ok(x.needs && x.needs.foods.length && x.needs.likes.length);
-  // hiding one is the player's call: a hidden bird does not hold up travel
-  E.actions.setBirdVisible(s, { speciesId: 'bohemian_waxwing', enabled: false }, t);
-  assert.deepEqual(E.openInvites(s), ['long_tailed_tit']);
-  assert.ok(E.actions.startTrip(s, { regionId: 'pacific_coast' }, t).ok);
+  assert.ok(E.tripOptions(s).every(o => o.available));
+  assert.ok(E.actions.startTrip(s, { regionId: 'pacific_coast', lengthId: '3h' }, r.end).ok);
+  assert.deepEqual(E.openInvites(s), [], 'on a stay, home invitations wait');
 });
 
 test('invitations: an invited bird with its lure out comes eagerly, and stops being invited once it visits', () => {

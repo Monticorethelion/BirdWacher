@@ -15,15 +15,16 @@ const T0 = Date.UTC(2026, 0, 5, 7, 0, 0); // day 1, 07:00 "porch time"
 
 /** Player habits. hours = check-in times (hours after 07:00 of each day), sessionMin = how long they watch. */
 export const PROFILES = {
-  casual: { label: 'casual (4 check-ins a day, 3 min each)', hours: [1, 5.5, 11, 15], sessionMin: 3, skipDay: 0, jitterMin: 25 },
-  obsessive: { label: 'obsessive (every 45 min while awake, 6 min each)', hours: Array.from({ length: 22 }, (_, i) => 0.25 + i * 0.75), sessionMin: 6, skipDay: 0, jitterMin: 8 },
-  neglectful: { label: 'neglectful (once a day at most, 2 min)', hours: [12], sessionMin: 2, skipDay: 0.25, jitterMin: 90 },
+  // v14 trips are stays: stay = the length booked, homeDays = days at home between trips (home pauses while away)
+  casual: { label: 'casual (4 check-ins a day, 3 min each)', hours: [1, 5.5, 11, 15], sessionMin: 3, skipDay: 0, jitterMin: 25, stay: '2d', homeDays: 1 },
+  obsessive: { label: 'obsessive (every 45 min while awake, 6 min each)', hours: Array.from({ length: 22 }, (_, i) => 0.25 + i * 0.75), sessionMin: 6, skipDay: 0, jitterMin: 8, stay: '1d', homeDays: 0.5 },
+  neglectful: { label: 'neglectful (once a day at most, 2 min)', hours: [12], sessionMin: 2, skipDay: 0.25, jitterMin: 90, stay: '3d', homeDays: 2 },
 };
 
 function lcg(seed) { let s = seed >>> 0; return () => ((s = (Math.imul(s, 1664525) + 1013904223) >>> 0) / 4294967296); }
 
 /** Does the things a sensible player does on opening the app. Uses only public actions and helpers. */
-export function playSession(state, now, log) {
+export function playSession(state, now, log, profile = PROFILES.casual) {
   const act = (name, payload) => {
     const r = E.actions[name](state, payload || {}, now);
     if (log) log(name, payload, r);
@@ -34,7 +35,20 @@ export function playSession(state, now, log) {
   if (!state.channel.started && E.channelInfo(state, now).canStart) act('startChannel', { name: 'Sim Cam' });
   if (state.channel.recap && !state.channel.recap.seen) act('dismissStreamRecap');
   if (state.channel.started && E.channelInfo(state, now).unclaimed >= 1) act('claimChannel');
-  if (state.trip && now >= state.trip.endsAt) act('finishTrip');
+  if (state.trip && !state.trip.kind && now >= state.trip.endsAt) act('finishTrip');   // a trip from before v14
+  // v14: after a stay, invites still left go to the rarest new bird seen there
+  while (state.tripReturn) {
+    const id = state.tripReturn.choices.slice().sort((a, b) => BIRD_BY_ID[b].rarity - BIRD_BY_ID[a].rarity)[0];
+    if (!act('pickTripBird', { speciesId: id }).ok) break;
+  }
+  // on a stay: invite the rarest new birds seen there, as many as the stay can bring
+  const stay = E.tripStatus(state, now);
+  if (stay && stay.stay) {
+    for (const id of stay.newSeen.filter(x => !stay.invites.includes(x)).sort((a, b) => BIRD_BY_ID[b].rarity - BIRD_BY_ID[a].rarity)) {
+      if (E.tripStatus(state, now).invites.length >= stay.inviteCap) break;
+      act('inviteHome', { speciesId: id });
+    }
+  }
   for (const g of state.grants.active.slice()) if (g.done) act('claimGrant', { grantId: g.id });
   for (const g of state.grants.active.slice()) if (!g.done && now - g.acceptedAt > 4 * DAY) act('abandonGrant', { grantId: g.id });
   for (const o of state.grants.offers.slice()) if (state.grants.active.length < E.TUNING.grantActiveMax) act('acceptGrant', { grantId: o.id });
@@ -57,19 +71,22 @@ export function playSession(state, now, log) {
   const birdValue = b => (unseen(b) ? 8 : noKeepsake(b) ? 2 : 1) * E.TUNING.rarityCoin[b.rarity - 1] * E.TUNING.visitsPerHour[b.rarity - 1];
   const reserve = 60;
 
-  // travel first: the roster only grows through trips
-  // (a new trip waits while too many invited birds have not found the porch yet: the porch setup below lures them)
-  if (!state.trip && E.openInvites(state).length < E.TUNING.invite.max) {
-    const opts = E.tripOptions(state).filter(o => !o.complete).sort((a, b) => a.cost - b.cost);
-    if (opts.length && state.coins >= opts[0].cost + (state.stats.trips ? reserve : 0)) {
-      // hire a guide with spare trinkets once the decor basics are bought (shorter trip, rarer birds likelier)
+  // travel: the roster only grows through trips. v14: a trip is a stay (home pauses), so a player spends some days at
+  // home between trips (profile.homeDays) and books profile.stay, setting out the home setup there.
+  const lastTrip = state.tripLog.at(-1);
+  const rested = !lastTrip || now - lastTrip.finishedAt >= (profile.homeDays ?? 1) * DAY;
+  const len = profile.stay || '2d';
+  if (!state.trip && !state.expedition && rested) {
+    const opts = E.tripOptions(state).filter(o => !o.complete).map(o => ({ ...o, l: o.lengths.find(x => x.id === len) })).sort((a, b) => a.l.price.coins - b.l.price.coins);
+    if (opts.length && state.coins >= opts[0].l.price.coins + (state.stats.trips ? reserve : 0)) {
+      // hire a guide with spare trinkets once the decor basics are bought (rarer birds come more often)
       const decorLeft = ITEMS.some(i => (i.category === 'furniture' || i.category === 'toy') && !state.owned[i.id]);
-      const guide = state.trinkets >= opts[0].guidePrice.trinkets + (decorLeft ? 80 : 20);
-      act('startTrip', { regionId: opts[0].regionId, guide });
+      const guide = state.trinkets >= opts[0].l.guidePrice.trinkets + (decorLeft ? 80 : 20);
+      act('startTrip', { regionId: opts[0].regionId, lengthId: len, guide, setup: 'home' });
     }
   }
   const nextTrip = E.tripOptions(state).filter(o => !o.complete).sort((a, b) => a.cost - b.cost)[0];
-  const saving = !state.trip && nextTrip ? nextTrip.cost : 0;
+  const saving = !state.trip && nextTrip ? nextTrip.lengths.find(x => x.id === len).price.coins : 0;
 
   // feeders: buy the one that opens food for the most valuable birds we cannot feed yet
   const feeders = ITEMS.filter(i => i.category === 'feeder');
@@ -254,12 +271,14 @@ export function simulate({ profile = 'casual', days = 45, seed = 1, home = 'east
     if (r.ok && name === 'buyItem') mark('firstPurchase', now);
     if (r.ok && name === 'startTrip') mark('firstTripStart', now);
     if (r.ok && name === 'finishTrip') mark('firstTripHome', now);
+    if (r.ok && name === 'pickTripBird') mark('firstTripHome', now);
     if (r.ok && name === 'startChannel') mark('channelStart', now);
   };
   const step = (t) => {
     now = t;
     const ev = E.advance(state, now);
     if (check && state.homeRegion) check(state, now, ev);
+    if (state.stats.trips >= 1) mark('firstTripHome', now);
     const c = E.journalCompletion(state);
     if (state.stats.visits >= 1) mark('firstBird', now);
     if (c.homeComplete) mark('homeComplete', now);
@@ -272,9 +291,9 @@ export function simulate({ profile = 'casual', days = 45, seed = 1, home = 'east
   const session = (start) => {
     step(start);
     if (!state.homeRegion) { E.actions.chooseHome(state, { regionId: home }, now); }
-    playSession(state, now, log);
+    playSession(state, now, log, p);
     const end = start + p.sessionMin * MIN;
-    for (let t = start + 20000; t <= end; t += 20000) { step(t); playSession(state, now, log); }
+    for (let t = start + 20000; t <= end; t += 20000) { step(t); playSession(state, now, log, p); }
   };
   const snaps = [];
   for (let d = 0; d < days; d++) {
