@@ -17,7 +17,7 @@
 export const SIGN_GAMES = {
   hokkaido_marsh: {
     title: 'Signs in the snow',
-    intro: 'Morning on the stream bank. Something big fished here last night. Tap the signs the fish owl left.',
+    intro: 'Morning on the stream bank. Something big fished here last night. Tap the signs it left.',
     guide: [
       'Prints as big as my glove, two toes forward and two back',
       'Fish scales on the bank, or a fish with talon holes',
@@ -29,14 +29,14 @@ export const SIGN_GAMES = {
       clean: 'Not one wrong step',
     },
     signs: [
-      { id: 'owl_prints', legend: true, close: false, name: 'Fish owl prints',
+      { id: 'owl_prints', legend: true, close: false, name: 'Huge owl prints',
         note: 'Two toes forward and two back, as big as my glove.' },
       { id: 'trout_scales', legend: true, close: false, name: 'Trout scales',
         note: 'Tiny and glinting. Something ate well here.' },
       { id: 'fish_pellet', legend: true, close: false, name: 'Fish-bone pellet',
         note: 'Longer than my finger, and all fish bones.' },
-      { id: 'barred_feather', legend: true, close: false, name: 'Fish owl feather',
-        note: 'Huge and stiff at the edge. A fish owl\'s.' },
+      { id: 'barred_feather', legend: true, close: false, name: 'Huge barred feather',
+        note: 'Stiff at the edge, and far too big for the Ural owl.' },
       { id: 'holed_char', legend: true, close: false, name: 'Char with talon holes',
         note: 'Four deep holes across its back. Dropped on the ice.' },
       { id: 'fox_tracks', legend: false, close: false, name: 'Fox tracks',

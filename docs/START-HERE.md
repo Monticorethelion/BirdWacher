@@ -6,6 +6,13 @@ porch, wait for birds, photograph them, run a bird-feeder livestream, and travel
 
 ## Status (2026-12-26)
 
+- **Version 1.30.0** (2026-12-26): **Signs in the snow**, the first expedition mini game (Hokkaido). Once per
+  Hokkaido expedition, while its legend is still unfound, "Walk the bank" (or the fresh prints on the bank) opens a
+  snowy stream bank with six marks; tap the three the night visitor left, with a field guide. No timer, no fail: the
+  round ends when all three are found. No wrong tap is half a clue toward the legend, otherwise a quarter, counted
+  when the trip ends and only if the legend was missed (so it never gives the trip away); parts add up to whole clues
+  with their own diary pages. No save version change (old saves get the new fields empty). See
+  [DESIGN.md](DESIGN.md), "Expeditions". The Andes and New Zealand games are ideas in [BACKLOG.md](BACKLOG.md).
 - **Version 1.28.0** (2026-12-26): **trips are stays.** Book 3 hours, 1, 2 or 3 days or a week; your porch moves to
   that place (its view, which you can change any time, its seasons, holidays and birds), starts bare with an option to
   set out your home setup, and home pauses (grants too). Each full day earns one invite home, 3 hours earns half, and

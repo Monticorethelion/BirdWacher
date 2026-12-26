@@ -587,7 +587,7 @@ export function mount(el, ctx) {
     if (xs.signs && xs.signs.available && BANK_MARK[wild]) {
       const m = BANK_MARK[wild], tod = E.timeOfDay(now());
       wildEl.appendChild(h(bankMarkSVG(wild, { timeOfDay: tod })));
-      const tag = h(`<button class="pb-sg-mark" style="left:${((m.x - m.w / 2) * 100).toFixed(2)}%;top:${((m.y - m.h / 2) * 100).toFixed(2)}%;width:${(m.w * 100).toFixed(2)}%;height:${(m.h * 100).toFixed(2)}%" aria-label="Fresh fish owl prints on the bank. Walk the bank: Signs in the snow"></button>`);
+      const tag = h(`<button class="pb-sg-mark" style="left:${((m.x - m.w / 2) * 100).toFixed(2)}%;top:${((m.y - m.h / 2) * 100).toFixed(2)}%;width:${(m.w * 100).toFixed(2)}%;height:${(m.h * 100).toFixed(2)}%" aria-label="Fresh prints on the bank, huge ones. Walk the bank: Signs in the snow"></button>`);
       tag.onclick = e => { e.stopPropagation(); openTracking(); };
       wildEl.appendChild(tag);
     }

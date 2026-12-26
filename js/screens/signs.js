@@ -13,8 +13,9 @@ import { SIGN_GAMES, signRound } from '../data/fieldsigns.js';
 import { signSVG, bankSVG, BANK_SLOTS } from '../art/signs.js';
 import { esc, reduceMotion } from '../ui.js';
 
-/** The legend as the round's words name it ("the fish owl"). */
-export const SIGN_LEGEND = { hokkaido_marsh: 'the fish owl' };
+/** The legend as the round's words name it. Never its name: the round is only offered before it is found, and until
+ *  then every screen keeps it a mystery ("something at the stream", js/screens/xwords.js legendWords). */
+export const SIGN_LEGEND = { hokkaido_marsh: 'the night visitor' };
 const legendOf = id => SIGN_LEGEND[id] || 'the legend';
 /** Tracking points as part of a clue (TUNING.expedition.signs: perClue 4, a sharp round 2, a clumsy one 1). */
 export function clueShare(points, perClue = 4) {
