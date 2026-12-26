@@ -283,6 +283,6 @@ What the critics still want:
 ## Known bugs
 
 - A female bird's card on the porch can show the male's journal note under her own text (seen 2026-12-26 on a female
-  Passerini's Tanager: "Black velvet… He sits…"). Older than 1.28.0.
+  Passerini's Tanager: "Black velvet… He sits…").
 - A bird on a back-row trellis seat (spot 3) can stand in front of the expedition souvenirs on the railing (seen
   2026-12-23 with the carved owl and the gourd; the trellis's second seat could also cover the third souvenir).
