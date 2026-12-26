@@ -16,6 +16,13 @@
 .porch-title .label { font-size: 1.45rem; line-height: 1; }
 .porch-title .note { font-size: 1.1rem; }
 .pb-status { font-size: 1.08rem; line-height: 1.1; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+.pb-when::before { content: '\00b7\00a0'; }
+/* on a stay the luggage tag and Arrange take the right of the strip: the time and season go on their own line under the
+   place's name (no stray leading bullet) and the status keeps to two lines, its room kept so the strip never jumps */
+.porch.away .porch-title { flex-wrap: wrap; row-gap: 0; }
+.porch.away .pb-when { flex-basis: 100%; line-height: 1.1; }
+.porch.away .pb-when::before { content: none; }
+.porch.away .pb-status, .porch.away.tall .pb-status { display: -webkit-box; white-space: normal; -webkit-line-clamp: 2; line-clamp: 2; min-height: 2.2em; }
 
 /* The scene keeps the design box's aspect (390x560) at most: when space is short only sky is cropped. */
 .porch-scene {
@@ -660,11 +667,13 @@
 .pb-trip-tag:active { transform: rotate(-3deg) scale(.97); }
 
 /* a bare trip porch: a note over the boards offering the home setup */
-.pb-bare { position: absolute; left: 50%; top: 8px; z-index: 40;   /* up in the sky, so the bare boards and the "+" slot show uncovered */
-  width: min(330px, calc(100% - 20px)); transform: translateX(-50%) rotate(-1deg);
-  padding: 9px 10px 8px 12px; border-radius: 3px; box-shadow: var(--shadow-paper), 0 4px 10px rgba(59,47,42,.25); }
+/* low on the right, over the open boards between the railing's "+" and the floor's three: the sky, the feeder's hook and
+   every dashed slot stay uncovered (the slots sit at fixed fractions of the scene, so these fractions follow them) */
+.pb-bare { position: absolute; left: 35%; right: 8px; bottom: 15%; z-index: 40; transform: rotate(-1deg);
+  padding: 12px 10px 8px 12px; border-radius: 3px; box-shadow: var(--shadow-paper), 0 4px 10px rgba(59,47,42,.25); }
 .pb-bare[hidden] { display: none; }
-.pb-bare-text { margin: 0 30px 6px 0; font-size: 1rem; line-height: 1.15; }
+.pb-bare > .tape { top: -16px; left: 38%; }   /* stuck on above the first line, never over its letters */
+.pb-bare-text { margin: 0 34px 6px 0; font-size: .98rem; line-height: 1.12; }
 .pb-bare-btns { display: flex; flex-wrap: wrap; gap: 8px; }
 .pb-bare-btns .btn { min-height: 44px; }
 .pb-bare-x { position: absolute; right: 2px; top: 2px; width: 44px; height: 44px; border: 0; background: none; display: grid; place-items: center; color: var(--ink-soft); }
@@ -687,6 +696,7 @@
 /* out in the wild the title strip keeps to two lines: the place's name on one, "time · count · keep still" below */
 .porch.wild .pb-when { display: none; }
 .porch.wild .porch-title { flex-wrap: nowrap; min-width: 0; }
+.porch.wild .porch-head-text { padding-right: 14px; }   /* the long names stop short of the luggage tag's notch */
 .porch.wild .pb-where { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .porch.wild .pb-status { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .pb-wild-panel { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; align-items: flex-start; gap: 3px; }
@@ -709,12 +719,28 @@
 .porch.wild[data-time="night"] .pb-wbird:not(.secret) svg { filter: brightness(.6) saturate(.7) hue-rotate(-8deg); }
 /* a first find: a solid ink silhouette with a soft pale rim (no see-through ghost) */
 .pb-wbird.secret { filter: drop-shadow(0 0 1.6px rgba(255,250,240,.75)) drop-shadow(0 0 4px rgba(255,250,240,.3)); }
-.porch.wild[data-time="night"] .pb-wbird.secret { filter: drop-shadow(0 0 1.6px rgba(214,224,245,.55)) drop-shadow(0 0 4px rgba(214,224,245,.22)); }
+/* at night the same soft moonlit rim in every place, strong enough to lift the shape off dark water, bush or snow-shadow */
+.porch.wild[data-time="night"] .pb-wbird.secret { filter: drop-shadow(0 0 1.2px rgba(226,233,250,.85)) drop-shadow(0 0 4.5px rgba(214,224,245,.38)); }
 .pb-wbird.secret svg { opacity: 1; }
-.pb-wmark { position: absolute; top: 2%; width: 20px; height: 20px; display: grid; place-items: center; border-radius: 50%;
+/* ...in the place's own dark, not flat cocoa (cut-outs that read as holes): each scene's darkest mark mixed a third of
+   the way toward its sky, dimmed with the light at dusk and night (the ink is expedition.js's silhouette INK) */
+.pb-wild { --sil: #4a3d36; }
+.pb-wild[data-x="hokkaido_marsh"] { --sil: #636366; }
+.pb-wild[data-x="andes_antpitta_farm"] { --sil: #5b6a5e; }
+.pb-wild[data-x="nz_sanctuary_island"] { --sil: #4a606e; }
+.porch.wild[data-time="dusk"] .pb-wild[data-x="hokkaido_marsh"] { --sil: #655a65; }
+.porch.wild[data-time="dusk"] .pb-wild[data-x="andes_antpitta_farm"] { --sil: #5f5f5f; }
+.porch.wild[data-time="dusk"] .pb-wild[data-x="nz_sanctuary_island"] { --sil: #52586b; }
+.porch.wild[data-time="night"] .pb-wild[data-x="hokkaido_marsh"] { --sil: #2a2e40; }
+.porch.wild[data-time="night"] .pb-wild[data-x="andes_antpitta_farm"] { --sil: #1a2525; }
+.porch.wild[data-time="night"] .pb-wild[data-x="nz_sanctuary_island"] { --sil: #171e34; }
+.pb-wbird.secret svg [fill="#4a3d36"] { fill: var(--sil); }
+.pb-wbird.secret svg [stroke="#4a3d36"] { stroke: var(--sil); }
+/* the "?" sits just up and right of the bird's crown (left/top set per bird), a little kraft pointer down to the head */
+.pb-wmark { position: absolute; width: 20px; height: 20px; margin: -27px 0 0 5px; display: grid; place-items: center; border-radius: 50%;
   background: var(--paper-light); box-shadow: 0 0 0 1.5px var(--kraft-dark), 0 2px 3px rgba(31,24,32,.3); font: 700 1rem/1 var(--font-hand); font-style: normal; color: var(--ink); }
-.pb-wmark.l { left: 4%; }
-.pb-wmark.r { right: 4%; }
+.pb-wmark::before { content: ""; position: absolute; left: -4px; bottom: -6px; width: 9px; height: 9px; background: var(--kraft-dark);
+  clip-path: polygon(0 100%, 30% 0, 100% 62%); z-index: -1; }
 .pb-wbird.hop { animation: pb-wild-hop .5s cubic-bezier(.3,1.6,.5,1); }
 .pb-wbird.fresh { animation: pb-wild-in 1.4s ease-out; }
 @keyframes pb-wild-hop { 40% { transform: translateY(-5%) scaleY(1.03); } 70% { transform: translateY(1%) scaleY(.96); } }
@@ -724,10 +750,14 @@
 .pb-wq-mark { position: absolute; left: 50%; top: -6px; width: 18px; height: 18px; margin-left: -9px; display: grid; place-items: center; border-radius: 50%;
   background: var(--paper-light); box-shadow: 0 0 0 1.5px var(--kraft-dark), 0 2px 3px rgba(31,24,32,.3); font: 700 .95rem/1 var(--font-hand); font-style: normal; color: var(--ink); }
 .pb-wq-eyes { animation: pb-wq-peek 4.6s ease-in-out infinite; transform-origin: 24px 18.6px; transform-box: view-box; }
-.pb-wq-leaves { animation: pb-wq-rustle 2.8s ease-in-out infinite; transform-origin: 24px 28px; transform-box: view-box; }
+/* a sign drawn into the scene itself (wilderness.js wildSignSVG), under the "?" button */
+.pb-wild > .pb-wq-scene { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+.pb-wq.scene { width: 44px; height: 44px; margin: -22px 0 0 -22px; }
+.pb-wq.scene .pb-wq-mark { top: -16px; }
+.pb-wq-eyes2 { animation: pb-wq-peek 4.6s ease-in-out infinite; transform-origin: 85.5px 287px; transform-box: view-box; }
+.porch.wild[data-time="night"] .pb-wq-eyes2 { filter: drop-shadow(0 0 2.5px #ffc21a); }
 .porch.wild[data-time="night"] .pb-wq:not([data-x="hokkaido_marsh"]) .pb-wq-sign, .porch.wild[data-time="night"] .pb-wq-sign > path { filter: brightness(.55) saturate(.7); }
 .porch.wild[data-time="dusk"] .pb-wq-sign { filter: brightness(.85) saturate(.85); }
 .porch.wild[data-time="night"] .pb-wq-eyes { filter: drop-shadow(0 0 2px #ffd23a); }
 @keyframes pb-wq-peek { 0%, 44%, 52%, 100% { transform: scaleY(1); } 48% { transform: scaleY(.1); } }
-@keyframes pb-wq-rustle { 0%, 70%, 100% { transform: none; } 76% { transform: rotate(-4deg) translateY(-1px); } 84% { transform: rotate(3deg); } 92% { transform: rotate(-1.5deg); } }
-@media (prefers-reduced-motion: reduce) { .pb-wq-eyes, .pb-wq-leaves, .pb-wbird.fresh, .pb-wbird.hop { animation: none; } }
+@media (prefers-reduced-motion: reduce) { .pb-wq-eyes, .pb-wq-eyes2, .pb-wbird.fresh, .pb-wbird.hop { animation: none; } }

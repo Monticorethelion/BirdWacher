@@ -56,7 +56,7 @@ const numWord = n => NUM_WORDS[n] || String(n);
 function halfWords(state, h) {
   const last = state && (state.tripLog || []).at(-1);
   const len = last && ((E.TUNING.stay && E.TUNING.stay.lengths) || []).find(l => l.id === last.lengthId);
-  return !h.early && len && len.halves % 2 ? 'This short stay earned half an invite: one more short stay makes it whole.' : 'Your half invite from earlier is still saved.';
+  return !h.early && len && len.halves % 2 ? 'This short stay earned ½ invite. One more short stay makes it whole.' : 'Your ½ invite from before is still saved.';
 }
 /**
  * v14: the line for coming home from a stay (the tripHome event, or the away recap's copy of it): who is coming (they
@@ -358,9 +358,9 @@ export function install(ctx) {
     const stayNow = E.tripStatus(store.get(), ctx.now());
     const stayWho = stayNew.length > 2 ? `${cap(numWord(stayNew.length))} new birds at the ${esc(regionName(stayNow && stayNow.regionId))}!`
       : `New at the ${esc(regionName(stayNow && stayNow.regionId))}: ${esc(listNames(stayNew.map(id => `the ${birdName(id)}`)))}!`;
-    if (stayNew.length && stayNow && stayNow.stay && !recap.tripHome) lines.push(`${stayWho} You can invite ${stayNew.length === 1 ? 'it' : 'them'} home from the travel desk.${currentScreen() !== 'travel' ? ' <button class="btn small secondary" data-go="travel">See the trip</button>' : ''}`);
-    if (recap.tripHome) lines.push(`${esc(homeLine(store.get(), recap.tripHome, { opener: false }))}${store.get().tripReturn && currentScreen() !== 'travel' ? ' <button class="btn small secondary" data-go="travel">Who comes home?</button>' : ''}`);
-    if (recap.tripReady) lines.push(`Your trip is over. ${holiday ? 'The suitcase is full of souvenirs.' : 'Come and see who is coming home with you.'}${currentScreen() !== 'travel' ? ' <button class="btn small secondary" data-go="travel">See the trip</button>' : ''}`);
+    if (stayNew.length && stayNow && stayNow.stay && !recap.tripHome) lines.push(`${stayWho} You can invite ${stayNew.length === 1 ? 'it' : 'them'} home from the travel desk.${currentScreen() !== 'travel' ? '<div class="nt-act"><button class="btn small secondary" data-go="travel">See the trip</button></div>' : ''}`);
+    if (recap.tripHome) lines.push(`${esc(homeLine(store.get(), recap.tripHome, { opener: false }))}${store.get().tripReturn && currentScreen() !== 'travel' ? '<div class="nt-act"><button class="btn small secondary" data-go="travel">Who comes home?</button></div>' : ''}`);
+    if (recap.tripReady) lines.push(`Your trip is over. ${holiday ? 'The suitcase is full of souvenirs.' : 'Come and see who is coming home with you.'}${currentScreen() !== 'travel' ? '<div class="nt-act"><button class="btn small secondary" data-go="travel">See the trip</button></div>' : ''}`);
     if (recap.grantsCompleted && recap.grantsCompleted.length) lines.push(`${recap.grantsCompleted.length} grant${recap.grantsCompleted.length > 1 ? 's' : ''} finished: claim ${recap.grantsCompleted.length > 1 ? 'them' : 'it'} in the studio.`);
     if (recap.seedEmpty && visits.length) lines.push('The feeder ran dry while you were out.');
     if (recap.autoPhotos && recap.autoPhotos.length) {

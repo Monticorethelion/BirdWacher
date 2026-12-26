@@ -7,14 +7,14 @@
 // porch screen (expeditionBirdSVG), so a first find can stay a silhouette until the field notes.
 //
 //   wildernessSVG(expeditionId, { timeOfDay = 'day', layer = 'back' | 'front' })
-//       'back': the sky and the land behind the birds; 'front': the near frame (the hide's window, a log, ferns) drawn in
+//       'back': the sky and the land behind the birds; 'front': the near frame (the hide's window, mud steps, a boardwalk, ferns) drawn in
 //       front of them. Both fill the design box (viewBox 0 0 390 560, xMidYMax slice, like backdropSVG).
 //   WILD_SPOTS[expeditionId][speciesId] = { x, y, w, flip? }
 //       where each bird of the place stands: x the middle of its 100x100 art box, y the box's bottom (its feet and its
 //       own little prop), w the box width, all as fractions of the design box. Each spot sits on a matching piece of the
 //       scene (the elm's limb, the river, the drift ice, the farm's trail, the pōhutukawa's branch...).
-//   WILD_Q[expeditionId] = { x, y }: where the sign of the legend goes before it is named (the porch screen draws a small
-//       sign there with a little "?" over it: eyeshine in the reeds, a whirr of wings, a rustle in the leaf litter).
+//   WILD_Q[expeditionId] = { x, y }: where the little "?" for the legend's sign goes before it is named; the sign itself is
+//       wildSignSVG (drawn in the scene) where the place has one, else a small sign the porch screen draws by the "?".
 //
 // Unknown ids draw nothing (an empty svg), never throw. The same id and time always draw the same picture.
 
@@ -246,20 +246,10 @@ function hokkaidoFront(k, tod) {
   void Jr;
 }
 
-/** bark on a log lying across the front: long grooves, pale ridges between them, a knot or two */
-function bark(k, log, y0) {
-  const { rnd, Jr } = k;
-  for (let i = 0; i < 16; i++) {
-    const y = y0 + 8 + (i % 8) * 8 + Jr(2), x = -10 + rnd() * 340, l = 50 + rnd() * 70;
-    k.line(`M${f(x)} ${f(y)}q${f(l * 0.5)} ${f(Jr(2.4))} ${f(l)} ${f(Jr(2))}`, shade(log, -0.38), 2, 0.75);
-    k.line(`M${f(x + 6)} ${f(y - 3)}q${f(l * 0.4)} ${f(Jr(1.6))} ${f(l * 0.8)} ${f(Jr(1.4))}`, shade(log, 0.22), 1.2, 0.55);
-  }
-  for (const [x, y] of [[96, y0 + 34], [268, y0 + 50]]) k.raw(`<ellipse cx="${x}" cy="${y}" rx="9" ry="5" fill="${shade(log, -0.4)}"/><ellipse cx="${x}" cy="${y - 1}" rx="5" ry="2.6" fill="${shade(log, 0.15)}"/>`);
-}
 // ───────────────────────── Andean Antpitta Farm: by the feeding station ─────────────────────────
-// The cloud forest at the Paz farm: misty ridges one behind another, tree ferns, a big mossy tree on the left with a
-// hummingbird feeder on its limb, a second tree on the right with a passionflower vine, bamboo, and the muddy trail
-// where the antpittas come out for worms. In front, a mossy log with bromeliads.
+// The cloud forest at the Paz farm: misty ridges one behind another, tree ferns, a big mossy tree on the left, a second
+// tree on the right with a passionflower vine, bamboo, the old pasture fence, and the muddy trail to the stump where the
+// antpittas come out for worms, the farmer's bench and worm tin beside it. In front, mud steps cut into the bank.
 function treeFern(k, x, y0, y1, s, trunk, frond, op = 1) {
   const { rnd, Jr } = k;
   let g = `<path d="M${f(x)} ${f(y0)}Q${f(x + Jr(3))} ${f((y0 + y1) / 2)} ${f(x)} ${f(y1)}" fill="none" stroke="${trunk}" stroke-width="${f(4.4 * s)}" stroke-linecap="round"/>`;
@@ -306,10 +296,19 @@ function andesBack(k, tod) {
     k.raw(`<rect x="-20" y="${y0 + 4}" width="${W + 40}" height="${16 + i * 3}" fill="${P.mist}" opacity="${night ? 0.12 : 0.55}" filter="url(#${k.u}mi)"/>`);
   });
   // tree ferns in the middle distance
-  for (const [x, y0, y1, s] of [[150, 300, 236, 0.9], [236, 304, 228, 1.05], [288, 300, 248, 0.8], [80, 306, 254, 0.75]]) treeFern(k, x, y0, y1, s, P.fernT, P.fern, night ? 0.9 : 0.8);
+  for (const [x, y0, y1, s] of [[172, 302, 262, 0.8], [236, 304, 228, 1.05], [288, 300, 248, 0.8], [80, 306, 254, 0.75]]) treeFern(k, x, y0, y1, s, P.fernT, P.fern, night ? 0.9 : 0.8);
   k.raw(`<rect x="-20" y="266" width="${W + 40}" height="30" fill="${P.mist}" opacity="${night ? 0.12 : 0.5}" filter="url(#${k.u}mi)"/>`);
   // the clearing, and a short muddy track from our log up to the feeding stump (the antpittas' worm spot)
   k.torn(x => 300 + Math.sin(x / 50) * 3, P.ground, { rimC: shade(P.ground, 0.2), so: 0.1 });
+  // the farm: an old split-rail pasture fence along the back of the clearing, grey with weather, running off behind the
+  // trees (this was a dairy farm before it was a reserve)
+  const rail = night ? '#3a3a34' : '#9a8f7c', railD = shade(rail, -0.3), fy = x => 336 - x * 0.03;
+  for (const [x0, x1, dy] of [[-6, 300, -9], [-6, 300, 1]]) {
+    k.line(`M${x0} ${f(fy(x0) + dy + 1.6)}L${x1} ${f(fy(x1) + dy + 1.6)}`, '#1f1820', 3.6, 0.1);
+    k.line(`M${x0} ${f(fy(x0) + dy)}Q${f((x0 + x1) / 2)} ${f(fy((x0 + x1) / 2) + dy + 1.4)} ${x1} ${f(fy(x1) + dy)}`, rail, 3.2);
+    k.line(`M${x0 + 4} ${f(fy(x0) + dy - 0.6)}L${x1 - 6} ${f(fy(x1) + dy - 0.6)}`, shade(rail, 0.25), 0.8, 0.7);
+  }
+  for (const x of [8, 66, 124, 182, 240, 296]) k.cut([[x - 2.6, fy(x) + 9, 1], [x - 2.2, fy(x) - 16, 1], [x + 2.4, fy(x) - 17, 1], [x + 2.8, fy(x) + 9, 1]], railD, { smooth: false, sh: 0.12, j: 0.3 });
   k.cut([[128, 474, 1], [150, 462], [146, 448], [160, 436], [206, 428], [254, 434], [270, 446], [264, 462], [290, 474, 1]], P.trail, { sh: 0.1, j: 0.8 });
   k.cut([[150, 452], [168, 440], [206, 434], [246, 438], [262, 450], [236, 458], [180, 458]], P.mud, { sh: 0.06, j: 1 });   // trodden bare round the stump
   // the feeding stump: low and wide, its cut top pale, a few worms set out on it
@@ -319,6 +318,18 @@ function andesBack(k, tod) {
   k.raw(`<ellipse cx="206" cy="444" rx="35" ry="6.4" fill="${stumpTop}"/><ellipse cx="206" cy="444" rx="22" ry="3.8" fill="none" stroke="${shade(stumpTop, -0.22)}" stroke-width=".9"/><ellipse cx="206" cy="444" rx="10" ry="1.8" fill="none" stroke="${shade(stumpTop, -0.22)}" stroke-width=".8"/>`);
   for (const d of ['M180 443q3 -2 6 0t6 0', 'M226 445q2 -2.4 5 -.6t4 -1', 'M214 441q3 1.6 6 0', 'M166 466q3 -2 6 0t5 1', 'M246 464q3 -2 5 0']) k.line(d, night ? '#7a4a4c' : '#d27c78', 1.8, 0.95);
   for (let i = 0; i < 30; i++) { const x = rnd() * W, y = 312 + rnd() * 150; k.line(`M${f(x)} ${f(y)}l-2 -6M${f(x)} ${f(y)}l1 -8M${f(x)} ${f(y)}l3 -5`, shade(P.ground, -0.2), 1, 0.7); }   // grass tufts
+  // the farmer's little plank bench beside the stump, the worm tin left on it (he calls the antpittas in to worms each morning)
+  const bench = night ? '#3e342c' : '#8c6a4a', tin = night ? '#5a5e66' : '#a9afb6';
+  k.raw('<g transform="translate(152 0)">');   // (right of the stump: the log's fern hides the left)
+  for (const [x, y] of [[100, 452], [108, 449], [140, 449], [148, 452]]) k.line(`M${x} ${y}l${x < 120 ? -1.4 : 1.4} 18`, shade(bench, -0.3), 2.4);
+  k.cut([[95, 446, 1], [153, 443, 1], [154, 450, 1], [96, 453, 1]], bench, { smooth: false, sh: 0.2, j: 0.3 });
+  k.line('M98 447.6L151 444.8', shade(bench, 0.25), 0.9, 0.8);
+  k.cut([[131, 446, 1], [131.6, 433, 1], [145.4, 433, 1], [146, 446, 1]], tin, { smooth: false, sh: 0.2, j: 0.2 });
+  k.raw(`<ellipse cx="138.5" cy="433" rx="7" ry="2" fill="${shade(tin, -0.25)}"/>`);
+  k.line('M133 438.6h12M133 442h12', shade(tin, -0.2), 0.7, 0.7);
+  k.cut([[129, 433.6, 1], [136, 427.4, 1], [150, 428.6, 1], [146.6, 431.8, 1]], shade(tin, 0.15), { smooth: false, sh: 0.12, j: 0.2 });   // the lid, propped open
+  k.line('M134 433q-1 5 -4.4 6.4q-2.4 1 -2 4', night ? '#7a4a4c' : '#d27c78', 1.6, 0.95);   // a worm over the rim
+  k.raw('</g>');
   // the bamboo thicket at the right (Chusquea, the Jocotoco's)
   for (let i = 0; i < 9; i++) {
     const x = 300 + i * 10 + Jr(4), top = 250 + rnd() * 40, lean = Jr(10);
@@ -335,7 +346,7 @@ function andesBack(k, tod) {
   for (const [x, y] of [[248, 182], [254, 204], [256, 228], [254, 250]]) k.cut([[x, y], [x + 7, y - 3], [x + 10, y + 3], [x + 3, y + 6]], P.leaf, { sh: 0.08, j: 0.4 });
   for (const [x, y] of [[246, 214], [258, 240]]) k.raw(`<g transform="translate(${x} ${y})">${[0, 72, 144, 216, 288].map(a => `<ellipse cx="0" cy="-3.6" rx="1.8" ry="3.6" transform="rotate(${a})" fill="${P.flower}"/>`).join('')}${dot(0, 0, 1.6, '#f6e7a8')}</g>`);
   bromeliad(k, 330, 164, 1, P.leaf, night ? '#7a3a3a' : '#d8443a');
-  // the big mossy tree on the left: its long limb (the cock-of-the-rock's) and a hummingbird feeder hanging from it
+  // the big mossy tree on the left and its long limb (the cock-of-the-rock's)
   k.line('M22 470L28 340L22 200L30 60L26 -10', '#1f1820', 22, 0.12, ' transform="translate(2.4 2.4)"');
   k.line('M22 470L28 340L22 200L30 60L26 -10', P.trunk, 21);
   for (let y = 40; y < 460; y += 30 + rnd() * 20) k.cut([[18 + Jr(3), y], [34 + Jr(3), y + 4], [36, y + 14 + rnd() * 10], [20, y + 18]], P.moss, { sh: 0.06, j: 1, op: 0.9 });
@@ -344,7 +355,6 @@ function andesBack(k, tod) {
   k.line('M30 150Q62 128 92 120', P.trunk, 5);
   for (let i = 0; i < 9; i++) { const x = 40 + i * 18 + Jr(4), y = 248 - i * 3 + Jr(2); k.line(`M${f(x)} ${f(y)}q${f(Jr(2))} ${f(10 + rnd() * 18)} ${f(Jr(3))} ${f(18 + rnd() * 22)}`, P.moss, 1.2, 0.8); }   // moss hanging off the limb
   bromeliad(k, 74, 242, 1.1, P.leaf, night ? '#7a3a3a' : '#d8443a');
-  k.line('M106 238V282', night ? '#4a4440' : '#5a504a', 0.8);
   // misty light over everything
   k.raw(`<rect x="-20" y="320" width="${W + 40}" height="26" fill="${P.mist}" opacity="${night ? 0.08 : 0.3}" filter="url(#${k.u}mi)"/>`);
   if (night) for (let i = 0; i < 9; i++) k.raw(dot(60 + rnd() * 280, 260 + rnd() * 180, 1.4, '#e8f59a', f(0.5 + rnd() * 0.4)));   // fireflies
@@ -353,10 +363,28 @@ function andesFront(k, tod) {
   const night = tod === 'night';
   const log = night ? '#2e2622' : '#6e5440', moss = night ? '#26372a' : '#7aa64e', leaf = night ? '#1e3026' : '#4c8644', fern = night ? '#1a2a22' : '#3e7b48';
   const { rnd, Jr } = k;
-  // the mossy log across the front
-  k.cut([[-10, 486, 1], [40, 474], [120, 470], [220, 476], [300, 472], [400, 480, 1], [400, 566, 1], [-10, 566, 1]], log, { sh: 0.24, j: 1.2, sx: 2, sy: -2 });
-  bark(k, log, 486);
-  k.cut([[-10, 486], [30, 474], [100, 468], [170, 474], [230, 476], [290, 470], [400, 478], [400, 490], [300, 484], [220, 488], [140, 482], [60, 488], [-10, 494]], moss, { sh: 0.08, j: 1.2 });
+  // the near bank, mossy, and the mud steps cut down through it towards us, each held by a round log (the farm's trail)
+  const bank = night ? '#1f2c20' : '#5a7f3c', mud = night ? '#2e251e' : '#7e5c3e', mudL = shade(mud, 0.2), mudD = shade(mud, -0.32);
+  k.cut([[-10, 486, 1], [40, 474], [120, 470], [220, 476], [300, 472], [400, 480, 1], [400, 566, 1], [-10, 566, 1]], bank, { sh: 0.24, j: 1.2, sx: 2, sy: -2 });
+  for (let i = 0; i < 3; i++) {
+    const y0 = 476 + i * 29, y1 = y0 + 29, xL = 132 - i * 24, xR = 282 + i * 24;
+    k.cut([[xL, y0, 1], [xR, y0 - 1, 1], [xR + 10, y1, 1], [xL - 10, y1, 1]], mud, { smooth: false, sh: 0.14, j: 0.6 });
+    k.line(`M${xL + 8} ${y0 + 5}Q${f((xL + xR) / 2)} ${y0 + 3} ${xR - 6} ${y0 + 4}`, mudL, 1.6, 0.6);
+    for (let j = 0; j < 5; j++) k.raw(dot(xL + 14 + rnd() * (xR - xL - 28), y0 + 9 + rnd() * 12, 1 + rnd() * 1.2, rnd() < 0.5 ? mudD : mudL, 0.8));   // pebbles and boot-trodden lumps
+    if (i === 1) k.raw(`<ellipse cx="${xR - 34}" cy="${y0 + 16}" rx="16" ry="3.4" fill="${night ? '#3a4650' : '#9fb4b0'}" opacity=".75"/><path d="M${xR - 44} ${y0 + 15}h12" stroke="#fff" stroke-width=".9" opacity="${night ? 0.25 : 0.6}"/>`);   // a puddle
+  }
+  for (let i = 0; i < 3; i++) {   // (after all the treads, so the next tread down doesn't cover the log)
+    const y1 = 505 + i * 29, xL = 132 - i * 24, xR = 282 + i * 24;
+    // the log that holds the step's edge, its cut ends showing
+    const lg = shade(log, -0.2);
+    k.line(`M${xL - 12} ${y1 + 1}L${xR + 12} ${y1 + 1}`, '#1f1820', 10, 0.2, ' transform="translate(1 2)"');
+    k.line(`M${xL - 12} ${y1}L${xR + 12} ${y1}`, lg, 9.4);
+    k.line(`M${xL - 8} ${y1 - 2.6}L${xR + 8} ${y1 - 2.6}`, shade(lg, 0.3), 1.4, 0.75);
+    for (let j = 0; j < 4; j++) { const x = xL + rnd() * (xR - xL - 30); k.line(`M${f(x)} ${y1 + 1}h${f(14 + rnd() * 20)}`, shade(lg, -0.3), 0.9, 0.7); }   // bark
+    for (const x of [xL - 12, xR + 12]) k.raw(`<ellipse cx="${x}" cy="${y1}" rx="4" ry="4.8" fill="${shade(log, 0.35)}"/><ellipse cx="${x}" cy="${y1}" rx="2" ry="2.4" fill="none" stroke="${shade(log, -0.15)}" stroke-width=".7"/>`);
+  }
+  k.cut([[-10, 486], [30, 474], [100, 468], [130, 474], [128, 480], [100, 476], [60, 488], [-10, 494]], moss, { sh: 0.08, j: 1.2 });
+  k.cut([[284, 472], [300, 470], [400, 478], [400, 490], [330, 482], [288, 478]], moss, { sh: 0.08, j: 1.2 });
   // ferns and bromeliads on the log's ends
   for (const [x, y, s, dir] of [[18, 478, 1.3, 1], [350, 478, 1.1, -1], [120, 474, 0.7, 1]]) {
     for (let i = 0; i < 6; i++) {
@@ -379,7 +407,7 @@ function andesFront(k, tod) {
 // ───────────────────────── New Zealand Sanctuary Island: on the bush track ─────────────────────────
 // The open sanctuary: the sea and a far island past a green headland with its white lighthouse, an old pōhutukawa
 // leaning out on the left in crimson flower, a grassy clearing with flax, the sugar-water feeder on its post, the
-// track. In front, a fallen log and the fronds of a tree fern (a ponga).
+// track. In front, the boardwalk and the fronds of a tree fern (a ponga).
 function nzBack(k, tod) {
   const night = tod === 'night';
   const P = night
@@ -427,17 +455,38 @@ function nzBack(k, tod) {
   const crown = [[20, 120, 30], [60, 96, 34], [110, 104, 30], [150, 126, 26], [36, 160, 26], [96, 146, 30], [170, 210, 20], [140, 176, 22], [180, 236, 14]];
   for (const [x, y, r] of crown) {
     k.cut(Array.from({ length: 10 }, (_, i) => { const a = (i / 10) * Math.PI * 2, rr = r * (0.82 + rnd() * 0.3); return [x + Math.cos(a) * rr, y + Math.sin(a) * rr * 0.8]; }), rnd() < 0.5 ? P.poh : P.pohL, { sh: 0.14, j: 1 });
-    if (!night) for (let i = 0; i < 6; i++) { const a = rnd() * Math.PI * 2, rr = rnd() * r * 0.8; k.raw(dot(x + Math.cos(a) * rr, y + Math.sin(a) * rr * 0.7, 2.2 + rnd() * 1.6, P.red)); }
+    // the crimson flowers: little brushes of fine stamens fanned out of each cluster, not round berries
+    if (!night) for (let i = 0; i < 6; i++) {
+      const a = rnd() * Math.PI * 2, rr = rnd() * r * 0.8, cx = x + Math.cos(a) * rr, cy = y + Math.sin(a) * rr * 0.7, L = 3.6 + rnd() * 1.6;
+      let st = '';
+      for (let j = 0; j < 11; j++) { const t = (-200 + j * 22 + Jr(6)) * Math.PI / 180; st += `M${f(cx)} ${f(cy)}l${f(Math.cos(t) * L)} ${f(Math.sin(t) * L)}`; }
+      k.line(st, P.red, 1, 0.95);
+      k.raw(dot(cx, cy, 1.3, shade(P.red, -0.3)));
+    }
   }
 }
 function nzFront(k, tod) {
   const night = tod === 'night';
-  const log = night ? '#2a2320' : '#6a5444', moss = night ? '#22322a' : '#6f9a4a', frond = night ? '#16261c' : '#2f6a3c', frondL = night ? '#1c2e22' : '#4a8a4e';
+  const moss = night ? '#22322a' : '#6f9a4a', frond = night ? '#16261c' : '#2f6a3c', frondL = night ? '#1c2e22' : '#4a8a4e';
   const { rnd, Jr } = k;
-  // the fallen log across the front, its broken end on the left
-  k.cut([[-10, 492, 1], [60, 482], [180, 486], [300, 480], [400, 488, 1], [400, 566, 1], [-10, 566, 1]], log, { sh: 0.24, j: 1.2, sx: 2, sy: -2 });
-  bark(k, log, 494);
-  k.cut([[-10, 492], [60, 482], [130, 484], [200, 488], [260, 482], [330, 484], [400, 488], [400, 496], [300, 492], [200, 496], [100, 492], [-10, 500]], moss, { sh: 0.08, j: 1.2 });
+  // the bush floor along the front, and the sanctuary's boardwalk carrying the track on towards us: weathered planks laid
+  // crosswise, wire mesh stapled over them for grip in the wet, an edge board each side on little posts
+  const floor = night ? '#1c2418' : '#4f5f34', wood = night ? '#3c342c' : '#a78a66', woodD = shade(wood, -0.3), woodL = shade(wood, 0.2);
+  k.cut([[-10, 490, 1], [60, 484], [180, 488], [300, 482], [400, 490, 1], [400, 566, 1], [-10, 566, 1]], floor, { sh: 0.24, j: 1.2, sx: 2, sy: -2 });
+  for (let i = 0; i < 22; i++) { const x = rnd() * W, y = 494 + rnd() * 64; k.raw(`<ellipse cx="${f(x)}" cy="${f(y)}" rx="${f(2.6 + rnd() * 2)}" ry="${f(1.2 + rnd())}" transform="rotate(${f(Jr(40))} ${f(x)} ${f(y)})" fill="${night ? '#2e2a20' : ['#8a6a40', '#a8804e', '#6e5434'][i % 3]}" opacity=".8"/>`); }   // leaf litter
+  const bx = y => { const t = (y - 486) / 80; return [104 - t * 70, 196 + t * 104]; };   // the boardwalk's left and right edges at y
+  const [a0, b0] = bx(486), [a1, b1] = bx(566);
+  k.cut([[a0, 486, 1], [b0, 486, 1], [b1, 566, 1], [a1, 566, 1]], wood, { smooth: false, sh: 0.2, j: 0.4 });
+  for (let y = 490, g = 6; y < 566; y += g, g *= 1.12) { const [l, r] = bx(y); k.line(`M${f(l + 1)} ${f(y)}L${f(r - 1)} ${f(y)}`, woodD, 1.1, 0.75); k.line(`M${f(l + 2)} ${f(y + 1.2)}L${f(r - 2)} ${f(y + 1.2)}`, woodL, 0.6, 0.5); }   // the planks
+  let mesh = '';
+  for (let i = 0; i <= 12; i++) { const t = i / 12; mesh += `M${f(a0 + (b0 - a0) * t)} 486L${f(a1 + (b1 - a1) * t)} 566`; }
+  k.line(mesh, night ? '#5a5a5e' : '#7a7a76', 0.4, 0.45);   // the grip mesh
+  for (const side of [0, 1]) {   // edge boards and their posts
+    const p0 = side ? b0 : a0, p1 = side ? b1 : a1, d = side ? 1 : -1;
+    k.cut([[p0, 484, 1], [p0 + d * 4, 484, 1], [p1 + d * 9, 566, 1], [p1, 566, 1]], woodD, { smooth: false, sh: 0.15, j: 0.3 });
+    for (const y of [496, 536]) { const [l, r] = bx(y), x = side ? r + 3 : l - 3; k.cut([[x - 2.4, y + 10, 1], [x - 2.4, y - 6, 1], [x + 2.4, y - 7, 1], [x + 2.4, y + 10, 1]], shade(wood, -0.4), { smooth: false, sh: 0.18, j: 0.2 }); }
+  }
+  k.cut([[-10, 490], [60, 484], [96, 486], [90, 492], [60, 490], [-10, 498]], moss, { sh: 0.08, j: 1.2 });
   // ponga fronds arching in from the right edge, and a smaller one low on the left
   const frondAt = (x0, y0, x1, y1, bend, s, col) => {
     const cx = (x0 + x1) / 2 + bend[0], cy = (y0 + y1) / 2 + bend[1];
@@ -455,9 +504,9 @@ function nzFront(k, tod) {
   frondAt(404, 120, 320, 200, [0, -30], 0.85, frondL);
   frondAt(404, 30, 340, 12, [-10, -30], 0.7, frondL);
   frondAt(-6, 420, 70, 470, [0, -40], 0.75, frond);
-  // a little fiddlehead and some moss on the log
-  k.line('M240 484q-2 -16 6 -20q8 -2 6 6q-2 6 -8 2', night ? '#22322a' : '#7aa04e', 2.4);
-  for (let i = 0; i < 5; i++) k.raw(dot(140 + i * 22 + Jr(6), 488 + Jr(2), 2 + rnd() * 1.4, night ? '#4a4038' : '#d9c48a', 0.9));   // tiny fungi
+  // a little fiddlehead uncurling by the boardwalk, tiny fungi in the litter
+  k.line('M330 494q-2 -16 6 -20q8 -2 6 6q-2 6 -8 2', night ? '#22322a' : '#7aa04e', 2.4);
+  for (let i = 0; i < 5; i++) k.raw(dot(20 + i * 16 + Jr(5), 506 + Jr(4), 2 + rnd() * 1.4, night ? '#4a4038' : '#d9c48a', 0.9));
 }
 
 const SCENES = {
@@ -496,10 +545,43 @@ export const WILD_SPOTS = {
 };
 /** Where the legend's sign goes before it is named: in the near reeds, under the feeder limb, in the leaf litter. */
 export const WILD_Q = {
-  hokkaido_marsh: { x: 178 / W, y: 446 / H },       // eyeshine low in the near-bank reeds, clear of the elm
+  hokkaido_marsh: { x: 86 / W, y: 288 / H },        // eyes in the elm's shadow (the splash on the bank below goes with them)
   andes_antpitta_farm: { x: 118 / W, y: 296 / H },  // a whirr of wings under the limb, by the feeder's wire
-  nz_sanctuary_island: { x: 104 / W, y: 446 / H },  // a rustle in the leaf litter, clear of the pōhutukawa and the fern
+  nz_sanctuary_island: { x: 92 / W, y: 418 / H },   // by the chews on the flax (the prints cross the track beside them)
 };
+
+/** The legend's sign before it is named, drawn in the scene's own coordinates (a full-box svg laid over the land, under the
+ *  near frame) so it sits exactly on its branch or bank: '' where the place has none (the porch screen then uses its small
+ *  sign by the "?"). Hokkaido: the fish owl's big eyes shining out of the elm's shadow, and on the snow at the stream's
+ *  edge the splash and the scattered scales where it took a fish. New Zealand: the kākāpō's chews and its X-shaped prints. */
+export function wildSignSVG(expeditionId, { timeOfDay = 'day' } = {}) {
+  const night = timeOfDay === 'night', dusk = timeOfDay === 'dusk';
+  let g = '';
+  if (expeditionId === 'hokkaido_marsh') {
+    const u = 'ws' + (++UID).toString(36);
+    g += `<defs><filter id="${u}b" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="4"/></filter></defs>`;
+    // up in the elm, on the low limb: a deep shadow and two big round eyes, set wide
+    g += `<ellipse cx="86" cy="290" rx="17" ry="15" fill="#1d1820" opacity="${night ? 0.8 : dusk ? 0.6 : 0.42}" filter="url(#${u}b)"/>`;
+    g += `<g class="pb-wq-eyes2">${[78.6, 92.4].map(x => `<circle cx="${x}" cy="287" r="3.9" fill="#ffc21a"/><circle cx="${x}" cy="287" r="1.9" fill="#1d1612"/><circle cx="${x - 1.1}" cy="285.9" r=".7" fill="#fff8e0"/>`).join('')}</g>`;
+    // the splash at the water's edge below, and silver fish scales flicked over the snow
+    const rip = night ? '#9fb0d0' : '#ffffff';
+    g += `<g fill="none" stroke="${rip}" stroke-linecap="round"><ellipse cx="150" cy="402" rx="13" ry="3" stroke-width="1.5" opacity=".9"/><ellipse cx="150" cy="402" rx="23" ry="5.2" stroke-width="1.1" opacity=".55"/><path d="M142 396l-3 -7M148 394l-1 -9M155 395l3 -8M160 398l5 -5" stroke-width="1.5" opacity=".95"/></g>`;
+    g += [[118, 428, -20], [126, 433, 30], [134, 427, 10], [142, 435, -40], [149, 429, 60], [130, 439, -10], [154, 437, 20], [112, 435, 45], [138, 442, 70]]
+      .map(([x, y, r]) => `<path d="M${x - 3.2} ${y}q3.2 -3.2 6.4 0q-3.2 1.8 -6.4 0z" transform="rotate(${r} ${x} ${y})" fill="${night ? '#a9b6cc' : '#b9c8d6'}" stroke="${night ? '#5e6a80' : '#6f8096'}" stroke-width=".6"/>`).join('');
+  }
+  if (expeditionId === 'nz_sanctuary_island') {
+    // the kākāpō's sign, not the kiwi's: its "chews" (wads of chewed fibre left hanging on a flax blade) in the litter, and a
+    // trail of its big pigeon-toed X-shaped prints (two toes forward, two back) across the track
+    const leaf = night ? '#1e3020' : '#4d7a3e', chew = night ? '#8a8676' : '#ede2c4', chewD = night ? '#5e5a4e' : '#b8a984';
+    g += `<path d="M84 452Q86 430 96 412M90 452Q96 434 112 422M78 452Q74 436 66 426" fill="none" stroke="${leaf}" stroke-width="3.4" stroke-linecap="round"/>`;
+    for (const [x, y, r] of [[95, 418, 4], [108, 425, 3.4], [69, 430, 3.6]]) g += `<ellipse cx="${x}" cy="${y + r * 0.8}" rx="${r}" ry="${r * 1.1}" fill="${chew}" stroke="${chewD}" stroke-width=".6"/><path d="M${x - r * 0.6} ${y}q${r * 0.3} ${r * 0.8} ${r * 0.1} ${r * 1.6}M${x + r * 0.5} ${y + 0.4}q${-r * 0.4} ${r * 0.7} 0 ${r * 1.5}" fill="none" stroke="${chewD}" stroke-width=".5"/>`;
+    const ink = night ? '#14120e' : '#5e4528';
+    const print = (x, y, a) => `<g transform="translate(${x} ${y}) rotate(${a})" fill="none" stroke="${ink}" stroke-width="1.5" stroke-linecap="round" opacity="${night ? 0.6 : 0.75}"><path d="M0 0L-2.6 -5.6M0 0L2.6 -5.6M0 0L-2 3.6M0 0L2 3.6"/></g>`;
+    g += [[118, 452, 72], [128, 444, 64], [140, 449, 72], [151, 441, 64], [163, 446, 72], [174, 438, 64], [186, 443, 72], [198, 435, 64]].map(p => print(...p)).join('');
+  }
+  if (!g) return '';
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}" preserveAspectRatio="xMidYMax slice" class="pb-wq-scene" aria-hidden="true">${g}</svg>`;
+}
 
 /** The wilderness behind the birds ('back') or in front of them ('front'). */
 export function wildernessSVG(expeditionId, { timeOfDay = 'day', layer = 'back' } = {}) {

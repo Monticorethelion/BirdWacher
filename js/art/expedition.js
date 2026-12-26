@@ -202,7 +202,7 @@ function uralOwl() {
   s += cut(tail, TAIL, { id: 't' }) + inside('t', (LOD ? [84, 91] : [82.6, 86.8, 91, 95.2]).map(y => line(`M40 ${y}q5 1.5 10 0t10 0`, '#9a9082', LOD ? 1.4 : 1)).join('') + line('M50 74V98', '#b9b1a3', 0.6)) + rim('t', TAIL);
   if (!SIL && PROP) s += snowyBranch(4, 84.5, 98, 80.5, 4.6, '#5e4b40');
   // broad shoulders, as wide as the head, so the big round head sits down into the body
-  const wing = [[35.4, 34.6], [28.8, 41.6], [26.6, 52], [26.8, 66], [31, 79], [38.6, 83.4], [43, 72], [42, 50]];
+  const wing = SIL ? [[37, 41], [29.6, 46], [26.6, 55], [26.8, 66], [31, 79], [38.6, 83.4], [43, 72], [42, 50]] : [[35.4, 34.6], [28.8, 41.6], [26.6, 52], [26.8, 66], [31, 79], [38.6, 83.4], [43, 72], [42, 50]];
   const wm = sx => (LOD ? [[30, 58], [30.4, 69]] : [[30, 50], [29, 56.4], [28.8, 62.6], [29.4, 69], [31, 75.4]]).map(([x, y]) => line(`M${f(sx(x - 1.4))} ${y}q${f(sx(1.4) - sx(0))} 1 ${f(sx(2.8) - sx(0))} 0`, '#f4f0e8', LOD ? 1.4 : 1.1)).join('') + line(`M${sx(31)} 74.6q3 1.5 7 0M${sx(30.6)} 62q3 1 6 0`, '#968c7e', 0.8, 0.7);
   s += cut(wing, WING, { id: 'wl' }) + inside('wl', wm(x => x)) + rim('wl', WING);
   s += cut(mir(wing), WING, { id: 'wr' }) + inside('wr', wm(x => 100 - x)) + rim('wr', WING);
@@ -215,7 +215,9 @@ function uralOwl() {
     s += cut([[x - 2.8, 79], [x + 2.8, 79], [x + 3, 83.4], [x - 3, 83.4]], '#efebe3', { sh: 0 });
     s += line(`M${x - 2} 83.4l-.4 1.6M${x} 83.6v1.8M${x + 2} 83.4l.4 1.6`, '#3a302a', 0.9);
   }
-  const head = []; for (let i = 0; i < 12; i++) { const a = (i / 12) * Math.PI * 2; head.push([50 + Math.cos(a) * 18.8, 30 + Math.sin(a) * 16.8]); }
+  // (unfound, the round head is drawn a little bigger and the wings' shoulders a touch lower, so the big tuftless owl head
+  // still stands out from the body as a notch each side in a small ink silhouette and doesn't melt into an egg)
+  const hr = SIL ? 1.12 : 1, head = []; for (let i = 0; i < 12; i++) { const a = (i / 12) * Math.PI * 2; head.push([50 + Math.cos(a) * 18.8 * hr, (SIL ? 25.6 : 29) + Math.sin(a) * 16.8 * hr]); }
   s += cut(head, BODY, { id: 'h' });
   let hm = '';
   for (const [x, y] of [[44, 15.5], [50, 14.6], [56, 15.5], [40, 18.5], [47, 18], [53, 18], [60, 18.5], [35.5, 23], [64.5, 23]]) hm += streak(x, y, 3.2, 0.55, STK);
@@ -269,14 +271,15 @@ function swan() {
   if (!SIL && PROP) s += pool(4, 96, 79.4, 99.6, '#b7d3e6', { rimC: '#e4eff7', seed: 3 });
   // neck and head in one piece: a long straight neck, thick at its base, and the Whooper's long wedge of a head, the
   // crown sloping straight down into the bill with no step at the forehead
-  const nh = [[59.6, 68], [63, 52], [65.8, 38], [67.4, 26.4], [68.2, 20], [70.2, 16.4], [73.4, 15], [76.6, 15.8], [80, 18.2], [79.4, 23.4], [76.2, 25.6], [74.8, 28.4], [74.2, 37], [74.4, 52], [77.4, 66]];
+  const nh = [[61.6, 66], [64.6, 50], [66, 36], [66.6, 24], [66.8, 16.6], [67.6, 12.2], [70.4, 9.4], [73.2, 9], [75.4, 10.2], [76.6, 13.6], [75.4, 16.4], [73.6, 19.4], [73.4, 30], [73.8, 46], [78, 64]];
   s += cut(nh, WH, { id: 'n' });
-  s += inside('n', flat([[72.4, 16.6], [80.6, 18.4], [80.4, 24.6], [75.6, 24.2], [73.6, 21.6]], YEL, 0, 0.1));
+  s += inside('n', flat([[71.8, 9.8], [77, 11], [77, 16.6], [74, 16.4], [72.6, 13.4]], YEL, 0, 0.1));
   s += rim('n', WH);
-  // the bill: long, flat-topped, black, the lemon-yellow wedge from the lores reaching forward to a point past the nostril
-  s += cut([[76.4, 16.6], [81.6, 19], [86.8, 21.8], [91.2, 24.2], [92.4, 25.8], [91.2, 27, 1], [86, 26.8], [81, 25.6], [76.6, 25]], BK, { id: 'bl', sh: 0 });
-  s += inside('bl', flat([[75, 16], [81.6, 18.8], [87.8, 22.6, 1], [82.4, 24.2], [76.6, 25.2]], YEL, 0, 0.1) + (LOD ? '' : line('M83.4 22.2l1.7 .6', '#8a6a10', 0.8)));
-  s += eye(74, 19.4, LOD ? 1.3 : 1.05, null);
+  // the bill: long, straight, flat-topped, black, carrying the crown's line on down to the tip (a wedge, no forehead step),
+  // the lemon-yellow wedge from the lores reaching forward to a point past the nostril
+  s += cut([[73.6, 9.8, 1], [79, 11.4], [85, 13.2], [89.4, 14.8], [90.6, 16.2], [89.6, 17.4, 1], [84.6, 17.4], [79.4, 17], [74.6, 16.6, 1]], BK, { id: 'bl', sh: 0 });
+  s += inside('bl', flat([[72, 9.4], [79, 11.2], [84.4, 13.8, 1], [79.4, 16.4], [74, 16.8]], YEL, 0, 0.1) + (LOD ? '' : line('M80.2 13.4l1.7 .5', '#8a6a10', 0.8)));
+  s += eye(71.4, 12.6, LOD ? 1.3 : 1.05, null);
   const body = [[78, 70], [75, 62], [66, 57.5], [48, 56], [32, 57], [19, 59], [7.5, 61.5, 1], [11.5, 68], [15.5, 77], [25, 83.5], [48, 85.5], [66, 84], [75, 78.5]];
   s += cut(body, WH, { id: 'b' }) + inside('b', flat([[12, 74], [30, 80], [60, 81], [78, 74], [78, 90], [10, 90]], '#e8e4da')) + rim('b', WH);
   const wing = [[67, 61], [52, 58.8], [36, 59.2], [22, 60.4], [11.4, 60.6, 1], [18.6, 63.6], [13.6, 66.4, 1], [21.6, 68], [34, 74.4], [52, 75], [66, 69]];
@@ -474,7 +477,8 @@ function cockOfTheRock() {
   s += cut([[31, 68], [26.6, 77.6], [24.2, 88.6], [27, 92.2, 1], [30.2, 88.4], [34.8, 79.4], [38.6, 72.6]], BK, { id: 't' }) + inside('t', LOD ? '' : line('M31 76l-4 11M34 77l-3.6 9', '#3c3536', 0.7)) + rim('t', BK);
   if (!SIL && PROP) s += bough([[3, 90.6], [24, 87.6], [48, 84.8], [72, 82.2], [96, 78.8]], LOD ? 6.4 : 5.8, 3.2, '#6e5442', { id: 'br', moss: LOD ? 3 : 2.6, from: 0.04, to: 0.9 });
   // the bill: only its yellowish tip peeks out from under the front of the crest
-  s += cut([[82.6, 55.6], [88, 55.2], [93.6, 57.4, 1], [89.2, 59.6], [83.6, 59.8]], '#eec456', { sh: 0, j: 0.1, id: 'bi' }) + rim('bi', '#eec456') + line('M85 57.6L92.4 57.5', '#b88a2a', 0.6, 0.8);
+  // (a little longer than it was, with a dark brown edge, so the pale tip still shows against the orange at phone size)
+  s += cut([[82.4, 54.8], [88.6, 54.2], [96.4, 57.6, 1], [90, 60.8], [83.4, 61]], '#f2d266', { sh: 0, j: 0.1, id: 'bi' }) + (SIL ? '' : `<use href="#${CU}bi" fill="none" stroke="#7a4a16" stroke-width="${LOD ? 1.2 : 0.9}" stroke-linejoin="round"/>`) + line('M85 57.8L94.6 57.6', '#9a6a1e', 0.7, 0.9);
   // body, head and crest in one piece, the bird bowing forward: the crest a tall rounded half-disc from the nape right
   // out over the bill, sweeping down and forward to a soft point above the bill tip, its underside running smoothly back
   // into the throat
@@ -493,8 +497,8 @@ function cockOfTheRock() {
   s += cut(wing, BK, { id: 'w' }) + inside('w', wm) + rim('w', BK);
   s += limb('M50 80.2l1 4M56.4 79.2l1 3.8', '#f2a62a', LOD ? 2.4 : 1.8) + limb('M51 84.2l3.6 -.4M51 84.2l-2.6 .8M57.4 83l3.4 -.6M57.4 83l-2.4 1', '#f2a62a', LOD ? 1.6 : 1.1);
   // the pale eye set in the crest, ringed darker so it reads against the orange even small
-  if (!SIL) s += dot(76, 51.4, LOD ? 3.4 : 3, shade(OR, -0.42));
-  s += eye(76, 51.4, LOD ? 2.6 : 2.3, '#f6e3a2', 0.42);
+  if (!SIL) s += dot(77, 51.8, LOD ? 4.4 : 4, shade(OR, -0.6));
+  s += eye(77, 51.8, LOD ? 3.4 : 3, '#f6e3a2', 0.42);
   return s;
 }
 
