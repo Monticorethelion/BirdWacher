@@ -11,6 +11,8 @@ Ideas, open questions and unbuilt plans. Nothing here is decided. When Monti app
 - **Instant delivery:** a direct push from GitHub to the PC so builds arrive the moment they finish. Has a security
   trade-off because the repo is public. (Offered 2026-12-11.)
 - **Play Store:** a store release would need a Google developer account. Never discussed beyond a mention.
+- **Stay pacing (1.28.0):** at one invite per day, collecting every bird takes about 5 months of play, against 2.5 to
+  7 weeks before. Keep it, or make invites come faster (for example one per 12 hours)? (Raised 2026-12-26.)
 
 ## Ideas
 
@@ -268,8 +270,19 @@ What the critics still want:
   are hard to tell apart at phone size (sky and light per season, bare trees in March); the rare moment could still
   be bigger (a chime, a one-off keepsake); the budgie's back should be scalloped, not spotted; on Travel, use a
   colour other than gold for "in season".
+- **Stays and wilderness scenes (1.28.0)**, third critic round: Travel 6.5/10, stay porch 7, Hokkaido 7.5, Andes 6,
+  New Zealand 7. Left over: "Who comes home?" is still a long list of tall cards (a 3-column grid would help) and its
+  dots mean "shy" here but rarity on the desk; the stay postcard shows a heart row, a tally line and "2 of 2 invites
+  used" together, which reads as three counts; a desk place card runs past the nav bar before "Plan a stay"; "To the
+  porch" could be "See this porch"; the permit doesn't say an expedition brings no invite; the Andes scene still reads
+  more as jungle than farm (a tin-roofed shed or feeding-station sign), its legend sign (a small hummingbird squiggle)
+  doesn't read (a dropped spatule tail feather would); the Hokkaido low birch branch shows only its dashes and looks
+  like a dotted pointer; the New Zealand kākāpō chews look like cotton balls and the tree-fern fronds top right hang
+  from nothing; the recap card's tape sits over the title's first line.
 
 ## Known bugs
 
+- A female bird's card on the porch can show the male's journal note under her own text (seen 2026-12-26 on a female
+  Passerini's Tanager: "Black velvet… He sits…"). Older than 1.28.0.
 - A bird on a back-row trellis seat (spot 3) can stand in front of the expedition souvenirs on the railing (seen
   2026-12-23 with the carved owl and the gourd; the trellis's second seat could also cover the third souvenir).

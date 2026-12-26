@@ -5,6 +5,24 @@ clearly asked for or approved are here; ideas and open questions live in [BACKLO
 
 ## 2026-12-25
 
+- **Trips become stays (1.28.0):** "I thought the travel feature would change your porch location and view for a
+  certain amount of time, not just passively give your their birds after a few hours. The goal in my mind is to be
+  able to change your scenery as well as see other birds and invite some home." Lengths: "Durations should be a few
+  hours like currently, then a full day, multiples of days, then a week." Grants: "I think pause is the best way."
+  A "go home" button on the travel tab; porch items come along but are laid out again, with an option to use the
+  current setup; "Pictures work like normal". On Claude's questions: "1. Home pauses. 2. The main point is to change
+  scenery and see some different birds, so I think 1 for full day trips, but two 3 hour trips gets you a bird too.
+  Additional days let you get additional birds based on how many days you spend there. 1 per day. 3. i think the
+  "porch" should change for those but you don't get your items and it's a bit more of a Wilderness trip. They are
+  limited to the 3 hour trip option only. 4. Yes, you choose the view and should be able to change at will like a
+  temp home. Assumptions are good." Then: "Invites for two 3 hours trips sounds good". The assumptions Monti
+  accepted (Claude's): distance sets the fare and longer stays add a little per night; trip birds leave coins and
+  trinkets, keepsakes only at home; even a 3-hour stay shows a new bird; the place's own seasons and holidays; the
+  guide makes rare birds likelier; a running livestream keeps going but none can start while away; no moving house
+  mid-trip; a trip under way at the update finishes the old way. Claude's own choices: going home early keeps only
+  full days, the fares and length multipliers, the invite cap, and dropping the two-open-invitations block. Pacing
+  note: at one invite per day, collecting every bird takes about 5 months of play against 2.5 to 7 weeks before;
+  Monti can change this after seeing it.
 - **Hints at other homes' holidays:** "Can we drop some hints if there are holidays going on in other places? Maybe in
   the travel tab it says something about active holidays or upcoming ones? Ideally there are some descriptions about
   them that are tasteful and informative but also short". Built in 1.27.0. The 30-day window, the wording of each
