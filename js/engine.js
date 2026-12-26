@@ -519,6 +519,8 @@ export function migrate(saved) {
     const th = s.away.tripHome;
     s.away.tripHome = th && typeof th === 'object' && REGION_BY_ID[th.regionId] ? { regionId: th.regionId, early: !!th.early,
       invited: (Array.isArray(th.invited) ? th.invited : []).filter(id => BIRD_BY_ID[id]), choices: (Array.isArray(th.choices) ? th.choices : []).filter(id => BIRD_BY_ID[id]),
+      dropped: (Array.isArray(th.dropped) ? th.dropped : []).filter(id => BIRD_BY_ID[id]), sightings: (Array.isArray(th.sightings) ? th.sightings : []).filter(id => BIRD_BY_ID[id]),
+      halves: Math.max(0, Math.floor(num(th.halves))),
       souvenir: th.souvenir && typeof th.souvenir === 'object' ? th.souvenir : null, invitesLeft: Math.max(0, Math.floor(num(th.invitesLeft))) } : null;
   }
   s.stats = { ...base.stats };
@@ -2026,8 +2028,8 @@ function land(state, bird, why, place, phase, t, events) {
       const newLook = !first && !!jl && !e.looks[jl];
       e.looks[jl || 'm'] = true;
       if (jl !== look) e.looks[look] = true;          // a female's seasonal look ('wf') is the female, and its own tile too
-      events.push({ type: 'birdArrived', at: t, speciesId: bird.id, visitorId: v.id, spot: v.spot, itemId, first, why, look, ...(morph ? { morph } : {}) });
-      if (first) events.push({ type: 'newSpecies', at: t, speciesId: bird.id, look });
+      events.push({ type: 'birdArrived', at: t, speciesId: bird.id, visitorId: v.id, spot: v.spot, itemId, first, why, look, ...(morph ? { morph } : {}), ...(st ? { away: true } : {}) });
+      if (first) events.push({ type: 'newSpecies', at: t, speciesId: bird.id, look, ...(st ? { away: true } : {}) });   // v14 away: met on a trip
       if (newLook) events.push({ type: 'newLook', at: t, speciesId: bird.id, look: jl });
       if (morph) {
         const rareFirst = !e.rare;
@@ -2339,7 +2341,7 @@ function addToRecap(r, events) {
       case 'tripSighting': r.sightings.push(ev.speciesId); break;
       case 'tripReady': r.tripReady = true; break;
       case 'staySighting': if (ev.isNew && !(r.staySightings ||= []).includes(ev.speciesId)) r.staySightings.push(ev.speciesId); break;   // v14
-      case 'tripHome': r.tripHome = { regionId: ev.regionId, invited: ev.invited.slice(), choices: ev.choices.slice(), early: ev.early, souvenir: ev.souvenir, invitesLeft: ev.invitesLeft }; break;
+      case 'tripHome': r.tripHome = { regionId: ev.regionId, invited: ev.invited.slice(), dropped: ev.dropped.slice(), choices: ev.choices.slice(), sightings: ev.sightings.slice(), early: ev.early, souvenir: ev.souvenir, invitesLeft: ev.invitesLeft, halves: ev.halves }; break;
       case 'expeditionSighting': (r.expeditionSightings ||= []).push(ev.speciesId); break;
       case 'expeditionReady': r.expeditionReady = true; break;
       case 'milestone': r.milestones.push(ev.subscribers); break;
@@ -2503,6 +2505,10 @@ export const actions = {
     for (const id of plan.gain) state.homeList.push(id);
     for (const id of plan.drop) delete state.hidden[id];
     if (state.homeList.every(id => state.hidden[id])) delete state.hidden[state.homeList[0]];
+    if (state.tripReturn) {                                     // v14: a bird that just became a local is no longer a choice
+      state.tripReturn.choices = state.tripReturn.choices.filter(id => !state.homeList.includes(id));
+      if (!state.tripReturn.choices.length) state.tripReturn = null;
+    }
     state.stats.moves = (state.stats.moves || 0) + 1;
     scheduleArrival(state, now);
     events.push({ type: 'homeMoved', at: now, from, regionId, gain: plan.gain, keep: plan.keep, drop: plan.drop, price: plan.price });
@@ -3694,7 +3700,7 @@ export function stayPrice(state, regionId, lengthId, guide = false) {
 function stayInviteCap(state, st) { return Math.floor((state.inviteHalves + lengthOf(st).halves) / 2); }
 /** v14: the stay lengths, each {id, name, ms, halves (invites in halves a full stay earns), invites (whole invites it can bring with those kept)}. */
 export function stayLengths(state) {
-  return T.stay.lengths.map(l => ({ id: l.id, name: l.name, ms: l.ms, halves: l.halves, invites: Math.floor(((state.inviteHalves || 0) + l.halves) / 2) }));
+  return T.stay.lengths.map(l => ({ id: l.id, name: l.name, ms: l.ms, halves: l.halves, totalHalves: (state.inviteHalves || 0) + l.halves, invites: Math.floor(((state.inviteHalves || 0) + l.halves) / 2) }));
 }
 /**
  * One row per region other than home: its fare, the price of each stay length, which birds are still missing, whether you
@@ -3744,7 +3750,7 @@ export function moveOptions(state) {
 }
 // ───────────── porch views ─────────────
 /** The holiday the home porch is dressed for at time t (the phone's local date), or null. */
-export function holidayOf(state, t) { return holidayOn(porchRegionOf(state), t, state.holidays); }   // v14: the place you are staying keeps its own holidays
+export function holidayOf(state, t) { return onExpedition(state) ? null : holidayOn(porchRegionOf(state), t, state.holidays); }   // v14: the place you are staying keeps its own holidays
 /** The porch view to draw: state.homeView, or the home region's classic view (its region id); null with no home. */
 export function homeViewOf(state) { return state.homeRegion ? state.homeView || state.homeRegion : null; }
 /** The home region's porch views in display order, each `{...view, current}`. Changing among them is free (setView). */

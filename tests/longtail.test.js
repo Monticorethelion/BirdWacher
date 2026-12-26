@@ -32,14 +32,22 @@ test('keepsakes are a long tail: few on day 1, they lag the home list for weeks,
     // reaches the home list later. Instead each bird's keepsake comes within 60 days of its first visit home (the
     // worst of 24 sample games, seeds 1-8 in these three homes, was 54 days at 108 birds), and the set completes.
     const DAYMS = 24 * 3600 * 1000;
+    // v14: home pauses on a trip, so count only the days at home; and with one bird a day away the roster is still
+    // growing at day 100, so every bird that has had 60 home days since its first visit must have left its keepsake
+    const end = r.state.lastTick;
+    const awayIn = (a, b) => r.state.tripLog.filter(x => x.lengthId).reduce((n, x) => n + Math.max(0, Math.min(x.finishedAt, b) - Math.max(x.startedAt, a)), 0)
+      + (r.state.trip && r.state.trip.kind === 'stay' ? Math.max(0, Math.min(end, b) - Math.max(r.state.trip.startedAt, a)) : 0);
+    let checked = 0;
     for (const b of BIRDS) {
       const e = r.state.journal[b.id];
-      assert.ok(e?.keepsakeAt, `${home}: ${b.id} left no keepsake in ${r.days.length} days`);
-      // v14: home pauses on a trip, so count only the days at home between its first visit and its keepsake
-      const away = r.state.tripLog.filter(x => x.lengthId).reduce((n, x) => n + Math.max(0, Math.min(x.finishedAt, e.keepsakeAt) - Math.max(x.startedAt, e.firstSeenAt)), 0);
-      const gap = (e.keepsakeAt - e.firstSeenAt - away) / DAYMS;
-      assert.ok(gap <= 60, `${home}: ${b.id} took ${gap.toFixed(1)} days at home from its first visit home to leave a keepsake`);
+      if (!e?.firstSeenAt) continue;
+      const until = e.keepsakeAt || end;
+      const gap = (until - e.firstSeenAt - awayIn(e.firstSeenAt, until)) / DAYMS;
+      if (!e.keepsakeAt && gap < 60) continue;
+      checked++;
+      assert.ok(e.keepsakeAt && gap <= 60, `${home}: ${b.id} took ${gap.toFixed(1)} home days from its first visit home${e.keepsakeAt ? ' to leave a keepsake' : ' and has left none'}`);
     }
+    assert.ok(checked >= 40, `${home}: ${checked} birds old enough to check`);
     assert.equal(r.days.at(-1).lost, 0);
   }
 });
@@ -194,13 +202,15 @@ test('trip guides: trinkets buy a stay where the rarer birds come more often; re
 test('trinkets keep a use all game: a casual player never sits on a pile of them', () => {
   // (seed 7, not 6, for the hedgerow since the 49th bird reshuffled the PRNG stream: seed 6 became a lone 1-guide outlier,
   //  seeds 1-12 otherwise hire 3-7 guides)
+  let guides = 0;
   for (const [seed, home] of [[3, 'rainforest_lodge'], [7, 'english_hedgerow']]) {
     const r = simulate({ profile: 'casual', days: 50, seed, home });
     const peak = Math.max(...r.days.slice(14).map(d => d.trinkets));
     assert.ok(peak < 500, `${home}: ${peak} trinkets unspent after day 15`);
     assert.ok(Object.keys(r.state.upgrades).length >= 8, `${home}: ${Object.keys(r.state.upgrades).length} items upgraded`);
-    assert.ok(r.state.tripLog.filter(t => t.guide).length >= 2, 'guides still get hired');
+    guides += r.state.tripLog.filter(t => t.guide).length;
   }
+  assert.ok(guides >= 2, `guides still get hired (${guides})`);   // v14: a guide for a 2-day stay costs more, so fewer are hired
 });
 
 // ───────────── opening ─────────────
