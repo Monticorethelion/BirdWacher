@@ -3,6 +3,17 @@
 What Monti decided, newest first, and why. Quotes are Monti's own words from the project chat. Only things Monti
 clearly asked for or approved are here; ideas and open questions live in [BACKLOG.md](BACKLOG.md).
 
+## 2026-12-26
+
+- **Streams and grants while travelling (1.29.0):** "What stops in travel? I think streams should still work and be
+  capped by any travel time limits. Streams while traveling should generate some additional buzz considering the new
+  exciting location. Grants that can be completed anywhere should be able to be completed. Any specific region grants
+  shouldpause and resume when you return home. Expeditions should pause all grants and streams. We might want to
+  consider some expedition specific mini games that help the outcomes". Claude's readings, not Monti's words: "capped
+  by any travel time limits" means a stream started on a trip ends when the trip does; the buzz is x1.5; a stream
+  started at home keeps going through a stay; grants tied to home are the ones that log one home bird's visits. The
+  expedition mini games are an idea for their own thread.
+
 ## 2026-12-25
 
 - **Trips become stays (1.28.0):** "I thought the travel feature would change your porch location and view for a
