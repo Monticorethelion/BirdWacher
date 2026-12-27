@@ -42,8 +42,9 @@ function placeLabel(chaseId) {
 export function whyItCounts(chaseId, firstFind = true) {
   const c = chaseOf(chaseId);
   if (!c) return '';
-  const look = c.form ? `It belongs in the ${homeOf(c.speciesId)}; you know its hooded western cousin from your porch.`
-    : `It belongs in the ${homeOf(c.speciesId)}; you know it from your porch.`;
+  const where = c.homeText || `the ${homeOf(c.speciesId)}`;
+  const look = c.form ? `It belongs in ${where}; you know its hooded western cousin from your porch.`
+    : `It belongs in ${where}; you know it from your porch.`;
   return firstFind ? `${look} At the ${regionName(c.regionId)} it's far off course, and birders keep a list for every place, so it's a new find on that list.`
     : `${look} You've found it at the ${regionName(c.regionId)} before, and a bird this far off course is still worth seeing again.`;
 }
@@ -79,7 +80,7 @@ export function reportsHTML(state, now) {
         </div>
       </div>
       <p class="tv-chase-count note">${esc(whyItCounts(row.chaseId, row.firstFind))}</p>
-      <p class="tv-chase-reward">${row.sure ? '<b class="tv-chase-sure">Sure this time:</b> you have dipped it twice, and the locals know just where it feeds. ' : ''}${rewardLine(row)}</p>
+      <p class="tv-chase-reward">${row.sure ? `<b class="tv-chase-sure">Sure this time:</b> you have dipped it here twice, and the locals know just where it feeds. ` : ''}${rewardLine(row)}</p>
       <div class="tv-chase-foot">
         ${why ? `<span class="tv-short">${why}</span>` : ''}
         <button class="btn berry" data-chase="${esc(row.id)}" ${row.available ? '' : 'disabled'}>Chase it</button>
@@ -168,7 +169,8 @@ export function chaseHomeLine(chase) {
   if (!chase || !chaseOf(chase.chaseId)) return '';
   const name = bName(chase.speciesId);
   if (chase.found) return `${chase.first ? `A first for the ${regionName(chase.regionId)}: the ${name} is on your "Far from home" list.` : `You saw the ${name} at the ${regionName(chase.regionId)} again.`}${chase.accepted ? ' Record accepted.' : ''}`;
-  return chase.sureNext ? `You dipped the ${name} (missed it, as birders say). That's twice: the next report of it is a sure find.` : `You dipped the ${name} (missed it, as birders say). It happens to everyone. There will be other reports.`;
+  if (!chase.dipped) return `You came home before the ${name} showed. That's no dip; there will be other reports.`;
+  return chase.sureNext ? `You dipped the ${name} (missed it, as birders say). That's twice: the next report of it at the ${regionName(chase.regionId)} is a sure find.` : `You dipped the ${name} (missed it, as birders say). It happens to everyone. There will be other reports.`;
 }
 
 let obsOpen = false;
@@ -195,7 +197,7 @@ export function observatoryHTML(state, now) {
     <div class="tv-res-row">
       <div class="tv-res-top"><b>Sponsor the observatory</b><span class="tv-pips" aria-label="level ${info.level} of ${info.max}">${pips}</span></div>
       ${built.length ? `<p class="note tv-obs-built">${built.map(l => esc(l.name)).join(' · ')}</p>` : ''}
-      ${next ? `<p class="tv-obs-next">Next: <b>${esc(next.name)}</b>. ${esc(next.note)} Reports every ${days(next.effects.reportEveryDays)}, birds stay ${days(next.effects.reportDays)}${next.effects.maxOpen > info.now.maxOpen ? `, up to ${next.effects.maxOpen} reports at once` : ''}, a tip-off costs ${amt('coin', next.effects.tipCoins)}, chases are a little likelier (+${Math.round(next.effects.chanceBonus * 100)} in 100), and every find pays ${feathers(next.effects.findBonus)} more than a plain one.</p>
+      ${next ? `<p class="tv-obs-next">Next: <b>${esc(next.name)}</b>. ${esc(next.note)} Reports every ${days(next.effects.reportEveryDays)}, birds stay ${days(next.effects.reportDays)}${next.effects.maxOpen > info.now.maxOpen ? `, up to ${next.effects.maxOpen} reports at once` : ''}, a tip-off costs ${amt('coin', next.effects.tipCoins)}, chases are a little likelier, and every find pays ${feathers(next.effects.findBonus)} more than a plain one.</p>
       <div class="tv-res-bottom"><span class="tv-res-price">${priceChips(next.price)}</span><button class="btn small ${next.affordable ? '' : 'secondary'}" data-act="observatory" ${next.affordable ? '' : 'disabled'}>Sponsor</button></div>`
     : `<p class="tv-obs-next"><span class="stamp tv-max">Fully staffed</span> The observatory is all it can be.</p>`}
     </div>
@@ -227,7 +229,8 @@ export function wandererCardHTML(state, v) {
   const f = state.chases.far[c.id];
   const rec = f && f.accepted ? 'Record accepted: it is in the book.' : `A photo of ${T.chase.recordQuality} stars or more gets the record accepted: ${feathers(T.chase.recordFeathers)}.`;
   const first = !f || f.finds <= 1;
-  return `<div class="pb-card-look note pb-wander-note">${esc(c.why)} ${esc(whyItCounts(c.id, first))} ${rec}</div>`;
+  const line = first ? `Far off course here: a first for your ${regionName(c.regionId)} list.` : `Far off course here, and you've found it at the ${regionName(c.regionId)} before.`;
+  return `<div class="pb-card-look note pb-wander-note">${esc(line)} ${rec}</div>`;
 }
 
 // ───────────────────────── the journal ─────────────────────────

@@ -101,6 +101,7 @@ function stayWords(ms) {
   if (ms <= 1500) return 'just leaving';
   if (ms < 60000) return 'only a moment longer';
   const m = Math.round(ms / 60000);
+  if (m >= 90) return `about ${Math.round(m / 60)} more hours`;
   return m === 1 ? 'about a minute more' : `about ${m} more minutes`;
 }
 function whyWords(v) {

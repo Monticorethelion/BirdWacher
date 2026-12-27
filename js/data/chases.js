@@ -6,7 +6,8 @@
 // Each entry: id, speciesId, regionId (where it turned up), viewId (the porch view of the report), months (0 = January,
 // in the place's own calendar), feathers (the first find there: more the farther it is from home), form (a look of its
 // own there, e.g. the junco: the grey eastern "Slate-colored" kind reaches Britain, not our hooded western one), where
-// (the report's spot) and why (one line on how it got there). The British counts are from "North American landbirds in
+// (the report's spot), why (one line on how it got there) and homeText (where it really belongs, when that is not
+// simply its region in the game, e.g. the grey junco and the circumpolar waxwing). The British counts are from "North American landbirds in
 // Britain" (Wikipedia, records to 2022); the rest is general birding knowledge.
 //
 // Outback birds hardly ever leave Australia, so an Outback home hears news only of the birds it has invited home and
@@ -26,7 +27,7 @@ export const CHASES = [
   { id: 'baor_hedgerow', speciesId: 'baltimore_oriole', regionId: 'english_hedgerow', viewId: 'english_hedgerow', months: [8, 9, 10, 11, 0, 1], feathers: 5,
     where: 'in an old apple tree behind the farm', why: 'Blown across in an autumn storm. Britain has had only about two dozen.' },
   // ── a western bird across the Atlantic ──
-  { id: 'deju_hedgerow', speciesId: 'dark_eyed_junco', regionId: 'english_hedgerow', viewId: 'hedgerow_village', months: [10, 11, 0, 1, 2, 3, 4], feathers: 6, form: 's',
+  { id: 'deju_hedgerow', speciesId: 'dark_eyed_junco', regionId: 'english_hedgerow', viewId: 'hedgerow_village', months: [10, 11, 0, 1, 2, 3, 4], feathers: 6, form: 's', homeText: 'eastern North America',
     where: 'under a garden bird table', why: 'The grey eastern kind, not the hooded one you know. A few have stayed all winter at English bird tables.' },
   // ── eastern birds out west ──
   { id: 'wtsp_pacific', speciesId: 'white_throated_sparrow', regionId: 'pacific_coast', viewId: 'pacific_coast', months: [9, 10, 11, 0, 1, 2, 3], feathers: 3,
@@ -58,9 +59,9 @@ export const CHASES = [
   { id: 'vefl_pacific', speciesId: 'vermilion_flycatcher', regionId: 'pacific_coast', viewId: 'pacific_coast', months: [9, 10, 11, 0, 1, 2], feathers: 3,
     where: 'on a fence post by the beach', why: 'Rare on this coast, far north-west of its desert home.' },
   // ── wanderers from the other homes, so more homes have news of their own ──
-  { id: 'bowa_eastern', speciesId: 'bohemian_waxwing', regionId: 'eastern_backyard', viewId: 'eastern_woods', months: [11, 0, 1, 2], feathers: 4,
+  { id: 'bowa_eastern', speciesId: 'bohemian_waxwing', regionId: 'eastern_backyard', viewId: 'eastern_woods', months: [11, 0, 1, 2], feathers: 4, homeText: 'the far north',
     where: 'stripping the berries off a crabapple by the woods', why: 'The same bird breeds across the far north of the world. In a winter when the berries fail, flocks sweep south out of Canada, and a few reach eastern gardens.' },
-  { id: 'bowa_pacific', speciesId: 'bohemian_waxwing', regionId: 'pacific_coast', viewId: 'pacific_mountain', months: [11, 0, 1, 2], feathers: 3,
+  { id: 'bowa_pacific', speciesId: 'bohemian_waxwing', regionId: 'pacific_coast', viewId: 'pacific_mountain', months: [11, 0, 1, 2], feathers: 3, homeText: 'the far north',
     where: 'in a mountain-ash by the lake', why: 'The same bird breeds across the far north of the world. In a big irruption winter a few come down out of Canada this far.' },
   { id: 'grki_desert', speciesId: 'great_kiskadee', regionId: 'desert_canyon', viewId: 'desert_creek', months: [9, 10, 11, 0, 1, 2, 3], feathers: 5,
     where: 'calling from a cottonwood over the creek', why: 'A loud tropical flycatcher that reaches south Texas. Only a handful have ever turned up this far west.' },

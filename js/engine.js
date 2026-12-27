@@ -2555,7 +2555,7 @@ function endChase(state, st, t, events, full) {
   c.log.push({ chaseId: def.id, startedAt: st.startedAt, endedAt: t, lengthId: st.lengthId, tip: !!ch.tip, found, early: !full });
   if (c.log.length > T.chase.logMax) c.log.splice(0, c.log.length - T.chase.logMax);
   const out = { chaseId: def.id, speciesId: def.speciesId, regionId: def.regionId, found, first: found && c.far[def.id].finds === 1, accepted: !!c.far[def.id]?.accepted,
-    dips, sureNext: dips >= T.chase.sureAfterDips };
+    dips, dipped: !found && settled, sureNext: dips >= T.chase.sureAfterDips };
   events.push({ type: 'chaseOver', at: t, ...out });
   return out;
 }
@@ -2601,7 +2601,7 @@ export function chaseStatus(state, now = state.lastTick) {
   return { unlocked, tripsNeeded: Math.max(0, T.chase.unlockTrips - (state.stats.trips || 0)), reports, nextReportAt: c.nextReportAt,
     quiet: unlocked && !chaseCandidates(state, now).length && !reports.length,
     anyEver: CHASES.some(d => d.regionId !== state.homeRegion && !!state.journal[d.speciesId]?.seenHome),
-    reachable: CHASES.filter(d => d.regionId !== state.homeRegion && (!!state.journal[d.speciesId]?.seenHome || !!c.far[d.id])).length, farCount: Object.keys(c.far).length, total: CHASES.length,
+    reachable: CHASES.filter(d => d.regionId !== state.homeRegion && (!!state.journal[d.speciesId]?.seenHome || !!c.far[d.id])).length, farCount: Object.keys(c.far).filter(id => CHASE_BY_ID[id] && CHASE_BY_ID[id].regionId !== state.homeRegion).length, total: CHASES.length,
     recordFeathers: T.chase.recordFeathers, recordQuality: T.chase.recordQuality, dips: { ...c.dips } };
 }
 /** The "Far from home" list: one row per bird and place found, newest first: {chaseId, chase, speciesId, regionId, firstAt, finds, accepted, acceptedAt, photo}. */

@@ -5,6 +5,13 @@ Ideas, open questions and unbuilt plans. Nothing here is decided. When Monti app
 
 ## Open questions for Monti
 
+- **Rare bird chases, economy (1.31.0):** the last critic round said the feather rewards are too small to feel
+  "valuable": about 300 coins per feather net, first finds pay 3 to 6, repeats 2, and the Bird Observatory (415
+  feathers and 47,500 coins in all, +1 feather per find per level) takes over a year to pay back. Options: scale
+  repeat finds to the fare, make the observatory cost mostly coins, or give some levels a non-feather prize (a
+  porch trophy, a list title, later the chase-only birds). Also: homes are unequal (with only home birds seen, an
+  Eastern home can hear of 10 bird-and-place pairs, Pacific 6, Desert 3, Hedgerow 2, Rainforest 1, Outback 0), and
+  a 3-hour chase saves only about 120 coins against a day. Which way should it go? (Offered 2026-12-27.)
 - **Hanging poses:** four birds hang upside down in showcase art only. Turn that pose off everywhere? (Offered
   2026-12-03, no answer yet.)
 - **Sync on unlock:** should the APK sync also run when the PC is unlocked, not just at login? (Offered 2026-12-11.)
@@ -124,6 +131,13 @@ Ideas, open questions and unbuilt plans. Nothing here is decided. When Monti app
 
 ## Critic leftovers (latest round of each part)
 
+- **Rare bird chases (1.31.0), round 3 of 3, 6.5/10** (birder 7.5, design 5.5, engine 8, UI 6.5): the economy
+  points are an open question above. Smaller: the news card draws a male, but a female may come (autumn strays are
+  often young or female birds); a hummingbird wanderer can sit on a seed-feeder perch; "About fifty" White-throated
+  Sparrows in Britain may be high (one source said about 50 to 2022; the critic remembered 35 to 40); Vermilion
+  Flycatchers now nest in coastal southern California, so "rare on this coast" reads as the northern coast. The
+  critic also reported that `migrate` re-rolls `rng` and `nextNightAt` on some current saves, the same on main
+  (not checked).
 - **Signs in the snow, critic leftovers** (1.30.0, 2026-12-26). After 3 loops: birder critic 6.5/10 accuracy,
   6.5/10 polish (round 2's critic gave 7 for accuracy); feel 6.5/10, 6 vs Neko Atsume 8.5. Not wowed.
   - The fish owl print still reads as a symmetric X: a K shape (inner front toe longest, back toe shortest, outer toe
