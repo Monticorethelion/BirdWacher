@@ -81,12 +81,12 @@ test('unlock: no news before the 5th trip; the first report comes about 6 hours 
   assert.ok(s.chases.nextReportAt - r.postedAt >= C.reportGapMs[0] && s.chases.nextReportAt - r.postedAt <= C.reportGapMs[1]);
 });
 
-test('reports: any bird in the wrong place, in its months, never at home, one per species, at most 2 open; then they lapse', () => {
+test('reports: any bird in the wrong place, in its months, home included, one per species, at most 2 open; then they lapse', () => {
   const s = start(2);
   const pool = E.chaseCandidates(s, s.lastTick);
   assert.ok(pool.length >= 3, 'an Eastern player in November has wanderers to hear about');
+  assert.ok(pool.some(d => d.regionId === 'eastern_backyard'), 'news near home too (Monti 2026-12-27)');
   for (const d of pool) {
-    assert.notEqual(d.regionId, 'eastern_backyard');
     assert.ok(d.months.includes(E.monthOf(s.lastTick)));
   }
   const fresh = start(2); for (const id of Object.keys(fresh.journal)) fresh.journal[id].seenHome = false;
@@ -455,4 +455,48 @@ test('news from anywhere: an Outback player can chase a bird it has never met, a
   assert.equal(f.reward.feathers, CHASE_BY_ID.wtsp_hedgerow.feathers * C.firstMult);
   assert.equal(s.journal.white_throated_sparrow.seenAway, true, 'it goes in the journal as a bird met away');
   assert.ok(!s.homeList.includes('white_throated_sparrow'), 'a wanderer is never an invite');
+});
+
+test('reported near you: no trip, the bird may just drop in at your own porch for a small reward (Monti 2026-12-27)', () => {
+  const s = start(80);
+  const t0 = Date.UTC(2027, 10, 10, 10);
+  E.advance(s, t0);
+  E.actions.refillSeed(s, {}, t0);
+  const r = { id: 'rHome', chaseId: 'ruhu_eastern', postedAt: t0, expiresAt: t0 + 3 * DAY, home: true, showAt: t0 + HOUR, foundAt: null };
+  s.chases.reports.push(r);
+  assert.equal(E.actions.startChase(s, { reportId: 'rHome', lengthId: '1d' }, t0).error, 'home_region', 'no trip to your own home');
+  const row = E.chaseStatus(s).reports.find(x => x.id === 'rHome');
+  assert.deepEqual([row.home, row.homeFound, row.feathers, row.recordFeathers], [true, false, C.home.firstFeathers, C.home.recordFeathers]);
+  const f0 = s.feathers;
+  const evs = run(s, t0 + 2 * DAY);
+  const found = evs.filter(e => e.type === 'wandererFound');
+  assert.equal(found.length, 1);
+  assert.deepEqual([found[0].home, found[0].first, found[0].reward.feathers], [true, true, C.home.firstFeathers]);
+  assert.ok(s.feathers >= f0 + C.home.firstFeathers);
+  const arr = evs.filter(e => e.type === 'wandererArrived');
+  assert.ok(arr.length >= 2, 'it looks in again while it is about');
+  for (const a of arr) assert.notEqual(E.porchTime(s, a.at), 'night');
+  assert.ok(s.chases.far.ruhu_eastern, 'on the "Far from home" list');
+  // round trip
+  const m = E.migrate(JSON.parse(JSON.stringify(s)));
+  assert.deepEqual(m.chases, JSON.parse(JSON.stringify(s.chases)));
+  // while you're away (home paused) it doesn't come; it tries again once you're back
+  const a = start(81); E.advance(a, t0); E.actions.refillSeed(a, {}, t0);
+  a.chases.reports.push({ id: 'rH2', chaseId: 'vath_eastern', postedAt: t0, expiresAt: t0 + 4 * DAY, home: true, showAt: t0 + HOUR, foundAt: null });
+  assert.ok(E.actions.startTrip(a, { regionId: 'desert_canyon', lengthId: '1d' }, t0).ok);
+  const away = run(a, a.trip.endsAt + MIN);
+  assert.equal(away.filter(e => e.type === 'wandererFound').length, 0, 'not while home is paused');
+  const back = run(a, t0 + 3 * DAY);
+  assert.equal(back.filter(e => e.type === 'wandererFound').length, 1, 'it drops in after you are back');
+  // the clock posts home reports by itself, and about chance x of them show
+  let posted = 0, shows = 0;
+  for (const seed of [82, 83, 84, 85, 86, 87, 88, 89]) {
+    const x = start(seed);
+    for (let t = x.lastTick, end = x.lastTick + 60 * DAY; t < end;) {
+      t += 9 * MIN;
+      for (const e of E.advance(x, t)) if (e.type === 'chaseReported' && e.regionId === 'eastern_backyard') { posted++; if (x.chases.reports.find(q => q.id === e.reportId).showAt !== null) shows++; }
+    }
+  }
+  assert.ok(posted >= 5, `home reports happen (${posted})`);
+  assert.ok(shows > 0 && shows < posted, `some show, some don't (${shows} of ${posted})`);
 });

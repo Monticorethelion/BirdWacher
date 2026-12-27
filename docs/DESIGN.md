@@ -331,8 +331,15 @@ feathers, then approved the plan with "looks good. include the observatory with 
   birds blown across to the English Hedgerow, western birds wintering in the East, waxwings irrupting south, and a
   few others). Any bird in the wrong place is news to anyone (Monti, 2026-12-27: "Shouldn't the news come from
   anywhere? Any bird in the wrong location is cause for anyone to go see them, right?"), so every wanderer can be
-  reported to every player, only in its real months, never at your own home place, one report per species, at most
-  2 open. Each card says where it was seen, why that is remarkable there (`why`), how you know the bird (from your
+  reported to every player, only in its real months, one report per species, at most 2 open.
+- **Reported near you:** a report at your own home needs no trip (Monti, 2026-12-27: "You shouldn't have to "go on a
+  trip" to your same region to see them. Theyshould just appear"). Its card says "Reported near you" and has no
+  Chase button. When the report comes in, the game rolls whether the bird drops in at your porch (60%, +2% per
+  observatory level) and when (in daylight, in the first half of the report). It stays 35 to 70 minutes and looks in
+  again every 2 to 5 hours while the report is open; while you're away it waits for you. The reward is casual ("a
+  casual reward for it just showing up. nothing too special since the investment was... well, none"): 2 feathers
+  the first time at that place, 1 after that, and 2 for an accepted record. Regions that get few wanderers get few
+  reports until chase-only birds are built in. Each card says where it was seen, why that is remarkable there (`why`), how you know the bird (from your
   porch, from your travels, or not yet) and why it counts ("birders keep a list for every place"). A chase can be
   how you meet a bird for the first time; it goes in the journal as a bird seen away (never an invite). A report lasts 2 to 4 days.
 - **A chase is a short stay:** 3 hours or a day at the place of the report, in the view where it was seen. The fare

@@ -895,9 +895,17 @@ Rules:
   (6 h) the first time it sees the game unlocked (top of `advance`, after a stay ends, and in `migrate`).
 - `chaseReport` (at `nextReportAt`): schedules the next one (`reportGapMs` 4..8 days x (1 - 0.08 x level)), then,
   if fewer than `chaseMaxOpen` (2, +1 at levels 3 and 6) are open, picks from `chaseCandidates(state, t)`: chases
-  whose place is not home (any species: news comes from anywhere), whose `months` hold this month, with no open report or
+  of any species at any place, home included (news comes from anywhere), whose `months` hold this month, with no open report or
   chase of that species. A pair not yet on the "Far from home" list weighs 2, else 1. The report lasts `reportMs`
-  2..4 days + 0.5 day per level. `chaseExpire` drops it at `expiresAt` (`chaseGone`). `moveHome` drops reports of the new home.
+  2..4 days + 0.5 day per level. `chaseExpire` drops it at `expiresAt` (`chaseGone`). `moveHome` drops reports of the new home and the old home's home reports.
+- A report at home (`home: true, showAt, foundAt`): at posting, `rnd` < `home.chance` (0.6) + 0.02 x level decides
+  if it shows and `showAt = byDay(t + (expiresAt - t) x U(0.02, 0.5))`. `homeWander` (at `showAt`): away (a stay or
+  expedition) retries in `awayRetryMs` 30 min; else it lands like a chase wanderer (`makeRoom` if full), first time
+  per report `wandererFound {home: true}` with `home.firstFeathers` 2 (or `repeatFeathers` 1 if on the list), and
+  leaving schedules a return in `home.returnMs` 2..5 h (daylight) while the report is open. A record photo at home
+  pays `home.recordFeathers` 2. A wanderer, at home too, is journaled as a sighting (`seenAway`, `awayVisits`), never
+  a home visit (no keepsake, no home list). `startChase` refuses it (`home_region`). Rows carry `home`, `homeFound`,
+  `recordFeathers`.
 - `chaseChance(state, report, lengthId, tip, now)`: `chance[len]` (3h 0.55, 1d 0.8) x (1 - 0.3 x age share) +
   0.2 with a tip + 0.02 per level, capped at 0.97; 1 when `dips[chaseId] >= 2`; 0 when `chaseInDark` (a chase that
   would be over before first light, by `porchTime`; no night rules while the time zone is unknown).

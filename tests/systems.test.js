@@ -43,7 +43,7 @@ function invariants(s) {
   assert.equal(new Set(s.visitors.map(v => v.speciesId)).size, s.visitors.length);
   const stay = s.trip && s.trip.kind === 'stay' ? s.trip : null;
   for (const v of s.visitors) {
-    assert.ok(stay ? BIRD_BY_ID[v.speciesId].region === stay.regionId : s.homeList.includes(v.speciesId), 'home birds at home, the place\'s birds on a stay');
+    assert.ok(v.wanderer || (stay ? BIRD_BY_ID[v.speciesId].region === stay.regionId : s.homeList.includes(v.speciesId)), 'home birds at home, the place\'s birds on a stay (v15: a rare wanderer is out of place by definition)');
     assert.ok(v.leaveAt >= s.lastTick, 'no overdue visitors');
     if (v.spot !== 'feeder' && v.spot !== 'night') assert.ok(s.porch.spots[v.spot]);
   }

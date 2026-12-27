@@ -535,7 +535,7 @@ export function install(ctx) {
       }
       case 'grantComplete': say(`Grant finished! Claim it in the studio.`, { key: 'grant:' + ev.grantId, prio: 2 }); break;
       // v15: rare bird chases
-      case 'chaseReported': say(reportNote(ev), { key: 'chase:' + ev.reportId, prio: 3 }); break;
+      case 'chaseReported': say(reportNote(ev, getState()), { key: 'chase:' + ev.reportId, prio: 3 }); break;
       case 'wandererFound': say(foundNote(ev), { key: 'wfound:' + ev.visitorId, prio: 4, cooldown: 0 }); break;
       case 'wandererArrived': if (ev.again && scr !== 'porch') say(`The ${birdName(ev.speciesId)} is back at the feeder. Another chance at a photo!`, { key: 'warr:' + ev.visitorId, prio: 2 }); break;
       case 'recordAccepted': if (scr !== 'porch') say(recordNote(ev), { key: 'rec:' + ev.chaseId, prio: 3 }); break;

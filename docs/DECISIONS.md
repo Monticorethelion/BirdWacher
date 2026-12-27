@@ -10,6 +10,12 @@ clearly asked for or approved are here; ideas and open questions live in [BACKLO
   see them, right?" So every wanderer can be news to every player (not only birds seen at home), and the rewards
   went up: first finds 6 to 12 feathers (were 3 to 6), repeats 1 per 150 coins of fare, at least 3 (were 2), record
   accepted 5 (was 2). The exact numbers are Claude's.
+- **Rare birds near home (1.31.0, before merge):** "reports should also happen in your home region for awareness,
+  although it may be harder or easier to spot traveling birds from the region. Regions that don't get a lot of
+  traveling birds wont get them very often until we build them in. You shouldn't have to "go on a trip" to your same
+  region to see them. Theyshould just appear" and "yeah, you get a casual reward for it just showing up. nothing too
+  special since the investment was... well, none". Claude's numbers: it shows 60% of the time (+2% per observatory
+  level), pays 2 feathers the first time at that place, 1 after, 2 for an accepted record.
 - **Rare bird chases (1.31.0):** Monti picked "Chasing a rarity" from the coordinator's list of things real birders
   do, and asked: "Do we have some birds we could make for this or should we just make them currently available
   birds who get a special moment?" Then: "I think the right explanation and reward is important here, especially

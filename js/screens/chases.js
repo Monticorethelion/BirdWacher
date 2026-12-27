@@ -57,7 +57,11 @@ function priceChips(p = {}) {
 }
 const stayWords = ms => (ms >= 36e5 * 36 ? `about ${Math.round(ms / 864e5)} more days` : ms >= 36e5 * 20 ? 'about a day more' : ms >= 36e5 * 2 ? `${Math.round(ms / 36e5)} more hours` : 'not much longer');
 const rewardLine = row => `${row.firstFind ? `Finding it earns ${feathers(row.feathers)} and a stamp on its journal page.` : `Found here before: seeing it again earns from ${feathers(row.feathers)}, more on a longer chase.`}`
-  + (row.accepted ? '' : ` A photo of ${T.chase.recordQuality} stars or more gets the record accepted: ${feathers(T.chase.recordFeathers)} more.`);
+  + (row.accepted ? '' : ` A photo of ${T.chase.recordQuality} stars or more gets the record accepted: ${feathers(row.recordFeathers ?? T.chase.recordFeathers)} more.`);
+/** A report near your own home: no trip, it may just drop in at your porch (Monti 2026-12-27). */
+const homeRewardLine = row => (row.homeFound ? '<b>It came to your porch!</b> It may look in again while it is about.'
+  : 'No need to travel: keep the feeder full and it may drop in at your porch while it is about. Then again, it may not.')
+  + ` Seeing it here earns ${feathers(row.feathers)}${row.accepted ? '' : `, and a photo of ${T.chase.recordQuality} stars or more ${feathers(row.recordFeathers)} more`}.`;
 
 // ───────────────────────── the travel desk ─────────────────────────
 /** The rare bird news: one pinned clipping per open report, with a "Chase it" button. Empty when there is none. */
@@ -68,12 +72,12 @@ export function reportsHTML(state, now) {
     const c = row.chase, b = BIRD_BY_ID[row.speciesId];
     const why = row.reason === 'trip_in_progress' ? 'Come home from your trip first: one journey at a time.'
       : row.reason === 'expedition_in_progress' ? 'You are out on an expedition. It may still be there when you are back.'
-        : row.reason === 'home_region' ? 'That is your home now: keep the feeder full and it may come to you.'
+        : row.reason === 'home_region' ? ''
           : row.reason === 'cannot_afford' ? `Not quite enough saved for the trip yet (from ${amt('coin', Math.min(...row.lengths.map(l => l.price.coins)))}).` : '';
     return `
     <article class="tv-chase paper" style="--accent:${(REGION[row.regionId] || {}).palette?.accent || '#c8553d'}">
       <i class="tape pink"></i>
-      <p class="tv-chase-kicker"><span class="stamp tv-chase-stamp">Rare bird reported</span><span class="tv-chase-left">likely there ${esc(stayWords(row.remainingMs))}</span></p>
+      <p class="tv-chase-kicker"><span class="stamp tv-chase-stamp">${row.home ? 'Reported near you' : 'Rare bird reported'}</span><span class="tv-chase-left">likely there ${esc(stayWords(row.remainingMs))}</span></p>
       <div class="tv-chase-body">
         <span class="tv-chase-art sticker">${wandererArt(row.chaseId, 76)}</span>
         <div class="tv-chase-text">
@@ -83,11 +87,11 @@ export function reportsHTML(state, now) {
         </div>
       </div>
       <p class="tv-chase-count note">${esc(whyItCounts(row.chaseId, row.firstFind, state))}</p>
-      <p class="tv-chase-reward">${row.sure ? `<b class="tv-chase-sure">Sure this time:</b> you have dipped it here twice, and the locals know just where it feeds. ` : ''}${rewardLine(row)}</p>
-      <div class="tv-chase-foot">
+      <p class="tv-chase-reward">${row.home ? homeRewardLine(row) : `${row.sure ? `<b class="tv-chase-sure">Sure this time:</b> you have dipped it here twice, and the locals know just where it feeds. ` : ''}${rewardLine(row)}`}</p>
+      ${row.home ? '' : `<div class="tv-chase-foot">
         ${why ? `<span class="tv-short">${why}</span>` : ''}
         <button class="btn berry" data-chase="${esc(row.id)}" ${row.available ? '' : 'disabled'}>Chase it</button>
-      </div>
+      </div>`}
     </article>`;
   });
   return `<h2 class="tv-h2">Rare bird news</h2>${cards.join('')}`;
@@ -255,12 +259,13 @@ export function farSectionHTML(state, speciesId, photoHTML) {
 }
 
 // ───────────────────────── notes ─────────────────────────
-export function reportNote(ev) {
+export function reportNote(ev, state = null) {
+  if (state && ev.regionId === state.homeRegion) return `Rare bird reported near you: ${withName(ev.speciesId)}! Keep the feeder full; it may drop in.`;
   return `Rare bird reported: ${withName(ev.speciesId)} at the ${regionName(ev.regionId)}! It's on the travel desk.`;
 }
 const withName = id => `${/^[AEIOU]/.test(bName(id)) ? 'an' : 'a'} ${bName(id)}`;
 export function foundNote(ev) {
-  return `${ev.first ? 'Found it!' : 'There it is again!'} The ${bName(ev.speciesId)} is at your porch, a long way from home. +${ev.reward.feathers} feather${ev.reward.feathers === 1 ? '' : 's'}.`;
+  return `${ev.first ? 'Found it!' : 'There it is again!'} ${ev.home ? 'The rare' : 'The'} ${bName(ev.speciesId)} ${ev.home ? 'reported near you has dropped in' : 'is at your porch'}, a long way from home. +${ev.reward.feathers} feather${ev.reward.feathers === 1 ? '' : 's'}.`;
 }
 export function recordNote(ev) {
   return `Record accepted: your photo of the ${bName(ev.speciesId)} at the ${regionName(ev.regionId)} is in the book. +${ev.reward.feathers} feathers.`;
