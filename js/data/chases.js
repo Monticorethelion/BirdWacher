@@ -59,9 +59,9 @@ export const CHASES = [
     where: 'on a fence post by the beach', why: 'Rare on this coast, far north-west of its desert home.' },
   // ── wanderers from the other homes, so more homes have news of their own ──
   { id: 'bowa_eastern', speciesId: 'bohemian_waxwing', regionId: 'eastern_backyard', viewId: 'eastern_woods', months: [11, 0, 1, 2], feathers: 4,
-    where: 'stripping the berries off a crabapple by the woods', why: 'In a winter when the berries fail up north, flocks of these sweep south, and a few reach eastern gardens.' },
+    where: 'stripping the berries off a crabapple by the woods', why: 'The same bird breeds across the far north of the world. In a winter when the berries fail, flocks sweep south out of Canada, and a few reach eastern gardens.' },
   { id: 'bowa_pacific', speciesId: 'bohemian_waxwing', regionId: 'pacific_coast', viewId: 'pacific_mountain', months: [11, 0, 1, 2], feathers: 3,
-    where: 'in a rowan tree by the lake', why: 'A bird of the far north and the mountains. In a big irruption winter a few come down this far.' },
+    where: 'in a mountain-ash by the lake', why: 'The same bird breeds across the far north of the world. In a big irruption winter a few come down out of Canada this far.' },
   { id: 'grki_desert', speciesId: 'great_kiskadee', regionId: 'desert_canyon', viewId: 'desert_creek', months: [9, 10, 11, 0, 1, 2, 3], feathers: 5,
     where: 'calling from a cottonwood over the creek', why: 'A loud tropical flycatcher that reaches south Texas. Only a handful have ever turned up this far west.' },
   { id: 'coha_pacific', speciesId: 'costas_hummingbird', regionId: 'pacific_coast', viewId: 'pacific_coast', months: [10, 11, 0, 1, 2], feathers: 3,

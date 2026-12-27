@@ -407,6 +407,36 @@ test('round 2 rules: a day bird, a paid-back stay only, dips per place, the obse
   E.actions.startChase(n, { reportId: rn.id, lengthId: '1d' }, n.lastTick);
   n.trip.chase.showAt = null;
   assert.equal(E.chaseOfTrip(n).noSign, false, 'too early to tell');
-  run(n, n.lastTick + 4 * HOUR);
+  run(n, n.lastTick + 13 * HOUR);
   assert.equal(E.chaseOfTrip(n).noSign, true);
+  assert.ok(E.actions.goHome(n, {}, n.lastTick).ok);
+  assert.equal(n.chases.dips.rbgr_hedgerow, 1, 'going home after "no sign" still counts toward a sure find');
+});
+
+test('round 3 rules: no booking a chase that cannot succeed, the wanderer gets a seat, news of a new home is dropped', () => {
+  const dark = start(60); E.advance(dark, Date.UTC(2027, 10, 9, 23));
+  const rd = report(dark, 'baor_hedgerow');
+  assert.equal(E.actions.startChase(dark, { reportId: rd.id, lengthId: '3h' }, dark.lastTick).error, 'dark');
+  assert.ok(E.actions.startChase(dark, { reportId: rd.id, lengthId: '1d' }, dark.lastTick).ok, 'a day chase waits for first light');
+  // a full porch makes way: a sure chase is found on every seed even with every seat taken
+  for (const seed of [61, 62, 63, 64, 65]) {
+    const s = start(seed);
+    s.chases.dips.wtsp_hedgerow = 2;
+    const r = report(s, 'wtsp_hedgerow');
+    assert.ok(E.actions.startChase(s, { reportId: r.id, lengthId: '3h' }, s.lastTick).ok);
+    const at = s.trip.chase.showAt;
+    run(s, at - MIN, 2 * MIN);
+    // fill every seat with locals
+    for (let i = 0; i < 40 && !s.trip.chase.foundAt; i++) E.advance(s, s.lastTick + 1000);
+    const evs = run(s, s.trip.endsAt + MIN);
+    assert.ok(s.chases.far.wtsp_hedgerow, `seed ${seed}: a sure chase finds it`);
+    assert.equal(evs.filter(e => e.type === 'chaseOver')[0].found, true);
+  }
+  // moving to the place of an open report drops that report
+  const m = start(66);
+  report(m, 'baor_hedgerow');
+  m.coins = 1e6; m.feathers = 1e4; m.trinkets = 1e5;
+  const mv = E.actions.moveHome(m, { regionId: 'english_hedgerow' }, m.lastTick);
+  assert.ok(mv.ok, mv.error);
+  assert.ok(!m.chases.reports.some(r => r.chaseId === 'baor_hedgerow'));
 });

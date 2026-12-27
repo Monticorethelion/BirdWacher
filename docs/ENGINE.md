@@ -897,31 +897,33 @@ Rules:
   if fewer than `chaseMaxOpen` (2, +1 at levels 3 and 6) are open, picks from `chaseCandidates(state, t)`: chases
   whose species is `seenHome`, whose place is not home, whose `months` hold this month, with no open report or
   chase of that species. A pair not yet on the "Far from home" list weighs 2, else 1. The report lasts `reportMs`
-  2..4 days + 0.5 day per level. `chaseExpire` drops it at `expiresAt` (`chaseGone`).
+  2..4 days + 0.5 day per level. `chaseExpire` drops it at `expiresAt` (`chaseGone`). `moveHome` drops reports of the new home.
 - `chaseChance(state, report, lengthId, tip, now)`: `chance[len]` (3h 0.55, 1d 0.8) x (1 - 0.3 x age share) +
   0.2 with a tip + 0.02 per level, capped at 0.97; 1 when `dips[chaseId] >= 2`; 0 when `chaseInDark` (a chase that
   would be over before first light, by `porchTime`; no night rules while the time zone is unknown).
 - `chasePrice(state, report, lengthId, tip)`: `stayPrice` + round5(350 + 100 x `tripDistance`) (+
   `chaseTipCoins` = round5(300 x (1 - 0.1 x level))). null for a length chases don't offer or a report at home.
-- `startChase` pays, starts the stay (`beginStay`, shared with `startTrip`), and draws two numbers every time (the
-  roll and the arrival share, so a tip never reshuffles the rest): if it shows, `showAt = now + min(len, 6 h) x
+- `startChase` refuses a length that `chaseInDark` (`dark`), then pays, starts the stay (`beginStay`, shared with `startTrip`), and draws two numbers every time (the
+  roll and the arrival share, so a tip never reshuffles the rest): if it shows, `showAt = now + min(len, showCapMs) x
   U(0.05, 0.5)` (`firstShowAt`: a time at night moves to first light + `dawnMs` 40 min; if that is after the stay,
   a share of the light left before dark). The report is used up.
 - `chaseShow` (at `showAt`): lands the bird with phase `'chase'` (no rare plumage, not added to the stay's `seen`,
-  no journal look tile for its `form`), stays 35..70 min. If every seat is taken, or one of its kind is already
-  there, it tries again 10 minutes later (near the end, halfway to the end). The first showing of the chase is the
-  find: `far[id].finds++`, dips cleared, `feathers` (first find) or 1 (`repeatFeathers`), + `feathersPerLevel` x
+  no journal look tile for its `form`), stays 35..70 min. If every seat is taken, the commonest ordinary visitors
+  (not a wanderer, rare look or owl) leave to make room, up to 3 (`makeRoom`); if one of its kind is already there
+  it tries again 10 minutes later (near the end, halfway to the end; moved to first light at night). The first showing of the chase is the
+  find: `far[id].finds++`, dips cleared, `feathers` (first find) or 2 (`repeatFeathers`), + `feathersPerLevel` x
   level, event `wandererFound`; every showing gives `wandererArrived {again}`. When it leaves (not because the stay
   ended) it comes back in 60..150 min, moved to first light if that falls at night, if that is before the stay ends.
 - `chaseOnPhoto` (from `takePhoto` and the trail cam): keeps the best photo on `far[id].photo`; a photo of 3 stars
   or more accepts the record once: +2 feathers, `recordAccepted`.
-- `endChase` (from `endStay`, full or early): a miss on a full stay adds a dip (going home early adds none), a find
+- `endChase` (from `endStay`, full or early): a miss adds a dip at the end of the stay, or going home once
+  its hours are over (`noSign`); going home earlier adds none, a find
   clears them; logs it; `chaseOver {found,
   first, accepted, dips, sureNext}`; the trip log row gets `chaseId` and `chaseFound`, `tripHome` gets `chase`.
 
 | Action | Payload | Returns | Errors |
 | --- | --- | --- | --- |
-| `startChase` | `{reportId, lengthId: '3h' \| '1d', tip?, setup?: 'bare' \| 'home'}` | `chaseId`, `cost`, `price`, `lengthId`, `tip`, `chance`, `sure`, `endsAt` | `no_home`, `unknown_report` (gone or lapsed), `home_region`, `trip_in_progress`, `expedition_in_progress`, `unknown_length`, `cannot_afford` (+`price`) |
+| `startChase` | `{reportId, lengthId: '3h' \| '1d', tip?, setup?: 'bare' \| 'home'}` | `chaseId`, `cost`, `price`, `lengthId`, `tip`, `chance`, `sure`, `endsAt` | `no_home`, `unknown_report` (gone or lapsed), `home_region`, `trip_in_progress`, `expedition_in_progress`, `unknown_length`, `dark` (over before first light), `cannot_afford` (+`price`) |
 | `sponsorObservatory` | `{}` | `level`, `price` (`{coins, feathers}`) | `no_home`, `chases_locked` (+`trips`, `need`), `max_level`, `cannot_afford` (+`price`) |
 
 Events: `chaseReported {reportId, chaseId, speciesId, regionId, expiresAt}`, `chaseGone`, `chaseStarted`,
@@ -940,8 +942,8 @@ the stay's part of a chase fare.
 
 Tuning (`TUNING.chase`): unlockTrips 5, firstReportMs 6 h, reportGapMs 4..8 d, reportMs 2..4 d, maxOpen 2, lengths
 3h and 1d, notice {base 350, perDist 100}, chance {3h 0.55, 1d 0.8}, stale 0.3, tip {coins 300, chance 0.2},
-chanceMax 0.97, sureAfterDips 2, repeatFeathers 1, recordFeathers 2, recordQuality 3, showMs 0.05..0.5, showCapMs
-6 h, stayMs 35..70 min, returnMs 60..150 min, seatWaitMs 10 min, dawnMs 40 min, logMax 60, observatory {feathers [15, 30, 50, 75,
+chanceMax 0.97, sureAfterDips 2, repeatFeathers 2, recordFeathers 2, recordQuality 3, showMs 0.05..0.5, showCapMs
+24 h, stayMs 35..70 min, returnMs 60..150 min, seatWaitMs 10 min, dawnMs 40 min, logMax 60, observatory {feathers [15, 30, 50, 75,
 105, 140], coins [1500, 3000, 5000, 8000, 12000, 18000], gapPerLevel 0.08, dayPerLevel 0.5 d, chancePerLevel 0.02,
 tipPerLevel 0.1, feathersPerLevel 1}. Tested in `tests/chases.test.js`.
 

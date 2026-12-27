@@ -104,6 +104,7 @@ function stayWords(ms) {
   return m === 1 ? 'about a minute more' : `about ${m} more minutes`;
 }
 function whyWords(v) {
+  if (v.wanderer) return 'a long way from home';
   if (v.why === 'food') return `came for the ${itemName(v.seedId).toLowerCase()}`;
   if (v.why === 'scatter') return 'pecking at the spilled mix';
   if (v.why === 'decor') return `came for the ${itemName(v.itemId).toLowerCase()}`;
@@ -1660,7 +1661,7 @@ export function mount(el, ctx) {
           ${v.wanderer ? wandererCardHTML(s, v) : ''}
         </div>
       </div>
-      ${v.morph ? '' : SEASON_LOOKS[v.speciesId] && E.visitorLook(v) && E.visitorLook(v) !== 'f' ? `<p class="pb-blurb">${esc(SEASON_NOTES[v.speciesId] || '')}</p>` : `<p class="pb-blurb">${esc(bird.blurb || '')}</p>`}
+      ${v.morph || v.wanderer ? '' : SEASON_LOOKS[v.speciesId] && E.visitorLook(v) && E.visitorLook(v) !== 'f' ? `<p class="pb-blurb">${esc(SEASON_NOTES[v.speciesId] || '')}</p>` : `<p class="pb-blurb">${esc(bird.blurb || '')}</p>`}
       <div class="pb-card-stay note"></div>
       <div class="pb-invite" aria-live="polite"></div>
       <div class="pb-shoot">

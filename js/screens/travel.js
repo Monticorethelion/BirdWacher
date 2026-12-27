@@ -1471,10 +1471,10 @@ export function mount(el, ctx) {
     const ki = inv.map(x => `${x.speciesId}:${x.lured}:${Math.round((x.everyMs || 0) / 600000)}`).join(',');
     if (ki !== keys.inv) { keys.inv = ki; $('.tv-inv-wrap').innerHTML = invitesHTML(s, now); }
     const st = E.chaseStatus(s, now);
-    const kc = st.reports.map(r => `${r.id}:${r.reason}:${Math.round(r.remainingMs / 36e5)}:${r.lengths.map(l => `${l.affordable}${l.tip.affordable}`).join('')}`).join(',') + '|' + st.unlocked;
+    const kc = st.reports.map(r => `${r.id}:${r.reason}:${Math.round(r.remainingMs / 36e5)}:${r.lengths.map(l => `${l.affordable}${l.tip.affordable}${l.dark}`).join('')}`).join(',') + '|' + st.unlocked;
     if (kc !== keys.chase) { keys.chase = kc; $('.tv-chase-wrap').innerHTML = reportsHTML(s, now); }
     const ob = E.observatoryInfo(s);
-    const kob = `${ob.unlocked}|${ob.level}|${ob.next ? ob.next.affordable : ''}|${st.reports.length}|${st.quiet}|${st.farCount}`;
+    const kob = `${ob.unlocked}|${ob.level}|${ob.next ? ob.next.affordable : ''}|${st.reports.length}|${st.quiet}|${st.farCount}|${st.reachable}`;
     if (kob !== keys.obs) { keys.obs = kob; $('.tv-obs-wrap').innerHTML = observatoryHTML(s, now); }
     const kd = keyDest(s);
     if (kd !== keys.dest) { keys.dest = kd; $('.tv-dest-wrap').innerHTML = destHTML(s); }
@@ -1540,7 +1540,7 @@ export function mount(el, ctx) {
   function openChase(reportId) {
     const row0 = E.chaseStatus(store.get(), ctx.now()).reports.find(r => r.id === reportId);
     if (!row0) return;
-    const pick = { len: (row0.lengths.find(l => l.id === '1d' && l.affordable) || row0.lengths.find(l => l.affordable) || row0.lengths[0]).id, tip: false, home: false };
+    const pick = { len: (row0.lengths.find(l => l.id === '1d' && l.affordable) || row0.lengths.find(l => l.affordable && !l.dark) || row0.lengths.find(l => !l.dark) || row0.lengths[0]).id, tip: false, home: false };
     sheet = openSheet('', { center: true, label: 'Rare bird chase', onClose: () => { sheet = null; } });
     sheet.el.classList.add('tv-sheet');
     const s2 = sheet;
@@ -1565,6 +1565,7 @@ export function mount(el, ctx) {
           else if (res.error === 'trip_in_progress') ctx.toast('You are already on a trip.');
           else if (res.error === 'expedition_in_progress') ctx.toast('You are away on an expedition. One journey at a time!');
           else if (res.error === 'unknown_report') { ctx.toast('Too late: the bird has moved on.'); s2.close(); }
+          else if (res.error === 'dark') ctx.toast('It is dark there now: three hours would be over before first light. Try a day.');
           else ctx.toast('That did not go through. Try again?');
           return;
         }

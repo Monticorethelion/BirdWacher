@@ -340,14 +340,14 @@ feathers, then approved the plan with "looks good. include the observatory with 
   birder (300 coins, +20% chance).
 - **The chance:** 55% for 3 hours, 80% for a day, less as the news gets old (down to 70% of that on its last day),
   +2% per observatory level, never more than 97%. Whether it shows is rolled at booking. If it does, it drops in
-  within the first few hours, stays 35 to 70 minutes and keeps coming back every 1 to 2.5 hours while you are there.
-  It is a day bird: a showing that would fall at night moves to just after first light, so a 3-hour chase booked
-  after dark has no chance (the pass says so). Once its hours are over on a miss, the stay's postcard says there is
+  somewhere in the first half of the stay (so 3 hours is the quick answer and a day gives it time), stays 35 to 70 minutes and keeps coming back every 1 to 2.5 hours while you are there.
+  It is a day bird: a showing that would fall at night moves to just after first light, so a 3-hour chase can't be
+  booked after dark (the pass says so). When every seat is taken, the commonest locals make way for it. Once its hours are over on a miss, the stay's postcard says there is
   no sign of it. The game says "maybe", "likely" and so on, never a number.
-- **Dips:** a chase that misses is a dip (birders' word), counted per bird and place, and only for a stay you saw
-  out to the end. Two dips in a row and the next chase of that bird at that place is sure.
+- **Dips:** a chase that misses is a dip (birders' word), counted per bird and place: at the end of the stay, or on
+  going home once the postcard says there is no sign of it (going home earlier is no dip). Two dips in a row and the next chase of that bird at that place is sure.
 - **Rewards (feathers, not coins):** the first find of a bird at a place pays 3 to 6 golden feathers (rarer pairs
-  pay more) and puts it on its journal page under "Far from home". Finding it there again pays 1. Each observatory
+  pay more) and puts it on its journal page under "Far from home". Finding it there again pays 2. Each observatory
   level adds 1 more to every find. A finished place pays back only the stay's part of a chase fare. A photo of 3
   stars or more gets the record accepted: 2 more feathers, once per bird and place. The wanderer never wears a rare
   plumage on top. The junco in Britain is the grey Slate-colored kind (its own look, `variant: 's'`).

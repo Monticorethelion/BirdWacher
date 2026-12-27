@@ -39,11 +39,13 @@ function placeLabel(chaseId) {
   return viewName(c.viewId) ? `${viewName(c.viewId)}, ${regionName(c.regionId)}` : regionName(c.regionId);
 }
 /** Why a bird you already have is worth the trip, in one line: it is a long way from home, and that counts on its own list. */
-export function whyItCounts(chaseId) {
+export function whyItCounts(chaseId, firstFind = true) {
   const c = chaseOf(chaseId);
   if (!c) return '';
-  const look = c.form ? `You know its hooded cousin from the ${homeOf(c.speciesId)}.` : `You know it from the ${homeOf(c.speciesId)}.`;
-  return `${look} At the ${regionName(c.regionId)} it is a long way off course, and birders keep a list for every place, so it counts as a new find.`;
+  const look = c.form ? `It belongs in the ${homeOf(c.speciesId)}; you know its hooded western cousin from your porch.`
+    : `It belongs in the ${homeOf(c.speciesId)}; you know it from your porch.`;
+  return firstFind ? `${look} At the ${regionName(c.regionId)} it's far off course, and birders keep a list for every place, so it's a new find on that list.`
+    : `${look} You've found it at the ${regionName(c.regionId)} before, and a bird this far off course is still worth seeing again.`;
 }
 function priceChips(p = {}) {
   return [p.coins && `<span class="chip">${ICONS.coin}<b>${fmtNum(p.coins)}</b></span>`, p.trinkets && `<span class="chip">${ICONS.trinket}<b>${fmtNum(p.trinkets)}</b></span>`,
@@ -76,7 +78,7 @@ export function reportsHTML(state, now) {
           <p class="tv-chase-why">${esc(c.why)}</p>
         </div>
       </div>
-      <p class="tv-chase-count note">${esc(whyItCounts(row.chaseId))}</p>
+      <p class="tv-chase-count note">${esc(whyItCounts(row.chaseId, row.firstFind))}</p>
       <p class="tv-chase-reward">${row.sure ? '<b class="tv-chase-sure">Sure this time:</b> you have dipped it twice, and the locals know just where it feeds. ' : ''}${rewardLine(row)}</p>
       <div class="tv-chase-foot">
         ${why ? `<span class="tv-short">${why}</span>` : ''}
@@ -94,10 +96,11 @@ export function chasePassHTML(state, row, pick) {
   const ok = !!opt.affordable;
   const lens = row.lengths.map(l => {
     const o = pick.tip ? l.tip : l;
-    return `<button type="button" class="tv-len${l.id === len.id ? ' on' : ''}" role="radio" aria-checked="${l.id === len.id}" data-len="${l.id}" ${o.affordable ? '' : 'aria-disabled="true"'}>
+    const best = !l.dark && row.lengths.every(x => (pick.tip ? x.tip : x).chance <= o.chance) && row.lengths.some(x => (pick.tip ? x.tip : x).chance < o.chance);
+    return `<button type="button" class="tv-len${l.id === len.id ? ' on' : ''}" role="radio" aria-checked="${l.id === len.id}" data-len="${l.id}" ${o.affordable && !l.dark ? '' : 'aria-disabled="true"'}>
         <b class="tv-len-name">${esc(l.name)}</b>
         <span class="tv-len-price">${ICONS.coin}${fmtNum(o.price.coins)}</span>
-        <span class="tv-len-brings">${esc(chanceWord(o.chance))}</span>
+        <span class="tv-len-brings">${l.dark ? 'after dark: no' : esc(chanceWord(o.chance))}${best ? ' · best odds' : ''}</span>
       </button>`;
   }).join('');
   const tipCoins = len.tip.price.coins - len.price.coins;
@@ -114,7 +117,7 @@ export function chasePassHTML(state, row, pick) {
       </div>
       <p class="tv-pass-k tv-pass-q">how long?</p>
       <div class="tv-lens" role="radiogroup" aria-label="How long to look">${lens}</div>
-      <p class="tv-lens-note">A longer look is likelier to find it, and so is going while the news is fresh.${dark ? ' <b>It is dark there now:</b> a 3-hour chase would be over before first light.' : ''} It's a stay like any other: the birds there come too, and invites work as usual.</p>
+      <p class="tv-lens-note">A longer look is likelier to find it, and so is going while the news is fresh.${dark ? ' <b>It is dark there now:</b> a 3-hour chase would be over before first light.' : ' Three hours is the quick answer; a day gives it time to show up.'} It's a stay like any other: the birds there come too, and invites work as usual.</p>
       <button class="tv-guide tv-opt ${pick.tip ? 'on' : ''}" data-act="tip" aria-pressed="${pick.tip}" ${len.tip.affordable || pick.tip ? '' : 'disabled'}>
         <span class="tv-check">${pick.tip ? '&#10003;' : ''}</span>
         <span><b>A tip-off from a local birder</b> ${amt('coin', tipCoins)}<br>
@@ -150,7 +153,7 @@ export function chaseStripHTML(state) {
   let line;
   if (ch.here) line = `<b>It's on the porch right now!</b> Quick, a photo of ${T.chase.recordQuality} stars or more gets the record accepted.`;
   else if (ch.found) line = `<b>Found it!</b> ${ch.accepted ? 'Record accepted.' : `It comes back now and then: a photo of ${T.chase.recordQuality} stars or more gets the record accepted.`}`;
-  else if (ch.noSign) line = `No sign of it today; the locals think it has moved on. You can head home early: leaving before the end is not a dip.`;
+  else if (ch.noSign) line = `No sign of it today; the locals think it has moved on. Going home now still counts as a dip, and two dips make the next chase of it sure.`;
   else line = `Keep the feeder full and an eye on the porch. It was seen ${esc(c.where)}.`;
   return `
   <div class="tv-chase-strip${ch.found ? ' found' : ''}${ch.here ? ' here' : ''}">
@@ -188,11 +191,11 @@ export function observatoryHTML(state, now) {
   <details class="tv-res tv-obs paper" ${obsOpen ? 'open' : ''}>
     <summary><span class="label">Bird Observatory</span><span class="note">${info.level ? `level ${info.level} · ` : ''}rare bird news</span></summary>
     <p class="tv-res-what">Rare bird reports come in every ${days(info.now.reportEveryDays)}, and each bird is likely to stay ${days(info.now.reportDays)}. ${news}</p>
-    <p class="tv-res-what">Your "Far from home" list: <b>${st.farCount}</b> of ${st.total} birds in places they don't belong.</p>
+    <p class="tv-res-what">Your "Far from home" list: <b>${st.farCount}</b> of the ${st.reachable} birds and places your home birds could turn up in.</p>
     <div class="tv-res-row">
       <div class="tv-res-top"><b>Sponsor the observatory</b><span class="tv-pips" aria-label="level ${info.level} of ${info.max}">${pips}</span></div>
       ${built.length ? `<p class="note tv-obs-built">${built.map(l => esc(l.name)).join(' · ')}</p>` : ''}
-      ${next ? `<p class="tv-obs-next">Next: <b>${esc(next.name)}</b>. ${esc(next.note)} Reports every ${days(next.effects.reportEveryDays)}, birds stay ${days(next.effects.reportDays)}${next.effects.maxOpen > info.now.maxOpen ? `, up to ${next.effects.maxOpen} reports at once` : ''}, a tip-off costs ${amt('coin', next.effects.tipCoins)}, and every find pays ${feathers(next.effects.findBonus)} more than a plain one.</p>
+      ${next ? `<p class="tv-obs-next">Next: <b>${esc(next.name)}</b>. ${esc(next.note)} Reports every ${days(next.effects.reportEveryDays)}, birds stay ${days(next.effects.reportDays)}${next.effects.maxOpen > info.now.maxOpen ? `, up to ${next.effects.maxOpen} reports at once` : ''}, a tip-off costs ${amt('coin', next.effects.tipCoins)}, chases are a little likelier (+${Math.round(next.effects.chanceBonus * 100)} in 100), and every find pays ${feathers(next.effects.findBonus)} more than a plain one.</p>
       <div class="tv-res-bottom"><span class="tv-res-price">${priceChips(next.price)}</span><button class="btn small ${next.affordable ? '' : 'secondary'}" data-act="observatory" ${next.affordable ? '' : 'disabled'}>Sponsor</button></div>`
     : `<p class="tv-obs-next"><span class="stamp tv-max">Fully staffed</span> The observatory is all it can be.</p>`}
     </div>
@@ -223,7 +226,8 @@ export function wandererCardHTML(state, v) {
   if (!c) return '';
   const f = state.chases.far[c.id];
   const rec = f && f.accepted ? 'Record accepted: it is in the book.' : `A photo of ${T.chase.recordQuality} stars or more gets the record accepted: ${feathers(T.chase.recordFeathers)}.`;
-  return `<div class="pb-card-look note pb-wander-note">${esc(c.why)} ${rec}</div>`;
+  const first = !f || f.finds <= 1;
+  return `<div class="pb-card-look note pb-wander-note">${esc(c.why)} ${esc(whyItCounts(c.id, first))} ${rec}</div>`;
 }
 
 // ───────────────────────── the journal ─────────────────────────
