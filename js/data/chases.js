@@ -10,8 +10,8 @@
 // simply its region in the game, e.g. the grey junco and the circumpolar waxwing). The British counts are from "North American landbirds in
 // Britain" (Wikipedia, records to 2022); the rest is general birding knowledge.
 //
-// Outback birds hardly ever leave Australia, so an Outback home hears news only of the birds it has invited home and
-// seen there.
+// Any wanderer can be news to any player whose home is not its place (Monti 2026-12-27: "Shouldn't the news come
+// from anywhere?"). Outback birds hardly ever leave Australia, so none of them is a wanderer here.
 //
 // Every entry must be a bird of ANOTHER region than regionId. Summer is quiet for wanderers in real life too; the
 // summer entries are the few real ones (indigo buntings and grosbeaks that overshoot west in May and June).

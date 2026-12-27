@@ -77,22 +77,22 @@ test('unlock: no news before the 5th trip; the first report comes about 6 hours 
   assert.equal(s.chases.reports.length, 1);
   const r = s.chases.reports[0], def = CHASE_BY_ID[r.chaseId];
   assert.notEqual(def.regionId, 'eastern_backyard');
-  assert.ok(s.journal[def.speciesId].seenHome);
   assert.ok(r.expiresAt - r.postedAt >= C.reportMs[0] && r.expiresAt - r.postedAt <= C.reportMs[1]);
   assert.ok(s.chases.nextReportAt - r.postedAt >= C.reportGapMs[0] && s.chases.nextReportAt - r.postedAt <= C.reportGapMs[1]);
 });
 
-test('reports: only birds seen at home, in their months, never at home, one per species, at most 2 open; then they lapse', () => {
+test('reports: any bird in the wrong place, in its months, never at home, one per species, at most 2 open; then they lapse', () => {
   const s = start(2);
   const pool = E.chaseCandidates(s, s.lastTick);
   assert.ok(pool.length >= 3, 'an Eastern player in November has wanderers to hear about');
   for (const d of pool) {
     assert.notEqual(d.regionId, 'eastern_backyard');
-    assert.ok(s.journal[d.speciesId].seenHome);
     assert.ok(d.months.includes(E.monthOf(s.lastTick)));
   }
   const fresh = start(2); for (const id of Object.keys(fresh.journal)) fresh.journal[id].seenHome = false;
-  assert.deepEqual(E.chaseCandidates(fresh, fresh.lastTick), [], 'a bird you never met at home is no news to you');
+  assert.deepEqual(E.chaseCandidates(fresh, fresh.lastTick), pool, 'any bird in the wrong place is news, met or not (Monti 2026-12-27)');
+  const outback = start(2, { regionId: 'outback_station' });
+  assert.ok(E.chaseCandidates(outback, outback.lastTick).length > pool.length, 'an Outback home hears of every wanderer in season');
   // a month with nothing for this player is quiet
   const june = start(2); june.lastTick = Date.UTC(2027, 5, 15);
   assert.ok(E.chaseCandidates(june, june.lastTick).length < pool.length);
@@ -128,7 +128,7 @@ test('price and chance: a day beats 3 hours, a tip-off helps, stale news is a lo
   assert.equal(E.chaseChance(s, r, '1d', true, r.postedAt), C.chanceMax, 'capped: never quite sure');
   assert.ok(E.chaseChance(s, r, '1d', false, r.expiresAt - 1) < c1 * (1 - C.stale) + 1e-6, 'news on its last day is a longer shot');
   const row = E.chaseStatus(s).reports.find(x => x.id === r.id);
-  assert.deepEqual([row.available, row.reason, row.firstFind, row.feathers], [true, null, true, CHASE_BY_ID.baor_hedgerow.feathers]);
+  assert.deepEqual([row.available, row.reason, row.firstFind, row.feathers], [true, null, true, CHASE_BY_ID.baor_hedgerow.feathers * C.firstMult]);
   // errors
   assert.equal(E.actions.startChase(s, { reportId: 'nope', lengthId: '1d' }, s.lastTick).error, 'unknown_report');
   assert.equal(E.actions.startChase(s, { reportId: r.id, lengthId: '7d' }, s.lastTick).error, 'unknown_length');
@@ -157,7 +157,7 @@ test('a chase: the fare is paid, the porch moves there, the wanderer shows, pays
   const evs = run(s, s.trip.endsAt + MIN);
   const found = evs.filter(e => e.type === 'wandererFound');
   assert.equal(found.length, 1, 'found once per chase');
-  assert.deepEqual([found[0].first, found[0].reward.feathers], [true, CHASE_BY_ID.baor_hedgerow.feathers]);
+  assert.deepEqual([found[0].first, found[0].reward.feathers], [true, CHASE_BY_ID.baor_hedgerow.feathers * C.firstMult]);
   const arrivals = evs.filter(e => e.type === 'wandererArrived');
   assert.ok(arrivals.length >= 3, `it comes back through the day (${arrivals.length})`);
   assert.deepEqual(arrivals.map(a => a.again), arrivals.map((_, i) => i > 0));
@@ -167,13 +167,15 @@ test('a chase: the fare is paid, the porch moves there, the wanderer shows, pays
   assert.equal(s.stats.trips, trips0 + 1, 'a chase counts as a trip');
   assert.equal(s.chases.dips.baor_hedgerow, undefined, 'a find clears the dips');
   assert.equal(s.chases.far.baor_hedgerow.finds, 1);
-  assert.ok(s.feathers >= f0 + CHASE_BY_ID.baor_hedgerow.feathers);
+  assert.ok(s.feathers >= f0 + CHASE_BY_ID.baor_hedgerow.feathers * C.firstMult);
   assert.equal(s.tripLog[s.tripLog.length - 1].chaseId, 'baor_hedgerow');
   assert.equal(s.tripLog[s.tripLog.length - 1].chaseFound, true);
   assert.deepEqual(E.farFromHome(s, 'baltimore_oriole').map(x => x.chaseId), ['baor_hedgerow']);
   // a second find of the same bird+place pays the repeat rate, and the news weighs it half
   const r2 = report(s, 'baor_hedgerow'), row = E.chaseStatus(s).reports.find(x => x.id === r2.id);
-  assert.deepEqual([row.firstFind, row.feathers], [false, C.repeatFeathers]);
+  assert.equal(row.firstFind, false);
+  for (const l of row.lengths) assert.equal(l.feathers, Math.max(C.repeatMin, Math.round(l.price.coins / C.repeatPerCoins)), 'a repeat pays by the fare');
+  assert.ok(row.lengths.every(l => l.feathers >= 4), 'a repeat is worth a few feathers');
 });
 
 test('the wanderer never wears a rare plumage, keeps its own form, and the junco in Britain is the grey kind', () => {
@@ -394,12 +396,12 @@ test('round 2 rules: a day bird, a paid-back stay only, dips per place, the obse
   // the observatory: every find pays feathersPerLevel more per level
   const o = start(49); o.chases.observatory = 4;
   const ro = report(o, 'amro_hedgerow');
-  assert.equal(E.chaseStatus(o).reports.find(x => x.id === ro.id).feathers, CHASE_BY_ID.amro_hedgerow.feathers + 4 * C.observatory.feathersPerLevel);
+  assert.equal(E.chaseStatus(o).reports.find(x => x.id === ro.id).feathers, CHASE_BY_ID.amro_hedgerow.feathers * C.firstMult + 4 * C.observatory.feathersPerLevel);
   o.chases.dips.amro_hedgerow = 2;
   const f0 = o.feathers;
   E.actions.startChase(o, { reportId: ro.id, lengthId: '3h' }, o.lastTick);
   const found = run(o, o.trip.endsAt + MIN).find(e => e.type === 'wandererFound');
-  assert.equal(found.reward.feathers, CHASE_BY_ID.amro_hedgerow.feathers + 4);
+  assert.equal(found.reward.feathers, CHASE_BY_ID.amro_hedgerow.feathers * C.firstMult + 4);
   assert.ok(o.feathers >= f0 + found.reward.feathers);
   // no sign of it, once its hours are over on a miss
   const n = start(50);
@@ -439,4 +441,18 @@ test('round 3 rules: no booking a chase that cannot succeed, the wanderer gets a
   const mv = E.actions.moveHome(m, { regionId: 'english_hedgerow' }, m.lastTick);
   assert.ok(mv.ok, mv.error);
   assert.ok(!m.chases.reports.some(r => r.chaseId === 'baor_hedgerow'));
+});
+
+test('news from anywhere: an Outback player can chase a bird it has never met, and meets it', () => {
+  const s = start(70, { regionId: 'outback_station' });
+  assert.ok(!s.journal.white_throated_sparrow || !s.journal.white_throated_sparrow.seenAway);
+  s.chases.dips.wtsp_hedgerow = 2;
+  const r = report(s, 'wtsp_hedgerow');
+  assert.ok(E.actions.startChase(s, { reportId: r.id, lengthId: '1d' }, s.lastTick).ok);
+  const evs = run(s, s.trip.endsAt + MIN);
+  const f = evs.find(e => e.type === 'wandererFound');
+  assert.ok(f && f.first);
+  assert.equal(f.reward.feathers, CHASE_BY_ID.wtsp_hedgerow.feathers * C.firstMult);
+  assert.equal(s.journal.white_throated_sparrow.seenAway, true, 'it goes in the journal as a bird met away');
+  assert.ok(!s.homeList.includes('white_throated_sparrow'), 'a wanderer is never an invite');
 });

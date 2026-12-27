@@ -5,6 +5,11 @@ clearly asked for or approved are here; ideas and open questions live in [BACKLO
 
 ## 2026-12-27
 
+- **Rare bird chases, rewards and news (1.31.0, before merge):** "what did the critic want the rewards to be? I
+  think more is okay. Shouldn't the news come from anywhere? Any bird in the wrong location is cause for anyone to go
+  see them, right?" So every wanderer can be news to every player (not only birds seen at home), and the rewards
+  went up: first finds 6 to 12 feathers (were 3 to 6), repeats 1 per 150 coins of fare, at least 3 (were 2), record
+  accepted 5 (was 2). The exact numbers are Claude's.
 - **Rare bird chases (1.31.0):** Monti picked "Chasing a rarity" from the coordinator's list of things real birders
   do, and asked: "Do we have some birds we could make for this or should we just make them currently available
   birds who get a special moment?" Then: "I think the right explanation and reward is important here, especially

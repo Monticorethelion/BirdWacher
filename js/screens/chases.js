@@ -39,12 +39,15 @@ function placeLabel(chaseId) {
   return viewName(c.viewId) ? `${viewName(c.viewId)}, ${regionName(c.regionId)}` : regionName(c.regionId);
 }
 /** Why a bird you already have is worth the trip, in one line: it is a long way from home, and that counts on its own list. */
-export function whyItCounts(chaseId, firstFind = true) {
+export function whyItCounts(chaseId, firstFind = true, state = null) {
   const c = chaseOf(chaseId);
   if (!c) return '';
   const where = c.homeText || `the ${homeOf(c.speciesId)}`;
-  const look = c.form ? `It belongs in ${where}; you know its hooded western cousin from your porch.`
-    : `It belongs in ${where}; you know it from your porch.`;
+  const e = state && state.journal[c.speciesId];
+  // any bird in the wrong place is news (Monti 2026-12-27): say how this player knows it, if at all
+  const known = !state || (e && e.seenHome) ? 'you know it from your porch' : e && e.seenAway ? 'you have met it on your travels' : "you haven't met it yet";
+  const look = c.form ? `It belongs in ${where}; ${known === "you haven't met it yet" ? "you haven't met it, or its hooded western cousin, yet" : `you know its hooded western cousin${known === 'you know it from your porch' ? ' from your porch' : ' from your travels'}`}.`
+    : `It belongs in ${where}; ${known}.`;
   return firstFind ? `${look} At the ${regionName(c.regionId)} it's far off course, and birders keep a list for every place, so it's a new find on that list.`
     : `${look} You've found it at the ${regionName(c.regionId)} before, and a bird this far off course is still worth seeing again.`;
 }
@@ -53,7 +56,7 @@ function priceChips(p = {}) {
     p.feathers && `<span class="chip">${ICONS.feather}<b>${fmtNum(p.feathers)}</b></span>`].filter(Boolean).join('');
 }
 const stayWords = ms => (ms >= 36e5 * 36 ? `about ${Math.round(ms / 864e5)} more days` : ms >= 36e5 * 20 ? 'about a day more' : ms >= 36e5 * 2 ? `${Math.round(ms / 36e5)} more hours` : 'not much longer');
-const rewardLine = row => `${row.firstFind ? `Finding it earns ${feathers(row.feathers)} and a stamp on its journal page.` : `Found here before: seeing it again earns ${feathers(row.feathers)}.`}`
+const rewardLine = row => `${row.firstFind ? `Finding it earns ${feathers(row.feathers)} and a stamp on its journal page.` : `Found here before: seeing it again earns from ${feathers(row.feathers)}, more on a longer chase.`}`
   + (row.accepted ? '' : ` A photo of ${T.chase.recordQuality} stars or more gets the record accepted: ${feathers(T.chase.recordFeathers)} more.`);
 
 // ───────────────────────── the travel desk ─────────────────────────
@@ -79,7 +82,7 @@ export function reportsHTML(state, now) {
           <p class="tv-chase-why">${esc(c.why)}</p>
         </div>
       </div>
-      <p class="tv-chase-count note">${esc(whyItCounts(row.chaseId, row.firstFind))}</p>
+      <p class="tv-chase-count note">${esc(whyItCounts(row.chaseId, row.firstFind, state))}</p>
       <p class="tv-chase-reward">${row.sure ? `<b class="tv-chase-sure">Sure this time:</b> you have dipped it here twice, and the locals know just where it feeds. ` : ''}${rewardLine(row)}</p>
       <div class="tv-chase-foot">
         ${why ? `<span class="tv-short">${why}</span>` : ''}
@@ -138,7 +141,7 @@ export function chasePassHTML(state, row, pick) {
     </div>
   </div>
   <div class="tv-pass-go">
-    <p class="tv-pass-total"><span class="tv-pass-k">fare</span>${priceChips(opt.price)}<span class="tv-pass-brings">&middot; ${row.firstFind ? 'a first find here' : 'seen here before'}: ${feathers(row.feathers)}</span>${ok ? '' : `<span class="tv-short">need ${amt('coin', opt.price.coins - Math.floor(state.coins))} more</span>`}</p>
+    <p class="tv-pass-total"><span class="tv-pass-k">fare</span>${priceChips(opt.price)}<span class="tv-pass-brings">&middot; ${row.firstFind ? 'a first find here' : 'seen here before'}: ${feathers(opt.feathers)}</span>${ok ? '' : `<span class="tv-short">need ${amt('coin', opt.price.coins - Math.floor(state.coins))} more</span>`}</p>
     <div class="tv-pass-foot">
       <button class="btn secondary" data-act="cancel">Not this time</button>
       <button class="btn berry" data-act="chasego" ${ok ? '' : 'disabled'}>Go!</button>
@@ -185,15 +188,14 @@ export function observatoryHTML(state, now) {
   const days = ([a, b]) => `${half(a)} to ${half(b)} days`;
   const built = info.levels.filter(l => l.built);
   const news = st.reports.length ? `${count(st.reports.length, 'report')} open above.`
-    : !st.anyEver ? 'None of your home birds is known to wander to the other places. Birds you invite home and see there can turn up elsewhere, and then the news comes here.'
-      : st.quiet ? 'No wanderers about this month for your list. Most turn up in autumn and winter; birds you invite home and see there can turn up elsewhere too.'
+    : st.quiet ? 'No wanderers about this month. Most turn up in autumn and winter.'
       : 'No news right now. The next report could come any day.';
   const next = info.next;
   return `
   <details class="tv-res tv-obs paper" ${obsOpen ? 'open' : ''}>
     <summary><span class="label">Bird Observatory</span><span class="note">${info.level ? `level ${info.level} · ` : ''}rare bird news</span></summary>
     <p class="tv-res-what">Rare bird reports come in every ${days(info.now.reportEveryDays)}, and each bird is likely to stay ${days(info.now.reportDays)}. ${news}</p>
-    <p class="tv-res-what">Your "Far from home" list: <b>${st.farCount}</b> of the ${st.reachable} birds and places your home birds could turn up in.</p>
+    <p class="tv-res-what">Your "Far from home" list: <b>${st.farCount}</b> of the ${st.reachable} birds and places that make the news.</p>
     <div class="tv-res-row">
       <div class="tv-res-top"><b>Sponsor the observatory</b><span class="tv-pips" aria-label="level ${info.level} of ${info.max}">${pips}</span></div>
       ${built.length ? `<p class="note tv-obs-built">${built.map(l => esc(l.name)).join(' · ')}</p>` : ''}

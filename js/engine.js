@@ -241,8 +241,9 @@ export const TUNING = {
     tip: { coins: 300, chance: 0.2 },    // a local birder's tip-off: coins (less tipPerLevel x observatory level) for + chance
     chanceMax: 0.97,
     sureAfterDips: 2,                    // dipped (missed) this bird at this place twice in a row (full stays): the next chase of it is sure
-    repeatFeathers: 2,                   // finding a bird again in a place where you found it before
-    recordFeathers: 2, recordQuality: 3, // a photo of recordQuality stars or more gets the record accepted, once per bird and place
+    firstMult: 2,                        // a first find of a bird at a place pays its `feathers` (3..6) x this (Monti 2026-12-27: "more is okay")
+    repeatPerCoins: 150, repeatMin: 3,   // finding it there again: 1 feather per this many coins of the fare, at least repeatMin
+    recordFeathers: 5, recordQuality: 3, // a photo of recordQuality stars or more gets the record accepted, once per bird and place
     showMs: [0.05, 0.5],                 // the first showing, as a share of the stay (counted over at most showCapMs) ...
     showCapMs: 24 * HOUR,                // (so a day's chase can take most of the day, and 3 hours is the quick answer)
     stayMs: [35 * MIN, 70 * MIN],        // ... it stays a good while ...
@@ -2422,7 +2423,8 @@ export function chaseCandidates(state, t = state.lastTick) {
   const c = state.chases, m = monthOf(t);
   const busy = new Set(c.reports.map(r => CHASE_BY_ID[r.chaseId].speciesId));
   if (state.trip && state.trip.chase) busy.add(state.trip.chase.speciesId);
-  return CHASES.filter(d => d.regionId !== state.homeRegion && !!state.journal[d.speciesId]?.seenHome && d.months.includes(m) && !busy.has(d.speciesId));
+  // any bird in the wrong place is news to anyone (Monti 2026-12-27), as long as the place is not your own home
+  return CHASES.filter(d => d.regionId !== state.homeRegion && d.months.includes(m) && !busy.has(d.speciesId));
 }
 function postReport(state, t, events) {
   const c = state.chases, L = obsLevel(state), O = T.chase.observatory;
@@ -2477,7 +2479,7 @@ function chaseShow(state, t, events) {
     const c = state.chases, f = (c.far[def.id] ||= { firstAt: t, finds: 0, accepted: false, acceptedAt: null, photo: null });
     f.finds++;
     delete c.dips[def.id];
-    const reward = { coins: 0, trinkets: 0, feathers: (f.finds === 1 ? def.feathers : T.chase.repeatFeathers) + T.chase.observatory.feathersPerLevel * obsLevel(state) };
+    const reward = { coins: 0, trinkets: 0, feathers: chaseFindFeathers(state, def, f.finds === 1, st.cost) };
     gain(state, reward);
     events.push({ type: 'wandererFound', at: t, chaseId: def.id, speciesId: bird.id, regionId: def.regionId, visitorId: v.id, first: f.finds === 1, reward });
   }
@@ -2489,6 +2491,11 @@ function chaseLeft(state, v, t, reason) {
   if (!ch || ch.chaseId !== v.wanderer || reason === 'tripOver' || reason === 'travel') return;
   const at = byDay(state, t + Math.round(between(state, T.chase.returnMs)), st.endsAt);
   ch.showAt = at !== null && at < st.endsAt ? at : null;
+}
+/** v15: what finding a wanderer pays: a first find at a place x2 its feathers, a repeat by the fare paid; + observatory level. */
+export function chaseFindFeathers(state, def, first, fareCoins) {
+  const base = first ? def.feathers * T.chase.firstMult : Math.max(T.chase.repeatMin, Math.round(Math.max(0, fareCoins || 0) / T.chase.repeatPerCoins));
+  return base + T.chase.observatory.feathersPerLevel * obsLevel(state);
 }
 /** v15: every seat is taken when the wanderer comes: the commonest ordinary visitors make way (up to 3), then it takes a seat. */
 function makeRoom(state, bird, why, t, events) {
@@ -2589,19 +2596,21 @@ export function chaseStatus(state, now = state.lastTick) {
     const lengths = T.chase.lengths.map(id => {
       const len = STAY_LENGTH_BY_ID[id];
       const price = chasePrice(state, r, id), tipPrice = chasePrice(state, r, id, true);
+      const first = !c.far[def.id];
       return { id, name: len.name, ms: len.ms, price, chance: chaseChance(state, r, id, false, now), affordable: !!price && canAfford(state, price), dark: chaseInDark(state, id, now),
-        tip: { price: tipPrice, chance: chaseChance(state, r, id, true, now), affordable: !!tipPrice && canAfford(state, tipPrice) } };
+        feathers: chaseFindFeathers(state, def, first, price ? price.coins : 0),
+        tip: { price: tipPrice, chance: chaseChance(state, r, id, true, now), affordable: !!tipPrice && canAfford(state, tipPrice), feathers: chaseFindFeathers(state, def, first, tipPrice ? tipPrice.coins : 0) } };
     });
     const home = def.regionId === state.homeRegion;
     const reason = home ? 'home_region' : busy || (lengths.some(l => l.affordable) ? null : 'cannot_afford');
     return { id: r.id, chaseId: def.id, chase: def, speciesId: def.speciesId, regionId: def.regionId, viewId: def.viewId, postedAt: r.postedAt, expiresAt: r.expiresAt,
-      remainingMs: Math.max(0, r.expiresAt - now), firstFind: !c.far[def.id], accepted: !!c.far[def.id]?.accepted, feathers: (c.far[def.id] ? T.chase.repeatFeathers : def.feathers) + T.chase.observatory.feathersPerLevel * obsLevel(state),
+      remainingMs: Math.max(0, r.expiresAt - now), firstFind: !c.far[def.id], accepted: !!c.far[def.id]?.accepted, feathers: Math.min(...lengths.map(l => l.feathers)),
       sure: (c.dips[def.id] || 0) >= T.chase.sureAfterDips, lengths, available: !reason, reason };
   });
   return { unlocked, tripsNeeded: Math.max(0, T.chase.unlockTrips - (state.stats.trips || 0)), reports, nextReportAt: c.nextReportAt,
     quiet: unlocked && !chaseCandidates(state, now).length && !reports.length,
-    anyEver: CHASES.some(d => d.regionId !== state.homeRegion && !!state.journal[d.speciesId]?.seenHome),
-    reachable: CHASES.filter(d => d.regionId !== state.homeRegion && (!!state.journal[d.speciesId]?.seenHome || !!c.far[d.id])).length, farCount: Object.keys(c.far).filter(id => CHASE_BY_ID[id] && CHASE_BY_ID[id].regionId !== state.homeRegion).length, total: CHASES.length,
+    anyEver: CHASES.some(d => d.regionId !== state.homeRegion),
+    reachable: CHASES.filter(d => d.regionId !== state.homeRegion).length, farCount: Object.keys(c.far).filter(id => CHASE_BY_ID[id] && CHASE_BY_ID[id].regionId !== state.homeRegion).length, total: CHASES.length,
     recordFeathers: T.chase.recordFeathers, recordQuality: T.chase.recordQuality, dips: { ...c.dips } };
 }
 /** The "Far from home" list: one row per bird and place found, newest first: {chaseId, chase, speciesId, regionId, firstAt, finds, accepted, acceptedAt, photo}. */

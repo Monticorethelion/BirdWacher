@@ -879,7 +879,7 @@ Monti, 2026-12-23: "Owls showing up at night might be a nice addition to the mor
 ## Rare bird chases and the observatory (v15, 1.31.0)
 
 Data: `js/data/chases.js`. `CHASES` (22 entries `{id, speciesId, regionId, viewId, months, feathers, form?, where,
-why}`: a bird we already have, a place that is not its own, the real months it turns up there, the first-find
+why, homeText?}`: a bird we already have, a place that is not its own, the real months it turns up there, the first-find
 feathers 3..6, an optional look such as the junco's `'s'`), `CHASE_BY_ID` and `OBSERVATORY_LEVELS` (6 x `{level,
 name, note}`).
 
@@ -895,7 +895,7 @@ Rules:
   (6 h) the first time it sees the game unlocked (top of `advance`, after a stay ends, and in `migrate`).
 - `chaseReport` (at `nextReportAt`): schedules the next one (`reportGapMs` 4..8 days x (1 - 0.08 x level)), then,
   if fewer than `chaseMaxOpen` (2, +1 at levels 3 and 6) are open, picks from `chaseCandidates(state, t)`: chases
-  whose species is `seenHome`, whose place is not home, whose `months` hold this month, with no open report or
+  whose place is not home (any species: news comes from anywhere), whose `months` hold this month, with no open report or
   chase of that species. A pair not yet on the "Far from home" list weighs 2, else 1. The report lasts `reportMs`
   2..4 days + 0.5 day per level. `chaseExpire` drops it at `expiresAt` (`chaseGone`). `moveHome` drops reports of the new home.
 - `chaseChance(state, report, lengthId, tip, now)`: `chance[len]` (3h 0.55, 1d 0.8) x (1 - 0.3 x age share) +
@@ -911,11 +911,11 @@ Rules:
   no journal look tile for its `form`), stays 35..70 min. If every seat is taken, the commonest ordinary visitors
   (not a wanderer, rare look or owl) leave to make room, up to 3 (`makeRoom`); if one of its kind is already there
   it tries again 10 minutes later (near the end, halfway to the end; moved to first light at night). The first showing of the chase is the
-  find: `far[id].finds++`, dips cleared, `feathers` (first find) or 2 (`repeatFeathers`), + `feathersPerLevel` x
-  level, event `wandererFound`; every showing gives `wandererArrived {again}`. When it leaves (not because the stay
+  find: `far[id].finds++`, dips cleared, `chaseFindFeathers`: `feathers` x `firstMult` (2) on a first find, else
+  max(`repeatMin` 3, round(fare / `repeatPerCoins` 150)), + `feathersPerLevel` x level, event `wandererFound`; every showing gives `wandererArrived {again}`. When it leaves (not because the stay
   ended) it comes back in 60..150 min, moved to first light if that falls at night, if that is before the stay ends.
 - `chaseOnPhoto` (from `takePhoto` and the trail cam): keeps the best photo on `far[id].photo`; a photo of 3 stars
-  or more accepts the record once: +2 feathers, `recordAccepted`.
+  or more accepts the record once: +5 feathers, `recordAccepted`.
 - `endChase` (from `endStay`, full or early): a miss adds a dip at the end of the stay, or going home once
   its hours are over (`noSign`); going home earlier adds none, a find
   clears them; logs it; `chaseOver {found,
@@ -942,7 +942,7 @@ the stay's part of a chase fare.
 
 Tuning (`TUNING.chase`): unlockTrips 5, firstReportMs 6 h, reportGapMs 4..8 d, reportMs 2..4 d, maxOpen 2, lengths
 3h and 1d, notice {base 350, perDist 100}, chance {3h 0.55, 1d 0.8}, stale 0.3, tip {coins 300, chance 0.2},
-chanceMax 0.97, sureAfterDips 2, repeatFeathers 2, recordFeathers 2, recordQuality 3, showMs 0.05..0.5, showCapMs
+chanceMax 0.97, sureAfterDips 2, firstMult 2, repeatPerCoins 150, repeatMin 3, recordFeathers 5, recordQuality 3, showMs 0.05..0.5, showCapMs
 24 h, stayMs 35..70 min, returnMs 60..150 min, seatWaitMs 10 min, dawnMs 40 min, logMax 60, observatory {feathers [15, 30, 50, 75,
 105, 140], coins [1500, 3000, 5000, 8000, 12000, 18000], gapPerLevel 0.08, dayPerLevel 0.5 d, chancePerLevel 0.02,
 tipPerLevel 0.1, feathersPerLevel 1}. Tested in `tests/chases.test.js`.
