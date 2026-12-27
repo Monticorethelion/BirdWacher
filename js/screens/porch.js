@@ -20,6 +20,7 @@ import { ICONS } from '../art/icons.js';
 import { note, recentRecap } from './notify.js';
 import { beforeNotes, hintLine, hintWord, legendWords } from './xwords.js';
 import { nickFor } from './nicknames.js';
+import { wandererCardHTML } from './chases.js';
 import { santaSVG } from '../art/santa.js';
 import { dragonSVG } from '../art/dragon.js';
 import { HOLIDAY_BY_ID, santaFlying, fireworksOn, hatsOn, visitorHat, hanukkahNight, HATS } from '../data/holidays.js';
@@ -786,6 +787,12 @@ export function mount(el, ctx) {
     const b = { el, art: el.querySelector('.pb-bird-art'), pose: null, size: bird && bird.size, speciesId: v.speciesId, look: E.visitorLook(v), morph: v.morph || undefined };
     if (E.femaleLook(b.look)) el.setAttribute('aria-label', `${birdName(v.speciesId)} (female)${(BIRD_BY_ID[v.speciesId] || {}).rarity >= 4 ? ', a rare visitor' : ''}: tap to look closer`);
     if (b.morph) { el.classList.add('rare'); if (animate && t - v.arrivedAt < 60000) el.classList.add('rare-new'); el.setAttribute('aria-label', `A ${RARE_LOOK_NAMES[b.morph].toLowerCase()} ${birdName(v.speciesId)}, a rare look: tap to look closer`); }
+    if (v.wanderer) {   // v15: the bird you came to chase, a long way from home: a postmark and an airmail tag, not the rare-look gold
+      el.classList.add('wanderer');
+      if (animate && t - v.arrivedAt < 60000) el.classList.add('wanderer-new');
+      el.querySelector('.pb-bird-move').appendChild(h(`<span class="pb-wander-tag" aria-hidden="true">far from home</span>`));
+      el.setAttribute('aria-label', `The ${birdName(v.speciesId)} you came to find, a long way from home: tap to look closer`);
+    }
     birdEls.set(v.id, b);
     if (firstVisit.has(v.id)) markNew(b, animate);
     positionBird(b, v);
@@ -1644,11 +1651,13 @@ export function mount(el, ctx) {
             ${bird.female ? `<span class="pb-tag">${E.femaleLook(E.visitorLook(v)) ? '♀ female' : '♂ male'}</span>` : ''}
             ${seasonTag(v)}
             ${v.morph ? `<span class="stamp pb-rare-stamp">✦ rare · ${esc(RARE_LOOK_NAMES[v.morph].toLowerCase())}</span>` : ''}
+            ${v.wanderer ? '<span class="stamp pb-wander-stamp">far from home</span>' : ''}
             ${status && status.visits <= 1 ? '<span class="stamp">first visit</span>' : `<span class="pb-tag">visit no. ${status ? status.visits : 1}</span>`}
           </div>
           <div class="pb-card-call note">"${esc(bird.call || '')}"</div>
           ${bird.female && E.visitorLook(v) === 'f' && bird.femaleNote && !v.morph ? `<div class="pb-card-look note">${esc(bird.femaleNote)}</div>` : ''}
           ${v.morph ? `<div class="pb-card-look note">${esc(RARE_LOOK_NOTES[v.morph])} ${status && status.rare && status.rare.photo ? 'I have its photo; a better one would replace it.' : 'No photo of this look yet: the first earns a bonus and golden feathers.'}</div>` : ''}
+          ${v.wanderer ? wandererCardHTML(s, v) : ''}
         </div>
       </div>
       ${v.morph ? '' : SEASON_LOOKS[v.speciesId] && E.visitorLook(v) && E.visitorLook(v) !== 'f' ? `<p class="pb-blurb">${esc(SEASON_NOTES[v.speciesId] || '')}</p>` : `<p class="pb-blurb">${esc(bird.blurb || '')}</p>`}
@@ -1728,7 +1737,9 @@ export function mount(el, ctx) {
       if (disc && disc.reward) lines.push(`First photo of this bird: ${priceHTML(disc.reward)} for the journal`);
       const rareEv = (res.events || []).find(e => e.type === 'rarePhoto');
       if (rareEv) { stamps.push(`<span class="stamp pb-rare-stamp">rare look! +${priceHTML(rareEv.reward)}</span>`); lines.push(`<b>My first photo of a ${esc(RARE_LOOK_NAMES[rareEv.morph].toLowerCase())} ${esc(birdName(p.speciesId))}!</b> ${priceHTML(rareEv.reward)}, and it gets a gold-edged slot in the journal.`); }
-      if (!res.first && !res.isBest && res.kept) lines.push('Tucked into the journal.');
+      const recEv = (res.events || []).find(e => e.type === 'recordAccepted');   // v15: a wanderer's record
+      if (recEv) { stamps.push(`<span class="stamp pb-wander-stamp">record accepted</span>`); lines.push(`<b>Record accepted!</b> The ${esc(birdName(p.speciesId))} at the ${esc(regionName(recEv.regionId))} is in the book: ${priceHTML(recEv.reward)}.`); }
+      if (!res.first && !res.isBest && res.kept && !recEv) lines.push('Tucked into the journal.');
       if (!res.kept && !res.first && !rareEv) lines.push('Not your best of this bird. Try a singing or fluffed-up moment.');
       if (res.spooked) lines.push('<b>Click!</b> That startled it. It is off in a flutter.');
       const photoTod = p.timeOfDay || E.timeOfDay(now());

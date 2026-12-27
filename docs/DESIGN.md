@@ -319,6 +319,44 @@ birds and invite some home."
   odds and the pity rule are the same; the tripod plays the trail cam's part), and so does New Zealand (the parabolic
   mic plays it there).
 
+## Rare bird chases and the Bird Observatory
+
+Added in 1.31.0 (save v15). Monti picked "Chasing a rarity" from a list of things real birders do, asked for "the
+right explanation and reward ... especially for birds they already have" and a way to turn coins ("Good") into
+feathers, then approved the plan with "looks good. include the observatory with feather upgrades".
+
+- **Unlock:** after the 5th trip. The first report comes about 6 hours later.
+- **Rare bird news:** every 4 to 8 days a report appears at the top of the Travel desk: a bird you know from home
+  has turned up somewhere it does not belong, a real kind of wanderer (`js/data/chases.js`, 18 of them: American
+  birds blown across to the English Hedgerow, western birds wintering in the East, and a few others). Each card
+  says where it was seen, why that is remarkable there (`why`), and why it counts even though you know the bird
+  ("birders keep a list for every place"). Only birds you have seen at home, only in their real months, never at
+  your own home place, one report per species, at most 2 open. A report lasts 2 to 4 days.
+- **A chase is a short stay:** 3 hours or a day at the place of the report, in the view where it was seen. The fare
+  is the stay's price plus a short-notice part (350 + 100 per step of distance). It works like any stay: home
+  pauses, the place's birds come, invites work as usual. Options: your home setup, and a tip-off from a local
+  birder (300 coins, +20% chance).
+- **The chance:** 55% for 3 hours, 80% for a day, less as the news gets old (down to 70% of that on its last day),
+  +2% per observatory level, never more than 97%. Whether it shows is rolled at booking. If it does, it drops in
+  within the first few hours, stays 35 to 70 minutes and keeps coming back every 1 to 2.5 hours while you are there.
+  The game says "maybe", "likely" and so on, never a number.
+- **Dips:** a chase that misses is a dip (birders' word). Two dips of the same bird in a row and the next chase of
+  it is sure.
+- **Rewards (feathers, not coins):** the first find of a bird at a place pays 3 to 6 golden feathers (rarer pairs
+  pay more) and puts it on its journal page under "Far from home". Finding it there again pays 1. A photo of 3
+  stars or more gets the record accepted: 2 more feathers, once per bird and place. The wanderer never wears a rare
+  plumage on top. The junco in Britain is the grey Slate-colored kind (its own look, `variant: 's'`).
+- **On screen:** news clippings on the Travel desk, the chase pass, a chase strip on the stay postcard, a "far from
+  home" airmail tag and postmark ring on the porch, a stamp and a short note on the bird card, a "record accepted"
+  stamp on the photo, notes and away-recap lines, and the journal's "Far from home" block and head count.
+- **Bird Observatory (the late-game sink):** six levels sponsored on the Travel desk, each for golden feathers and
+  coins (15/1,500, 30/3,000, 50/5,000, 75/8,000, 105/12,000, 140/18,000; 415 feathers and 47,500 coins in all).
+  Each level makes reports come 8% oftener, birds stay half a day longer, chases 2% likelier and a tip-off 10%
+  cheaper; levels 3 and 6 allow one more open report each. Names: a notice board, a rare bird line, a ringing
+  hut, a seawatch hide, a warden, its own bird report.
+- **Why feathers:** sims showed feathers and coins both pile up late (coins only stay in check while habitat
+  reserves soak them up). Chases cost coins and pay feathers; the observatory costs both.
+
 ## The livestream (feeder cam)
 
 An eye-level camera on a feeding setup you craft, filmed in front of a blurred place.

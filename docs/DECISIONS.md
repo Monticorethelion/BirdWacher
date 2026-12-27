@@ -3,6 +3,19 @@
 What Monti decided, newest first, and why. Quotes are Monti's own words from the project chat. Only things Monti
 clearly asked for or approved are here; ideas and open questions live in [BACKLOG.md](BACKLOG.md).
 
+## 2026-12-27
+
+- **Rare bird chases (1.31.0):** Monti picked "Chasing a rarity" from the coordinator's list of things real birders
+  do, and asked: "Do we have some birds we could make for this or should we just make them currently available
+  birds who get a special moment?" Then: "I think the right explanation and reward is important here, especially
+  for birds they already have. Maybe there is a good to feather conversion opportunity here. Good becomes less
+  important later so ways to turn it into feathers and valuable". Claude's plan (doc
+  https://claude.ai/artifact/783FPfqjXW7va12pe7wHmq); Monti: "looks good. include the observatory with feather
+  upgrades". That settled the plan's open questions: a chase is a short stay; the first version uses the birds we
+  already have (18 real wanderers); chases open after the 5th trip; new chase-only birds come later; the Bird
+  Observatory is in, with feather upgrades. Claude's numbers, not Monti's: report timing, chances, fares, feather
+  rewards, the observatory's six prices and effects (see [DESIGN.md](DESIGN.md), "Rare bird chases").
+
 ## 2026-12-26
 
 - **Expedition mini games:** "We might want to consider some expedition specific mini games that help the

@@ -564,3 +564,13 @@
 .stamp.jr-rare-stamp { color: #b8860b; border-color: #b8860b; }
 .jr-shot { position: relative; }
 .jr-rare-mark { position: absolute; right: 4px; top: 2px; color: #e8b52a; text-shadow: 0 0 3px #fffaf0; font-size: 14px; z-index: 2; }
+
+/* Rare bird chases (1.31.0): "Far from home" on a species page */
+.jr-far-row { display: flex; align-items: center; gap: 10px; padding: 6px 0; border-top: 1px dashed rgba(59,47,42,.2); }
+.jr-far-row:first-of-type { border-top: 0; }
+.jr-far-row p { flex: 1; margin: 0; line-height: 1.25; }
+.jr-far-row p b { font-weight: 700; }
+.jr-far-photo .jr-shot, .jr-far-art svg { width: 64px; height: 64px; display: block; }
+.jr-far-stamp { font-size: .8rem; color: var(--berry-ink); border-color: var(--berry); }
+.jr-far-stamp.plain { color: var(--pencil); border-color: var(--pencil); }
+.jr-far-count { color: var(--berry-ink); }

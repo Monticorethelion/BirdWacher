@@ -14,6 +14,12 @@ Ideas, open questions and unbuilt plans. Nothing here is decided. When Monti app
 
 ## Ideas
 
+- **Rare bird chases, later parts** (from Claude's plan doc https://claude.ai/artifact/783FPfqjXW7va12pe7wHmq; not
+  approved yet): chase-only birds that never live anywhere in the game (Hoopoe in the Hedgerow, Fork-tailed
+  Flycatcher in the East, Snowy Owl on the Pacific coast, Princess Parrot in the Outback, Lovely Cotinga at the
+  Rainforest Lodge); home rarities (a wanderer reported at your own home, no trip needed); bird ringing (banding)
+  at the observatory's ringing hut as a small mini game; a county list per place.
+
 - **More expedition mini games** (Claude, 2026-12-26; Monti picked Hokkaido's "Signs in the snow" first, built in
   1.30.0; the rest not approved; doc https://claude.ai/artifact/RyYUS4P2qyDdAkPPESdK7n): Andes "Bomarea rounds"
   (watch the spatuletail's flower route, aim the tripod at its next stop; a lead) or "Calling Maria" (worms and a

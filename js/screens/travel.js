@@ -18,6 +18,7 @@ import { holidayHints } from '../data/holidays.js';
 import { ICONS } from '../art/icons.js';
 import { chanceWord, hintWord, hintLine, beforeNotes, shortName, legendWords } from './xwords.js';
 import { leadMeterHTML, leadNotesHTML } from './signs.js';
+import { reportsHTML, chasePassHTML, chaseStripHTML, chaseHomeLine, observatoryHTML, observatorySheetHTML, setObservatoryOpen } from './chases.js';
 import { h, esc, openSheet, fmtNum, fmtDuration, shortTime, hash01 } from '../ui.js';
 
 // ───────────────────────── shared bits ─────────────────────────
@@ -433,6 +434,7 @@ function stayHTML(state, now, freshFrom) {
       <p class="tv-pencil">${esc(r.travelNote)}</p>
       <div class="tv-route" aria-label="stay progress"><i style="width:${(t.progress * 100).toFixed(1)}%"></i><span class="tv-plane" style="left:${(t.progress * 100).toFixed(1)}%">&#9992;</span><span class="tv-route-home" aria-hidden="true">${ICONS.porch}</span></div>
       <p class="tv-left">${timeIcon}<span>Stay ends in <b data-left>${fmtDuration(t.remainingMs)}</b></span></p>
+      ${chaseStripHTML(state)}
       ${t.complete ? '' : `<div class="tv-meter-row" data-meter>${inviteMeterHTML(t)}${stayTally(t)}</div>`}
       <div class="tv-stay-btns">
         <button class="btn secondary" data-go="porch">To the porch</button>
@@ -547,6 +549,7 @@ function homeAgainHTML(state, res) {
   else if (res.invitesLeft) lines.push(`<p>${plural(res.invitesLeft, 'invite is', 'invites are')} saved for another trip.</p>`);
   else if ((state.inviteHalves || 0) % 2) lines.push(`<p class="note">One more short stay makes the ½ a whole invite.</p>`);
   if (res.souvenir) lines.push(`<p>A souvenir from the trip: ${priceChips(res.souvenir)}</p>`);
+  if (res.chase) lines.unshift(`<p class="tv-chase-home">${esc(chaseHomeLine(res.chase))}</p>`);   // v15: found the wanderer, or a dip
   if (!lines.length) lines.push(`<p>Nobody new this time, but what a view.</p>`);
   return `
   <div class="tv-spon tv-homeagain" style="--accent:${r.palette.accent}">
@@ -1367,16 +1370,18 @@ export function mount(el, ctx) {
     <section class="tv-trip"></section>
     <section class="tv-xtrip-wrap"></section>
     <section class="tv-inv-wrap"></section>
+    <section class="tv-chase-wrap"></section>
     <section class="tv-dest-wrap"></section>
     <section class="tv-hol-wrap"></section>
     <section class="tv-exp-wrap"></section>
+    <section class="tv-obs-wrap"></section>
     <section class="tv-res-wrap"></section>
     <section class="tv-view-wrap"></section>
     <section class="tv-move-wrap"></section>
   </div>`);
   el.appendChild(root);
   const $ = sel => root.querySelector(sel);
-  const keys = { head: '', ret: '', trip: '', xtrip: '', dest: '', hol: '', exp: '', res: '', inv: '', move: '', view: '' };
+  const keys = { head: '', ret: '', trip: '', xtrip: '', dest: '', hol: '', exp: '', res: '', inv: '', move: '', view: '', chase: '', obs: '' };
   let sheet = null, sightCount = -1, xCount = -1, returnPick = null;
 
   function keyTrip(s, now) {
@@ -1384,7 +1389,8 @@ export function mount(el, ctx) {
     if (!t) return '';
     if (isStay(t)) {
       const st = E.tripStatus(s, now);
-      return `stay|${t.regionId}|${t.guide}|${st.viewId}|${st.lengthId}|${st.seen.join('.')}|${st.invites.join('.')}|${st.inviteCap}|${st.earnedNow}|${st.setupDiffers}|${s.homeList.length}|${E.seasonOf(t.regionId, now)}|${wishes[t.regionId] || ''}|${seenAllOpen}`;
+      const ch = E.chaseOfTrip(s);
+      return `stay|${t.regionId}|${t.guide}|${st.viewId}|${st.lengthId}|${st.seen.join('.')}|${st.invites.join('.')}|${st.inviteCap}|${st.earnedNow}|${st.setupDiffers}|${s.homeList.length}|${E.seasonOf(t.regionId, now)}|${wishes[t.regionId] || ''}|${seenAllOpen}|${ch ? `${ch.found}:${!!ch.here}:${ch.accepted}` : ''}`;
     }
     return `${t.regionId}|${t.guide}|${t.ready || s.lastTick >= t.endsAt}|${t.sightings.length}|${wishes[t.regionId] || ''}`;
   }
@@ -1464,6 +1470,12 @@ export function mount(el, ctx) {
     const inv = E.awayFromHome(s) ? [] : E.inviteInfo(s, now);
     const ki = inv.map(x => `${x.speciesId}:${x.lured}:${Math.round((x.everyMs || 0) / 600000)}`).join(',');
     if (ki !== keys.inv) { keys.inv = ki; $('.tv-inv-wrap').innerHTML = invitesHTML(s, now); }
+    const st = E.chaseStatus(s, now);
+    const kc = st.reports.map(r => `${r.id}:${r.reason}:${Math.round(r.remainingMs / 36e5)}:${r.lengths.map(l => `${l.affordable}${l.tip.affordable}`).join('')}`).join(',') + '|' + st.unlocked;
+    if (kc !== keys.chase) { keys.chase = kc; $('.tv-chase-wrap').innerHTML = reportsHTML(s, now); }
+    const ob = E.observatoryInfo(s);
+    const kob = `${ob.unlocked}|${ob.level}|${ob.next ? ob.next.affordable : ''}|${st.reports.length}|${st.quiet}|${st.farCount}`;
+    if (kob !== keys.obs) { keys.obs = kob; $('.tv-obs-wrap').innerHTML = observatoryHTML(s, now); }
     const kd = keyDest(s);
     if (kd !== keys.dest) { keys.dest = kd; $('.tv-dest-wrap').innerHTML = destHTML(s); }
     const kho = `${s.homeRegion}|${dayKey(now)}|${JSON.stringify(s.holidays || null)}`;
@@ -1520,6 +1532,70 @@ export function mount(el, ctx) {
         el.scrollTop = 0;   // the stay and its countdown are at the top
         // the porch is there now: go and see it
         setTimeout(() => { if (s2.el.isConnected) s2.close(); if (alive) ctx.go('porch'); }, 1100);
+      }
+    });
+  }
+
+  /** v15: the chase pass for a rare bird report: 3 hours or a day, a tip-off, your porch things. */
+  function openChase(reportId) {
+    const row0 = E.chaseStatus(store.get(), ctx.now()).reports.find(r => r.id === reportId);
+    if (!row0) return;
+    const pick = { len: (row0.lengths.find(l => l.id === '1d' && l.affordable) || row0.lengths.find(l => l.affordable) || row0.lengths[0]).id, tip: false, home: false };
+    sheet = openSheet('', { center: true, label: 'Rare bird chase', onClose: () => { sheet = null; } });
+    sheet.el.classList.add('tv-sheet');
+    const s2 = sheet;
+    const draw = () => {
+      const row = E.chaseStatus(store.get(), ctx.now()).reports.find(r => r.id === reportId);
+      if (!row) { s2.close(); return; }
+      s2.el.innerHTML = chasePassHTML(store.get(), row, pick);
+    };
+    draw();
+    const refocus = sel => s2.el.querySelector(sel)?.focus({ preventScroll: true });
+    s2.el.addEventListener('click', e => {
+      const len = e.target.closest('[data-len]');
+      if (len) { pick.len = len.dataset.len; draw(); refocus(`[data-len="${pick.len}"]`); return; }
+      const act = e.target.closest('[data-act]')?.dataset.act;
+      if (act === 'tip') { pick.tip = !pick.tip; draw(); refocus('[data-act="tip"]'); }
+      else if (act === 'homesetup') { pick.home = !pick.home; draw(); refocus('[data-act="homesetup"]'); }
+      else if (act === 'cancel') s2.close();
+      else if (act === 'chasego') {
+        const res = store.dispatch('startChase', { reportId, lengthId: pick.len, tip: pick.tip, setup: pick.home ? 'home' : 'bare' });
+        if (!res.ok) {
+          if (res.error === 'cannot_afford') ctx.toast('Not quite enough for that trip yet.');
+          else if (res.error === 'trip_in_progress') ctx.toast('You are already on a trip.');
+          else if (res.error === 'expedition_in_progress') ctx.toast('You are away on an expedition. One journey at a time!');
+          else if (res.error === 'unknown_report') { ctx.toast('Too late: the bird has moved on.'); s2.close(); }
+          else ctx.toast('That did not go through. Try again?');
+          return;
+        }
+        s2.el.querySelector('.tv-pass').appendChild(h(`<span class="stamp tv-stamp">Off we go</span>`));
+        s2.el.querySelectorAll('button').forEach(b => { b.disabled = true; });
+        sightCount = 0;
+        render();
+        el.scrollTop = 0;
+        setTimeout(() => { if (s2.el.isConnected) s2.close(); if (alive) ctx.go('porch'); }, 1100);
+      }
+    });
+  }
+  function openObservatory() {
+    const html = observatorySheetHTML(store.get());
+    if (!html) return;
+    sheet = openSheet(html, { center: true, label: 'Bird Observatory', onClose: () => { sheet = null; } });
+    sheet.el.classList.add('tv-sheet');
+    const s2 = sheet;
+    s2.el.addEventListener('click', e => {
+      const act = e.target.closest('[data-act]')?.dataset.act;
+      if (act === 'cancel') s2.close();
+      else if (act === 'obsgo') {
+        const res = store.dispatch('sponsorObservatory', {});
+        if (!res.ok) {
+          s2.el.querySelector('.tv-spon-have').textContent = res.error === 'cannot_afford' ? 'Not quite enough saved up for that yet.' : 'That did not go through. Try again?';
+          return;
+        }
+        s2.el.querySelector('.tv-spon').appendChild(h(`<span class="stamp tv-stamp">Level ${res.level}!</span>`));
+        s2.el.querySelectorAll('button').forEach(b => { b.disabled = true; });
+        setTimeout(() => { if (s2.el.isConnected) s2.close(); }, 1100);
+        render();
       }
     });
   }
@@ -1795,6 +1871,9 @@ export function mount(el, ctx) {
   root.addEventListener('click', e => {
     const book = e.target.closest('[data-book]');
     if (book) { openBooking(book.dataset.book); return; }
+    const chase = e.target.closest('[data-chase]');
+    if (chase) { openChase(chase.dataset.chase); return; }
+    if (e.target.closest('[data-act="observatory"]')) { openObservatory(); return; }
     // ── a stay (v14) ──
     const invite = e.target.closest('[data-invite]');
     if (invite) {
@@ -1882,6 +1961,7 @@ export function mount(el, ctx) {
   root.addEventListener('toggle', e => {
     if (e.target.matches('.tv-move')) moveOpen = e.target.open;
     else if (e.target.matches('.tv-view')) viewOpen = e.target.open;
+    else if (e.target.matches('.tv-obs')) setObservatoryOpen(e.target.open);
     else if (e.target.matches('.tv-res')) reservesOpen = e.target.open;
     if (e.target.matches('.tv-donebox')) doneOpen = e.target.open;
     if (e.target.matches('.tv-x-kit')) kitOpen = e.target.open;
