@@ -761,3 +761,111 @@
 .porch.wild[data-time="night"] .pb-wq-eyes { filter: drop-shadow(0 0 2px #ffd23a); }
 @keyframes pb-wq-peek { 0%, 44%, 52%, 100% { transform: scaleY(1); } 48% { transform: scaleY(.1); } }
 @media (prefers-reduced-motion: reduce) { .pb-wq-eyes, .pb-wq-eyes2, .pb-wbird.fresh, .pb-wbird.hop { animation: none; } }
+
+/* ── "Signs in the snow" (1.30.0): the Hokkaido expedition's tracking round (js/screens/signs.js, js/art/signs.js) ── */
+/* out in the wild the actions column ("Walk the bank", Collect) keeps its width even when empty, so the panel never jumps */
+.porch.wild .pb-actions { display: flex; width: 9.6rem; justify-content: flex-start; }
+/* "Walk the bank": a quieter paper button than Collect, a little tracks icon, and its once-a-trip hint under the words
+   (two short lines in the same 44px+ height, so the panel keeps its height) */
+.pb-actions .pb-wild-track:not([hidden]) { display: flex; align-items: center; justify-content: center; gap: 5px; padding: 3px 8px; line-height: 1; }
+.pb-track-ico { flex: 0 0 auto; width: 20px; height: 20px; fill: none; stroke: var(--kraft-dark); stroke-width: 2.4; stroke-linecap: round; }
+.pb-track-t { display: flex; flex-direction: column; align-items: flex-start; gap: 1px; }
+.pb-track-t small { font: italic .78rem/1 var(--font-body); color: var(--ink-soft); letter-spacing: .01em; }
+/* in the scene: a line of fresh fish owl prints on the near bank; a see-through button over them opens the round */
+.pb-wild > .sg-mark-scene { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+.pb-sg-mark { position: absolute; min-width: 44px; min-height: 44px; padding: 0; border: 0; border-radius: 40%; background: none; pointer-events: auto;
+  cursor: pointer; }
+.pb-sg-mark:focus-visible { outline: 3px dashed var(--berry); outline-offset: 2px; }
+
+/* the sheet */
+.sg-title { font-size: 1.9rem; }
+/* the intro, and after the first tap the latest note in its place: a box of fixed height, so the bank never moves */
+.sg-say { min-height: 2.75em; margin: 2px 0 8px; font-size: .98rem; line-height: 1.2; color: var(--ink-soft); }
+.sg-say .sg-intro { display: block; line-height: 1.15; }
+.sg-say b { font-family: var(--font-hand); font-size: 1.15rem; color: var(--ink); }
+.sg-say b.miss { color: var(--pencil); }
+/* the field guide: open on the first round, otherwise a small folded tab */
+.sg-guide { margin: 0 0 10px; padding: 6px 10px 6px 12px; background: var(--cream) var(--grain); border-radius: 3px; box-shadow: var(--shadow-paper);
+  transform: rotate(-.6deg); border-left: 3px solid var(--kraft-dark); }
+.sg-guide:not([open]) { display: table; padding: 0 14px 0 10px; transform: rotate(-1.5deg); border: 1.5px solid var(--kraft-dark); border-left-width: 3px; }
+.sg-guide[hidden] { display: none; }
+.sg-guide summary { min-height: 32px; display: flex; align-items: center; font: 700 1.15rem/1.1 var(--font-hand); color: var(--ink); cursor: pointer; list-style: none; }
+.sg-guide summary::-webkit-details-marker { display: none; }
+.sg-guide:not([open]) summary { min-height: 44px; font-size: 1.1rem; }
+/* a chevron says the tab opens: it points right when folded, down when open */
+.sg-guide-chev { display: inline-block; margin-right: 6px; font-size: .95em; color: var(--kraft-dark); transition: transform .2s; }
+.sg-guide[open] .sg-guide-chev { transform: rotate(90deg); }
+.sg-guide:not([open]) .sg-guide-more { display: none; }
+.sg-guide ul { margin: 2px 0 2px; padding-left: 18px; font-size: .95rem; line-height: 1.2; color: var(--ink-soft); }
+.sg-guide li + li { margin-top: 3px; }
+.sg-bank { position: relative; width: 100%; aspect-ratio: 360 / 330; border-radius: 3px; overflow: hidden;
+  box-shadow: 0 0 0 3px var(--cream), 0 2px 8px rgba(59,47,42,.3); }
+.sg-bank > svg { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+.sg-sign { position: absolute; padding: 0; border: 0; background: none; border-radius: 50%; line-height: 0; }
+/* once turned over, the drawing draws up a little so its name fits under it: the tag hangs from the slot's foot (into
+   the open snow between the rows), so it never covers the drawing */
+.sg-sign-art { display: block; width: 100%; height: 100%; transform: rotate(var(--r, 0deg)); transform-origin: 50% 4%;
+  transition: opacity 1.2s ease, filter 1.2s ease, transform .35s cubic-bezier(.3,1.3,.5,1); }
+.sg-sign.flipped .sg-sign-art { transform: rotate(var(--r, 0deg)) scale(.78); }
+.sg-sign-art svg { width: 100%; height: 100%; display: block; overflow: visible; }
+.sg-sign:focus-visible { outline: 3px dashed var(--berry); outline-offset: -6px; }
+.sg-sign.far .sg-sign-art { opacity: .94; filter: saturate(.86) contrast(.94); }   /* the far row, by the water: a touch softer */
+.sg-sign.miss .sg-sign-art { opacity: .62; filter: saturate(.55); }   /* a wrong mark fades gently */
+.sg-sign.flip .sg-sign-art svg { animation: pb-sg-flip .45s cubic-bezier(.3,1.4,.5,1); }
+@keyframes pb-sg-flip { 0% { transform: scaleX(1); } 40% { transform: scaleX(.08); } 100% { transform: scaleX(1); } }
+/* the name, on a little paper tag under the sign: one or two short lines, never over the drawing */
+.sg-tag { position: absolute; left: 5%; right: 5%; bottom: -12%; display: flex; align-items: center; justify-content: center; min-height: 22%;
+  transform: rotate(-1.5deg); padding: 1px 4px 2px; border-radius: 2px; background: var(--paper-light) var(--grain); box-shadow: 0 1px 3px rgba(59,47,42,.3);
+  font: 700 .9rem/.98 var(--font-hand); color: var(--ink); text-align: center; text-wrap: balance; transition: opacity .8s ease; }
+.sg-sign.far .sg-tag { font-size: .86rem; }
+.sg-sign.miss .sg-tag, .sg-sign.peek .sg-tag { color: var(--pencil); font-weight: 400; transform: rotate(1deg); }
+.sg-sign.tag-fade .sg-tag { opacity: 0; }
+.sg-sign.flip .sg-tag { animation: pb-sg-tag .35s .12s cubic-bezier(.3,1.5,.5,1) backwards; }
+@keyframes pb-sg-tag { from { opacity: 0; transform: translateY(6px) rotate(-5deg); } }
+/* the legend's: a soft ink stamp (a fish owl's face in a ring) pressed on the tag's right end, off the drawing */
+.sg-tag:has(.sg-stamp:not([hidden])) { padding-right: 18px; }
+.sg-stamp { position: absolute; right: -9px; top: 50%; width: 28px; height: 28px; margin-top: -16px; color: var(--ink); opacity: .78; mix-blend-mode: multiply;
+  font-style: normal; line-height: 0; transform: rotate(-14deg); }
+.sg-stamp svg { width: 100%; height: 100%; display: block; }
+.sg-sign.flip .sg-stamp { animation: pb-sg-stamp .4s .12s cubic-bezier(.3,1.5,.5,1) backwards; }
+@keyframes pb-sg-stamp { from { opacity: 0; transform: scale(1.6) rotate(-24deg); } }
+.sg-stamp[hidden], .sg-tag[hidden], .sg-count[hidden], .sg-peek[hidden] { display: none; }
+.sg-peek { min-height: 2.4em; margin: 8px 0 0; font-size: .98rem; line-height: 1.2; color: var(--ink-soft); }
+.sg-peek b { font-family: var(--font-hand); font-size: 1.15rem; color: var(--ink); }
+.sg-count { display: flex; align-items: center; gap: 8px; margin: 10px 0 0; font: 700 1.2rem/1.1 var(--font-hand); color: var(--ink); }
+.sg-pips { display: inline-flex; gap: 5px; }
+.sg-pips i { width: 14px; height: 14px; border-radius: 50%; border: 2px solid var(--ink-soft); background: transparent; transition: background .25s; }
+.sg-pips i.on { background: var(--ink-soft); }
+.sg-gentle { font-family: var(--font-hand); font-size: 1.1rem; color: var(--pencil); }
+/* the end card: the stamp, one short line, the clue pips filling in */
+.sg-end { position: relative; margin-top: 12px; padding: 12px 14px 14px; background: var(--cream) var(--grain); border-radius: 3px; box-shadow: var(--shadow-paper); transform: rotate(.5deg); text-align: center; }
+.sg-end[hidden] { display: none; }
+.sg-end.in { animation: pb-sg-end .45s cubic-bezier(.3,1.4,.5,1); }
+@keyframes pb-sg-end { from { opacity: 0; transform: translateY(14px) rotate(-2deg); } }
+.sg-end-stamp { font-size: 1.6rem; margin: 2px 0 8px; }
+.sg-end.in .sg-end-stamp { animation: pb-sg-land .5s .35s cubic-bezier(.3,1.6,.5,1) backwards; }
+@keyframes pb-sg-land { from { opacity: 0; transform: scale(1.7) rotate(-14deg); } }
+/* the pips are the travel desk's (tv-x-pips, styles/travel.css): one look everywhere; here the part grows in */
+.sg-end-clue { display: flex; flex-direction: column; align-items: center; gap: 6px; margin: 0 0 6px; }
+.sg-end-line { margin: 0; font: 700 1.25rem/1.15 var(--font-hand); color: var(--ink); }
+.sg-end-clean { margin: 0 0 6px; font: 700 1.05rem/1.1 var(--font-hand); color: #a8770f; letter-spacing: .02em; }
+.sg-end-clean::before, .sg-end-clean::after { content: '\2726'; margin: 0 6px; font-size: .8em; color: var(--sun); }
+.sg-end.in .sg-clue-pips i.grow { animation: pb-sg-pie 1.1s 1s ease-out backwards; }
+@keyframes pb-sg-pie { from { --part: var(--from); } }
+.sg-end-btn { min-width: 60%; margin-top: 6px; }
+/* the small moment: a fish owl feather drifts down and settles on the card's corner */
+.sg-drift { position: absolute; right: 10px; top: 8px; width: 44px; height: 44px; line-height: 0; transform: rotate(18deg); pointer-events: none; }
+.sg-drift svg { width: 100%; height: 100%; }
+.sg-end.in .sg-drift { animation: pb-sg-drift 2.2s .2s cubic-bezier(.4,.1,.4,1) backwards; }
+@keyframes pb-sg-drift {
+  0% { opacity: 0; transform: translate(-30px, -70px) rotate(-30deg); }
+  20% { opacity: 1; }
+  45% { transform: translate(8px, -34px) rotate(34deg); }
+  70% { transform: translate(-6px, -10px) rotate(4deg); }
+  100% { transform: translate(0, 0) rotate(18deg); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .sg-sign.flip .sg-sign-art svg, .sg-sign.flip .sg-tag, .sg-sign.flip .sg-stamp, .sg-end.in, .sg-end.in .sg-end-stamp, .sg-end.in .sg-drift,
+  .sg-end.in .sg-clue-pips i.grow { animation: none; }
+  .sg-sign-art, .sg-tag { transition: none; }
+}

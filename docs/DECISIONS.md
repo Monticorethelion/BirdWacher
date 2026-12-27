@@ -5,6 +5,12 @@ clearly asked for or approved are here; ideas and open questions live in [BACKLO
 
 ## 2026-12-26
 
+- **Expedition mini games:** "We might want to consider some expedition specific mini games that help the
+  outcomes". Claude offered one game per expedition (ideas doc https://claude.ai/artifact/RyYUS4P2qyDdAkPPESdK7n);
+  Monti picked "Hokkaido: Signs in the snow" to build first. Built in 1.30.0. Claude's choices: once per expedition,
+  only while the legend is unfound; no timer or fail state; a round with no wrong tap is half a clue, any other a
+  quarter, counted at the finish only when the legend was missed; the round never names the legend ("the night
+  visitor"); after scoring the other marks can be read freely.
 - **Streams and grants while travelling (1.29.0):** "What stops in travel? I think streams should still work and be
   capped by any travel time limits. Streams while traveling should generate some additional buzz considering the new
   exciting location. Grants that can be completed anywhere should be able to be completed. Any specific region grants

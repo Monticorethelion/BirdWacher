@@ -595,7 +595,7 @@ test('save upgrade v10 -> v11: expeditions start empty; the trip, the recap and 
   assert.deepEqual(s.trip, s0.trip);
   assert.equal(s.expedition, null);
   assert.deepEqual(s.expeditionLog, []);
-  assert.deepEqual(s.expeditions.hokkaido_marsh, { trips: 0, clues: 0, found: {}, keepsakes: {}, souvenir: null, completedAt: null });
+  assert.deepEqual(s.expeditions.hokkaido_marsh, { trips: 0, clues: 0, lead: 0, found: {}, keepsakes: {}, souvenir: null, completedAt: null });
   if (s.away) assert.deepEqual([s.away.expeditionSightings, s.away.expeditionReady], [[], false]);
   assert.equal(E.expeditionsUnlocked(s), true);
   assert.equal(E.actions.startExpedition(s, { expeditionId: 'hokkaido_marsh' }, s.lastTick).error, 'trip_in_progress');

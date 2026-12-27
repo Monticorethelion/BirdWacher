@@ -185,6 +185,21 @@ birds and invite some home."
   far appear in it, a first find stays a dark silhouette with a "?" until its field notes, and the legend shows only
   as signs of it. Home pauses as on a stay, and so do every grant (no offers either) and any stream on air, which
   waits frozen and carries on when you're back (1.29.0). The durations below are from before 1.28.0.
+- **Signs in the snow (1.30.0, Hokkaido only):** once per expedition, while the fish owl is still unfound, a line of
+  fresh prints on the bank and a "Walk the bank · once this trip" button open a snowy stream bank with six marks:
+  three left by the legend (from huge two-forward-two-back prints, trout scales, a fish-bone pellet, a huge barred
+  feather with a stiff edge, a char with four talon holes) and three others (fox, crane and hare tracks, a swan
+  feather; from 3 clues one lookalike and from 5 two: the Ural owl's soft fringed feather and its vole pellet, the
+  sea eagle's print by torn fish). A field guide (open on the first round and whenever a lookalike is out, else a tab)
+  says what to look for. Tapping a mark turns it over to its name and a note; the legend's get an ink owl stamp,
+  others fade gently. No timer, no fail: the round ends when all three are found, with one "Tracked!" stamp, the clue
+  pips with the new part filling in, and "Half a clue" (no wrong tap, plus "Not one wrong step") or "A quarter of a
+  clue" toward the night visitor. The round never names the legend. It counts when the trip ends and only if the
+  legend was missed, so it never hints at what the trip brings; four quarters make a clue, with its own diary page in
+  the field notes after the trip's own ("Tracking on the bank added up to another clue"). The travel card's pips show
+  the part held. After scoring, the other marks can be read freely. Closing midway keeps nothing; reopening shows the
+  same bank. So a player who tracks well every time meets the legend by the 6th trip at worst instead of the 8th.
+  Data in `js/data/fieldsigns.js`, art in `js/art/signs.js`, the sheet in `js/screens/signs.js`.
 - Special trips to places that are nobody's home, to look for extremely rare birds. They open after your fifth trip.
 - The first is the **Hokkaido Winter Marsh** (Japan, in winter): Red-crowned Crane, Whooper Swan, Steller's Sea Eagle,
   Crested Kingfisher, Ural Owl, and the legend, **Blakiston's Fish Owl**. It costs 500 coins and a golden feather and

@@ -17,6 +17,7 @@ import { VIEWS_BY_REGION, VIEW_BY_ID } from '../data/views.js';
 import { holidayHints } from '../data/holidays.js';
 import { ICONS } from '../art/icons.js';
 import { chanceWord, hintWord, hintLine, beforeNotes, shortName, legendWords } from './xwords.js';
+import { leadMeterHTML, leadNotesHTML } from './signs.js';
 import { h, esc, openSheet, fmtNum, fmtDuration, shortTime, hash01 } from '../ui.js';
 
 // ───────────────────────── shared bits ─────────────────────────
@@ -1048,8 +1049,9 @@ function shortDate(ms) {
 /** What an unfound bird gives away: a word on its size or manner and where to look (never its call). */
 const xHint = id => hintLine(xb(id));
 /** Clue pips: filled for each clue held, the sure one marked. Only pips up to the sure one: no "2/6" to read as a score. */
-function cluePips(held, need) {
-  return `<span class="tv-x-pips" role="img" aria-label="${plural(held, 'clue', 'clues')}, sure at ${need}">${Array.from({ length: need }, (_, i) => `<i class="${i < held ? 'on' : ''} ${i === need - 1 ? 'sure' : ''}"></i>`).join('')}</span>`;
+function cluePips(held, need, lead = 0, perClue = 4) {   // 1.30.0: a lead from the snow part-fills the next pip
+  const part = held < need && lead > 0 ? Math.min(1, lead / perClue) : 0;
+  return `<span class="tv-x-pips" role="img" aria-label="${plural(held, 'clue', 'clues')}${part ? ' and part of the next' : ''}, sure at ${need}">${Array.from({ length: need }, (_, i) => `<i class="${i < held ? 'on' : ''} ${i === need - 1 ? 'sure' : ''}${i === held && part ? ' part' : ''}"${i === held && part ? ` style="--part:${Math.round(part * 100)}%"` : ''}></i>`).join('')}</span>`;
 }
 
 function expLockedHTML(state) {
@@ -1105,7 +1107,7 @@ function expLegendHTML(state, o, out) {
     <div class="tv-x-legend-text">
       <span class="tv-hook-k">The legend &middot; extremely rare</span>
       <b class="tv-hook-who">Something ${esc(hintLine(L))}</b>
-      <div class="tv-x-meter">${cluePips(o.clues, o.pityAt)}</div>
+      <div class="tv-x-meter">${cluePips(o.clues, o.pityAt, o.lead, o.leadPerClue)}${leadMeterHTML(o)}</div>
       <span class="tv-x-small">${line}</span>
     </div></div>`;
 }
@@ -1331,7 +1333,8 @@ function expResultHTML(state, res, prev = {}) {
     ${more.map(id => `<div class="tv-x-find"><span class="sticker">${xBird(id, 54)}</span><span class="tv-x-find-text"><b>${esc(xName(id))}</b><span class="tv-new">new!</span></span></div>${keepRow(id)}`).join('')}</div>`);
   if (res.clueGained && res.clueText) parts.push(`<div class="tv-x-sec"><p class="label">A clue to the legend</p>
     <blockquote class="tv-x-scrap big"><span class="tv-x-scrap-k">diary scrap ${(res.clueIndex ?? 0) + 1}</span>${esc(res.clueText)}</blockquote>
-    <div class="tv-x-meter">${cluePips(res.clues, opt.pityAt || XT.pityClues)}</div>
+    ${leadNotesHTML(res)}
+    <div class="tv-x-meter">${cluePips(res.clues, opt.pityAt || XT.pityClues, res.lead, XT.signs?.perClue)}</div>
     <p class="tv-x-small">${res.clues >= (opt.pityAt || XT.pityClues) ? 'That is enough: next time, it will be there.' : `${plural((opt.pityAt || XT.pityClues) - res.clues, 'more clue', 'more clues')} and the next expedition finds it for sure.`}</p></div>`);
   if (res.footage.length) parts.push(`<div class="tv-x-sec"><p class="label">Footage fees</p>
     <p class="tv-x-small">Filmed again, and the nature channel pays by rarity.</p>
@@ -1399,7 +1402,7 @@ export function mount(el, ctx) {
     if (!s.homeRegion) return '';
     if (!E.expeditionsUnlocked(s)) return `locked|${s.stats.trips}`;
     const gear = ['trail_cam', 'zoom_lens', 'tripod', 'parabolic_mic'].map(id => (s.owned[id] ? 1 : 0)).join('');
-    return E.expeditionOptions(s).map(o => `${o.expeditionId}:${o.reason}:${o.affordable ? 1 : 0}:${o.guideAffordable ? 1 : 0}:${o.found.length}:${o.clues}:${o.pityAt}:${o.complete ? 1 : 0}:${o.trips}:${o.cost.coins}`).join(',') + '|' + gear + '|' + (s.expedition ? s.expedition.expeditionId : '') + '|' + E.awayFromHome(s);
+    return E.expeditionOptions(s).map(o => `${o.expeditionId}:${o.reason}:${o.affordable ? 1 : 0}:${o.guideAffordable ? 1 : 0}:${o.found.length}:${o.clues}:${o.lead}:${o.pityAt}:${o.complete ? 1 : 0}:${o.trips}:${o.cost.coins}`).join(',') + '|' + gear + '|' + (s.expedition ? s.expedition.expeditionId : '') + '|' + E.awayFromHome(s);
   }
   function keyRes(s) {
     return E.reserveOptions(s).map(o => `${o.level}:${o.reason}`).join(',');

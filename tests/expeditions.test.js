@@ -430,7 +430,7 @@ test('save upgrade v10 -> v11: an old save gets empty expedition records; garbag
   assert.ok(E.VERSION >= 11);
   assert.equal(m.expedition, null);
   assert.deepEqual(m.expeditionLog, []);
-  assert.deepEqual(m.expeditions[X], { trips: 0, clues: 0, found: {}, keepsakes: {}, souvenir: null, completedAt: null });
+  assert.deepEqual(m.expeditions[X], { trips: 0, clues: 0, lead: 0, found: {}, keepsakes: {}, souvenir: null, completedAt: null });
   assert.deepEqual(E.migrate(JSON.parse(JSON.stringify(m))), JSON.parse(JSON.stringify(m)), 'migrate is stable');
   // a v10 save in the middle of a trip, with an unread recap, keeps it all
   const t = start(3); t.coins = 1000;
@@ -1024,7 +1024,7 @@ test('two expeditions: records are independent (finds, clues, keepsakes, souveni
   delete old.expeditions[A];
   old.expeditions[X].clues = 3;
   const m = E.migrate(old);
-  assert.deepEqual(m.expeditions[A], { trips: 0, clues: 0, found: {}, keepsakes: {}, souvenir: null, completedAt: null });
+  assert.deepEqual(m.expeditions[A], { trips: 0, clues: 0, lead: 0, found: {}, keepsakes: {}, souvenir: null, completedAt: null });
   assert.equal(m.expeditions[X].clues, 3);
   assert.equal(E.expeditionOptions(m).length, EXPEDITIONS.length);
   // one at a time: an expedition to either place blocks the other, and a regular trip
@@ -1175,7 +1175,7 @@ test('three expeditions: New Zealand keeps its own record; the others are untouc
   delete old.expeditions[N];
   old.expeditions[A].clues = 2; old.expeditions[X].clues = 5;
   const m = E.migrate(old);
-  assert.deepEqual(m.expeditions[N], { trips: 0, clues: 0, found: {}, keepsakes: {}, souvenir: null, completedAt: null });
+  assert.deepEqual(m.expeditions[N], { trips: 0, clues: 0, lead: 0, found: {}, keepsakes: {}, souvenir: null, completedAt: null });
   assert.deepEqual([m.expeditions[X].clues, m.expeditions[A].clues], [5, 2]);
   assert.deepEqual(E.expeditionOptions(m).map(o => o.expeditionId), [X, A, N]);
   const o = E.expeditionOptions(s).find(r => r.expeditionId === N);

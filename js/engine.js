@@ -10,6 +10,7 @@
 // on the state, so advancing in one big jump or in a thousand small steps gives the same result.
 import { BIRDS, BIRD_BY_ID, REGIONS } from './data/birds.js';
 import { EXPEDITIONS, EXPEDITION_BY_ID, EXPEDITION_BIRD_BY_ID } from './data/expeditions.js';
+import { SIGN_GAMES } from './data/fieldsigns.js';
 import { VIEW_BY_ID, VIEWS_BY_REGION, pickViewId } from './data/views.js';
 import { HOLIDAY_BY_ID, ALL_HOLIDAYS, HATS, holidayOn, pickHolidayPrefs, visitorHat } from './data/holidays.js';
 import { REGION_CLIMATE, SEASON_BY_MONTH, SEASON_NAMES, MIGRANT_MONTHS, SEASON_LOOKS, RARE_LOOKS, RARE_LOOK_DEFAULT } from './data/seasons.js';
@@ -176,6 +177,10 @@ export const TUNING = {
     revisitCoinShare: 0.5,               // a completed expedition can be revisited for this share of the coin fare and no feather
     legendFeathers: 3, completeFeathers: 5,
     logMax: 60,                          // expeditionLog keeps the latest this many
+    // "Signs in the snow" (1.30.0, js/data/fieldsigns.js): once per expedition, while the legend is still unfound, a round of
+    // tracking gives lead points, counted at the finish when the legend was missed; perClue points make one more clue.
+    // A sharp round (no wrong tap) is a whole lead, half a clue; any other round half a lead. Never a loss.
+    signs: { sharp: 2, clumsy: 1, perClue: 4 },
   },
   // seasons (v12): the real calendar, per region (js/data/seasons.js)
   season: {
@@ -540,7 +545,7 @@ export function migrate(saved) {
 }
 
 // ───────────── v10 -> v11: expeditions ─────────────
-function blankExpeditionRecord() { return { trips: 0, clues: 0, found: {}, keepsakes: {}, souvenir: null, completedAt: null }; }
+function blankExpeditionRecord() { return { trips: 0, clues: 0, lead: 0, found: {}, keepsakes: {}, souvenir: null, completedAt: null }; }
 function blankExpeditions() {
   const out = {};
   for (const x of EXPEDITIONS) out[x.id] = blankExpeditionRecord();
@@ -569,6 +574,7 @@ function migrateExpeditions(saved, s, num) {
     }
     const legendAt = rec.found[x.legend];
     rec.clues = legendAt === undefined ? Math.min(T.expedition.pityClues, Math.max(0, Math.floor(num(r.clues)))) : 0;
+    rec.lead = legendAt === undefined && SIGN_GAMES[x.id] ? Math.min(T.expedition.signs.perClue - 1, Math.max(0, Math.floor(num(r.lead)))) : 0;   // 1.30.0
     rec.souvenir = legendAt === undefined ? null : time(r.souvenir) ?? legendAt;
     const all = x.birds.every(id => rec.found[id] !== undefined);
     rec.completedAt = all ? time(r.completedAt) ?? Math.max(...x.birds.map(id => rec.found[id])) : null;
@@ -604,7 +610,8 @@ function migrateExpeditions(saved, s, num) {
     }
     if (ready) { sightings.push(...plan.map(p => p.speciesId)); plan = []; }   // over: everything planned has been revealed
     s.expedition = { expeditionId: def.id, startedAt, endsAt, cost, guide, ready, plan, sightings,
-      clue: ex.clue === true && s.expeditions[def.id].found[def.legend] === undefined && !sightings.includes(def.legend) && !plan.some(p => p.speciesId === def.legend) };
+      clue: ex.clue === true && s.expeditions[def.id].found[def.legend] === undefined && !sightings.includes(def.legend) && !plan.some(p => p.speciesId === def.legend),
+      signs: migrateSigns(ex.signs, def, startedAt, endsAt, num) };
   } else {
     s.expedition = null;
     if (ex) for (const c of ['coins', 'feathers', 'trinkets']) s[c] += cost[c];   // dropped: the fare comes back
@@ -626,6 +633,12 @@ function migrateExpeditions(saved, s, num) {
  * dropped, footage fees and feathers follow the rules, and the clue, clue note, souvenir and completion must match the
  * record. Anything unusable gives null.
  */
+/** A round of tracking played on this expedition (1.30.0), or null: only where the place has a sign game. */
+function migrateSigns(g, def, startedAt, endsAt, num) {
+  if (!g || typeof g !== 'object' || Array.isArray(g) || !SIGN_GAMES[def.id]) return null;
+  const S = T.expedition.signs, wrong = Math.max(0, Math.floor(num(g.wrong)));
+  return { at: Math.min(endsAt, Math.max(startedAt, Math.floor(num(g.at, startedAt)))), wrong, points: wrong ? S.clumsy : S.sharp };
+}
 function migrateExpeditionNotes(n, s, num, time) {
   if (!n || typeof n !== 'object' || Array.isArray(n)) return null;
   const def = typeof n.expeditionId === 'string' ? EXPEDITION_BY_ID[n.expeditionId] : null;
@@ -642,14 +655,24 @@ function migrateExpeditionNotes(n, s, num, time) {
   const completed = n.completed === true && rec.completedAt !== null;
   const notes = EXPEDITION_BIRD_BY_ID[def.legend].clues || [];
   const clueGained = n.clueGained === true && !legendNew && rec.found[def.legend] === undefined && rec.clues > 0;
-  const clueIndex = clueGained && notes.length ? Math.min(rec.clues, notes.length) - 1 : null;
+  const lead = migrateNotesLead(n, def, rec, notes, clueGained, num);   // 1.30.0: a lead's diary page comes after the trip's own clue
+  const clueIndex = clueGained && notes.length ? Math.min(rec.clues - (lead.leadClue ? 1 : 0), notes.length) - 1 : null;
   return { expeditionId: def.id, sightings, newFinds, repeats, footage, coins: footage.reduce((a, f) => a + f.coins, 0),
     keepsakes: newFinds.map(id => EXPEDITION_BIRD_BY_ID[id].keepsake.id).filter(k => rec.keepsakes[k] !== undefined),
     clueGained, clueIndex, clueText: clueIndex === null ? null : notes[clueIndex], clues: rec.clues,
     souvenir: legendNew && rec.souvenir !== null ? { ...EXPEDITION_BIRD_BY_ID[def.legend].souvenir } : null,
     feathers: footage.reduce((a, f) => a + f.feathers, 0) + (legendNew ? T.expedition.legendFeathers : 0) + (completed ? T.expedition.completeFeathers : 0),
     completed, finishedAt: time(n.finishedAt) ?? s.lastTick, trips: Math.max(1, rec.trips),
-    prevClues: Math.min(T.expedition.pityClues, Math.max(0, Math.floor(num(n.prevClues)))) };
+    prevClues: Math.min(T.expedition.pityClues, Math.max(0, Math.floor(num(n.prevClues)))),
+    ...lead };
+}
+/** The tracking part of older field notes (1.30.0): what the round gave, and the diary page a lead made, if any. */
+function migrateNotesLead(n, def, rec, notes, clueGained, num) {
+  const S = T.expedition.signs;
+  const points = SIGN_GAMES[def.id] && rec.found[def.legend] === undefined ? Math.min(S.sharp, Math.max(0, Math.floor(num(n.leadPoints)))) : 0;
+  const lc = points > 0 && n.leadClue === true && rec.clues > (clueGained ? 1 : 0);
+  const leadClueIndex = lc && notes.length ? Math.min(rec.clues, notes.length) - 1 : null;
+  return { leadPoints: points, lead: rec.lead, leadClue: lc, leadClueIndex, leadClueText: leadClueIndex === null ? null : notes[leadClueIndex] };
 }
 /** The most an expedition can have cost: its fare plus its guide; for an unknown one, the dearest of each there is. */
 function expeditionCostCap(def) {
@@ -3330,7 +3353,7 @@ export const actions = {
     const plan = found.map((id, i) => ({ at: now + Math.round(duration * (i + 0.25 + rnd(state) * 0.5) / found.length), speciesId: id }));
     const clue = !found.includes(ex.legend) && rec.found[ex.legend] === undefined;
     state.expedition = { expeditionId: ex.id, startedAt: now, endsAt: now + duration,
-      cost: { coins: price.coins, feathers: price.feathers, trinkets: price.trinkets || 0 }, guide, ready: false, plan, sightings: [], clue, away: true };
+      cost: { coins: price.coins, feathers: price.feathers, trinkets: price.trinkets || 0 }, guide, ready: false, plan, sightings: [], clue, away: true, signs: null };
     events.push({ type: 'expeditionStarted', at: now, expeditionId: ex.id, price, guide, endsAt: now + duration });
     return { expeditionId: ex.id, price, guide, endsAt: now + duration, durationMs: duration };
   }),
@@ -3370,6 +3393,23 @@ export const actions = {
       const notes = EXPEDITION_BIRD_BY_ID[ex.legend].clues || [];
       if (notes.length) { clueIndex = Math.min(rec.clues, notes.length) - 1; clueText = notes[clueIndex]; }   // the nth clue: notes[n - 1]
     }
+    // 1.30.0: a round of tracking ("Signs in the snow") counts only when the legend was missed; enough lead points make
+    // one more clue, with its own diary page after the trip's own. Once the legend is found, leads are moot.
+    let leadPoints = 0, leadClue = false, leadClueIndex = null, leadClueText = null;
+    if (rec.found[ex.legend] !== undefined) rec.lead = 0;
+    else if (x.clue && x.signs && SIGN_GAMES[ex.id]) {
+      const S = T.expedition.signs;
+      leadPoints = x.signs.points;
+      rec.lead = (rec.lead || 0) + leadPoints;
+      if (rec.lead >= S.perClue && rec.clues < T.expedition.pityClues) {
+        rec.lead -= S.perClue;
+        rec.clues++;
+        leadClue = true;
+        const notes = EXPEDITION_BIRD_BY_ID[ex.legend].clues || [];
+        if (notes.length) { leadClueIndex = Math.min(rec.clues, notes.length) - 1; leadClueText = notes[leadClueIndex]; }
+      }
+      rec.lead = Math.min(S.perClue - 1, rec.lead);   // at the pity cap the next trip is sure anyway: the lead waits, never overflows
+    }
     if (newFinds.includes(ex.legend)) {
       rec.souvenir = now;
       souvenir = { ...EXPEDITION_BIRD_BY_ID[ex.legend].souvenir };
@@ -3385,7 +3425,8 @@ export const actions = {
     state.expeditionLog.push({ expeditionId: ex.id, startedAt: x.startedAt, finishedAt: now, sightings, newFinds, guide: !!x.guide, clueGained });
     if (state.expeditionLog.length > T.expedition.logMax) state.expeditionLog.splice(0, state.expeditionLog.length - T.expedition.logMax);
     state.expedition = null;
-    const out = { expeditionId: ex.id, sightings, newFinds, repeats, footage, coins, keepsakes, clueGained, clueIndex, clueText, clues: rec.clues, souvenir, feathers, completed };
+    const out = { expeditionId: ex.id, sightings, newFinds, repeats, footage, coins, keepsakes, clueGained, clueIndex, clueText, clues: rec.clues, souvenir, feathers, completed,
+      leadPoints, lead: rec.lead, leadClue, leadClueIndex, leadClueText };
     // the field notes wait in the save until they have been opened (seenExpeditionNotes), so the moment survives a kill
     state.expeditionNotes = { ...JSON.parse(JSON.stringify(out)), finishedAt: now, trips: rec.trips, prevClues };
     events.push({ type: 'expeditionFinished', at: now, ...out });
@@ -3401,6 +3442,27 @@ export const actions = {
     if (!n) return fail('no_notes');
     state.expeditionNotes = null;
     return { expeditionId: n.expeditionId };
+  }),
+
+  /**
+   * A round of "Signs in the snow" was played on the expedition under way (1.30.0). Payload {wrong}: how many wrong
+   * taps (the round always ends with every one of the legend's signs found). Once per expedition, only while the
+   * legend there is still unfound. The lead points are kept with the expedition and counted at the finish, and only if
+   * the legend was missed, so the round never gives away what the trip will bring.
+   */
+  trackSigns: action((state, { wrong = 0 } = {}, now, events) => {
+    const x = state.expedition;
+    if (!x) return fail('no_expedition');
+    if (!SIGN_GAMES[x.expeditionId]) return fail('no_sign_game');
+    if (x.ready || now >= x.endsAt) return fail('expedition_over');
+    if (x.signs) return fail('already_tracked');
+    const ex = EXPEDITION_BY_ID[x.expeditionId];
+    if (readRecord(state, ex.id).found[ex.legend] !== undefined) return fail('legend_found');
+    const w = typeof wrong === 'number' && isFinite(wrong) ? Math.max(0, Math.floor(wrong)) : 0;
+    const S = T.expedition.signs, points = w ? S.clumsy : S.sharp;
+    x.signs = { at: now, wrong: w, points };
+    events.push({ type: 'signsTracked', at: now, expeditionId: ex.id, wrong: w, points, sharp: !w });
+    return { expeditionId: ex.id, wrong: w, points, sharp: !w };
   }),
 
   /** Sponsor a region's habitat reserve one level up: its birds visit home more often. Payload {regionId}. */
@@ -3930,6 +3992,7 @@ export function expeditionOptions(state) {
       revisit: complete, durationMs: expeditionDuration(ex.id), guidePrice: { trinkets: withGuide.trinkets },
       guideDurationMs: expeditionDuration(ex.id, true), found, missing, newBirdSure: missing.some(id => id !== ex.legend) || (missing.includes(ex.legend) && rec.clues >= need),
       clues: rec.clues, pityClues: T.expedition.pityClues, pityAt: need, gearPity: need < T.expedition.pityClues,
+      signGame: !!SIGN_GAMES[ex.id], lead: rec.lead || 0, leadPerClue: T.expedition.signs.perClue,
       clueNotes: (legend.clues || []).slice(0, rec.found[ex.legend] !== undefined ? undefined : rec.clues),
       footage: ex.birds.map(id => ({ speciesId: id, ...footageFee(EXPEDITION_BIRD_BY_ID[id]) })),
       legend: ex.legend, legendFound: rec.found[ex.legend] !== undefined, complete, trips: rec.trips, unlockTrips: T.expedition.unlockTrips,
@@ -3944,7 +4007,20 @@ export function expeditionStatus(state, now = state.lastTick) {
   const total = Math.max(1, x.endsAt - x.startedAt);
   return { expeditionId: x.expeditionId, expedition: EXPEDITION_BY_ID[x.expeditionId], startedAt: x.startedAt, endsAt: x.endsAt,
     remainingMs: Math.max(0, x.endsAt - now), progress: Math.min(1, Math.max(0, (now - x.startedAt) / total)), ready: now >= x.endsAt, guide: !!x.guide,
-    sightings: x.sightings.slice(), newSightings: x.sightings.filter(id => rec.found[id] === undefined) };
+    sightings: x.sightings.slice(), newSightings: x.sightings.filter(id => rec.found[id] === undefined),
+    signs: signsStatus(state, x, now) };
+}
+/**
+ * The expedition's round of tracking (1.30.0): null where the place has no sign game, else `{available, played, wrong,
+ * points, reason}`; `reason` is null, 'already_tracked', 'expedition_over' or 'legend_found'. The round itself:
+ * signRound(expeditionId, startedAt, clues) in js/data/fieldsigns.js.
+ */
+function signsStatus(state, x, now) {
+  if (!SIGN_GAMES[x.expeditionId]) return null;
+  const ex = EXPEDITION_BY_ID[x.expeditionId], rec = readRecord(state, ex.id);
+  const reason = x.signs ? 'already_tracked' : x.ready || now >= x.endsAt ? 'expedition_over' : rec.found[ex.legend] !== undefined ? 'legend_found' : null;
+  return { available: !reason, played: !!x.signs, wrong: x.signs ? x.signs.wrong : null, points: x.signs ? x.signs.points : null, reason,
+    clues: rec.clues, lead: rec.lead || 0, leadPerClue: T.expedition.signs.perClue };
 }
 
 /** Channel numbers for display. */

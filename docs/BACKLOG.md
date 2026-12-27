@@ -14,6 +14,14 @@ Ideas, open questions and unbuilt plans. Nothing here is decided. When Monti app
 
 ## Ideas
 
+- **More expedition mini games** (Claude, 2026-12-26; Monti picked Hokkaido's "Signs in the snow" first, built in
+  1.30.0; the rest not approved; doc https://claude.ai/artifact/RyYUS4P2qyDdAkPPESdK7n): Andes "Bomarea rounds"
+  (watch the spatuletail's flower route, aim the tripod at its next stop; a lead) or "Calling Maria" (worms and a
+  soft call; a second look at an antpitta); New Zealand "Radio tracking" (turn the antenna toward the strongest beep;
+  a lead) or "Bag check at the wharf" (tap the stowaways before the ferry; a second look). Other reward kinds offered:
+  a second look (one extra roll for a bird missed this trip) and a steady shot (more footage on repeats). Open
+  questions: should a revisit or a place whose legend is found still offer a game (with a steady shot)? A "Signs"
+  journal page that sketches each sign the first time it is seen?
 - **Holidays, the rest of the list** (Monti liked Claude's list on 2026-12-25 with the changes in
   [DECISIONS.md](DECISIONS.md); Christmas, New Year, Valentine's Day, Lunar New Year and Easter are built (1.23.0, with the heart petals, the paper dragon and the wobbling egg); May Day, World Migratory Bird Day, Pride and the Fourth of July with their hats in 1.24.0; Wattle Day, the Day of the Dead, Diwali and Halloween (witch hats, bats, a witch) in 1.25.0; Bonfire Night, Thanksgiving and Hanukkah in 1.26.0; that is the whole list). Proposed lengths:
   New Year (December 27 to January 1, fireworks; built in 1.22.0), Lunar New Year (15 days, red lanterns),
@@ -110,6 +118,18 @@ Ideas, open questions and unbuilt plans. Nothing here is decided. When Monti app
 
 ## Critic leftovers (latest round of each part)
 
+- **Signs in the snow, critic leftovers** (1.30.0, 2026-12-26). After 3 loops: birder critic 6.5/10 accuracy,
+  6.5/10 polish (round 2's critic gave 7 for accuracy); feel 6.5/10, 6 vs Neko Atsume 8.5. Not wowed.
+  - The fish owl print still reads as a symmetric X: a K shape (inner front toe longest, back toe shortest, outer toe
+    swung to the side) with padded toes.
+  - The Ural owl feather lost its bars in the last pass (reads as a fern); 70% of the fish owl feather, bars back,
+    fine fringe. The char's fins hang straight down; sweep them back. Trout scales read as bubbles. The swan feather
+    is the biggest thing on the bank. The sea eagle print's back toe is too long (reads as a crane). The hare's soft
+    edge is a blur filter, not vector. Both pellets share one fibre style.
+  - The porch marker's prints read as tiny flying birds at phone size: three prints, the nearest bigger.
+  - Feel: it still reads like a quiz with the answer key above; ideas: tap a mark for a big close-up where the edge
+    and size tells are drawn large; a toast for the note near the tap (at 360x640 the note shows above, off screen
+    after scrolling); a warm line for a round with mistakes too; one name for the fish (char, trout).
 **Porch views (1.20.0)**, final critic after 3 loops (out of 10), then a polish pass on the shapes it flagged (not
 re-scored): Hardwood woods 6.5, Salt marsh shore 8, Redwood grove 7, Mountain lake 7.5, Adobe town 7.5, Cottonwood
 creek 7, Village green 7, Seaside 7.5, Jungle river 7, Volcano view 7, Gum creek 7.5, Bush coast 7.5. Leftovers:

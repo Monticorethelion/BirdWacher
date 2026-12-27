@@ -1,5 +1,6 @@
 // Shared words for the expedition screens (travel desk, journal): odds as words, never numbers, and a hint for each
 // bird not found yet that tells them apart without naming them (no calls: "whoop-a" all but says "Whooper").
+import { TUNING } from '../engine.js';
 
 /** A chance (0..1) as a word: "a long shot", "maybe", "likely", "sure this time". */
 export function chanceWord(p) {
@@ -131,7 +132,10 @@ export function beforeNotes(state) {
   const found = { ...rec.found }, keepsakes = { ...rec.keepsakes };
   for (const id of n.newFinds || []) delete found[id];
   for (const k of n.keepsakes || []) delete keepsakes[k];
-  const r = { ...rec, found, keepsakes, trips: Math.max(0, rec.trips - 1), clues: typeof n.prevClues === 'number' ? n.prevClues : rec.clues,
+  // 1.30.0: the lead from the snow as it stood before the trip's tracking was counted (a lead that made a clue gave up perClue points)
+  const per = TUNING.expedition.signs?.perClue || 4;
+  const lead = n.leadPoints > 0 ? Math.max(0, Math.min(per - 1, (rec.lead || 0) - n.leadPoints + (n.leadClue ? per : 0))) : rec.lead;
+  const r = { ...rec, found, keepsakes, lead, trips: Math.max(0, rec.trips - 1), clues: typeof n.prevClues === 'number' ? n.prevClues : rec.clues,
     souvenir: n.souvenir ? null : rec.souvenir, completedAt: n.completed ? null : rec.completedAt };
   const log = state.expeditionLog || [];
   return { ...state, coins: Math.max(0, state.coins - (n.coins || 0)), feathers: Math.max(0, state.feathers - (n.feathers || 0)),
