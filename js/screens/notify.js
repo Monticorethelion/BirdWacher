@@ -364,7 +364,9 @@ export function install(ctx) {
     }
     // v15: rare bird news, and a wanderer found at a chase porch while you were out
     const wand = (recap.wanderers || []).filter(x => chaseOf(x.chaseId));
-    if (wand.length) lines.push(`<span class="nt-rare">${wandererArt(wand[0].chaseId, 44)}<span><b>${wand[0].first ? 'Found it' : 'Seen again'}: the ${esc(birdName(wand[0].speciesId))}</b> came to the feeder at the ${esc(regionName(wand[0].regionId))}, a long way from home. +${wand.reduce((a, x) => a + x.feathers, 0)} feathers.</span></span>`);
+    if (wand.length) lines.push(`<span class="nt-rare">${wandererArt(wand[0].chaseId, 44)}<span><b>${wand[0].first ? 'Found it' : 'Seen again'}: the ${esc(birdName(wand[0].speciesId))}</b> came to your porch at the ${esc(regionName(wand[0].regionId))}, a long way from home. +${wand.reduce((a, x) => a + x.feathers, 0)} feathers.</span></span>`);
+    const recs = (recap.records || []).filter(x => chaseOf(x.chaseId));
+    if (recs.length) lines.push(`Record accepted: the trail cam's photo of the ${esc(listNames(recs.map(x => birdName(x.speciesId))))} is in the book. +${recs.reduce((a, x) => a + (x.feathers || 0), 0)} feathers.`);
     const news = (recap.chaseReports || []).filter(x => chaseOf(x.chaseId) && E.chaseStatus(store.get(), ctx.now()).reports.some(r => r.chaseId === x.chaseId));
     if (news.length) lines.push(`Rare bird reported: ${esc(listNames(news.map(x => `the ${birdName(x.speciesId)} at the ${regionName(x.regionId)}`)))}!${currentScreen() !== 'travel' ? '<div class="nt-act"><button class="btn small secondary" data-go="travel">See the news</button></div>' : ''}`);
     if (kept.size) lines.push(`Something special is waiting on the boards: a keepsake from ${listNames([...kept].map(id => `the ${birdName(id)}`))}.`);

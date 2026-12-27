@@ -1014,3 +1014,9 @@ button.tv-slot:active { background: rgba(59,47,42,.08); }
 .cz-amt { display: inline-flex; align-items: center; gap: 2px; white-space: nowrap; vertical-align: -3px; }
 .cz-amt svg { display: block; width: 16px; height: 16px; flex: 0 0 16px; }
 .cz-amt b { font-weight: 700; }
+/* chase pass, round 2: two lengths fill the row; the record rule has its own line */
+.tv-chase-pass .tv-lens { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.tv-chase-pass .tv-opt + .tv-pass-q { margin-top: 10px; }
+.tv-chase-pass > .tv-pass-main > .tv-opt[data-act="tip"] { margin-top: 8px; }
+.tv-chase-rec { margin: 0 0 6px; font-size: .88rem; line-height: 1.3; }
+.tv-chase-where small { display: block; font-size: .82rem; color: var(--ink-soft); margin-top: 1px; }

@@ -12,7 +12,7 @@ clearly asked for or approved are here; ideas and open questions live in [BACKLO
   important later so ways to turn it into feathers and valuable". Claude's plan (doc
   https://claude.ai/artifact/783FPfqjXW7va12pe7wHmq); Monti: "looks good. include the observatory with feather
   upgrades". That settled the plan's open questions: a chase is a short stay; the first version uses the birds we
-  already have (18 real wanderers); chases open after the 5th trip; new chase-only birds come later; the Bird
+  already have (22 real wanderers); chases open after the 5th trip; new chase-only birds come later; the Bird
   Observatory is in, with feather upgrades. Claude's numbers, not Monti's: report timing, chances, fares, feather
   rewards, the observatory's six prices and effects (see [DESIGN.md](DESIGN.md), "Rare bird chases").
 

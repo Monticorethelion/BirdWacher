@@ -1648,11 +1648,11 @@ export function mount(el, ctx) {
           <div class="note"><i>${esc(bird.sci || '')}</i></div>
           <div class="pb-card-tags">
             ${v.morph ? '' : `<span class="pb-tag">${RARITY_WORD[bird.rarity] || ''}</span>`}
-            ${bird.female ? `<span class="pb-tag">${E.femaleLook(E.visitorLook(v)) ? '♀ female' : '♂ male'}</span>` : ''}
+            ${bird.female && !v.form ? `<span class="pb-tag">${E.femaleLook(E.visitorLook(v)) ? '♀ female' : '♂ male'}</span>` : ''}
             ${seasonTag(v)}
             ${v.morph ? `<span class="stamp pb-rare-stamp">✦ rare · ${esc(RARE_LOOK_NAMES[v.morph].toLowerCase())}</span>` : ''}
             ${v.wanderer ? '<span class="stamp pb-wander-stamp">far from home</span>' : ''}
-            ${status && status.visits <= 1 ? '<span class="stamp">first visit</span>' : `<span class="pb-tag">visit no. ${status ? status.visits : 1}</span>`}
+            ${v.wanderer ? '' : status && status.visits <= 1 ? '<span class="stamp">first visit</span>' : `<span class="pb-tag">visit no. ${status ? status.visits : 1}</span>`}
           </div>
           <div class="pb-card-call note">"${esc(bird.call || '')}"</div>
           ${bird.female && E.visitorLook(v) === 'f' && bird.femaleNote && !v.morph ? `<div class="pb-card-look note">${esc(bird.femaleNote)}</div>` : ''}

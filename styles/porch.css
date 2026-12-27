@@ -876,7 +876,7 @@
   border: 2px dashed rgba(200, 85, 61, .55); border-radius: 50%; pointer-events: none;
 }
 .pb-wander-tag {
-  position: absolute; left: 50%; top: -12px; transform: translateX(-50%) rotate(-5deg); white-space: nowrap; pointer-events: none;
+  position: absolute; left: 50%; bottom: -8px; transform: translateX(-50%) rotate(-4deg); white-space: nowrap; pointer-events: none;
   font: 700 12px/1 var(--font-hand); letter-spacing: .03em; color: var(--berry-ink); background: var(--paper-light);
   padding: 2px 6px 3px; border: 2px solid transparent; border-radius: 2px;
   border-image: repeating-linear-gradient(135deg, #c8553d 0 4px, #f7f2e6 4px 7px, #2f5d8a 7px 11px, #f7f2e6 11px 14px) 2;

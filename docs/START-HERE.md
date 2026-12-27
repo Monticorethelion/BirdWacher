@@ -7,7 +7,7 @@ porch, wait for birds, photograph them, run a bird-feeder livestream, and travel
 ## Status (2026-12-27)
 
 - **Version 1.31.0** (2026-12-27): **rare bird chases and the Bird Observatory** (save v15). After the 5th trip,
-  "Rare bird news" on the Travel desk reports a bird you know from home turning up somewhere it doesn't belong (18
+  "Rare bird news" on the Travel desk reports a bird you know from home turning up somewhere it doesn't belong (22
   real wanderers). Chase it on a 3-hour or one-day stay there; finding it pays golden feathers and puts it on its
   journal page under "Far from home", and a 3-star photo gets the record accepted. The Bird Observatory (six levels,
   feathers and coins) brings more news that lasts longer. See [DESIGN.md](DESIGN.md), "Rare bird chases".

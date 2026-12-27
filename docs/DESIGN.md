@@ -327,8 +327,10 @@ feathers, then approved the plan with "looks good. include the observatory with 
 
 - **Unlock:** after the 5th trip. The first report comes about 6 hours later.
 - **Rare bird news:** every 4 to 8 days a report appears at the top of the Travel desk: a bird you know from home
-  has turned up somewhere it does not belong, a real kind of wanderer (`js/data/chases.js`, 18 of them: American
-  birds blown across to the English Hedgerow, western birds wintering in the East, and a few others). Each card
+  has turned up somewhere it does not belong, a real kind of wanderer (`js/data/chases.js`, 22 of them: American
+  birds blown across to the English Hedgerow, western birds wintering in the East, waxwings irrupting south, and a
+  few others). Outback birds hardly ever leave Australia, so an Outback home hears news only of birds it has invited
+  home and seen there (the observatory panel says so). Each card
   says where it was seen, why that is remarkable there (`why`), and why it counts even though you know the bird
   ("birders keep a list for every place"). Only birds you have seen at home, only in their real months, never at
   your own home place, one report per species, at most 2 open. A report lasts 2 to 4 days.
@@ -339,11 +341,14 @@ feathers, then approved the plan with "looks good. include the observatory with 
 - **The chance:** 55% for 3 hours, 80% for a day, less as the news gets old (down to 70% of that on its last day),
   +2% per observatory level, never more than 97%. Whether it shows is rolled at booking. If it does, it drops in
   within the first few hours, stays 35 to 70 minutes and keeps coming back every 1 to 2.5 hours while you are there.
-  The game says "maybe", "likely" and so on, never a number.
-- **Dips:** a chase that misses is a dip (birders' word). Two dips of the same bird in a row and the next chase of
-  it is sure.
+  It is a day bird: a showing that would fall at night moves to just after first light, so a 3-hour chase booked
+  after dark has no chance (the pass says so). Once its hours are over on a miss, the stay's postcard says there is
+  no sign of it. The game says "maybe", "likely" and so on, never a number.
+- **Dips:** a chase that misses is a dip (birders' word), counted per bird and place, and only for a stay you saw
+  out to the end. Two dips in a row and the next chase of that bird at that place is sure.
 - **Rewards (feathers, not coins):** the first find of a bird at a place pays 3 to 6 golden feathers (rarer pairs
-  pay more) and puts it on its journal page under "Far from home". Finding it there again pays 1. A photo of 3
+  pay more) and puts it on its journal page under "Far from home". Finding it there again pays 1. Each observatory
+  level adds 1 more to every find. A finished place pays back only the stay's part of a chase fare. A photo of 3
   stars or more gets the record accepted: 2 more feathers, once per bird and place. The wanderer never wears a rare
   plumage on top. The junco in Britain is the grey Slate-colored kind (its own look, `variant: 's'`).
 - **On screen:** news clippings on the Travel desk, the chase pass, a chase strip on the stay postcard, a "far from
@@ -351,8 +356,8 @@ feathers, then approved the plan with "looks good. include the observatory with 
   stamp on the photo, notes and away-recap lines, and the journal's "Far from home" block and head count.
 - **Bird Observatory (the late-game sink):** six levels sponsored on the Travel desk, each for golden feathers and
   coins (15/1,500, 30/3,000, 50/5,000, 75/8,000, 105/12,000, 140/18,000; 415 feathers and 47,500 coins in all).
-  Each level makes reports come 8% oftener, birds stay half a day longer, chases 2% likelier and a tip-off 10%
-  cheaper; levels 3 and 6 allow one more open report each. Names: a notice board, a rare bird line, a ringing
+  Each level makes reports come 8% oftener, birds stay half a day longer, chases 2% likelier, a tip-off 10%
+  cheaper and every find 1 feather richer; levels 3 and 6 allow one more open report each. Names: a notice board, a rare bird line, a ringing
   hut, a seawatch hide, a warden, its own bird report.
 - **Why feathers:** sims showed feathers and coins both pile up late (coins only stay in check while habitat
   reserves soak them up). Chases cost coins and pay feathers; the observatory costs both.

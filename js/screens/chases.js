@@ -32,19 +32,26 @@ export function chasePlace(chaseId, { view = true } = {}) {
   if (!c) return '';
   return view && viewName(c.viewId) ? `the ${viewName(c.viewId)}, ${regionName(c.regionId)}` : `the ${regionName(c.regionId)}`;
 }
+/** "Farm fields, English Hedgerow" for a label (no article). */
+function placeLabel(chaseId) {
+  const c = chaseOf(chaseId);
+  if (!c) return '';
+  return viewName(c.viewId) ? `${viewName(c.viewId)}, ${regionName(c.regionId)}` : regionName(c.regionId);
+}
 /** Why a bird you already have is worth the trip, in one line: it is a long way from home, and that counts on its own list. */
 export function whyItCounts(chaseId) {
   const c = chaseOf(chaseId);
   if (!c) return '';
-  const look = c.form ? '' : ` You know it from the ${homeOf(c.speciesId)}.`;
-  return `${look} Here it's a long way off course, and a find here counts on its own: birders keep a list for every place.`.trim();
+  const look = c.form ? `You know its hooded cousin from the ${homeOf(c.speciesId)}.` : `You know it from the ${homeOf(c.speciesId)}.`;
+  return `${look} At the ${regionName(c.regionId)} it is a long way off course, and birders keep a list for every place, so it counts as a new find.`;
 }
 function priceChips(p = {}) {
   return [p.coins && `<span class="chip">${ICONS.coin}<b>${fmtNum(p.coins)}</b></span>`, p.trinkets && `<span class="chip">${ICONS.trinket}<b>${fmtNum(p.trinkets)}</b></span>`,
     p.feathers && `<span class="chip">${ICONS.feather}<b>${fmtNum(p.feathers)}</b></span>`].filter(Boolean).join('');
 }
 const stayWords = ms => (ms >= 36e5 * 36 ? `about ${Math.round(ms / 864e5)} more days` : ms >= 36e5 * 20 ? 'about a day more' : ms >= 36e5 * 2 ? `${Math.round(ms / 36e5)} more hours` : 'not much longer');
-const rewardLine = row => (row.firstFind ? `Finding it earns ${feathers(row.feathers)} and a stamp in its journal page.` : `Found here before: seeing it again earns ${feathers(row.feathers)}.`);
+const rewardLine = row => `${row.firstFind ? `Finding it earns ${feathers(row.feathers)} and a stamp on its journal page.` : `Found here before: seeing it again earns ${feathers(row.feathers)}.`}`
+  + (row.accepted ? '' : ` A photo of ${T.chase.recordQuality} stars or more gets the record accepted: ${feathers(T.chase.recordFeathers)} more.`);
 
 // ───────────────────────── the travel desk ─────────────────────────
 /** The rare bird news: one pinned clipping per open report, with a "Chase it" button. Empty when there is none. */
@@ -65,7 +72,7 @@ export function reportsHTML(state, now) {
         <span class="tv-chase-art sticker">${wandererArt(row.chaseId, 76)}</span>
         <div class="tv-chase-text">
           <h3>${esc(b.name)}${c.form ? ' <small>(the grey kind)</small>' : ''}</h3>
-          <p class="tv-chase-where">${esc(c.where)}, at ${esc(chasePlace(row.chaseId))}</p>
+          <p class="tv-chase-where">Seen ${esc(c.where)}.<small>${esc(placeLabel(row.chaseId))}</small></p>
           <p class="tv-chase-why">${esc(c.why)}</p>
         </div>
       </div>
@@ -96,30 +103,32 @@ export function chasePassHTML(state, row, pick) {
   const tipCoins = len.tip.price.coins - len.price.coins;
   const chance = opt.chance >= 0.995 ? 'sure this time' : chanceWord(opt.chance);
   const left = Math.floor(state.coins) - opt.price.coins;
+  const dark = row.lengths.some(l => l.dark);
   return `
   <div class="tv-pass tv-chase-pass" style="--accent:${(REGION[row.regionId] || {}).palette?.accent || '#c8553d'}">
     <div class="tv-pass-main">
       <p class="tv-pass-kicker">rare bird chase</p>
       <div class="tv-chase-passbird">
         <span class="sticker">${wandererArt(row.chaseId, 64)}</span>
-        <div><b>${esc(bName(row.speciesId))}</b><span class="note">${esc(c.where)}, at ${esc(chasePlace(row.chaseId))}</span></div>
+        <div><b>${esc(bName(row.speciesId))}</b><span class="note">Seen ${esc(c.where)}. ${esc(placeLabel(row.chaseId))}</span></div>
       </div>
       <p class="tv-pass-k tv-pass-q">how long?</p>
       <div class="tv-lens" role="radiogroup" aria-label="How long to look">${lens}</div>
-      <p class="tv-lens-note">A longer look is likelier to find it, and so is going while the news is fresh. It's a stay like any other: the birds there come too, and invites work as usual.</p>
+      <p class="tv-lens-note">A longer look is likelier to find it, and so is going while the news is fresh.${dark ? ' <b>It is dark there now:</b> a 3-hour chase would be over before first light.' : ''} It's a stay like any other: the birds there come too, and invites work as usual.</p>
+      <button class="tv-guide tv-opt ${pick.tip ? 'on' : ''}" data-act="tip" aria-pressed="${pick.tip}" ${len.tip.affordable || pick.tip ? '' : 'disabled'}>
+        <span class="tv-check">${pick.tip ? '&#10003;' : ''}</span>
+        <span><b>A tip-off from a local birder</b> ${amt('coin', tipCoins)}<br>
+        <small>Where it feeds and when. Makes finding it likelier.</small></span>
+      </button>
       <p class="tv-pass-k tv-pass-q">your porch things</p>
       <button type="button" class="tv-guide tv-opt ${pick.home ? 'on' : ''}" data-act="homesetup" aria-pressed="${pick.home}">
         <span class="tv-check">${pick.home ? '&#10003;' : ''}</span>
         <span><b>Set out my home setup</b><br><small>${pick.home ? 'Furniture and toys go out as at home.' : 'Off: the porch there starts bare.'} Feeder and seed come along.</small></span>
       </button>
-      <p class="tv-pass-pause">${ICONS.porch}<span>Home is paused while you're away. A photo of ${T.chase.recordQuality} stars or more gets the record accepted: ${feathers(T.chase.recordFeathers)} more, once.</span></p>
+      <p class="tv-pass-pause">${ICONS.porch}<span>Home is paused while you're away.</span></p>
     </div>
     <div class="tv-pass-stub">
-      <button class="tv-guide ${pick.tip ? 'on' : ''}" data-act="tip" aria-pressed="${pick.tip}" ${len.tip.affordable || pick.tip ? '' : 'disabled'}>
-        <span class="tv-check">${pick.tip ? '&#10003;' : ''}</span>
-        <span><b>A tip-off from a local birder</b> ${ICONS.coin}${fmtNum(tipCoins)}<br>
-        <small>Where it feeds and when. Makes finding it likelier.</small></span>
-      </button>
+      <p class="tv-chase-rec">${row.accepted ? 'Its record here is already accepted.' : `A photo of ${T.chase.recordQuality} stars or more gets the record accepted: ${feathers(T.chase.recordFeathers)} more, once.`}</p>
       <p class="tv-chase-odds"><span class="tv-pass-k">finding it</span><b>${esc(chance)}</b></p>
       ${ok && left < 60 ? `<p class="tv-pass-warn">Leaves you ${amt('coin', Math.max(0, left))}. Mixed seed is free.</p>` : ''}
     </div>
@@ -139,8 +148,9 @@ export function chaseStripHTML(state) {
   if (!ch) return '';
   const c = ch.chase, name = bName(ch.speciesId);
   let line;
-  if (ch.here) line = `<b>It's at the feeder right now!</b> Quick, a photo of ${T.chase.recordQuality} stars or more gets the record accepted.`;
+  if (ch.here) line = `<b>It's on the porch right now!</b> Quick, a photo of ${T.chase.recordQuality} stars or more gets the record accepted.`;
   else if (ch.found) line = `<b>Found it!</b> ${ch.accepted ? 'Record accepted.' : `It comes back now and then: a photo of ${T.chase.recordQuality} stars or more gets the record accepted.`}`;
+  else if (ch.noSign) line = `No sign of it today; the locals think it has moved on. You can head home early: leaving before the end is not a dip.`;
   else line = `Keep the feeder full and an eye on the porch. It was seen ${esc(c.where)}.`;
   return `
   <div class="tv-chase-strip${ch.found ? ' found' : ''}${ch.here ? ' here' : ''}">
@@ -166,10 +176,12 @@ export function observatoryHTML(state, now) {
   if (!info.unlocked) return '';
   const st = E.chaseStatus(state, now);
   const pips = Array.from({ length: info.max }, (_, i) => `<i class="${i < info.level ? 'on' : ''}"></i>`).join('');
-  const days = ([a, b]) => `${Math.round(a)} to ${Math.round(b)} days`;
+  const half = x => { const r = Math.round(x * 2) / 2; return Number.isInteger(r) ? String(r) : `${Math.floor(r)}½`; };
+  const days = ([a, b]) => `${half(a)} to ${half(b)} days`;
   const built = info.levels.filter(l => l.built);
   const news = st.reports.length ? `${count(st.reports.length, 'report')} open above.`
-    : st.quiet ? 'No wanderers about this month for your list. Autumn and winter are the busy times; birds you meet at home can turn up elsewhere.'
+    : !st.anyEver ? 'None of your home birds is known to wander to the other places. Birds you invite home and see there can turn up elsewhere, and then the news comes here.'
+      : st.quiet ? 'No wanderers about this month for your list. Most turn up in autumn and winter; birds you invite home and see there can turn up elsewhere too.'
       : 'No news right now. The next report could come any day.';
   const next = info.next;
   return `
@@ -180,7 +192,7 @@ export function observatoryHTML(state, now) {
     <div class="tv-res-row">
       <div class="tv-res-top"><b>Sponsor the observatory</b><span class="tv-pips" aria-label="level ${info.level} of ${info.max}">${pips}</span></div>
       ${built.length ? `<p class="note tv-obs-built">${built.map(l => esc(l.name)).join(' · ')}</p>` : ''}
-      ${next ? `<p class="tv-obs-next">Next: <b>${esc(next.name)}</b>. ${esc(next.note)} Reports every ${days(next.effects.reportEveryDays)}, birds stay ${days(next.effects.reportDays)}${next.effects.maxOpen > info.now.maxOpen ? `, up to ${next.effects.maxOpen} reports at once` : ''}, and a tip-off costs ${amt('coin', next.effects.tipCoins)}.</p>
+      ${next ? `<p class="tv-obs-next">Next: <b>${esc(next.name)}</b>. ${esc(next.note)} Reports every ${days(next.effects.reportEveryDays)}, birds stay ${days(next.effects.reportDays)}${next.effects.maxOpen > info.now.maxOpen ? `, up to ${next.effects.maxOpen} reports at once` : ''}, a tip-off costs ${amt('coin', next.effects.tipCoins)}, and every find pays ${feathers(next.effects.findBonus)} more than a plain one.</p>
       <div class="tv-res-bottom"><span class="tv-res-price">${priceChips(next.price)}</span><button class="btn small ${next.affordable ? '' : 'secondary'}" data-act="observatory" ${next.affordable ? '' : 'disabled'}>Sponsor</button></div>`
     : `<p class="tv-obs-next"><span class="stamp tv-max">Fully staffed</span> The observatory is all it can be.</p>`}
     </div>
@@ -239,7 +251,7 @@ export function reportNote(ev) {
 }
 const withName = id => `${/^[AEIOU]/.test(bName(id)) ? 'an' : 'a'} ${bName(id)}`;
 export function foundNote(ev) {
-  return `${ev.first ? 'Found it!' : 'There it is again!'} The ${bName(ev.speciesId)} is at the feeder, a long way from home. +${ev.reward.feathers} feather${ev.reward.feathers === 1 ? '' : 's'}.`;
+  return `${ev.first ? 'Found it!' : 'There it is again!'} The ${bName(ev.speciesId)} is at your porch, a long way from home. +${ev.reward.feathers} feather${ev.reward.feathers === 1 ? '' : 's'}.`;
 }
 export function recordNote(ev) {
   return `Record accepted: your photo of the ${bName(ev.speciesId)} at the ${regionName(ev.regionId)} is in the book. +${ev.reward.feathers} feathers.`;

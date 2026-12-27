@@ -40,8 +40,8 @@ function report(s, chaseId) {
   return r;
 }
 
-test('data: 18 real wanderers of birds we already have, each far from its own home, in a view of its place', () => {
-  assert.equal(CHASES.length, 18);
+test('data: 22 real wanderers of birds we already have, each far from its own home, in a view of its place', () => {
+  assert.equal(CHASES.length, 22);
   const ids = new Set();
   for (const c of CHASES) {
     assert.ok(!ids.has(c.id), c.id); ids.add(c.id);
@@ -145,7 +145,7 @@ test('price and chance: a day beats 3 hours, a tip-off helps, stale news is a lo
 
 test('a chase: the fare is paid, the porch moves there, the wanderer shows, pays feathers, comes and goes, and the stay ends found', () => {
   const s = start(4);
-  s.chases.dips.baltimore_oriole = C.sureAfterDips;   // sure, so the test does not hang on luck
+  s.chases.dips.baor_hedgerow = C.sureAfterDips;   // sure, so the test does not hang on luck
   const r = report(s, 'baor_hedgerow');
   const c0 = s.coins, f0 = s.feathers, trips0 = s.stats.trips, price = E.chasePrice(s, r, '1d').coins;
   const res = E.actions.startChase(s, { reportId: r.id, lengthId: '1d' }, s.lastTick);
@@ -165,7 +165,7 @@ test('a chase: the fare is paid, the porch moves there, the wanderer shows, pays
   assert.deepEqual([over.found, over.first, over.dips], [true, true, 0]);
   assert.equal(s.trip, null);
   assert.equal(s.stats.trips, trips0 + 1, 'a chase counts as a trip');
-  assert.equal(s.chases.dips.baltimore_oriole, undefined, 'a find clears the dips');
+  assert.equal(s.chases.dips.baor_hedgerow, undefined, 'a find clears the dips');
   assert.equal(s.chases.far.baor_hedgerow.finds, 1);
   assert.ok(s.feathers >= f0 + CHASE_BY_ID.baor_hedgerow.feathers);
   assert.equal(s.tripLog[s.tripLog.length - 1].chaseId, 'baor_hedgerow');
@@ -178,7 +178,7 @@ test('a chase: the fare is paid, the porch moves there, the wanderer shows, pays
 
 test('the wanderer never wears a rare plumage, keeps its own form, and the junco in Britain is the grey kind', () => {
   const s = start(5, { regionId: 'pacific_coast' });
-  s.chases.dips.dark_eyed_junco = C.sureAfterDips;
+  s.chases.dips.deju_hedgerow = C.sureAfterDips;
   const r = report(s, 'deju_hedgerow');
   assert.ok(E.actions.startChase(s, { reportId: r.id, lengthId: '1d' }, s.lastTick).ok);
   let v = null;
@@ -196,7 +196,7 @@ test('record accepted: a photo of 3 stars or more pays 2 feathers once; the best
   let accepted = 0, tried = 0;
   for (let seed = 1; seed <= 6 && accepted < 2; seed++) {
     const s = start(10 + seed);
-    s.chases.dips.white_throated_sparrow = C.sureAfterDips;
+    s.chases.dips.wtsp_hedgerow = C.sureAfterDips;
     const r = report(s, 'wtsp_hedgerow');
     assert.ok(E.actions.startChase(s, { reportId: r.id, lengthId: '1d' }, s.lastTick).ok);
     let v = null;
@@ -233,21 +233,24 @@ test('dips: a chase that misses is a dip; two in a row and the next one is sure'
     assert.deepEqual([over.found, over.dips, over.sureNext], [false, i, i >= C.sureAfterDips]);
     assert.equal(evs.filter(e => e.type === 'wandererFound').length, 0);
   }
+  const morning = Date.UTC(2027, 10, 11, 9);
+  assert.ok(s.lastTick < morning);
+  E.advance(s, morning);
   const r = report(s, 'rbgr_hedgerow');
-  const row = E.chaseStatus(s).reports[0];
+  const row = E.chaseStatus(s).reports.find(x => x.id === r.id);
   assert.equal(row.sure, true);
   assert.ok(row.lengths.every(l => l.chance === 1 && l.tip.chance === 1));
   const res = E.actions.startChase(s, { reportId: r.id, lengthId: '3h' }, s.lastTick);
   assert.deepEqual([res.sure, s.trip.chase.showAt !== null], [true, true]);
   assert.ok(s.trip.chase.showAt < s.trip.endsAt, 'it shows inside the 3 hours');
-  // going home early from a chase is still a dip if it never showed
+  // going home early is no dip (it never had a fair chance), but it is logged
   const t = start(7);
   const r2 = report(t, 'amro_hedgerow');
   E.actions.startChase(t, { reportId: r2.id, lengthId: '1d' }, t.lastTick);
   t.trip.chase.showAt = null;
   const res2 = E.actions.goHome(t, {}, t.lastTick + HOUR);
   assert.ok(res2.ok);
-  assert.equal(t.chases.dips.american_robin, 1);
+  assert.equal(t.chases.dips.amro_hedgerow, undefined);
   assert.equal(t.chases.log[t.chases.log.length - 1].early, true);
 });
 
@@ -296,14 +299,14 @@ test('saves: a v14 save gets empty chases; junk is repaired; a chase stay round-
   // junk
   const j = JSON.parse(JSON.stringify(s));
   j.chases = { reports: [{ id: 'a', chaseId: 'baor_hedgerow', postedAt: 'x', expiresAt: 5 }, { id: 'b', chaseId: 'baor_pacific', postedAt: 1, expiresAt: 2 }, { id: 'c', chaseId: 'dodo_mars' }, null],
-    far: { baor_hedgerow: { firstAt: 1, finds: -3, accepted: 'yes', photo: { speciesId: 'blue_jay' } }, nope: {} }, dips: { baltimore_oriole: 2, griffin: 4, blue_jay: -1 },
+    far: { baor_hedgerow: { firstAt: 1, finds: -3, accepted: 'yes', photo: { speciesId: 'blue_jay' } }, nope: {} }, dips: { baor_hedgerow: 2, griffin: 4, wtsp_hedgerow: -1 },
     log: [{ chaseId: 'nope' }, null, 4], observatory: 99, nextReportAt: 'soon' };
   j.visitors.push({ ...j.visitors[0] || {}, id: 'vX', wanderer: 'dodo_mars', form: 'zz' });
   const mj = E.migrate(j);
   assert.deepEqual(mj.chases.reports.map(r => r.id), ['a'], 'one report per species, known chases only');
   assert.deepEqual(Object.keys(mj.chases.far), ['baor_hedgerow']);
   assert.deepEqual([mj.chases.far.baor_hedgerow.finds, mj.chases.far.baor_hedgerow.accepted, mj.chases.far.baor_hedgerow.photo], [1, false, null]);
-  assert.deepEqual(mj.chases.dips, { baltimore_oriole: 2 });
+  assert.deepEqual(mj.chases.dips, { baor_hedgerow: 2 });
   assert.deepEqual([mj.chases.log, mj.chases.observatory], [[], 6]);
   assert.ok(Number.isFinite(mj.chases.nextReportAt));
   assert.ok(mj.visitors.every(v => !v.wanderer && !v.form), 'an unknown wanderer is an ordinary visitor');
@@ -318,7 +321,7 @@ test('saves: a v14 save gets empty chases; junk is repaired; a chase stay round-
   assert.ok(!mw.trip.chase);
   // round trip mid-chase
   const a = start(22), b = start(22);
-  for (const x of [a, b]) { x.chases.dips.baltimore_oriole = 2; const r = report(x, 'baor_hedgerow'); E.actions.startChase(x, { reportId: r.id, lengthId: '1d' }, x.lastTick); run(x, x.lastTick + 3 * HOUR); }
+  for (const x of [a, b]) { x.chases.dips.baor_hedgerow = 2; const r = report(x, 'baor_hedgerow'); E.actions.startChase(x, { reportId: r.id, lengthId: '1d' }, x.lastTick); run(x, x.lastTick + 3 * HOUR); }
   const c = E.migrate(JSON.parse(JSON.stringify(a)));
   assert.deepEqual(c, JSON.parse(JSON.stringify(a)));
   const strip = x => { const y = JSON.parse(JSON.stringify(x)); y.away = null; return y; };
@@ -340,10 +343,70 @@ test('offline equivalence: weeks of news and a chase play out the same in one bi
     assert.ok(a.chases.reports.length + a.chases.log.length > 0 || a.chases.nextReportAt > t0, `seed ${seed}: the news clock ran`);
     // and a chase in the middle
     const d = mk(), e = mk();
-    for (const x of [d, e]) { x.chases.dips.baltimore_oriole = 2; const r = report(x, 'baor_hedgerow'); assert.ok(E.actions.startChase(x, { reportId: r.id, lengthId: '1d' }, x.lastTick).ok); }
+    for (const x of [d, e]) { x.chases.dips.baor_hedgerow = 2; const r = report(x, 'baor_hedgerow'); assert.ok(E.actions.startChase(x, { reportId: r.id, lengthId: '1d' }, x.lastTick).ok); }
     E.advance(d, t0 + 2 * DAY);
     run(e, t0 + 2 * DAY, 3 * MIN);
     assert.deepEqual(strip(d), strip(e), `seed ${seed}: a chase, big vs small steps`);
     assert.ok(d.chases.far.baor_hedgerow, `seed ${seed}: found`);
   }
+});
+
+test('round 2 rules: a day bird, a paid-back stay only, dips per place, the observatory pays more per find, "no sign"', () => {
+  // the wanderer only comes in the light, whatever time the chase is booked
+  for (const seed of [41, 42, 43, 44, 45, 46]) {
+    const s = start(seed);
+    E.advance(s, Date.UTC(2027, 10, 9, 21));   // 9 pm
+    s.chases.dips.baor_hedgerow = C.sureAfterDips;
+    const r = report(s, 'baor_hedgerow');
+    assert.ok(E.actions.startChase(s, { reportId: r.id, lengthId: '1d' }, s.lastTick).ok);
+    const evs = run(s, s.trip.endsAt + MIN);
+    const arr = evs.filter(e => e.type === 'wandererArrived');
+    assert.ok(arr.length >= 1, `seed ${seed}: it showed`);
+    for (const a of arr) assert.notEqual(E.porchTime(s, a.at), 'night', `seed ${seed}: not at night (${new Date(a.at).toISOString()})`);
+  }
+  const dark = start(51); E.advance(dark, Date.UTC(2027, 10, 9, 22));
+  const rd = report(dark, 'baor_hedgerow'); dark.chases.dips.baor_hedgerow = 2;
+  const dl = E.chaseStatus(dark).reports.find(x => x.id === rd.id).lengths;
+  assert.deepEqual(dl.map(l => [l.id, l.chance > 0]), [['3h', false], ['1d', true]], 'a 3-hour chase after dark is over before first light');
+  // a finished place pays back the stay's part of the fare, not the short notice or the tip-off
+  const s = start(47);
+  const r = report(s, 'baor_hedgerow');
+  s.trip = null;
+  const stayPart = E.stayPrice(s, 'english_hedgerow', '3h').coins;
+  const price = E.chasePrice(s, r, '3h', true).coins;
+  for (const id of Object.keys(BIRD_BY_ID)) if (BIRD_BY_ID[id].region === 'english_hedgerow') s.journal[id] = { ...entry(), seenAway: true };
+  assert.ok(E.actions.startChase(s, { reportId: r.id, lengthId: '3h', tip: true }, s.lastTick).ok);
+  const complete = s.trip.complete;
+  const home = run(s, s.trip.endsAt + MIN).find(e => e.type === 'tripHome');
+  if (complete) {
+    assert.ok(home.souvenir, 'a finished place pays something back');
+    assert.ok(home.souvenir.coins <= stayPart && home.souvenir.coins < price, `paid back ${home.souvenir.coins} of ${price}`);
+  }
+  // dips are per bird and place: two Pacific dips don't make the Hedgerow sure
+  const d = start(48, { regionId: 'english_hedgerow' });
+  d.chases.dips.wtsp_pacific = 2;
+  const rp = report(d, 'wtsp_pacific');
+  assert.equal(E.chaseStatus(d).reports.find(x => x.id === rp.id).sure, true);
+  const e2 = start(48);
+  e2.chases.dips.wtsp_pacific = 2;
+  const rh = report(e2, 'wtsp_hedgerow');
+  assert.equal(E.chaseStatus(e2).reports.find(x => x.id === rh.id).sure, false);
+  // the observatory: every find pays feathersPerLevel more per level
+  const o = start(49); o.chases.observatory = 4;
+  const ro = report(o, 'amro_hedgerow');
+  assert.equal(E.chaseStatus(o).reports.find(x => x.id === ro.id).feathers, CHASE_BY_ID.amro_hedgerow.feathers + 4 * C.observatory.feathersPerLevel);
+  o.chases.dips.amro_hedgerow = 2;
+  const f0 = o.feathers;
+  E.actions.startChase(o, { reportId: ro.id, lengthId: '3h' }, o.lastTick);
+  const found = run(o, o.trip.endsAt + MIN).find(e => e.type === 'wandererFound');
+  assert.equal(found.reward.feathers, CHASE_BY_ID.amro_hedgerow.feathers + 4);
+  assert.ok(o.feathers >= f0 + found.reward.feathers);
+  // no sign of it, once its hours are over on a miss
+  const n = start(50);
+  const rn = report(n, 'rbgr_hedgerow');
+  E.actions.startChase(n, { reportId: rn.id, lengthId: '1d' }, n.lastTick);
+  n.trip.chase.showAt = null;
+  assert.equal(E.chaseOfTrip(n).noSign, false, 'too early to tell');
+  run(n, n.lastTick + 4 * HOUR);
+  assert.equal(E.chaseOfTrip(n).noSign, true);
 });
