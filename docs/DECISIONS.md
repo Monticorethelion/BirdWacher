@@ -11,6 +11,14 @@ clearly asked for or approved are here; ideas and open questions live in [BACKLO
   only while the legend is unfound; no timer or fail state; a round with no wrong tap is half a clue, any other a
   quarter, counted at the finish only when the legend was missed; the round never names the legend ("the night
   visitor"); after scoring the other marks can be read freely.
+- **Streams and grants while travelling (1.29.0):** "What stops in travel? I think streams should still work and be
+  capped by any travel time limits. Streams while traveling should generate some additional buzz considering the new
+  exciting location. Grants that can be completed anywhere should be able to be completed. Any specific region grants
+  shouldpause and resume when you return home. Expeditions should pause all grants and streams. We might want to
+  consider some expedition specific mini games that help the outcomes". Claude's readings, not Monti's words: "capped
+  by any travel time limits" means a stream started on a trip ends when the trip does; the buzz is x1.5; a stream
+  started at home keeps going through a stay; grants tied to home are the ones that log one home bird's visits. The
+  expedition mini games are an idea for their own thread.
 
 ## 2026-12-25
 

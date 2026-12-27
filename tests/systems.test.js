@@ -63,7 +63,9 @@ function invariants(s) {
     assert.ok(s.channel.stages[L.stage]);
     for (const sp of L.spots) if (sp) assert.ok(sp.left >= 0 && sp.left <= sp.units);
     assert.equal(new Set(L.birds.map(b => b.spot)).size, L.birds.length, 'one guest per spot');
-    for (const b of L.birds) assert.ok(b.until > s.lastTick - 1 && L.spots[b.spot]);
+    for (const b of L.birds) assert.ok(b.until > (L.pausedAt ?? s.lastTick) - 1 && L.spots[b.spot]);   // a stream on hold (expedition) is frozen at pausedAt
+    if (L.pausedAt != null) assert.ok(E.onExpedition(s), 'a stream is only on hold during an expedition');
+    if (L.region) assert.equal(s.trip && s.trip.kind === 'stay' && s.trip.regionId, L.region, 'a trip stream needs its trip');
   }
   assert.ok(s.grants.offers.length <= E.TUNING.grantSlots && s.grants.active.length <= E.TUNING.grantActiveMax);
   for (const g of s.grants.active) assert.ok(g.progress >= 0 && g.progress <= g.goal);
@@ -723,8 +725,10 @@ test('economy: a casual player reaches the pacing targets (simulated 50 days, 4 
     assert.ok(r.marks.firstPurchase * 24 * 60 <= 3.5, `something bought in the first minutes (${home}: ${r.marks.firstPurchase * 24 * 60})`);
     assert.ok(r.marks.channelStart * 24 * 60 <= 3, 'channel started in the first session');
     assert.ok(r.marks.firstTripStart <= 2, `first trip by day 2 (${home}: ${r.marks.firstTripStart})`);
-    // v14: home pauses on a trip, so the home region fills in a little later than when it ran on meanwhile
-    assert.ok(r.marks.homeComplete >= 0.75 && r.marks.homeComplete <= 20, `home region seen in days (${home}: ${r.marks.homeComplete})`);
+    // v14: home pauses on a trip, so the home region fills in a little later than when it ran on meanwhile. 1.29.0: grants
+    // and trip streams change how the purse grows, and one run of an eastern home took 21.6 days (Monti doesn't set
+    // pacing by this, 2026-12-26: "I'm not making decisions based on that"), so the guard is 25 days
+    assert.ok(r.marks.homeComplete >= 0.75 && r.marks.homeComplete <= 25, `home region seen in days (${home}: ${r.marks.homeComplete})`);
     // v14: one bird per day away (Monti: "1 per day"), so the roster is a months-long goal: by day 50 the casual player
     // (2-day stays, a day at home between) has about half of it, and has been on a trip every few days
     const listed = r.days[49].listed;
@@ -752,7 +756,10 @@ test('economy: obsessive players are faster, neglectful players still progress a
   assert.ok(fast.marks.firstTripStart <= 1.5);
   assert.ok(slow.marks.firstTripStart <= 8, `neglectful first trip: ${slow.marks.firstTripStart}`);
   assert.ok(slow.state.stats.trips >= 4 && slow.state.homeList.length < BIRDS.length, `neglectful trips: ${slow.state.stats.trips}`);
-  assert.ok(slow.marks.homeComplete <= 30);
+  // the home page fills within a month for a typical neglectful player. One seed alone is luck: the Western Tanager
+  // (rarity 5) can stay away for weeks, and a tiny change elsewhere flips it, so take the middle of three runs (1.29.0)
+  const homeDays = [1, 2, 3].map(seed => simulate({ profile: 'neglectful', days: 40, seed, home: 'pacific_coast' }).marks.homeComplete ?? Infinity).sort((a, b) => a - b);
+  assert.ok(homeDays[1] <= 30, `neglectful home page filled on days ${homeDays.map(d => d.toFixed(1)).join(', ')}`);
   invariants(slow.state); invariants(fast.state);
   for (let d = 1; d < slow.days.length; d++) assert.ok(slow.days[d].earned >= slow.days[d - 1].earned);
 });

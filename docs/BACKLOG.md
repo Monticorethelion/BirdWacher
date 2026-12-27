@@ -297,6 +297,11 @@ What the critics still want:
   doesn't read (a dropped spatule tail feather would); the Hokkaido low birch branch shows only its dashes and looks
   like a dotted pointer; the New Zealand kākāpō chews look like cotton balls and the tree-fern fronds top right hang
   from nothing; the recap card's tape sits over the title's first line.
+- **Streams and grants while travelling (1.29.0)**, third critic round 7/10 (7, 7, 7): on a stay before going live, the
+  banner's "ends with your trip in 20h" sits beside "lasts ~3h 25m" and reads as a clash (say the trip limit only when it
+  cuts the stream short); the grants page says the pause three times (header, tag, footer) and "due in 67h 49m" should
+  read "2d 20h"; the cam tag "Back Garden" next to "Live from the English Hedgerow" reads like the home cam.
+  Separate idea from Monti, for its own thread: expedition mini games that help the outcomes.
 
 ## Known bugs
 

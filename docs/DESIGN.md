@@ -128,9 +128,15 @@ birds and invite some home."
   porch starts bare: feeder and seed come along (an empty feeder is filled with mixed seed), and you lay your things out
   again, or tap "Set out my home setup" (or tick it when booking). A luggage tag on the porch shows time left and
   "Home paused". Photos work as at home. Even a 3-hour stay shows you a bird you don't have yet, early on.
-- **Home pauses:** no visits, gifts or keepsakes at home while away; science grant clocks and offers pause and move on
-  by the time away (Monti: "Home pauses."). A livestream already running keeps going until its food runs out, but you
-  can't start one while away. You can't move house during a stay.
+- **Home pauses:** no visits, gifts or keepsakes at home while away (Monti: "Home pauses."). You can't move house
+  during a stay.
+- **Streams and grants on a stay (1.29.0):** you can go live from the trip porch. That place's birds come to the stage,
+  the new place draws extra buzz (viewers, fans, tips and ad money x1.5, `TUNING.stream.awayBuzz`), and the stream
+  ends with the trip (reason `tripOver`). A stream started at home keeps running through a stay with your home birds.
+  Grants you can do anywhere (photos of a kind of bird, a fine portrait, feeder-cam footage) carry on and can be
+  finished from the trip porch, and new offers still come; grants tied to home (logging one home bird's visits,
+  `grantAtHomeOnly`) wait, their clocks stopped, and pick up where they were when you're home. Before 1.29.0 every
+  grant paused and no new stream could start while away.
 - **Invites:** "1 for full day trips, but two 3 hour trips gets you a bird too. Additional days let you get additional
   birds based on how many days you spend there. 1 per day." (Monti). Counted in halves: a 3-hour stay earns half an
   invite, each full day one; halves carry over between trips (`inviteHalves`, capped at 14 invites). Tap "Invite home"
@@ -177,7 +183,8 @@ birds and invite some home."
   becomes a wilderness scene of the place (a plank hide over the Hokkaido marsh, the Andes farm's worm stump and
   cloud forest, a bush track on the New Zealand island), with no feeder and none of your things; rare birds found so
   far appear in it, a first find stays a dark silhouette with a "?" until its field notes, and the legend shows only
-  as signs of it. Home pauses as on a stay. The durations below are from before 1.28.0.
+  as signs of it. Home pauses as on a stay, and so do every grant (no offers either) and any stream on air, which
+  waits frozen and carries on when you're back (1.29.0). The durations below are from before 1.28.0.
 - **Signs in the snow (1.30.0, Hokkaido only):** once per expedition, while the fish owl is still unfound, a line of
   fresh prints on the bank and a "Walk the bank · once this trip" button open a snowy stream bank with six marks:
   three left by the legend (from huge two-forward-two-back prints, trout scales, a fish-bone pellet, a huge barred
