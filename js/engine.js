@@ -11,13 +11,14 @@
 import { BIRDS, BIRD_BY_ID, REGIONS } from './data/birds.js';
 import { EXPEDITIONS, EXPEDITION_BY_ID, EXPEDITION_BIRD_BY_ID } from './data/expeditions.js';
 import { SIGN_GAMES } from './data/fieldsigns.js';
+import { CHASES, CHASE_BY_ID, OBSERVATORY_LEVELS } from './data/chases.js';
 import { VIEW_BY_ID, VIEWS_BY_REGION, pickViewId } from './data/views.js';
 import { HOLIDAY_BY_ID, ALL_HOLIDAYS, HATS, holidayOn, pickHolidayPrefs, visitorHat } from './data/holidays.js';
 import { REGION_CLIMATE, SEASON_BY_MONTH, SEASON_NAMES, MIGRANT_MONTHS, SEASON_LOOKS, RARE_LOOKS, RARE_LOOK_DEFAULT } from './data/seasons.js';
 import { ITEMS, ITEM_BY_ID, SEED_SIZES, SIZE_BY_ID, PANTRY_LEVELS, STREAM_TREATS, TREAT_BY_ID, STREAM_TREAT_MAX, STREAM_STAGES, STAGE_BY_ID,
   STREAM_VESSELS, VESSEL_BY_ID, VESSEL_MAX, STREAM_DECOR, DECOR_BY_ID, STREAM_LOCATIONS, LOCATION_BY_ID, CRITTER_BY_ID, STREAM_LAYERS, STREAM_STYLE_OF } from './data/items.js';
 
-export const VERSION = 14;
+export const VERSION = 15;
 const MIN = 60 * 1000, HOUR = 60 * MIN, DAY = 24 * HOUR;
 
 // ───────────────────────────── tuning ─────────────────────────────
@@ -224,6 +225,48 @@ export const TUNING = {
     rareBoost: 2,                        // a local guide: rarer birds (rarity 3+) come this much more often
   },
   expeditionMs: 3 * HOUR,                // v14: every expedition is a 3-hour wilderness trip (Monti: "limited to the 3 hour trip option only")
+  // rare bird chases (1.31.0, save v15; Monti 2026-12-27: "Chasing a rarity", and a way to turn gold into feathers late in the
+  // game). A report names a bird you know from home that has turned up somewhere it doesn't belong (js/data/chases.js); a
+  // chase is a 3-hour or 1-day stay there with that bird to look for. Coins pay for it, golden feathers come back.
+  chase: {
+    unlockTrips: 5,                      // chases open with the expeditions, after the 5th trip
+    firstReportMs: 6 * HOUR,             // the first report comes this long after they open
+    reportGapMs: [4 * DAY, 8 * DAY],     // between reports (x (1 - gapPerLevel x observatory level))
+    reportMs: [2 * DAY, 4 * DAY],        // how long the bird is likely to stay (+ dayPerLevel x observatory level)
+    maxOpen: 2,                          // reports open at once (+1 at observatory levels 3 and 6)
+    lengths: ['3h', '1d'],               // a chase is a short stay
+    notice: { base: 350, perDist: 100 }, // coins on top of the stay's fare, for going at short notice: + perDist x distance rank
+    chance: { '3h': 0.55, '1d': 0.8 },   // that the bird shows on a chase booked as the report comes in ...
+    stale: 0.3,                          // ... less this share of it by the report's last moment
+    tip: { coins: 300, chance: 0.2 },    // a local birder's tip-off: coins (less tipPerLevel x observatory level) for + chance
+    chanceMax: 0.97,
+    sureAfterDips: 2,                    // dipped (missed) this bird at this place twice in a row (full stays): the next chase of it is sure
+    firstMult: 2,                        // a first find of a bird at a place pays its `feathers` (3..6) x this (Monti 2026-12-27: "more is okay")
+    repeatPerCoins: 150, repeatMin: 3,   // finding it there again: 1 feather per this many coins of the fare, at least repeatMin
+    recordFeathers: 5, recordQuality: 3, // a photo of recordQuality stars or more gets the record accepted, once per bird and place
+    showMs: [0.05, 0.5],                 // the first showing, as a share of the stay (counted over at most showCapMs) ...
+    showCapMs: 24 * HOUR,                // (so a day's chase can take most of the day, and 3 hours is the quick answer)
+    stayMs: [35 * MIN, 70 * MIN],        // ... it stays a good while ...
+    returnMs: [60 * MIN, 150 * MIN],     // ... and comes back this long after it leaves, while the stay lasts
+    seatWaitMs: 10 * MIN,                // every seat taken when it comes: it tries again this much later
+    dawnMs: 40 * MIN,                    // a day bird: a showing that would fall at night comes this long after first light
+    logMax: 60,
+    home: {                              // a report at your own home: no trip, no fare, the bird may just drop in (Monti 2026-12-27)
+      chance: 0.6,                       // that it shows while the report is open (+ observatory chancePerLevel per level)
+      firstFeathers: 2, repeatFeathers: 1, recordFeathers: 2,   // "a casual reward ... nothing too special since the investment was... well, none"
+      returnMs: [2 * HOUR, 5 * HOUR],    // it comes back now and then while the report is open
+      awayRetryMs: 30 * MIN,             // you're away (home paused): it looks in again a little later
+    },
+    observatory: {                       // the Bird Observatory, sponsored with feathers (and some coins), 6 levels
+      feathers: [15, 30, 50, 75, 105, 140],
+      coins: [1500, 3000, 5000, 8000, 12000, 18000],
+      gapPerLevel: 0.08,                 // reports come more often ...
+      dayPerLevel: 0.5 * DAY,            // ... the birds stay longer ...
+      chancePerLevel: 0.02,              // ... the local news is better ...
+      tipPerLevel: 0.1,                  // ... a tip-off costs less ...
+      feathersPerLevel: 1,               // ... and every find pays this many more feathers per level (late coins into feathers)
+    },
+  },
 };
 
 const T = TUNING;
@@ -304,6 +347,7 @@ export function createInitialState(now = 0, seed) {
     expeditions: blankExpeditions(), // per expedition: trips, clues, finds, keepsakes, souvenir, completedAt
     expeditionLog: [],
     expeditionNotes: null,           // the last expedition's field notes until they have been opened (v11; see "Expeditions")
+    chases: blankChases(),           // v15: rare bird reports, the "Far from home" list, dips, the chase log and the Bird Observatory
     reserves: {},
     upgrades: {},
     away: null,
@@ -377,6 +421,8 @@ export function migrate(saved) {
       arrivedAt: Math.floor(num(v.arrivedAt, s.lastTick)), leaveAt: Math.floor(num(v.leaveAt, s.lastTick)), stay: 0, liked: !!v.liked, why: whys.includes(v.why) ? v.why : whys[0], photos: Math.floor(num(v.photos)), poseSeed: num(v.poseSeed) >>> 0 });
     const nv = s.visitors[s.visitors.length - 1];
     if (v.morph && v.morph === rareLookOf(v.speciesId)) nv.morph = v.morph;   // v12: a rare-look visitor stays rare
+    const wdef = typeof v.wanderer === 'string' && CHASE_BY_ID[v.wanderer];   // v15: the chased wanderer stays one (with its own form)
+    if (wdef && wdef.speciesId === v.speciesId && !nv.morph) { nv.wanderer = wdef.id; if (wdef.form) nv.form = wdef.form; }
     nv.stay = Math.max(1, Math.floor(num(v.stay, nv.leaveAt - nv.arrivedAt)));
   }
   s.cooldowns = {};
@@ -502,6 +548,7 @@ export function migrate(saved) {
   if (s.tripReturn && (!s.tripReturn.choices.length || s.inviteHalves < 2)) s.tripReturn = null;
   s.tripLog = Array.isArray(saved.tripLog) ? saved.tripLog.filter(x => x && REGION_BY_ID[x.regionId]) : [];
   migrateExpeditions(saved, s, num);
+  migrateChases(saved, s, num);                    // v15: rare bird chases and the observatory
   // v14: an expedition set off from v14 on is a wilderness trip: home pauses, its porch and seed kept as they were
   if (s.expedition && saved.expedition && saved.expedition.away === true && (s.expedition.ready || (hs && !s.homeStash))) s.expedition.away = true;
   if (!s.homeStash && hs && s.expedition && !s.expedition.ready && s.expedition.away) {
@@ -534,7 +581,13 @@ export function migrate(saved) {
       invited: (Array.isArray(th.invited) ? th.invited : []).filter(id => BIRD_BY_ID[id]), choices: (Array.isArray(th.choices) ? th.choices : []).filter(id => BIRD_BY_ID[id]),
       dropped: (Array.isArray(th.dropped) ? th.dropped : []).filter(id => BIRD_BY_ID[id]), sightings: (Array.isArray(th.sightings) ? th.sightings : []).filter(id => BIRD_BY_ID[id]),
       halves: Math.max(0, Math.floor(num(th.halves))),
-      souvenir: th.souvenir && typeof th.souvenir === 'object' ? th.souvenir : null, invitesLeft: Math.max(0, Math.floor(num(th.invitesLeft))) } : null;
+      souvenir: th.souvenir && typeof th.souvenir === 'object' ? th.souvenir : null, invitesLeft: Math.max(0, Math.floor(num(th.invitesLeft))),
+      chase: th.chase && typeof th.chase === 'object' && CHASE_BY_ID[th.chase.chaseId] ? { ...th.chase, speciesId: CHASE_BY_ID[th.chase.chaseId].speciesId, regionId: CHASE_BY_ID[th.chase.chaseId].regionId, found: !!th.chase.found } : null } : null;
+    const okChase = x => x && typeof x === 'object' && CHASE_BY_ID[x.chaseId];   // v15
+    const tidy = x => ({ ...x, speciesId: CHASE_BY_ID[x.chaseId].speciesId, regionId: CHASE_BY_ID[x.chaseId].regionId });
+    s.away.chaseReports = (Array.isArray(s.away.chaseReports) ? s.away.chaseReports : []).filter(okChase).map(tidy);
+    s.away.wanderers = (Array.isArray(s.away.wanderers) ? s.away.wanderers : []).filter(okChase).map(x => ({ ...tidy(x), first: !!x.first, feathers: Math.max(0, Math.floor(num(x.feathers))) }));
+    s.away.records = (Array.isArray(s.away.records) ? s.away.records : []).filter(okChase).map(x => ({ ...tidy(x), feathers: Math.max(0, Math.floor(num(x.feathers))) }));
   }
   s.stats = { ...base.stats };
   if (saved.stats && typeof saved.stats === 'object') for (const k of Object.keys(base.stats)) s.stats[k] = Math.max(0, num(saved.stats[k]));
@@ -947,7 +1000,7 @@ export function femaleLook(look) { return look === 'f' || (!!look && Object.valu
 /** The journal's name for a look: a female's seasonal look is filed as the female. */
 function journalLook(look) { return femaleLook(look) ? 'f' : look; }
 /** The look a visitor (or a photo) wears: lookOf at the moment it arrived. */
-export function visitorLook(v) { return v ? lookOf(v.speciesId, v.poseSeed, v.arrivedAt) : ''; }
+export function visitorLook(v) { return v ? v.form || lookOf(v.speciesId, v.poseSeed, v.arrivedAt) : ''; }   // v15: a wanderer's own form (the grey junco)
 /**
  * The rare look a visit would roll from its poseSeed: 'leucistic' | 'pied' | 'yellow' | 'blue', or '' (almost always).
  * The engine stores the result on the visitor as `morph` (it is only rolled once the opening is over).
@@ -2058,7 +2111,7 @@ function seatWaiting(state, t, events) {
     land(state, bird, w.why, place, openingPhase(state, poolRates(state, t), t), t, events);
   }
 }
-function land(state, bird, why, place, phase, t, events) {
+function land(state, bird, why, place, phase, t, events, form = '') {
   {
     {
       const f = state.porch.feeder;
@@ -2079,18 +2132,20 @@ function land(state, bird, why, place, phase, t, events) {
         arrivedAt: t, leaveAt: t + stay, stay, liked: place.liked, photos: 0, poseSeed: Math.floor(rnd(state) * 4294967296) >>> 0 };
       // a rare plumage (v12): rolled from the poseSeed once the scripted opening is over; it stays longer
       const morph = phase ? '' : rareOf(bird.id, v.poseSeed);
+      if (form) v.form = form;   // v15: a wanderer's own form (the grey junco): its own look, not a journal tile
       if (morph) { v.morph = morph; v.stay = Math.round(stay * T.rare.stayMult); v.leaveAt = t + v.stay; }
       state.visitors.push(v);
       state.stats.visits++;
       const e = entry(state, bird.id);
       const st = stayOf(state);
       // v14: on a stay a visit fills the journal as a bird seen away (home visits, keepsakes and invitations are for home)
-      const first = st ? !e.seenHome && !e.seenAway : !e.seenHome;
+      const outOfPlace = st || phase === 'chase';   // v15: a wanderer, even at home, is a sighting, not a home visit (no keepsake, no home list)
+      const first = outOfPlace ? !e.seenHome && !e.seenAway : !e.seenHome;
       const lastSeen = e.lastSeenAt;
-      if (st) {
+      if (outOfPlace) {
         e.awayVisits = (e.awayVisits || 0) + 1;
         if (!e.seenAway) { e.seenAway = true; e.firstSeenAwayAt = t; }
-        if (!st.seen.includes(bird.id)) {
+        if (st && phase !== 'chase' && !st.seen.includes(bird.id)) {   // v15: the wanderer is not one of the place's birds (no sighting, no invite)
           st.seen.push(bird.id);
           events.push({ type: 'staySighting', at: t, regionId: st.regionId, speciesId: bird.id, isNew: !state.homeList.includes(bird.id) });
         }
@@ -2098,11 +2153,11 @@ function land(state, bird, why, place, phase, t, events) {
         e.visits++; e.lastSeenAt = t;
         if (first) { e.seenHome = true; e.firstSeenAt = t; }
       }
-      const look = lookOf(bird.id, v.poseSeed, t), jl = journalLook(look);
+      const look = v.form || lookOf(bird.id, v.poseSeed, t), jl = journalLook(look);
       e.looks ||= { m: false, f: false };            // entries made before female looks (or by hand) get the field on first use
-      const newLook = !first && !!jl && !e.looks[jl];
-      e.looks[jl || 'm'] = true;
-      if (jl !== look) e.looks[look] = true;          // a female's seasonal look ('wf') is the female, and its own tile too
+      const newLook = !v.form && !first && !!jl && !e.looks[jl];
+      if (!v.form) e.looks[jl || 'm'] = true;
+      if (!v.form && jl !== look) e.looks[look] = true;          // a female's seasonal look ('wf') is the female, and its own tile too
       events.push({ type: 'birdArrived', at: t, speciesId: bird.id, visitorId: v.id, spot: v.spot, itemId, first, why, look, ...(morph ? { morph } : {}), ...(st ? { away: true } : {}) });
       if (first) events.push({ type: 'newSpecies', at: t, speciesId: bird.id, look, ...(st ? { away: true } : {}) });   // v14 away: met on a trip
       if (newLook) events.push({ type: 'newLook', at: t, speciesId: bird.id, look: jl });
@@ -2207,9 +2262,11 @@ function depart(state, v, t, events, reason = 'left') {
     events.push({ type: 'autoPhoto', at: t, speciesId: bird.id, photo: res.photo, first: res.first, isBest: res.isBest });
     if (res.first) discovery(state, bird, t, events);
     if (res.rareFirst) rareBonus(state, bird, res.photo, t, events);
+    chaseOnPhoto(state, v, res.photo, t, events);
     grantsOnPhoto(state, res.photo, t, events);
   }
-  events.push({ type: 'birdLeft', at: t, speciesId: bird.id, visitorId: v.id, spot: v.spot, reason });
+  events.push({ type: 'birdLeft', at: t, speciesId: bird.id, visitorId: v.id, spot: v.spot, reason, ...(v.wanderer ? { wanderer: v.wanderer } : {}) });
+  if (v.wanderer) chaseLeft(state, v, t, reason);
   if (state.gifts.length >= T.giftPileCap) {
     state.stats.giftsLost++;
     events.push({ type: 'giftPileFull', at: t, speciesId: bird.id });
@@ -2302,6 +2359,18 @@ function stayNewBird(state, t, events) {
   else state.waiting.unshift({ speciesId: bird.id, why, since: t, until: t + T.waitMs });   // no seat: first in line on the railing
 }
 const lengthOf = st => STAY_LENGTH_BY_ID[st.lengthId] || STAY_LENGTH_BY_ID['3h'];
+/** Set off on a stay (startTrip, and a chase from v15): leave home, move the porch there, fill an empty feeder with mixed seed. */
+function beginStay(state, { regionId, len, viewId, guide, setup, price }, now, events) {
+  state.tripReturn = null;                                    // invites still unspent from the last trip stay kept (inviteHalves)
+  const complete = !BIRDS_IN[regionId].some(b => !state.homeList.includes(b.id));
+  leaveHome(state, now, events, { keepSpots: setup === 'home' });
+  const f = state.porch.feeder, feeder = ITEM_BY_ID[f.itemId];   // an empty feeder is filled with free mixed seed when you get there
+  if (seedAmount(state, now) <= 0 && feeder.accepts.includes('mixed_seed')) { f.seedId = 'mixed_seed'; setSeed(state, feeder.capacity, now); }
+  state.trip = { kind: 'stay', regionId, viewId: pickViewId(regionId, viewId), lengthId: len.id, startedAt: now, endsAt: now + len.ms, cost: price.coins,
+    guide, seen: [], invites: [], complete, firstNewAt: complete ? null : now + Math.round(between(state, T.stay.firstNewMs)) };
+  scheduleArrival(state, now);
+  events.push({ type: 'tripStarted', at: now, regionId, lengthId: len.id, cost: price.coins, price, guide, endsAt: now + len.ms });
+}
 /**
  * End a stay (at its end, or early with "Go home"): come home, give the invites earned and keep any left over. A full stay
  * earns its length's halves; going home early keeps only the full days stayed. Birds marked "Invite home" come first, in
@@ -2314,6 +2383,7 @@ function endStay(state, t, events, full) {
   const stayed = Math.max(0, Math.min(t, st.endsAt) - st.startedAt);
   const earned = full ? len.halves : 2 * Math.floor(stayed / DAY);
   returnHome(state, t, events);
+  const chase = endChase(state, st, t, events, full);   // v15: found the wanderer, or a dip
   let halves = Math.min(T.stay.lengths[T.stay.lengths.length - 1].halves * 2, state.inviteHalves + earned);
   const invited = [];
   for (const id of st.invites) {
@@ -2325,17 +2395,314 @@ function endStay(state, t, events, full) {
   state.inviteHalves = halves;
   const choices = st.seen.filter(id => !state.homeList.includes(id));
   let souvenir = null;
-  if (full && st.complete) { souvenir = souvenirFor(st.cost); gain(state, souvenir); }   // a finished region pays back the fare
+  if (full && st.complete) { souvenir = souvenirFor(chase ? Math.min(st.cost, stayPrice(state, st.regionId, len.id).coins) : st.cost); gain(state, souvenir); }   // a finished region pays back the fare (v15: of a chase, only the stay's part)
   state.tripReturn = halves >= 2 && choices.length ? { regionId: st.regionId, choices, at: t } : null;
   state.tripLog.push({ regionId: st.regionId, startedAt: st.startedAt, finishedAt: t, speciesId: invited[0] ?? null, invited: invited.slice(),
-    sightings: st.seen.slice(), guide: !!st.guide, lengthId: len.id, early: !full });
+    sightings: st.seen.slice(), guide: !!st.guide, lengthId: len.id, early: !full, ...(chase ? { chaseId: chase.chaseId, chaseFound: chase.found } : {}) });
   state.stats.trips++;
   state.trip = null;
   scheduleArrival(state, t);
   const out = { regionId: st.regionId, invited, dropped, choices: state.tripReturn ? choices.slice() : [], early: !full, souvenir,
-    invitesLeft: Math.floor(halves / 2), halves, sightings: st.seen.slice() };
+    invitesLeft: Math.floor(halves / 2), halves, sightings: st.seen.slice(), chase };
   events.push({ type: 'tripHome', at: t, ...out });
   return out;
+}
+
+// ───────────────────────────── v15: rare bird chases ─────────────────────────────
+// A report names a bird you have seen at home that has turned up in another region where it doesn't belong
+// (js/data/chases.js). A chase is a 3-hour or 1-day stay there (startChase): whether the bird shows is rolled when you
+// set off, from the report's freshness, the stay's length, a tip-off and the observatory. It comes to the feeder, stays a
+// good while and comes back while the stay lasts. The first sighting pays feathers (more for a bird+place found for the
+// first time); a photo of 3 stars or more gets the record accepted (more feathers, once per bird and place). Missing it is
+// a "dip": two in a row make the next chase of that bird sure.
+function blankChases() { return { reports: [], nextReportAt: null, far: {}, dips: {}, log: [], observatory: 0 }; }
+/** Chases (and the observatory) open after TUNING.chase.unlockTrips finished trips, like the expeditions. */
+export function chasesUnlocked(state) { return !!state.homeRegion && (state.stats.trips || 0) >= T.chase.unlockTrips; }
+const obsLevel = state => Math.max(0, Math.min(T.chase.observatory.feathers.length, Math.floor(state.chases.observatory || 0)));
+function chaseMaxOpen(state) { const L = obsLevel(state); return T.chase.maxOpen + (L >= 3 ? 1 : 0) + (L >= 6 ? 1 : 0); }
+/** Start the report clock once chases open (no random draw: it can run anywhere). */
+function chaseClock(state, t) {
+  const c = state.chases;
+  if (c && c.nextReportAt === null && chasesUnlocked(state)) c.nextReportAt = t + T.chase.firstReportMs;
+}
+/** The wanderers that could be reported at t: birds seen at home, in their months at a place that is not home, not already reported or chased. */
+export function chaseCandidates(state, t = state.lastTick) {
+  const c = state.chases, m = monthOf(t);
+  const busy = new Set(c.reports.map(r => CHASE_BY_ID[r.chaseId].speciesId));
+  if (state.trip && state.trip.chase) busy.add(state.trip.chase.speciesId);
+  // any bird in the wrong place is news to anyone, your own home included (Monti 2026-12-27)
+  return CHASES.filter(d => d.months.includes(m) && !busy.has(d.speciesId));
+}
+function postReport(state, t, events) {
+  const c = state.chases, L = obsLevel(state), O = T.chase.observatory;
+  c.nextReportAt = t + Math.round(between(state, T.chase.reportGapMs) * (1 - O.gapPerLevel * L));
+  if (c.reports.length >= chaseMaxOpen(state)) return;
+  const pool = chaseCandidates(state, t);
+  if (!pool.length) return;
+  const def = pickWeighted(state, pool, d => (c.far[d.id] ? 1 : 2));   // a bird+place not on the "Far from home" list yet weighs double
+  const r = { id: nextId(state, 'r'), chaseId: def.id, postedAt: t, expiresAt: t + Math.round(between(state, T.chase.reportMs) + O.dayPerLevel * L) };
+  if (def.regionId === state.homeRegion) {   // reported near you: whether and when it drops in at your porch is rolled now
+    const roll = rnd(state), share = between(state, [0.02, 0.5]);
+    const at = roll < T.chase.home.chance + O.chancePerLevel * L ? byDay(state, t + Math.round((r.expiresAt - t) * share), r.expiresAt) : null;
+    r.home = true; r.showAt = at; r.foundAt = null;
+  }
+  c.reports.push(r);
+  events.push({ type: 'chaseReported', at: t, reportId: r.id, chaseId: def.id, speciesId: def.speciesId, regionId: def.regionId, expiresAt: r.expiresAt });
+}
+function expireReports(state, t, events) {
+  const c = state.chases;
+  for (const r of c.reports.filter(x => x.expiresAt <= t)) events.push({ type: 'chaseGone', at: t, reportId: r.id, chaseId: r.chaseId, speciesId: CHASE_BY_ID[r.chaseId].speciesId });
+  c.reports = c.reports.filter(x => x.expiresAt > t);
+}
+/** The chance (0..1) that the bird of `report` shows on a chase of `lengthId` set off at `now`, with or without a tip-off. */
+export function chaseChance(state, report, lengthId, tip = false, now = state.lastTick) {
+  const def = report && CHASE_BY_ID[report.chaseId];
+  if (!def || !T.chase.chance[lengthId]) return 0;
+  if (chaseInDark(state, lengthId, now)) return 0;   // over before first light: it is roosting somewhere in the dark
+  if ((state.chases.dips[def.id] || 0) >= T.chase.sureAfterDips) return 1;
+  const age = Math.min(1, Math.max(0, (now - report.postedAt) / Math.max(1, report.expiresAt - report.postedAt)));
+  return Math.min(T.chase.chanceMax, T.chase.chance[lengthId] * (1 - T.chase.stale * age) + (tip ? T.chase.tip.chance : 0) + T.chase.observatory.chancePerLevel * obsLevel(state));
+}
+/** Coins a tip-off from a local birder costs. */
+export function chaseTipCoins(state) { return round5(T.chase.tip.coins * (1 - T.chase.observatory.tipPerLevel * obsLevel(state))); }
+/** What a chase costs: {coins} = the stay's fare + the short-notice part (+ the tip-off). null for a length chases don't offer. */
+export function chasePrice(state, report, lengthId, tip = false) {
+  const def = report && CHASE_BY_ID[report.chaseId];
+  if (!def || !T.chase.lengths.includes(lengthId) || !state.homeRegion || def.regionId === state.homeRegion) return null;
+  const stay = stayPrice(state, def.regionId, lengthId);
+  return { coins: stay.coins + round5(T.chase.notice.base + T.chase.notice.perDist * tripDistance(state, def.regionId)) + (tip ? chaseTipCoins(state) : 0) };
+}
+/** The wanderer drops in at the trip porch (it waits a few minutes when every seat is taken). */
+function chaseShow(state, t, events) {
+  const st = stayOf(state), ch = st && st.chase;
+  if (!ch) return;
+  ch.showAt = null;
+  const bird = BIRD_BY_ID[ch.speciesId], def = CHASE_BY_ID[ch.chaseId];
+  const why = bird.diet.includes(state.porch.feeder.seedId) ? 'food' : 'local';
+  const place = isPresent(state, bird.id) ? null : pickSpot(state, bird, why) || makeRoom(state, bird, why, t, events);
+  if (!place) { const at = chaseRetryAt(st, t); ch.showAt = at === null ? null : byDay(state, at, st.endsAt); return; }   // one of its own kind is in the way: it waits nearby
+  land(state, bird, why, place, 'chase', t, events, def.form || '');   // a phase: no rare plumage on top of a rarity
+  const v = state.visitors[state.visitors.length - 1];
+  v.wanderer = def.id;
+  v.stay = Math.round(between(state, T.chase.stayMs)); v.leaveAt = t + v.stay;
+  const again = !!ch.foundAt;
+  if (!again) {
+    ch.foundAt = t;
+    const c = state.chases, f = (c.far[def.id] ||= { firstAt: t, finds: 0, accepted: false, acceptedAt: null, photo: null });
+    f.finds++;
+    delete c.dips[def.id];
+    const reward = { coins: 0, trinkets: 0, feathers: chaseFindFeathers(state, def, f.finds === 1, st.cost) };
+    gain(state, reward);
+    events.push({ type: 'wandererFound', at: t, chaseId: def.id, speciesId: bird.id, regionId: def.regionId, visitorId: v.id, first: f.finds === 1, reward });
+  }
+  events.push({ type: 'wandererArrived', at: t, chaseId: def.id, speciesId: bird.id, regionId: def.regionId, visitorId: v.id, leaveAt: v.leaveAt, again });
+}
+/** v15: a bird reported near you drops in at your own porch (no trip, no fare); while you're away it tries again later. */
+function homeWanderShow(state, t, events) {
+  for (const r of state.chases.reports.filter(x => x.showAt != null && x.showAt <= t)) {
+    r.showAt = null;
+    const def = CHASE_BY_ID[r.chaseId];
+    if (def.regionId !== state.homeRegion || r.expiresAt <= t) continue;   // you moved house: the porch it was near is not yours now
+    if (state.homeStash || state.expedition) { const at = t + T.chase.home.awayRetryMs; r.showAt = at < r.expiresAt ? byDay(state, at, r.expiresAt) : null; continue; }
+    const bird = BIRD_BY_ID[def.speciesId];
+    const why = bird.diet.includes(state.porch.feeder.seedId) ? 'food' : 'local';
+    const place = isPresent(state, bird.id) ? null : pickSpot(state, bird, why) || makeRoom(state, bird, why, t, events);
+    if (!place) { const at = t + T.chase.seatWaitMs; r.showAt = at < r.expiresAt ? byDay(state, at, r.expiresAt) : null; continue; }
+    land(state, bird, why, place, 'chase', t, events, def.form || '');
+    const v = state.visitors[state.visitors.length - 1];
+    v.wanderer = def.id;
+    v.stay = Math.round(between(state, T.chase.stayMs)); v.leaveAt = t + v.stay;
+    const again = !!r.foundAt;
+    if (!again) {
+      r.foundAt = t;
+      const c = state.chases, f = (c.far[def.id] ||= { firstAt: t, finds: 0, accepted: false, acceptedAt: null, photo: null });
+      f.finds++;
+      const reward = { coins: 0, trinkets: 0, feathers: f.finds === 1 ? T.chase.home.firstFeathers : T.chase.home.repeatFeathers };
+      gain(state, reward);
+      events.push({ type: 'wandererFound', at: t, chaseId: def.id, speciesId: bird.id, regionId: def.regionId, visitorId: v.id, first: f.finds === 1, reward, home: true });
+    }
+    events.push({ type: 'wandererArrived', at: t, chaseId: def.id, speciesId: bird.id, regionId: def.regionId, visitorId: v.id, leaveAt: v.leaveAt, again, home: true });
+  }
+}
+/** The wanderer left: it comes back a while later, as long as the stay lasts (or, at home, while its report is open). */
+function chaseLeft(state, v, t, reason) {
+  const r = !stayOf(state) && state.chases.reports.find(x => x.home && x.chaseId === v.wanderer && CHASE_BY_ID[x.chaseId].regionId === state.homeRegion);
+  if (r) { if (reason !== 'moved') { const at = byDay(state, t + Math.round(between(state, T.chase.home.returnMs)), r.expiresAt); r.showAt = at !== null && at < r.expiresAt ? at : null; } return; }
+  const st = stayOf(state), ch = st && st.chase;
+  if (!ch || ch.chaseId !== v.wanderer || reason === 'tripOver' || reason === 'travel') return;
+  const at = byDay(state, t + Math.round(between(state, T.chase.returnMs)), st.endsAt);
+  ch.showAt = at !== null && at < st.endsAt ? at : null;
+}
+/** v15: what finding a wanderer pays: a first find at a place x2 its feathers, a repeat by the fare paid; + observatory level. */
+export function chaseFindFeathers(state, def, first, fareCoins) {
+  const base = first ? def.feathers * T.chase.firstMult : Math.max(T.chase.repeatMin, Math.round(Math.max(0, fareCoins || 0) / T.chase.repeatPerCoins));
+  return base + T.chase.observatory.feathersPerLevel * obsLevel(state);
+}
+/** v15: every seat is taken when the wanderer comes: the commonest ordinary visitors make way (up to 3), then it takes a seat. */
+function makeRoom(state, bird, why, t, events) {
+  const movable = state.visitors.filter(v => !v.wanderer && !v.morph && !BIRD_BY_ID[v.speciesId].night)
+    .sort((a, b) => BIRD_BY_ID[a.speciesId].rarity - BIRD_BY_ID[b.speciesId].rarity || a.arrivedAt - b.arrivedAt);
+  for (const v of movable.slice(0, 3)) {
+    depart(state, v, t, events, 'left');
+    const place = pickSpot(state, bird, why);
+    if (place) return place;
+  }
+  return null;
+}
+/** v15: the next try when the wanderer can't come down yet: 10 minutes on, or, near the end, sooner so it still shows. */
+function chaseRetryAt(st, t) {
+  const at = t + T.chase.seatWaitMs;
+  if (at < st.endsAt) return at;
+  const late = t + Math.floor((st.endsAt - t) / 2);
+  return late > t && late < st.endsAt ? late : null;
+}
+/** v15: a wanderer is a day bird: a time that falls at night moves to first light; null if that is not before `endBy`. */
+function byDay(state, at, endBy) {
+  if (porchTime(state, at) !== 'night') return at;
+  let x = at;
+  for (let i = 0; i < 4 && porchTime(state, x) === 'night'; i++) { const n = nextBandAt(state, x); if (n === null) return at; x = n; }
+  return x + T.chase.dawnMs < endBy ? x + T.chase.dawnMs : null;
+}
+/** v15: when a wanderer that will show first comes: a share of the first hours, in daylight (before dark if dark comes first). */
+function firstShowAt(state, now, len, share) {
+  const at = byDay(state, now + Math.round(Math.min(len.ms, T.chase.showCapMs) * share), now + len.ms);
+  if (at !== null || porchTime(state, now) === 'night') return at;
+  let dark = now;
+  for (let i = 0; i < 4 && porchTime(state, dark) !== 'night'; i++) { const n = nextBandAt(state, dark); if (n === null) return null; dark = n; }
+  return now + Math.round((dark - now) * share);
+}
+/** v15: true when a chase of `lengthId` set off at `now` would be over before first light (a short chase after dark). */
+export function chaseInDark(state, lengthId, now = state.lastTick) {
+  const len = STAY_LENGTH_BY_ID[lengthId];
+  return !!len && byDay(state, now, now + len.ms) === null;
+}
+/** A photo of a wanderer: the best is kept on its "Far from home" entry, and 3 stars or more gets the record accepted. */
+function chaseOnPhoto(state, v, photo, t, events) {
+  const f = v.wanderer && state.chases.far[v.wanderer];
+  if (!f) return null;
+  const def = CHASE_BY_ID[v.wanderer];
+  photo.far = def.id;
+  if (!f.photo || photo.quality > f.photo.quality) f.photo = { ...photo };
+  if (f.accepted || photo.quality < T.chase.recordQuality) return null;
+  f.accepted = true; f.acceptedAt = t;
+  const reward = { coins: 0, trinkets: 0, feathers: def.regionId === state.homeRegion && !stayOf(state) ? T.chase.home.recordFeathers : T.chase.recordFeathers };
+  gain(state, reward);
+  const ev = { type: 'recordAccepted', at: t, chaseId: def.id, speciesId: def.speciesId, regionId: def.regionId, quality: photo.quality, reward };
+  events.push(ev);
+  return ev;
+}
+/** End of a chase stay: found it, or a dip (two in a row make the next chase of that bird sure). */
+function endChase(state, st, t, events, full) {
+  const ch = st.chase;
+  if (!ch) return null;
+  const c = state.chases, def = CHASE_BY_ID[ch.chaseId], found = !!ch.foundAt;
+  // a miss is a dip: at the end of the stay, or going home once its hours were over with no sign of it (earlier is not)
+  const settled = full || (ch.showAt === null && t > st.startedAt + Math.min(lengthOf(st).ms, T.chase.showCapMs) * T.chase.showMs[1]);
+  if (found) delete c.dips[def.id]; else if (settled) c.dips[def.id] = (c.dips[def.id] || 0) + 1;
+  const dips = c.dips[def.id] || 0;
+  c.log.push({ chaseId: def.id, startedAt: st.startedAt, endedAt: t, lengthId: st.lengthId, tip: !!ch.tip, found, early: !full });
+  if (c.log.length > T.chase.logMax) c.log.splice(0, c.log.length - T.chase.logMax);
+  const out = { chaseId: def.id, speciesId: def.speciesId, regionId: def.regionId, found, first: found && c.far[def.id].finds === 1, accepted: !!c.far[def.id]?.accepted,
+    dips, dipped: !found && settled, sureNext: dips >= T.chase.sureAfterDips };
+  events.push({ type: 'chaseOver', at: t, ...out });
+  return out;
+}
+/** The observatory's next level: {level, name, note, price: {feathers, coins}}, or null at the top. */
+export function observatoryNext(state) {
+  const L = obsLevel(state), O = T.chase.observatory;
+  if (L >= O.feathers.length) return null;
+  return { ...OBSERVATORY_LEVELS[L], price: { coins: O.coins[L], feathers: O.feathers[L] } };
+}
+/** The Bird Observatory for screens: level, what it does now and what the next level costs and does. */
+export function observatoryInfo(state) {
+  const L = obsLevel(state), O = T.chase.observatory, max = O.feathers.length;
+  const at = lv => ({ reportEveryDays: T.chase.reportGapMs.map(x => x * (1 - O.gapPerLevel * lv) / DAY), reportDays: T.chase.reportMs.map(x => (x + O.dayPerLevel * lv) / DAY),
+    chanceBonus: O.chancePerLevel * lv, tipCoins: round5(T.chase.tip.coins * (1 - O.tipPerLevel * lv)), findBonus: O.feathersPerLevel * lv, maxOpen: T.chase.maxOpen + (lv >= 3 ? 1 : 0) + (lv >= 6 ? 1 : 0) });
+  const next = observatoryNext(state);
+  return { unlocked: chasesUnlocked(state), level: L, max, levels: OBSERVATORY_LEVELS.map(x => ({ ...x, built: x.level <= L })), now: at(L),
+    next: next ? { ...next, effects: at(L + 1), affordable: canAfford(state, next.price) } : null };
+}
+/**
+ * Rare bird chases for screens: {unlocked, tripsNeeded, reports: [row], nextReportAt, quiet (no wanderer is about this
+ * month for this player), farCount, dips}. A report row: {id, chaseId, chase (the data entry), speciesId, regionId,
+ * viewId, postedAt, expiresAt, remainingMs, firstFind (not on the "Far from home" list yet), feathers (what finding it
+ * pays), sure, lengths: [{id, name, ms, price, chance, affordable, tip: {price, chance, affordable}}], available, reason}.
+ * `reason`: null, 'trip_in_progress', 'expedition_in_progress', 'cannot_afford' or 'home_region' (you moved there).
+ */
+export function chaseStatus(state, now = state.lastTick) {
+  const c = state.chases, unlocked = chasesUnlocked(state);
+  const busy = state.trip ? 'trip_in_progress' : state.expedition ? 'expedition_in_progress' : null;
+  const reports = c.reports.filter(r => r.expiresAt > now).map(r => {
+    const def = CHASE_BY_ID[r.chaseId];
+    const lengths = T.chase.lengths.map(id => {
+      const len = STAY_LENGTH_BY_ID[id];
+      const price = chasePrice(state, r, id), tipPrice = chasePrice(state, r, id, true);
+      const first = !c.far[def.id];
+      return { id, name: len.name, ms: len.ms, price, chance: chaseChance(state, r, id, false, now), affordable: !!price && canAfford(state, price), dark: chaseInDark(state, id, now),
+        feathers: chaseFindFeathers(state, def, first, price ? price.coins : 0),
+        tip: { price: tipPrice, chance: chaseChance(state, r, id, true, now), affordable: !!tipPrice && canAfford(state, tipPrice), feathers: chaseFindFeathers(state, def, first, tipPrice ? tipPrice.coins : 0) } };
+    });
+    const home = def.regionId === state.homeRegion;
+    const reason = home ? 'home_region' : busy || (lengths.some(l => l.affordable) ? null : 'cannot_afford');
+    return { id: r.id, chaseId: def.id, chase: def, speciesId: def.speciesId, regionId: def.regionId, viewId: def.viewId, postedAt: r.postedAt, expiresAt: r.expiresAt,
+      remainingMs: Math.max(0, r.expiresAt - now), firstFind: !c.far[def.id], accepted: !!c.far[def.id]?.accepted, feathers: home ? (c.far[def.id] ? T.chase.home.repeatFeathers : T.chase.home.firstFeathers) : Math.min(...lengths.map(l => l.feathers)),
+      home, homeFound: home && !!r.foundAt, recordFeathers: home ? T.chase.home.recordFeathers : T.chase.recordFeathers,
+      sure: (c.dips[def.id] || 0) >= T.chase.sureAfterDips, lengths, available: !reason, reason };
+  });
+  return { unlocked, tripsNeeded: Math.max(0, T.chase.unlockTrips - (state.stats.trips || 0)), reports, nextReportAt: c.nextReportAt,
+    quiet: unlocked && !chaseCandidates(state, now).length && !reports.length,
+    anyEver: CHASES.some(d => d.regionId !== state.homeRegion),
+    reachable: CHASES.filter(d => d.regionId !== state.homeRegion).length, farCount: Object.keys(c.far).filter(id => CHASE_BY_ID[id] && CHASE_BY_ID[id].regionId !== state.homeRegion).length, total: CHASES.length,
+    recordFeathers: T.chase.recordFeathers, recordQuality: T.chase.recordQuality, dips: { ...c.dips } };
+}
+/** The "Far from home" list: one row per bird and place found, newest first: {chaseId, chase, speciesId, regionId, firstAt, finds, accepted, acceptedAt, photo}. */
+export function farFromHome(state, speciesId = null) {
+  return Object.entries(state.chases.far).filter(([id]) => CHASE_BY_ID[id] && (!speciesId || CHASE_BY_ID[id].speciesId === speciesId))
+    .map(([id, f]) => ({ chaseId: id, chase: CHASE_BY_ID[id], speciesId: CHASE_BY_ID[id].speciesId, regionId: CHASE_BY_ID[id].regionId, ...f }))
+    .sort((a, b) => b.firstAt - a.firstAt);
+}
+/** The chase on the stay under way, for screens: {chaseId, chase, speciesId, regionId, found, foundAt, here (the visitor, if it is at the porch now), tip, sure}, or null. */
+export function chaseOfTrip(state) {
+  const st = stayOf(state), ch = st && st.chase;
+  if (!ch) return null;
+  const here = state.visitors.find(v => v.wanderer === ch.chaseId) || null;
+  return { chaseId: ch.chaseId, chase: CHASE_BY_ID[ch.chaseId], speciesId: ch.speciesId, regionId: st.regionId, found: !!ch.foundAt, foundAt: ch.foundAt,
+    here: here ? { visitorId: here.id, leaveAt: here.leaveAt } : null, tip: !!ch.tip, sure: !!ch.sure, accepted: !!state.chases.far[ch.chaseId]?.accepted,
+    // no sign of it once the hours it would have come in are over (it is not coming this time)
+    noSign: !ch.foundAt && ch.showAt === null && state.lastTick > st.startedAt + Math.min(lengthOf(st).ms, T.chase.showCapMs) * T.chase.showMs[1] };
+}
+function migrateChases(saved, s, num) {
+  const c = saved.chases && typeof saved.chases === 'object' && !Array.isArray(saved.chases) ? saved.chases : {};
+  const out = blankChases();
+  const L = T.chase.observatory.feathers.length;
+  out.observatory = Math.max(0, Math.min(L, Math.floor(num(c.observatory))));
+  const seen = new Set();
+  out.reports = (Array.isArray(c.reports) ? c.reports : []).filter(r => r && CHASE_BY_ID[r.chaseId] && typeof r.id === 'string' && !seen.has(CHASE_BY_ID[r.chaseId].speciesId) && seen.add(CHASE_BY_ID[r.chaseId].speciesId))
+    .map(r => {
+      const o = { id: r.id, chaseId: r.chaseId, postedAt: Math.floor(num(r.postedAt, s.lastTick)), expiresAt: Math.floor(num(r.expiresAt, s.lastTick)) };
+      if (r.home === true) { o.home = true; o.showAt = r.showAt == null ? null : Math.floor(num(r.showAt, s.lastTick)); o.foundAt = r.foundAt == null ? null : Math.floor(num(r.foundAt, s.lastTick)); }
+      return o;
+    });
+  if (c.far && typeof c.far === 'object') for (const [id, f] of Object.entries(c.far)) {
+    if (!CHASE_BY_ID[id] || !f || typeof f !== 'object') continue;
+    out.far[id] = { firstAt: Math.floor(num(f.firstAt, s.lastTick)), finds: Math.max(1, Math.floor(num(f.finds, 1))), accepted: f.accepted === true,
+      acceptedAt: f.accepted === true ? Math.floor(num(f.acceptedAt, s.lastTick)) : null,
+      photo: f.photo && typeof f.photo === 'object' && f.photo.speciesId === CHASE_BY_ID[id].speciesId ? f.photo : null };
+  }
+  if (c.dips && typeof c.dips === 'object') for (const [id, n] of Object.entries(c.dips)) if (CHASE_BY_ID[id] && num(n) > 0) out.dips[id] = Math.floor(num(n));
+  out.log = (Array.isArray(c.log) ? c.log : []).filter(x => x && CHASE_BY_ID[x.chaseId]).slice(-T.chase.logMax);
+  out.nextReportAt = c.nextReportAt === null || c.nextReportAt === undefined ? null : Math.floor(num(c.nextReportAt, s.lastTick));
+  s.chases = out;
+  // a chase stay needs its chase to be one we know (an unknown one is an ordinary stay)
+  const ch = s.trip && s.trip.kind === 'stay' && saved.trip && typeof saved.trip === 'object' ? saved.trip.chase : null;   // the stay's own migrate keeps only its fields
+  if (ch !== undefined && ch !== null) {
+    const def = typeof ch === 'object' ? CHASE_BY_ID[ch.chaseId] : null;
+    s.trip.chase = def && def.regionId === s.trip.regionId ? { reportId: String(ch.reportId || ''), chaseId: def.id, speciesId: def.speciesId, tip: !!ch.tip,
+      chance: Math.max(0, Math.min(1, num(ch.chance))), sure: !!ch.sure, showAt: ch.showAt === null || ch.showAt === undefined ? null : Math.floor(num(ch.showAt, s.lastTick)),
+      foundAt: ch.foundAt === null || ch.foundAt === undefined ? null : Math.floor(num(ch.foundAt, s.lastTick)) } : null;
+    if (!s.trip.chase) delete s.trip.chase;
+  }
+  if (out.nextReportAt === null) chaseClock(s, s.lastTick);
 }
 
 // ───────────────────────────── advance ─────────────────────────────
@@ -2356,7 +2723,7 @@ function nextEvent(state) {
   offer(nextBandAt(state, state.lastTick), 'band');          // v13: dusk, night, dawn, day: the rates change
   const trip = state.trip;
   if (trip && trip.kind === 'stay') {
-    if (state.homeStash) { offer(trip.firstNewAt, 'stayNew'); offer(trip.endsAt, 'stayEnd'); }
+    if (state.homeStash) { offer(trip.firstNewAt, 'stayNew'); offer(trip.endsAt, 'stayEnd'); if (trip.chase) offer(trip.chase.showAt, 'chaseShow'); }
   } else if (trip && !trip.ready) {                            // a trip planned before v14
     if (trip.plan.length) offer(trip.plan[0].at, 'sighting');
     offer(trip.endsAt, 'tripEnd');
@@ -2370,6 +2737,9 @@ function nextEvent(state) {
   if (need !== null) offer(state.lastTick + need, 'footage');
   if (!grantsAllPaused(state)) offer(state.grants.nextOfferAt, 'grant');   // 1.29.0: grants carry on during a stay (home-only ones wait), all wait on an expedition
   offer(nextMonthAt(state.lastTick), 'month');               // the calendar turns a page (v12): migrants come and go
+  const ch = state.chases;                                   // v15: rare bird news comes in and goes stale
+  offer(ch.nextReportAt, 'chaseReport');
+  for (const r of ch.reports) { offer(r.expiresAt, 'chaseExpire'); if (r.showAt != null) offer(r.showAt, 'homeWander'); }
   const L = state.channel.live;
   if (L && L.pausedAt == null) {
     offer(L.nextAt, 'streamArrive');
@@ -2405,7 +2775,8 @@ function sync(state, t) {
 }
 function blankRecap(from, to) {
   return { from, to, visitCount: 0, visits: {}, newSpecies: [], coins: 0, trinkets: 0, feathers: 0, keepsakes: [], autoPhotos: [], giftsLost: 0, seedEmpty: false, sightings: [], tripReady: false, expeditionSightings: [], expeditionReady: false, milestones: [], grantsCompleted: [], subscribersGained: 0, streams: [],
-    streamGuests: 0, streamSpecies: {}, streamClips: [], onAir: null, rareVisits: [], migrantsBack: [], season: null, staySightings: [], tripHome: null, awayVisitCount: 0 };
+    streamGuests: 0, streamSpecies: {}, streamClips: [], onAir: null, rareVisits: [], migrantsBack: [], season: null, staySightings: [], tripHome: null, awayVisitCount: 0,
+    chaseReports: [], wanderers: [], records: [] };
 }
 function addToRecap(r, events) {
   for (const ev of events) {
@@ -2420,11 +2791,14 @@ function addToRecap(r, events) {
       case 'tripSighting': r.sightings.push(ev.speciesId); break;
       case 'tripReady': r.tripReady = true; break;
       case 'staySighting': if (ev.isNew && !(r.staySightings ||= []).includes(ev.speciesId)) r.staySightings.push(ev.speciesId); break;   // v14
-      case 'tripHome': r.tripHome = { regionId: ev.regionId, invited: ev.invited.slice(), dropped: ev.dropped.slice(), choices: ev.choices.slice(), sightings: ev.sightings.slice(), early: ev.early, souvenir: ev.souvenir, invitesLeft: ev.invitesLeft, halves: ev.halves }; break;
+      case 'tripHome': r.tripHome = { regionId: ev.regionId, invited: ev.invited.slice(), dropped: ev.dropped.slice(), choices: ev.choices.slice(), sightings: ev.sightings.slice(), early: ev.early, souvenir: ev.souvenir, invitesLeft: ev.invitesLeft, halves: ev.halves, chase: ev.chase || null }; break;
       case 'expeditionSighting': (r.expeditionSightings ||= []).push(ev.speciesId); break;
       case 'expeditionReady': r.expeditionReady = true; break;
       case 'milestone': r.milestones.push(ev.subscribers); break;
       case 'rareArrived': (r.rareVisits ||= []).push({ speciesId: ev.speciesId, morph: ev.morph, first: ev.first }); break;
+      case 'chaseReported': (r.chaseReports ||= []).push({ chaseId: ev.chaseId, speciesId: ev.speciesId, regionId: ev.regionId }); break;   // v15
+      case 'wandererFound': (r.wanderers ||= []).push({ chaseId: ev.chaseId, speciesId: ev.speciesId, regionId: ev.regionId, first: ev.first, feathers: ev.reward.feathers }); r.feathers += ev.reward.feathers; break;
+      case 'recordAccepted': (r.records ||= []).push({ chaseId: ev.chaseId, speciesId: ev.speciesId, regionId: ev.regionId, feathers: ev.reward.feathers }); r.feathers += ev.reward.feathers; break;
       case 'migrantBack': if (!(r.migrantsBack ||= []).includes(ev.speciesId)) r.migrantsBack.push(ev.speciesId); break;
       case 'seasonTurned': r.season = ev.season; break;
       case 'grantComplete': r.grantsCompleted.push(ev.grantId); break;
@@ -2434,7 +2808,7 @@ function addToRecap(r, events) {
     }
   }
 }
-const recapHasNews = r => r.visitCount > 0 || !!r.tripHome || (r.staySightings || []).length > 0 || (r.rareVisits || []).length > 0 || !!r.season || r.coins > 0 || r.sightings.length > 0 || r.tripReady || (r.expeditionSightings || []).length > 0 || !!r.expeditionReady || r.seedEmpty || r.grantsCompleted.length > 0 || r.milestones.length > 0 || (r.streams || []).length > 0 || (r.streamGuests || 0) > 0;
+const recapHasNews = r => r.visitCount > 0 || (r.chaseReports || []).length > 0 || (r.wanderers || []).length > 0 || (r.records || []).length > 0 || !!r.tripHome || (r.staySightings || []).length > 0 || (r.rareVisits || []).length > 0 || !!r.season || r.coins > 0 || r.sightings.length > 0 || r.tripReady || (r.expeditionSightings || []).length > 0 || !!r.expeditionReady || r.seedEmpty || r.grantsCompleted.length > 0 || r.milestones.length > 0 || (r.streams || []).length > 0 || (r.streamGuests || 0) > 0;
 
 /**
  * Simulate everything from state.lastTick to `now`, mutating state. Returns the events that happened.
@@ -2449,6 +2823,7 @@ export function advance(state, now) {
   const events = [];
   const subsBefore = state.channel.subscribers;
   if (state.homeRegion) {
+    chaseClock(state, state.lastTick);
     for (let guard = 0; guard < 500000; guard++) {
       const nx = nextEvent(state);
       if (!nx || nx.t > now) break;
@@ -2488,7 +2863,11 @@ export function advance(state, now) {
           events.push({ type: 'expeditionReady', at: t, expeditionId: state.expedition.expeditionId });
           break;
         case 'stayNew': stayNewBird(state, t, events); break;
-        case 'stayEnd': endStay(state, t, events, true); break;
+        case 'stayEnd': endStay(state, t, events, true); chaseClock(state, t); break;
+        case 'chaseShow': chaseShow(state, t, events); break;
+        case 'chaseReport': postReport(state, t, events); break;
+        case 'chaseExpire': expireReports(state, t, events); break;
+        case 'homeWander': homeWanderShow(state, t, events); break;
         case 'footage': for (const g of state.grants.active) if (g.type === 'footage') grantDone(g, t, events); break;
         case 'grant': grantTick(state, t, events); break;
         case 'streamArrive': streamArrive(state, t, events); break;
@@ -2579,6 +2958,7 @@ export const actions = {
     for (const v of state.visitors.slice()) depart(state, v, now, events, 'moved');
     state.waiting = [];
     state.homeRegion = regionId;
+    state.chases.reports = state.chases.reports.filter(r => CHASE_BY_ID[r.chaseId].regionId !== regionId && !r.home);   // v15: news of the old or new home is stale
     state.homeView = pickViewId(regionId, viewId);
     state.homeList = state.homeList.filter(id => !plan.drop.includes(id));
     for (const id of plan.gain) state.homeList.push(id);
@@ -2808,6 +3188,7 @@ export const actions = {
     events.push({ type: 'photoTaken', at: now, speciesId: bird.id, visitorId: v.id, photo: res.photo, first: res.first, isBest: res.isBest, kept: res.kept });
     if (res.first) discovery(state, bird, now, events);
     if (res.rareFirst) rareBonus(state, bird, res.photo, now, events);
+    const record = chaseOnPhoto(state, v, res.photo, now, events);   // v15: a wanderer's photo can get its record accepted
     addSubs(state, T.photoSubs * quality * bird.rarity * streamMult(state), now, events);
     grantsOnPhoto(state, res.photo, now, events);
     let spooked = false;
@@ -2816,7 +3197,7 @@ export const actions = {
       spooked = true; v.leaveAt = now + 1500;
       events.push({ type: 'birdSpooked', at: now, speciesId: bird.id, visitorId: v.id });
     }
-    return { photo: res.photo, quality, first: res.first, isBest: res.isBest, kept: res.kept, rareFirst: res.rareFirst, spooked, shotsLeft: T.maxShots - v.photos };
+    return { photo: res.photo, quality, first: res.first, isBest: res.isBest, kept: res.kept, rareFirst: res.rareFirst, record, spooked, shotsLeft: T.maxShots - v.photos };
   }),
 
   /** Show or hide a species on the home visiting list. Payload {speciesId, enabled}. */
@@ -3196,16 +3577,51 @@ export const actions = {
     const price = stayPrice(state, regionId, len.id, guide);
     if (!canAfford(state, price)) return fail('cannot_afford', { price });
     pay(state, price);
-    state.tripReturn = null;                                    // invites still unspent from the last trip stay kept (inviteHalves)
-    const complete = !BIRDS_IN[regionId].some(b => !state.homeList.includes(b.id));
-    leaveHome(state, now, events, { keepSpots: setup === 'home' });
-    const f = state.porch.feeder, feeder = ITEM_BY_ID[f.itemId];   // an empty feeder is filled with free mixed seed when you get there
-    if (seedAmount(state, now) <= 0 && feeder.accepts.includes('mixed_seed')) { f.seedId = 'mixed_seed'; setSeed(state, feeder.capacity, now); }
-    state.trip = { kind: 'stay', regionId, viewId: pickViewId(regionId, viewId), lengthId: len.id, startedAt: now, endsAt: now + len.ms, cost: price.coins,
-      guide, seen: [], invites: [], complete, firstNewAt: complete ? null : now + Math.round(between(state, T.stay.firstNewMs)) };
-    scheduleArrival(state, now);
-    events.push({ type: 'tripStarted', at: now, regionId, lengthId: len.id, cost: price.coins, price, guide, endsAt: now + len.ms });
+    beginStay(state, { regionId, len, viewId, guide, setup, price }, now, events);
     return { cost: price.coins, price, guide, lengthId: len.id, endsAt: now + len.ms };
+  }),
+
+  /**
+   * v15: go after a reported wanderer. Payload {reportId, lengthId ('3h' | '1d'), tip?, setup?}. A short stay at the place of
+   * the report, on its view; the report closes. Whether the bird shows is rolled now (chaseChance); it is sure after two dips.
+   */
+  startChase: action((state, { reportId, lengthId = '3h', tip = false, setup = 'bare' }, now, events) => {
+    if (!state.homeRegion) return fail('no_home');
+    const c = state.chases, r = c.reports.find(x => x.id === reportId);
+    if (!r || r.expiresAt <= now) return fail('unknown_report');
+    const def = CHASE_BY_ID[r.chaseId];
+    if (def.regionId === state.homeRegion) return fail('home_region');
+    if (state.trip) return fail('trip_in_progress');
+    if (state.expedition) return fail('expedition_in_progress', { expeditionId: state.expedition.expeditionId });
+    if (!T.chase.lengths.includes(lengthId)) return fail('unknown_length');
+    if (chaseInDark(state, lengthId, now)) return fail('dark');   // over before first light: it could not succeed
+    tip = !!tip;
+    const price = chasePrice(state, r, lengthId, tip);
+    if (!canAfford(state, price)) return fail('cannot_afford', { price });
+    const chance = chaseChance(state, r, lengthId, tip, now), sure = chance >= 1;
+    pay(state, price);
+    const len = STAY_LENGTH_BY_ID[lengthId];
+    beginStay(state, { regionId: def.regionId, len, viewId: def.viewId, guide: false, setup, price }, now, events);
+    const roll = rnd(state), share = between(state, T.chase.showMs);   // both drawn every time, so a tip-off never reshuffles the rest
+    const shows = sure || roll < chance;
+    state.trip.chase = { reportId: r.id, chaseId: def.id, speciesId: def.speciesId, tip, chance, sure,
+      showAt: shows ? firstShowAt(state, now, len, share) : null, foundAt: null };
+    c.reports = c.reports.filter(x => x !== r);
+    events.push({ type: 'chaseStarted', at: now, chaseId: def.id, speciesId: def.speciesId, regionId: def.regionId, lengthId, tip, price, sure });
+    return { chaseId: def.id, cost: price.coins, price, lengthId, tip, chance, sure, endsAt: now + len.ms };
+  }),
+
+  /** v15: sponsor the Bird Observatory one level (feathers and coins; see TUNING.chase.observatory). No payload. */
+  sponsorObservatory: action((state, _p, now, events) => {
+    if (!state.homeRegion) return fail('no_home');
+    if (!chasesUnlocked(state)) return fail('chases_locked', { trips: state.stats.trips || 0, need: T.chase.unlockTrips });
+    const next = observatoryNext(state);
+    if (!next) return fail('max_level');
+    if (!canAfford(state, next.price)) return fail('cannot_afford', { price: next.price });
+    pay(state, next.price);
+    state.chases.observatory = next.level;
+    events.push({ type: 'observatoryUpgraded', at: now, level: next.level, name: next.name, price: next.price });
+    return { level: next.level, price: next.price };
   }),
 
   /** End a stay early ("Go home"). No payload. Only the full days stayed earn invites (see endStay). */

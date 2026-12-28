@@ -4,8 +4,13 @@
 porch, wait for birds, photograph them, run a bird-feeder livestream, and travel to bring new birds home.
 114 real species across 6 regions (6 of them owls that come at night), plus 18 rare birds on 3 expeditions. Plain web code (no build step) wrapped as a signed Android app.
 
-## Status (2026-12-26)
+## Status (2026-12-27)
 
+- **Version 1.31.0** (2026-12-27): **rare bird chases and the Bird Observatory** (save v15). After the 5th trip,
+  "Rare bird news" on the Travel desk reports a bird you know from home turning up somewhere it doesn't belong (22
+  real wanderers). Chase it on a 3-hour or one-day stay there; finding it pays golden feathers and puts it on its
+  journal page under "Far from home", and a 3-star photo gets the record accepted. The Bird Observatory (six levels,
+  feathers and coins) brings more news that lasts longer. See [DESIGN.md](DESIGN.md), "Rare bird chases".
 - **Version 1.30.0** (2026-12-26): **Signs in the snow**, the first expedition mini game (Hokkaido). Once per
   Hokkaido expedition, while its legend is still unfound, "Walk the bank" (or the fresh prints on the bank) opens a
   snowy stream bank with six marks; tap the three the night visitor left, with a field guide. No timer, no fail: the

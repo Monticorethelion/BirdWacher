@@ -869,3 +869,21 @@
   .sg-end.in .sg-clue-pips i.grow { animation: none; }
   .sg-sign-art, .sg-tag { transition: none; }
 }
+
+/* Rare bird chases (1.31.0): the bird you came to find wears a postmark ring and a little airmail tag, never the rare-look gold */
+.pb-bird.wanderer .pb-bird-move::before {
+  content: ''; position: absolute; left: 50%; top: 52%; width: 118%; aspect-ratio: 1; transform: translate(-50%, -50%) rotate(-12deg);
+  border: 2px dashed rgba(200, 85, 61, .55); border-radius: 50%; pointer-events: none;
+}
+.pb-wander-tag {
+  position: absolute; left: 50%; bottom: -8px; transform: translateX(-50%) rotate(-4deg); white-space: nowrap; pointer-events: none;
+  font: 700 12px/1 var(--font-hand); letter-spacing: .03em; color: var(--berry-ink); background: var(--paper-light);
+  padding: 2px 6px 3px; border: 2px solid transparent; border-radius: 2px;
+  border-image: repeating-linear-gradient(135deg, #c8553d 0 4px, #f7f2e6 4px 7px, #2f5d8a 7px 11px, #f7f2e6 11px 14px) 2;
+  box-shadow: 0 1px 2px rgba(59,47,42,.35);
+}
+.pb-bird.wanderer-new .pb-bird-move::before { animation: pb-postmark .9s cubic-bezier(.2,1.5,.4,1) both; }
+@keyframes pb-postmark { from { transform: translate(-50%, -50%) rotate(-40deg) scale(1.8); opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .pb-bird.wanderer-new .pb-bird-move::before { animation: none; } }
+.stamp.pb-wander-stamp { color: var(--berry-ink); border-color: var(--berry); white-space: nowrap; font-size: .9rem; }
+.pb-wander-note svg { width: 16px; height: 16px; vertical-align: -3px; }

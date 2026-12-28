@@ -14,6 +14,7 @@ import { h, esc, openSheet, closeSheet, hash01, glide } from '../ui.js';
 import { store as STORE } from '../store.js';
 import { chanceWord, hintLine, beforeNotes, legendWords } from './xwords.js';
 import { NICK_AT, nicknames, nickLine, nameable, ownName, porchName } from './nicknames.js';
+import { farSectionHTML } from './chases.js';
 
 // ---------------------------------------------------------------------------
 // "Seen in journal" bookkeeping (per viewer, so localStorage is fine).
@@ -610,14 +611,15 @@ export function mount(el, ctx) {
   function renderHead(state) {
     const c = E.journalCompletion(state);
     const found = BIRDS.filter(b => { const e = entryOf(state, b.id); return e && (e.seenHome || e.seenAway); }).length;
-    const key = [found, c.photographed, c.keepsakes, c.fiveStar, c.rare, c.listed, porchNewCount(state), xNewCount(state)].join('|');
+    const far = state.chases ? E.farFromHome(state).length : 0;   // v15: bird+place pairs on the "Far from home" list
+    const key = [found, c.photographed, c.keepsakes, c.fiveStar, c.rare, c.listed, porchNewCount(state), xNewCount(state), far].join('|');
     if (key === lastHead) return;
     lastHead = key;
     const pct = Math.round((found / c.total) * 100);
     ribbon.innerHTML = `<span class="jr-ribbon-num">${found}</span><span class="jr-ribbon-of">of ${c.total}</span><span class="jr-ribbon-word">found</span>
       <span class="jr-ribbon-bar" aria-hidden="true"><i style="height:${pct}%"></i></span>`;
     ribbon.setAttribute('aria-label', `${found} of ${c.total} species found`);
-    headSub.innerHTML = `<span>${c.photographed} photographed</span> · <span>${c.keepsakes} keepsake${c.keepsakes === 1 ? '' : 's'}</span>${c.fiveStar ? ` · <span>${c.fiveStar} five-star</span>` : ''}${c.rare ? ` · <span class="jr-rare-count">✦ ${c.rare} rare look${c.rare === 1 ? '' : 's'}</span>` : ''}`;
+    headSub.innerHTML = `<span>${c.photographed} photographed</span> · <span>${c.keepsakes} keepsake${c.keepsakes === 1 ? '' : 's'}</span>${c.fiveStar ? ` · <span>${c.fiveStar} five-star</span>` : ''}${c.rare ? ` · <span class="jr-rare-count">✦ ${c.rare} rare look${c.rare === 1 ? '' : 's'}</span>` : ''}${far ? ` · <span class="jr-far-count">${far} far from home</span>` : ''}`;
     const nb = porchNewCount(state), nx = xNewCount(state);
     const dot = root.querySelector('.jr-tab-dot');
     dot.textContent = nb ? String(nb) : '';
@@ -1283,6 +1285,7 @@ export function mount(el, ctx) {
       ${stats}
       ${notesBlock}
       ${rareBlock}
+      ${farSectionHTML(state, id, p => shotHTML(id, p, 64))}
       ${photoBlock}
       <h3 class="jr-sec">Keepsake</h3>${keep}
       ${wants}

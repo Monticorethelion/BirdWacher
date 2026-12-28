@@ -14,6 +14,12 @@ Ideas, open questions and unbuilt plans. Nothing here is decided. When Monti app
 
 ## Ideas
 
+- **Rare bird chases, later parts** (from Claude's plan doc https://claude.ai/artifact/783FPfqjXW7va12pe7wHmq; not
+  approved yet): chase-only birds that never live anywhere in the game (Hoopoe in the Hedgerow, Fork-tailed
+  Flycatcher in the East, Snowy Owl on the Pacific coast, Princess Parrot in the Outback, Lovely Cotinga at the
+  Rainforest Lodge); home rarities (a wanderer reported at your own home, no trip needed); bird ringing (banding)
+  at the observatory's ringing hut as a small mini game; a county list per place.
+
 - **More expedition mini games** (Claude, 2026-12-26; Monti picked Hokkaido's "Signs in the snow" first, built in
   1.30.0; the rest not approved; doc https://claude.ai/artifact/RyYUS4P2qyDdAkPPESdK7n): Andes "Bomarea rounds"
   (watch the spatuletail's flower route, aim the tripod at its next stop; a lead) or "Calling Maria" (worms and a
@@ -118,6 +124,13 @@ Ideas, open questions and unbuilt plans. Nothing here is decided. When Monti app
 
 ## Critic leftovers (latest round of each part)
 
+- **Rare bird chases (1.31.0), round 3 of 3, 6.5/10** (birder 7.5, design 5.5, engine 8, UI 6.5): the economy
+  points were settled by Monti on 2026-12-27 (see DECISIONS.md). Smaller: the news card draws a male, but a female may come (autumn strays are
+  often young or female birds); a hummingbird wanderer can sit on a seed-feeder perch; "About fifty" White-throated
+  Sparrows in Britain may be high (one source said about 50 to 2022; the critic remembered 35 to 40); Vermilion
+  Flycatchers now nest in coastal southern California, so "rare on this coast" reads as the northern coast. The
+  critic also reported that `migrate` re-rolls `rng` and `nextNightAt` on some current saves, the same on main
+  (not checked).
 - **Signs in the snow, critic leftovers** (1.30.0, 2026-12-26). After 3 loops: birder critic 6.5/10 accuracy,
   6.5/10 polish (round 2's critic gave 7 for accuracy); feel 6.5/10, 6 vs Neko Atsume 8.5. Not wowed.
   - The fish owl print still reads as a symmetric X: a K shape (inner front toe longest, back toe shortest, outer toe
