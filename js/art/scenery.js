@@ -34,7 +34,7 @@
 //       hooks[6] {x,y,chain}     beam hook for a hanging item in porch spot i (chain = hangs lower)
 //       floor[6] {x,y,row}       where the base of a standing item in porch spot i goes
 //                                (row 1 = front row, spots 0-2; row 0 = back row, spots 3-5, drawn smaller)
-//       railTop, floorTop, floorMid, horizon, beam   heights
+//       railTop, beam            heights
 //   porchPlacement(itemId, spot, { width })
 //       -> { mount: 'hang' | 'floor', left, top, width, height, z, anchor, scale, row }: the item's
 //          square box as fractions of the design box. Width defaults to a per-item size (a porch swing
@@ -95,21 +95,15 @@ export const ITEM_SCALE = {
 const fr = ([x, y]) => ({ x: x / W, y: y / H });
 /** Fractions of the design box (x of 390, y of 560). */
 export const PORCH_ANCHORS = {
-  horizon: 0.38,                 // roughly where the regional scenery ends
   railTop: RAIL_Y / H,           // birds can stand along the top of the railing
-  floorTop: FLOOR_Y / H,         // far edge of the porch boards
-  floorMid: (FLOOR_Y + 66) / H,  // a good baseline for things standing on the boards
   beam: BEAM_Y / H,              // underside of the roof beam
   feederHook: fr(FEEDER_HOOK),   // the iron bracket on the corner post
-  postHook: fr(FEEDER_HOOK),     // (older name for feederHook)
   hooks: HOOKS.map(([x, y, chain]) => ({ x: x / W, y: y / H, chain: !!chain })),
   floor: FLOOR.map(([x, y, row]) => ({ x: x / W, y: y / H, row })),
 };
 
 /** Overlay box that matches the SVG's "xMidYMax slice" design box inside any container. */
 export const DESIGN_BOX_CSS = `position:absolute;left:50%;bottom:0;width:max(100%, calc(100cqh * ${W} / ${H}));aspect-ratio:${W}/${H};transform:translateX(-50%);pointer-events:none`;
-
-const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 
 /** Where an item's square box goes on the porch (fractions of the design box). */
 export function porchPlacement(itemId, spot = 0, { width } = {}) {
@@ -1038,7 +1032,7 @@ const CHRISTMAS = {
   frame: (dk, rid, lit) => { const a = XMAS[rid]; xmasBulbs(dk, lit, a.bulbs); xmasWreath(dk, a.wreath); return true; },
 };
 const XMAS_BULBS = ['#d8402f', '#3f9a5a', '#3f6fc8', '#f2b632', '#e8743a'];
-const RIBBON = '#c8322a', RIBBON_D = '#8f1f1c';
+const RIBBON = '#c8322a';
 const FIRS = ['#2f5a3c', '#3c6c47', '#4e8257'];
 
 /** a decoration layer drawn in its own kit and pasted into the porch kit (own random stream, own ids) */
@@ -1335,7 +1329,7 @@ function nyBanner(k, year, [ax, bx]) {
   const goldFoil = nyFoil(k, 'gold'), silverFoil = nyFoil(k, 'silver', 60), cord = nyC(k, '#d9b24a', 0.35);
   k.line(tw.map(([x, y]) => [x + 0.5, y + 1]), '#1f1820', 1.8, { smooth: true, o: 0.2 }); k.line(tw, cord, 1.6, { smooth: true });
   k.line(tw.map(([x, y]) => [x, y - 0.5]), nyC(k, '#fff3c0', 0.35), 0.5, { smooth: true, o: 0.8 });
-  const ink = nyC(k, NY_INK, 0.4), [gd, gm, gl] = NY_GOLD, gold = nyC(k, gm, 0.35), goldL = nyC(k, gl, 0.35), goldD = nyC(k, gd, 0.35), silver = nyC(k, NY_SILVER[1], 0.35), silverL = nyC(k, NY_SILVER[2], 0.35);
+  const ink = nyC(k, NY_INK, 0.4), [gd, gm, gl] = NY_GOLD, gold = nyC(k, gm, 0.35), goldL = nyC(k, gl, 0.35), goldD = nyC(k, gd, 0.35), silverL = nyC(k, NY_SILVER[2], 0.35);
   chars.forEach((ch, i) => {
     const t = (i + 0.5) / chars.length, [x, y] = at(t), ang = (0.5 - t) * -8, h = fh, nt = fh - 7;
     const flag = (o, w) => `M${f(-fw / 2 - o)} ${f(-o)}H${f(fw / 2 + o)}V${f(h + o)}L0 ${f(nt + o * 0.4)}L${f(-fw / 2 - o)} ${f(h + o)}Z`;
@@ -1451,7 +1445,6 @@ function paperHeart(k, x, y, s, col, rot = 0) {
 }
 const VAL_REDS = ['#c8323c', '#e0707e', '#f3d9d2', '#b0283a', '#e89aa2'];
 const VALENTINES = {
-  floor: () => {},
   frame: (dk, rid) => {
     // a garland of paper hearts on twine, in two soft swags from three pins, the middle heart the biggest
     const [ax, bx] = nyEnds(rid), y0 = NY_PIN_Y + 4, mx = (ax + bx) / 2;
@@ -1508,7 +1501,6 @@ function lantern(k, x, y0, drop, r, lit, mark = false) {
   k.raw(s);
 }
 const LUNAR_NEW_YEAR_ART = {
-  floor: () => {},
   frame: (dk, rid, lit) => {
     const [ax, bx] = nyEnds(rid), mx = (ax + bx) / 2, y0 = NY_PIN_Y + 2, half = (bx - ax) / 2;
     lantern(dk, mx - half * 0.68, y0, 6, 15, lit); lantern(dk, mx + half * 0.68, y0, 6, 15, lit);
@@ -1561,9 +1553,8 @@ function tulip(k, x, y, s, ang) {
   k.raw(`<g transform="translate(${f(x)} ${f(y)}) rotate(${f(ang)}) scale(${f(s)})"><path d="M-.4 -.1C-.42 .3 -.2 .5 0 .5C.2 .5 .42 .3 .4 -.1L.22 .06L0 -.2L-.22 .06Z" fill="${c}" stroke="${d}" stroke-width="${f(0.5 / s)}"/></g>`);
 }
 const EASTER = {
-  floor: () => {},
   frame: (dk, rid) => {
-    const [ax, bx] = nyEnds(rid), y0 = NY_PIN_Y + 4, mx = (ax + bx) / 2;
+    const [ax, bx] = nyEnds(rid), y0 = NY_PIN_Y + 4;
     const pts = swagPts([ax, y0], [bx, y0], 26, 30);
     twine(dk, pts);
     const n = 7;
@@ -1575,7 +1566,6 @@ const EASTER = {
       if (i === 3) dk.raw('</g>');
     }
     for (const x of [ax, bx]) pin(dk, x, y0);
-    void mx;
     // the spring wreath on the post
     const cx = POST_X + POST_W / 2, cy = 117, R = 13.5;
     dk.line([[cx - 3, cy - R + 2], [cx, cy - 28], [cx + 3, cy - R + 2]], nyC(dk, '#9cc7e0'), 1.1, { sh: true }); pin(dk, cx, cy - 28);
@@ -1606,7 +1596,6 @@ function blossom(k, x, y, s, col = '#fbf7ee', mid = '#e9a0b0') {
 const bluebell = (k, x, y, s, rot) => k.raw(`<g transform="translate(${P(x, y)}) rotate(${f(rot)}) scale(${f(s)})"><path d="M0 -1.4L0 0" stroke="${nyC(k, '#5f7a3e')}" stroke-width="${f(0.5 / s)}"/><path d="M-.45 0C-.5 .5 -.4 .9 -.55 1.05L-.2 .95L0 1.1L.2 .95L.55 1.05C.4 .9 .5 .5 .45 0C.3 -.25 -.3 -.25 -.45 0Z" fill="${nyC(k, '#6a6ad0')}" stroke="${nyC(k, '#44449a')}" stroke-width="${f(0.4 / s)}"/></g>`);
 const MAY_RIBBONS = ['#e98aa2', '#f2d26a', '#9cc7e0', '#fbf7ee', '#a9c98a', '#c7a6dc'];
 const MAY_DAY = {
-  floor: () => {},
   frame: (dk, rid) => {
     // a May garland: two hoops bound crosswise and wound with greenery, hawthorn blossom, cowslips and bluebells, hung
     // from one ribbon at the middle of the beam, with ribbons streaming from its foot
@@ -1653,7 +1642,6 @@ function paperBird(k, x, y, s, col, flip = false, ph = 0) {
 }
 const MBD_COLS = ['#3f8f8a', '#d9a93a', '#e0705a', '#f3ead8', '#4a5f9a'];
 const MIGRATORY_BIRD_DAY = {
-  floor: () => {},
   frame: (dk, rid) => {
     // a mobile of paper birds on a bleached driftwood branch, hung from one cord at the middle of the beam; each bird
     // turns slowly on its thread
@@ -1700,7 +1688,6 @@ function postRosette(k, cols, tails) {
 }
 const RAINBOW = ['#e0403a', '#f0903a', '#f2d24a', '#4aa05a', '#3f6fc8', '#8a4aa8'];
 const PRIDE = {
-  floor: () => {},
   frame: (dk, rid) => {
     // a rainbow windsock from a swivel at the middle of the beam: a short cloth tube in six bands with six long
     // streamers stirring in the breeze
@@ -1722,7 +1709,6 @@ const PRIDE = {
 };
 const US_RED = '#c0313a', US_BLUE = '#2f3f80', US_WHITE = '#f8f4ec';
 const FOURTH_OF_JULY = {
-  floor: () => {},
   afterLights: true,   // drawn after the porch lights, so the fan hangs in front of the string
   frame: (dk, rid) => {
     // a pleated half-round fan of bunting at the middle of the beam: a blue band of white stars at the top, then
@@ -1766,7 +1752,6 @@ function wattleSprig(k, x, y, len, ang, seed = 0) {
   k.raw(balls);
 }
 const WATTLE_DAY = {
-  floor: () => {},
   frame: (dk, rid) => {
     // a generous bunch of golden wattle hung head-down from the middle of the beam to dry, tied with twine and a bow
     const [ax, bx] = nyEnds(rid), mx = (ax + bx) / 2, y0 = NY_PIN_Y + 4, ty = y0 + 14;
@@ -1798,11 +1783,6 @@ function picadoFlag(k, x, y, w, h, col, i) {
     + `<path d="${edge}" transform="translate(1 1.6)" fill="#1f1820" opacity=".16" mask="url(#${id})"/>`
     + `<path d="${edge}" fill="${nyC(k, col)}" stroke="${nyC(k, d)}" stroke-width=".35" mask="url(#${id})"/>`);
 }
-function marigold(k, x, y, s) {
-  let p = '';
-  for (let r = 0; r < 3; r++) for (let i = 0; i < 9; i++) { const a = (i / 9) * Math.PI * 2 + r * 0.35, rr = s * (0.5 - r * 0.14); p += `<circle cx="${f(x + Math.cos(a) * rr)}" cy="${f(y + Math.sin(a) * rr)}" r="${f(s * 0.22)}" fill="${nyC(k, ['#e8742a', '#f0902a', '#f6b03a'][r])}"/>`; }
-  k.raw(`<circle cx="${f(x + 0.5)}" cy="${f(y + 0.9)}" r="${f(s * 0.68)}" fill="#1f1820" opacity=".16"/>` + p + `<circle cx="${f(x)}" cy="${f(y)}" r="${f(s * 0.14)}" fill="${nyC(k, '#c8561a')}"/>`);
-}
 /** a ruffled pom-pom marigold head seen side on: rings of frilled petals, darker inside */
 function ruffledMarigold(k, x, y, s, col) {
   const d = mix(col, '#8a2a10', 0.35), l = mix(col, '#fff0b0', 0.3);
@@ -1812,7 +1792,6 @@ function ruffledMarigold(k, x, y, s, col) {
 }
 const DAY_OF_THE_DEAD = {
   afterLights: true,   // the flags hang in front of the porch lights
-  floor: () => {},
   frame: (dk, rid) => {
     const [ax, bx] = nyEnds(rid), y0 = NY_PIN_Y + 3, n = 7, pts = swagPts([ax - 6, y0], [bx + 6, y0], 9, 28);
     dk.line(pts, nyC(dk, '#f6f0e6'), 0.7, { smooth: true });
@@ -1831,7 +1810,6 @@ const DAY_OF_THE_DEAD = {
 // dusk and night; a small brass oil lamp hanging on the post, its flame flickering
 function starPts(cx, cy, r1, r2, n = 8) { const p = []; for (let i = 0; i < n * 2; i++) { const a = -Math.PI / 2 + (i * Math.PI) / n, r = i % 2 ? r2 : r1; p.push([cx + Math.cos(a) * r, cy + Math.sin(a) * r]); } return p; }
 const DIWALI_ART = {
-  floor: () => {},
   frame: (dk, rid, lit) => {
     const [ax, bx] = nyEnds(rid), mx = (ax + bx) / 2, y0 = NY_PIN_Y + 4, cy = y0 + 40, R = 28, glow = lit;
     dk.line([[mx, y0], [mx, cy - R]], nyC(dk, '#c8322a'), 1, { sh: true });
@@ -1870,7 +1848,6 @@ function paperBat(k, x, y, s, rot = 0) {
     + `<path d="M-.06 -.09L-.05 -.17L-.02 -.1ZM.06 -.09L.05 -.17L.02 -.1Z" fill="${nyC(k, '#2a2430')}"/><circle cx="-.03" cy="-.04" r=".016" fill="#f2c43a"/><circle cx=".03" cy="-.04" r=".016" fill="#f2c43a"/></g>`);
 }
 const HALLOWEEN = {
-  floor: () => {},
   frame: (dk, rid, lit) => {
     const [ax, bx] = nyEnds(rid), mx = (ax + bx) / 2, y0 = NY_PIN_Y + 4, cy = y0 + 32, R = 21, glow = lit;
     dk.line([[mx, y0], [mx, cy - R * 0.8]], nyC(dk, '#3a3430'), 0.9, { sh: true });
@@ -1926,7 +1903,6 @@ export function witchSVG({ flip = false } = {}) {
 
 // ── Batch 4: Bonfire Night (English Hedgerow), Thanksgiving (the US homes) and Hanukkah (every home, off at first) ──
 const BONFIRE_NIGHT = {
-  floor: () => {},
   frame: (dk, rid, lit) => {
     // an old tin storm lantern with a candle, hung on a hook from the middle of the beam, lit after dark, and sparklers
     const [ax, bx] = nyEnds(rid), mx = (ax + bx) / 2, y0 = NY_PIN_Y + 4, top = y0 + 32, w = 32, h = 44, glow = lit;
@@ -1986,7 +1962,6 @@ function cornEar(k, x, y, len, rot, cols) {
 }
 const CORN = [['#b8402a', '#e8a02a', '#7a2a4a', '#f2d06a'], ['#e8b84a', '#c8682a', '#f2d88a', '#8a3a2a'], ['#6a2a5a', '#c8402a', '#e8c06a', '#3a2a4a']];
 const THANKSGIVING = {
-  floor: () => {},
   afterLights: true,   // the husks fan up past the porch lights, so the bundle hangs in front of them
   frame: (dk, rid) => {
     // three ears of dried flint corn tied in a bundle by their husks, with a few oak leaves, hung from the middle of the beam
@@ -2050,14 +2025,13 @@ function paperStar6(k, x, y, r, col, rot = 0) {
   k.raw(`<g><path d="M${tri(0)}ZM${tri(60)}Z" transform="translate(.8 1.3)" fill="#1f1820" opacity=".18"/>${facets}<path d="${outline}Z" fill="none" stroke="${nyC(k, d)}" stroke-width=".7" stroke-linejoin="round"/></g>`);
 }
 const HANUKKAH = {
-  floor: () => {},
   frame: (dk, rid, lit, year, opts = {}) => {
     // a garland of blue and white folded paper stars on twine across the middle of the beam, the middle one biggest, the end
     // ones on longer strings so they hang clear of the porch lights
-    const [ax, bx] = nyEnds(rid), y0 = NY_PIN_Y + 4, mx = (ax + bx) / 2, pts = swagPts([ax, y0], [bx, y0], 22, 28);
+    const [ax, bx] = nyEnds(rid), y0 = NY_PIN_Y + 4, pts = swagPts([ax, y0], [bx, y0], 22, 28);
     twine(dk, pts, '#d8d2c8');
     for (let i = 0; i < 7; i++) { const t = (i + 0.5) / 7, [x, y] = atSwag(pts, t), big = i === 3, r = big ? 15 : 9, drop = big ? 5 : 3 + 14 * ((i - 3) / 3) ** 2; dk.line([[x, y], [x, y + drop]], nyC(dk, '#d8d2c8'), 0.6); paperStar6(dk, x, y + drop + r, r, i % 2 ? '#f6f4ee' : '#3a6ac8', (i * 7) % 11 - 5); }
-    for (const x of [ax, bx]) pin(dk, x, y0); void mx;
+    for (const x of [ax, bx]) pin(dk, x, y0);
     // a menorah on a little shelf on the post: eight candles in a row and the helper candle raised in the middle; one
     // more lit each night, from right to left, the helper always lit
     const night = Math.max(1, Math.min(8, opts.night || 8)), sx = POST_X - 30, sy = 132, lw = 46;
@@ -2130,7 +2104,7 @@ export const HOLIDAY_ART = { christmas: CHRISTMAS, new_year: NEW_YEAR, valentine
 function holidayFloor(k, hol) {
   const art = HOLIDAY_ART[hol];
   if (!art) return;
-  decorLayer(k, 'floor', (dk) => art.floor(dk, k.rid));
+  decorLayer(k, 'floor', (dk) => art.floor?.(dk, k.rid));
 }
 function holidayFrame(k, hol, lit, year, night) {
   const art = HOLIDAY_ART[hol];
@@ -3011,173 +2985,18 @@ export function porchSVG({ regionId, timeOfDay = 'day', season, rail = true, lig
 }
 
 // ───────────────────────── feeder cam backdrops ─────────────────────────
-// camBackdropSVG(locationId, { regionId, timeOfDay }) -> the third, non-editable depth of the livestream cam: an
-// out-of-focus natural background (soft shapes, a heavy blur and bokeh), 400x300, "xMidYMid slice".
-// locationId: 'backyard' (lawn, fence, a shrub border) | 'woodland_edge' (meadow meeting a tree line) |
-// 'deep_forest' (mossy trunks and shafts of light). The region's palette tints the sky and the greens.
 const CAM_TOD = { dawn: ['#f6b9a4', 0.18], day: null, dusk: ['#e0805a', 0.22], night: ['#1b2550', 0.5] };
-const camCache = new Map();
 function camRnd(seed) { let a = 2166136261 >>> 0; for (const ch of String(seed)) a = Math.imul(a ^ ch.charCodeAt(0), 16777619); return () => { a = (a + 0x6d2b79f5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
 function camMix(a, b, k) {
   const p = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16));
   const A = p(a), B = p(b);
   return '#' + A.map((v, i) => Math.round(v + (B[i] - v) * k).toString(16).padStart(2, '0')).join('');
 }
-export function camBackdropSVG(locationId = 'backyard', { regionId = 'eastern_backyard', timeOfDay = 'day', palette } = {}) {
-  const key = `${locationId}|${regionId}|${timeOfDay}`;
-  if (camCache.has(key)) return camCache.get(key);
-  const pal = palette || CAM_PAL[regionId] || CAM_PAL.eastern_backyard;
-  const r = camRnd(key), id = 'cb' + (++UID);
-  const WD = 400, HT = 300;
-  const sky = locationId === 'deep_forest' ? camMix(pal.sky, '#4f6b4a', 0.55) : pal.sky;
-  const green = pal.ground, greenD = camMix(pal.ground, '#1f2a1c', 0.35), greenL = camMix(pal.ground, '#f4f0d8', 0.3);
-  let far = '', mid = '', bokeh = '';
-  if (locationId === 'backyard') {
-    far += `<rect x="0" y="150" width="${WD}" height="150" fill="${greenL}"/>`;
-    for (let i = 0; i < 7; i++) { const x = i * 64 + r() * 20; far += `<ellipse cx="${x}" cy="${120 + r() * 20}" rx="${50 + r() * 30}" ry="${40 + r() * 20}" fill="${camMix(green, sky, 0.25 + r() * 0.2)}"/>`; }
-    // a soft picket fence and the corner of a shed
-    far += `<rect x="250" y="60" width="120" height="90" fill="${camMix(pal.accent, '#f4efe2', 0.55)}"/><path d="M240 64 L310 30 L380 64 Z" fill="${camMix(pal.accent, '#3b2f2a', 0.2)}"/>`;
-    for (let x = -10; x < WD; x += 22) mid += `<rect x="${x}" y="${132 + (x % 3)}" width="14" height="46" rx="5" fill="#f4efe2" opacity=".9"/>`;
-    mid += `<rect x="0" y="146" width="${WD}" height="6" fill="#efe8da" opacity=".9"/>`;
-    for (let i = 0; i < 5; i++) mid += `<ellipse cx="${r() * WD}" cy="${176 + r() * 12}" rx="${30 + r() * 30}" ry="${18 + r() * 10}" fill="${camMix(green, '#2f4a2a', 0.2 + r() * 0.2)}"/>`;
-  } else if (locationId === 'woodland_edge') {
-    far += `<rect x="0" y="160" width="${WD}" height="140" fill="${camMix(greenL, '#e8d9a0', 0.25)}"/>`;
-    for (let i = 0; i < 9; i++) { const x = i * 50 + r() * 20; far += `<rect x="${x}" y="40" width="${8 + r() * 10}" height="140" fill="${camMix('#6b5a48', sky, 0.35)}"/><ellipse cx="${x + 6}" cy="${60 + r() * 40}" rx="${36 + r() * 20}" ry="${44 + r() * 20}" fill="${camMix(green, sky, 0.18 + r() * 0.2)}"/>`; }
-    for (let i = 0; i < 12; i++) mid += `<ellipse cx="${r() * WD}" cy="${168 + r() * 20}" rx="${10 + r() * 16}" ry="${6 + r() * 6}" fill="${camMix('#e8d9a0', green, r() * 0.6)}"/>`;
-    for (let i = 0; i < 6; i++) mid += `<circle cx="${r() * WD}" cy="${170 + r() * 20}" r="${2 + r() * 2}" fill="${['#fbf6ea', '#f2c14e', '#eba59c'][i % 3]}"/>`;
-  } else {
-    far += `<rect x="0" y="150" width="${WD}" height="150" fill="${camMix(greenD, '#3a3a24', 0.3)}"/>`;
-    for (let i = 0; i < 6; i++) far += `<path d="M${40 + i * 70 + r() * 20} 0 L${10 + i * 70} 300 L${90 + i * 70} 300 Z" fill="#fff6d0" opacity=".07"/>`;
-    for (let i = 0; i < 11; i++) { const x = i * 38 + r() * 14, w = 12 + r() * 22; far += `<rect x="${x}" y="-10" width="${w}" height="220" fill="${camMix('#4a3b2c', sky, 0.15 + r() * 0.35)}"/>`; }
-    for (let i = 0; i < 8; i++) mid += `<ellipse cx="${r() * WD}" cy="${40 + r() * 60}" rx="${50 + r() * 40}" ry="${28 + r() * 20}" fill="${camMix(greenD, sky, r() * 0.3)}" opacity=".9"/>`;
-    for (let i = 0; i < 6; i++) mid += `<ellipse cx="${r() * WD}" cy="${190 + r() * 20}" rx="${30 + r() * 30}" ry="${14 + r() * 8}" fill="${camMix(green, '#9cb67a', 0.3)}"/>`;
-  }
-  // bokeh: soft out-of-focus light dots
-  for (let i = 0; i < 16; i++) { const rr = 5 + r() * 12; bokeh += `<circle cx="${r() * WD}" cy="${r() * 200}" r="${rr}" fill="${timeOfDay === 'night' ? '#ffe7a8' : '#fffbe8'}" opacity="${0.12 + r() * 0.22}"/>`; }
-  const tint = CAM_TOD[timeOfDay] ? `<rect width="${WD}" height="${HT}" fill="${CAM_TOD[timeOfDay][0]}" opacity="${CAM_TOD[timeOfDay][1]}"/>` : '';
-  const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${WD} ${HT}" preserveAspectRatio="xMidYMid slice" aria-hidden="true">`
-    + `<defs><linearGradient id="${id}s" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${camMix(sky, '#ffffff', 0.25)}"/><stop offset="1" stop-color="${sky}"/></linearGradient>`
-    + `<filter id="${id}b" x="-10%" y="-10%" width="120%" height="120%"><feGaussianBlur stdDeviation="5"/></filter><filter id="${id}c" x="-10%" y="-10%" width="120%" height="120%"><feGaussianBlur stdDeviation="2.5"/></filter></defs>`
-    + `<rect width="${WD}" height="${HT}" fill="url(#${id}s)"/><g filter="url(#${id}b)">${far}</g><g filter="url(#${id}c)">${mid}</g>${bokeh}${tint}</svg>`;
-  if (camCache.size > 40) camCache.clear();
-  camCache.set(key, svg);
-  return svg;
-}
 const CAM_PAL = {
   eastern_backyard: { sky: '#bfdcec', ground: '#7fa468', accent: '#c8452f' }, pacific_coast: { sky: '#c3d6d8', ground: '#4f7566', accent: '#e2903a' },
   desert_canyon: { sky: '#f3d2a2', ground: '#9a8a5a', accent: '#3f9a94' }, english_hedgerow: { sky: '#cfd9dc', ground: '#6f9160', accent: '#d9673c' },
   rainforest_lodge: { sky: '#bfe3cf', ground: '#2f7a55', accent: '#ef5d8a' }, outback_station: { sky: '#f6c9a0', ground: '#9a7a48', accent: '#e77f9c' },
 };
-
-// camNearBackdropSVG(locationId, { regionId, timeOfDay }) -> the feeder cam's backdrop shot CLOSE: the lens is a
-// metre from the food, so the background is big soft shapes right behind the setup (a fence and a climbing rose in the
-// Back Garden, fat tree trunks and ferns at the Woodland Edge, a huge mossy trunk in the Deep Forest), heavily blurred,
-// with bokeh. It gets greener and closer from the garden to the forest. 400x300, "xMidYMax slice" (the cam crops the top).
-const nearCache = new Map();
-export function camNearBackdropSVG(locationId = 'backyard', { regionId = 'eastern_backyard', timeOfDay = 'day', palette } = {}) {
-  const key = `${locationId}|${regionId}|${timeOfDay}`;
-  if (nearCache.has(key)) return nearCache.get(key);
-  const pal = palette || CAM_PAL[regionId] || CAM_PAL.eastern_backyard;
-  const r = camRnd('near' + key), id = 'cn' + (++UID);
-  const WD = 400, HT = 300;
-  const green = pal.ground, greenD = camMix(pal.ground, '#1f2a1c', 0.4), greenL = camMix(pal.ground, '#f4f0d8', 0.35);
-  let sky = pal.sky, far = '', near = '', bokeh = '', glow = '#fffbe8';
-  if (locationId === 'backyard') {
-    // far: soft garden trees; near: a big weathered fence right behind the step with a climbing rose and a shrub
-    far += `<rect x="0" y="130" width="${WD}" height="170" fill="${greenL}"/>`;
-    for (let i = 0; i < 8; i++) far += `<ellipse cx="${i * 58 + r() * 20}" cy="${70 + r() * 30}" rx="${46 + r() * 26}" ry="${40 + r() * 18}" fill="${camMix(green, sky, 0.2 + r() * 0.25)}"/>`;
-    const fence = camMix(pal.accent, '#efe6d6', 0.72), fenceD = camMix(fence, '#5a4636', 0.25);
-    for (let x = -6; x < WD + 30; x += 44) near += `<path d="M${x} 236 L${x} ${92 + (x % 7)} L${x + 17} ${78 + (x % 5)} L${x + 34} ${92 + (x % 7)} L${x + 34} 236 Z" fill="${fence}"/><path d="M${x + 30} 236 L${x + 30} 96 L${x + 34} 96 L${x + 34} 236 Z" fill="${fenceD}" opacity=".5"/>`;
-    near += `<rect x="-10" y="118" width="${WD + 20}" height="12" fill="${fenceD}" opacity=".7"/><rect x="-10" y="196" width="${WD + 20}" height="12" fill="${fenceD}" opacity=".7"/>`;
-    near += `<ellipse cx="40" cy="214" rx="90" ry="62" fill="${camMix(green, '#2f4a2a', 0.25)}"/><ellipse cx="370" cy="226" rx="80" ry="50" fill="${camMix(green, '#2f4a2a', 0.15)}"/>`;
-    for (let i = 0; i < 9; i++) near += `<ellipse cx="${250 + r() * 140}" cy="${100 + r() * 90}" rx="${16 + r() * 18}" ry="${12 + r() * 12}" fill="${camMix(green, '#3d5a32', 0.3)}"/>`;
-    for (let i = 0; i < 12; i++) near += `<circle cx="${240 + r() * 160}" cy="${96 + r() * 110}" r="${5 + r() * 6}" fill="${['#e88a8a', '#f4b6b0', '#d96a6f'][i % 3]}"/>`;
-    for (let i = 0; i < 8; i++) near += `<circle cx="${r() * 120}" cy="${180 + r() * 60}" r="${4 + r() * 5}" fill="${['#fbf6ea', '#f2c14e'][i % 2]}"/>`;
-    near += `<rect x="-10" y="236" width="${WD + 20}" height="70" fill="${camMix(green, '#9cb67a', 0.25)}"/>`;
-  } else if (locationId === 'woodland_edge') {
-    sky = camMix(pal.sky, '#e9f0c8', 0.35); glow = '#fff3c4';
-    far += `<rect x="0" y="150" width="${WD}" height="150" fill="${camMix(greenL, '#e8d9a0', 0.3)}"/>`;
-    for (let i = 0; i < 9; i++) far += `<ellipse cx="${i * 50 + r() * 20}" cy="${50 + r() * 60}" rx="${40 + r() * 24}" ry="${44 + r() * 24}" fill="${camMix(green, sky, 0.15 + r() * 0.25)}"/>`;
-    for (let i = 0; i < 6; i++) far += `<rect x="${i * 72 + r() * 30}" y="20" width="${8 + r() * 8}" height="170" fill="${camMix('#6b5a48', sky, 0.4)}"/>`;
-    // two fat trunks close behind, a sunny gap between, ferns at their feet
-    for (const [x, w] of [[-14, 78], [300, 92]]) near += `<rect x="${x}" y="-10" width="${w}" height="260" fill="${camMix('#5a4636', green, 0.2)}"/><rect x="${x + w * 0.62}" y="-10" width="${w * 0.22}" height="260" fill="${camMix('#5a4636', '#fff3c4', 0.25)}"/>`;
-    near += `<rect x="168" y="-10" width="26" height="240" fill="${camMix('#6b5a48', sky, 0.25)}"/>`;
-    for (let i = 0; i < 10; i++) near += `<ellipse cx="${r() * WD}" cy="${-10 + r() * 60}" rx="${40 + r() * 30}" ry="${24 + r() * 16}" fill="${camMix(green, '#3d5a32', 0.15 + r() * 0.2)}"/>`;
-    for (let i = 0; i < 14; i++) near += `<ellipse cx="${r() * WD}" cy="${200 + r() * 40}" rx="${24 + r() * 24}" ry="${14 + r() * 12}" fill="${camMix(green, '#4f7a3a', r() * 0.5)}"/>`;
-    for (let i = 0; i < 9; i++) near += `<circle cx="${80 + r() * 240}" cy="${170 + r() * 50}" r="${3 + r() * 3}" fill="${['#fbf6ea', '#f2c14e', '#c9b7e8'][i % 3]}"/>`;
-  } else {
-    sky = camMix(pal.sky, '#3f5a3a', 0.6); glow = '#f6f0b0';
-    far += `<rect x="0" y="0" width="${WD}" height="${HT}" fill="${camMix(greenD, '#2a3a26', 0.3)}"/>`;
-    for (let i = 0; i < 9; i++) { const x = i * 48 + r() * 16, w = 16 + r() * 24; far += `<rect x="${x}" y="-10" width="${w}" height="200" fill="${camMix('#3e3226', sky, 0.2 + r() * 0.3)}"/>`; }
-    for (let i = 0; i < 5; i++) far += `<path d="M${60 + i * 80 + r() * 20} -10 L${20 + i * 80} 300 L${110 + i * 80} 300 Z" fill="#fff6d0" opacity=".09"/>`;
-    // a huge fallen trunk furred with moss, right behind the setup
-    near += `<path d="M-20 116 Q200 96 420 112 L420 222 Q200 230 -20 224 Z" fill="${camMix('#3e5a2c', green, 0.35)}"/>`;
-    near += `<path d="M-20 116 Q200 96 420 112 L420 134 Q200 120 -20 140 Z" fill="${camMix('#8fb36a', green, 0.3)}"/>`;
-    for (let i = 0; i < 18; i++) near += `<ellipse cx="${r() * WD}" cy="${120 + r() * 90}" rx="${12 + r() * 20}" ry="${6 + r() * 8}" fill="${camMix('#7fa45a', '#3e5a2c', r())}"/>`;
-    near += `<ellipse cx="300" cy="150" rx="34" ry="9" fill="#c99a63"/><ellipse cx="300" cy="146" rx="26" ry="5" fill="#e0bb84"/>`;
-    for (let i = 0; i < 14; i++) near += `<ellipse cx="${r() * WD}" cy="${222 + r() * 40}" rx="${26 + r() * 26}" ry="${14 + r() * 12}" fill="${camMix(green, '#3d6a32', r() * 0.6)}"/>`;
-  }
-  for (let i = 0; i < 18; i++) { const rr = 5 + r() * 13; bokeh += `<circle cx="${r() * WD}" cy="${30 + r() * 190}" r="${rr}" fill="${timeOfDay === 'night' ? '#ffe7a8' : glow}" opacity="${0.1 + r() * 0.22}"/>`; }
-  const tint = CAM_TOD[timeOfDay] ? `<rect width="${WD}" height="${HT}" fill="${CAM_TOD[timeOfDay][0]}" opacity="${CAM_TOD[timeOfDay][1]}"/>` : '';
-  const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${WD} ${HT}" preserveAspectRatio="xMidYMax slice" aria-hidden="true">`
-    + `<defs><linearGradient id="${id}s" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${camMix(sky, '#ffffff', 0.3)}"/><stop offset="1" stop-color="${sky}"/></linearGradient>`
-    + `<filter id="${id}b" x="-10%" y="-10%" width="120%" height="120%"><feGaussianBlur stdDeviation="7"/></filter><filter id="${id}c" x="-10%" y="-10%" width="120%" height="120%"><feGaussianBlur stdDeviation="3.2"/></filter></defs>`
-    + `<rect width="${WD}" height="${HT}" fill="url(#${id}s)"/><g filter="url(#${id}b)">${far}</g><g filter="url(#${id}c)">${near}</g>${bokeh}${tint}</svg>`;
-  if (nearCache.size > 40) nearCache.clear();
-  nearCache.set(key, svg);
-  return svg;
-}
-
-// camSetupBackdropSVG(locationId, { regionId, timeOfDay, stageId }) -> the feeder cam's close backdrop (camNearBackdropSVG)
-// with a blurred layer that belongs to the setup and the place, so a new setup changes the mood even before the cam
-// moves to a new location: a birch by the fence for the Mossy Log, hollyhocks for the Stump Spread, an ivy arbour for
-// the Woodland Buffet, a lilac and a weeping willow for the Forest Banquet. The Woodland Edge also gets its warm low sun
-// (a golden wash and light shafts through the trunks), so it reads sunny instead of murky.
-const setupCache = new Map();
-export function camSetupBackdropSVG(locationId = 'backyard', { regionId = 'eastern_backyard', timeOfDay = 'day', stageId = 'tray' } = {}) {
-  const base = camNearBackdropSVG(locationId, { regionId, timeOfDay });
-  const key = `${locationId}|${regionId}|${timeOfDay}|${stageId}`;
-  if (setupCache.has(key)) return setupCache.get(key);
-  const pal = CAM_PAL[regionId] || CAM_PAL.eastern_backyard, green = pal.ground;
-  const r = camRnd('setup' + key), id = 'cs' + (++UID);
-  let o = '', sharp = '';
-  if (locationId === 'backyard') {
-    if (stageId === 'log_table') {
-      // a young birch just behind the fence on the left, its leaves catching the light
-      o += `<rect x="58" y="-10" width="20" height="250" fill="#ece6da"/><path d="M60 40 h10 M64 90 h12 M60 150 h8 M66 200 h10" stroke="#3b3430" stroke-width="4"/>`;
-      for (let i = 0; i < 16; i++) o += `<ellipse cx="${10 + r() * 150}" cy="${-10 + r() * 90}" rx="${18 + r() * 16}" ry="${12 + r() * 10}" fill="${camMix(green, '#c9d98a', 0.2 + r() * 0.4)}"/>`;
-    } else if (stageId === 'stump_spread') {
-      // hollyhocks along the fence: tall spires of pink and cream
-      for (const [x, c] of [[30, '#e99ab0'], [92, '#f4e3c2'], [318, '#d9748f'], [372, '#f2b9c6']]) {
-        o += `<rect x="${x - 2}" y="70" width="4" height="170" fill="${camMix(green, '#3d5a32', 0.3)}"/>`;
-        for (let k = 0; k < 7; k++) o += `<circle cx="${x + (k % 2 ? 8 : -8)}" cy="${80 + k * 21}" r="${14 - k * 0.8}" fill="${c}"/>`;
-      }
-    } else if (stageId === 'garden_buffet') {
-      // an ivy-covered arbour arching over the plank, the fence half hidden
-      o += `<path d="M20 250 L20 60 Q200 -30 380 60 L380 250" fill="none" stroke="#8a6644" stroke-width="16"/>`;
-      for (let i = 0; i < 34; i++) { const t = r(), x = 20 + t * 360, y = 60 - Math.sin(t * Math.PI) * 70 + (r() - 0.3) * 40; o += `<ellipse cx="${x}" cy="${y}" rx="${10 + r() * 10}" ry="${7 + r() * 6}" fill="${camMix(green, '#2f5a2a', 0.2 + r() * 0.3)}"/>`; }
-      for (let i = 0; i < 14; i++) o += `<ellipse cx="${(i % 2 ? 380 : 20) + (r() - 0.5) * 30}" cy="${80 + r() * 160}" rx="${9 + r() * 8}" ry="${6 + r() * 6}" fill="${camMix(green, '#2f5a2a', 0.3)}"/>`;
-    } else if (stageId === 'grand_banquet') {
-      // a lilac bush and the long curtain of a weeping willow
-      for (let i = 0; i < 40; i++) o += `<path d="M${200 + i * 6} -10 Q${190 + i * 6 + r() * 10} 80 ${180 + i * 6} ${120 + r() * 80}" stroke="${camMix(green, '#b8cf74', 0.3 + r() * 0.3)}" stroke-width="${3 + r() * 3}" fill="none"/>`;
-      for (let i = 0; i < 22; i++) o += `<ellipse cx="${10 + r() * 140}" cy="${90 + r() * 110}" rx="${8 + r() * 10}" ry="${10 + r() * 12}" fill="${['#b69ad6', '#cdb6e6', '#9d7fc4'][i % 3]}"/>`;
-    }
-  } else if (locationId === 'woodland_edge') {
-    // the low sun through the trunks: light shafts, a warm haze, a bright meadow gap
-    for (let i = 0; i < 4; i++) o += `<path d="M${120 + i * 50} -20 L${70 + i * 60} 320 L${110 + i * 62} 320 L${150 + i * 50} -20 Z" fill="#fff4c8" opacity=".22"/>`;
-    o += `<ellipse cx="230" cy="150" rx="120" ry="70" fill="#fff1b8" opacity=".35"/>`;
-    sharp += `<rect width="400" height="300" fill="url(#${id}g)"/>`;
-  }
-  if (!o && !sharp) { setupCache.set(key, base); return base; }
-  const defs = `<defs><filter id="${id}b" x="-10%" y="-10%" width="120%" height="120%"><feGaussianBlur stdDeviation="5"/></filter>`
-    + `<radialGradient id="${id}g" cx=".62" cy=".25" r=".8"><stop offset="0" stop-color="#fff6d2" stop-opacity=".45"/><stop offset=".55" stop-color="#ffe9a8" stop-opacity=".18"/><stop offset="1" stop-color="#ffe9a8" stop-opacity="0"/></radialGradient></defs>`;
-  // drawn over the base's time-of-day tint, so it fades with the light instead of being tinted twice
-  const op = { night: 0.3, dusk: 0.7, dawn: 0.8 }[timeOfDay] || 0.9;
-  const svg = base.replace(/<\/svg>$/, `${defs}<g filter="url(#${id}b)" opacity="${op}">${o}</g>${timeOfDay === 'night' ? '' : sharp}</svg>`);
-  if (setupCache.size > 40) setupCache.clear();
-  setupCache.set(key, svg);
-  return svg;
-}
 
 // ───────────── v9: three clearly different places for the feeder cam ─────────────
 // camPlaceSVG(locationId, { regionId, timeOfDay }) -> the cam's backdrop (400x300, "xMidYMax slice"), out of focus:

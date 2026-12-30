@@ -204,7 +204,7 @@ const OWLS = {
     tuft: null,
     eye: { iris: '#9a5e2e', r: 0.22, ring: '#c88a48' }, bill: '#f0a530', face: 'black', lobe: 0.45,
     pal: { up: '#2b2725', under: '#f6f2ea', wing: '#38322f', tail: '#262220', disc: '#211d1b', rim: '#f6f2ea', mark: '#262220', bar: '#262220', spot: '#f6f2ea', brow: '#f6f2ea', leg: '#e8e2d6', toe: '#f0a530' },
-    under: 'barred', back: 'none', wingM: 'sooty', scap: 'none', tailM: 'whitebars', toesBare: 1,
+    under: 'barred', back: 'none', wingM: 'sooty', scap: 'none', tailM: 'whitebars',
   },
   australian_boobook: {
     name: 'Australian Boobook', k: 0.94, best: 'sing', prop: 'gum', call: 'boobook',
@@ -248,9 +248,9 @@ const KEEP_COLOUR = new Set(['toe']); // bare toes keep their colour (eyes and b
 // ───────────────────────── poses ─────────────────────────
 function poseSpec(pose, c) {
   const d = c.dim, scr = !!c.tuft;
-  const P = { tilt: 4, bw: d.bw, bh: d.bh, hw: d.hw, hh: d.hh, hdx: 0.5, hdy: 0, headRot: 0, yaw: 0.06, eye: 'open', puff: 0, tufts: null, bill: 'shut', tailA: 98, tuft: (c.tuftPose && c.tuftPose[pose]) ?? 0.4 };
+  const P = { tilt: 4, bw: d.bw, bh: d.bh, hw: d.hw, hh: d.hh, hdx: 0.5, hdy: 0, headRot: 0, yaw: 0.06, eye: 'open', puff: 0, tufts: null, bill: 'shut', tuft: (c.tuftPose && c.tuftPose[pose]) ?? 0.4 };
   // peering down: the body stays upright; only the head drops a little and cocks forward, the face low in it, eyes down
-  if (pose === 'peck') Object.assign(P, { tilt: 6, hdx: 2.2, hdy: 2.4, headRot: 14, yaw: 0.28, tailA: 94, look: 1, down: 1 });
+  if (pose === 'peck') Object.assign(P, { tilt: 6, hdx: 2.2, hdy: 2.4, headRot: 14, yaw: 0.28, look: 1, down: 1 });
   if (pose === 'sing') { // calling: head raised, bill open, the throat swelling (a hooter leans forward into it)
     const lean = c.call === 'hoot' || c.call === 'boobook';
     Object.assign(P, { tilt: lean ? 9 : 4, hdx: lean ? 2.4 : 0.5, hdy: lean ? -0.6 : -2, headRot: lean ? -6 : -11, puff: 1, bill: 'open', yaw: lean ? 0.16 : 0.08 });

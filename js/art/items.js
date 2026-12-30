@@ -32,7 +32,6 @@
 //   ITEM_PERCH[itemId]  -> { x, y } fractions of the box where a small bird's feet can rest
 //   ITEM_PERCH2[itemId] -> { x, y } the second seat of a two-seat piece
 //                          (feeders, furniture, toys), or undefined (seed, camera gear)
-//   ITEM_HANGS[itemId]  -> true when ITEM_MOUNT is 'hang' (kept for older callers)
 //
 // Wobble is seeded by the item id, so an item always looks the same. Ids inside the SVG are unique
 // per call.
@@ -573,7 +572,7 @@ DRAW.lantern = (k) => {
 DRAW.wind_chime = (k) => {
   k.hang(60, 16);
   const tubes = [[35, 46, C.metal], [47, 62, '#d9a066'], [73, 54, C.metal], [85, 40, '#d9a066']];
-  for (const [x, len] of tubes) k.L([[x, 22], [x, 32]], C.kraftD, 1, { smooth: false });
+  for (const [x] of tubes) k.L([[x, 22], [x, 32]], C.kraftD, 1, { smooth: false });
   k.L([[60, 22], [60, 92]], C.kraftD, 1, { smooth: false });
   for (const [x, len, c] of tubes) {
     k.R(x - 4, 31, 8, len, c, { r: 2 });
@@ -987,7 +986,6 @@ DRAW.parabolic_mic = (k) => {
 // wears it in its own art: small touches that add up, never a badge. Each level keeps the ones before it. They are
 // drawn after the piece (so the plain piece is byte-identical at tier 0) and stay clear of where birds stand
 // (ITEM_PERCH / ITEM_PERCH2) and inside the 120 box, so the piece keeps its size and place on the porch.
-const RIB = ['#c8553d', '#f2c14e', '#5f9ea0', '#eba59c', '#9ec4de'];
 /** a small tied bow: two loops, a knot and two short tails */
 function bow(k, x, y, s = 1, col = C.red) {
   const d = shade(col, -0.3);
@@ -1297,8 +1295,6 @@ const RING_Y = { porch_swing: 3.6 };
 export const ITEM_ANCHOR = Object.fromEntries(Object.entries(ITEM_MOUNT).map(([id, m]) => [id,
   m === 'hang' ? { x: 0.5, y: (RING_Y[id] ?? 6.5) / VB } : { x: FOOT[id][0] / VB, y: FOOT[id][1] / VB }]));
 
-/** Items that hang from a hook (see ITEM_MOUNT). */
-export const ITEM_HANGS = Object.fromEntries(Object.entries(ITEM_MOUNT).filter(([, m]) => m === 'hang').map(([id]) => [id, true]));
 
 function unknownItem(k) {
   k.R(24, 30, 72, 66, C.kraft, { r: 4 });
@@ -1482,7 +1478,7 @@ ${[0, 1, 2, 3].map(i => `<path d="M${22 + i * 16} 38 q4 2 0 6" stroke="#2d2826" 
 
 // ───────────────────────── feeder cam: vessels, foods, supports, decor, critters ─────────────────────────
 // The live cam is an eye-level shot built from three depth layers (see studio.js): a blurred location backdrop
-// (scenery.js camBackdropSVG), the BACK layer (a shelf or branch, vessels at CAM.back.s scale) and the FRONT layer
+// (scenery.js camPlaceSVG), the BACK layer (a shelf or branch, vessels at CAM.back.s scale) and the FRONT layer
 // (vessels on a step, log, stumps or plank). Both editable layers come from camLayerSVG() in one 400x300 viewBox.
 //
 //   CAM                                        -> {W, H, top}: the 400x300 scene; the cam frame crops its top `top` units
@@ -1492,7 +1488,6 @@ ${[0, 1, 2, 3].map(i => `<path d="M${22 + i * 16} 38 q4 2 0 6" stroke="#2d2826" 
 //   Every setup has its own close, eye-level framing (VIEW below): one vessel fills the frame on the Porch Step, and
 //   each tier stands on its own dominant support (porch step, fallen mossy log, two stumps, a plank, a giant log).
 //   camFoodSVG(cell, { fill, size })           -> a standalone icon of a nook of that food (setup chips)
-//   camFoodG(cell, fill, w, seed)              -> <g> of a food pile, base centred on (0,0), w wide (scene use)
 //   vesselSVG(vesselId, { size, nooks, foods, roof }) -> a standalone vessel card icon (foods: [{cell, fill}] per nook)
 //   vesselNooks(vesselId, nooks)               -> [{x, y, w}] nook points in the vessel's own coords (base centre at 0,0)
 //   camLayerSVG({ stage, layer, vessels, foods, roofs, decor, sign, tod, select }) -> the layer's <svg> (piles in <g data-pile="spot">)
@@ -1508,10 +1503,7 @@ let CUID = 0;
 
 // ---- food in a nook ----
 const FOOD_TINT = { mixed_seed: '#d9b26b', sunflower: '#45403c', nyjer: '#2a2722', suet_cake: '#f1e3bf', nectar: '#e8574a', orange_halves: C.orange, mealworms: '#d6ab5e' };
-/** A food pile, base centred at (0,0), `w` wide, shrinking with fill 0..1. Each food has its own shape and colour. */
-export function camFoodG(cell, fill = 1, w = 34, seed = 'x') {
-  return `<g>${camFoodInner(cell, fill, w, seed)}</g>`;
-}
+/** The inside of a food pile, base centred at (0,0), `w` wide, shrinking with fill 0..1. Each food has its own shape and colour. */
 export function camFoodInner(cell, fill = 1, w = 34, seed = 'x') {
   if (!cell) return '';
   const fl = Math.max(0, Math.min(1, fill));

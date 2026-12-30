@@ -15,8 +15,8 @@
 // hammer, hummingbirds hover on blurred wings, some birds hang upside down, others stride, hop, fan a tail or crest,
 // carry something, and each has its own resting expression and its own call marks when it sings.
 //
-// All birds are drawn in a 120x120 box facing right, feet resting at (BIRD_FEET.x, BIRD_FEET.y)
-// (fractions of the box) in every standing pose, so poses can be swapped in place.
+// All birds are drawn in a 120x120 box facing right, feet resting at (FEET_X, GROUND)
+// in every standing pose, so poses can be swapped in place.
 // SVGs are self-contained (ids are unique per call) with a transparent background.
 // Add the `.sticker` class from base.css around/on the svg for the white die-cut border.
 
@@ -29,8 +29,6 @@ const VB = 120;
 const GROUND = 100;
 const FEET_X = 56;
 const BASE_SCALE = 1.18; // birds are modelled small, then scaled up about their feet to fill the box
-/** Where the feet rest, as fractions of the svg box (before `flip`; mirrored x is 1 - x). */
-export const BIRD_FEET = { x: FEET_X / VB, y: GROUND / VB };
 
 const INK = '#3b2f2a';
 const K = '#2d2826'; // black paper
@@ -206,8 +204,7 @@ const TAIL_DEF = { len: 21, w0: 5.2, w1: 4.8, end: 'notch', droop: 8 };
 const BILL_DEF = { L: 0.45, D: 0.3, c: K };
 
 const WOODPECKER = { bw: 26, bh: 17, hr: 14.5, tilt: 60, leg: 5, hx: 1.0, hy: 0.3, legC: '#6a6a6a' };
-const HUMMER = { bw: 16.5, bh: 13, hr: 12.2, tilt: 48, leg: 3.5, legC: '#3a3432', legW: 1.1, hx: 0.9, hy: 0.45, fit: [1.18, 0], flyFit: 1.05 };
-// the spinifex pigeon's breast band edge (body space): level across the front of the breast, curving down under the wing, d below the grey
+const HUMMER = { bw: 16.5, bh: 13, hr: 12.2, tilt: 48, leg: 3.5, legC: '#3a3432', legW: 1.1, hx: 0.9, hy: 0.45, fit: [1.18, 0] };
 // one of the spinifex pigeon's fine wing bars (folded-wing space): a short thin black crescent at (x, y), h tall, bowed back
 const SPX_BAR = (x, y, h) => ({ c: '#2a1f1a', p: [[x, y - h, 1], [x + 0.035, y - h * 0.5], [x + 0.045, y], [x + 0.035, y + h * 0.5], [x, y + h, 1], [x + 0.008, y + h * 0.5], [x + 0.014, y], [x + 0.008, y - h * 0.5]] });
 // a wing bar as a strap (folded-wing space): an even band w wide across the folded wing from (x0, y0) to (x1, y1), bowed back toward the tip by bow, its ends blunt; start it past the wing's top edge so the
@@ -229,14 +226,6 @@ const SPARROW_WING = (cov, dk, rust) => [[cov, 0.12, -0.3, 0.3, 0.5], // rusty l
   ['#4a3626', 0.82, 0.32, 0.26, 0.12, 8], ['#c9a27a', 0.7, 0.5, 0.24, 0.035, 8]];
 // lengthwise streaks (body space): each [x, y, angle] a thin lens len long, w wide, pointed at both ends and a little fuller toward its lower end; angle (deg) 90 runs straight down the body,
 // so a breast streak can follow the curve of the breast (about 105 down the front, flattening toward 150 along the belly)
-// a wing bar of covert tips (coal tit): a row of n joined rounded white tips from (x0, y0) to (x1, y1) in wing space, each tip d deep toward the wing tip, the row bowed by bow
-const TIPBAR = (c, x0, y0, x1, y1, n, d, bow = 0) => {
-  const L = Math.hypot(x1 - x0, y1 - y0), nx = (y1 - y0) / L, ny = -(x1 - x0) / L, P = (u, v, k) => { const b = bow * Math.sin(Math.PI * u) + v; return [x0 + (x1 - x0) * u + nx * b, y0 + (y1 - y0) * u + ny * b, k]; };
-  const p = [P(0, 0, 1), P(0.5, -d * 0.1), P(1, 0, 1)];
-  for (let i = n; i > 0; i--) { p.push(P(i / n, d * 0.72, 1), P((i - 0.25) / n, d * 0.95), P((i - 0.5) / n, d), P((i - 0.75) / n, d * 0.95)); }
-  p.push(P(0, d * 0.72, 1));
-  return { c, p };
-};
 // a zebra-barred back (body space): a bar at each x, its centre line bowed by bow about yc so the bars follow the curve of the body, w wide, from y0 down to y1 (a number, or a function of x for a lower edge that slopes)
 const ZEBRA = (c, xs, w, y0, y1, bow = 0.1, yc = -0.4) => xs.map((x0) => {
   const yb = typeof y1 === 'function' ? y1(x0) : y1, fr = [], bk = [];
@@ -269,7 +258,6 @@ const lstreaks = (c, list, len, w) => list.map(([x, y, a]) => {
   const d = [Math.cos(a * D2R), Math.sin(a * D2R)], n = [-d[1], d[0]], P = (u, v) => [x + d[0] * u * len + n[0] * v * w, y + d[1] * u * len + n[1] * v * w];
   return { c, p: [[...P(-0.5, 0), 1], P(-0.22, 0.32), P(0.1, 0.5), P(0.32, 0.42), [...P(0.5, 0), 1], P(0.32, -0.42), P(0.1, -0.5), P(-0.22, -0.32)] };
 });
-// Townsend's warbler head shapes (head space), black on him and olive on her: the crown from the bill back over the head, and the cheek patch round the eye
 // the white-throated sparrow's white throat (head space): from under the bill back below the cheek on a slant, down the side of the neck, its lower edge level just below the head
 const WTS_THROAT = [[0.94, 0.28, 1], [0.72, 0.38], [0.48, 0.47], [0.24, 0.56], [0.04, 0.67], [-0.1, 0.82], [-0.16, 1.12, 1], [0.4, 1.12], [0.8, 1.13], [1.4, 1.12, 1], [1.4, 0.28, 1]];
 // a band round the head (head space) between radii r0 and r1 from angle a0 to a1 (deg; 0 = toward the bill, 90 = straight down), as ARC's crescent tapering to a point at both ends (taper 0) or with rounded ends (taper 1)
@@ -1714,7 +1702,6 @@ function morphCfg(c, morph, id) {
 /** The extra looks a species can show: [{ id: 'f' | 'juv' | 'blue', label }]. Empty for species with one look. */
 export function birdVariants(speciesId) { return Object.entries(VARIANTS[speciesId] || OWL_VARIANTS[speciesId] || {}).map(([id, v]) => ({ id, label: v.label })); }
 
-const UNKNOWN = { body: '#b9a58c', marks: [under('#e9dcc6')], hc: '#b9a58c', wing: { c: '#9a866e' }, tail: { c: '#9a866e' } };
 
 // ───────────────────────── part builders ─────────────────────────
 function tailSVG(tc, ax, ay, droop, fan, uid) {
