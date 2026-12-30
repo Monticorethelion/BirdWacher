@@ -2,7 +2,6 @@
 // mount(el, ctx) builds the scene once, then a 1 s store subscription diffs visitors / gifts / panel
 // in place (by visitorId and giftId), so animations and taps survive the tick.
 import * as E from '../engine.js';
-import { count, withA, withThe } from '../ui.js';
 import { ITEM_BY_ID } from '../data/items.js';
 import { BIRD_BY_ID, BIRDS_BY_REGION, REGIONS } from '../data/birds.js';
 import { VIEW_BY_ID } from '../data/views.js';
@@ -15,9 +14,9 @@ import { openSigns, clueShare } from './signs.js';
 import { backdropSVG, porchLayersSVG, porchPlacement, PORCH_ANCHORS, seasonFxSVG, holidayFxSVG, flockSVG, batsSVG, witchSVG, moonSpot, holidayTapSpot } from '../art/scenery.js';
 import { itemSVG, ITEM_PERCH, ITEM_PERCH2, camBirdW, OWL_BOX_DOOR } from '../art/items.js';
 import { birdSVG, birdAnchor, birdHeldReach, keepsakeSVG } from '../art/bird.js';
-import { h, esc, openSheet, fmtNum, fmtDuration, shortTime, hash01, shortfall, reduceMotion } from '../ui.js';
+import { h, esc, openSheet, fmtNum, fmtDuration, shortTime, hash01, shortfall, reduceMotion, count, withA, withThe } from '../ui.js';
 import { ICONS } from '../art/icons.js';
-import { note, recentRecap } from './notify.js';
+import { note } from './notify.js';
 import { beforeNotes, hintLine, hintWord, legendWords } from './xwords.js';
 import { nickFor } from './nicknames.js';
 import { wandererCardHTML } from './chases.js';
@@ -1341,31 +1340,9 @@ export function mount(el, ctx) {
       if (grew && animate && !reduceMotion()) { pileEl.classList.remove('bump'); void pileEl.offsetWidth; pileEl.classList.add('bump'); }
     }
   }
-  function flyGift(res, fromEl) {
-    const r = fromEl.getBoundingClientRect();
-    if (res.coins) flyToHud(r, 'coins', Math.ceil(res.coins / 4));
-    if (res.trinkets) setTimeout(() => flyToHud(r, 'trinkets', res.trinkets), 120);
-    if (res.feathers) setTimeout(() => flyToHud(r, 'feathers', res.feathers), 240);
-  }
   function revealKeepsakes(list) {
     const next = () => { const k = list.shift(); if (k) showKeepsakeReveal(k.speciesId, k.keepsakeId, { onDone: next, go: ctx.go }); };
     next();
-  }
-  function collectOne(giftId, gel) {
-    const res = store.dispatch('collectGifts', { giftId });
-    if (!res.ok) { syncGifts(st()); return; }
-    flyGift(res, gel);
-    giftEls.delete(giftId);
-    gel.classList.add('picked');
-    setTimeout(() => gel.remove(), 380);
-    const bits = [];
-    if (res.coins) bits.push(`${res.coins} coin${res.coins === 1 ? '' : 's'}`);
-    if (res.trinkets) bits.push(`${res.trinkets} trinket${res.trinkets === 1 ? '' : 's'}`);
-    if (res.feathers) bits.push(`${res.feathers} golden feather${res.feathers === 1 ? '' : 's'}`);
-    const g = (res.gifts && res.gifts[0]) || {};
-    if (!res.keepsakes || !res.keepsakes.length) note(`From the ${birdName(g.speciesId)}: ${bits.join(', ') || 'a kind thought'}`);
-    else revealKeepsakes([...res.keepsakes]);
-    update();
   }
   function collectAll({ quiet = false } = {}) {
     const s = st();
@@ -1768,7 +1745,6 @@ export function mount(el, ctx) {
       const key = JSON.stringify([Math.round(fi.pct * 100), fi.itemId, fi.seedId, opts.map(o => [o.stock, o.buyCost, o.canRefill, Math.floor(o.need)]), feeders, s.coins]);
       if (key === lastKey) return;
       lastKey = key;
-      const loadedOpt = opts.find(o => o.loaded);
       const seedRows = opts.map(o => {
         const { bags, cost } = bagsBought(o, s.coins);
         let label, cls = 'secondary', act = '';
@@ -1810,7 +1786,6 @@ export function mount(el, ctx) {
         update(); lastKey = ''; render();
       });
       const g = sh.el.querySelector('[data-go]'); if (g) g.onclick = () => { closeMySheet(); ctx.go('shop', { category: 'feeder' }); };
-      void loadedOpt;
     }
     render();
   }

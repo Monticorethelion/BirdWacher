@@ -749,7 +749,6 @@
 .pb-wq-sign { position: absolute; left: 4px; bottom: 0; width: 48px; height: 32px; overflow: visible; }
 .pb-wq-mark { position: absolute; left: 50%; top: -6px; width: 18px; height: 18px; margin-left: -9px; display: grid; place-items: center; border-radius: 50%;
   background: var(--paper-light); box-shadow: 0 0 0 1.5px var(--kraft-dark), 0 2px 3px rgba(31,24,32,.3); font: 700 .95rem/1 var(--font-hand); font-style: normal; color: var(--ink); }
-.pb-wq-eyes { animation: pb-wq-peek 4.6s ease-in-out infinite; transform-origin: 24px 18.6px; transform-box: view-box; }
 /* a sign drawn into the scene itself (wilderness.js wildSignSVG), under the "?" button */
 .pb-wild > .pb-wq-scene { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
 .pb-wq.scene { width: 44px; height: 44px; margin: -22px 0 0 -22px; }
@@ -758,9 +757,8 @@
 .porch.wild[data-time="night"] .pb-wq-eyes2 { filter: drop-shadow(0 0 2.5px #ffc21a); }
 .porch.wild[data-time="night"] .pb-wq:not([data-x="hokkaido_marsh"]) .pb-wq-sign, .porch.wild[data-time="night"] .pb-wq-sign > path { filter: brightness(.55) saturate(.7); }
 .porch.wild[data-time="dusk"] .pb-wq-sign { filter: brightness(.85) saturate(.85); }
-.porch.wild[data-time="night"] .pb-wq-eyes { filter: drop-shadow(0 0 2px #ffd23a); }
 @keyframes pb-wq-peek { 0%, 44%, 52%, 100% { transform: scaleY(1); } 48% { transform: scaleY(.1); } }
-@media (prefers-reduced-motion: reduce) { .pb-wq-eyes, .pb-wq-eyes2, .pb-wbird.fresh, .pb-wbird.hop { animation: none; } }
+@media (prefers-reduced-motion: reduce) { .pb-wq-eyes2, .pb-wbird.fresh, .pb-wbird.hop { animation: none; } }
 
 /* ── "Signs in the snow" (1.30.0): the Hokkaido expedition's tracking round (js/screens/signs.js, js/art/signs.js) ── */
 /* out in the wild the actions column ("Walk the bank", Collect) keeps its width even when empty, so the panel never jumps */

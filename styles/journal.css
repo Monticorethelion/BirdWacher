@@ -249,7 +249,6 @@
   mask: radial-gradient(circle, #000 1.1px, transparent 1.5px) 0 0 / 3.5px 3.5px; }
 .jr-cell-slot .jr-ghost { width: 50px; height: 50px; }
 .jr-cell.empty:not(.known) .jr-ghost { opacity: .7; }
-.jr-pin { width: 8px; height: 8px; border-radius: 50%; background: #b9a58c; box-shadow: 0 1px 1px rgba(0,0,0,.3); }
 .jr-cell .jr-new { top: -4px; right: -2px; font-size: .9rem; }
 
 /* ---------- detail sheet ---------- */
@@ -290,8 +289,6 @@
 .jr-notes { list-style: none; margin: 4px 2px 6px; padding: 4px 12px 10px 30px; font-family: var(--font-hand); font-size: 1.2rem; line-height: 28px; }
 .jr-notes li { position: relative; margin: 0; transform: rotate(var(--t, 0deg)); }
 .jr-notes li::before { content: ''; position: absolute; left: -17px; top: 9px; width: 8px; height: 8px; border-radius: 50%; border: 2px solid var(--berry); }
-.jr-notes .jr-notes-next { color: var(--pencil); font-size: 1.05rem; }
-.jr-notes .jr-notes-next::before { border-style: dashed; border-color: var(--pencil); }
 .jr-sec { margin: 18px 0 8px; font-size: 1.45rem; display: flex; align-items: baseline; gap: 8px; }
 .jr-sec small { font-family: var(--font-body); font-size: .9rem; color: var(--pencil); font-weight: 400; }
 .jr-looks { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; padding: 4px; }

@@ -2,12 +2,11 @@
 // install(ctx) is called once at startup by main.js. It shows friendly toasts for the important
 // moments (throttled, de-duplicated, never a flood) and the "While you were away" scrapbook page.
 import * as E from '../engine.js';
-import { count, withA } from '../ui.js';
 import { BIRDS, BIRD_BY_ID, REGIONS } from '../data/birds.js';
 import { EXPEDITION_BY_ID, EXPEDITION_BIRD_BY_ID } from '../data/expeditions.js';
 import { birdSVG } from '../art/bird.js';
 import { expeditionBirdSVG } from '../art/expedition.js';
-import { openSheet, esc, fmtNum, fmtDuration, setToastHandler } from '../ui.js';
+import { openSheet, esc, fmtNum, setToastHandler, count, withA } from '../ui.js';
 import { ICONS } from '../art/icons.js';
 import { starsHTML, aBird, porchHooks, flyToHud, showKeepsakeReveal } from './porch.js';
 import { hintWord, hintLine, legendWords } from './xwords.js';
@@ -82,9 +81,6 @@ const currentScreen = () => (document.getElementById('screen') || {}).dataset?.s
 const priceText = (p = {}) => [p.coins && count(p.coins, 'coin'), p.trinkets && count(p.trinkets, 'trinket'), p.feathers && `${p.feathers} feather${p.feathers > 1 ? 's' : ''}`].filter(Boolean).join(', ');
 
 let installed = false;
-let lastRecap = null;
-/** The last away recap shown ({visits, newSpecies, shownAt (performance.now)}), so the porch can bring those birds back into view. */
-export function recentRecap() { return lastRecap; }
 
 // ───────────────────────── the note slot ─────────────────────────
 // ONE small paper note at a time. On the porch it hangs in the sky just under the porch header (never
@@ -324,7 +320,6 @@ export function install(ctx) {
     // still showing the last card (a second gap went by without it being closed): fold the new stretch into it
     const merging = openRecap && openRecap.sh.el.isConnected;
     const recap = merging ? mergeRecap(openRecap.recap, fresh) : fresh;
-    lastRecap = { visits: recap.visits || {}, newSpecies: recap.newSpecies || [], shownAt: performance.now() };
     const span = spanWords(Math.max(0, recap.to - recap.from));
     const visits = Object.entries(recap.visits || {}).sort((a, b) => b[1] - a[1]);
     const isNew = new Set(recap.newSpecies || []);

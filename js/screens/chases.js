@@ -26,12 +26,6 @@ export function wandererArt(chaseId, size = 64, pose) {
   const c = chaseOf(chaseId);
   return c ? birdSVG(c.speciesId, { size, pose: pose || signaturePose(c.speciesId), variant: c.form || undefined, props: false }) : '';
 }
-/** "the Rose-breasted Grosbeak at the Seaside, English Hedgerow" (or without the view). */
-export function chasePlace(chaseId, { view = true } = {}) {
-  const c = chaseOf(chaseId);
-  if (!c) return '';
-  return view && viewName(c.viewId) ? `the ${viewName(c.viewId)}, ${regionName(c.regionId)}` : `the ${regionName(c.regionId)}`;
-}
 /** "Farm fields, English Hedgerow" for a label (no article). */
 function placeLabel(chaseId) {
   const c = chaseOf(chaseId);
@@ -270,4 +264,3 @@ export function foundNote(ev) {
 export function recordNote(ev) {
   return `Record accepted: your photo of the ${bName(ev.speciesId)} at the ${regionName(ev.regionId)} is in the book. +${ev.reward.feathers} feathers.`;
 }
-export { fmtDuration };

@@ -3,9 +3,7 @@
 // postcard (time left, the view there, birds seen and "Invite home", Go home), "Who comes home?" after a stay, the
 // habitat reserves, porch view and moving house. A timer trip from a save before v14 keeps its old postcard,
 // suitcase odds and bring-home reveal. Owned by the travel part.
-import { glide } from '../ui.js';
 import * as E from '../engine.js';
-import { count, withA, withThe } from '../ui.js';
 import { REGIONS, BIRDS, BIRDS_BY_REGION, BIRD_BY_ID } from '../data/birds.js';
 import { EXPEDITIONS, EXPEDITION_BY_ID, EXPEDITION_BIRD_BY_ID } from '../data/expeditions.js';
 import { ITEM_BY_ID } from '../data/items.js';
@@ -19,7 +17,7 @@ import { ICONS } from '../art/icons.js';
 import { chanceWord, hintWord, hintLine, beforeNotes, shortName, legendWords } from './xwords.js';
 import { leadMeterHTML, leadNotesHTML } from './signs.js';
 import { reportsHTML, chasePassHTML, chaseStripHTML, chaseHomeLine, observatoryHTML, observatorySheetHTML, setObservatoryOpen } from './chases.js';
-import { h, esc, openSheet, fmtNum, fmtDuration, shortTime, hash01 } from '../ui.js';
+import { h, esc, openSheet, fmtNum, fmtDuration, shortTime, hash01, glide, count, withA, withThe } from '../ui.js';
 
 // ───────────────────────── shared bits ─────────────────────────
 const IMG = new Map();
@@ -127,7 +125,6 @@ const UPSIDE_DOWN_SING = new Set(['galah']);
 const revealPose = id => (UPSIDE_DOWN_SING.has(id) ? 'perch' : 'sing');
 const RARITY = ['', 'common', 'uncommon', 'scarce', 'rare', 'very rare'];
 const T = E.TUNING || {};
-const round5 = n => Math.round(n / 5) * 5;
 /** Why a fare is what it is: every bird brought home (from anywhere) adds the same small step to every fare. */
 function fareInfo(state, o) {
   const step = T.tripCostStep || 0;
@@ -698,7 +695,6 @@ let doneOpen = false;
 function destHTML(state) {
   const all = E.tripOptions(state).sort((a, b) => E.tripDistance(state, a.regionId) - E.tripDistance(state, b.regionId));
   const open = all.filter(o => !o.complete), done = all.filter(o => o.complete);
-  const anyOwned = open.some(o => o.owned.length);
   return `
     ${open.length ? `
     <h2 class="tv-h2">Where to next?</h2>

@@ -1066,13 +1066,7 @@ function entry(state, speciesId) { return (state.journal[speciesId] ||= blankEnt
 
 // ───────────────────────────── small helpers (exported) ─────────────────────────────
 /** 'dawn' | 'day' | 'dusk' | 'night' for a timestamp, in the device's local time. */
-export function timeOfDay(now) {
-  const h = new Date(now).getHours();
-  if (h >= 5 && h < 8) return 'dawn';
-  if (h >= 8 && h < 17) return 'day';
-  if (h >= 17 && h < 20) return 'dusk';
-  return 'night';
-}
+export function timeOfDay(now) { return bandOfHour(new Date(now).getHours()); }
 /** 'dawn' | 'day' | 'dusk' | 'night' for a local hour 0..23 (the same bands as timeOfDay). */
 function bandOfHour(h) {
   if (h >= 5 && h < 8) return 'dawn';
@@ -1224,7 +1218,6 @@ function setSeed(state, amount, t) {
   const f = state.porch.feeder;
   f.base = Math.max(0, amount); f.baseAt = t; f.amount = f.base;
 }
-const placedItems = state => state.porch.spots.filter(Boolean);
 const isEnabled = (state, id) => !state.hidden[id];
 const tierOf = (state, itemId) => (state.upgrades && state.upgrades[itemId]) || 0;
 /** Stay multiplier of the item a bird sits on (furniture comfort, raised by upgrades). */
@@ -4195,10 +4188,6 @@ export function tripCost(state, regionId) {
 /** The fare to a region before any of its birds are home: distance and how dear the region is. */
 export function tripBaseFare(state, regionId) {
   return round5((T.tripCostBase + T.tripCostPerDist * tripDistance(state, regionId)) * T.travel[regionId].rich);
-}
-/** Birds brought home from trips so far. */
-export function tripBirds(state) {
-  return state.homeList.filter(id => BIRD_BY_ID[id].region !== state.homeRegion).length;
 }
 /**
  * Standing invitations: trip birds on the home list (enabled) that have not visited the porch yet, oldest first.

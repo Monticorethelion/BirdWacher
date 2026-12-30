@@ -6,7 +6,7 @@ catalogue. This file is the contract screens code against. Everything here is co
 
 ```js
 import * as E from './engine.js';                  // from a screen: '../engine.js'
-import { ITEMS, ITEM_BY_ID, ITEMS_BY_CATEGORY } from './data/items.js';
+import { ITEMS, ITEM_BY_ID } from './data/items.js';
 import { SEED_SIZES, PANTRY_LEVELS, STREAM_TREATS, STREAM_STAGES } from './data/items.js';   // the livestream catalogue
 import { STREAM_VESSELS, STREAM_DECOR, STREAM_LOCATIONS, STREAM_LAYERS } from './data/items.js';  // the feeder cam (v8)
 
@@ -781,7 +781,6 @@ Returned by `advance` and inside action results; delivered to `store.onEvent(fn)
 | `birdStatus(state, speciesId)` | `{speciesId, bird, onHomeList, enabled, known, seenHome, seenAway, visits, firstSeenAt, firstSeenAwayAt, lastSeenAt, hasKeepsake, keepsakeAt, keepsakeMood (see keepsakeOdds), photos, bestPhoto, bestQuality, photoCount, present}`, safe for any species; `null` for an unknown id. `known` = worth showing in the journal (listed or seen anywhere). |
 | `journalCompletion(state)` | `{total: 49, listed, seenHome, seenAway, photographed, keepsakes, fiveStar, byRegion: {[regionId]: same counters}, homeComplete, rosterComplete, complete}` |
 | `giftPileTotal(state)` | `{count, coins, trinkets, feathers, keepsakes, cap (240), full}` |
-| `tripBirds(state)` | birds on the home list that came from trips |
 | `tripBaseFare(state, regionId)` | a region's fare before any of its birds are home |
 | `openInvites(state)` | trip birds on the home list (enabled) that have not visited the porch yet, oldest first (see "Standing invitations") |
 | `inviteInfo(state, now?)` | per open invitation: `{speciesId, since, lured, why, perHour, everyMs, needs}` |
@@ -1178,7 +1177,7 @@ Use `describeGrant` for wording.
 
 ## Items (`js/data/items.js`)
 
-`ITEMS` (array), `ITEM_BY_ID`, `ITEMS_BY_CATEGORY`. Every item: `{id, category, name, desc, price, ...effects}`;
+`ITEMS` (array), `ITEM_BY_ID`. Every item: `{id, category, name, desc, price, ...effects}`;
 `starter: true` marks the three things the player begins with. Prices: coins for feeders and seed,
 trinkets for furniture and toys, feathers for camera gear.
 

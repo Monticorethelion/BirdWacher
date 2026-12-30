@@ -1,13 +1,12 @@
 // Studio screen: the feeder-cam livestream channel, science grants and camera gear. Owned by the shop part.
 import * as E from '../engine.js';
-import { count, withA } from '../ui.js';
 import { ITEM_BY_ID, ITEMS, STAGE_BY_ID, TREAT_BY_ID, STREAM_TREATS, STREAM_STYLES, STYLE_WORD, STREAM_LAYERS, VESSEL_BY_ID, LOCATION_BY_ID } from '../data/items.js';
 import { BIRDS, BIRD_BY_ID, REGIONS } from '../data/birds.js';
 import { itemSVG, treatSVG, camFoodSVG, camFoodInner, vesselSVG, decorSVG, camSpotPoint, camLayerSVG, critterSVG, camSlotBox, camSlotPos, camDecorPos, camBirdW, camBirdLen, camCritterW, camPerchPoints, camMomentSVG } from '../art/items.js';
 import { birdSVG } from '../art/bird.js';
 import { camPlaceSVG, camPlaceFrontSVG, camPlaceLight } from '../art/scenery.js';
 import { ICONS } from '../art/icons.js';
-import { h, esc, fmtNum, fmtDuration, hash01, shortfall, glide } from '../ui.js';
+import { h, esc, fmtNum, fmtDuration, hash01, shortfall, glide, count, withA } from '../ui.js';
 
 const STREAM_GEAR = ['streaming_kit', 'parabolic_mic', 'trail_cam'];
 const PHOTO_GEAR = ['phone_cam', 'point_shoot', 'zoom_lens', 'tripod', 'trail_cam'];
@@ -1913,7 +1912,6 @@ export function mount(el, ctx) {
       const roofs = curRig().roofs.slice(); roofs[selSlot] = id || null;
       rig({ roofs }, id ? `Carved ${withA(birdName(id))} for the hopper roof` : ''); return;
     }
-    if (act === 'dspot') { selDecor = Number(b.dataset.dspot); refreshSetup(); return; }
     if (act === 'decor') {
       const s = ctx.store.get();
       if (id && !s.channel.kit.decor[id]) {

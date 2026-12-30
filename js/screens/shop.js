@@ -1,12 +1,11 @@
 // Shop screen: the "Seed & Sundry" general store, a scrapbook catalogue. Owned by the shop part.
 import * as E from '../engine.js';
-import { count } from '../ui.js';
 import { ITEM_BY_ID, ITEMS, STREAM_TREATS, STREAM_TREAT_MAX, SIZE_BY_ID } from '../data/items.js';
 import { BIRD_BY_ID } from '../data/birds.js';
 import { itemSVG, seedPileSVG, treatSVG } from '../art/items.js';
 import { birdSVG } from '../art/bird.js';
 import { ICONS } from '../art/icons.js';
-import { h, esc, openSheet, closeSheet, fmtNum, hash01, shortfall, CUR_WORD } from '../ui.js';
+import { h, esc, openSheet, closeSheet, fmtNum, hash01, shortfall, CUR_WORD, count } from '../ui.js';
 import { grantWants, cameraStars, channelOutlook, fmtEta } from './studio.js';
 
 const CATS = [
@@ -69,7 +68,6 @@ function priceHTML(price, cls = '') {
   if (!parts.length) return `<span class="sh-price free ${cls}">free</span>`;
   return `<span class="sh-price ${cls}">${parts.map(p => `<span class="sh-amt">${icon(p.ic)}<b>${fmtNum(p.n)}</b><span class="sr-only"> ${CUR_WORD[p.k][p.n === 1 ? 0 : 1]}</span></span>`).join('')}</span>`;
 }
-function scalePrice(price, q) { const o = {}; for (const [k] of CUR) if (price[k]) o[k] = price[k] * q; return o; }
 const met = (state, id) => { const j = state.journal[id]; return !!(j && (j.seenHome || j.seenAway)); };
 /**
  * Who an item would bring, honestly: for each listed bird, 'new' (would start visiting), 'more' (comes more often),
