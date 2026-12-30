@@ -460,6 +460,8 @@ function foodProfile(state, kind, id) {
 }
 const SHOW_WORD = s => [s.hype >= 1.3 ? 'more fans' : '', s.tips >= 1.3 ? 'big tips' : '', s.clip >= 1.5 ? 'clips' : '', s.bite <= 0.6 ? 'lasts long' : s.bite >= 1.3 ? 'eaten fast' : ''].filter(Boolean);
 /** The headline numbers; a readout that changes after a tap gives a little green/red wiggle (no extra numbers). */
+/** Note the forecast as it is before a change, so refreshSetup can point out what moved. */
+function noteForecast(f) { lastFc = f.reason ? null : fcNums(f); }
 function fcNums(f) { return { lasts: f.estMs, birds: f.perHour, earn: f.net, fans: f.fans, rare: f.rareChance, appeal: f.appeal }; }
 const FC_TOL = { lasts: 60000, birds: 0.5, earn: 1, fans: 1, rare: 0.05, appeal: 0.02 };
 function flashChanges(root, before, f) {
@@ -1754,7 +1756,7 @@ export function mount(el, ctx) {
     for (const m of body.querySelectorAll('.st-mode')) m.setAttribute('aria-selected', String(m.dataset.id === mode));
     const stepEl = body.querySelector('.st-setup.step'); if (stepEl) stepEl.dataset.step = mode; fitPin();
     flashChanges(body, lastFc, f);
-    lastFc = f.reason ? null : fcNums(f);
+    noteForecast(f);
     sig = signature(s);
   };
   const tick = (s, now) => {
@@ -1795,7 +1797,7 @@ export function mount(el, ctx) {
   const tapSpot = (i) => {
     confirmLive = false;
     const s = ctx.store.get();
-    const f0 = E.streamForecast(s); lastFc = f0.reason ? null : fcNums(f0);
+    noteForecast(E.streamForecast(s));
     const st = stageOf(s);
     const layout = s.channel.layout.map(c => (c ? { ...c } : null));
     const cur = layout[i];
@@ -1816,7 +1818,7 @@ export function mount(el, ctx) {
   /** Change the crafted setup (vessels, roofs, decor, sign, place) and redraw only the setup. */
   const rig = (payload, okText) => {
     confirmLive = false;
-    const f0 = E.streamForecast(ctx.store.get()); lastFc = f0.reason ? null : fcNums(f0);
+    noteForecast(E.streamForecast(ctx.store.get()));
     editing = true; const res = ctx.store.dispatch('setStreamRig', payload); editing = false;
     if (!res.ok) { ctx.toast({ not_enough: 'All of those are in use: buy another', unknown_bird: 'Only birds from my journal can be carved', location_locked: 'That place is still locked' }[res.error] || 'That will not fit there'); return false; }
     if (okText) ctx.toast(okText);
@@ -1879,7 +1881,7 @@ export function mount(el, ctx) {
       const s = ctx.store.get(), spots = readyMade(s);
       const f0 = E.streamForecast(s);
       if (!spots) { ctx.toast(canAir(s, f0) ? 'What is out now does better' : f0.rig.open.some(Boolean) ? 'Not enough in my pantry that my birds eat' : 'Put a vessel on the stage first'); return; }
-      lastFc = f0.reason ? null : fcNums(f0);
+      noteForecast(f0);
       confirmLive = false; undo = s.channel.layout.some(Boolean) ? s.channel.layout.slice() : null;
       editing = true; ctx.store.dispatch('setStreamLayout', { spots }); editing = false;
       refreshSetup(); return;
@@ -1938,20 +1940,20 @@ export function mount(el, ctx) {
     if (act === 'advice') {
       const a = lastAdvice[Number(b.dataset.i)];
       if (!a) return;
-      const f0 = E.streamForecast(ctx.store.get()); lastFc = f0.reason ? null : fcNums(f0);
+      noteForecast(E.streamForecast(ctx.store.get()));
       editing = true;
       if (a.vessels) ctx.store.dispatch('setStreamRig', { vessels: a.vessels });
       if (a.spots) { undo = ctx.store.get().channel.layout.slice(); ctx.store.dispatch('setStreamLayout', { spots: a.spots }); }
       editing = false;
       refreshSetup(); return;
     }
-    if (act === 'pick') { confirmLive = false; sel = { kind: b.dataset.kind, id }; const f0 = E.streamForecast(ctx.store.get()); lastFc = f0.reason ? null : fcNums(f0); refreshSetup(); return; }
+    if (act === 'pick') { confirmLive = false; sel = { kind: b.dataset.kind, id }; noteForecast(E.streamForecast(ctx.store.get())); refreshSetup(); return; }
     if (act === 'fillall' || act === 'clearall') {
       const s = ctx.store.get();
       const fillCell = sel.kind === 'treat' ? { seedId: 'mixed_seed', scoops: 2 } : sel.kind === 'seed' ? { seedId: sel.id, scoops: 2 } : null;
       const f0 = E.streamForecast(s), empty = f0.rig.open.map((o, i) => o && !s.channel.layout[i]);   // no vessel, no nook to fill
       if (act === 'fillall' && !(fillCell && empty.some(Boolean))) { ctx.toast(fillCell ? 'Every nook is full already' : 'Pick a food first'); return; }
-      lastFc = f0.reason ? null : fcNums(f0);
+      noteForecast(f0);
       const layout = s.channel.layout.map((c, i) => (act === 'clearall' ? null : empty[i] ? { ...fillCell } : c));
       undo = act === 'clearall' && s.channel.layout.some(Boolean) ? s.channel.layout.slice() : null;
       editing = true; ctx.store.dispatch('setStreamLayout', { spots: layout }); editing = false;

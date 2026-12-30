@@ -2126,73 +2126,69 @@ function seatWaiting(state, t, events) {
   }
 }
 function land(state, bird, why, place, phase, t, events, form = '') {
-  {
-    {
-      const f = state.porch.feeder;
-      const onFeeder = place.spot === 'feeder';
-      const itemId = onFeeder ? f.itemId : place.spot === 'night' ? null : state.porch.spots[place.spot];
-      let stay = bird.night   // v13: owls sit a good while, and a day roost in the owl box is a long doze
-        ? between(state, why === 'roost' ? T.night.roostStayMs : T.night.stayMs) * (place.liked && why !== 'roost' ? T.likedStay : 1)
-        : Math.max(T.minStayMs, between(state, T.stayMs) * (1 - T.shyStay * bird.shy) * itemComfort(state, itemId) * (place.liked ? T.likedStay : 1));
-      if (bird.night) { /* never part of the scripted opening */ }
-      else if (phase === 'warm') stay = Math.min(stay, between(state, T.warmupStayMs) * (1 + T.warmupStayGrow * state.stats.visits));
-      // while settling in, short stays; near the end they stretch so the porch is not empty at the hand-off
-      else if (phase === 'settle') {
-        const short = between(state, T.settleStayMs);
-        stay = Math.min(stay, t + short < state.openingUntil ? short : Math.max(short, state.openingUntil + T.settleHandoffMs - t));
-      }
-      stay = Math.round(stay);
-      const v = { id: nextId(state, 'v'), speciesId: bird.id, spot: place.spot, perch: place.perch || 0, itemId, seedId: bird.night ? null : f.seedId, why,
-        arrivedAt: t, leaveAt: t + stay, stay, liked: place.liked, photos: 0, poseSeed: Math.floor(rnd(state) * 4294967296) >>> 0 };
-      // a rare plumage (v12): rolled from the poseSeed once the scripted opening is over; it stays longer
-      const morph = phase ? '' : rareOf(bird.id, v.poseSeed);
-      if (form) v.form = form;   // v15: a wanderer's own form (the grey junco): its own look, not a journal tile
-      if (morph) { v.morph = morph; v.stay = Math.round(stay * T.rare.stayMult); v.leaveAt = t + v.stay; }
-      state.visitors.push(v);
-      state.stats.visits++;
-      const e = entry(state, bird.id);
-      const st = stayOf(state);
-      // v14: on a stay a visit fills the journal as a bird seen away (home visits, keepsakes and invitations are for home)
-      const outOfPlace = st || phase === 'chase';   // v15: a wanderer, even at home, is a sighting, not a home visit (no keepsake, no home list)
-      const first = outOfPlace ? !e.seenHome && !e.seenAway : !e.seenHome;
-      const lastSeen = e.lastSeenAt;
-      if (outOfPlace) {
-        e.awayVisits = (e.awayVisits || 0) + 1;
-        if (!e.seenAway) { e.seenAway = true; e.firstSeenAwayAt = t; }
-        if (st && phase !== 'chase' && !st.seen.includes(bird.id)) {   // v15: the wanderer is not one of the place's birds (no sighting, no invite)
-          st.seen.push(bird.id);
-          events.push({ type: 'staySighting', at: t, regionId: st.regionId, speciesId: bird.id, isNew: !state.homeList.includes(bird.id) });
-        }
-      } else {
-        e.visits++; e.lastSeenAt = t;
-        if (first) { e.seenHome = true; e.firstSeenAt = t; }
-      }
-      const look = v.form || lookOf(bird.id, v.poseSeed, t), jl = journalLook(look);
-      e.looks ||= { m: false, f: false };            // entries made before female looks (or by hand) get the field on first use
-      const newLook = !v.form && !first && !!jl && !e.looks[jl];
-      if (!v.form) e.looks[jl || 'm'] = true;
-      if (!v.form && jl !== look) e.looks[look] = true;          // a female's seasonal look ('wf') is the female, and its own tile too
-      events.push({ type: 'birdArrived', at: t, speciesId: bird.id, visitorId: v.id, spot: v.spot, itemId, first, why, look, ...(morph ? { morph } : {}), ...(st ? { away: true } : {}) });
-      if (first) events.push({ type: 'newSpecies', at: t, speciesId: bird.id, look, ...(st ? { away: true } : {}) });   // v14 away: met on a trip
-      if (newLook) events.push({ type: 'newLook', at: t, speciesId: bird.id, look: jl });
-      if (morph) {
-        const rareFirst = !e.rare;
-        e.rare ||= { look: morph, firstAt: t, seen: 0, photo: null };
-        e.rare.seen++;
-        events.push({ type: 'rareArrived', at: t, speciesId: bird.id, visitorId: v.id, morph, first: rareFirst, leaveAt: v.leaveAt });
-      }
-      // a migrant's first visit after a long time away, in its months: back for the season
-      if (!st && !first && MIGRANT_MONTHS[bird.id] && presenceOf(bird.id, t) >= 0.5 && lastSeen !== null && t - lastSeen > T.season.backAfterDays * DAY) {
-        events.push({ type: 'migrantBack', at: t, speciesId: bird.id, awayMs: t - lastSeen });
-      }
-      grantsOnVisit(state, bird.id, t, events);
-      // every visitor uses up a little seed (eaten, kicked about, carried off); the owls eat none of it
-      if (bird.night) return;
-      const left = seedAmount(state, t) - T.biteBySize[bird.size];
-      if (left <= 0) { setSeed(state, 0, t); events.push({ type: 'seedEmpty', at: t, seedId: f.seedId }); }
-      else setSeed(state, left, t);
-    }
+  const f = state.porch.feeder;
+  const onFeeder = place.spot === 'feeder';
+  const itemId = onFeeder ? f.itemId : place.spot === 'night' ? null : state.porch.spots[place.spot];
+  let stay = bird.night   // v13: owls sit a good while, and a day roost in the owl box is a long doze
+    ? between(state, why === 'roost' ? T.night.roostStayMs : T.night.stayMs) * (place.liked && why !== 'roost' ? T.likedStay : 1)
+    : Math.max(T.minStayMs, between(state, T.stayMs) * (1 - T.shyStay * bird.shy) * itemComfort(state, itemId) * (place.liked ? T.likedStay : 1));
+  if (bird.night) { /* never part of the scripted opening */ }
+  else if (phase === 'warm') stay = Math.min(stay, between(state, T.warmupStayMs) * (1 + T.warmupStayGrow * state.stats.visits));
+  // while settling in, short stays; near the end they stretch so the porch is not empty at the hand-off
+  else if (phase === 'settle') {
+    const short = between(state, T.settleStayMs);
+    stay = Math.min(stay, t + short < state.openingUntil ? short : Math.max(short, state.openingUntil + T.settleHandoffMs - t));
   }
+  stay = Math.round(stay);
+  const v = { id: nextId(state, 'v'), speciesId: bird.id, spot: place.spot, perch: place.perch || 0, itemId, seedId: bird.night ? null : f.seedId, why,
+    arrivedAt: t, leaveAt: t + stay, stay, liked: place.liked, photos: 0, poseSeed: Math.floor(rnd(state) * 4294967296) >>> 0 };
+  // a rare plumage (v12): rolled from the poseSeed once the scripted opening is over; it stays longer
+  const morph = phase ? '' : rareOf(bird.id, v.poseSeed);
+  if (form) v.form = form;   // v15: a wanderer's own form (the grey junco): its own look, not a journal tile
+  if (morph) { v.morph = morph; v.stay = Math.round(stay * T.rare.stayMult); v.leaveAt = t + v.stay; }
+  state.visitors.push(v);
+  state.stats.visits++;
+  const e = entry(state, bird.id);
+  const st = stayOf(state);
+  // v14: on a stay a visit fills the journal as a bird seen away (home visits, keepsakes and invitations are for home)
+  const outOfPlace = st || phase === 'chase';   // v15: a wanderer, even at home, is a sighting, not a home visit (no keepsake, no home list)
+  const first = outOfPlace ? !e.seenHome && !e.seenAway : !e.seenHome;
+  const lastSeen = e.lastSeenAt;
+  if (outOfPlace) {
+    e.awayVisits = (e.awayVisits || 0) + 1;
+    if (!e.seenAway) { e.seenAway = true; e.firstSeenAwayAt = t; }
+    if (st && phase !== 'chase' && !st.seen.includes(bird.id)) {   // v15: the wanderer is not one of the place's birds (no sighting, no invite)
+      st.seen.push(bird.id);
+      events.push({ type: 'staySighting', at: t, regionId: st.regionId, speciesId: bird.id, isNew: !state.homeList.includes(bird.id) });
+    }
+  } else {
+    e.visits++; e.lastSeenAt = t;
+    if (first) { e.seenHome = true; e.firstSeenAt = t; }
+  }
+  const look = v.form || lookOf(bird.id, v.poseSeed, t), jl = journalLook(look);
+  e.looks ||= { m: false, f: false };            // entries made before female looks (or by hand) get the field on first use
+  const newLook = !v.form && !first && !!jl && !e.looks[jl];
+  if (!v.form) e.looks[jl || 'm'] = true;
+  if (!v.form && jl !== look) e.looks[look] = true;          // a female's seasonal look ('wf') is the female, and its own tile too
+  events.push({ type: 'birdArrived', at: t, speciesId: bird.id, visitorId: v.id, spot: v.spot, itemId, first, why, look, ...(morph ? { morph } : {}), ...(st ? { away: true } : {}) });
+  if (first) events.push({ type: 'newSpecies', at: t, speciesId: bird.id, look, ...(st ? { away: true } : {}) });   // v14 away: met on a trip
+  if (newLook) events.push({ type: 'newLook', at: t, speciesId: bird.id, look: jl });
+  if (morph) {
+    const rareFirst = !e.rare;
+    e.rare ||= { look: morph, firstAt: t, seen: 0, photo: null };
+    e.rare.seen++;
+    events.push({ type: 'rareArrived', at: t, speciesId: bird.id, visitorId: v.id, morph, first: rareFirst, leaveAt: v.leaveAt });
+  }
+  // a migrant's first visit after a long time away, in its months: back for the season
+  if (!st && !first && MIGRANT_MONTHS[bird.id] && presenceOf(bird.id, t) >= 0.5 && lastSeen !== null && t - lastSeen > T.season.backAfterDays * DAY) {
+    events.push({ type: 'migrantBack', at: t, speciesId: bird.id, awayMs: t - lastSeen });
+  }
+  grantsOnVisit(state, bird.id, t, events);
+  // every visitor uses up a little seed (eaten, kicked about, carried off); the owls eat none of it
+  if (bird.night) return;
+  const left = seedAmount(state, t) - T.biteBySize[bird.size];
+  if (left <= 0) { setSeed(state, 0, t); events.push({ type: 'seedEmpty', at: t, seedId: f.seedId }); }
+  else setSeed(state, left, t);
 }
 function photoScore(state, bird, pose, luck, auto) {
   let body = 0, lens = 0, steady = 0;
@@ -2491,25 +2487,33 @@ function chaseShow(state, t, events) {
   const st = stayOf(state), ch = st && st.chase;
   if (!ch) return;
   ch.showAt = null;
-  const bird = BIRD_BY_ID[ch.speciesId], def = CHASE_BY_ID[ch.chaseId];
-  const why = bird.diet.includes(state.porch.feeder.seedId) ? 'food' : 'local';
+  const again = wandererLands(state, ch, BIRD_BY_ID[ch.speciesId], t, events, (def, first) => chaseFindFeathers(state, def, first, st.cost));
+  if (again === null) { const at = chaseRetryAt(st, t); ch.showAt = at === null ? null : byDay(state, at, st.endsAt); return; }   // one of its own kind is in the way: it waits nearby
+  if (!again) delete state.chases.dips[ch.chaseId];
+}
+/**
+ * A wanderer takes a seat on the porch, if one can be had. at: the chase or the report it belongs to ({chaseId, foundAt}). The first time it
+ * counts as a find and pays feathers(def, first find of this wanderer). Returns null (no seat), else whether it had been found before.
+ */
+function wandererLands(state, at, bird, t, events, feathers, extra = {}) {
+  const def = CHASE_BY_ID[at.chaseId], why = bird.diet.includes(state.porch.feeder.seedId) ? 'food' : 'local';
   const place = isPresent(state, bird.id) ? null : pickSpot(state, bird, why) || makeRoom(state, bird, why, t, events);
-  if (!place) { const at = chaseRetryAt(st, t); ch.showAt = at === null ? null : byDay(state, at, st.endsAt); return; }   // one of its own kind is in the way: it waits nearby
+  if (!place) return null;
   land(state, bird, why, place, 'chase', t, events, def.form || '');   // a phase: no rare plumage on top of a rarity
   const v = state.visitors[state.visitors.length - 1];
   v.wanderer = def.id;
   v.stay = Math.round(between(state, T.chase.stayMs)); v.leaveAt = t + v.stay;
-  const again = !!ch.foundAt;
+  const again = !!at.foundAt, who = { at: t, chaseId: def.id, speciesId: bird.id, regionId: def.regionId, visitorId: v.id };
   if (!again) {
-    ch.foundAt = t;
-    const c = state.chases, f = (c.far[def.id] ||= { firstAt: t, finds: 0, accepted: false, acceptedAt: null, photo: null });
+    at.foundAt = t;
+    const f = (state.chases.far[def.id] ||= { firstAt: t, finds: 0, accepted: false, acceptedAt: null, photo: null });
     f.finds++;
-    delete c.dips[def.id];
-    const reward = { coins: 0, trinkets: 0, feathers: chaseFindFeathers(state, def, f.finds === 1, st.cost) };
+    const reward = { coins: 0, trinkets: 0, feathers: feathers(def, f.finds === 1) };
     gain(state, reward);
-    events.push({ type: 'wandererFound', at: t, chaseId: def.id, speciesId: bird.id, regionId: def.regionId, visitorId: v.id, first: f.finds === 1, reward });
+    events.push({ type: 'wandererFound', ...who, first: f.finds === 1, reward, ...extra });
   }
-  events.push({ type: 'wandererArrived', at: t, chaseId: def.id, speciesId: bird.id, regionId: def.regionId, visitorId: v.id, leaveAt: v.leaveAt, again });
+  events.push({ type: 'wandererArrived', ...who, leaveAt: v.leaveAt, again, ...extra });
+  return again;
 }
 /** v15: a bird reported near you drops in at your own porch (no trip, no fare); while you're away it tries again later. */
 function homeWanderShow(state, t, events) {
@@ -2518,24 +2522,8 @@ function homeWanderShow(state, t, events) {
     const def = CHASE_BY_ID[r.chaseId];
     if (def.regionId !== state.homeRegion || r.expiresAt <= t) continue;   // you moved house: the porch it was near is not yours now
     if (state.homeStash || state.expedition) { const at = t + T.chase.home.awayRetryMs; r.showAt = at < r.expiresAt ? byDay(state, at, r.expiresAt) : null; continue; }
-    const bird = BIRD_BY_ID[def.speciesId];
-    const why = bird.diet.includes(state.porch.feeder.seedId) ? 'food' : 'local';
-    const place = isPresent(state, bird.id) ? null : pickSpot(state, bird, why) || makeRoom(state, bird, why, t, events);
-    if (!place) { const at = t + T.chase.seatWaitMs; r.showAt = at < r.expiresAt ? byDay(state, at, r.expiresAt) : null; continue; }
-    land(state, bird, why, place, 'chase', t, events, def.form || '');
-    const v = state.visitors[state.visitors.length - 1];
-    v.wanderer = def.id;
-    v.stay = Math.round(between(state, T.chase.stayMs)); v.leaveAt = t + v.stay;
-    const again = !!r.foundAt;
-    if (!again) {
-      r.foundAt = t;
-      const c = state.chases, f = (c.far[def.id] ||= { firstAt: t, finds: 0, accepted: false, acceptedAt: null, photo: null });
-      f.finds++;
-      const reward = { coins: 0, trinkets: 0, feathers: f.finds === 1 ? T.chase.home.firstFeathers : T.chase.home.repeatFeathers };
-      gain(state, reward);
-      events.push({ type: 'wandererFound', at: t, chaseId: def.id, speciesId: bird.id, regionId: def.regionId, visitorId: v.id, first: f.finds === 1, reward, home: true });
-    }
-    events.push({ type: 'wandererArrived', at: t, chaseId: def.id, speciesId: bird.id, regionId: def.regionId, visitorId: v.id, leaveAt: v.leaveAt, again, home: true });
+    const again = wandererLands(state, r, BIRD_BY_ID[def.speciesId], t, events, (_, first) => (first ? T.chase.home.firstFeathers : T.chase.home.repeatFeathers), { home: true });
+    if (again === null) { const at = t + T.chase.seatWaitMs; r.showAt = at < r.expiresAt ? byDay(state, at, r.expiresAt) : null; }
   }
 }
 /** The wanderer left: it comes back a while later, as long as the stay lasts (or, at home, while its report is open). */
@@ -2994,22 +2982,14 @@ export const actions = {
    */
   setView: action((state, { viewId }, now, events) => {
     if (!state.homeRegion) return fail('no_home');
-    const v = VIEW_BY_ID[viewId];
-    const st = stayOf(state);
-    if (st) {                                                   // v14: on a stay, the view there (Monti: "change at will like a temp home")
-      if (!v || v.region !== st.regionId) return fail('unknown_view');
-      const was = st.viewId || st.regionId;
-      if (was === v.id) return fail('same_view');
-      st.viewId = pickViewId(st.regionId, v.id);
-      events.push({ type: 'viewChanged', at: now, from: was, viewId: v.id, away: true });
-      return { from: was, viewId: v.id, away: true };
-    }
-    if (!v || v.region !== state.homeRegion) return fail('unknown_view');
-    const from = state.homeView || state.homeRegion;
+    // v14: on a stay, the view there (Monti: "change at will like a temp home")
+    const v = VIEW_BY_ID[viewId], st = stayOf(state), here = st ? st.regionId : state.homeRegion, away = st ? { away: true } : {};
+    if (!v || v.region !== here) return fail('unknown_view');
+    const from = (st ? st.viewId : state.homeView) || here;
     if (from === v.id) return fail('same_view');
-    state.homeView = pickViewId(state.homeRegion, v.id);
-    events.push({ type: 'viewChanged', at: now, from, viewId: v.id });
-    return { from, viewId: v.id };
+    if (st) st.viewId = pickViewId(here, v.id); else state.homeView = pickViewId(here, v.id);
+    events.push({ type: 'viewChanged', at: now, from, viewId: v.id, ...away });
+    return { from, viewId: v.id, ...away };
   }),
 
   /**
@@ -3820,8 +3800,7 @@ export const actions = {
     else if (x.clue) {
       rec.clues = Math.min(T.expedition.pityClues, rec.clues + 1);
       clueGained = true;
-      const notes = EXPEDITION_BIRD_BY_ID[ex.legend].clues || [];
-      if (notes.length) { clueIndex = Math.min(rec.clues, notes.length) - 1; clueText = notes[clueIndex]; }   // the nth clue: notes[n - 1]
+      [clueIndex, clueText] = nthClue(ex, rec.clues);
     }
     // 1.30.0: a round of tracking ("Signs in the snow") counts only when the legend was missed; enough lead points make
     // one more clue, with its own diary page after the trip's own. Once the legend is found, leads are moot.
@@ -3835,8 +3814,7 @@ export const actions = {
         rec.lead -= S.perClue;
         rec.clues++;
         leadClue = true;
-        const notes = EXPEDITION_BIRD_BY_ID[ex.legend].clues || [];
-        if (notes.length) { leadClueIndex = Math.min(rec.clues, notes.length) - 1; leadClueText = notes[leadClueIndex]; }
+        [leadClueIndex, leadClueText] = nthClue(ex, rec.clues);
       }
       rec.lead = Math.min(S.perClue - 1, rec.lead);   // at the pity cap the next trip is sure anyway: the lead waits, never overflows
     }
@@ -4338,6 +4316,11 @@ export function tripStatus(state, now = state.lastTick) {
 /** Expeditions open after TUNING.expedition.unlockTrips finished regular trips. */
 export function expeditionsUnlocked(state) {
   return !!state.homeRegion && (state.stats.trips || 0) >= T.expedition.unlockTrips;
+}
+/** An expedition's nth clue to its legend, as [index, the diary note] (the last one from there on; nulls for a legend without any). */
+function nthClue(ex, n) {
+  const notes = EXPEDITION_BIRD_BY_ID[ex.legend].clues || [], i = Math.min(n, notes.length) - 1;
+  return notes.length ? [i, notes[i]] : [null, null];
 }
 /** The save's record of one expedition (created if a save somehow lacks it). */
 function expeditionRecord(state, expeditionId) {

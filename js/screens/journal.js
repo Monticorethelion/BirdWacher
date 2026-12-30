@@ -152,6 +152,18 @@ function hintFor(state, id) {
   const like = b.likes && b.likes[0];
   return like ? `likes a ${lc(itemName(like))}` : 'still a mystery';
 }
+/** What the catalog says when the filter leaves nothing. */
+const emptyWords = () => (filter === 'keep' ? 'No keepsakes yet. They take weeks: keep the favourite food out.' : 'Nothing to show here yet.');
+/** An SVG filter that turns a drawing into its dotted outline over a faint wash. pad: percent of room round it. line, wash: feFlood attributes. */
+const outlineFilter = (id, pad, radius, line, wash) => `<filter id="${id}" x="-${pad}%" y="-${pad}%" width="${100 + 2 * pad}%" height="${100 + 2 * pad}%" color-interpolation-filters="sRGB">
+        <feMorphology in="SourceAlpha" operator="dilate" radius="${radius}" result="d"/>
+        <feComposite in="d" in2="SourceAlpha" operator="out" result="ring"/>
+        <feFlood ${line}/>
+        <feComposite in2="ring" operator="in" result="line"/>
+        <feFlood ${wash}/>
+        <feComposite in2="SourceAlpha" operator="in" result="wash"/>
+        <feMerge><feMergeNode in="wash"/><feMergeNode in="line"/></feMerge>
+      </filter>`;
 /** A paper crescent moon for the "after dark" chip of night birds. */
 const MOON_ICON = '<svg viewBox="0 0 30 30" width="30" height="30" aria-hidden="true"><path d="M19 4.5a11 11 0 1 0 6.5 17.6A9 9 0 0 1 19 4.5z" fill="#f3e2a6" stroke="#6b5a2e" stroke-width="1.4" stroke-linejoin="round"/><circle cx="12" cy="17" r="1.6" fill="#d9c27e"/><circle cx="16" cy="23" r="1.1" fill="#d9c27e"/></svg>';
 const PHOTO_BG = {
@@ -547,24 +559,8 @@ export function mount(el, ctx) {
         <feFlood flood-color="#6b5a50"/>
         <feComposite in2="ring" operator="in"/>
       </filter>
-      ${REGIONS.map(r => `<filter id="jr-sil-${r.id}" x="-8%" y="-8%" width="116%" height="116%" color-interpolation-filters="sRGB">
-        <feMorphology in="SourceAlpha" operator="dilate" radius="1.7" result="d"/>
-        <feComposite in="d" in2="SourceAlpha" operator="out" result="ring"/>
-        <feFlood flood-color="${inkier(r.palette.accent, 0.3)}"/>
-        <feComposite in2="ring" operator="in" result="line"/>
-        <feFlood flood-color="${r.palette.accent}" flood-opacity=".34"/>
-        <feComposite in2="SourceAlpha" operator="in" result="wash"/>
-        <feMerge><feMergeNode in="wash"/><feMergeNode in="line"/></feMerge>
-      </filter>`).join('')}
-      <filter id="jr-ghost" x="-10%" y="-10%" width="120%" height="120%" color-interpolation-filters="sRGB">
-        <feMorphology in="SourceAlpha" operator="dilate" radius="1.4" result="d"/>
-        <feComposite in="d" in2="SourceAlpha" operator="out" result="ring"/>
-        <feFlood flood-color="#7c5d3a" flood-opacity=".7"/>
-        <feComposite in2="ring" operator="in" result="line"/>
-        <feFlood flood-color="#7c5d3a" flood-opacity=".1"/>
-        <feComposite in2="SourceAlpha" operator="in" result="wash"/>
-        <feMerge><feMergeNode in="wash"/><feMergeNode in="line"/></feMerge>
-      </filter>
+      ${REGIONS.map(r => outlineFilter(`jr-sil-${r.id}`, 8, 1.7, `flood-color="${inkier(r.palette.accent, 0.3)}"`, `flood-color="${r.palette.accent}" flood-opacity=".34"`)).join('')}
+      ${outlineFilter('jr-ghost', 10, 1.4, 'flood-color="#7c5d3a" flood-opacity=".7"', 'flood-color="#7c5d3a" flood-opacity=".1"')}
       <filter id="jr-pencil" x="-6%" y="-6%" width="112%" height="112%" color-interpolation-filters="sRGB">
         <feColorMatrix in="SourceGraphic" type="matrix" values="0.3 0.59 0.11 0 0  0.3 0.59 0.11 0 0  0.3 0.59 0.11 0 0  0 0 0 1 0" result="grey"/>
         <feComponentTransfer in="grey" result="pale"><feFuncR type="linear" slope=".36" intercept=".62"/><feFuncG type="linear" slope=".36" intercept=".61"/><feFuncB type="linear" slope=".36" intercept=".59"/></feComponentTransfer>
@@ -799,7 +795,7 @@ export function mount(el, ctx) {
     }
     lastTools = '';
     body.innerHTML = `${toolsHTML(state)}<div class="jr-catalog">${parts.join('')}
-      <p class="jr-filter-empty note" hidden>${filter === 'keep' ? 'No keepsakes yet. They take weeks: keep the favourite food out.' : 'Nothing to show here yet.'}</p></div>`;
+      <p class="jr-filter-empty note" hidden>${emptyWords()}</p></div>`;
     updateTools(state);
     applyFilter();
     observeEntries();
@@ -838,7 +834,7 @@ export function mount(el, ctx) {
     if (regionsDirty.size) {
       updateTools(state);
       const msg = body.querySelector('.jr-filter-empty');
-      if (msg) msg.textContent = filter === 'keep' ? 'No keepsakes yet. They take weeks: keep the favourite food out.' : 'Nothing to show here yet.';
+      if (msg) msg.textContent = emptyWords();
       applyFilter();
     }
   }
@@ -1204,10 +1200,12 @@ export function mount(el, ctx) {
     const slm = st.seasonLook && st.seasonLook.who === 'm' ? st.seasonLook.variant : null;
     const maleLook = !st.looks.m && slm && st.looks[slm] ? slm : undefined;   // only ever seen in winter (or eclipse): draw him as he was seen
     const pairLooks = { m: st.looks.m || (!!slm && !!st.looks[slm]), f: st.looks.f };
+    /** One look on the page: drawn once it has been seen, its outline until then. label: HTML; worn: added once seen. */
+    const lookCard = (k, variant, seen, label, aria, worn = '', props) => `<div class="jr-look ${seen ? 'seen' : ''} ${k === 'm' ? 'picked' : ''}" data-look="${variant || ''}"${seen ? ` role="button" tabindex="0" aria-label="${aria}"` : ''}>
+        ${seen ? birdSVG(id, { pose: 'perch', size: 104, variant, props: false }) : silhouette(id, 104, false, props)}
+        <span class="jr-look-cap">${label}${seen ? worn : ' · not yet'}</span></div>`;
     const pairBlock = st.female && st.seenHome ? `<h3 class="jr-sec">Male &amp; female ${pairLooks.m && pairLooks.f ? '<small class="stamp jr-pair">pair seen</small>' : ''}</h3>
-      <div class="jr-looks">${[['m', '♂ male', maleLook], ['f', '♀ female', 'f']].map(([k, label, variant]) => `<div class="jr-look ${pairLooks[k] ? 'seen' : ''} ${k === 'm' ? 'picked' : ''}" data-look="${variant || ''}"${pairLooks[k] ? ` role="button" tabindex="0" aria-label="Show the ${label.slice(2)}"` : ''}>
-        ${pairLooks[k] ? birdSVG(id, { pose: 'perch', size: 104, variant, props: false }) : silhouette(id, 104, false)}
-        <span class="jr-look-cap">${label}${!pairLooks[k] ? ' · not yet' : k === 'm' && maleLook ? ` · ${esc(st.seasonLook.label)} dress` : ''}</span></div>`).join('')}</div>
+      <div class="jr-looks">${lookCard('m', maleLook, pairLooks.m, '♂ male', 'Show the male', maleLook ? ` · ${esc(st.seasonLook.label)} dress` : '')}${lookCard('f', 'f', pairLooks.f, '♀ female', 'Show the female')}</div>
       ${b.femaleNote ? `<p class="jr-look-note note">${esc(b.femaleNote)}</p>` : ''}` : '';
     // species whose male and female look alike (or nearly): a short note on how the pair can still be told apart
     const alikeBlock = !st.female && st.seenHome && b.alikeNote ? `<h3 class="jr-sec">Male &amp; female <small class="stamp jr-pair">look alike</small></h3>
@@ -1215,16 +1213,13 @@ export function mount(el, ctx) {
     // seasonal plumage (v12): the usual look and the seasonal one (winter goldfinch and starling, eclipse fairywren)
     const sl = st.seasonLook;
     const seasonBlock = sl && st.seenHome ? `<h3 class="jr-sec">Through the year ${st.looks[sl.variant] && st.looks.m ? '<small class="stamp jr-pair">both seen</small>' : ''}</h3>
-      <div class="jr-looks">${[['m', sl.variant === 'e' ? '♂ breeding blue' : sl.who === 'all' ? 'spring & summer' : '♂ summer', undefined], [sl.variant, sl.variant === 'e' ? '♂ in eclipse' : sl.who === 'all' ? 'winter' : '♂ winter', sl.variant], ...(sl.fVariant ? [[sl.fVariant, '♀ winter', sl.fVariant]] : [])].map(([k, label, variant]) => `<div class="jr-look ${st.looks[k] ? 'seen' : ''} ${k === 'm' ? 'picked' : ''}" data-look="${variant || ''}"${st.looks[k] ? ` role="button" tabindex="0" aria-label="Show the ${esc(label)} look"` : ''}>
-        ${st.looks[k] ? birdSVG(id, { pose: 'perch', size: 104, variant, props: false }) : silhouette(id, 104, false)}
-        <span class="jr-look-cap">${label}${st.looks[k] ? '' : ' · not yet'}</span></div>`).join('')}</div>
+      <div class="jr-looks">${[['m', sl.variant === 'e' ? '♂ breeding blue' : sl.who === 'all' ? 'spring & summer' : '♂ summer', undefined], [sl.variant, sl.variant === 'e' ? '♂ in eclipse' : sl.who === 'all' ? 'winter' : '♂ winter', sl.variant], ...(sl.fVariant ? [[sl.fVariant, '♀ winter', sl.fVariant]] : [])]
+        .map(([k, label, variant]) => lookCard(k, variant, st.looks[k], label, `Show the ${esc(label)} look`)).join('')}</div>
       <p class="jr-look-note note">${esc(SEASON_NOTES[id] || '')} ${esc(seasonMonths(sl.months))}</p>` : '';
     // colour forms (v13): the eastern screech-owl comes grey or red, both seen as they turn up
     const fm = b.forms;
     const formsBlock = fm && st.seenHome ? `<h3 class="jr-sec">${esc(cap(fm.base))} &amp; ${esc(fm.label)} ${st.looks.m && st.looks[fm.variant] ? '<small class="stamp jr-pair">both seen</small>' : ''}</h3>
-      <div class="jr-looks">${[['m', fm.base, undefined], [fm.variant, fm.label, fm.variant]].map(([k, label, variant]) => `<div class="jr-look ${st.looks[k] ? 'seen' : ''} ${k === 'm' ? 'picked' : ''}" data-look="${variant || ''}"${st.looks[k] ? ` role="button" tabindex="0" aria-label="Show the ${esc(label)} one"` : ''}>
-        ${st.looks[k] ? birdSVG(id, { pose: 'perch', size: 104, variant, props: false }) : silhouette(id, 104, false, false)}
-        <span class="jr-look-cap">${esc(label)}${st.looks[k] ? '' : ' · not yet'}</span></div>`).join('')}</div>
+      <div class="jr-looks">${[['m', fm.base, undefined], [fm.variant, fm.label, fm.variant]].map(([k, label, variant]) => lookCard(k, variant, st.looks[k], esc(label), `Show the ${esc(label)} one`, '', false)).join('')}</div>
       <p class="jr-look-note note">${esc(fm.note)}</p>` : '';
     // the species' rare look (v12): a slot that fills when one turns up, with its best photo
     const rareBlock = st.seenHome ? (st.rare
@@ -1622,7 +1617,7 @@ export function mount(el, ctx) {
     if (fc) {
       filter = fc.dataset.filter;
       const msg = body.querySelector('.jr-filter-empty');
-      if (msg) msg.textContent = filter === 'keep' ? 'No keepsakes yet. They take weeks: keep the favourite food out.' : 'Nothing to show here yet.';
+      if (msg) msg.textContent = emptyWords();
       applyFilter();
       const tools = body.querySelector('.jr-tools');
       if (tools && el.scrollTop > tools.offsetTop) el.scrollTop = Math.max(0, tools.offsetTop - 70);

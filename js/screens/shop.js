@@ -594,33 +594,21 @@ export function mount(el, ctx) {
     list.classList.remove('flip'); void list.offsetWidth; list.classList.add('flip');
     el.scrollTop = 0;
   });
+  /** The list's buy buttons: the action, its payload for the button's item, and what to say when it worked. */
+  const BUYS = {
+    pantryup: ['upgradePantry', () => undefined, res => `${E.pantryInfo(ctx.store.get()).name}: room for ${fmtNum(res.capacity)} scoops!`],
+    buytreat: ['buyTreat', id => ({ treatId: id }), (res, id) => `A ${STREAM_TREATS.find(t => t.id === id).name.toLowerCase()} on the shelf (${res.count})`],
+    unlock: ['unlockSpot', () => undefined, res => `Spot ${res.spots} cleared and swept!`],
+    upgrade: ['upgradeItem', id => ({ itemId: id }), (res, id) => `${ITEM_BY_ID[id].name}: ${res.tierName}!`],
+  };
   list.addEventListener('click', e => {
-    const act = e.target.closest('[data-act]');
-    if (act && act.dataset.act === 'pantryup') {
-      const res = ctx.store.dispatch('upgradePantry');
-      if (!res.ok) ctx.toast(errorText(res.error, ctx.store.get(), res.price));
-      else ctx.toast(`${E.pantryInfo(ctx.store.get()).name}: room for ${fmtNum(res.capacity)} scoops!`);
-      render(true); return;
-    }
-    if (act && act.dataset.act === 'buytreat') {
-      const res = ctx.store.dispatch('buyTreat', { treatId: act.dataset.id });
-      if (!res.ok) ctx.toast(errorText(res.error, ctx.store.get(), res.price));
-      else ctx.toast(`A ${STREAM_TREATS.find(t => t.id === act.dataset.id).name.toLowerCase()} on the shelf (${res.count})`);
+    const act = e.target.closest('[data-act]'), buy = act && BUYS[act.dataset.act];
+    if (buy) {
+      const [action, payload, said] = buy, id = act.dataset.id, res = ctx.store.dispatch(action, payload(id));
+      ctx.toast(res.ok ? said(res, id) : errorText(res.error, ctx.store.get(), res.price));
       render(true); return;
     }
     if (act && act.dataset.act === 'studio') { ctx.go('studio', { tab: 'channel' }); return; }
-    if (act && act.dataset.act === 'unlock') {
-      const res = ctx.store.dispatch('unlockSpot');
-      if (!res.ok) ctx.toast(errorText(res.error, ctx.store.get(), res.price));
-      else ctx.toast(`Spot ${res.spots} cleared and swept!`);
-      render(true); return;
-    }
-    if (act && act.dataset.act === 'upgrade') {
-      const res = ctx.store.dispatch('upgradeItem', { itemId: act.dataset.id });
-      if (!res.ok) ctx.toast(errorText(res.error, ctx.store.get(), res.price));
-      else { ctx.toast(`${ITEM_BY_ID[act.dataset.id].name}: ${res.tierName}!`); }
-      render(true); return;
-    }
     const card = e.target.closest('[data-item]');
     if (card) openDetail(ctx, card.dataset.item);
   });
