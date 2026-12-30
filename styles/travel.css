@@ -40,8 +40,6 @@
 .ob-lead { font-family: var(--font-hand); font-size: 1.7rem; font-weight: 700; margin: 0; background: var(--cream); display: inline-block; padding: 2px 12px; transform: rotate(1deg); box-shadow: var(--shadow-paper); }
 .ob-bird { display: inline-block; line-height: 0; }
 
-/* how it goes */
-
 /* choose: a map page */
 .ob-choose { min-height: 0; justify-content: flex-start; }
 .ob-map {

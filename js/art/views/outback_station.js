@@ -2,12 +2,7 @@
 // bend, spinifex and mulga on the banks), and a bush coast on the east (a eucalypt headland, a long beach, banksias and
 // grass trees on the heath by the porch). Southern seasons with the shared ids: summer = Dec-Feb, winter = Jun-Aug.
 export default function views(h) {
-  const { W, mix, part, at, rock, tuft } = h;
-  const r1 = (n) => Math.round(n * 10) / 10;
-  const g = (x, c, w) => Math.exp(-(((x - c) / w) ** 2));
-  // many small strokes (or dots: a one-point list) of one colour drawn as a single path, so texture stays light
-  const strokes = (k, segs, col, w, o = 1, raw = false) => { const rr = w >= 2 ? Math.round : r1; if (segs.length) k.raw(`<path d="${segs.map((P) => 'M' + P.map(([x, y]) => `${rr(x)} ${rr(y)}`).join('L') + (P.length === 1 ? 'h0' : '')).join('')}" fill="none" stroke="${raw ? col : k.T(col)}" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round"${o < 1 ? ` opacity="${o}"` : ''}/>`); };
-  const scatter = (k, n, x0, x1, y0, y1) => Array.from({ length: n }, () => [[x0 + k.rnd() * (x1 - x0), y0 + k.rnd() * (y1 - y0)]]);
+  const { W, mix, part, at, rock, tuft, r1, g, strokesR: strokes, scatter, creekBed } = h;
   const dots = (k, P, col, w, o = 1, raw = false) => strokes(k, P.map((p) => (Array.isArray(p[0]) ? p : [p])), col, w, o, raw);
   // a fixed hash, so a shape is the same in every season
   const hr = (i) => { const v = Math.sin(i * 12.9898 + 4.1) * 43758.5453; return v - Math.floor(v); };
@@ -82,14 +77,7 @@ export default function views(h) {
   // the foreground under the right edge (across-width squashed where it runs sideways)
   const CK = [[236, 242, 1.6], [218, 248, 3.4], [186, 256, 6.4], [146, 266, 11], [110, 277, 18], [96, 292, 25], [136, 307, 24], [216, 316, 25], [300, 324, 34], [410, 332, 29]];
   const SQ = 0.55;
-  const ckN = CK.map((p, i) => { const a = CK[Math.max(0, i - 1)], b = CK[Math.min(CK.length - 1, i + 1)], dx = b[0] - a[0], dy = b[1] - a[1], L = Math.hypot(dx, dy); return [-dy / L, dx / L]; });
-  const ribbon = (k, f, col, o, sh = 0, raw = false) => {
-    const side = (s) => CK.map(([x, y, w], i) => { const [nx, ny] = ckN[i], d = w * (sh + s * f); return [x + nx * d, y + ny * d * SQ]; });
-    const a = side(1), b = side(-1).reverse();
-    a[0][2] = 1; b[b.length - 1][2] = 1;
-    k.cut([...a, ...b], col, { sh: false, jit: 0.3, o, raw });
-  };
-  const ckPt = (t) => { const u = t * (CK.length - 1), i = Math.min(CK.length - 2, Math.floor(u)), v = u - i, [x0, y0, w0] = CK[i], [x1, y1, w1] = CK[i + 1]; return [x0 + (x1 - x0) * v, y0 + (y1 - y0) * v, w0 + (w1 - w0) * v, Math.atan2(y1 - y0, x1 - x0)]; };
+  const { ribbon, ckPt } = creekBed(CK, SQ);
   const ckEdge = (t, f, sd) => { const [x, y, w, a] = ckPt(t); return [x - Math.sin(a) * w * f * sd, y + Math.cos(a) * w * f * sd * SQ, w]; };
   // a meandering band inside the bed (offset and half-width as fractions of the bed's half-width)
   const channel = (k, col, hw, o, ph = 0, raw = false) => {

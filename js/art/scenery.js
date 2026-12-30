@@ -1022,7 +1022,7 @@ function decorLayer(k, name, fn) {
   dk.tod = k.tod;
   fn(dk);
   const o = dk.out();
-  k.raw((o.defs ? `<defs>${o.defs}</defs>` : '') + o.body);
+  k.raw(defsOf(o.defs) + o.body);
 }
 
 /** a ribbon bow, knot at (x, y) */
@@ -1076,45 +1076,44 @@ function xmasBulbs(k, lit, style = 'c9') {
   for (let i = 0; i <= n; i++) { const t = i / n, x = x0 + t * (x1 - x0); pts.push([x, 24 + Math.abs(Math.sin(t * Math.PI * swags)) * sag]); }
   k.line(pts, '#24382a', 1.1, { raw: true, smooth: true });
   const night = k.tod === 'night', on = [];
+  // lit, each bulb (its glow and glass) is a group of its own that the porch's CSS slowly twinkles (.hol-tw), out of step:
+  // its shortest twinkle and the step between bulbs (seconds), how far down it glows, how wide by day and by night
+  const hang = (base, step, dy, rDay, rNight, bulb, glow) => on.forEach(([x, y, c], i) => {
+    if (lit) { k.raw(`<g class="hol-tw" style="animation-delay:-${f((i * 1.37) % 4.1)}s;animation-duration:${f(base + ((i * 7) % 5) * step)}s">`); k.glow(x, y + dy, night ? rNight : rDay, glow || c, night ? 0.75 : 0.55); }
+    bulb(x, y, c);
+    if (lit) k.raw('</g>');
+  });
   if (style === 'fairy') {   // many small warm-white lights, close together
-    pts.forEach(([x, y], i) => { if (i && i < n) on.push([x, y, i % 3 ? '#fff1c4' : '#ffd98a']); });
-    on.forEach(([x, y, c], i) => {
-      if (lit) { k.raw(`<g class="hol-tw" style="animation-delay:-${f((i * 1.37) % 4.1)}s;animation-duration:${f(3.2 + ((i * 7) % 5) * 0.45)}s">`); k.glow(x, y + 3, night ? 9 : 7, '#ffe6a0', night ? 0.75 : 0.55); }
+    pts.forEach(([x, y], i) => { if (i && i < n) on.push([x, y]); });
+    hang(3.2, 0.45, 3, 7, 9, (x, y) => {
       k.dot(x, y + 3, 1.9, lit ? '#fffbe8' : k.T('#f4ecd4'), { raw: true });
       k.dot(x - 0.5, y + 2.5, 0.6, '#ffffff', { raw: true, o: 0.8 });
-      if (lit) k.raw('</g>');
-    });
+    }, '#ffe6a0');
     return;
   }
   if (style === 'festoon') {   // big round bulbs, soft colours, hanging on short drops
     pts.forEach(([x, y], i) => { if (i && i < n && i % 3 === 0) on.push([x, y, ['#ffd27a', '#ff9a7a', '#a8d8a0', '#9ac0ff', '#fff0b0'][(i / 3) % 5]]); });
-    on.forEach(([x, y, c], i) => {
-      if (lit) { k.raw(`<g class="hol-tw" style="animation-delay:-${f((i * 1.37) % 4.1)}s;animation-duration:${f(3.6 + ((i * 7) % 5) * 0.5)}s">`); k.glow(x, y + 8, night ? 17 : 13, c, night ? 0.75 : 0.55); }
+    hang(3.6, 0.5, 8, 13, 17, (x, y, c) => {
       k.raw(`<rect x="${f(x - 1.4)}" y="${f(y)}" width="2.8" height="3.4" rx=".5" fill="${k.T('#2a2a28')}"/>`);
       k.dot(x, y + 8, 4.4, lit ? mix(c, '#fff8e0', 0.4) : k.T(mix(c, '#f6eedc', 0.35)), { raw: true });
       k.dot(x - 1.4, y + 6.6, 1.2, '#ffffff', { raw: true, o: lit ? 0.9 : 0.7 });
-      if (lit) k.raw('</g>');
     });
     return;
   }
-    if (style === 'mini') {   // small round bulbs in every colour, close together
+  if (style === 'mini') {   // small round bulbs in every colour, close together
     pts.forEach(([x, y], i) => { if (i && i < n) on.push([x, y, ['#ff6a5a', '#ffd25a', '#6ad08a', '#6aa8ff', '#ff8ad0'][i % 5]]); });
-    on.forEach(([x, y, c], i) => {
-      if (lit) { k.raw(`<g class="hol-tw" style="animation-delay:-${f((i * 1.37) % 4.1)}s;animation-duration:${f(3 + ((i * 7) % 5) * 0.4)}s">`); k.glow(x, y + 3.6, night ? 10 : 8, c, night ? 0.75 : 0.55); }
+    hang(3, 0.4, 3.6, 8, 10, (x, y, c) => {
       k.dot(x, y + 3.6, 2.3, lit ? mix(c, '#fff8e0', 0.35) : k.T(c), { raw: true });
       k.dot(x - 0.6, y + 3, 0.7, '#ffffff', { raw: true, o: 0.8 });
-      if (lit) k.raw('</g>');
     });
     return;
   }
   pts.forEach(([x, y], i) => { if (i && i < n && !(i % 2)) on.push([x, y, XMAS_BULBS[(i / 2 + lead) % XMAS_BULBS.length]]); });
-  // lit, each bulb (its glow and glass) is a group of its own that the porch's CSS slowly twinkles (.hol-tw), out of step
-  on.forEach(([x, y, c], i) => {
-    if (lit) { k.raw(`<g class="hol-tw" style="animation-delay:-${f((i * 1.37) % 4.1)}s;animation-duration:${f(3.2 + ((i * 7) % 5) * 0.45)}s">`); k.glow(x, y + 7, night ? 15 : 11, c, night ? 0.75 : 0.55); }
+  hang(3.2, 0.45, 7, 11, 15, (x, y, c) => {
     const fill = lit ? mix(c, '#fff4d6', night ? 0.42 : 0.3) : k.T(c);
     k.raw(`<rect x="${f(x - 1.6)}" y="${f(y)}" width="3.2" height="2.8" rx=".6" fill="${k.T('#2a4430')}"/>`
       + `<path d="M${f(x - 2.9)} ${f(y + 4.6)}C${f(x - 3.6)} ${f(y + 7.6)} ${f(x - 1.4)} ${f(y + 10.2)} ${f(x)} ${f(y + 11)}C${f(x + 1.4)} ${f(y + 10.2)} ${f(x + 3.6)} ${f(y + 7.6)} ${f(x + 2.9)} ${f(y + 4.6)}C${f(x + 2.4)} ${f(y + 2.4)} ${f(x - 2.4)} ${f(y + 2.4)} ${f(x - 2.9)} ${f(y + 4.6)}Z" fill="${fill}" stroke="${lit ? 'none' : k.T('#f6eedc')}" stroke-width=".8" paint-order="stroke"/>`
-      + `<ellipse cx="${f(x - 1)}" cy="${f(y + 5.4)}" rx=".9" ry="1.7" fill="#fffbe8" opacity="${lit ? 0.9 : 0.65}"/>` + (lit ? '</g>' : ''));
+      + `<ellipse cx="${f(x - 1)}" cy="${f(y + 5.4)}" rx=".9" ry="1.7" fill="#fffbe8" opacity="${lit ? 0.9 : 0.65}"/>`);
   });
 }
 
@@ -1976,18 +1975,6 @@ function bonfireFxSVG(timeOfDay, view) {
     + `<path class="bn-fire" d="${flame(0, 13, 4.6, 0)}" fill="#ff8a2a"/><path class="bn-fire bn-fire2" d="${flame(0.4, 8.5, 2.8, 0)}" fill="#ffd45a"/>`
     + sparks + `</svg>`;
 }
-/** Thanksgiving's tumbling leaves (an overlay like the Valentine petals) */
-function leavesFxSVG(timeOfDay) {
-  const tod = pickTime(timeOfDay), m = MOOD[tod], tint = (c) => mix(mix(c, m.c1, m.a1 * 0.7), m.c2, m.a2 * 0.7);
-  const rnd = rngFrom('thanksgiving|fx'), cols = ['#c8562a', '#e0902a', '#a83a2a', '#d9a83a'];
-  const LEAF = 'M0 -.5C.18 -.3 .34 -.28 .3 -.06C.44 0 .4 .18 .2 .2C.14 .36 0 .44 0 .5C0 .44 -.14 .36 -.2 .2C-.4 .18 -.44 0 -.3 -.06C-.34 -.28 -.18 -.3 0 -.5Z';
-  let body = '';
-  for (let i = 0; i < 9; i++) {
-    const x = rnd() * W, y = rnd() * (H - 40), t = 12 + rnd() * 8, dx = (rnd() - 0.2) * 110, s = 9 + rnd() * 4;
-    body += `<g class="sfx-fall" style="--d:-${f(rnd() * t)}s;--t:${f(t)}s;--x:${f(dx)}px;--y:${f(y)}px"><g transform="translate(${f(x)} ${f(y)}) scale(${f(s)})"><path class="sfx-spin" d="${LEAF}" fill="${tint(cols[i % cols.length])}"/></g></g>`;
-  }
-  return `${svgOpen('season-fx', ' style="display:block;pointer-events:none"')}<style>${SEASON_FX_CSS}</style>${body}</svg>`;
-}
 
 /** a six-pointed paper star (two triangles), centre (x, y), r to the points */
 function paperStar6(k, x, y, r, col, rot = 0) {
@@ -2042,30 +2029,33 @@ export function holidayTapSpot(regionId, holiday) {
  * (Valentine's Day: a few heart-shaped petals), or '' when it has none. Same viewBox, classes and CSS (SEASON_FX_CSS).
  */
 export function holidayFxSVG(holiday, { timeOfDay = 'day', view } = {}) {
-  if (holiday === 'day_of_the_dead') return deadFxSVG(timeOfDay);
+  if (holiday === 'day_of_the_dead') return driftFx('day_of_the_dead', timeOfDay, { n: 10, cols: ['#e8742a', '#f0902a', '#f6b03a'], t: 13, dx: [0.3, 80], s: [5, 3], shape: (c) => `<ellipse class="sfx-spin" rx=".5" ry=".28" fill="${c}"/>`, more: monarchs });
   if (holiday === 'bonfire_night') return bonfireFxSVG(timeOfDay, view);
-  if (holiday === 'thanksgiving') return leavesFxSVG(timeOfDay);
-  if (holiday !== 'valentines') return '';
-  const tod = pickTime(timeOfDay), m = MOOD[tod], tint = (c) => mix(mix(c, m.c1, m.a1 * 0.7), m.c2, m.a2 * 0.7);
-  const rnd = rngFrom('valentines|fx'), cols = ['#e0707e', '#c8323c', '#f3d9d2', '#e89aa2'];
-  let body = '';
-  for (let i = 0; i < 9; i++) {
-    const x = rnd() * W, y = rnd() * (H - 40), t = 14 + rnd() * 8, dx = (rnd() - 0.3) * 80, s = 10 + rnd() * 4;
-    body += `<g class="sfx-fall" style="--d:-${f(rnd() * t)}s;--t:${f(t)}s;--x:${f(dx)}px;--y:${f(y)}px"><g transform="translate(${f(x)} ${f(y)}) scale(${f(s)})"><path class="sfx-spin" d="${HEART}" fill="${tint(cols[i % cols.length])}" opacity=".9"/></g></g>`;
-  }
-  return `${svgOpen('season-fx', ' style="display:block;pointer-events:none"')}<style>${SEASON_FX_CSS}</style>${body}</svg>`;
+  if (holiday === 'thanksgiving') return driftFx('thanksgiving', timeOfDay, { n: 9, cols: ['#c8562a', '#e0902a', '#a83a2a', '#d9a83a'], t: 12, dx: [0.2, 110], s: [9, 4], shape: (c) => `<path class="sfx-spin" d="${LEAF_FALL}" fill="${c}"/>` });
+  if (holiday === 'valentines') return driftFx('valentines', timeOfDay, { n: 9, cols: ['#e0707e', '#c8323c', '#f3d9d2', '#e89aa2'], t: 14, dx: [0.3, 80], s: [10, 4], shape: (c) => `<path class="sfx-spin" d="${HEART}" fill="${c}" opacity=".9"/>` });
+  return '';
 }
+/**
+ * n small shapes drifting down past the porch, each its own size, pace and sideways way. t: the quickest fall (seconds; up
+ * to 8 more); dx: [how far left of straight down, spread]; s: [smallest, spread]. more(rnd, tint): { body, css } drawn over them.
+ */
+function driftFx(seed, timeOfDay, { n, cols, t: t0, dx: [left, wide], s: [s0, s1], shape, more }) {
+  const tod = pickTime(timeOfDay), m = MOOD[tod], tint = (c) => mix(mix(c, m.c1, m.a1 * 0.7), m.c2, m.a2 * 0.7);
+  const rnd = rngFrom(seed + '|fx');
+  let body = '';
+  for (let i = 0; i < n; i++) {
+    const x = rnd() * W, y = rnd() * (H - 40), t = t0 + rnd() * 8, dx = (rnd() - left) * wide, s = s0 + rnd() * s1;
+    body += `<g class="sfx-fall" style="--d:-${f(rnd() * t)}s;--t:${f(t)}s;--x:${f(dx)}px;--y:${f(y)}px"><g transform="translate(${f(x)} ${f(y)}) scale(${f(s)})">${shape(tint(cols[i % cols.length]))}</g></g>`;
+  }
+  const extra = more ? more(rnd, tint, tod) : { body: '', css: '' };
+  return `${svgOpen('season-fx', ' style="display:block;pointer-events:none"')}<style>${SEASON_FX_CSS}${extra.css}</style>${body}${extra.body}</svg>`;
+}
+const LEAF_FALL = 'M0 -.5C.18 -.3 .34 -.28 .3 -.06C.44 0 .4 .18 .2 .2C.14 .36 0 .44 0 .5C0 .44 -.14 .36 -.2 .2C-.4 .18 -.44 0 -.3 -.06C-.34 -.28 -.18 -.3 0 -.5Z';
 
 // the Day of the Dead's drifting things: marigold petals and, by day, a few monarch butterflies fluttering slowly across
 const MONARCH = 'M0 0C-.1 -.3 -.5 -.42 -.56 -.2C-.6 -.02 -.3 .04 -.1 .02C-.32 .1 -.4 .34 -.2 .38C-.06 .4 0 .2 0 .06C0 .2 .06 .4 .2 .38C.4 .34 .32 .1 .1 .02C.3 .04 .6 -.02 .56 -.2C.5 -.42 .1 -.3 0 0Z';
-function deadFxSVG(timeOfDay) {
-  const tod = pickTime(timeOfDay), m = MOOD[tod], tint = (c) => mix(mix(c, m.c1, m.a1 * 0.7), m.c2, m.a2 * 0.7);
-  const rnd = rngFrom('day_of_the_dead|fx'), cols = ['#e8742a', '#f0902a', '#f6b03a'];
+function monarchs(rnd, tint, tod) {
   let body = '';
-  for (let i = 0; i < 10; i++) {
-    const x = rnd() * W, y = rnd() * (H - 40), t = 13 + rnd() * 8, dx = (rnd() - 0.3) * 80, s = 5 + rnd() * 3;
-    body += `<g class="sfx-fall" style="--d:-${f(rnd() * t)}s;--t:${f(t)}s;--x:${f(dx)}px;--y:${f(y)}px"><g transform="translate(${f(x)} ${f(y)}) scale(${f(s)})"><ellipse class="sfx-spin" rx=".5" ry=".28" fill="${tint(cols[i % 3])}"/></g></g>`;
-  }
   if (tod !== 'night') for (let i = 0; i < 3; i++) {
     const x = 40 + rnd() * 300, y = 120 + rnd() * 160, t = 24 + rnd() * 10;
     body += `<g class="hol-drift" style="--d:-${f(rnd() * t)}s;--t:${f(t)}s"><g transform="translate(${f(x)} ${f(y)}) scale(16)"><path class="hol-wing" d="${MONARCH}" fill="${tint('#e8842a')}" stroke="${tint('#2a2024')}" stroke-width=".06"/><path d="M0 -.04L0 .2" stroke="${tint('#2a2024')}" stroke-width=".07"/></g></g>`;
@@ -2075,7 +2065,7 @@ function deadFxSVG(timeOfDay) {
     + '@keyframes hol-drift{0%{transform:translate(-60px,10px)}50%{transform:translate(20px,-24px)}100%{transform:translate(90px,6px)}}'
     + '@keyframes hol-wing{from{transform:scaleX(1)}to{transform:scaleX(.35)}}'
     + '@media (prefers-reduced-motion:reduce){.season-fx .hol-drift,.season-fx .hol-wing{animation:none}}';
-  return `${svgOpen('season-fx', ' style="display:block;pointer-events:none"')}<style>${SEASON_FX_CSS}${css}</style>${body}</svg>`;
+  return { body, css };
 }
 
 export const HOLIDAY_ART = { christmas: CHRISTMAS, new_year: NEW_YEAR, valentines: VALENTINES, lunar_new_year: LUNAR_NEW_YEAR_ART, easter: EASTER, may_day: MAY_DAY, migratory_bird_day: MIGRATORY_BIRD_DAY, pride: PRIDE, fourth_of_july: FOURTH_OF_JULY, wattle_day: WATTLE_DAY, day_of_the_dead: DAY_OF_THE_DEAD, diwali: DIWALI_ART, halloween: HALLOWEEN, bonfire_night: BONFIRE_NIGHT, thanksgiving: THANKSGIVING, hanukkah: HANUKKAH };
@@ -2920,16 +2910,26 @@ export function backdropSVG(regionId, { timeOfDay = 'day', season, view, porch: 
   if (tod === 'night') k.raw(`<rect x="-8" y="${R.hz + 40}" width="${W + 16}" height="${H}" fill="#0f1530" opacity=".1"/>`);
   if (!withPorch && withFg) {
     // what grows beside the porch belongs to the region (its seasons too), whichever view is beyond it
-    if (V) { const kf = kit(vid + ':fg', tod, sea, rid); foreground(kf, REGION[rid]); const o = kf.out(); k.raw((o.defs ? `<defs>${o.defs}</defs>` : '') + o.body); }
+    if (V) { const kf = kit(vid + ':fg', tod, sea, rid); foreground(kf, REGION[rid]); const o = kf.out(); k.raw(defsOf(o.defs) + o.body); }
     else foreground(k, R);
   }
   fibres(k);
-  if (withPorch) { const kp = porchKit(rid, tod, sea); porch(kp, REGION[rid], { rail, lights, lamps, items, hooks, holiday, year }); const p = kp.out(); k.raw((p.defs ? `<defs>${p.defs}</defs>` : '') + p.body.replace(FRAME_MARK, '')); }
+  if (withPorch) { const kp = porchKit(rid, tod, sea); porch(kp, REGION[rid], { rail, lights, lamps, items, hooks, holiday, year }); const p = kp.out(); k.raw(defsOf(p.defs) + p.body.replace(FRAME_MARK, '')); }
   const { defs, body } = k.out();
-  return `${svgOpen('backdrop-art', ` data-region="${rid}" data-time="${tod}"${seaAttr(sea)}${vid ? ` data-view="${vid}"` : ''} style="display:block"`)}${defs ? `<defs>${defs}</defs>` : ''}${body.replace(FRAME_MARK, '')}</svg>`;
+  return `${svgOpen('backdrop-art', ` data-region="${rid}" data-time="${tod}"${seaAttr(sea)}${vid ? ` data-view="${vid}"` : ''} style="display:block"`)}${defsOf(defs)}${body.replace(FRAME_MARK, '')}</svg>`;
 }
 const porchKit = (rid, tod, sea) => kit(rid + ':porch', tod, sea, rid, { stainAt: 0.5, grade: false });
+const defsOf = (defs) => (defs ? `<defs>${defs}</defs>` : '');
 const seaAttr = (sea) => (sea ? ` data-season="${sea}"` : '');
+
+/** the porch alone, drawn: its kit's uid, defs and body, and svg(cls, defs, body) to wrap a part of it */
+function drawPorch({ regionId, timeOfDay = 'day', season, rail = true, lights, lamps, items, hooks, holiday, year, night } = {}) {
+  const rid = pickRegion(regionId), tod = pickTime(timeOfDay), sea = pickSeason(rid, season);
+  const k = porchKit(rid, tod, sea);
+  porch(k, REGION[rid], { rail, lights, lamps, items, hooks, holiday, year, night });
+  const open = ` data-region="${rid}" data-time="${tod}"${seaAttr(sea)} style="display:block"`;
+  return { uid: k.uid, ...k.out(), svg: (cls, defs, body) => `${svgOpen(cls, open)}${defsOf(defs)}${body}</svg>` };
+}
 
 /**
  * The porch in two layers, for scenes that put distant birds between them:
@@ -2939,28 +2939,16 @@ const seaAttr = (sea) => (sea ? ` data-season="${sea}"` : '');
  * backdropSVG(id, { porch: false, foreground: false }) under them). Stacked in order they look exactly
  * like backdropSVG with the porch.
  */
-export function porchLayersSVG({ regionId, timeOfDay = 'day', season, rail = true, lights, lamps, items, hooks, holiday, year, night } = {}) {
-  const rid = pickRegion(regionId), tod = pickTime(timeOfDay), sea = pickSeason(rid, season);
-  const k = porchKit(rid, tod, sea);
-  porch(k, REGION[rid], { rail, lights, lamps, items, hooks, holiday, year, night });
-  const { defs, body } = k.out();
-  const [floor, frame] = body.split(FRAME_MARK);
+export function porchLayersSVG(options) {
+  const { uid, defs, body, svg } = drawPorch(options), [floor, frame] = body.split(FRAME_MARK);
   // the frame gets its own copy of the shared gradients, under ids of its own (no duplicate ids)
-  const uidRe = new RegExp(`${k.uid}(?![0-9])`, 'g');
-  const fdefs = defs.replace(uidRe, k.uid + 'f'), fbody = (frame || '').replace(uidRe, k.uid + 'f');
-  const open = (cls) => svgOpen(cls, ` data-region="${rid}" data-time="${tod}"${seaAttr(sea)} style="display:block"`);
-  return {
-    floor: `${open('porch-art porch-floor')}${defs ? `<defs>${defs}</defs>` : ''}${floor}</svg>`,
-    frame: `${open('porch-art porch-frame')}${fdefs ? `<defs>${fdefs}</defs>` : ''}${fbody}</svg>`,
-  };
+  const own = (s) => s.replace(new RegExp(`${uid}(?![0-9])`, 'g'), uid + 'f');
+  return { floor: svg('porch-art porch-floor', defs, floor), frame: svg('porch-art porch-frame', own(defs), own(frame || '')) };
 }
 
-export function porchSVG({ regionId, timeOfDay = 'day', season, rail = true, lights, lamps, items, hooks, holiday, year, night } = {}) {
-  const rid = pickRegion(regionId), tod = pickTime(timeOfDay), sea = pickSeason(rid, season);
-  const k = porchKit(rid, tod, sea);
-  porch(k, REGION[rid], { rail, lights, lamps, items, hooks, holiday, year, night });
-  const { defs, body } = k.out();
-  return `${svgOpen('porch-art', ` data-region="${rid}" data-time="${tod}"${seaAttr(sea)} style="display:block"`)}${defs ? `<defs>${defs}</defs>` : ''}${body.replace(FRAME_MARK, '')}</svg>`;
+export function porchSVG(options) {
+  const { defs, body, svg } = drawPorch(options);
+  return svg('porch-art', defs, body.replace(FRAME_MARK, ''));
 }
 
 // ───────────────────────── feeder cam backdrops ─────────────────────────
@@ -3248,10 +3236,40 @@ function viewSeasonArt(sid, season) {
 }
 /** The view ids that have their own art (each region's classic view is the region's id and is not listed). */
 export const SCENERY_VIEWS = [];
+
+// ───────────────────────── what the view modules draw with ─────────────────────────
+const r1 = (n) => Math.round(n * 10) / 10;
+/** a bell curve round c, w wide */
+const bell = (x, c, w) => Math.exp(-(((x - c) / w) ** 2));
+// many small strokes (or dots: a one-point list) of one colour drawn as a single path, so ground texture stays light;
+// strokesR rounds the wide ones to whole numbers and can take a colour as it is (raw)
+const strokes = (k, segs, col, w, o = 1) => { if (segs.length) k.raw(`<path d="${segs.map((P) => 'M' + P.map(([x, y]) => `${r1(x)} ${r1(y)}`).join('L') + (P.length === 1 ? 'h0' : '')).join('')}" fill="none" stroke="${k.T(col)}" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round"${o < 1 ? ` opacity="${o}"` : ''}/>`); };
+const strokesR = (k, segs, col, w, o = 1, raw = false) => { const rr = w >= 2 ? Math.round : r1; if (segs.length) k.raw(`<path d="${segs.map((P) => 'M' + P.map(([x, y]) => `${rr(x)} ${rr(y)}`).join('L') + (P.length === 1 ? 'h0' : '')).join('')}" fill="none" stroke="${raw ? col : k.T(col)}" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round"${o < 1 ? ` opacity="${o}"` : ''}/>`); };
+/** a grass tuft as one zigzag stroke, a patch of them, and a patch of dots */
+const tuftSeg = (x, y, s) => { const P = []; for (const a of [-50, -20, 8, 36]) { const r = a * Math.PI / 180; P.push([x + Math.sin(r) * 7 * s, y - Math.cos(r) * 8 * s], [x, y]); } P.pop(); return P; };
+const tufts = (k, n, x0, x1, y0, y1, s, col) => strokes(k, Array.from({ length: n }, () => tuftSeg(x0 + k.rnd() * (x1 - x0), y0 + k.rnd() * (y1 - y0), s * (0.85 + k.rnd() * 0.3))), col, 1.2);
+const scatter = (k, n, x0, x1, y0, y1) => Array.from({ length: n }, () => [[x0 + k.rnd() * (x1 - x0), y0 + k.rnd() * (y1 - y0)]]);
+/**
+ * A creek running along the points CK ([x, y, half-width]), seen across the ground: sq squashes its width where it runs
+ * sideways. ckN: the unit normal at each point. ckPt(t): the point at t (0 to 1) along it: [x, y, half-width, angle].
+ * ribbon(k, f, col, o, sh): a band of it, f its width factor, sh its shift across the stream (negative: the far bank).
+ */
+function creekBed(CK, sq) {
+  const ckN = CK.map((p, i) => { const a = CK[Math.max(0, i - 1)], b = CK[Math.min(CK.length - 1, i + 1)], dx = b[0] - a[0], dy = b[1] - a[1], L = Math.hypot(dx, dy); return [-dy / L, dx / L]; });
+  const ribbon = (k, f, col, o, sh = 0, raw = false) => {
+    const side = (s) => CK.map(([x, y, w], i) => { const [nx, ny] = ckN[i], d = w * (sh + s * f); return [x + nx * d, y + ny * d * sq]; });
+    const a = side(1), b = side(-1).reverse();
+    a[0][2] = 1; b[b.length - 1][2] = 1;
+    k.cut([...a, ...b], col, { sh: false, jit: 0.3, o, raw });
+  };
+  const ckPt = (t) => { const u = t * (CK.length - 1), i = Math.min(CK.length - 2, Math.floor(u)), v = u - i, [x0, y0, w0] = CK[i], [x1, y1, w1] = CK[i + 1]; return [x0 + (x1 - x0) * v, y0 + (y1 - y0) * v, w0 + (w1 - w0) * v, Math.atan2(y1 - y0, x1 - x0)]; };
+  return { ckN, ribbon, ckPt };
+}
 const VIEW_KIT = {
   W, H, RAIL_Y, FLOOR_Y, BEAM_Y, POST_X, FEEDER_HOOK, mix, rngFrom, bumps, star,
   fir, saguaro, tuft, tuftTall, windowGlow, fireflies, rock, leafCut, frond, roundTree, hydrangea, stalkFlower,
   part, at, snowCol, along, snowOn, capPeaks, bareTree, snowFir, breaker, litter, crown, flowerSpike, daisy, blackberries,
+  r1, g: bell, strokes, strokesR, tuftSeg, tufts, scatter, creekBed,
 };
 for (const [region, make] of VIEW_ART_MODULES) {
   for (const [id, V] of Object.entries(make(VIEW_KIT))) {
