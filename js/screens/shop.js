@@ -1,12 +1,11 @@
 // Shop screen: the "Seed & Sundry" general store, a scrapbook catalogue. Owned by the shop part.
 import * as E from '../engine.js';
-import { count } from '../ui.js';
 import { ITEM_BY_ID, ITEMS, STREAM_TREATS, STREAM_TREAT_MAX, SIZE_BY_ID } from '../data/items.js';
 import { BIRD_BY_ID } from '../data/birds.js';
 import { itemSVG, seedPileSVG, treatSVG } from '../art/items.js';
 import { birdSVG } from '../art/bird.js';
 import { ICONS } from '../art/icons.js';
-import { h, esc, openSheet, closeSheet, fmtNum, hash01, shortfall, CUR_WORD } from '../ui.js';
+import { h, esc, openSheet, closeSheet, fmtNum, hash01, shortfall, CUR, CUR_WORD, count } from '../ui.js';
 import { grantWants, cameraStars, channelOutlook, fmtEta } from './studio.js';
 
 const CATS = [
@@ -17,7 +16,6 @@ const CATS = [
   { id: 'camera', label: 'Camera gear', tape: '' },
   { id: 'porch', label: 'Upgrades', tape: 'mint' },
 ];
-const CUR = [['coins', 'coin'], ['trinkets', 'trinket'], ['feathers', 'feather']];
 const TIER_NAMES = ['Spruced up', 'Hand-painted', 'Heirloom'];
 
 let category = 'feeder';
@@ -69,7 +67,6 @@ function priceHTML(price, cls = '') {
   if (!parts.length) return `<span class="sh-price free ${cls}">free</span>`;
   return `<span class="sh-price ${cls}">${parts.map(p => `<span class="sh-amt">${icon(p.ic)}<b>${fmtNum(p.n)}</b><span class="sr-only"> ${CUR_WORD[p.k][p.n === 1 ? 0 : 1]}</span></span>`).join('')}</span>`;
 }
-function scalePrice(price, q) { const o = {}; for (const [k] of CUR) if (price[k]) o[k] = price[k] * q; return o; }
 const met = (state, id) => { const j = state.journal[id]; return !!(j && (j.seenHome || j.seenAway)); };
 /**
  * Who an item would bring, honestly: for each listed bird, 'new' (would start visiting), 'more' (comes more often),
@@ -222,7 +219,7 @@ function gearShort(state, it) {
     return bits.join(' · ');
   }
   if (it.stream) {
-    const now = channelOutlook(state), w = channelOutlook(state, state.owned[it.id] ? [] : [it.id]);
+    const now = channelOutlook(state), w = channelOutlook(state, state.owned[it.id] ? [] : [it.id], now.raw);
     if (state.owned[it.id]) return `+${Math.round(it.stream * 100)}% fans per bird`;
     const gain = w.fansPerHour - now.fansPerHour;
     return `+${Math.round(it.stream * 100)}% fans${gain > 0.05 ? ` ≈ +${gain.toFixed(1)}/h` : ''} → milestones sooner${it.autoPhoto ? ' · snaps birds while I\'m away' : ''}`;
@@ -457,7 +454,7 @@ function cameraPreviewHTML(state, it, row) {
       <div class="sh-camrow"><span>best shot</span>${owned ? stars(a.best) : `${stars(a.best)}<span class="sh-arrow">→</span>${stars(b.best)}`}</div></div>`;
   }
   if (it.stream && !row.owned) {
-    const a = channelOutlook(state), b = channelOutlook(state, [it.id]);
+    const a = channelOutlook(state), b = channelOutlook(state, [it.id], a.raw);
     const live = state.channel.started;
     const nf = a.nextFeather, bf = b.nextFeather;
     out += `<div class="sh-chpay"><div class="label">What it does for the feeder cam</div><ul>
@@ -597,33 +594,21 @@ export function mount(el, ctx) {
     list.classList.remove('flip'); void list.offsetWidth; list.classList.add('flip');
     el.scrollTop = 0;
   });
+  /** The list's buy buttons: the action, its payload for the button's item, and what to say when it worked. */
+  const BUYS = {
+    pantryup: ['upgradePantry', () => undefined, res => `${E.pantryInfo(ctx.store.get()).name}: room for ${fmtNum(res.capacity)} scoops!`],
+    buytreat: ['buyTreat', id => ({ treatId: id }), (res, id) => `A ${STREAM_TREATS.find(t => t.id === id).name.toLowerCase()} on the shelf (${res.count})`],
+    unlock: ['unlockSpot', () => undefined, res => `Spot ${res.spots} cleared and swept!`],
+    upgrade: ['upgradeItem', id => ({ itemId: id }), (res, id) => `${ITEM_BY_ID[id].name}: ${res.tierName}!`],
+  };
   list.addEventListener('click', e => {
-    const act = e.target.closest('[data-act]');
-    if (act && act.dataset.act === 'pantryup') {
-      const res = ctx.store.dispatch('upgradePantry');
-      if (!res.ok) ctx.toast(errorText(res.error, ctx.store.get(), res.price));
-      else ctx.toast(`${E.pantryInfo(ctx.store.get()).name}: room for ${fmtNum(res.capacity)} scoops!`);
-      render(true); return;
-    }
-    if (act && act.dataset.act === 'buytreat') {
-      const res = ctx.store.dispatch('buyTreat', { treatId: act.dataset.id });
-      if (!res.ok) ctx.toast(errorText(res.error, ctx.store.get(), res.price));
-      else ctx.toast(`A ${STREAM_TREATS.find(t => t.id === act.dataset.id).name.toLowerCase()} on the shelf (${res.count})`);
+    const act = e.target.closest('[data-act]'), buy = act && BUYS[act.dataset.act];
+    if (buy) {
+      const [action, payload, said] = buy, id = act.dataset.id, res = ctx.store.dispatch(action, payload(id));
+      ctx.toast(res.ok ? said(res, id) : errorText(res.error, ctx.store.get(), res.price));
       render(true); return;
     }
     if (act && act.dataset.act === 'studio') { ctx.go('studio', { tab: 'channel' }); return; }
-    if (act && act.dataset.act === 'unlock') {
-      const res = ctx.store.dispatch('unlockSpot');
-      if (!res.ok) ctx.toast(errorText(res.error, ctx.store.get(), res.price));
-      else ctx.toast(`Spot ${res.spots} cleared and swept!`);
-      render(true); return;
-    }
-    if (act && act.dataset.act === 'upgrade') {
-      const res = ctx.store.dispatch('upgradeItem', { itemId: act.dataset.id });
-      if (!res.ok) ctx.toast(errorText(res.error, ctx.store.get(), res.price));
-      else { ctx.toast(`${ITEM_BY_ID[act.dataset.id].name}: ${res.tierName}!`); }
-      render(true); return;
-    }
     const card = e.target.closest('[data-item]');
     if (card) openDetail(ctx, card.dataset.item);
   });

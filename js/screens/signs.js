@@ -11,7 +11,7 @@
 import * as E from '../engine.js';
 import { SIGN_GAMES, signRound } from '../data/fieldsigns.js';
 import { signSVG, bankSVG, BANK_SLOTS } from '../art/signs.js';
-import { esc, reduceMotion } from '../ui.js';
+import { esc, reduceMotion, cap } from '../ui.js';
 
 /** The legend as the round's words name it. Never its name: the round is only offered before it is found, and until
  *  then every screen keeps it a mystery ("something at the stream", js/screens/xwords.js legendWords). */
@@ -27,7 +27,6 @@ export function clueBit(points, perClue = 4) {
   const q = (Math.floor(points) || 0) / (perClue || 4);
   return q >= 1 ? 'a whole clue' : q >= 0.75 ? 'three quarters of a clue' : q >= 0.5 ? 'half a clue' : q > 0 ? 'a quarter clue' : 'nothing yet';
 }
-const cap = t => t.charAt(0).toUpperCase() + t.slice(1);
 /** The ink stamp a found sign gets: a fish owl's face (ear tufts, round eyes, a little beak) in a rough ring, in the scrapbook's ink. */
 const STAMP_SVG = '<svg viewBox="0 0 32 32" aria-hidden="true"><circle cx="16" cy="16" r="14" fill="none" stroke="currentColor" stroke-width="1.7" stroke-dasharray="22 1.6 13 1.2 30 2"/>' +
   '<path d="M9.4 9.6L11.6 13.2L13.6 12.2ZM22.6 9.6L20.4 13.2L18.4 12.2Z" fill="currentColor"/>' +

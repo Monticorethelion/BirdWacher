@@ -1,12 +1,8 @@
 // Porch views for english_hedgerow: a village green (duck pond, church spire, a row of cottages and the pub), and a
 // chalk-cliff seaside village (a little harbour with fishing boats, a row of beach huts on the shingle).
 export default function views(h) {
-  const { W, mix, part, at, snowCol, along, snowOn, bareTree, litter, windowGlow, tuftTall, breaker, flowerSpike, frond } = h;
-  const r1 = (n) => Math.round(n * 10) / 10;
-  // many small strokes (or dots: a one-point list) of one colour drawn as a single path, so texture stays light
-  const strokes = (k, segs, col, w, o = 1) => { if (segs.length) k.raw(`<path d="${segs.map((P) => 'M' + P.map(([x, y]) => `${r1(x)} ${r1(y)}`).join('L') + (P.length === 1 ? 'h0' : '')).join('')}" fill="none" stroke="${k.T(col)}" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round"${o < 1 ? ` opacity="${o}"` : ''}/>`); };
+  const { W, mix, part, at, snowCol, along, snowOn, bareTree, litter, windowGlow, tuftTall, breaker, flowerSpike, frond, strokes, tuftSeg } = h;
   const dots = (k, pts, col, d, o = 1) => strokes(k, pts.map((p) => [p]), col, d, o);
-  const tuftSeg = (x, y, s) => { const P = []; for (const a of [-50, -20, 8, 36]) { const r = a * Math.PI / 180; P.push([x + Math.sin(r) * 7 * s, y - Math.cos(r) * 8 * s], [x, y]); } P.pop(); return P; };
   const tufts = (k, n, x0, x1, y0, y1, s, col, o = 1) => strokes(k, Array.from({ length: n }, () => { const y = y0 + k.rnd() * (y1 - y0); return tuftSeg(x0 + k.rnd() * (x1 - x0), y, s * (0.7 + (y - y0) / Math.max(1, y1 - y0) * 0.6) * (0.85 + k.rnd() * 0.3)); }), col, 1.1, o);
   const scatter = (k, n, x0, x1, y0, y1) => Array.from({ length: n }, () => [x0 + k.rnd() * (x1 - x0), y0 + k.rnd() * (y1 - y0)]);
   const lit = (k) => k.lit;

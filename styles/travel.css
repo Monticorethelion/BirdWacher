@@ -40,14 +40,6 @@
 .ob-lead { font-family: var(--font-hand); font-size: 1.7rem; font-weight: 700; margin: 0; background: var(--cream); display: inline-block; padding: 2px 12px; transform: rotate(1deg); box-shadow: var(--shadow-paper); }
 .ob-bird { display: inline-block; line-height: 0; }
 
-/* how it goes */
-.ob-notes { list-style: none; margin: 14px 0 0; padding: 0; display: flex; flex-direction: column; gap: 22px; }
-.ob-note { display: flex; align-items: center; gap: 10px; padding: 14px 12px 12px; }
-.ob-num { flex: 0 0 34px; height: 34px; border-radius: 50%; border: 2px solid var(--berry); color: var(--berry-ink); font: 700 1.5rem/30px var(--font-hand); text-align: center; }
-.ob-note-text { flex: 1; display: flex; flex-direction: column; }
-.ob-note-text .label { font-size: 1.5rem; }
-.ob-note-text span { color: var(--ink-soft); font-size: 1rem; }
-
 /* choose: a map page */
 .ob-choose { min-height: 0; justify-content: flex-start; }
 .ob-map {
@@ -70,7 +62,6 @@
 .ob-tag { font-size: .82rem; line-height: 1.15; color: var(--ink-soft); }
 .ob-peek { display: flex; gap: 2px; margin-top: auto; padding-top: 2px; }
 .ob-peek svg { width: 34px; height: 34px; }
-.ob-promise { text-align: center; margin: 14px 8px 0; font-size: 1.25rem; color: var(--ink-soft); }
 
 /* confirm */
 .ob-confirm { align-items: center; text-align: center; }
@@ -112,8 +103,6 @@
   .ob-choose .ob-h { font-size: 1.9rem; margin-top: 0; }
   .ob-sub { font-size: .92rem; line-height: 1.2; }
   .ob-job { margin-top: 6px; }
-  .ob-notes { gap: 16px; margin-top: 10px; }
-  .ob-note { padding: 10px; }
   .ob-photo.big { height: 110px; }
   .ob-big { margin-top: 12px; }
   .ob-first-birds svg { width: 52px; height: 52px; }
@@ -158,9 +147,8 @@
 .tv-slots { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 4px 2px; }   /* two rows of six: every bird is a 44px target */
 .tv-slot { position: relative; display: flex; justify-content: center; }
 .tv-slot svg { width: 100%; max-width: 40px; height: auto; }
-.tv-slot.missing svg { filter: brightness(0); opacity: .2; }
+.tv-slot.missing svg { filter: brightness(0); opacity: .2; position: relative; }
 .tv-slot.home svg { filter: drop-shadow(0 1px 1px rgba(59,47,42,.35)); }
-.tv-slot.seen::after { content: '\2713'; position: absolute; right: 0; top: -2px; font-size: .8125rem; color: var(--pencil); }
 .tv-slots-note { font-family: var(--font-hand); font-size: 1.1rem; color: var(--pencil); margin: 2px 2px 6px; line-height: 1.1; }
 .tv-dest-foot { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
 .tv-dest-foot .btn { min-width: 112px; }
@@ -176,7 +164,6 @@
 .tv-rar.r4 i, .tv-rar.r5 i { background: var(--sun); opacity: 1; box-shadow: 0 0 0 .5px rgba(59,47,42,.4); }
 .tv-slot { flex-direction: column; align-items: center; }
 .tv-slot.prize.missing::before { content: ''; position: absolute; left: 50%; top: 45%; width: 34px; height: 34px; margin: -17px 0 0 -17px; border-radius: 50%; background: radial-gradient(circle, rgba(242,193,78,.55), transparent 70%); }
-.tv-slot.missing svg { position: relative; }
 .tv-jar { position: relative; margin: 14px 2px 2px; padding: 12px 12px 8px; }
 .tv-jar .label { font-size: 1.2rem; margin: 0 0 4px; }
 .tv-jar .tv-tally b { display: inline-flex; align-items: center; gap: 3px; }
@@ -269,9 +256,6 @@
 .tv-pass-promise { margin: 8px 0 0; font-family: var(--font-hand); font-size: 1.25rem; line-height: 1.1; }
 .tv-pass-warn { margin: 6px 0 0; padding: 5px 8px; font-size: .9rem; line-height: 1.25; background: rgba(242,193,78,.22); border-left: 3px solid var(--sun); }
 .tv-pass-warn svg { display: inline-block; width: 14px; height: 14px; vertical-align: -2px; }
-.tv-pass-odds { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; margin: 6px 0 0; font-size: .88rem; color: var(--ink-soft); }
-.tv-pass-odds .tv-rar { height: auto; gap: 2px; }
-.tv-pass-odds .tv-rar i { width: 6px; height: 6px; }
 .tv-pass-stub { position: relative; padding: 12px 10px; border-top: 3px dotted rgba(59,47,42,.35); background: var(--paper); }
 .tv-pass-stub::before, .tv-pass-stub::after { content: ''; position: absolute; top: -12px; width: 20px; height: 20px; border-radius: 50%; background: var(--paper-light); }
 .tv-pass-stub::before { left: -10px; } .tv-pass-stub::after { right: -10px; }
@@ -401,7 +385,6 @@
 .tv-hook-who { font-family: var(--font-hand); font-size: 1.4rem; font-weight: 700; line-height: 1; margin: 1px 0; }
 .tv-hook-call { font-family: var(--font-hand); font-size: 1.1rem; color: var(--ink-soft); }
 .tv-hook-odds { font-size: .9rem; margin-top: 2px; }
-.tv-hook-tip { font-size: .8125rem; color: var(--pencil); margin-top: 1px; }
 .tv-hook-odds b { font-family: var(--font-hand); font-size: 1.2rem; color: var(--berry-ink); }
 button.tv-slot { border: 0; background: none; padding: 2px 0 0; min-height: 48px; border-radius: 6px; cursor: pointer; font: inherit; color: inherit; }
 button.tv-slot:active { background: rgba(59,47,42,.08); }
@@ -425,16 +408,6 @@ button.tv-slot:active { background: rgba(59,47,42,.08); }
 .tv-odds-line b, .tv-want-line b { font-weight: 400; color: var(--ink); }
 .tv-home-note b { font-weight: 400; color: var(--ink); }
 
-/* boarding pass odds */
-.tv-pass-ok { display: block; margin-top: 8px; }
-.tv-pass .tv-pass-odds { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 6px 2px; margin: 2px 0 0; }
-.tv-po { display: flex; flex-direction: column; align-items: center; line-height: 1; border-radius: 6px; padding: 2px 0; }
-.tv-po svg { width: 100%; max-width: 34px; height: auto; }
-.tv-po.sil svg { filter: brightness(0); opacity: .28; }
-.tv-po b { font-weight: 400; font-size: .85rem; color: var(--ink); }
-.tv-po.wanted { box-shadow: inset 0 0 0 2px var(--accent); background: color-mix(in srgb, var(--accent) 12%, transparent); }
-.tv-pass-want { margin: 4px 0 0; font-size: .92rem; }
-.tv-pass-want b { font-family: var(--font-hand); font-size: 1.2rem; color: var(--berry-ink); font-weight: 700; }
 
 /* filled pages */
 .tv-donebox { margin: 26px 16px 0; padding: 4px 12px 8px; }
@@ -502,7 +475,6 @@ button.tv-slot:active { background: rgba(59,47,42,.08); }
 .tv-inv-row b { font-family: var(--font-hand); font-size: 1.2rem; font-weight: 700; margin-right: 6px; }
 .tv-inv-row small { font-size: .88rem; color: var(--ink-soft); line-height: 1.2; }
 .tv-inv-row.lured small b { color: var(--moss-ink); }
-.tv-inv-full { margin: 6px 0 8px; font-family: var(--font-hand); font-size: 1.15rem; color: var(--berry-ink); }
 .tv-inv .btn { margin-top: 4px; }
 .tv-inv-row .tv-rar { display: inline-flex; vertical-align: middle; }
 .tv-inv-row .sticker svg { width: 48px; height: 48px; }
@@ -525,7 +497,7 @@ button.tv-slot:active { background: rgba(59,47,42,.08); }
 .tv-x-photo .tv-post { z-index: 2; }   /* if they meet at the largest text, the count stays whole */
 .tv-x-small { display: block; margin: 2px 0 0; font-size: .86rem; line-height: 1.22; color: var(--ink-soft); }
 .tv-x-small b { font-weight: 400; color: var(--ink); }
-.tv-x-small svg, .tv-x-guide svg, .tv-x-revisit svg { display: inline-block; width: 14px; height: 14px; vertical-align: -2px; }
+.tv-x-small svg, .tv-x-revisit svg { display: inline-block; width: 14px; height: 14px; vertical-align: -2px; }
 
 /* the last expedition's field notes still unread: their button takes the rest of the row (a row of its own when it wraps) */
 .tv-xcard .tv-dest-foot [data-act="xnotes"] { flex: 1 0 auto; }
@@ -563,8 +535,7 @@ button.tv-slot:active { background: rgba(59,47,42,.08); }
 .tv-x-legend-art.sil svg { opacity: .28; }
 .tv-x-legend-art i { position: absolute; left: 50%; top: 46%; translate: -50% -50%; font: 700 1.8rem/1 var(--font-hand); font-style: normal; color: var(--berry); }
 .tv-x-legend-text { display: flex; flex-direction: column; min-width: 0; line-height: 1.15; }
-.tv-x-meter { display: flex; align-items: center; gap: 6px; margin: 4px 0 2px; }
-.tv-x-meter { flex-wrap: wrap; row-gap: 2px; }
+.tv-x-meter { display: flex; align-items: center; gap: 6px; margin: 4px 0 2px; flex-wrap: wrap; row-gap: 2px; }
 .tv-x-meter > span { font-size: .85rem; line-height: 1.1; color: var(--pencil); }
 .tv-x-legend .tv-hook-who { text-wrap: balance; }
 .tv-x-pips { display: inline-flex; gap: 3px; }

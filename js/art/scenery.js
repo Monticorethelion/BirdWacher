@@ -34,7 +34,7 @@
 //       hooks[6] {x,y,chain}     beam hook for a hanging item in porch spot i (chain = hangs lower)
 //       floor[6] {x,y,row}       where the base of a standing item in porch spot i goes
 //                                (row 1 = front row, spots 0-2; row 0 = back row, spots 3-5, drawn smaller)
-//       railTop, floorTop, floorMid, horizon, beam   heights
+//       railTop, beam            heights
 //   porchPlacement(itemId, spot, { width })
 //       -> { mount: 'hang' | 'floor', left, top, width, height, z, anchor, scale, row }: the item's
 //          square box as fractions of the design box. Width defaults to a per-item size (a porch swing
@@ -57,6 +57,7 @@
 
 import { ITEM_MOUNT, ITEM_ANCHOR } from './items.js';
 import { VIEW_ART_MODULES } from './views/index.js';
+import { f, rngFrom, hex2rgb, mix, rngFnv, pathD } from './paper.js';
 
 const W = 390, H = 560;
 const RAIL_Y = 344, FLOOR_Y = 428;
@@ -95,21 +96,15 @@ export const ITEM_SCALE = {
 const fr = ([x, y]) => ({ x: x / W, y: y / H });
 /** Fractions of the design box (x of 390, y of 560). */
 export const PORCH_ANCHORS = {
-  horizon: 0.38,                 // roughly where the regional scenery ends
   railTop: RAIL_Y / H,           // birds can stand along the top of the railing
-  floorTop: FLOOR_Y / H,         // far edge of the porch boards
-  floorMid: (FLOOR_Y + 66) / H,  // a good baseline for things standing on the boards
   beam: BEAM_Y / H,              // underside of the roof beam
   feederHook: fr(FEEDER_HOOK),   // the iron bracket on the corner post
-  postHook: fr(FEEDER_HOOK),     // (older name for feederHook)
   hooks: HOOKS.map(([x, y, chain]) => ({ x: x / W, y: y / H, chain: !!chain })),
   floor: FLOOR.map(([x, y, row]) => ({ x: x / W, y: y / H, row })),
 };
 
 /** Overlay box that matches the SVG's "xMidYMax slice" design box inside any container. */
 export const DESIGN_BOX_CSS = `position:absolute;left:50%;bottom:0;width:max(100%, calc(100cqh * ${W} / ${H}));aspect-ratio:${W}/${H};transform:translateX(-50%);pointer-events:none`;
-
-const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 
 /** Where an item's square box goes on the porch (fractions of the design box). */
 export function porchPlacement(itemId, spot = 0, { width } = {}) {
@@ -143,24 +138,6 @@ export function porchPlacement(itemId, spot = 0, { width } = {}) {
 }
 
 // ───────────────────────── colour ─────────────────────────
-const f = (n) => String(Math.round(n * 10) / 10);
-function rngFrom(str) {
-  let h = 1779033703 ^ str.length;
-  for (let i = 0; i < str.length; i++) { h = Math.imul(h ^ str.charCodeAt(i), 3432918353); h = (h << 13) | (h >>> 19); }
-  let a = h >>> 0;
-  return () => { a = (a + 0x6d2b79f5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
-}
-function hex2rgb(h) {
-  h = h.replace('#', '');
-  if (h.length === 3) h = [...h].map((x) => x + x).join('');
-  const n = parseInt(h, 16);
-  return [(n >> 16) & 255, (n >> 8) & 255, n & 255];
-}
-function mix(a, b, t) {
-  const A = hex2rgb(a), B = hex2rgb(b);
-  return '#' + A.map((v, i) => Math.round(v + (B[i] - v) * t).toString(16).padStart(2, '0')).join('');
-}
-
 // How each time of day stains the paper, and the sky (top -> horizon).
 const MOOD = {
   dawn: { c1: '#f6b9a4', a1: 0.18, c2: '#8a86c4', a2: 0.08, sky: ['#b3bfe0', '#d6c2d8', '#f4cdb9', '#fde3b8'], cloud: '#fbe6dc', glow: '#fff1c9' },
@@ -203,19 +180,16 @@ function kit(seed, tod, season = null, rid = null, { stainAt = 1, grade = true, 
   const gradeFn = SS && (SS.map || SS.rules) ? makeGrade(SS) : null;
   const stainFn = SS?.stain ? (c) => mix(c, SS.stain[0], SS.stain[1] * stainAt) : null;
   let G = grade ? gradeFn : null;
-  const T = !SS ? (c) => (c[0] === '#' ? mix(mix(c, m.c1, m.a1), m.c2, m.a2) : c)
-    : (c) => { if (c[0] !== '#') return c; if (G) c = G(c); if (stainFn) c = stainFn(c); return mix(mix(c, m.c1, m.a1), m.c2, m.a2); };
-  const dstr = (pts, smooth) => {
-    if (!smooth) return 'M' + pts.map((p) => `${f(p[0])} ${f(p[1])}`).join('L') + 'Z';
-    const n = pts.length; let d = `M${f(pts[0][0])} ${f(pts[0][1])}`;
-    for (let i = 0; i < n; i++) {
-      const p0 = pts[(i - 1 + n) % n], p1 = pts[i], p2 = pts[(i + 1) % n], p3 = pts[(i + 2) % n];
-      const c1 = p1[2] ? p1 : [p1[0] + (p2[0] - p0[0]) / 6, p1[1] + (p2[1] - p0[1]) / 6];
-      const c2 = p2[2] ? p2 : [p2[0] - (p3[0] - p1[0]) / 6, p2[1] - (p3[1] - p1[1]) / 6];
-      d += `C${f(c1[0])} ${f(c1[1])} ${f(c2[0])} ${f(c2[1])} ${f(p2[0])} ${f(p2[1])}`;
-    }
-    return d + 'Z';
+  // a colour as it looks in this light; the same few come up again and again, so each is worked out once per state of G
+  const stained = [new Map(), new Map()];
+  const T = (c) => {
+    if (c[0] !== '#') return c;
+    const known = stained[G ? 1 : 0];
+    let t = known.get(c);
+    if (!t) { t = G ? G(c) : c; if (stainFn) t = stainFn(t); known.set(c, t = mix(mix(t, m.c1, m.a1), m.c2, m.a2)); }
+    return t;
   };
+  const dstr = (pts, smooth) => (smooth ? pathD(pts) : 'M' + pts.map((p) => `${f(p[0])} ${f(p[1])}`).join('L') + 'Z');
   const put = (d, fill, opt = {}) => {
     let s = '';
     if (opt.sh !== false) s += `<path d="${d}" transform="translate(${opt.sx ?? 1.4} ${opt.sy ?? 2.2})" fill="#1f1820" opacity="${opt.so ?? 0.15}"/>`;
@@ -1038,7 +1012,7 @@ const CHRISTMAS = {
   frame: (dk, rid, lit) => { const a = XMAS[rid]; xmasBulbs(dk, lit, a.bulbs); xmasWreath(dk, a.wreath); return true; },
 };
 const XMAS_BULBS = ['#d8402f', '#3f9a5a', '#3f6fc8', '#f2b632', '#e8743a'];
-const RIBBON = '#c8322a', RIBBON_D = '#8f1f1c';
+const RIBBON = '#c8322a';
 const FIRS = ['#2f5a3c', '#3c6c47', '#4e8257'];
 
 /** a decoration layer drawn in its own kit and pasted into the porch kit (own random stream, own ids) */
@@ -1048,7 +1022,7 @@ function decorLayer(k, name, fn) {
   dk.tod = k.tod;
   fn(dk);
   const o = dk.out();
-  k.raw((o.defs ? `<defs>${o.defs}</defs>` : '') + o.body);
+  k.raw(defsOf(o.defs) + o.body);
 }
 
 /** a ribbon bow, knot at (x, y) */
@@ -1102,45 +1076,44 @@ function xmasBulbs(k, lit, style = 'c9') {
   for (let i = 0; i <= n; i++) { const t = i / n, x = x0 + t * (x1 - x0); pts.push([x, 24 + Math.abs(Math.sin(t * Math.PI * swags)) * sag]); }
   k.line(pts, '#24382a', 1.1, { raw: true, smooth: true });
   const night = k.tod === 'night', on = [];
+  // lit, each bulb (its glow and glass) is a group of its own that the porch's CSS slowly twinkles (.hol-tw), out of step:
+  // its shortest twinkle and the step between bulbs (seconds), how far down it glows, how wide by day and by night
+  const hang = (base, step, dy, rDay, rNight, bulb, glow) => on.forEach(([x, y, c], i) => {
+    if (lit) { k.raw(`<g class="hol-tw" style="animation-delay:-${f((i * 1.37) % 4.1)}s;animation-duration:${f(base + ((i * 7) % 5) * step)}s">`); k.glow(x, y + dy, night ? rNight : rDay, glow || c, night ? 0.75 : 0.55); }
+    bulb(x, y, c);
+    if (lit) k.raw('</g>');
+  });
   if (style === 'fairy') {   // many small warm-white lights, close together
-    pts.forEach(([x, y], i) => { if (i && i < n) on.push([x, y, i % 3 ? '#fff1c4' : '#ffd98a']); });
-    on.forEach(([x, y, c], i) => {
-      if (lit) { k.raw(`<g class="hol-tw" style="animation-delay:-${f((i * 1.37) % 4.1)}s;animation-duration:${f(3.2 + ((i * 7) % 5) * 0.45)}s">`); k.glow(x, y + 3, night ? 9 : 7, '#ffe6a0', night ? 0.75 : 0.55); }
+    pts.forEach(([x, y], i) => { if (i && i < n) on.push([x, y]); });
+    hang(3.2, 0.45, 3, 7, 9, (x, y) => {
       k.dot(x, y + 3, 1.9, lit ? '#fffbe8' : k.T('#f4ecd4'), { raw: true });
       k.dot(x - 0.5, y + 2.5, 0.6, '#ffffff', { raw: true, o: 0.8 });
-      if (lit) k.raw('</g>');
-    });
+    }, '#ffe6a0');
     return;
   }
   if (style === 'festoon') {   // big round bulbs, soft colours, hanging on short drops
     pts.forEach(([x, y], i) => { if (i && i < n && i % 3 === 0) on.push([x, y, ['#ffd27a', '#ff9a7a', '#a8d8a0', '#9ac0ff', '#fff0b0'][(i / 3) % 5]]); });
-    on.forEach(([x, y, c], i) => {
-      if (lit) { k.raw(`<g class="hol-tw" style="animation-delay:-${f((i * 1.37) % 4.1)}s;animation-duration:${f(3.6 + ((i * 7) % 5) * 0.5)}s">`); k.glow(x, y + 8, night ? 17 : 13, c, night ? 0.75 : 0.55); }
+    hang(3.6, 0.5, 8, 13, 17, (x, y, c) => {
       k.raw(`<rect x="${f(x - 1.4)}" y="${f(y)}" width="2.8" height="3.4" rx=".5" fill="${k.T('#2a2a28')}"/>`);
       k.dot(x, y + 8, 4.4, lit ? mix(c, '#fff8e0', 0.4) : k.T(mix(c, '#f6eedc', 0.35)), { raw: true });
       k.dot(x - 1.4, y + 6.6, 1.2, '#ffffff', { raw: true, o: lit ? 0.9 : 0.7 });
-      if (lit) k.raw('</g>');
     });
     return;
   }
-    if (style === 'mini') {   // small round bulbs in every colour, close together
+  if (style === 'mini') {   // small round bulbs in every colour, close together
     pts.forEach(([x, y], i) => { if (i && i < n) on.push([x, y, ['#ff6a5a', '#ffd25a', '#6ad08a', '#6aa8ff', '#ff8ad0'][i % 5]]); });
-    on.forEach(([x, y, c], i) => {
-      if (lit) { k.raw(`<g class="hol-tw" style="animation-delay:-${f((i * 1.37) % 4.1)}s;animation-duration:${f(3 + ((i * 7) % 5) * 0.4)}s">`); k.glow(x, y + 3.6, night ? 10 : 8, c, night ? 0.75 : 0.55); }
+    hang(3, 0.4, 3.6, 8, 10, (x, y, c) => {
       k.dot(x, y + 3.6, 2.3, lit ? mix(c, '#fff8e0', 0.35) : k.T(c), { raw: true });
       k.dot(x - 0.6, y + 3, 0.7, '#ffffff', { raw: true, o: 0.8 });
-      if (lit) k.raw('</g>');
     });
     return;
   }
   pts.forEach(([x, y], i) => { if (i && i < n && !(i % 2)) on.push([x, y, XMAS_BULBS[(i / 2 + lead) % XMAS_BULBS.length]]); });
-  // lit, each bulb (its glow and glass) is a group of its own that the porch's CSS slowly twinkles (.hol-tw), out of step
-  on.forEach(([x, y, c], i) => {
-    if (lit) { k.raw(`<g class="hol-tw" style="animation-delay:-${f((i * 1.37) % 4.1)}s;animation-duration:${f(3.2 + ((i * 7) % 5) * 0.45)}s">`); k.glow(x, y + 7, night ? 15 : 11, c, night ? 0.75 : 0.55); }
+  hang(3.2, 0.45, 7, 11, 15, (x, y, c) => {
     const fill = lit ? mix(c, '#fff4d6', night ? 0.42 : 0.3) : k.T(c);
     k.raw(`<rect x="${f(x - 1.6)}" y="${f(y)}" width="3.2" height="2.8" rx=".6" fill="${k.T('#2a4430')}"/>`
       + `<path d="M${f(x - 2.9)} ${f(y + 4.6)}C${f(x - 3.6)} ${f(y + 7.6)} ${f(x - 1.4)} ${f(y + 10.2)} ${f(x)} ${f(y + 11)}C${f(x + 1.4)} ${f(y + 10.2)} ${f(x + 3.6)} ${f(y + 7.6)} ${f(x + 2.9)} ${f(y + 4.6)}C${f(x + 2.4)} ${f(y + 2.4)} ${f(x - 2.4)} ${f(y + 2.4)} ${f(x - 2.9)} ${f(y + 4.6)}Z" fill="${fill}" stroke="${lit ? 'none' : k.T('#f6eedc')}" stroke-width=".8" paint-order="stroke"/>`
-      + `<ellipse cx="${f(x - 1)}" cy="${f(y + 5.4)}" rx=".9" ry="1.7" fill="#fffbe8" opacity="${lit ? 0.9 : 0.65}"/>` + (lit ? '</g>' : ''));
+      + `<ellipse cx="${f(x - 1)}" cy="${f(y + 5.4)}" rx=".9" ry="1.7" fill="#fffbe8" opacity="${lit ? 0.9 : 0.65}"/>`);
   });
 }
 
@@ -1335,7 +1308,7 @@ function nyBanner(k, year, [ax, bx]) {
   const goldFoil = nyFoil(k, 'gold'), silverFoil = nyFoil(k, 'silver', 60), cord = nyC(k, '#d9b24a', 0.35);
   k.line(tw.map(([x, y]) => [x + 0.5, y + 1]), '#1f1820', 1.8, { smooth: true, o: 0.2 }); k.line(tw, cord, 1.6, { smooth: true });
   k.line(tw.map(([x, y]) => [x, y - 0.5]), nyC(k, '#fff3c0', 0.35), 0.5, { smooth: true, o: 0.8 });
-  const ink = nyC(k, NY_INK, 0.4), [gd, gm, gl] = NY_GOLD, gold = nyC(k, gm, 0.35), goldL = nyC(k, gl, 0.35), goldD = nyC(k, gd, 0.35), silver = nyC(k, NY_SILVER[1], 0.35), silverL = nyC(k, NY_SILVER[2], 0.35);
+  const ink = nyC(k, NY_INK, 0.4), [gd, gm, gl] = NY_GOLD, gold = nyC(k, gm, 0.35), goldL = nyC(k, gl, 0.35), goldD = nyC(k, gd, 0.35), silverL = nyC(k, NY_SILVER[2], 0.35);
   chars.forEach((ch, i) => {
     const t = (i + 0.5) / chars.length, [x, y] = at(t), ang = (0.5 - t) * -8, h = fh, nt = fh - 7;
     const flag = (o, w) => `M${f(-fw / 2 - o)} ${f(-o)}H${f(fw / 2 + o)}V${f(h + o)}L0 ${f(nt + o * 0.4)}L${f(-fw / 2 - o)} ${f(h + o)}Z`;
@@ -1427,7 +1400,6 @@ const NEW_YEAR = {
   },
 };
 
-
 // ── Valentine's Day, Lunar New Year and Easter (batch 1 of the rest, Monti 2026-12-25: "Let's implement the other
 // holidays and hats too please"). Each keeps to what New Year's taught: one clear focal piece hung from the middle of
 // the beam (centred like the year banner, sliding left where the sun sits further left), at most one small piece on
@@ -1451,7 +1423,6 @@ function paperHeart(k, x, y, s, col, rot = 0) {
 }
 const VAL_REDS = ['#c8323c', '#e0707e', '#f3d9d2', '#b0283a', '#e89aa2'];
 const VALENTINES = {
-  floor: () => {},
   frame: (dk, rid) => {
     // a garland of paper hearts on twine, in two soft swags from three pins, the middle heart the biggest
     const [ax, bx] = nyEnds(rid), y0 = NY_PIN_Y + 4, mx = (ax + bx) / 2;
@@ -1508,7 +1479,6 @@ function lantern(k, x, y0, drop, r, lit, mark = false) {
   k.raw(s);
 }
 const LUNAR_NEW_YEAR_ART = {
-  floor: () => {},
   frame: (dk, rid, lit) => {
     const [ax, bx] = nyEnds(rid), mx = (ax + bx) / 2, y0 = NY_PIN_Y + 2, half = (bx - ax) / 2;
     lantern(dk, mx - half * 0.68, y0, 6, 15, lit); lantern(dk, mx + half * 0.68, y0, 6, 15, lit);
@@ -1561,9 +1531,8 @@ function tulip(k, x, y, s, ang) {
   k.raw(`<g transform="translate(${f(x)} ${f(y)}) rotate(${f(ang)}) scale(${f(s)})"><path d="M-.4 -.1C-.42 .3 -.2 .5 0 .5C.2 .5 .42 .3 .4 -.1L.22 .06L0 -.2L-.22 .06Z" fill="${c}" stroke="${d}" stroke-width="${f(0.5 / s)}"/></g>`);
 }
 const EASTER = {
-  floor: () => {},
   frame: (dk, rid) => {
-    const [ax, bx] = nyEnds(rid), y0 = NY_PIN_Y + 4, mx = (ax + bx) / 2;
+    const [ax, bx] = nyEnds(rid), y0 = NY_PIN_Y + 4;
     const pts = swagPts([ax, y0], [bx, y0], 26, 30);
     twine(dk, pts);
     const n = 7;
@@ -1575,7 +1544,6 @@ const EASTER = {
       if (i === 3) dk.raw('</g>');
     }
     for (const x of [ax, bx]) pin(dk, x, y0);
-    void mx;
     // the spring wreath on the post
     const cx = POST_X + POST_W / 2, cy = 117, R = 13.5;
     dk.line([[cx - 3, cy - R + 2], [cx, cy - 28], [cx + 3, cy - R + 2]], nyC(dk, '#9cc7e0'), 1.1, { sh: true }); pin(dk, cx, cy - 28);
@@ -1606,7 +1574,6 @@ function blossom(k, x, y, s, col = '#fbf7ee', mid = '#e9a0b0') {
 const bluebell = (k, x, y, s, rot) => k.raw(`<g transform="translate(${P(x, y)}) rotate(${f(rot)}) scale(${f(s)})"><path d="M0 -1.4L0 0" stroke="${nyC(k, '#5f7a3e')}" stroke-width="${f(0.5 / s)}"/><path d="M-.45 0C-.5 .5 -.4 .9 -.55 1.05L-.2 .95L0 1.1L.2 .95L.55 1.05C.4 .9 .5 .5 .45 0C.3 -.25 -.3 -.25 -.45 0Z" fill="${nyC(k, '#6a6ad0')}" stroke="${nyC(k, '#44449a')}" stroke-width="${f(0.4 / s)}"/></g>`);
 const MAY_RIBBONS = ['#e98aa2', '#f2d26a', '#9cc7e0', '#fbf7ee', '#a9c98a', '#c7a6dc'];
 const MAY_DAY = {
-  floor: () => {},
   frame: (dk, rid) => {
     // a May garland: two hoops bound crosswise and wound with greenery, hawthorn blossom, cowslips and bluebells, hung
     // from one ribbon at the middle of the beam, with ribbons streaming from its foot
@@ -1653,7 +1620,6 @@ function paperBird(k, x, y, s, col, flip = false, ph = 0) {
 }
 const MBD_COLS = ['#3f8f8a', '#d9a93a', '#e0705a', '#f3ead8', '#4a5f9a'];
 const MIGRATORY_BIRD_DAY = {
-  floor: () => {},
   frame: (dk, rid) => {
     // a mobile of paper birds on a bleached driftwood branch, hung from one cord at the middle of the beam; each bird
     // turns slowly on its thread
@@ -1700,7 +1666,6 @@ function postRosette(k, cols, tails) {
 }
 const RAINBOW = ['#e0403a', '#f0903a', '#f2d24a', '#4aa05a', '#3f6fc8', '#8a4aa8'];
 const PRIDE = {
-  floor: () => {},
   frame: (dk, rid) => {
     // a rainbow windsock from a swivel at the middle of the beam: a short cloth tube in six bands with six long
     // streamers stirring in the breeze
@@ -1722,7 +1687,6 @@ const PRIDE = {
 };
 const US_RED = '#c0313a', US_BLUE = '#2f3f80', US_WHITE = '#f8f4ec';
 const FOURTH_OF_JULY = {
-  floor: () => {},
   afterLights: true,   // drawn after the porch lights, so the fan hangs in front of the string
   frame: (dk, rid) => {
     // a pleated half-round fan of bunting at the middle of the beam: a blue band of white stars at the top, then
@@ -1766,7 +1730,6 @@ function wattleSprig(k, x, y, len, ang, seed = 0) {
   k.raw(balls);
 }
 const WATTLE_DAY = {
-  floor: () => {},
   frame: (dk, rid) => {
     // a generous bunch of golden wattle hung head-down from the middle of the beam to dry, tied with twine and a bow
     const [ax, bx] = nyEnds(rid), mx = (ax + bx) / 2, y0 = NY_PIN_Y + 4, ty = y0 + 14;
@@ -1798,11 +1761,6 @@ function picadoFlag(k, x, y, w, h, col, i) {
     + `<path d="${edge}" transform="translate(1 1.6)" fill="#1f1820" opacity=".16" mask="url(#${id})"/>`
     + `<path d="${edge}" fill="${nyC(k, col)}" stroke="${nyC(k, d)}" stroke-width=".35" mask="url(#${id})"/>`);
 }
-function marigold(k, x, y, s) {
-  let p = '';
-  for (let r = 0; r < 3; r++) for (let i = 0; i < 9; i++) { const a = (i / 9) * Math.PI * 2 + r * 0.35, rr = s * (0.5 - r * 0.14); p += `<circle cx="${f(x + Math.cos(a) * rr)}" cy="${f(y + Math.sin(a) * rr)}" r="${f(s * 0.22)}" fill="${nyC(k, ['#e8742a', '#f0902a', '#f6b03a'][r])}"/>`; }
-  k.raw(`<circle cx="${f(x + 0.5)}" cy="${f(y + 0.9)}" r="${f(s * 0.68)}" fill="#1f1820" opacity=".16"/>` + p + `<circle cx="${f(x)}" cy="${f(y)}" r="${f(s * 0.14)}" fill="${nyC(k, '#c8561a')}"/>`);
-}
 /** a ruffled pom-pom marigold head seen side on: rings of frilled petals, darker inside */
 function ruffledMarigold(k, x, y, s, col) {
   const d = mix(col, '#8a2a10', 0.35), l = mix(col, '#fff0b0', 0.3);
@@ -1812,7 +1770,6 @@ function ruffledMarigold(k, x, y, s, col) {
 }
 const DAY_OF_THE_DEAD = {
   afterLights: true,   // the flags hang in front of the porch lights
-  floor: () => {},
   frame: (dk, rid) => {
     const [ax, bx] = nyEnds(rid), y0 = NY_PIN_Y + 3, n = 7, pts = swagPts([ax - 6, y0], [bx + 6, y0], 9, 28);
     dk.line(pts, nyC(dk, '#f6f0e6'), 0.7, { smooth: true });
@@ -1831,7 +1788,6 @@ const DAY_OF_THE_DEAD = {
 // dusk and night; a small brass oil lamp hanging on the post, its flame flickering
 function starPts(cx, cy, r1, r2, n = 8) { const p = []; for (let i = 0; i < n * 2; i++) { const a = -Math.PI / 2 + (i * Math.PI) / n, r = i % 2 ? r2 : r1; p.push([cx + Math.cos(a) * r, cy + Math.sin(a) * r]); } return p; }
 const DIWALI_ART = {
-  floor: () => {},
   frame: (dk, rid, lit) => {
     const [ax, bx] = nyEnds(rid), mx = (ax + bx) / 2, y0 = NY_PIN_Y + 4, cy = y0 + 40, R = 28, glow = lit;
     dk.line([[mx, y0], [mx, cy - R]], nyC(dk, '#c8322a'), 1, { sh: true });
@@ -1870,7 +1826,6 @@ function paperBat(k, x, y, s, rot = 0) {
     + `<path d="M-.06 -.09L-.05 -.17L-.02 -.1ZM.06 -.09L.05 -.17L.02 -.1Z" fill="${nyC(k, '#2a2430')}"/><circle cx="-.03" cy="-.04" r=".016" fill="#f2c43a"/><circle cx=".03" cy="-.04" r=".016" fill="#f2c43a"/></g>`);
 }
 const HALLOWEEN = {
-  floor: () => {},
   frame: (dk, rid, lit) => {
     const [ax, bx] = nyEnds(rid), mx = (ax + bx) / 2, y0 = NY_PIN_Y + 4, cy = y0 + 32, R = 21, glow = lit;
     dk.line([[mx, y0], [mx, cy - R * 0.8]], nyC(dk, '#3a3430'), 0.9, { sh: true });
@@ -1926,7 +1881,6 @@ export function witchSVG({ flip = false } = {}) {
 
 // ── Batch 4: Bonfire Night (English Hedgerow), Thanksgiving (the US homes) and Hanukkah (every home, off at first) ──
 const BONFIRE_NIGHT = {
-  floor: () => {},
   frame: (dk, rid, lit) => {
     // an old tin storm lantern with a candle, hung on a hook from the middle of the beam, lit after dark, and sparklers
     const [ax, bx] = nyEnds(rid), mx = (ax + bx) / 2, y0 = NY_PIN_Y + 4, top = y0 + 32, w = 32, h = 44, glow = lit;
@@ -1986,7 +1940,6 @@ function cornEar(k, x, y, len, rot, cols) {
 }
 const CORN = [['#b8402a', '#e8a02a', '#7a2a4a', '#f2d06a'], ['#e8b84a', '#c8682a', '#f2d88a', '#8a3a2a'], ['#6a2a5a', '#c8402a', '#e8c06a', '#3a2a4a']];
 const THANKSGIVING = {
-  floor: () => {},
   afterLights: true,   // the husks fan up past the porch lights, so the bundle hangs in front of them
   frame: (dk, rid) => {
     // three ears of dried flint corn tied in a bundle by their husks, with a few oak leaves, hung from the middle of the beam
@@ -2022,18 +1975,6 @@ function bonfireFxSVG(timeOfDay, view) {
     + `<path class="bn-fire" d="${flame(0, 13, 4.6, 0)}" fill="#ff8a2a"/><path class="bn-fire bn-fire2" d="${flame(0.4, 8.5, 2.8, 0)}" fill="#ffd45a"/>`
     + sparks + `</svg>`;
 }
-/** Thanksgiving's tumbling leaves (an overlay like the Valentine petals) */
-function leavesFxSVG(timeOfDay) {
-  const tod = pickTime(timeOfDay), m = MOOD[tod], tint = (c) => mix(mix(c, m.c1, m.a1 * 0.7), m.c2, m.a2 * 0.7);
-  const rnd = rngFrom('thanksgiving|fx'), cols = ['#c8562a', '#e0902a', '#a83a2a', '#d9a83a'];
-  const LEAF = 'M0 -.5C.18 -.3 .34 -.28 .3 -.06C.44 0 .4 .18 .2 .2C.14 .36 0 .44 0 .5C0 .44 -.14 .36 -.2 .2C-.4 .18 -.44 0 -.3 -.06C-.34 -.28 -.18 -.3 0 -.5Z';
-  let body = '';
-  for (let i = 0; i < 9; i++) {
-    const x = rnd() * W, y = rnd() * (H - 40), t = 12 + rnd() * 8, dx = (rnd() - 0.2) * 110, s = 9 + rnd() * 4;
-    body += `<g class="sfx-fall" style="--d:-${f(rnd() * t)}s;--t:${f(t)}s;--x:${f(dx)}px;--y:${f(y)}px"><g transform="translate(${f(x)} ${f(y)}) scale(${f(s)})"><path class="sfx-spin" d="${LEAF}" fill="${tint(cols[i % cols.length])}"/></g></g>`;
-  }
-  return `${svgOpen('season-fx', ' style="display:block;pointer-events:none"')}<style>${SEASON_FX_CSS}</style>${body}</svg>`;
-}
 
 /** a six-pointed paper star (two triangles), centre (x, y), r to the points */
 function paperStar6(k, x, y, r, col, rot = 0) {
@@ -2050,14 +1991,13 @@ function paperStar6(k, x, y, r, col, rot = 0) {
   k.raw(`<g><path d="M${tri(0)}ZM${tri(60)}Z" transform="translate(.8 1.3)" fill="#1f1820" opacity=".18"/>${facets}<path d="${outline}Z" fill="none" stroke="${nyC(k, d)}" stroke-width=".7" stroke-linejoin="round"/></g>`);
 }
 const HANUKKAH = {
-  floor: () => {},
   frame: (dk, rid, lit, year, opts = {}) => {
     // a garland of blue and white folded paper stars on twine across the middle of the beam, the middle one biggest, the end
     // ones on longer strings so they hang clear of the porch lights
-    const [ax, bx] = nyEnds(rid), y0 = NY_PIN_Y + 4, mx = (ax + bx) / 2, pts = swagPts([ax, y0], [bx, y0], 22, 28);
+    const [ax, bx] = nyEnds(rid), y0 = NY_PIN_Y + 4, pts = swagPts([ax, y0], [bx, y0], 22, 28);
     twine(dk, pts, '#d8d2c8');
     for (let i = 0; i < 7; i++) { const t = (i + 0.5) / 7, [x, y] = atSwag(pts, t), big = i === 3, r = big ? 15 : 9, drop = big ? 5 : 3 + 14 * ((i - 3) / 3) ** 2; dk.line([[x, y], [x, y + drop]], nyC(dk, '#d8d2c8'), 0.6); paperStar6(dk, x, y + drop + r, r, i % 2 ? '#f6f4ee' : '#3a6ac8', (i * 7) % 11 - 5); }
-    for (const x of [ax, bx]) pin(dk, x, y0); void mx;
+    for (const x of [ax, bx]) pin(dk, x, y0);
     // a menorah on a little shelf on the post: eight candles in a row and the helper candle raised in the middle; one
     // more lit each night, from right to left, the helper always lit
     const night = Math.max(1, Math.min(8, opts.night || 8)), sx = POST_X - 30, sy = 132, lw = 46;
@@ -2089,30 +2029,33 @@ export function holidayTapSpot(regionId, holiday) {
  * (Valentine's Day: a few heart-shaped petals), or '' when it has none. Same viewBox, classes and CSS (SEASON_FX_CSS).
  */
 export function holidayFxSVG(holiday, { timeOfDay = 'day', view } = {}) {
-  if (holiday === 'day_of_the_dead') return deadFxSVG(timeOfDay);
+  if (holiday === 'day_of_the_dead') return driftFx('day_of_the_dead', timeOfDay, { n: 10, cols: ['#e8742a', '#f0902a', '#f6b03a'], t: 13, dx: [0.3, 80], s: [5, 3], shape: (c) => `<ellipse class="sfx-spin" rx=".5" ry=".28" fill="${c}"/>`, more: monarchs });
   if (holiday === 'bonfire_night') return bonfireFxSVG(timeOfDay, view);
-  if (holiday === 'thanksgiving') return leavesFxSVG(timeOfDay);
-  if (holiday !== 'valentines') return '';
-  const tod = pickTime(timeOfDay), m = MOOD[tod], tint = (c) => mix(mix(c, m.c1, m.a1 * 0.7), m.c2, m.a2 * 0.7);
-  const rnd = rngFrom('valentines|fx'), cols = ['#e0707e', '#c8323c', '#f3d9d2', '#e89aa2'];
-  let body = '';
-  for (let i = 0; i < 9; i++) {
-    const x = rnd() * W, y = rnd() * (H - 40), t = 14 + rnd() * 8, dx = (rnd() - 0.3) * 80, s = 10 + rnd() * 4;
-    body += `<g class="sfx-fall" style="--d:-${f(rnd() * t)}s;--t:${f(t)}s;--x:${f(dx)}px;--y:${f(y)}px"><g transform="translate(${f(x)} ${f(y)}) scale(${f(s)})"><path class="sfx-spin" d="${HEART}" fill="${tint(cols[i % cols.length])}" opacity=".9"/></g></g>`;
-  }
-  return `${svgOpen('season-fx', ' style="display:block;pointer-events:none"')}<style>${SEASON_FX_CSS}</style>${body}</svg>`;
+  if (holiday === 'thanksgiving') return driftFx('thanksgiving', timeOfDay, { n: 9, cols: ['#c8562a', '#e0902a', '#a83a2a', '#d9a83a'], t: 12, dx: [0.2, 110], s: [9, 4], shape: (c) => `<path class="sfx-spin" d="${LEAF_FALL}" fill="${c}"/>` });
+  if (holiday === 'valentines') return driftFx('valentines', timeOfDay, { n: 9, cols: ['#e0707e', '#c8323c', '#f3d9d2', '#e89aa2'], t: 14, dx: [0.3, 80], s: [10, 4], shape: (c) => `<path class="sfx-spin" d="${HEART}" fill="${c}" opacity=".9"/>` });
+  return '';
 }
+/**
+ * n small shapes drifting down past the porch, each its own size, pace and sideways way. t: the quickest fall (seconds; up
+ * to 8 more); dx: [how far left of straight down, spread]; s: [smallest, spread]. more(rnd, tint, tod): { body, css } drawn over them.
+ */
+function driftFx(seed, timeOfDay, { n, cols, t: t0, dx: [left, wide], s: [s0, s1], shape, more }) {
+  const tod = pickTime(timeOfDay), m = MOOD[tod], tint = (c) => mix(mix(c, m.c1, m.a1 * 0.7), m.c2, m.a2 * 0.7);
+  const rnd = rngFrom(seed + '|fx');
+  let body = '';
+  for (let i = 0; i < n; i++) {
+    const x = rnd() * W, y = rnd() * (H - 40), t = t0 + rnd() * 8, dx = (rnd() - left) * wide, s = s0 + rnd() * s1;
+    body += `<g class="sfx-fall" style="--d:-${f(rnd() * t)}s;--t:${f(t)}s;--x:${f(dx)}px;--y:${f(y)}px"><g transform="translate(${f(x)} ${f(y)}) scale(${f(s)})">${shape(tint(cols[i % cols.length]))}</g></g>`;
+  }
+  const extra = more ? more(rnd, tint, tod) : { body: '', css: '' };
+  return `${svgOpen('season-fx', ' style="display:block;pointer-events:none"')}<style>${SEASON_FX_CSS}${extra.css}</style>${body}${extra.body}</svg>`;
+}
+const LEAF_FALL = 'M0 -.5C.18 -.3 .34 -.28 .3 -.06C.44 0 .4 .18 .2 .2C.14 .36 0 .44 0 .5C0 .44 -.14 .36 -.2 .2C-.4 .18 -.44 0 -.3 -.06C-.34 -.28 -.18 -.3 0 -.5Z';
 
 // the Day of the Dead's drifting things: marigold petals and, by day, a few monarch butterflies fluttering slowly across
 const MONARCH = 'M0 0C-.1 -.3 -.5 -.42 -.56 -.2C-.6 -.02 -.3 .04 -.1 .02C-.32 .1 -.4 .34 -.2 .38C-.06 .4 0 .2 0 .06C0 .2 .06 .4 .2 .38C.4 .34 .32 .1 .1 .02C.3 .04 .6 -.02 .56 -.2C.5 -.42 .1 -.3 0 0Z';
-function deadFxSVG(timeOfDay) {
-  const tod = pickTime(timeOfDay), m = MOOD[tod], tint = (c) => mix(mix(c, m.c1, m.a1 * 0.7), m.c2, m.a2 * 0.7);
-  const rnd = rngFrom('day_of_the_dead|fx'), cols = ['#e8742a', '#f0902a', '#f6b03a'];
+function monarchs(rnd, tint, tod) {
   let body = '';
-  for (let i = 0; i < 10; i++) {
-    const x = rnd() * W, y = rnd() * (H - 40), t = 13 + rnd() * 8, dx = (rnd() - 0.3) * 80, s = 5 + rnd() * 3;
-    body += `<g class="sfx-fall" style="--d:-${f(rnd() * t)}s;--t:${f(t)}s;--x:${f(dx)}px;--y:${f(y)}px"><g transform="translate(${f(x)} ${f(y)}) scale(${f(s)})"><ellipse class="sfx-spin" rx=".5" ry=".28" fill="${tint(cols[i % 3])}"/></g></g>`;
-  }
   if (tod !== 'night') for (let i = 0; i < 3; i++) {
     const x = 40 + rnd() * 300, y = 120 + rnd() * 160, t = 24 + rnd() * 10;
     body += `<g class="hol-drift" style="--d:-${f(rnd() * t)}s;--t:${f(t)}s"><g transform="translate(${f(x)} ${f(y)}) scale(16)"><path class="hol-wing" d="${MONARCH}" fill="${tint('#e8842a')}" stroke="${tint('#2a2024')}" stroke-width=".06"/><path d="M0 -.04L0 .2" stroke="${tint('#2a2024')}" stroke-width=".07"/></g></g>`;
@@ -2122,7 +2065,7 @@ function deadFxSVG(timeOfDay) {
     + '@keyframes hol-drift{0%{transform:translate(-60px,10px)}50%{transform:translate(20px,-24px)}100%{transform:translate(90px,6px)}}'
     + '@keyframes hol-wing{from{transform:scaleX(1)}to{transform:scaleX(.35)}}'
     + '@media (prefers-reduced-motion:reduce){.season-fx .hol-drift,.season-fx .hol-wing{animation:none}}';
-  return `${svgOpen('season-fx', ' style="display:block;pointer-events:none"')}<style>${SEASON_FX_CSS}${css}</style>${body}</svg>`;
+  return { body, css };
 }
 
 export const HOLIDAY_ART = { christmas: CHRISTMAS, new_year: NEW_YEAR, valentines: VALENTINES, lunar_new_year: LUNAR_NEW_YEAR_ART, easter: EASTER, may_day: MAY_DAY, migratory_bird_day: MIGRATORY_BIRD_DAY, pride: PRIDE, fourth_of_july: FOURTH_OF_JULY, wattle_day: WATTLE_DAY, day_of_the_dead: DAY_OF_THE_DEAD, diwali: DIWALI_ART, halloween: HALLOWEEN, bonfire_night: BONFIRE_NIGHT, thanksgiving: THANKSGIVING, hanukkah: HANUKKAH };
@@ -2130,7 +2073,7 @@ export const HOLIDAY_ART = { christmas: CHRISTMAS, new_year: NEW_YEAR, valentine
 function holidayFloor(k, hol) {
   const art = HOLIDAY_ART[hol];
   if (!art) return;
-  decorLayer(k, 'floor', (dk) => art.floor(dk, k.rid));
+  decorLayer(k, 'floor', (dk) => art.floor?.(dk, k.rid));
 }
 function holidayFrame(k, hol, lit, year, night) {
   const art = HOLIDAY_ART[hol];
@@ -2967,16 +2910,26 @@ export function backdropSVG(regionId, { timeOfDay = 'day', season, view, porch: 
   if (tod === 'night') k.raw(`<rect x="-8" y="${R.hz + 40}" width="${W + 16}" height="${H}" fill="#0f1530" opacity=".1"/>`);
   if (!withPorch && withFg) {
     // what grows beside the porch belongs to the region (its seasons too), whichever view is beyond it
-    if (V) { const kf = kit(vid + ':fg', tod, sea, rid); foreground(kf, REGION[rid]); const o = kf.out(); k.raw((o.defs ? `<defs>${o.defs}</defs>` : '') + o.body); }
+    if (V) { const kf = kit(vid + ':fg', tod, sea, rid); foreground(kf, REGION[rid]); const o = kf.out(); k.raw(defsOf(o.defs) + o.body); }
     else foreground(k, R);
   }
   fibres(k);
-  if (withPorch) { const kp = porchKit(rid, tod, sea); porch(kp, REGION[rid], { rail, lights, lamps, items, hooks, holiday, year }); const p = kp.out(); k.raw((p.defs ? `<defs>${p.defs}</defs>` : '') + p.body.replace(FRAME_MARK, '')); }
+  if (withPorch) { const kp = porchKit(rid, tod, sea); porch(kp, REGION[rid], { rail, lights, lamps, items, hooks, holiday, year }); const p = kp.out(); k.raw(defsOf(p.defs) + p.body.replace(FRAME_MARK, '')); }
   const { defs, body } = k.out();
-  return `${svgOpen('backdrop-art', ` data-region="${rid}" data-time="${tod}"${seaAttr(sea)}${vid ? ` data-view="${vid}"` : ''} style="display:block"`)}${defs ? `<defs>${defs}</defs>` : ''}${body.replace(FRAME_MARK, '')}</svg>`;
+  return `${svgOpen('backdrop-art', ` data-region="${rid}" data-time="${tod}"${seaAttr(sea)}${vid ? ` data-view="${vid}"` : ''} style="display:block"`)}${defsOf(defs)}${body.replace(FRAME_MARK, '')}</svg>`;
 }
 const porchKit = (rid, tod, sea) => kit(rid + ':porch', tod, sea, rid, { stainAt: 0.5, grade: false });
+const defsOf = (defs) => (defs ? `<defs>${defs}</defs>` : '');
 const seaAttr = (sea) => (sea ? ` data-season="${sea}"` : '');
+
+/** the porch alone, drawn: its kit's uid, defs and body, and svg(cls, defs, body) to wrap a part of it */
+function drawPorch({ regionId, timeOfDay = 'day', season, rail = true, lights, lamps, items, hooks, holiday, year, night } = {}) {
+  const rid = pickRegion(regionId), tod = pickTime(timeOfDay), sea = pickSeason(rid, season);
+  const k = porchKit(rid, tod, sea);
+  porch(k, REGION[rid], { rail, lights, lamps, items, hooks, holiday, year, night });
+  const open = ` data-region="${rid}" data-time="${tod}"${seaAttr(sea)} style="display:block"`;
+  return { uid: k.uid, ...k.out(), svg: (cls, defs, body) => `${svgOpen(cls, open)}${defsOf(defs)}${body}</svg>` };
+}
 
 /**
  * The porch in two layers, for scenes that put distant birds between them:
@@ -2986,198 +2939,25 @@ const seaAttr = (sea) => (sea ? ` data-season="${sea}"` : '');
  * backdropSVG(id, { porch: false, foreground: false }) under them). Stacked in order they look exactly
  * like backdropSVG with the porch.
  */
-export function porchLayersSVG({ regionId, timeOfDay = 'day', season, rail = true, lights, lamps, items, hooks, holiday, year, night } = {}) {
-  const rid = pickRegion(regionId), tod = pickTime(timeOfDay), sea = pickSeason(rid, season);
-  const k = porchKit(rid, tod, sea);
-  porch(k, REGION[rid], { rail, lights, lamps, items, hooks, holiday, year, night });
-  const { defs, body } = k.out();
-  const [floor, frame] = body.split(FRAME_MARK);
+export function porchLayersSVG(options) {
+  const { uid, defs, body, svg } = drawPorch(options), [floor, frame] = body.split(FRAME_MARK);
   // the frame gets its own copy of the shared gradients, under ids of its own (no duplicate ids)
-  const uidRe = new RegExp(`${k.uid}(?![0-9])`, 'g');
-  const fdefs = defs.replace(uidRe, k.uid + 'f'), fbody = (frame || '').replace(uidRe, k.uid + 'f');
-  const open = (cls) => svgOpen(cls, ` data-region="${rid}" data-time="${tod}"${seaAttr(sea)} style="display:block"`);
-  return {
-    floor: `${open('porch-art porch-floor')}${defs ? `<defs>${defs}</defs>` : ''}${floor}</svg>`,
-    frame: `${open('porch-art porch-frame')}${fdefs ? `<defs>${fdefs}</defs>` : ''}${fbody}</svg>`,
-  };
+  const own = (s) => s.replace(new RegExp(`${uid}(?![0-9])`, 'g'), uid + 'f');
+  return { floor: svg('porch-art porch-floor', defs, floor), frame: svg('porch-art porch-frame', own(defs), own(frame || '')) };
 }
 
-export function porchSVG({ regionId, timeOfDay = 'day', season, rail = true, lights, lamps, items, hooks, holiday, year, night } = {}) {
-  const rid = pickRegion(regionId), tod = pickTime(timeOfDay), sea = pickSeason(rid, season);
-  const k = porchKit(rid, tod, sea);
-  porch(k, REGION[rid], { rail, lights, lamps, items, hooks, holiday, year, night });
-  const { defs, body } = k.out();
-  return `${svgOpen('porch-art', ` data-region="${rid}" data-time="${tod}"${seaAttr(sea)} style="display:block"`)}${defs ? `<defs>${defs}</defs>` : ''}${body.replace(FRAME_MARK, '')}</svg>`;
+export function porchSVG(options) {
+  const { defs, body, svg } = drawPorch(options);
+  return svg('porch-art', defs, body.replace(FRAME_MARK, ''));
 }
 
 // ───────────────────────── feeder cam backdrops ─────────────────────────
-// camBackdropSVG(locationId, { regionId, timeOfDay }) -> the third, non-editable depth of the livestream cam: an
-// out-of-focus natural background (soft shapes, a heavy blur and bokeh), 400x300, "xMidYMid slice".
-// locationId: 'backyard' (lawn, fence, a shrub border) | 'woodland_edge' (meadow meeting a tree line) |
-// 'deep_forest' (mossy trunks and shafts of light). The region's palette tints the sky and the greens.
 const CAM_TOD = { dawn: ['#f6b9a4', 0.18], day: null, dusk: ['#e0805a', 0.22], night: ['#1b2550', 0.5] };
-const camCache = new Map();
-function camRnd(seed) { let a = 2166136261 >>> 0; for (const ch of String(seed)) a = Math.imul(a ^ ch.charCodeAt(0), 16777619); return () => { a = (a + 0x6d2b79f5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
-function camMix(a, b, k) {
-  const p = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16));
-  const A = p(a), B = p(b);
-  return '#' + A.map((v, i) => Math.round(v + (B[i] - v) * k).toString(16).padStart(2, '0')).join('');
-}
-export function camBackdropSVG(locationId = 'backyard', { regionId = 'eastern_backyard', timeOfDay = 'day', palette } = {}) {
-  const key = `${locationId}|${regionId}|${timeOfDay}`;
-  if (camCache.has(key)) return camCache.get(key);
-  const pal = palette || CAM_PAL[regionId] || CAM_PAL.eastern_backyard;
-  const r = camRnd(key), id = 'cb' + (++UID);
-  const WD = 400, HT = 300;
-  const sky = locationId === 'deep_forest' ? camMix(pal.sky, '#4f6b4a', 0.55) : pal.sky;
-  const green = pal.ground, greenD = camMix(pal.ground, '#1f2a1c', 0.35), greenL = camMix(pal.ground, '#f4f0d8', 0.3);
-  let far = '', mid = '', bokeh = '';
-  if (locationId === 'backyard') {
-    far += `<rect x="0" y="150" width="${WD}" height="150" fill="${greenL}"/>`;
-    for (let i = 0; i < 7; i++) { const x = i * 64 + r() * 20; far += `<ellipse cx="${x}" cy="${120 + r() * 20}" rx="${50 + r() * 30}" ry="${40 + r() * 20}" fill="${camMix(green, sky, 0.25 + r() * 0.2)}"/>`; }
-    // a soft picket fence and the corner of a shed
-    far += `<rect x="250" y="60" width="120" height="90" fill="${camMix(pal.accent, '#f4efe2', 0.55)}"/><path d="M240 64 L310 30 L380 64 Z" fill="${camMix(pal.accent, '#3b2f2a', 0.2)}"/>`;
-    for (let x = -10; x < WD; x += 22) mid += `<rect x="${x}" y="${132 + (x % 3)}" width="14" height="46" rx="5" fill="#f4efe2" opacity=".9"/>`;
-    mid += `<rect x="0" y="146" width="${WD}" height="6" fill="#efe8da" opacity=".9"/>`;
-    for (let i = 0; i < 5; i++) mid += `<ellipse cx="${r() * WD}" cy="${176 + r() * 12}" rx="${30 + r() * 30}" ry="${18 + r() * 10}" fill="${camMix(green, '#2f4a2a', 0.2 + r() * 0.2)}"/>`;
-  } else if (locationId === 'woodland_edge') {
-    far += `<rect x="0" y="160" width="${WD}" height="140" fill="${camMix(greenL, '#e8d9a0', 0.25)}"/>`;
-    for (let i = 0; i < 9; i++) { const x = i * 50 + r() * 20; far += `<rect x="${x}" y="40" width="${8 + r() * 10}" height="140" fill="${camMix('#6b5a48', sky, 0.35)}"/><ellipse cx="${x + 6}" cy="${60 + r() * 40}" rx="${36 + r() * 20}" ry="${44 + r() * 20}" fill="${camMix(green, sky, 0.18 + r() * 0.2)}"/>`; }
-    for (let i = 0; i < 12; i++) mid += `<ellipse cx="${r() * WD}" cy="${168 + r() * 20}" rx="${10 + r() * 16}" ry="${6 + r() * 6}" fill="${camMix('#e8d9a0', green, r() * 0.6)}"/>`;
-    for (let i = 0; i < 6; i++) mid += `<circle cx="${r() * WD}" cy="${170 + r() * 20}" r="${2 + r() * 2}" fill="${['#fbf6ea', '#f2c14e', '#eba59c'][i % 3]}"/>`;
-  } else {
-    far += `<rect x="0" y="150" width="${WD}" height="150" fill="${camMix(greenD, '#3a3a24', 0.3)}"/>`;
-    for (let i = 0; i < 6; i++) far += `<path d="M${40 + i * 70 + r() * 20} 0 L${10 + i * 70} 300 L${90 + i * 70} 300 Z" fill="#fff6d0" opacity=".07"/>`;
-    for (let i = 0; i < 11; i++) { const x = i * 38 + r() * 14, w = 12 + r() * 22; far += `<rect x="${x}" y="-10" width="${w}" height="220" fill="${camMix('#4a3b2c', sky, 0.15 + r() * 0.35)}"/>`; }
-    for (let i = 0; i < 8; i++) mid += `<ellipse cx="${r() * WD}" cy="${40 + r() * 60}" rx="${50 + r() * 40}" ry="${28 + r() * 20}" fill="${camMix(greenD, sky, r() * 0.3)}" opacity=".9"/>`;
-    for (let i = 0; i < 6; i++) mid += `<ellipse cx="${r() * WD}" cy="${190 + r() * 20}" rx="${30 + r() * 30}" ry="${14 + r() * 8}" fill="${camMix(green, '#9cb67a', 0.3)}"/>`;
-  }
-  // bokeh: soft out-of-focus light dots
-  for (let i = 0; i < 16; i++) { const rr = 5 + r() * 12; bokeh += `<circle cx="${r() * WD}" cy="${r() * 200}" r="${rr}" fill="${timeOfDay === 'night' ? '#ffe7a8' : '#fffbe8'}" opacity="${0.12 + r() * 0.22}"/>`; }
-  const tint = CAM_TOD[timeOfDay] ? `<rect width="${WD}" height="${HT}" fill="${CAM_TOD[timeOfDay][0]}" opacity="${CAM_TOD[timeOfDay][1]}"/>` : '';
-  const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${WD} ${HT}" preserveAspectRatio="xMidYMid slice" aria-hidden="true">`
-    + `<defs><linearGradient id="${id}s" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${camMix(sky, '#ffffff', 0.25)}"/><stop offset="1" stop-color="${sky}"/></linearGradient>`
-    + `<filter id="${id}b" x="-10%" y="-10%" width="120%" height="120%"><feGaussianBlur stdDeviation="5"/></filter><filter id="${id}c" x="-10%" y="-10%" width="120%" height="120%"><feGaussianBlur stdDeviation="2.5"/></filter></defs>`
-    + `<rect width="${WD}" height="${HT}" fill="url(#${id}s)"/><g filter="url(#${id}b)">${far}</g><g filter="url(#${id}c)">${mid}</g>${bokeh}${tint}</svg>`;
-  if (camCache.size > 40) camCache.clear();
-  camCache.set(key, svg);
-  return svg;
-}
 const CAM_PAL = {
   eastern_backyard: { sky: '#bfdcec', ground: '#7fa468', accent: '#c8452f' }, pacific_coast: { sky: '#c3d6d8', ground: '#4f7566', accent: '#e2903a' },
   desert_canyon: { sky: '#f3d2a2', ground: '#9a8a5a', accent: '#3f9a94' }, english_hedgerow: { sky: '#cfd9dc', ground: '#6f9160', accent: '#d9673c' },
   rainforest_lodge: { sky: '#bfe3cf', ground: '#2f7a55', accent: '#ef5d8a' }, outback_station: { sky: '#f6c9a0', ground: '#9a7a48', accent: '#e77f9c' },
 };
-
-// camNearBackdropSVG(locationId, { regionId, timeOfDay }) -> the feeder cam's backdrop shot CLOSE: the lens is a
-// metre from the food, so the background is big soft shapes right behind the setup (a fence and a climbing rose in the
-// Back Garden, fat tree trunks and ferns at the Woodland Edge, a huge mossy trunk in the Deep Forest), heavily blurred,
-// with bokeh. It gets greener and closer from the garden to the forest. 400x300, "xMidYMax slice" (the cam crops the top).
-const nearCache = new Map();
-export function camNearBackdropSVG(locationId = 'backyard', { regionId = 'eastern_backyard', timeOfDay = 'day', palette } = {}) {
-  const key = `${locationId}|${regionId}|${timeOfDay}`;
-  if (nearCache.has(key)) return nearCache.get(key);
-  const pal = palette || CAM_PAL[regionId] || CAM_PAL.eastern_backyard;
-  const r = camRnd('near' + key), id = 'cn' + (++UID);
-  const WD = 400, HT = 300;
-  const green = pal.ground, greenD = camMix(pal.ground, '#1f2a1c', 0.4), greenL = camMix(pal.ground, '#f4f0d8', 0.35);
-  let sky = pal.sky, far = '', near = '', bokeh = '', glow = '#fffbe8';
-  if (locationId === 'backyard') {
-    // far: soft garden trees; near: a big weathered fence right behind the step with a climbing rose and a shrub
-    far += `<rect x="0" y="130" width="${WD}" height="170" fill="${greenL}"/>`;
-    for (let i = 0; i < 8; i++) far += `<ellipse cx="${i * 58 + r() * 20}" cy="${70 + r() * 30}" rx="${46 + r() * 26}" ry="${40 + r() * 18}" fill="${camMix(green, sky, 0.2 + r() * 0.25)}"/>`;
-    const fence = camMix(pal.accent, '#efe6d6', 0.72), fenceD = camMix(fence, '#5a4636', 0.25);
-    for (let x = -6; x < WD + 30; x += 44) near += `<path d="M${x} 236 L${x} ${92 + (x % 7)} L${x + 17} ${78 + (x % 5)} L${x + 34} ${92 + (x % 7)} L${x + 34} 236 Z" fill="${fence}"/><path d="M${x + 30} 236 L${x + 30} 96 L${x + 34} 96 L${x + 34} 236 Z" fill="${fenceD}" opacity=".5"/>`;
-    near += `<rect x="-10" y="118" width="${WD + 20}" height="12" fill="${fenceD}" opacity=".7"/><rect x="-10" y="196" width="${WD + 20}" height="12" fill="${fenceD}" opacity=".7"/>`;
-    near += `<ellipse cx="40" cy="214" rx="90" ry="62" fill="${camMix(green, '#2f4a2a', 0.25)}"/><ellipse cx="370" cy="226" rx="80" ry="50" fill="${camMix(green, '#2f4a2a', 0.15)}"/>`;
-    for (let i = 0; i < 9; i++) near += `<ellipse cx="${250 + r() * 140}" cy="${100 + r() * 90}" rx="${16 + r() * 18}" ry="${12 + r() * 12}" fill="${camMix(green, '#3d5a32', 0.3)}"/>`;
-    for (let i = 0; i < 12; i++) near += `<circle cx="${240 + r() * 160}" cy="${96 + r() * 110}" r="${5 + r() * 6}" fill="${['#e88a8a', '#f4b6b0', '#d96a6f'][i % 3]}"/>`;
-    for (let i = 0; i < 8; i++) near += `<circle cx="${r() * 120}" cy="${180 + r() * 60}" r="${4 + r() * 5}" fill="${['#fbf6ea', '#f2c14e'][i % 2]}"/>`;
-    near += `<rect x="-10" y="236" width="${WD + 20}" height="70" fill="${camMix(green, '#9cb67a', 0.25)}"/>`;
-  } else if (locationId === 'woodland_edge') {
-    sky = camMix(pal.sky, '#e9f0c8', 0.35); glow = '#fff3c4';
-    far += `<rect x="0" y="150" width="${WD}" height="150" fill="${camMix(greenL, '#e8d9a0', 0.3)}"/>`;
-    for (let i = 0; i < 9; i++) far += `<ellipse cx="${i * 50 + r() * 20}" cy="${50 + r() * 60}" rx="${40 + r() * 24}" ry="${44 + r() * 24}" fill="${camMix(green, sky, 0.15 + r() * 0.25)}"/>`;
-    for (let i = 0; i < 6; i++) far += `<rect x="${i * 72 + r() * 30}" y="20" width="${8 + r() * 8}" height="170" fill="${camMix('#6b5a48', sky, 0.4)}"/>`;
-    // two fat trunks close behind, a sunny gap between, ferns at their feet
-    for (const [x, w] of [[-14, 78], [300, 92]]) near += `<rect x="${x}" y="-10" width="${w}" height="260" fill="${camMix('#5a4636', green, 0.2)}"/><rect x="${x + w * 0.62}" y="-10" width="${w * 0.22}" height="260" fill="${camMix('#5a4636', '#fff3c4', 0.25)}"/>`;
-    near += `<rect x="168" y="-10" width="26" height="240" fill="${camMix('#6b5a48', sky, 0.25)}"/>`;
-    for (let i = 0; i < 10; i++) near += `<ellipse cx="${r() * WD}" cy="${-10 + r() * 60}" rx="${40 + r() * 30}" ry="${24 + r() * 16}" fill="${camMix(green, '#3d5a32', 0.15 + r() * 0.2)}"/>`;
-    for (let i = 0; i < 14; i++) near += `<ellipse cx="${r() * WD}" cy="${200 + r() * 40}" rx="${24 + r() * 24}" ry="${14 + r() * 12}" fill="${camMix(green, '#4f7a3a', r() * 0.5)}"/>`;
-    for (let i = 0; i < 9; i++) near += `<circle cx="${80 + r() * 240}" cy="${170 + r() * 50}" r="${3 + r() * 3}" fill="${['#fbf6ea', '#f2c14e', '#c9b7e8'][i % 3]}"/>`;
-  } else {
-    sky = camMix(pal.sky, '#3f5a3a', 0.6); glow = '#f6f0b0';
-    far += `<rect x="0" y="0" width="${WD}" height="${HT}" fill="${camMix(greenD, '#2a3a26', 0.3)}"/>`;
-    for (let i = 0; i < 9; i++) { const x = i * 48 + r() * 16, w = 16 + r() * 24; far += `<rect x="${x}" y="-10" width="${w}" height="200" fill="${camMix('#3e3226', sky, 0.2 + r() * 0.3)}"/>`; }
-    for (let i = 0; i < 5; i++) far += `<path d="M${60 + i * 80 + r() * 20} -10 L${20 + i * 80} 300 L${110 + i * 80} 300 Z" fill="#fff6d0" opacity=".09"/>`;
-    // a huge fallen trunk furred with moss, right behind the setup
-    near += `<path d="M-20 116 Q200 96 420 112 L420 222 Q200 230 -20 224 Z" fill="${camMix('#3e5a2c', green, 0.35)}"/>`;
-    near += `<path d="M-20 116 Q200 96 420 112 L420 134 Q200 120 -20 140 Z" fill="${camMix('#8fb36a', green, 0.3)}"/>`;
-    for (let i = 0; i < 18; i++) near += `<ellipse cx="${r() * WD}" cy="${120 + r() * 90}" rx="${12 + r() * 20}" ry="${6 + r() * 8}" fill="${camMix('#7fa45a', '#3e5a2c', r())}"/>`;
-    near += `<ellipse cx="300" cy="150" rx="34" ry="9" fill="#c99a63"/><ellipse cx="300" cy="146" rx="26" ry="5" fill="#e0bb84"/>`;
-    for (let i = 0; i < 14; i++) near += `<ellipse cx="${r() * WD}" cy="${222 + r() * 40}" rx="${26 + r() * 26}" ry="${14 + r() * 12}" fill="${camMix(green, '#3d6a32', r() * 0.6)}"/>`;
-  }
-  for (let i = 0; i < 18; i++) { const rr = 5 + r() * 13; bokeh += `<circle cx="${r() * WD}" cy="${30 + r() * 190}" r="${rr}" fill="${timeOfDay === 'night' ? '#ffe7a8' : glow}" opacity="${0.1 + r() * 0.22}"/>`; }
-  const tint = CAM_TOD[timeOfDay] ? `<rect width="${WD}" height="${HT}" fill="${CAM_TOD[timeOfDay][0]}" opacity="${CAM_TOD[timeOfDay][1]}"/>` : '';
-  const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${WD} ${HT}" preserveAspectRatio="xMidYMax slice" aria-hidden="true">`
-    + `<defs><linearGradient id="${id}s" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${camMix(sky, '#ffffff', 0.3)}"/><stop offset="1" stop-color="${sky}"/></linearGradient>`
-    + `<filter id="${id}b" x="-10%" y="-10%" width="120%" height="120%"><feGaussianBlur stdDeviation="7"/></filter><filter id="${id}c" x="-10%" y="-10%" width="120%" height="120%"><feGaussianBlur stdDeviation="3.2"/></filter></defs>`
-    + `<rect width="${WD}" height="${HT}" fill="url(#${id}s)"/><g filter="url(#${id}b)">${far}</g><g filter="url(#${id}c)">${near}</g>${bokeh}${tint}</svg>`;
-  if (nearCache.size > 40) nearCache.clear();
-  nearCache.set(key, svg);
-  return svg;
-}
-
-// camSetupBackdropSVG(locationId, { regionId, timeOfDay, stageId }) -> the feeder cam's close backdrop (camNearBackdropSVG)
-// with a blurred layer that belongs to the setup and the place, so a new setup changes the mood even before the cam
-// moves to a new location: a birch by the fence for the Mossy Log, hollyhocks for the Stump Spread, an ivy arbour for
-// the Woodland Buffet, a lilac and a weeping willow for the Forest Banquet. The Woodland Edge also gets its warm low sun
-// (a golden wash and light shafts through the trunks), so it reads sunny instead of murky.
-const setupCache = new Map();
-export function camSetupBackdropSVG(locationId = 'backyard', { regionId = 'eastern_backyard', timeOfDay = 'day', stageId = 'tray' } = {}) {
-  const base = camNearBackdropSVG(locationId, { regionId, timeOfDay });
-  const key = `${locationId}|${regionId}|${timeOfDay}|${stageId}`;
-  if (setupCache.has(key)) return setupCache.get(key);
-  const pal = CAM_PAL[regionId] || CAM_PAL.eastern_backyard, green = pal.ground;
-  const r = camRnd('setup' + key), id = 'cs' + (++UID);
-  let o = '', sharp = '';
-  if (locationId === 'backyard') {
-    if (stageId === 'log_table') {
-      // a young birch just behind the fence on the left, its leaves catching the light
-      o += `<rect x="58" y="-10" width="20" height="250" fill="#ece6da"/><path d="M60 40 h10 M64 90 h12 M60 150 h8 M66 200 h10" stroke="#3b3430" stroke-width="4"/>`;
-      for (let i = 0; i < 16; i++) o += `<ellipse cx="${10 + r() * 150}" cy="${-10 + r() * 90}" rx="${18 + r() * 16}" ry="${12 + r() * 10}" fill="${camMix(green, '#c9d98a', 0.2 + r() * 0.4)}"/>`;
-    } else if (stageId === 'stump_spread') {
-      // hollyhocks along the fence: tall spires of pink and cream
-      for (const [x, c] of [[30, '#e99ab0'], [92, '#f4e3c2'], [318, '#d9748f'], [372, '#f2b9c6']]) {
-        o += `<rect x="${x - 2}" y="70" width="4" height="170" fill="${camMix(green, '#3d5a32', 0.3)}"/>`;
-        for (let k = 0; k < 7; k++) o += `<circle cx="${x + (k % 2 ? 8 : -8)}" cy="${80 + k * 21}" r="${14 - k * 0.8}" fill="${c}"/>`;
-      }
-    } else if (stageId === 'garden_buffet') {
-      // an ivy-covered arbour arching over the plank, the fence half hidden
-      o += `<path d="M20 250 L20 60 Q200 -30 380 60 L380 250" fill="none" stroke="#8a6644" stroke-width="16"/>`;
-      for (let i = 0; i < 34; i++) { const t = r(), x = 20 + t * 360, y = 60 - Math.sin(t * Math.PI) * 70 + (r() - 0.3) * 40; o += `<ellipse cx="${x}" cy="${y}" rx="${10 + r() * 10}" ry="${7 + r() * 6}" fill="${camMix(green, '#2f5a2a', 0.2 + r() * 0.3)}"/>`; }
-      for (let i = 0; i < 14; i++) o += `<ellipse cx="${(i % 2 ? 380 : 20) + (r() - 0.5) * 30}" cy="${80 + r() * 160}" rx="${9 + r() * 8}" ry="${6 + r() * 6}" fill="${camMix(green, '#2f5a2a', 0.3)}"/>`;
-    } else if (stageId === 'grand_banquet') {
-      // a lilac bush and the long curtain of a weeping willow
-      for (let i = 0; i < 40; i++) o += `<path d="M${200 + i * 6} -10 Q${190 + i * 6 + r() * 10} 80 ${180 + i * 6} ${120 + r() * 80}" stroke="${camMix(green, '#b8cf74', 0.3 + r() * 0.3)}" stroke-width="${3 + r() * 3}" fill="none"/>`;
-      for (let i = 0; i < 22; i++) o += `<ellipse cx="${10 + r() * 140}" cy="${90 + r() * 110}" rx="${8 + r() * 10}" ry="${10 + r() * 12}" fill="${['#b69ad6', '#cdb6e6', '#9d7fc4'][i % 3]}"/>`;
-    }
-  } else if (locationId === 'woodland_edge') {
-    // the low sun through the trunks: light shafts, a warm haze, a bright meadow gap
-    for (let i = 0; i < 4; i++) o += `<path d="M${120 + i * 50} -20 L${70 + i * 60} 320 L${110 + i * 62} 320 L${150 + i * 50} -20 Z" fill="#fff4c8" opacity=".22"/>`;
-    o += `<ellipse cx="230" cy="150" rx="120" ry="70" fill="#fff1b8" opacity=".35"/>`;
-    sharp += `<rect width="400" height="300" fill="url(#${id}g)"/>`;
-  }
-  if (!o && !sharp) { setupCache.set(key, base); return base; }
-  const defs = `<defs><filter id="${id}b" x="-10%" y="-10%" width="120%" height="120%"><feGaussianBlur stdDeviation="5"/></filter>`
-    + `<radialGradient id="${id}g" cx=".62" cy=".25" r=".8"><stop offset="0" stop-color="#fff6d2" stop-opacity=".45"/><stop offset=".55" stop-color="#ffe9a8" stop-opacity=".18"/><stop offset="1" stop-color="#ffe9a8" stop-opacity="0"/></radialGradient></defs>`;
-  // drawn over the base's time-of-day tint, so it fades with the light instead of being tinted twice
-  const op = { night: 0.3, dusk: 0.7, dawn: 0.8 }[timeOfDay] || 0.9;
-  const svg = base.replace(/<\/svg>$/, `${defs}<g filter="url(#${id}b)" opacity="${op}">${o}</g>${timeOfDay === 'night' ? '' : sharp}</svg>`);
-  if (setupCache.size > 40) setupCache.clear();
-  setupCache.set(key, svg);
-  return svg;
-}
 
 // ───────────── v9: three clearly different places for the feeder cam ─────────────
 // camPlaceSVG(locationId, { regionId, timeOfDay }) -> the cam's backdrop (400x300, "xMidYMax slice"), out of focus:
@@ -3197,48 +2977,48 @@ export function camPlaceSVG(locationId = 'backyard', { regionId = 'eastern_backy
   const key = `${locationId}|${regionId}|${timeOfDay}`;
   if (placeCache.has(key)) return placeCache.get(key);
   const pal = CAM_PAL[regionId] || CAM_PAL.eastern_backyard;
-  const r = camRnd('place' + key), id = 'cp' + (++UID);
+  const r = rngFnv('place' + key), id = 'cp' + (++UID);
   const WD = 400, HT = 300;
   const green = pal.ground;
   let sky1, sky2, far = '', mid = '', near = '', glow = '#fffbe8', extraDefs = '', top = '';
   if (locationId === 'woodland_edge') {
     // a bright, warm meadow: the sun low on the right, the tree line far off, a berry hedge, a sea of tall grass
-    sky1 = camMix(pal.sky, '#fff2c4', 0.45); sky2 = camMix(pal.sky, '#f6e3a4', 0.35); glow = '#fff1b0';
+    sky1 = mix(pal.sky, '#fff2c4', 0.45); sky2 = mix(pal.sky, '#f6e3a4', 0.35); glow = '#fff1b0';
     extraDefs = `<radialGradient id="${id}sun" cx=".78" cy=".12" r=".6"><stop offset="0" stop-color="#fff7d6" stop-opacity=".95"/><stop offset=".35" stop-color="#ffe9a0" stop-opacity=".45"/><stop offset="1" stop-color="#ffe9a0" stop-opacity="0"/></radialGradient>`;
     far += `<rect width="${WD}" height="${HT}" fill="url(#${id}sun)"/>`;
-    const line = camMix(green, '#4a6a3a', 0.35);
-    for (let i = 0; i < 12; i++) far += `<ellipse cx="${i * 36 + r() * 16}" cy="${78 + r() * 18}" rx="${26 + r() * 18}" ry="${30 + r() * 16}" fill="${camMix(line, sky1, 0.25 + r() * 0.2)}"/>`;
-    far += `<rect x="0" y="92" width="${WD}" height="210" fill="${camMix(green, '#e3cf86', 0.45)}"/>`;
+    const line = mix(green, '#4a6a3a', 0.35);
+    for (let i = 0; i < 12; i++) far += `<ellipse cx="${i * 36 + r() * 16}" cy="${78 + r() * 18}" rx="${26 + r() * 18}" ry="${30 + r() * 16}" fill="${mix(line, sky1, 0.25 + r() * 0.2)}"/>`;
+    far += `<rect x="0" y="92" width="${WD}" height="210" fill="${mix(green, '#e3cf86', 0.45)}"/>`;
     // the hedge: a long rounded band, dark green, white blossom and red berries
-    const hedge = camMix(green, '#2f4f26', 0.35);
-    for (let i = 0; i < 14; i++) mid += `<ellipse cx="${i * 31 + r() * 10}" cy="${118 + r() * 8}" rx="${24 + r() * 10}" ry="${22 + r() * 8}" fill="${camMix(hedge, '#5d7f3c', r() * 0.4)}"/>`;
+    const hedge = mix(green, '#2f4f26', 0.35);
+    for (let i = 0; i < 14; i++) mid += `<ellipse cx="${i * 31 + r() * 10}" cy="${118 + r() * 8}" rx="${24 + r() * 10}" ry="${22 + r() * 8}" fill="${mix(hedge, '#5d7f3c', r() * 0.4)}"/>`;
     for (let i = 0; i < 26; i++) mid += `<circle cx="${r() * WD}" cy="${102 + r() * 34}" r="${2 + r() * 2.2}" fill="${i % 3 ? '#c8452f' : '#fbf6ea'}"/>`;
-    mid += `<rect x="0" y="134" width="${WD}" height="170" fill="${camMix(green, '#d8c070', 0.5)}"/>`;
+    mid += `<rect x="0" y="134" width="${WD}" height="170" fill="${mix(green, '#d8c070', 0.5)}"/>`;
     // tall grass blades and seed heads, golden in the sun, poppies and cornflowers among them
     for (let i = 0; i < 70; i++) {
       const x = r() * WD, b = 150 + r() * 110, h = 40 + r() * 70, lean = (r() - 0.5) * 22;
-      near += `<path d="M${x.toFixed(1)} ${b.toFixed(1)} q${(lean / 2).toFixed(1)} ${(-h / 2).toFixed(1)} ${lean.toFixed(1)} ${(-h).toFixed(1)}" stroke="${camMix('#c9b25a', green, r() * 0.6)}" stroke-width="${(2 + r() * 2.4).toFixed(1)}" fill="none" stroke-linecap="round"/>`;
+      near += `<path d="M${x.toFixed(1)} ${b.toFixed(1)} q${(lean / 2).toFixed(1)} ${(-h / 2).toFixed(1)} ${lean.toFixed(1)} ${(-h).toFixed(1)}" stroke="${mix('#c9b25a', green, r() * 0.6)}" stroke-width="${(2 + r() * 2.4).toFixed(1)}" fill="none" stroke-linecap="round"/>`;
       if (i % 4 === 0) near += `<ellipse cx="${(x + lean).toFixed(1)}" cy="${(b - h).toFixed(1)}" rx="2.6" ry="6" fill="#e6cf7a" transform="rotate(${(lean).toFixed(0)} ${(x + lean).toFixed(1)} ${(b - h).toFixed(1)})"/>`;
     }
     for (let i = 0; i < 16; i++) near += `<circle cx="${(r() * WD).toFixed(1)}" cy="${(140 + r() * 80).toFixed(1)}" r="${(3 + r() * 3).toFixed(1)}" fill="${['#d9452f', '#5b7fd1', '#fbf6ea', '#e0553a'][i % 4]}"/>`;
     top = `<rect width="${WD}" height="${HT}" fill="#ffe9a0" opacity=".12"/>`;
   } else if (locationId === 'deep_forest') {
     // dim and green: trunks of every width running out of the top of the frame, a fern floor, light slanting in
-    sky1 = camMix(pal.sky, '#3c5a46', 0.72); sky2 = camMix(green, '#1f2f22', 0.6); glow = '#f4f0b4';
-    far += `<rect width="${WD}" height="${HT}" fill="${camMix(green, '#24352a', 0.55)}"/>`;
-    for (let i = 0; i < 14; i++) { const x = i * 30 + r() * 14, w = 6 + r() * 12; far += `<rect x="${x.toFixed(1)}" y="-10" width="${w.toFixed(1)}" height="230" fill="${camMix('#3a3a30', sky1, 0.35 + r() * 0.3)}"/>`; }
-    for (let i = 0; i < 10; i++) far += `<ellipse cx="${r() * WD}" cy="${10 + r() * 50}" rx="${50 + r() * 40}" ry="${24 + r() * 16}" fill="${camMix(green, '#1f3020', 0.35 + r() * 0.2)}"/>`;
+    sky1 = mix(pal.sky, '#3c5a46', 0.72); sky2 = mix(green, '#1f2f22', 0.6); glow = '#f4f0b4';
+    far += `<rect width="${WD}" height="${HT}" fill="${mix(green, '#24352a', 0.55)}"/>`;
+    for (let i = 0; i < 14; i++) { const x = i * 30 + r() * 14, w = 6 + r() * 12; far += `<rect x="${x.toFixed(1)}" y="-10" width="${w.toFixed(1)}" height="230" fill="${mix('#3a3a30', sky1, 0.35 + r() * 0.3)}"/>`; }
+    for (let i = 0; i < 10; i++) far += `<ellipse cx="${r() * WD}" cy="${10 + r() * 50}" rx="${50 + r() * 40}" ry="${24 + r() * 16}" fill="${mix(green, '#1f3020', 0.35 + r() * 0.2)}"/>`;
     // nearer trunks: wide, dark, with moss up their feet
     for (const [x, w] of [[-10, 46], [96, 26], [262, 34], [352, 58]]) {
-      const bark = camMix('#3e3226', green, 0.12 + r() * 0.1);
-      mid += `<rect x="${x}" y="-10" width="${w}" height="250" fill="${bark}"/><rect x="${x + w * 0.65}" y="-10" width="${w * 0.2}" height="250" fill="${camMix(bark, '#c9d9a0', 0.18)}"/>`;
-      mid += `<ellipse cx="${x + w / 2}" cy="218" rx="${w * 0.75}" ry="26" fill="${camMix('#6f8f4a', green, 0.4)}"/>`;
+      const bark = mix('#3e3226', green, 0.12 + r() * 0.1);
+      mid += `<rect x="${x}" y="-10" width="${w}" height="250" fill="${bark}"/><rect x="${x + w * 0.65}" y="-10" width="${w * 0.2}" height="250" fill="${mix(bark, '#c9d9a0', 0.18)}"/>`;
+      mid += `<ellipse cx="${x + w / 2}" cy="218" rx="${w * 0.75}" ry="26" fill="${mix('#6f8f4a', green, 0.4)}"/>`;
     }
-    mid += `<rect x="0" y="206" width="${WD}" height="100" fill="${camMix(green, '#2e4426', 0.45)}"/>`;
-    for (let i = 0; i < 12; i++) mid += `<ellipse cx="${r() * WD}" cy="${200 + r() * 30}" rx="${22 + r() * 30}" ry="${10 + r() * 10}" fill="${camMix('#6f8f4a', '#34502c', r())}"/>`;
+    mid += `<rect x="0" y="206" width="${WD}" height="100" fill="${mix(green, '#2e4426', 0.45)}"/>`;
+    for (let i = 0; i < 12; i++) mid += `<ellipse cx="${r() * WD}" cy="${200 + r() * 30}" rx="${22 + r() * 30}" ry="${10 + r() * 10}" fill="${mix('#6f8f4a', '#34502c', r())}"/>`;
     // ferns on the floor behind the setup
     for (let i = 0; i < 9; i++) {
-      const x = 20 + i * 44 + r() * 16, y = 214 + r() * 10, sc = 0.9 + r() * 0.6, col = camMix('#6f9a4a', green, r() * 0.5);
+      const x = 20 + i * 44 + r() * 16, y = 214 + r() * 10, sc = 0.9 + r() * 0.6, col = mix('#6f9a4a', green, r() * 0.5);
       for (let k = -2; k <= 2; k++) near += `<path d="M${x.toFixed(0)} ${y.toFixed(0)} q${(k * 10 * sc).toFixed(1)} ${(-30 * sc).toFixed(1)} ${(k * 26 * sc).toFixed(1)} ${(-34 * sc + Math.abs(k) * 10).toFixed(1)}" stroke="${col}" stroke-width="${(5 * sc).toFixed(1)}" fill="none" stroke-linecap="round"/>`;
     }
     // shafts of light slanting down from the canopy, and motes in them
@@ -3265,111 +3045,111 @@ export function camPlaceSVG(locationId = 'backyard', { regionId = 'eastern_backy
 function camGardenScene(regionId, pal, r, { far = '', mid = '', near = '' } = {}) {
   const WD = 400, green = pal.ground;
   let sky1, sky2;
-  const spire = (x, base, h, col) => { let o = `<rect x="${x - 2}" y="${base - h}" width="4" height="${h}" fill="${camMix(green, '#3d5a32', 0.3)}"/>`; for (let k = 0; k < 6; k++) o += `<circle cx="${x + (k % 2 ? 5 : -5)}" cy="${base - h + 8 + k * h / 7}" r="${9 - k * 0.6}" fill="${col}"/>`; return o; };
+  const spire = (x, base, h, col) => { let o = `<rect x="${x - 2}" y="${base - h}" width="4" height="${h}" fill="${mix(green, '#3d5a32', 0.3)}"/>`; for (let k = 0; k < 6; k++) o += `<circle cx="${x + (k % 2 ? 5 : -5)}" cy="${base - h + 8 + k * h / 7}" r="${9 - k * 0.6}" fill="${col}"/>`; return o; };
   const dots = (n, y0, dy, cols) => { let o = ''; for (let i = 0; i < n; i++) o += `<circle cx="${(r() * WD).toFixed(0)}" cy="${(y0 + r() * dy).toFixed(0)}" r="${(3 + r() * 3).toFixed(1)}" fill="${cols[i % cols.length]}"/>`; return o; };
   if (regionId === 'english_hedgerow') {
     // a cottage garden: soft grey sky, a dry-stone wall with ivy and a hawthorn hedge on top, a green potting-shed door, foxgloves and roses
-    sky1 = camMix(pal.sky, '#ffffff', 0.35); sky2 = pal.sky;
-    for (let i = 0; i < 9; i++) far += `<ellipse cx="${i * 50 + r() * 20}" cy="${60 + r() * 20}" rx="${36 + r() * 20}" ry="${30 + r() * 14}" fill="${camMix(green, sky2, 0.3 + r() * 0.2)}"/>`;
-    far += `<rect x="0" y="112" width="${WD}" height="200" fill="${camMix(green, '#eef0dc', 0.3)}"/>`;
-    for (let i = 0; i < 12; i++) mid += `<ellipse cx="${i * 36 + r() * 10}" cy="${92 + r() * 8}" rx="${24 + r() * 8}" ry="${20 + r() * 6}" fill="${camMix(green, '#2f4a2a', 0.3 + r() * 0.2)}"/>`;
+    sky1 = mix(pal.sky, '#ffffff', 0.35); sky2 = pal.sky;
+    for (let i = 0; i < 9; i++) far += `<ellipse cx="${i * 50 + r() * 20}" cy="${60 + r() * 20}" rx="${36 + r() * 20}" ry="${30 + r() * 14}" fill="${mix(green, sky2, 0.3 + r() * 0.2)}"/>`;
+    far += `<rect x="0" y="112" width="${WD}" height="200" fill="${mix(green, '#eef0dc', 0.3)}"/>`;
+    for (let i = 0; i < 12; i++) mid += `<ellipse cx="${i * 36 + r() * 10}" cy="${92 + r() * 8}" rx="${24 + r() * 8}" ry="${20 + r() * 6}" fill="${mix(green, '#2f4a2a', 0.3 + r() * 0.2)}"/>`;
     for (let i = 0; i < 14; i++) mid += `<circle cx="${(r() * 300).toFixed(0)}" cy="${(80 + r() * 24).toFixed(0)}" r="2.2" fill="#fbf6ea"/>`;
-    const stone = camMix('#b8ad94', '#e9e2cf', 0.25);
-    mid += `<rect x="-10" y="104" width="300" height="66" fill="${camMix(stone, '#6b6250', 0.25)}"/>`;
-    for (let row = 0; row < 5; row++) for (let x = -14 + (row % 2) * 14; x < 290; x += 26 + r() * 6) mid += `<ellipse cx="${x.toFixed(0)}" cy="${110 + row * 13}" rx="${(11 + r() * 3).toFixed(1)}" ry="5.6" fill="${camMix(stone, '#8a7f68', r() * 0.35)}"/>`;
-    for (let i = 0; i < 18; i++) mid += `<ellipse cx="${(20 + r() * 120).toFixed(0)}" cy="${(104 + r() * 50).toFixed(0)}" rx="5" ry="3.4" fill="${camMix(green, '#2f4a2a', 0.45)}"/>`;
+    const stone = mix('#b8ad94', '#e9e2cf', 0.25);
+    mid += `<rect x="-10" y="104" width="300" height="66" fill="${mix(stone, '#6b6250', 0.25)}"/>`;
+    for (let row = 0; row < 5; row++) for (let x = -14 + (row % 2) * 14; x < 290; x += 26 + r() * 6) mid += `<ellipse cx="${x.toFixed(0)}" cy="${110 + row * 13}" rx="${(11 + r() * 3).toFixed(1)}" ry="5.6" fill="${mix(stone, '#8a7f68', r() * 0.35)}"/>`;
+    for (let i = 0; i < 18; i++) mid += `<ellipse cx="${(20 + r() * 120).toFixed(0)}" cy="${(104 + r() * 50).toFixed(0)}" rx="5" ry="3.4" fill="${mix(green, '#2f4a2a', 0.45)}"/>`;
     // the potting shed: weathered green door, a small-paned window
-    const paint = camMix('#6f8f7a', '#e9efe2', 0.25);
+    const paint = mix('#6f8f7a', '#e9efe2', 0.25);
     mid += `<path d="M286 160 L286 60 L404 60 L404 160 Z" fill="#cfc2a6"/><path d="M276 66 L345 24 L414 66 Z" fill="#7a6a5a"/><rect x="300" y="84" width="34" height="76" fill="${paint}"/><rect x="348" y="82" width="40" height="34" fill="#fbf3dc"/><rect x="352" y="86" width="32" height="26" fill="#9fb9c4"/><path d="M368 86 V112 M352 99 H384" stroke="#fbf3dc" stroke-width="2.4"/>`;
-    mid += `<rect x="-10" y="172" width="${WD + 20}" height="140" fill="${camMix(green, '#a9c47e', 0.3)}"/>`;
+    mid += `<rect x="-10" y="172" width="${WD + 20}" height="140" fill="${mix(green, '#a9c47e', 0.3)}"/>`;
     for (const [x, c] of [[30, '#b36aa8'], [72, '#d99ac8'], [236, '#b36aa8']]) near += spire(x, 178, 96, c);
-    for (const [x, y] of [[150, 154], [196, 160], [270, 150]]) { near += `<ellipse cx="${x}" cy="${y}" rx="26" ry="18" fill="${camMix(green, '#2f4a2a', 0.25)}"/>`; for (let k = 0; k < 4; k++) near += `<circle cx="${x - 14 + k * 9}" cy="${y - 8 + (k % 2) * 8}" r="5.5" fill="#f0a7b3"/>`; }
+    for (const [x, y] of [[150, 154], [196, 160], [270, 150]]) { near += `<ellipse cx="${x}" cy="${y}" rx="26" ry="18" fill="${mix(green, '#2f4a2a', 0.25)}"/>`; for (let k = 0; k < 4; k++) near += `<circle cx="${x - 14 + k * 9}" cy="${y - 8 + (k % 2) * 8}" r="5.5" fill="#f0a7b3"/>`; }
     near += dots(14, 160, 26, ['#fbf6ea', '#b69ad6', '#f2c14e']);
     return { sky1, sky2, far, mid, near };
   }
   if (regionId === 'pacific_coast') {
     // a coastal garden: misty sky, dark firs, a tall cedar-plank fence, a rhododendron in bloom, sword ferns
-    sky1 = camMix(pal.sky, '#ffffff', 0.4); sky2 = pal.sky;
-    for (let i = 0; i < 8; i++) { const x = i * 56 + r() * 20, h = 90 + r() * 50; far += `<path d="M${x - 26} 140 L${x} ${140 - h} L${x + 26} 140 Z" fill="${camMix('#2f4a40', sky2, 0.3 + r() * 0.2)}"/>`; }
-    far += `<rect x="0" y="130" width="${WD}" height="180" fill="${camMix(green, '#e4ecdc', 0.3)}"/>`;
+    sky1 = mix(pal.sky, '#ffffff', 0.4); sky2 = pal.sky;
+    for (let i = 0; i < 8; i++) { const x = i * 56 + r() * 20, h = 90 + r() * 50; far += `<path d="M${x - 26} 140 L${x} ${140 - h} L${x + 26} 140 Z" fill="${mix('#2f4a40', sky2, 0.3 + r() * 0.2)}"/>`; }
+    far += `<rect x="0" y="130" width="${WD}" height="180" fill="${mix(green, '#e4ecdc', 0.3)}"/>`;
     const cedar = '#9a5f45';
-    for (let x = -6; x < WD; x += 20) mid += `<rect x="${x}" y="70" width="19" height="104" fill="${camMix(cedar, '#e8d2c0', 0.15 + r() * 0.15)}"/>`;
-    mid += `<rect x="-10" y="64" width="${WD + 20}" height="9" fill="${camMix(cedar, '#3b2a22', 0.3)}"/>`;
-    for (const [x, y] of [[300, 138], [350, 128]]) { mid += `<ellipse cx="${x}" cy="${y}" rx="52" ry="40" fill="${camMix(green, '#1f3a2a', 0.35)}"/>`; for (let k = 0; k < 7; k++) mid += `<circle cx="${(x - 40 + r() * 80).toFixed(0)}" cy="${(y - 30 + r() * 46).toFixed(0)}" r="${(8 + r() * 4).toFixed(1)}" fill="#c8508a"/>`; }
-    mid += `<rect x="-10" y="174" width="${WD + 20}" height="140" fill="${camMix(green, '#9fbf8a', 0.25)}"/>`;
-    for (const x of [30, 120, 220]) for (let k = -3; k <= 3; k++) near += `<path d="M${x} 186 q${k * 8} -40 ${k * 20} -${66 - Math.abs(k) * 10}" stroke="${camMix('#3f6a4a', green, 0.3)}" stroke-width="6" fill="none" stroke-linecap="round"/>`;
+    for (let x = -6; x < WD; x += 20) mid += `<rect x="${x}" y="70" width="19" height="104" fill="${mix(cedar, '#e8d2c0', 0.15 + r() * 0.15)}"/>`;
+    mid += `<rect x="-10" y="64" width="${WD + 20}" height="9" fill="${mix(cedar, '#3b2a22', 0.3)}"/>`;
+    for (const [x, y] of [[300, 138], [350, 128]]) { mid += `<ellipse cx="${x}" cy="${y}" rx="52" ry="40" fill="${mix(green, '#1f3a2a', 0.35)}"/>`; for (let k = 0; k < 7; k++) mid += `<circle cx="${(x - 40 + r() * 80).toFixed(0)}" cy="${(y - 30 + r() * 46).toFixed(0)}" r="${(8 + r() * 4).toFixed(1)}" fill="#c8508a"/>`; }
+    mid += `<rect x="-10" y="174" width="${WD + 20}" height="140" fill="${mix(green, '#9fbf8a', 0.25)}"/>`;
+    for (const x of [30, 120, 220]) for (let k = -3; k <= 3; k++) near += `<path d="M${x} 186 q${k * 8} -40 ${k * 20} -${66 - Math.abs(k) * 10}" stroke="${mix('#3f6a4a', green, 0.3)}" stroke-width="6" fill="none" stroke-linecap="round"/>`;
     near += dots(10, 168, 20, ['#fbf6ea', '#e2903a']);
     return { sky1, sky2, far, mid, near };
   }
   if (regionId === 'desert_canyon') {
     // a desert courtyard: hot pale sky, red mesas, an adobe wall with a turquoise gate, a saguaro, prickly pear and agave
-    sky1 = camMix(pal.sky, '#fff6e4', 0.4); sky2 = pal.sky;
-    far += `<path d="M-10 120 L-10 70 L60 70 L80 92 L170 92 L180 60 L260 60 L280 96 L410 96 L410 120 Z" fill="${camMix('#c0603c', sky2, 0.35)}"/>`;
-    far += `<rect x="0" y="118" width="${WD}" height="190" fill="${camMix('#e2c08a', '#f6e6c4', 0.3)}"/>`;
-    mid += `<g><rect x="196" y="34" width="22" height="130" rx="11" fill="${camMix('#5f9163', sky2, 0.15)}"/><path d="M196 96 q-26 0 -26 -26 v-20" stroke="${camMix('#5f9163', sky2, 0.15)}" stroke-width="16" fill="none" stroke-linecap="round"/></g>`;
+    sky1 = mix(pal.sky, '#fff6e4', 0.4); sky2 = pal.sky;
+    far += `<path d="M-10 120 L-10 70 L60 70 L80 92 L170 92 L180 60 L260 60 L280 96 L410 96 L410 120 Z" fill="${mix('#c0603c', sky2, 0.35)}"/>`;
+    far += `<rect x="0" y="118" width="${WD}" height="190" fill="${mix('#e2c08a', '#f6e6c4', 0.3)}"/>`;
+    mid += `<g><rect x="196" y="34" width="22" height="130" rx="11" fill="${mix('#5f9163', sky2, 0.15)}"/><path d="M196 96 q-26 0 -26 -26 v-20" stroke="${mix('#5f9163', sky2, 0.15)}" stroke-width="16" fill="none" stroke-linecap="round"/></g>`;
     const adobe = '#d9a978';
-    mid += `<path d="M-10 172 L-10 96 Q60 88 130 96 Q200 90 270 98 L270 172 Z" fill="${camMix(adobe, '#f2dcc0', 0.2)}"/><rect x="270" y="102" width="70" height="70" fill="${camMix(pal.accent, '#e6f0ec', 0.2)}"/>`;
-    for (let x = 276; x < 340; x += 10) mid += `<path d="M${x} 106 V170" stroke="${camMix(pal.accent, '#1f4a48', 0.3)}" stroke-width="2"/>`;
-    mid += `<path d="M340 172 L340 100 Q380 94 410 100 L410 172 Z" fill="${camMix(adobe, '#f2dcc0', 0.15)}"/>`;
-    mid += `<rect x="-10" y="172" width="${WD + 20}" height="140" fill="${camMix('#d8b47c', green, 0.25)}"/>`;
-    for (const [x, y] of [[40, 166], [190, 160]]) for (const [dx, dy, a] of [[0, 0, 0], [-14, -18, -30], [14, -20, 28], [0, -36, 6]]) near += `<ellipse cx="${x + dx}" cy="${y + dy}" rx="11" ry="15" fill="${camMix('#6f9a5a', green, 0.2)}" transform="rotate(${a} ${x + dx} ${y + dy})"/>`;
+    mid += `<path d="M-10 172 L-10 96 Q60 88 130 96 Q200 90 270 98 L270 172 Z" fill="${mix(adobe, '#f2dcc0', 0.2)}"/><rect x="270" y="102" width="70" height="70" fill="${mix(pal.accent, '#e6f0ec', 0.2)}"/>`;
+    for (let x = 276; x < 340; x += 10) mid += `<path d="M${x} 106 V170" stroke="${mix(pal.accent, '#1f4a48', 0.3)}" stroke-width="2"/>`;
+    mid += `<path d="M340 172 L340 100 Q380 94 410 100 L410 172 Z" fill="${mix(adobe, '#f2dcc0', 0.15)}"/>`;
+    mid += `<rect x="-10" y="172" width="${WD + 20}" height="140" fill="${mix('#d8b47c', green, 0.25)}"/>`;
+    for (const [x, y] of [[40, 166], [190, 160]]) for (const [dx, dy, a] of [[0, 0, 0], [-14, -18, -30], [14, -20, 28], [0, -36, 6]]) near += `<ellipse cx="${x + dx}" cy="${y + dy}" rx="11" ry="15" fill="${mix('#6f9a5a', green, 0.2)}" transform="rotate(${a} ${x + dx} ${y + dy})"/>`;
     near += `<circle cx="40" cy="128" r="4" fill="#f2c14e"/><circle cx="190" cy="122" r="4" fill="#e85a8a"/>`;
-    for (const x of [110, 290]) for (let k = -3; k <= 3; k++) near += `<path d="M${x} 178 L${x + k * 14} ${152 - (3 - Math.abs(k)) * 9}" stroke="${camMix('#7fa08a', green, 0.2)}" stroke-width="7" stroke-linecap="round"/>`;
+    for (const x of [110, 290]) for (let k = -3; k <= 3; k++) near += `<path d="M${x} 178 L${x + k * 14} ${152 - (3 - Math.abs(k)) * 9}" stroke="${mix('#7fa08a', green, 0.2)}" stroke-width="7" stroke-linecap="round"/>`;
     near += dots(8, 162, 20, ['#f2c14e', '#e0a526']);
     return { sky1, sky2, far, mid, near };
   }
   if (regionId === 'rainforest_lodge') {
     // a lodge garden: humid green, big canopy trees, the lodge veranda on stilts with a palm-thatch roof, a bamboo fence, heliconias
-    sky1 = camMix(pal.sky, '#ffffff', 0.25); sky2 = camMix(pal.sky, green, 0.25);
-    for (let i = 0; i < 9; i++) far += `<ellipse cx="${i * 50 + r() * 20}" cy="${50 + r() * 40}" rx="${44 + r() * 26}" ry="${36 + r() * 20}" fill="${camMix(green, sky2, 0.15 + r() * 0.25)}"/>`;
-    far += `<rect x="0" y="120" width="${WD}" height="190" fill="${camMix(green, '#cfe6c8', 0.3)}"/>`;
+    sky1 = mix(pal.sky, '#ffffff', 0.25); sky2 = mix(pal.sky, green, 0.25);
+    for (let i = 0; i < 9; i++) far += `<ellipse cx="${i * 50 + r() * 20}" cy="${50 + r() * 40}" rx="${44 + r() * 26}" ry="${36 + r() * 20}" fill="${mix(green, sky2, 0.15 + r() * 0.25)}"/>`;
+    far += `<rect x="0" y="120" width="${WD}" height="190" fill="${mix(green, '#cfe6c8', 0.3)}"/>`;
     mid += `<path d="M250 70 L410 70 L410 128 L250 128 Z" fill="#b5895c"/><path d="M232 76 L320 26 L420 76 Z" fill="#c9a86a"/>`;
     for (let x = 236; x < 410; x += 8) mid += `<path d="M${x} 74 l6 10" stroke="#9c7f4a" stroke-width="2"/>`;
     mid += `<rect x="262" y="84" width="60" height="30" fill="#5a4030"/><rect x="262" y="128" width="8" height="50" fill="#7a5a3c"/><rect x="390" y="128" width="8" height="50" fill="#7a5a3c"/>`;
-    for (let x = -6; x < 240; x += 13) mid += `<rect x="${x}" y="${104 + (x % 3) * 2}" width="11" height="70" rx="5" fill="${camMix('#c9b46a', '#8a9a4a', r() * 0.4)}"/>`;
+    for (let x = -6; x < 240; x += 13) mid += `<rect x="${x}" y="${104 + (x % 3) * 2}" width="11" height="70" rx="5" fill="${mix('#c9b46a', '#8a9a4a', r() * 0.4)}"/>`;
     mid += `<rect x="-10" y="118" width="250" height="4" fill="#7a6a3a"/><rect x="-10" y="150" width="250" height="4" fill="#7a6a3a"/>`;
-    mid += `<rect x="-10" y="172" width="${WD + 20}" height="140" fill="${camMix(green, '#7fb07a', 0.3)}"/>`;
-    for (const [x, a] of [[24, -30], [60, 20], [180, -10], [350, 26]]) near += `<ellipse cx="${x}" cy="130" rx="16" ry="54" fill="${camMix('#3f8a4a', green, 0.2)}" transform="rotate(${a} ${x} 170)"/>`;
+    mid += `<rect x="-10" y="172" width="${WD + 20}" height="140" fill="${mix(green, '#7fb07a', 0.3)}"/>`;
+    for (const [x, a] of [[24, -30], [60, 20], [180, -10], [350, 26]]) near += `<ellipse cx="${x}" cy="130" rx="16" ry="54" fill="${mix('#3f8a4a', green, 0.2)}" transform="rotate(${a} ${x} 170)"/>`;
     for (const x of [110, 220, 300]) for (let k = 0; k < 5; k++) near += `<path d="M${x + (k % 2 ? 6 : -6)} ${100 + k * 14} l${k % 2 ? 12 : -12} -6 l0 10 Z" fill="${k % 2 ? '#f2c14e' : '#e0453a'}"/>`;
     near += dots(10, 160, 24, ['#ef5d8a', '#f2c14e', '#fbf6ea']);
     return { sky1, sky2, far, mid, near };
   }
   if (regionId === 'outback_station') {
     // a station garden: big warm sky, pale-trunked gum trees, the homestead's verandah, a post-and-rail fence, red earth, wattle and grevillea
-    sky1 = camMix(pal.sky, '#fff4e4', 0.35); sky2 = camMix(pal.sky, '#bfd9e6', 0.35);
-    for (const [x, h] of [[40, 120], [150, 100], [230, 130]]) { far += `<path d="M${x} 150 q-4 -${h / 2} 4 -${h}" stroke="#efe6dc" stroke-width="10" fill="none"/>`; for (let k = 0; k < 4; k++) far += `<ellipse cx="${x - 26 + r() * 52}" cy="${150 - h + r() * 30}" rx="${26 + r() * 12}" ry="${14 + r() * 8}" fill="${camMix('#8fa38a', sky2, 0.3)}"/>`; }
-    far += `<rect x="0" y="140" width="${WD}" height="170" fill="${camMix('#c9875a', '#f0d7b8', 0.4)}"/>`;
+    sky1 = mix(pal.sky, '#fff4e4', 0.35); sky2 = mix(pal.sky, '#bfd9e6', 0.35);
+    for (const [x, h] of [[40, 120], [150, 100], [230, 130]]) { far += `<path d="M${x} 150 q-4 -${h / 2} 4 -${h}" stroke="#efe6dc" stroke-width="10" fill="none"/>`; for (let k = 0; k < 4; k++) far += `<ellipse cx="${x - 26 + r() * 52}" cy="${150 - h + r() * 30}" rx="${26 + r() * 12}" ry="${14 + r() * 8}" fill="${mix('#8fa38a', sky2, 0.3)}"/>`; }
+    far += `<rect x="0" y="140" width="${WD}" height="170" fill="${mix('#c9875a', '#f0d7b8', 0.4)}"/>`;
     mid += `<path d="M262 160 L262 74 L410 74 L410 160 Z" fill="#f2e8d2"/>`;
     for (let y = 80; y < 160; y += 8) mid += `<path d="M262 ${y} H410" stroke="#d8cbb0" stroke-width="1.6"/>`;
-    mid += `<path d="M240 78 L410 56 L410 82 L240 92 Z" fill="${camMix('#5f8a6a', '#e6efe6', 0.15)}"/><rect x="250" y="90" width="5" height="70" fill="#a98a6a"/><rect x="330" y="88" width="5" height="72" fill="#a98a6a"/><rect x="296" y="100" width="26" height="30" fill="#9fb9c4"/>`;
+    mid += `<path d="M240 78 L410 56 L410 82 L240 92 Z" fill="${mix('#5f8a6a', '#e6efe6', 0.15)}"/><rect x="250" y="90" width="5" height="70" fill="#a98a6a"/><rect x="330" y="88" width="5" height="72" fill="#a98a6a"/><rect x="296" y="100" width="26" height="30" fill="#9fb9c4"/>`;
     for (const x of [10, 90, 170]) mid += `<rect x="${x}" y="122" width="8" height="52" fill="#8a6a4a"/>`;
     mid += `<rect x="-10" y="128" width="250" height="6" fill="#9a7a5a"/><rect x="-10" y="148" width="250" height="6" fill="#9a7a5a"/>`;
-    mid += `<rect x="-10" y="172" width="${WD + 20}" height="140" fill="${camMix('#b8774a', green, 0.3)}"/>`;
-    for (const [x, y] of [[50, 160], [210, 156]]) { near += `<ellipse cx="${x}" cy="${y}" rx="34" ry="24" fill="${camMix('#7d9a5a', green, 0.25)}"/>`; for (let k = 0; k < 14; k++) near += `<circle cx="${(x - 28 + r() * 56).toFixed(0)}" cy="${(y - 18 + r() * 30).toFixed(0)}" r="4" fill="#f2c94e"/>`; }
+    mid += `<rect x="-10" y="172" width="${WD + 20}" height="140" fill="${mix('#b8774a', green, 0.3)}"/>`;
+    for (const [x, y] of [[50, 160], [210, 156]]) { near += `<ellipse cx="${x}" cy="${y}" rx="34" ry="24" fill="${mix('#7d9a5a', green, 0.25)}"/>`; for (let k = 0; k < 14; k++) near += `<circle cx="${(x - 28 + r() * 56).toFixed(0)}" cy="${(y - 18 + r() * 30).toFixed(0)}" r="4" fill="#f2c94e"/>`; }
     for (let k = 0; k < 5; k++) near += `<path d="M${130 + k * 6} 170 q-10 -20 ${-4 + k * 3} -34" stroke="#d6453a" stroke-width="3.4" fill="none" stroke-linecap="round"/>`;
     near += dots(8, 166, 20, ['#f2c94e', '#e77f9c']);
     return { sky1, sky2, far, mid, near };
   }
   // the Eastern backyard (and any other home): blue sky, the neighbours' trees, a board fence, the painted shed with its window, a flower border
-  sky1 = camMix(pal.sky, '#ffffff', 0.3); sky2 = pal.sky;
-  for (let i = 0; i < 8; i++) far += `<ellipse cx="${i * 58 + r() * 20}" cy="${54 + r() * 24}" rx="${40 + r() * 22}" ry="${34 + r() * 16}" fill="${camMix(green, sky2, 0.25 + r() * 0.25)}"/>`;
-  far += `<rect x="0" y="110" width="${WD}" height="200" fill="${camMix(green, '#f4f0d8', 0.3)}"/>`;
+  sky1 = mix(pal.sky, '#ffffff', 0.3); sky2 = pal.sky;
+  for (let i = 0; i < 8; i++) far += `<ellipse cx="${i * 58 + r() * 20}" cy="${54 + r() * 24}" rx="${40 + r() * 22}" ry="${34 + r() * 16}" fill="${mix(green, sky2, 0.25 + r() * 0.25)}"/>`;
+  far += `<rect x="0" y="110" width="${WD}" height="200" fill="${mix(green, '#f4f0d8', 0.3)}"/>`;
   // the shed: painted boards, a shingle roof, a four-pane window with a curtain, a pot on the sill
-  const paint = camMix(pal.accent, '#f2e8d6', 0.5), paintD = camMix(paint, '#4a3a30', 0.25);
+  const paint = mix(pal.accent, '#f2e8d6', 0.5), paintD = mix(paint, '#4a3a30', 0.25);
   mid += `<path d="M250 150 L250 52 L392 52 L392 150 Z" fill="${paint}"/>`;
   for (let x = 258; x < 392; x += 12) mid += `<path d="M${x} 56 V150" stroke="${paintD}" stroke-width="2" opacity=".6"/>`;
-  mid += `<path d="M238 58 L321 10 L404 58 L404 66 L238 66 Z" fill="${camMix('#5a4636', pal.accent, 0.2)}"/>`;
+  mid += `<path d="M238 58 L321 10 L404 58 L404 66 L238 66 Z" fill="${mix('#5a4636', pal.accent, 0.2)}"/>`;
   mid += `<rect x="286" y="76" width="48" height="40" fill="#fbf3dc"/><rect x="290" y="80" width="40" height="32" fill="#8fb4c8"/><path d="M310 80 V112 M290 96 H330" stroke="#fbf3dc" stroke-width="3"/>`
     + `<path d="M290 80 Q298 96 292 112 L290 112 Z" fill="#f4d7c8"/><rect x="282" y="116" width="56" height="5" fill="${paintD}"/><path d="M300 116 l3 -9 h10 l3 9 Z" fill="#c26a43"/><circle cx="308" cy="104" r="6" fill="#7aa35a"/>`;
   // the fence: wide boards, a rail, the gaps glowing
-  const fence = camMix('#b9946a', '#efe2c8', 0.35), fenceD = camMix(fence, '#5a4636', 0.25);
+  const fence = mix('#b9946a', '#efe2c8', 0.35), fenceD = mix(fence, '#5a4636', 0.25);
   for (let x = -8; x < 250; x += 26) mid += `<path d="M${x} 168 L${x} ${86 + (x % 3)} L${x + 11} ${80 + (x % 4)} L${x + 22} ${86 + (x % 3)} L${x + 22} 168 Z" fill="${fence}"/><path d="M${x + 19} 168 V88" stroke="${fenceD}" stroke-width="3" opacity=".5"/>`;
   mid += `<rect x="-10" y="104" width="262" height="7" fill="${fenceD}" opacity=".7"/><rect x="-10" y="144" width="262" height="7" fill="${fenceD}" opacity=".7"/>`;
   // the border in front of the fence and shed: shrubs, hollyhock spires, daisies and tulips
-  for (let i = 0; i < 9; i++) mid += `<ellipse cx="${r() * WD}" cy="${160 + r() * 16}" rx="${26 + r() * 22}" ry="${18 + r() * 10}" fill="${camMix(green, '#2f4a2a', 0.15 + r() * 0.25)}"/>`;
-  mid += `<rect x="0" y="176" width="${WD}" height="130" fill="${camMix(green, '#a9c47e', 0.3)}"/>`;
+  for (let i = 0; i < 9; i++) mid += `<ellipse cx="${r() * WD}" cy="${160 + r() * 16}" rx="${26 + r() * 22}" ry="${18 + r() * 10}" fill="${mix(green, '#2f4a2a', 0.15 + r() * 0.25)}"/>`;
+  mid += `<rect x="0" y="176" width="${WD}" height="130" fill="${mix(green, '#a9c47e', 0.3)}"/>`;
   for (const [x, c] of [[34, '#e99ab0'], [176, '#f4e3c2'], [228, '#d9748f']]) {
-    near += `<rect x="${x - 2}" y="80" width="4" height="96" fill="${camMix(green, '#3d5a32', 0.3)}"/>`;
+    near += `<rect x="${x - 2}" y="80" width="4" height="96" fill="${mix(green, '#3d5a32', 0.3)}"/>`;
     for (let k = 0; k < 6; k++) near += `<circle cx="${x + (k % 2 ? 6 : -6)}" cy="${88 + k * 15}" r="${10 - k * 0.7}" fill="${c}"/>`;
   }
   for (let i = 0; i < 22; i++) near += `<circle cx="${(r() * WD).toFixed(0)}" cy="${(150 + r() * 34).toFixed(0)}" r="${(3 + r() * 3).toFixed(1)}" fill="${['#fbf6ea', '#f2c14e', '#e0553a', '#eba59c', '#b69ad6'][i % 5]}"/>`;
@@ -3380,20 +3160,20 @@ export function camPlaceFrontSVG(locationId = 'backyard', { regionId = 'eastern_
   const key = `${locationId}|${regionId}|${timeOfDay}`;
   if (frontCache.has(key)) return frontCache.get(key);
   const pal = CAM_PAL[regionId] || CAM_PAL.eastern_backyard, green = pal.ground;
-  const r = camRnd('front' + key), id = 'cf' + (++UID);
+  const r = rngFnv('front' + key), id = 'cf' + (++UID);
   let o = '';
   if (locationId === 'woodland_edge') {
     // tall grass blades and a seed head leaning in from the bottom corners
     for (const [x0, dir] of [[-6, 1], [406, -1]]) for (let i = 0; i < 5; i++) {
       const x = x0 + dir * r() * 40, h = 70 + r() * 70, lean = dir * (10 + r() * 30);
-      o += `<path d="M${x.toFixed(0)} 306 q${(lean * 0.3).toFixed(0)} ${(-h * 0.6).toFixed(0)} ${lean.toFixed(0)} ${(-h).toFixed(0)}" stroke="${camMix('#b9a24a', green, r() * 0.5)}" stroke-width="${(4 + r() * 3).toFixed(1)}" fill="none" stroke-linecap="round"/>`;
+      o += `<path d="M${x.toFixed(0)} 306 q${(lean * 0.3).toFixed(0)} ${(-h * 0.6).toFixed(0)} ${lean.toFixed(0)} ${(-h).toFixed(0)}" stroke="${mix('#b9a24a', green, r() * 0.5)}" stroke-width="${(4 + r() * 3).toFixed(1)}" fill="none" stroke-linecap="round"/>`;
     }
     o += `<ellipse cx="34" cy="186" rx="4" ry="11" fill="#d9c068" transform="rotate(14 34 186)"/>`;
   } else if (locationId === 'deep_forest') {
     // fern fronds reaching in from the corners, dark and close
     for (const [x0, y0, dir] of [[-10, 310, 1], [410, 310, -1]]) for (let k = 0; k < 3; k++) {
       const len = 90 + k * 24, ang = (-60 + k * 18) * Math.PI / 180, ex = x0 + dir * Math.cos(ang) * -len * -1, ey = y0 + Math.sin(ang) * len;
-      const col = camMix('#3f6a34', green, 0.3 + r() * 0.2);
+      const col = mix('#3f6a34', green, 0.3 + r() * 0.2);
       o += `<path d="M${x0} ${y0} Q${((x0 + ex) / 2).toFixed(0)} ${(y0 - len * 0.7).toFixed(0)} ${ex.toFixed(0)} ${ey.toFixed(0)}" stroke="${col}" stroke-width="4" fill="none"/>`;
       for (let j = 1; j < 9; j++) { const t = j / 9, px = x0 + (ex - x0) * t, py = y0 + (ey - y0) * t - Math.sin(t * Math.PI) * len * 0.25; o += `<ellipse cx="${px.toFixed(0)}" cy="${py.toFixed(0)}" rx="${(10 - j * 0.7).toFixed(1)}" ry="3.6" fill="${col}" transform="rotate(${(dir * (40 - k * 15)).toFixed(0)} ${px.toFixed(0)} ${py.toFixed(0)})"/>`; }
     }
@@ -3403,7 +3183,7 @@ export function camPlaceFrontSVG(locationId = 'backyard', { regionId = 'eastern_
     const LENS = { eastern_backyard: ['#fbf6ea', '#fbf6ea', '#f2c14e'], pacific_coast: ['#f4b6c8', '#fbf6ea', '#e2903a'], desert_canyon: ['#f2c14e', '#f2c14e', '#e0a526'],
       english_hedgerow: ['#fbf6ea', '#c9a6e0', '#fbf6ea'], rainforest_lodge: ['#ef5d8a', '#f6a0c0', '#f2c14e'], outback_station: ['#f2c94e', '#f6d8e0', '#fbf6ea'] }[regionId] || ['#fbf6ea', '#fbf6ea', '#f2c14e'];
     for (const [x, y, c] of [[14, 250, LENS[0]], [40, 272, LENS[1]], [384, 258, LENS[2]], [360, 282, LENS[1]]]) {
-      o += `<path d="M${x} 310 Q${x - 4} ${y + 30} ${x} ${y}" stroke="${camMix(green, '#3d5a32', 0.2)}" stroke-width="3" fill="none"/>`;
+      o += `<path d="M${x} 310 Q${x - 4} ${y + 30} ${x} ${y}" stroke="${mix(green, '#3d5a32', 0.2)}" stroke-width="3" fill="none"/>`;
       for (let a = 0; a < 8; a++) o += `<ellipse cx="${x}" cy="${y - 8}" rx="3.4" ry="8" fill="${c}" transform="rotate(${a * 45} ${x} ${y})"/>`;
       o += `<circle cx="${x}" cy="${y}" r="4.2" fill="#e0a526"/>`;
     }
@@ -3456,10 +3236,40 @@ function viewSeasonArt(sid, season) {
 }
 /** The view ids that have their own art (each region's classic view is the region's id and is not listed). */
 export const SCENERY_VIEWS = [];
+
+// ───────────────────────── what the view modules draw with ─────────────────────────
+const r1 = (n) => Math.round(n * 10) / 10;
+/** a bell curve round c, w wide */
+const bell = (x, c, w) => Math.exp(-(((x - c) / w) ** 2));
+// many small strokes (or dots: a one-point list) of one colour drawn as a single path, so ground texture stays light;
+// strokesR rounds the wide ones to whole numbers and can take a colour as it is (raw)
+const strokes = (k, segs, col, w, o = 1) => { if (segs.length) k.raw(`<path d="${segs.map((P) => 'M' + P.map(([x, y]) => `${r1(x)} ${r1(y)}`).join('L') + (P.length === 1 ? 'h0' : '')).join('')}" fill="none" stroke="${k.T(col)}" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round"${o < 1 ? ` opacity="${o}"` : ''}/>`); };
+const strokesR = (k, segs, col, w, o = 1, raw = false) => { const rr = w >= 2 ? Math.round : r1; if (segs.length) k.raw(`<path d="${segs.map((P) => 'M' + P.map(([x, y]) => `${rr(x)} ${rr(y)}`).join('L') + (P.length === 1 ? 'h0' : '')).join('')}" fill="none" stroke="${raw ? col : k.T(col)}" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round"${o < 1 ? ` opacity="${o}"` : ''}/>`); };
+/** a grass tuft as one zigzag stroke, a patch of them, and a patch of dots */
+const tuftSeg = (x, y, s) => { const P = []; for (const a of [-50, -20, 8, 36]) { const r = a * Math.PI / 180; P.push([x + Math.sin(r) * 7 * s, y - Math.cos(r) * 8 * s], [x, y]); } P.pop(); return P; };
+const tufts = (k, n, x0, x1, y0, y1, s, col) => strokes(k, Array.from({ length: n }, () => tuftSeg(x0 + k.rnd() * (x1 - x0), y0 + k.rnd() * (y1 - y0), s * (0.85 + k.rnd() * 0.3))), col, 1.2);
+const scatter = (k, n, x0, x1, y0, y1) => Array.from({ length: n }, () => [[x0 + k.rnd() * (x1 - x0), y0 + k.rnd() * (y1 - y0)]]);
+/**
+ * A creek running along the points CK ([x, y, half-width]), seen across the ground: sq squashes its width where it runs
+ * sideways. ckN: the unit normal at each point. ckPt(t): the point at t (0 to 1) along it: [x, y, half-width, angle].
+ * ribbon(k, f, col, o, sh): a band of it, f its width factor, sh its shift across the stream (negative: the far bank).
+ */
+function creekBed(CK, sq) {
+  const ckN = CK.map((p, i) => { const a = CK[Math.max(0, i - 1)], b = CK[Math.min(CK.length - 1, i + 1)], dx = b[0] - a[0], dy = b[1] - a[1], L = Math.hypot(dx, dy); return [-dy / L, dx / L]; });
+  const ribbon = (k, f, col, o, sh = 0, raw = false) => {
+    const side = (s) => CK.map(([x, y, w], i) => { const [nx, ny] = ckN[i], d = w * (sh + s * f); return [x + nx * d, y + ny * d * sq]; });
+    const a = side(1), b = side(-1).reverse();
+    a[0][2] = 1; b[b.length - 1][2] = 1;
+    k.cut([...a, ...b], col, { sh: false, jit: 0.3, o, raw });
+  };
+  const ckPt = (t) => { const u = t * (CK.length - 1), i = Math.min(CK.length - 2, Math.floor(u)), v = u - i, [x0, y0, w0] = CK[i], [x1, y1, w1] = CK[i + 1]; return [x0 + (x1 - x0) * v, y0 + (y1 - y0) * v, w0 + (w1 - w0) * v, Math.atan2(y1 - y0, x1 - x0)]; };
+  return { ckN, ribbon, ckPt };
+}
 const VIEW_KIT = {
   W, H, RAIL_Y, FLOOR_Y, BEAM_Y, POST_X, FEEDER_HOOK, mix, rngFrom, bumps, star,
   fir, saguaro, tuft, tuftTall, windowGlow, fireflies, rock, leafCut, frond, roundTree, hydrangea, stalkFlower,
   part, at, snowCol, along, snowOn, capPeaks, bareTree, snowFir, breaker, litter, crown, flowerSpike, daisy, blackberries,
+  r1, g: bell, strokes, strokesR, tuftSeg, tufts, scatter, creekBed,
 };
 for (const [region, make] of VIEW_ART_MODULES) {
   for (const [id, V] of Object.entries(make(VIEW_KIT))) {

@@ -2,8 +2,7 @@
 // mount(el, ctx) builds the scene once, then a 1 s store subscription diffs visitors / gifts / panel
 // in place (by visitorId and giftId), so animations and taps survive the tick.
 import * as E from '../engine.js';
-import { count, withA, withThe } from '../ui.js';
-import { ITEM_BY_ID } from '../data/items.js';
+import { ITEM_BY_ID, itemName } from '../data/items.js';
 import { BIRD_BY_ID, BIRDS_BY_REGION, REGIONS } from '../data/birds.js';
 import { VIEW_BY_ID } from '../data/views.js';
 import { RARE_LOOK_NAMES, RARE_LOOK_NOTES, SEASON_LOOKS, SEASON_NOTES } from '../data/seasons.js';
@@ -15,9 +14,9 @@ import { openSigns, clueShare } from './signs.js';
 import { backdropSVG, porchLayersSVG, porchPlacement, PORCH_ANCHORS, seasonFxSVG, holidayFxSVG, flockSVG, batsSVG, witchSVG, moonSpot, holidayTapSpot } from '../art/scenery.js';
 import { itemSVG, ITEM_PERCH, ITEM_PERCH2, camBirdW, OWL_BOX_DOOR } from '../art/items.js';
 import { birdSVG, birdAnchor, birdHeldReach, keepsakeSVG } from '../art/bird.js';
-import { h, esc, openSheet, fmtNum, fmtDuration, shortTime, hash01, shortfall, reduceMotion } from '../ui.js';
+import { h, esc, openSheet, fmtNum, fmtDuration, shortTime, hash01, shortfall, reduceMotion, count, withA, withThe, cap, CUR, RARITY_WORD } from '../ui.js';
 import { ICONS } from '../art/icons.js';
-import { note, recentRecap } from './notify.js';
+import { note } from './notify.js';
 import { beforeNotes, hintLine, hintWord, legendWords } from './xwords.js';
 import { nickFor } from './nicknames.js';
 import { wandererCardHTML } from './chases.js';
@@ -41,7 +40,6 @@ const BIRD_HEAD = 0.9;                           // the art reaches this far abo
 const SEAT_GAP = 0.15;                           // two birds sharing a two-seat piece stand at least this far apart
 const TRAY_END = { hopper_feeder: 0.12, tray_feeder: 0.16 };  // with 3+ perches, birds spread out to these ends of the tray
 const SEAT2_DX = 0.13;                           // how far the second bird on a two-seat piece sits from the first                           // the feeder hangs a little larger than the default: it is the stage
-const RARITY_WORD = ['', 'common', 'uncommon', 'scarce', 'rare', 'very rare'];
 // v13: where the owls sit at night (design-box fractions, feet): 0 the top of the railing at the left, 1 the arm of the
 // feeder bracket on the corner post, close to the porch light
 const NIGHT_PERCH = [{ x: 0.17, y: PORCH_ANCHORS.railTop + 0.003, flip: false }, { x: 0.83, y: PORCH_ANCHORS.railTop + 0.003, flip: true }];
@@ -75,22 +73,16 @@ export function badge(state) {
 
 // ───────────────────────── little helpers (also used by notify.js) ─────────────────────────
 export function priceHTML(price = {}) {
-  const parts = [];
-  if (price.coins) parts.push(`<span class="pb-price">${ICONS.coin}${fmtNum(price.coins)}<span class="sr-only"> ${price.coins === 1 ? 'coin' : 'coins'}</span></span>`);
-  if (price.trinkets) parts.push(`<span class="pb-price">${ICONS.trinket}${fmtNum(price.trinkets)}<span class="sr-only"> ${price.trinkets === 1 ? 'trinket' : 'trinkets'}</span></span>`);
-  if (price.feathers) parts.push(`<span class="pb-price">${ICONS.feather}${fmtNum(price.feathers)}<span class="sr-only"> ${price.feathers === 1 ? 'feather' : 'feathers'}</span></span>`);
-  return parts.join(' ') || 'free';
+  return CUR.filter(([k]) => price[k]).map(([k, icon]) => `<span class="pb-price">${ICONS[icon]}${fmtNum(price[k])}<span class="sr-only"> ${price[k] === 1 ? icon : k}</span></span>`).join(' ') || 'free';
 }
 export function starsHTML(n, max = 5) {
   let s = '';
   for (let i = 1; i <= max; i++) s += `<i class="pb-star ${i <= n ? 'on' : ''}">${ICONS.star}</i>`;
   return `<span class="pb-stars" aria-label="${count(n, 'star')}">${s}</span>`;
 }
-const cap = t => t.charAt(0).toUpperCase() + t.slice(1);
-const birdName = id => (BIRD_BY_ID[id] && BIRD_BY_ID[id].name) || 'a bird';
+export const birdName = id => (BIRD_BY_ID[id] && BIRD_BY_ID[id].name) || 'a bird';
 /** 'a Chickadee' / 'an American Goldfinch' */
 export const aBird = id => withA(birdName(id));
-const itemName = id => (ITEM_BY_ID[id] && ITEM_BY_ID[id].name) || id;
 // what a bather has under it on this piece: it splashes only in the bird bath and dusts only in the dust bath (anywhere else it fluffs up dry)
 const bathAt = itemId => (itemId === 'bird_bath' ? 'water' : itemId === 'dust_bath' ? 'dust' : undefined);
 function miniBirds(ids, max = 5) {
@@ -616,26 +608,20 @@ export function mount(el, ctx) {
     } else {
       flip = pl.anchor.x > 0.55 ? hash01(v.id) < 0.8 : hash01(v.id) < 0.2;
       if (mirror) flip = !flip;
-      // on a two-seat piece the first bird faces the other seat
-      const s2 = ITEM_PERCH2[v.itemId];
-      if (s2) flip = (mirror ? 1 - s2.x : s2.x) < px;
     }
     const pt = { x: pl.left + px * pl.width, y: pl.top + perch.y * pl.height, flip, row: pl.row };
-    // two-seat pieces (bench, bath, mat...): the second bird sits on the piece's other seat and faces the first
-    const seat2 = ITEM_PERCH2[v.itemId];
-    if (v.spot !== 'feeder' && seat2) {
-      // a small two-seat piece (dust bath, mat): the seats sit far enough apart for two birds side by side
-      const x1 = mirror ? 1 - perch.x : perch.x, x2r = mirror ? 1 - seat2.x : seat2.x;
-      const half = Math.max(Math.abs(x2r - x1) / 2, SEAT_GAP / 2 / pl.width), mid = (x1 + x2r) / 2, dir = x2r >= x1 ? 1 : -1;
-      if ((v.perch || 0) === 0) { pt.x = pl.left + (mid - dir * half) * pl.width; pt.flip = dir < 0; }
-    }
-    if (v.spot !== 'feeder' && (v.perch || 0) > 0 && seat2) {
-      const x1 = mirror ? 1 - perch.x : perch.x, x2r = mirror ? 1 - seat2.x : seat2.x;
-      const half = Math.max(Math.abs(x2r - x1) / 2, SEAT_GAP / 2 / pl.width), dir = x2r >= x1 ? 1 : -1;
-      const x2 = (x1 + x2r) / 2 + dir * half;
-      pt.x = pl.left + x2 * pl.width; pt.y = pl.top + seat2.y * pl.height;
-      pt.flip = x2 > px;
-    } else if (v.spot !== 'feeder' && (v.perch || 0) > 0) {
+    if (v.spot === 'feeder') return pt;
+    const seat2 = ITEM_PERCH2[v.itemId], second = (v.perch || 0) > 0;
+    if (seat2) {
+      // two-seat pieces (bench, bath, mat...): one bird on each seat, facing each other. On a small one (dust bath, mat)
+      // the seats sit far enough apart for two birds side by side
+      const x2 = mirror ? 1 - seat2.x : seat2.x;
+      const half = Math.max(Math.abs(x2 - px) / 2, SEAT_GAP / 2 / pl.width), mid = (px + x2) / 2, dir = x2 >= px ? 1 : -1;
+      const x = second ? mid + dir * half : mid - dir * half;
+      pt.x = pl.left + x * pl.width;
+      if (second) pt.y = pl.top + seat2.y * pl.height;
+      pt.flip = second ? x > px : dir < 0;
+    } else if (second) {
       const dx = pt.x > 0.5 ? -SEAT2_DX : SEAT2_DX;
       pt.x += mirror ? -dx : dx; pt.y -= 0.006;
       pt.flip = (mirror ? -dx : dx) > 0;
@@ -695,17 +681,13 @@ export function mount(el, ctx) {
       // a two-seat piece flips as a whole, so its two birds never end up on the same seat
       const cost = m => [0, 1].reduce((sum, p) => { const w = { ...v, perch: p }; return sum + out(birdBox(w, perchPoint(w, m))); }, 0);
       if (cost(true) < cost(false)) { pt = perchPoint(v, true); box = birdBox(v, pt); }
-    } else if (v.spot === 'feeder' && out(box) > 0) {
-      // the end seat of a long tray near the post: shuffle along the tray so the bird stays in the picture
-      const dx = Math.max(0, 0.01 - box.left) - Math.max(0, box.left + box.bw - 0.99);
-      pt = { ...pt, x: pt.x + dx }; box = birdBox(v, pt);
     } else if (v.spot !== 'feeder' && out(box) > 0) {
       const pt2 = perchPoint(v, true), box2 = birdBox(v, pt2);
       if (out(box2) < out(box)) { pt = pt2; box = box2; }
     }
-    if (v.spot !== 'feeder' && out(box) > 0) {
-      // still poking out of the print (a big bird on a piece near the edge, like a robin on the bird bath, whose
-      // fluttering pose fills its whole box): slide it along the piece just far enough to stay in the picture
+    if (out(box) > 0) {
+      // still poking out of the print (the end seat of a long tray near the post, or a big bird on a piece near the edge, like a
+      // robin on the bird bath, whose fluttering pose fills its whole box): slide it along just far enough to stay in the picture
       const dx = Math.max(0, 0.01 - box.left) - Math.max(0, box.left + box.bw - 0.99);
       pt = { ...pt, x: pt.x + dx }; box = birdBox(v, pt);
     }
@@ -1068,127 +1050,93 @@ export function mount(el, ctx) {
     yardFilled = true;
   }
 
-  // ── now and then a bird crosses the sky (just scenery) ──
-  let skyTimer = null, skyN = 0;
-  function skyFlyby() {
-    skyTimer = setTimeout(skyFlyby, 16000 + hash01('sky' + skyN) * 22000);
+  // ── what crosses the sky now and then (just scenery) ──
+  const loops = [];
+  /** Give `turn` a go after `first` ms and then every gap() ms, while the porch is on screen and motion is on. */
+  function nowAndThen(first, gap, turn) {
+    let timer = 0;
+    const tick = () => { timer = setTimeout(tick, gap()); if (mounted && !document.hidden && !reduceMotion()) turn(); };
+    const loop = { in: ms => { clearTimeout(timer); timer = setTimeout(tick, ms); }, stop: () => clearTimeout(timer) };
+    loop.in(first); loops.push(loop);
+    return loop;
+  }
+  /**
+   * Send a drawing across the sky, `top` percent down. from, back: where it sets out going right and going left; span: how far
+   * it goes (all in widths of the sky). bob: [share of the way, px down] at each step.
+   */
+  function crossSky(cls, top, svg, ltr, [from, back, span], bob, ms) {
+    const el = h(`<span class="pb-${cls}" aria-hidden="true" style="top:${top.toFixed(1)}%">${svg}</span>`);
+    skyEl.appendChild(el);
+    const w = skyEl.clientWidth, x = f => ((ltr ? from + span * f : back - span * f) * w).toFixed(1);   // moved by transform, so nothing is laid out again
+    const a = el.animate(bob.map(([f, y]) => ({ transform: `translateX(${x(f)}px) translateY(${y}px)`, ...(f > 0 && f < 1 ? { offset: f } : {}) })), { duration: ms, easing: 'linear' });
+    a.onfinish = () => el.remove();
+  }
+  /** Is this holiday on at the porch (or being previewed)? Never out in the wild. */
+  function holidayOn(id) {
+    const pv = getPreview();
+    return pv ? pv.holiday === id : !wildId() && E.holidayOf(st(), now())?.id === id;
+  }
+
+  let skyN = 0;
+  nowAndThen(5000, () => 16000 + hash01('sky' + skyN) * 22000, () => {
     const s = st(), t = now();
-    if (!mounted || document.hidden || reduceMotion() || (getPreview()?.timeOfDay || E.timeOfDay(t)) === 'night' || holding() || !s.homeList || !s.homeList.length || wildId(s)) return;
+    if ((getPreview()?.timeOfDay || E.timeOfDay(t)) === 'night' || holding() || !s.homeList || !s.homeList.length || wildId(s)) return;
     // v14: on a stay the birds of that place fly past (day birds; the owls keep to the night)
     const ids = E.awayFromHome(s) ? (BIRDS_BY_REGION[where()] || []).filter(b => !b.night).map(b => b.id) : s.homeList.filter(id => !s.hidden[id]);
     const id = ids[Math.floor(hash01('skyb' + skyN++) * ids.length)];
     if (!id) return;
     const ltr = hash01('skyd' + skyN) < 0.5;
-    const el = h(`<span class="pb-flyby" aria-hidden="true" style="top:${(10 + hash01('skyy' + skyN) * 18).toFixed(1)}%">${birdSVG(id, { pose: 'fly', size: 40, flip: !ltr })}</span>`);
-    skyEl.appendChild(el);
-    const w = skyEl.clientWidth, x = f => `translateX(${((ltr ? -0.12 + 1.16 * f : 1.04 - 1.16 * f) * w).toFixed(1)}px)`;   // moved by transform, so nothing is laid out again
-    const a = el.animate([{ transform: `${x(0)} translateY(0)` }, { transform: `${x(0.3)} translateY(-14px)`, offset: 0.3 }, { transform: `${x(0.65)} translateY(8px)`, offset: 0.65 }, { transform: `${x(1)} translateY(-6px)` }],
-      { duration: 6500 + hash01('skyt' + skyN) * 3000, easing: 'linear' });
-    a.onfinish = () => el.remove();
-  }
-  skyTimer = setTimeout(skyFlyby, 5000);
+    crossSky('flyby', 10 + hash01('skyy' + skyN) * 18, birdSVG(id, { pose: 'fly', size: 40, flip: !ltr }), ltr, [-0.12, 1.04, 1.16],
+      [[0, 0], [0.3, -14], [0.65, 8], [1, -6]], 6500 + hash01('skyt' + skyN) * 3000);
+  });
 
-  // ── Christmas Eve: Santa's sleigh crosses the sky now and then (6 PM on the 24th to 6 AM on the 25th, phone time),
-  // far off and behind the porch frame like the birds. A preview of Christmas Eve sends him over every few seconds. ──
-  let santaTimer = null, santaN = 0;
-  function santaDue() {
+  // Christmas Eve: Santa's sleigh crosses the sky now and then (6 PM on the 24th to 6 AM on the 25th, phone time),
+  // far off and behind the porch frame like the birds. A preview of Christmas Eve sends him over every few seconds.
+  let santaN = 0;
+  const santa = nowAndThen(getPreview()?.santa ? 800 : 6000, () => (getPreview()?.santa ? 15000 : 60000 + hash01('santa' + santaN) * 90000), () => {
     const pv = getPreview();
-    if (pv) return pv.santa;
-    return !wildId() && santaFlying(where(), now(), st().holidays);   // v14: over the place you are staying; never out in the wild
-  }
-  function santaTick() {
-    const pv = getPreview();
-    santaTimer = setTimeout(santaTick, pv && pv.santa ? 15000 : 60000 + hash01('santa' + santaN) * 90000);
-    if (mounted && !document.hidden && !reduceMotion() && santaDue()) santaPass();
-  }
-  function santaPass() {
+    if (!(pv ? pv.santa : !wildId() && santaFlying(where(), now(), st().holidays))) return;   // v14: over the place you are staying; never out in the wild
     const ltr = hash01('santad' + santaN++) < 0.6;
-    const el = h(`<span class="pb-santa" aria-hidden="true" style="top:${(15 + hash01('santay' + santaN) * 6).toFixed(1)}%">${santaSVG({ flip: !ltr })}</span>`);
-    skyEl.appendChild(el);
-    const w = skyEl.clientWidth, x = f => `translateX(${((ltr ? -0.36 + 1.42 * f : 1.06 - 1.42 * f) * w).toFixed(1)}px)`;
-    const a = el.animate([{ transform: `${x(0)} translateY(18px)` }, { transform: `${x(0.35)} translateY(-4px)`, offset: 0.35 }, { transform: `${x(0.7)} translateY(6px)`, offset: 0.7 }, { transform: `${x(1)} translateY(-16px)` }],
-      { duration: 11000 + hash01('santat' + santaN) * 3000, easing: 'linear' });
-    a.onfinish = () => el.remove();
-  }
-  santaTimer = setTimeout(santaTick, getPreview()?.santa ? 800 : 6000);
+    crossSky('santa', 15 + hash01('santay' + santaN) * 6, santaSVG({ flip: !ltr }), ltr, [-0.36, 1.06, 1.42],
+      [[0, 18], [0.35, -4], [0.7, 6], [1, -16]], 11000 + hash01('santat' + santaN) * 3000);
+  });
 
-  // ── Lunar New Year: now and then a paper dragon glides across the sky, far off behind the porch frame. Rare (every few
-  // minutes) so spotting one feels lucky; a preview of the holiday sends it over every quarter minute. ──
-  let dragonTimer = null, dragonN = 0;
-  function dragonDue() {
-    const pv = getPreview();
-    if (pv) return pv.holiday === 'lunar_new_year';
-    return !wildId() && E.holidayOf(st(), now())?.id === 'lunar_new_year';
-  }
-  function dragonTick() {
-    dragonTimer = setTimeout(dragonTick, getPreview() ? 15000 : 150000 + hash01('dragon' + dragonN) * 210000);
-    if (mounted && !document.hidden && !reduceMotion() && dragonDue()) dragonPass();
-  }
-  function dragonPass() {
+  // Lunar New Year: now and then a paper dragon glides across the sky, far off behind the porch frame. Rare (every few
+  // minutes) so spotting one feels lucky; a preview of the holiday sends it over every quarter minute.
+  let dragonN = 0;
+  const dragon = nowAndThen(getPreview() ? 900 : 9000, () => (getPreview() ? 15000 : 150000 + hash01('dragon' + dragonN) * 210000), () => {
+    if (!holidayOn('lunar_new_year')) return;
     const ltr = hash01('dragond' + dragonN++) < 0.5;
-    const el = h(`<span class="pb-dragon" aria-hidden="true" style="top:${(17 + hash01('dragony' + dragonN) * 8).toFixed(1)}%">${dragonSVG({ flip: !ltr, phase: hash01('dragonp' + dragonN) * 6 })}</span>`);
-    skyEl.appendChild(el);
-    const w = skyEl.clientWidth, x = f => `translateX(${((ltr ? -0.5 + 1.6 * f : 1.1 - 1.6 * f) * w).toFixed(1)}px)`;
-    const a = el.animate([{ transform: `${x(0)} translateY(10px)` }, { transform: `${x(0.25)} translateY(-8px)`, offset: 0.25 }, { transform: `${x(0.5)} translateY(6px)`, offset: 0.5 }, { transform: `${x(0.75)} translateY(-6px)`, offset: 0.75 }, { transform: `${x(1)} translateY(4px)` }],
-      { duration: 16000 + hash01('dragont' + dragonN) * 4000, easing: 'linear' });
-    a.onfinish = () => el.remove();
-  }
-  dragonTimer = setTimeout(dragonTick, getPreview() ? 900 : 9000);
+    crossSky('dragon', 17 + hash01('dragony' + dragonN) * 8, dragonSVG({ flip: !ltr, phase: hash01('dragonp' + dragonN) * 6 }), ltr, [-0.5, 1.1, 1.6],
+      [[0, 10], [0.25, -8], [0.5, 6], [0.75, -6], [1, 4]], 16000 + hash01('dragont' + dragonN) * 4000);
+  });
 
-  // ── World Migratory Bird Day: now and then a big flock crosses the sky far off, a long loose skein of small birds.
-  // Rare like the dragon; a preview of the day sends one every quarter minute. ──
-  let flockTimer = null, flockN = 0;
-  function flockDue() {
-    const pv = getPreview();
-    if (pv) return pv.holiday === 'migratory_bird_day';
-    return !wildId() && E.holidayOf(st(), now())?.id === 'migratory_bird_day';
-  }
-  function flockTick() {
-    flockTimer = setTimeout(flockTick, getPreview() ? 15000 : 120000 + hash01('flock' + flockN) * 180000);
-    if (mounted && !document.hidden && !reduceMotion() && flockDue()) flockPass();
-  }
-  function flockPass() {
+  // World Migratory Bird Day: now and then a big flock crosses the sky far off, a long loose skein of small birds.
+  // Rare like the dragon; a preview of the day sends one every quarter minute.
+  let flockN = 0;
+  const flock = nowAndThen(getPreview() ? 900 : 12000, () => (getPreview() ? 15000 : 120000 + hash01('flock' + flockN) * 180000), () => {
+    if (!holidayOn('migratory_bird_day')) return;
     const ltr = hash01('flockd' + flockN++) < 0.5;
-    const el = h(`<span class="pb-flock" aria-hidden="true" style="top:${(14 + hash01('flocky' + flockN) * 10).toFixed(1)}%">${flockSVG({ flip: !ltr, seed: flockN })}</span>`);
-    skyEl.appendChild(el);
-    const w = skyEl.clientWidth, x = f => `translateX(${((ltr ? -0.65 + 1.7 * f : 1.05 - 1.7 * f) * w).toFixed(1)}px)`;
-    const a = el.animate([{ transform: `${x(0)} translateY(8px)` }, { transform: `${x(0.5)} translateY(-6px)`, offset: 0.5 }, { transform: `${x(1)} translateY(4px)` }],
-      { duration: 22000 + hash01('flockt' + flockN) * 6000, easing: 'linear' });
-    a.onfinish = () => el.remove();
-  }
-  flockTimer = setTimeout(flockTick, getPreview() ? 900 : 12000);
+    crossSky('flock', 14 + hash01('flocky' + flockN) * 10, flockSVG({ flip: !ltr, seed: flockN }), ltr, [-0.65, 1.05, 1.7],
+      [[0, 8], [0.5, -6], [1, 4]], 22000 + hash01('flockt' + flockN) * 6000);
+  });
 
-  // ── Halloween: a few bats flap across at dusk and after dark, every minute or two; and at night, rarely (every quarter
-  // hour or so), a witch on her broom crosses the sky at the height of the moon. A preview sends them more often. ──
-  let batTimer = null, batN = 0, witchAt = 0;
-  function halloweenTod() {
-    const pv = getPreview();
-    if (pv) return pv.holiday === 'halloween' ? pv.timeOfDay : null;
-    return !wildId() && E.holidayOf(st(), now())?.id === 'halloween' ? E.timeOfDay(now()) : null;
-  }
-  function batTick() {
-    const pv = getPreview(), tod = halloweenTod();
-    batTimer = setTimeout(batTick, pv ? 9000 : 60000 + hash01('bat' + batN) * 60000);
-    if (!mounted || document.hidden || reduceMotion() || !(tod === 'dusk' || tod === 'night')) return;
-    const witchDue = tod === 'night' && (pv ? batN % 2 === 1 : now() - witchAt > 900000 && hash01('witch' + batN) < 0.3);
-    if (witchDue) { witchAt = now(); witchPass(); batN++; } else batsPass();
-  }
-  function crossSky(el, ltr, ms, bob, over = 0.4) {
-    skyEl.appendChild(el);
-    const w = skyEl.clientWidth, x = f => `translateX(${((ltr ? -over + (1 + 2 * over) * f : 1 + over - (1 + 2 * over) * f) * w).toFixed(1)}px)`;
-    const a = el.animate([{ transform: `${x(0)} translateY(${bob}px)` }, { transform: `${x(0.5)} translateY(${-bob}px)`, offset: 0.5 }, { transform: `${x(1)} translateY(${bob * 0.5}px)` }], { duration: ms, easing: 'linear' });
-    a.onfinish = () => el.remove();
-  }
-  function batsPass() {
+  // Halloween: a few bats flap across at dusk and after dark, every minute or two; and at night, rarely (every quarter
+  // hour or so), a witch on her broom crosses the sky at the height of the moon. A preview sends them more often.
+  let batN = 0, witchAt = 0;
+  const bats = nowAndThen(getPreview() ? 900 : 15000, () => (getPreview() ? 9000 : 60000 + hash01('bat' + batN) * 60000), () => {
+    const pv = getPreview(), tod = !holidayOn('halloween') ? null : pv ? pv.timeOfDay : E.timeOfDay(now());
+    if (tod !== 'dusk' && tod !== 'night') return;
+    if (tod === 'night' && (pv ? batN % 2 === 1 : now() - witchAt > 900000 && hash01('witch' + batN) < 0.3)) {
+      witchAt = now();
+      const ltr = hash01('witchd' + batN) < 0.5;   // at the moon's height (the moon sits where the sun does by day)
+      crossSky('witch', Math.max(4, moonSpot(where()).y * 100 - 6), witchSVG({ flip: !ltr }), ltr, [-0.3, 1.3, 1.6], [[0, 4], [0.5, -4], [1, 2]], 9000);
+      batN++;
+      return;
+    }
     const ltr = hash01('batd' + batN++) < 0.5;
-    crossSky(h(`<span class="pb-bats" aria-hidden="true" style="top:${(12 + hash01('baty' + batN) * 16).toFixed(1)}%">${batsSVG({ flip: !ltr, seed: batN })}</span>`), ltr, 7000 + hash01('batt' + batN) * 3000, 14);
-  }
-  function witchPass() {
-    // at the moon's height (the moon sits where the sun does by day)
-    const ltr = hash01('witchd' + batN) < 0.5, top = Math.max(4, moonSpot(where()).y * 100 - 6);
-    crossSky(h(`<span class="pb-witch" aria-hidden="true" style="top:${top.toFixed(1)}%">${witchSVG({ flip: !ltr })}</span>`), ltr, 9000, 4, 0.3);
-  }
-  batTimer = setTimeout(batTick, getPreview() ? 900 : 15000);
+    crossSky('bats', 12 + hash01('baty' + batN) * 16, batsSVG({ flip: !ltr, seed: batN }), ltr, [-0.4, 1.4, 1.8], [[0, 14], [0.5, -14], [1, 7]], 7000 + hash01('batt' + batN) * 3000);
+  });
 
   // ── fireworks: New Year's Eve and New Year's night at dusk and after dark (busiest round midnight), bursting far off
   // in the sky behind the porch frame. A preview of the holiday at dusk or night shows them too. ──
@@ -1248,10 +1196,10 @@ export function mount(el, ctx) {
   const onPreview = () => {
     renderPorch(true);
     const pv = getPreview();
-    if (pv && pv.santa) { clearTimeout(santaTimer); santaTimer = setTimeout(santaTick, 800); }
-    if (pv && pv.holiday === 'lunar_new_year') { clearTimeout(dragonTimer); dragonTimer = setTimeout(dragonTick, 900); }
-    if (pv && pv.holiday === 'migratory_bird_day') { clearTimeout(flockTimer); flockTimer = setTimeout(flockTick, 900); }
-    if (pv && pv.holiday === 'halloween') { clearTimeout(batTimer); batTimer = setTimeout(batTick, 900); }
+    if (pv && pv.santa) santa.in(800);
+    if (pv && pv.holiday === 'lunar_new_year') dragon.in(900);
+    if (pv && pv.holiday === 'migratory_bird_day') flock.in(900);
+    if (pv && pv.holiday === 'halloween') bats.in(900);
     clearTimeout(fwTimer); fwTimer = setTimeout(fwTick, 600);
   };
   window.addEventListener('porchlight:preview', onPreview);
@@ -1341,31 +1289,9 @@ export function mount(el, ctx) {
       if (grew && animate && !reduceMotion()) { pileEl.classList.remove('bump'); void pileEl.offsetWidth; pileEl.classList.add('bump'); }
     }
   }
-  function flyGift(res, fromEl) {
-    const r = fromEl.getBoundingClientRect();
-    if (res.coins) flyToHud(r, 'coins', Math.ceil(res.coins / 4));
-    if (res.trinkets) setTimeout(() => flyToHud(r, 'trinkets', res.trinkets), 120);
-    if (res.feathers) setTimeout(() => flyToHud(r, 'feathers', res.feathers), 240);
-  }
   function revealKeepsakes(list) {
     const next = () => { const k = list.shift(); if (k) showKeepsakeReveal(k.speciesId, k.keepsakeId, { onDone: next, go: ctx.go }); };
     next();
-  }
-  function collectOne(giftId, gel) {
-    const res = store.dispatch('collectGifts', { giftId });
-    if (!res.ok) { syncGifts(st()); return; }
-    flyGift(res, gel);
-    giftEls.delete(giftId);
-    gel.classList.add('picked');
-    setTimeout(() => gel.remove(), 380);
-    const bits = [];
-    if (res.coins) bits.push(`${res.coins} coin${res.coins === 1 ? '' : 's'}`);
-    if (res.trinkets) bits.push(`${res.trinkets} trinket${res.trinkets === 1 ? '' : 's'}`);
-    if (res.feathers) bits.push(`${res.feathers} golden feather${res.feathers === 1 ? '' : 's'}`);
-    const g = (res.gifts && res.gifts[0]) || {};
-    if (!res.keepsakes || !res.keepsakes.length) note(`From the ${birdName(g.speciesId)}: ${bits.join(', ') || 'a kind thought'}`);
-    else revealKeepsakes([...res.keepsakes]);
-    update();
   }
   function collectAll({ quiet = false } = {}) {
     const s = st();
@@ -1768,7 +1694,6 @@ export function mount(el, ctx) {
       const key = JSON.stringify([Math.round(fi.pct * 100), fi.itemId, fi.seedId, opts.map(o => [o.stock, o.buyCost, o.canRefill, Math.floor(o.need)]), feeders, s.coins]);
       if (key === lastKey) return;
       lastKey = key;
-      const loadedOpt = opts.find(o => o.loaded);
       const seedRows = opts.map(o => {
         const { bags, cost } = bagsBought(o, s.coins);
         let label, cls = 'secondary', act = '';
@@ -1810,7 +1735,6 @@ export function mount(el, ctx) {
         update(); lastKey = ''; render();
       });
       const g = sh.el.querySelector('[data-go]'); if (g) g.onclick = () => { closeMySheet(); ctx.go('shop', { category: 'feeder' }); };
-      void loadedOpt;
     }
     render();
   }
@@ -2062,7 +1986,8 @@ export function mount(el, ctx) {
     if (ro) ro.disconnect();
     if (fitter) fitter.disconnect();
     document.removeEventListener('keydown', onKey);
-    clearTimeout(skyTimer); clearTimeout(hushTagTimer); clearTimeout(santaTimer); clearTimeout(dragonTimer); clearTimeout(flockTimer); clearTimeout(batTimer); clearTimeout(fwTimer);
+    for (const loop of loops) loop.stop();
+    clearTimeout(hushTagTimer); clearTimeout(fwTimer);
     window.removeEventListener('porchlight:preview', onPreview);
     if (porchHooks.collectAll === collectAll) porchHooks.collectAll = null;
     if (sheet) { try { sheet.close(); } catch {} }

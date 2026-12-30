@@ -3,7 +3,7 @@
 // (flip:true heads left). Drawn far off in the sky, behind the porch frame, like the birds crossing it.
 //   santaSVG({ flip = false }) -> SVG string, viewBox -12 -14 224 88 (the art is drawn in 0..200 x 0..64), width/height 100%
 
-const f = (n) => String(Math.round(n * 10) / 10);
+import { f } from './paper.js';
 
 function reindeer(x, y, phase) {
   // phase 0 or 1: the two halves of a gallop, so the team does not move in lockstep

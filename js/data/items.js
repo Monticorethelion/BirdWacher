@@ -148,7 +148,8 @@ export const ITEMS = [
 
 // null-prototype lookups: ids like '__proto__' or 'constructor' are simply unknown
 export const ITEM_BY_ID = Object.assign(Object.create(null), Object.fromEntries(ITEMS.map(it => [it.id, it])));
-export const ITEMS_BY_CATEGORY = ITEMS.reduce((m, it) => { (m[it.category] ||= []).push(it); return m; }, {});
+/** An item's name (its id for one the game does not know). */
+export const itemName = id => (ITEM_BY_ID[id] && ITEM_BY_ID[id].name) || id;
 
 // ───────────── the pantry, bulk seed and the feeder livestream (see docs/ENGINE.md, "Feeder livestream") ─────────────
 // Paid seed lives in the pantry (state.pantry, in units). Buying is limited by the pantry's capacity; bigger

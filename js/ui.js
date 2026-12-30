@@ -118,6 +118,19 @@ export function shortTime(ms) {
 export function hash01(str) { let x = 2166136261; for (let i = 0; i < str.length; i++) { x ^= str.charCodeAt(i); x = Math.imul(x, 16777619); } return ((x >>> 0) % 10000) / 10000; }
 /** "1 coin", "12.5k coins": a number with its word. */
 export const count = (n, word, many = word + 's') => { const t = fmtNum(n); return `${t} ${t === '1' ? word : many}`; };
+/** The word with its first letter as a capital. */
+export const cap = t => t.charAt(0).toUpperCase() + t.slice(1);
+/** A list in words: "A", "A and B", "A, B and C". */
+export const andList = list => (list.length < 2 ? list.join('') : `${list.slice(0, -1).join(', ')} and ${list.at(-1)}`);
+const NUM_WORDS = ['no', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten'];
+/** A small number in words ("five"), a big one in figures. */
+export const numWord = n => NUM_WORDS[n] || String(n);
+export const MONTH_NAMES = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+export const RARITY_WORD = ['', 'common', 'uncommon', 'scarce', 'rare', 'very rare'];
+/** The strips of tape that hold scrapbook cards. */
+export const TAPES = ['', 'pink', 'mint', 'blue'];
+/** The three currencies: the key in a price, and its icon (also the word for one). */
+export const CUR = [['coins', 'coin'], ['trinkets', 'trinket'], ['feathers', 'feather']];
 /** The word with "a" or "an" in front, by sound: an American Goldfinch, but a European Robin and a Ural Owl. */
 export const withA = word => (/^(?!eu|ural)[aeiou]/i.test(word) ? 'an ' : 'a ') + word;
 /** A place with "the" in front, where its name takes one: the Hokkaido Winter Marsh, but New Zealand Sanctuary Island. */

@@ -47,6 +47,7 @@
 //                        pale brows and lores, pale underparts heavily blotched rufous-brown, grey bill
 
 import { BIRD_BY_ID } from '../data/birds.js';
+import { f, rngFrom, shade, rot, hsl, fromHsl, pathD, edgeOf, dot, streak, outlined as o, lined as ln, shine, remember } from './paper.js';
 
 const VB = 120;
 const GROUND = 100;
@@ -61,34 +62,9 @@ let RND = Math.random;
 let LOD = 0;
 let CU = 'ow', PN = 0;
 
-// ───────────────────────── paper helpers (copied from bird.js / expedition.js, no import cycle) ─────────────────────────
-const f = (n) => String(Math.round(n * 10) / 10);
-function rngFrom(str) {
-  let h = 1779033703 ^ str.length;
-  for (let i = 0; i < str.length; i++) { h = Math.imul(h ^ str.charCodeAt(i), 3432918353); h = (h << 13) | (h >>> 19); }
-  let a = h >>> 0;
-  return () => { a = (a + 0x6d2b79f5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
-}
+// ───────────────────────── paper helpers ─────────────────────────
 const J = (a) => (RND() - 0.5) * 2 * a;
-function hex2rgb(h) { h = h.replace('#', ''); if (h.length === 3) h = [...h].map((x) => x + x).join(''); const n = parseInt(h, 16); return [(n >> 16) & 255, (n >> 8) & 255, n & 255]; }
-function shade(h, a) {
-  const rgb = hex2rgb(h), t = a < 0 ? [42, 31, 26] : [255, 252, 244], k = Math.abs(a);
-  return '#' + rgb.map((v, i) => Math.round(v + (t[i] - v) * k).toString(16).padStart(2, '0')).join('');
-}
-function lum(h) { const [r, g, b] = hex2rgb(h); return (0.299 * r + 0.587 * g + 0.114 * b) / 255; }
-const edge = (fill) => (lum(fill) < 0.27 ? shade(fill, LOD ? 0.42 : 0.22) : shade(fill, LOD ? -0.4 : -0.3));
-function rot(x, y, deg) { const a = deg * D2R, c = Math.cos(a), s = Math.sin(a); return [x * c - y * s, x * s + y * c]; }
-function pathD(pts, closed = true) {
-  const n = pts.length, g = (i) => (closed ? pts[(i + n) % n] : pts[Math.max(0, Math.min(n - 1, i))]);
-  let d = `M${f(pts[0][0])} ${f(pts[0][1])}`;
-  for (let i = 0; i < (closed ? n : n - 1); i++) {
-    const p0 = g(i - 1), p1 = g(i), p2 = g(i + 1), p3 = g(i + 2);
-    const c1 = p1[2] ? p1 : [p1[0] + (p2[0] - p0[0]) / 6, p1[1] + (p2[1] - p0[1]) / 6];
-    const c2 = p2[2] ? p2 : [p2[0] - (p3[0] - p1[0]) / 6, p2[1] - (p3[1] - p1[1]) / 6];
-    d += `C${f(c1[0])} ${f(c1[1])} ${f(c2[0])} ${f(c2[1])} ${f(p2[0])} ${f(p2[1])}`;
-  }
-  return d + (closed ? 'Z' : '');
-}
+const edge = (fill) => edgeOf(fill, LOD);
 const wob = (pts, a = 0.3) => pts.map((p) => [p[0] + J(a), p[1] + J(a), p[2]]);
 const sw = () => (LOD ? 1.25 : 0.75);
 /** One cut-paper piece. `id` lets marks be clipped to it (inside) and its cut edge redrawn over them (rim). */
@@ -107,10 +83,7 @@ const inside = (id, s) => (s ? `<g clip-path="url(#${CU}${id}c)">${s}</g>` : '')
 const rim = (id, fill) => `<use href="#${CU}${id}" fill="none" stroke="${edge(fill)}" stroke-width="${sw()}" stroke-linejoin="round"/>`;
 const flat = (pts, fill, op) => `<path d="${typeof pts === 'string' ? pts : pathD(wob(pts, 0.15))}" fill="${fill}"${op ? ` opacity="${op}"` : ''}/>`;
 const line = (d, col, w, op) => `<path d="${d}" fill="none" stroke="${col}" stroke-width="${f(w)}" stroke-linecap="round" stroke-linejoin="round"${op ? ` opacity="${op}"` : ''}/>`;
-const dot = (x, y, r, col, op) => `<circle cx="${f(x)}" cy="${f(y)}" r="${f(r)}" fill="${col}"${op ? ` opacity="${op}"` : ''}/>`;
 const ell = (x, y, rx, ry, col, r = 0, op) => `<ellipse cx="${f(x)}" cy="${f(y)}" rx="${f(rx)}" ry="${f(ry)}"${r ? ` transform="rotate(${f(r)} ${f(x)} ${f(y)})"` : ''} fill="${col}"${op ? ` opacity="${op}"` : ''}/>`;
-/** a teardrop streak hanging from (x, y) */
-const streak = (x, y, len, w, col, lean = 0) => `<path d="M${f(x)} ${f(y)}C${f(x + w)} ${f(y + len * 0.3)} ${f(x + w * 0.7 + lean)} ${f(y + len * 0.8)} ${f(x + lean)} ${f(y + len)}C${f(x - w * 0.7 + lean)} ${f(y + len * 0.8)} ${f(x - w)} ${f(y + len * 0.3)} ${f(x)} ${f(y)}Z" fill="${col}"/>`;
 const ZED = (x, y, s) => `<path transform="translate(${f(x)} ${f(y)}) scale(${s})" d="M0 0H5L0 6H5" fill="none" stroke="${INK}" stroke-opacity=".75" stroke-width="1.500" stroke-linecap="round" stroke-linejoin="round"/>`;
 const NOTE = (x, y, s, col) => `<g transform="translate(${f(x)} ${f(y)}) scale(${s}) rotate(-8)"><ellipse cx="0" cy="0" rx="2.3" ry="1.7" transform="rotate(-20)" fill="${col}"/><path d="M2 -.4V-8.500C3.500 -7.500 5.500 -7 5.200 -4.200" fill="none" stroke="${col}" stroke-width="1.300" stroke-linecap="round"/></g>`;
 const tr = (x, y, r = 0) => `translate(${f(x)} ${f(y)})${r ? ` rotate(${f(r)})` : ''}`;
@@ -204,7 +177,7 @@ const OWLS = {
     tuft: null,
     eye: { iris: '#9a5e2e', r: 0.22, ring: '#c88a48' }, bill: '#f0a530', face: 'black', lobe: 0.45,
     pal: { up: '#2b2725', under: '#f6f2ea', wing: '#38322f', tail: '#262220', disc: '#211d1b', rim: '#f6f2ea', mark: '#262220', bar: '#262220', spot: '#f6f2ea', brow: '#f6f2ea', leg: '#e8e2d6', toe: '#f0a530' },
-    under: 'barred', back: 'none', wingM: 'sooty', scap: 'none', tailM: 'whitebars', toesBare: 1,
+    under: 'barred', back: 'none', wingM: 'sooty', scap: 'none', tailM: 'whitebars',
   },
   australian_boobook: {
     name: 'Australian Boobook', k: 0.94, best: 'sing', prop: 'gum', call: 'boobook',
@@ -228,18 +201,6 @@ const VARIANT_PAL = {
 };
 
 // ───────────────────────── rare plumages ─────────────────────────
-function hsl(h) {
-  const [r, g, b] = hex2rgb(h).map((x) => x / 255), mx = Math.max(r, g, b), mn = Math.min(r, g, b), l = (mx + mn) / 2;
-  if (mx === mn) return [0, 0, l];
-  const d = mx - mn, s = l > 0.5 ? d / (2 - mx - mn) : d / (mx + mn);
-  const hh = mx === r ? (g - b) / d + (g < b ? 6 : 0) : mx === g ? (b - r) / d + 2 : (r - g) / d + 4;
-  return [hh * 60, s, l];
-}
-function fromHsl(hh, s, l) {
-  const q = l < 0.5 ? l * (1 + s) : l + s - l * s, p = 2 * l - q;
-  const ch = (t) => { t = (t + 360) % 360 / 360; if (t < 1 / 6) return p + (q - p) * 6 * t; if (t < 0.5) return q; if (t < 2 / 3) return p + (q - p) * (2 / 3 - t) * 6; return p; };
-  return '#' + [ch(hh + 120), ch(hh), ch(hh - 120)].map((x) => Math.round(Math.max(0, Math.min(1, x)) * 255).toString(16).padStart(2, '0')).join('');
-}
 // owl browns, greys, blacks and rufous are all melanin: leucism takes them out, to cream; the pattern stays a ghost
 const leuc = (h) => { const [hh, s, l] = hsl(h); return fromHsl(hh || 40, Math.min(0.42, s * 0.45 + 0.12), 0.78 + 0.2 * l); };
 const MORPHS = ['leucistic', 'pied'];
@@ -248,9 +209,9 @@ const KEEP_COLOUR = new Set(['toe']); // bare toes keep their colour (eyes and b
 // ───────────────────────── poses ─────────────────────────
 function poseSpec(pose, c) {
   const d = c.dim, scr = !!c.tuft;
-  const P = { tilt: 4, bw: d.bw, bh: d.bh, hw: d.hw, hh: d.hh, hdx: 0.5, hdy: 0, headRot: 0, yaw: 0.06, eye: 'open', puff: 0, tufts: null, bill: 'shut', tailA: 98, tuft: (c.tuftPose && c.tuftPose[pose]) ?? 0.4 };
+  const P = { tilt: 4, bw: d.bw, bh: d.bh, hw: d.hw, hh: d.hh, hdx: 0.5, hdy: 0, headRot: 0, yaw: 0.06, eye: 'open', puff: 0, tufts: null, bill: 'shut', tuft: (c.tuftPose && c.tuftPose[pose]) ?? 0.4 };
   // peering down: the body stays upright; only the head drops a little and cocks forward, the face low in it, eyes down
-  if (pose === 'peck') Object.assign(P, { tilt: 6, hdx: 2.2, hdy: 2.4, headRot: 14, yaw: 0.28, tailA: 94, look: 1, down: 1 });
+  if (pose === 'peck') Object.assign(P, { tilt: 6, hdx: 2.2, hdy: 2.4, headRot: 14, yaw: 0.28, look: 1, down: 1 });
   if (pose === 'sing') { // calling: head raised, bill open, the throat swelling (a hooter leans forward into it)
     const lean = c.call === 'hoot' || c.call === 'boobook';
     Object.assign(P, { tilt: lean ? 9 : 4, hdx: lean ? 2.4 : 0.5, hdy: lean ? -0.6 : -2, headRot: lean ? -6 : -11, puff: 1, bill: 'open', yaw: lean ? 0.16 : 0.08 });
@@ -655,9 +616,6 @@ function propSVG(kind, hcBox, R, flip) {
 }
 
 // ───────────────────────── keepsakes (64x64, bird.js's style) ─────────────────────────
-const o = (fill, st, w = 1.3) => `fill="${fill}" stroke="${st}" stroke-width="${w}" stroke-linejoin="round" stroke-linecap="round"`;
-const ln = (st, w = 1.2) => `fill="none" stroke="${st}" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round"`;
-const shine = (d, w = 1.6, op = 0.7) => `<path d="${d}" fill="none" stroke="#fff" stroke-opacity="${op}" stroke-width="${w}" stroke-linecap="round"/>`;
 const ground = (x, w) => `<ellipse cx="32" cy="58" rx="${w / 2}" ry="3" fill="#2a1f1a" opacity=".14"/>`;
 // a feather lying on the diagonal, base bottom-left (the quill) to tip top-right; vane drawn by `vane`
 const FEATHER = 'M15.6 55C11.6 42 20.6 20.6 46.6 10.2C50.6 13 51.4 17 49.6 21.6C46 36 34.6 49.6 19.6 56.6L19 51.6Z';
@@ -1041,7 +999,11 @@ export function owlSVG(id, { pose = 'perch', size = 96, flip = false, gift = fal
   if (!POSES.includes(pose)) { if (strict) throw new Error(`[bird art] unknown pose "${pose}"`); if (!WARNED.has(pose)) { WARNED.add(pose); if (typeof console !== 'undefined') console.error(`[owl art] unknown pose "${pose}"`); } pose = 'perch'; }
   if (morph && !MORPHS.includes(morph)) { if (strict && !['yellow', 'blue'].includes(morph)) throw new Error(`[bird art] unknown morph "${morph}"`); morph = undefined; }
   const vn = variant && OWL_VARIANTS[id] && OWL_VARIANTS[id][variant] ? variant : '';
-  const uid = 'po' + (++UID).toString(36);
+  return KEPT([id, pose, size, flip, gift, variant, props, morph, rimOn].join('|'), 'po' + (++UID).toString(36),
+    (uid) => drawOwl(id, c0, vn, uid, { pose, size, flip, gift, props, morph, rimOn }));
+}
+const KEPT = remember(40);
+function drawOwl(id, c0, vn, uid, { pose, size, flip, gift, props, morph, rimOn }) {
   const px = Number(size) || 96;
   const name = (BIRD_BY_ID[id] && BIRD_BY_ID[id].name) || c0.name;
   LOD = px <= 56 ? 1 : 0;

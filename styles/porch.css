@@ -51,9 +51,7 @@
 .pb-box > .pb-frame { z-index: 4; }
 /* the gift pile sits at the very front of the boards: over furniture, under the birds and spot markers */
 .pb-box > .pb-gifts { z-index: 55; }
-/* arranging fades the birds, which makes them one layer: keep it over the pieces and the frame (or swing chains cross
-   the birds), and let taps through to the piece a bird sits on */
-.arranging .pb-birds { z-index: 100; }
+/* arranging lets taps through to the piece a bird sits on */
 .arranging .pb-bird { pointer-events: none; }
 .pb-backdrop svg, .pb-porch svg, .pb-frame svg, .pb-sfx svg, .pb-hfx svg { width: 100%; height: 100%; display: block; }
 .porch .pb-arrange {
@@ -79,7 +77,8 @@
 .arranging .pb-item:not(.is-feeder) { outline: 2.5px dashed rgba(255,250,240,.9); outline-offset: -2px; border-radius: 8px; animation: pb-wobble 1.6s ease-in-out infinite; }
 .arranging .pb-item.is-feeder { outline: 2.5px dashed rgba(255,250,240,.9); outline-offset: -2px; border-radius: 8px; }
 .arranging .pb-item:focus-visible { outline: 3px solid var(--ink); box-shadow: 0 0 0 6px var(--sun); }
-.arranging .pb-birds { opacity: .35; }   /* faint enough to read a spot's number through */
+/* arranging fades the birds, which makes them one layer: keep it over the pieces and the frame (or swing chains cross the birds) */
+.arranging .pb-birds { z-index: 100; opacity: .35; }   /* faint enough to read a spot's number through */
 @keyframes pb-wobble { 0%, 100% { transform: rotate(-.8deg); } 50% { transform: rotate(.8deg); } }
 
 /* empty / locked spots */
@@ -553,11 +552,10 @@
 .pb-guest i { position: absolute; right: -2px; top: -2px; min-width: 15px; height: 15px; border-radius: 8px; background: var(--pencil); color: #fff; font: 700 11px/15px var(--font-body); font-style: normal; text-align: center; }
 .pb-guest.lured i { background: var(--berry); }
 .pb-guests-card { padding-top: 6px; }
-.pb-guest-row { display: flex; gap: 10px; align-items: center; padding: 6px 0; border-top: 1px dashed rgba(59,47,42,.2); }
+.pb-guest-row { display: flex; gap: 10px; align-items: center; padding: 6px 0; border-top: 1px dashed rgba(59,47,42,.2); text-align: left; }
 .pb-guest-row b { font-family: var(--font-hand); font-size: 1.3rem; }
 .pb-guest-row .note { margin: 0; font-size: .95rem; line-height: 1.2; }
 .pb-card-btns { display: flex; gap: 8px; justify-content: flex-end; flex-wrap: wrap; margin-top: 10px; }
-.pb-guest-row { text-align: left; }
 .pb-guest-art { flex: 0 0 56px; width: 56px; height: 56px; display: grid; place-items: center; }
 .pb-guest-art svg { width: 52px; height: 52px; }
 /* a porch note pinned over the top of the scene: the "expecting" tag steps aside while it shows */
@@ -749,7 +747,6 @@
 .pb-wq-sign { position: absolute; left: 4px; bottom: 0; width: 48px; height: 32px; overflow: visible; }
 .pb-wq-mark { position: absolute; left: 50%; top: -6px; width: 18px; height: 18px; margin-left: -9px; display: grid; place-items: center; border-radius: 50%;
   background: var(--paper-light); box-shadow: 0 0 0 1.5px var(--kraft-dark), 0 2px 3px rgba(31,24,32,.3); font: 700 .95rem/1 var(--font-hand); font-style: normal; color: var(--ink); }
-.pb-wq-eyes { animation: pb-wq-peek 4.6s ease-in-out infinite; transform-origin: 24px 18.6px; transform-box: view-box; }
 /* a sign drawn into the scene itself (wilderness.js wildSignSVG), under the "?" button */
 .pb-wild > .pb-wq-scene { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
 .pb-wq.scene { width: 44px; height: 44px; margin: -22px 0 0 -22px; }
@@ -758,9 +755,8 @@
 .porch.wild[data-time="night"] .pb-wq-eyes2 { filter: drop-shadow(0 0 2.5px #ffc21a); }
 .porch.wild[data-time="night"] .pb-wq:not([data-x="hokkaido_marsh"]) .pb-wq-sign, .porch.wild[data-time="night"] .pb-wq-sign > path { filter: brightness(.55) saturate(.7); }
 .porch.wild[data-time="dusk"] .pb-wq-sign { filter: brightness(.85) saturate(.85); }
-.porch.wild[data-time="night"] .pb-wq-eyes { filter: drop-shadow(0 0 2px #ffd23a); }
 @keyframes pb-wq-peek { 0%, 44%, 52%, 100% { transform: scaleY(1); } 48% { transform: scaleY(.1); } }
-@media (prefers-reduced-motion: reduce) { .pb-wq-eyes, .pb-wq-eyes2, .pb-wbird.fresh, .pb-wbird.hop { animation: none; } }
+@media (prefers-reduced-motion: reduce) { .pb-wq-eyes2, .pb-wbird.fresh, .pb-wbird.hop { animation: none; } }
 
 /* ── "Signs in the snow" (1.30.0): the Hokkaido expedition's tracking round (js/screens/signs.js, js/art/signs.js) ── */
 /* out in the wild the actions column ("Walk the bank", Collect) keeps its width even when empty, so the panel never jumps */

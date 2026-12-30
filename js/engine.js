@@ -8,7 +8,7 @@
 //
 // The simulation is event-driven: every random draw happens at a scheduled event time that is stored
 // on the state, so advancing in one big jump or in a thousand small steps gives the same result.
-import { BIRDS, BIRD_BY_ID, REGIONS } from './data/birds.js';
+import { BIRDS, BIRD_BY_ID, REGIONS, REGION_BY_ID } from './data/birds.js';
 import { EXPEDITIONS, EXPEDITION_BY_ID, EXPEDITION_BIRD_BY_ID } from './data/expeditions.js';
 import { SIGN_GAMES } from './data/fieldsigns.js';
 import { CHASES, CHASE_BY_ID, OBSERVATORY_LEVELS } from './data/chases.js';
@@ -276,7 +276,6 @@ const BIRDS_IN = Object.create(null);
 for (const b of BIRDS) (BIRDS_IN[b.region] ||= []).push(b);
 const BIRD_IDS_IN = Object.create(null);
 for (const r of Object.keys(BIRDS_IN)) BIRD_IDS_IN[r] = BIRDS_IN[r].map(b => b.id);
-const REGION_BY_ID = Object.assign(Object.create(null), Object.fromEntries(REGIONS.map(r => [r.id, r])));
 const SIZE_NAME = { s: 'small', m: 'medium', l: 'large' };
 
 // ───────────────────────────── rng ─────────────────────────────
@@ -1066,13 +1065,7 @@ function entry(state, speciesId) { return (state.journal[speciesId] ||= blankEnt
 
 // ───────────────────────────── small helpers (exported) ─────────────────────────────
 /** 'dawn' | 'day' | 'dusk' | 'night' for a timestamp, in the device's local time. */
-export function timeOfDay(now) {
-  const h = new Date(now).getHours();
-  if (h >= 5 && h < 8) return 'dawn';
-  if (h >= 8 && h < 17) return 'day';
-  if (h >= 17 && h < 20) return 'dusk';
-  return 'night';
-}
+export function timeOfDay(now) { return bandOfHour(new Date(now).getHours()); }
 /** 'dawn' | 'day' | 'dusk' | 'night' for a local hour 0..23 (the same bands as timeOfDay). */
 function bandOfHour(h) {
   if (h >= 5 && h < 8) return 'dawn';
@@ -1126,6 +1119,8 @@ function nightPool(state, t) {
   }
   return { rows, total };
 }
+/** Who comes by day and by night right now, for a screen that asks about many birds in one go (birdNeeds, birdStatus, keepsakeOdds). */
+export const porchPools = (state, now = state.lastTick) => ({ day: poolRates(state, now), night: nightPool(state, now) });
 /** (Re)draw the next night-bird arrival from the current rates (memoryless, so a redraw is exact). */
 function scheduleNight(state, t) {
   const pool = nightPool(state, t);
@@ -1224,7 +1219,6 @@ function setSeed(state, amount, t) {
   const f = state.porch.feeder;
   f.base = Math.max(0, amount); f.baseAt = t; f.amount = f.base;
 }
-const placedItems = state => state.porch.spots.filter(Boolean);
 const isEnabled = (state, id) => !state.hidden[id];
 const tierOf = (state, itemId) => (state.upgrades && state.upgrades[itemId]) || 0;
 /** Stay multiplier of the item a bird sits on (furniture comfort, raised by upgrades). */
@@ -1376,9 +1370,10 @@ function scheduleArrival(state, t) {
 // ───────────────────────────── channel internals ─────────────────────────────
 // The channel earns while a stream is LIVE: viewers tip for every guest on the stage and ad money ticks along
 // while the seed lasts. Everything lands in the jar (channel.bank) when the stream ends; claimChannel empties it.
+const STREAM_CAMERAS = ITEMS.filter(it => it.category === 'camera' && it.stream);
 function streamMult(state) {
   let m = 1;
-  for (const it of ITEMS) if (it.category === 'camera' && it.stream && state.owned[it.id]) m += it.stream;
+  for (const it of STREAM_CAMERAS) if (state.owned[it.id]) m += it.stream;
   return m;
 }
 /** Ad money per hour right now: only while a stream is live (0 otherwise). */
@@ -1405,7 +1400,14 @@ function addSubs(state, n, t, events) {
 
 // ───────────────────────────── the feeder livestream (stage, guests, clips) ─────────────────────────────
 const cellKey = c => (c ? (c.treatId ? 't:' + c.treatId : c.seedId) : null);
-const cellEats = c => (c ? (c.treatId ? TREAT_BY_ID[c.treatId].eats : [c.seedId]) : []);
+const TASTES = Object.create(null);
+/** Who eats a dish: {speciesId: 2 when it is the bird's favourite food, else 1}. Fixed data, so worked out once per food. */
+const tastes = c => (TASTES[cellKey(c)] ||= tasteTable(c.treatId ? TREAT_BY_ID[c.treatId].eats : [c.seedId]));
+function tasteTable(foods) {
+  const table = Object.create(null);
+  for (const b of BIRDS) if (foods.some(e => b.diet.includes(e))) table[b.id] = foods.includes(b.diet[0]) ? 2 : 1;
+  return table;
+}
 const cellShow = c => (c.treatId ? TREAT_BY_ID[c.treatId].show : ITEM_BY_ID[c.seedId].show);
 /** Units a layout cell puts on the stage. */
 function cellUnits(stage, c) { return !c ? 0 : c.treatId ? TREAT_BY_ID[c.treatId].units : stage.scoop * c.scoops; }
@@ -1472,8 +1474,8 @@ function draftRig(state, stageId) {
   const c = state.channel, st = STAGE_BY_ID[stageId] || STAGE_BY_ID[c.stage] || STAGE_BY_ID.tray;
   return rigOf(st, (c.rigs && c.rigs[st.id]) || blankRig(st), c.location);
 }
-/** How well spot i suits a bird (vessel x layer for its feeding style); 1 without a rig. */
-const fitOf = (rig, i, bird) => (rig.fit ? (rig.fit[i] ? rig.fit[i][streamStyle(bird.id)] : 0) : 1);
+/** How well spot i suits a feeding style (vessel x layer); 1 without a rig. */
+const fitOf = (rig, i, style) => (rig.fit ? (rig.fit[i] ? rig.fit[i][style] : 0) : 1);
 /** The early-channel help on tips, the snack fund and ads. */
 const rookieMult = state => 1 + T.stream.rookie * Math.max(0, 1 - state.channel.subscribers / T.stream.rookieFans);
 /** A clean layout cell, or null for anything that is not one. */
@@ -1486,12 +1488,23 @@ function cleanCell(c) {
   }
   return null;
 }
+/** The birds a stream draws on, each with what its rate and its visits owe to the bird, the season and the reserves (not to the stage). */
+function streamGuests(state, t) {
+  const S = T.stream, fame = porchFame(state, t);
+  return streamBirds(state).map(id => {
+    const bird = BIRD_BY_ID[id];
+    return { bird, rare: bird.rarity >= T.newPorchRarity, style: streamStyle(id), base: S.rate[bird.rarity - 1] * T.visitsPerHour[bird.rarity - 1],
+      reserve: 1 + T.reserve.bonus * (state.reserves[bird.region] || 0), fame, season: seasonMult(bird, t),
+      size: (1 + streamFlock(bird)) / 2, stayH: streamStay(bird) / HOUR };
+  });
+}
 /**
  * Everything the stage arrangement decides: per species its own arrivals/h (food weight under a square root,
  * favourite food, clustering, treats), plus the viewer appeal and the rare-bird boost.
  * cells: one entry per stage spot, null or a layout cell (live spots that are eaten up are passed as null).
+ * birds: streamGuests at t, for a caller that tries many arrangements.
  */
-function stagePool(state, stage, cells, t) {
+function stagePool(state, stage, cells, t, birds = streamGuests(state, t)) {
   const S = T.stream, n = stage.n;
   const keys = [], same = [];
   for (let i = 0; i < n; i++) keys.push(cellKey(cells[i] || null));
@@ -1513,28 +1526,29 @@ function stagePool(state, stage, cells, t) {
   const appeal = S.baseAppeal + S.varietyAppeal * Math.min(distinct, 6) + Math.min(S.mixAppealMax, S.mixAppeal * mixPairs)
     + S.treatAppeal * Math.min(treats, 3) + (centrepiece ? S.centreAppeal : 0) + (stage.charm || 0);
   const rareBoost = 1 + S.rareVariety * Math.max(0, distinct - 1) + S.rareTreat * Math.min(treats, 3) + (centrepiece ? S.rareCentre : 0);
-  const fame = porchFame(state, t);
-  const rows = [];
+  // each dish: who eats it, and what it weighs for a bird that does and for one whose favourite it is
+  const dishes = [];
+  for (let i = 0; i < n; i++) if (cells[i]) {
+    const treat = cells[i].treatId, cluster = 1 + S.cluster * same[i];
+    dishes.push({ i, eats: tastes(cells[i]), weights: [0, (treat ? S.treatWeight : S.sideWeight) * cluster, (treat ? S.treatWeight : S.favWeight) * cluster] });
+  }
+  const rows = [], loc = stage.loc;
   let total = 0;
-  if (used.length) for (const id of streamBirds(state)) {
-    const bird = BIRD_BY_ID[id];
+  for (const g of birds) {
+    const { bird, rare, style } = g;
     let food = 0, favourite = false;
-    for (let i = 0; i < n; i++) {
-      const c = cells[i];
-      if (!c || !cellEats(c).some(e => bird.diet.includes(e))) continue;
-      const fav = c.treatId ? false : bird.diet[0] === c.seedId;
-      if (fav || (c.treatId && cellEats(c).includes(bird.diet[0]))) favourite = true;
-      food += (c.treatId ? S.treatWeight : fav ? S.favWeight : S.sideWeight) * (1 + S.cluster * same[i]) * fitOf(stage, i, bird);
+    for (const d of dishes) {
+      const taste = d.eats[bird.id];
+      if (!taste) continue;
+      if (taste === 2) favourite = true;
+      food += d.weights[taste] * fitOf(stage, d.i, style);
     }
     if (!food) continue;
-    const rare = bird.rarity >= T.newPorchRarity;
-    const loc = stage.loc, style = streamStyle(bird.id);
     const where = loc ? loc.style[style] * (rare ? loc.rare : 1) : 1;
     const roof = stage.roofOf && stage.roofOf.includes(bird.id) ? S.roofDraw : 1;
     const known = loc && loc.known && loc.known.includes(bird.id) ? (rare ? S.specialistRare : S.specialistDraw) : loc && loc.shun && loc.shun.includes(bird.id) ? S.shunDraw : 1;
-    const rate = S.rate[bird.rarity - 1] * T.visitsPerHour[bird.rarity - 1] * Math.sqrt(food) * (1 + T.reserve.bonus * (state.reserves[bird.region] || 0))
-      * (rare ? rareBoost * fame : 1) * where * roof * known * seasonMult(bird, t);
-    rows.push({ bird, rate, food, favourite });
+    const rate = g.base * Math.sqrt(food) * g.reserve * (rare ? rareBoost * g.fame : 1) * where * roof * known * g.season;
+    rows.push({ bird, guest: g, rate, food, favourite });
     total += rate;
   }
   return { rows, total, appeal, rareBoost, distinct, treats, centrepiece, mixPairs, sameEdges };
@@ -1587,7 +1601,7 @@ function streamSettle(state, t) {
 function eatenDishes(state, stage, cells, t) {
   const pool = stagePool(state, stage, cells, t);
   let n = 0;
-  cells.forEach(cell => { if (cell && pool.rows.some(r => cellEats(cell).some(e => r.bird.diet.includes(e)))) n++; });
+  cells.forEach(cell => { if (cell && pool.rows.some(r => tastes(cell)[r.bird.id])) n++; });
   return n;
 }
 /** How many dishes may still hold food when the stream starts wrapping up (a quarter of the stage's dishes, at least 1). */
@@ -1677,7 +1691,7 @@ function streamArrive(state, t, events) {
   if (!blocked) {
     const cells = liveCells(L);
     const taken = new Set(L.birds.map(b => b.spot));
-    const eats = i => cells[i] && !taken.has(i) && cellEats(cells[i]).some(e => bird.diet.includes(e));
+    const eats = i => cells[i] && !taken.has(i) && tastes(cells[i])[bird.id];
     let free = cells.map((_, i) => i).filter(eats);
     if (!free.length) L.missed++;
     else {
@@ -1686,7 +1700,7 @@ function streamArrive(state, t, events) {
       const spots = [];
       while (spots.length < want && free.length) {
         const near = new Set(spots.flatMap(i => neighbours(stage, i)));
-        const spot = pickWeighted(state, free, i => spotWeight(bird, cells[i], L.spots[i], fitOf(stage, i, bird)) * (spots.length && near.has(i) ? 4 : 1));
+        const spot = pickWeighted(state, free, i => spotWeight(bird, cells[i], L.spots[i], fitOf(stage, i, row.guest.style)) * (spots.length && near.has(i) ? 4 : 1));
         spots.push(spot); taken.add(spot);
         free = free.filter(i => i !== spot);
       }
@@ -1766,10 +1780,10 @@ function streamHop(state, t, events, force = false) {
     if (!onEmpty && !(b.hopAt !== null && b.hopAt <= t)) continue;
     const bird = BIRD_BY_ID[b.speciesId];
     const taken = new Set(L.birds.map(x => x.spot));
-    const opts = neighbours(stage, b.spot).filter(i => !taken.has(i) && L.spots[i] && L.spots[i].left > 0 && cellEats(L.spots[i].cell).some(e => bird.diet.includes(e)));
+    const opts = neighbours(stage, b.spot).filter(i => !taken.has(i) && L.spots[i] && L.spots[i].left > 0 && tastes(L.spots[i].cell)[bird.id]);
     if (onEmpty && !opts.length) { b.until = t; b.hopAt = null; continue; }   // the dish is licked clean and nothing next door: off it goes
     if (opts.length && (onEmpty || rnd(state) < S.hopChance)) {
-      const to = pickWeighted(state, opts, i => spotWeight(bird, L.spots[i].cell, L.spots[i], fitOf(stage, i, bird)));
+      const to = pickWeighted(state, opts, i => spotWeight(bird, L.spots[i].cell, L.spots[i], fitOf(stage, i, streamStyle(bird.id))));
       events.push({ type: 'streamHop', at: t, speciesId: b.speciesId, from: b.spot, to, birdId: b.id });
       streamLog(L, { t, k: 'hop', sp: b.speciesId, from: b.spot, spot: to, food: cellKey(L.spots[to].cell) });
       b.spot = to; b.landedAt = t;
@@ -2112,73 +2126,69 @@ function seatWaiting(state, t, events) {
   }
 }
 function land(state, bird, why, place, phase, t, events, form = '') {
-  {
-    {
-      const f = state.porch.feeder;
-      const onFeeder = place.spot === 'feeder';
-      const itemId = onFeeder ? f.itemId : place.spot === 'night' ? null : state.porch.spots[place.spot];
-      let stay = bird.night   // v13: owls sit a good while, and a day roost in the owl box is a long doze
-        ? between(state, why === 'roost' ? T.night.roostStayMs : T.night.stayMs) * (place.liked && why !== 'roost' ? T.likedStay : 1)
-        : Math.max(T.minStayMs, between(state, T.stayMs) * (1 - T.shyStay * bird.shy) * itemComfort(state, itemId) * (place.liked ? T.likedStay : 1));
-      if (bird.night) { /* never part of the scripted opening */ }
-      else if (phase === 'warm') stay = Math.min(stay, between(state, T.warmupStayMs) * (1 + T.warmupStayGrow * state.stats.visits));
-      // while settling in, short stays; near the end they stretch so the porch is not empty at the hand-off
-      else if (phase === 'settle') {
-        const short = between(state, T.settleStayMs);
-        stay = Math.min(stay, t + short < state.openingUntil ? short : Math.max(short, state.openingUntil + T.settleHandoffMs - t));
-      }
-      stay = Math.round(stay);
-      const v = { id: nextId(state, 'v'), speciesId: bird.id, spot: place.spot, perch: place.perch || 0, itemId, seedId: bird.night ? null : f.seedId, why,
-        arrivedAt: t, leaveAt: t + stay, stay, liked: place.liked, photos: 0, poseSeed: Math.floor(rnd(state) * 4294967296) >>> 0 };
-      // a rare plumage (v12): rolled from the poseSeed once the scripted opening is over; it stays longer
-      const morph = phase ? '' : rareOf(bird.id, v.poseSeed);
-      if (form) v.form = form;   // v15: a wanderer's own form (the grey junco): its own look, not a journal tile
-      if (morph) { v.morph = morph; v.stay = Math.round(stay * T.rare.stayMult); v.leaveAt = t + v.stay; }
-      state.visitors.push(v);
-      state.stats.visits++;
-      const e = entry(state, bird.id);
-      const st = stayOf(state);
-      // v14: on a stay a visit fills the journal as a bird seen away (home visits, keepsakes and invitations are for home)
-      const outOfPlace = st || phase === 'chase';   // v15: a wanderer, even at home, is a sighting, not a home visit (no keepsake, no home list)
-      const first = outOfPlace ? !e.seenHome && !e.seenAway : !e.seenHome;
-      const lastSeen = e.lastSeenAt;
-      if (outOfPlace) {
-        e.awayVisits = (e.awayVisits || 0) + 1;
-        if (!e.seenAway) { e.seenAway = true; e.firstSeenAwayAt = t; }
-        if (st && phase !== 'chase' && !st.seen.includes(bird.id)) {   // v15: the wanderer is not one of the place's birds (no sighting, no invite)
-          st.seen.push(bird.id);
-          events.push({ type: 'staySighting', at: t, regionId: st.regionId, speciesId: bird.id, isNew: !state.homeList.includes(bird.id) });
-        }
-      } else {
-        e.visits++; e.lastSeenAt = t;
-        if (first) { e.seenHome = true; e.firstSeenAt = t; }
-      }
-      const look = v.form || lookOf(bird.id, v.poseSeed, t), jl = journalLook(look);
-      e.looks ||= { m: false, f: false };            // entries made before female looks (or by hand) get the field on first use
-      const newLook = !v.form && !first && !!jl && !e.looks[jl];
-      if (!v.form) e.looks[jl || 'm'] = true;
-      if (!v.form && jl !== look) e.looks[look] = true;          // a female's seasonal look ('wf') is the female, and its own tile too
-      events.push({ type: 'birdArrived', at: t, speciesId: bird.id, visitorId: v.id, spot: v.spot, itemId, first, why, look, ...(morph ? { morph } : {}), ...(st ? { away: true } : {}) });
-      if (first) events.push({ type: 'newSpecies', at: t, speciesId: bird.id, look, ...(st ? { away: true } : {}) });   // v14 away: met on a trip
-      if (newLook) events.push({ type: 'newLook', at: t, speciesId: bird.id, look: jl });
-      if (morph) {
-        const rareFirst = !e.rare;
-        e.rare ||= { look: morph, firstAt: t, seen: 0, photo: null };
-        e.rare.seen++;
-        events.push({ type: 'rareArrived', at: t, speciesId: bird.id, visitorId: v.id, morph, first: rareFirst, leaveAt: v.leaveAt });
-      }
-      // a migrant's first visit after a long time away, in its months: back for the season
-      if (!st && !first && MIGRANT_MONTHS[bird.id] && presenceOf(bird.id, t) >= 0.5 && lastSeen !== null && t - lastSeen > T.season.backAfterDays * DAY) {
-        events.push({ type: 'migrantBack', at: t, speciesId: bird.id, awayMs: t - lastSeen });
-      }
-      grantsOnVisit(state, bird.id, t, events);
-      // every visitor uses up a little seed (eaten, kicked about, carried off); the owls eat none of it
-      if (bird.night) return;
-      const left = seedAmount(state, t) - T.biteBySize[bird.size];
-      if (left <= 0) { setSeed(state, 0, t); events.push({ type: 'seedEmpty', at: t, seedId: f.seedId }); }
-      else setSeed(state, left, t);
-    }
+  const f = state.porch.feeder;
+  const onFeeder = place.spot === 'feeder';
+  const itemId = onFeeder ? f.itemId : place.spot === 'night' ? null : state.porch.spots[place.spot];
+  let stay = bird.night   // v13: owls sit a good while, and a day roost in the owl box is a long doze
+    ? between(state, why === 'roost' ? T.night.roostStayMs : T.night.stayMs) * (place.liked && why !== 'roost' ? T.likedStay : 1)
+    : Math.max(T.minStayMs, between(state, T.stayMs) * (1 - T.shyStay * bird.shy) * itemComfort(state, itemId) * (place.liked ? T.likedStay : 1));
+  if (bird.night) { /* never part of the scripted opening */ }
+  else if (phase === 'warm') stay = Math.min(stay, between(state, T.warmupStayMs) * (1 + T.warmupStayGrow * state.stats.visits));
+  // while settling in, short stays; near the end they stretch so the porch is not empty at the hand-off
+  else if (phase === 'settle') {
+    const short = between(state, T.settleStayMs);
+    stay = Math.min(stay, t + short < state.openingUntil ? short : Math.max(short, state.openingUntil + T.settleHandoffMs - t));
   }
+  stay = Math.round(stay);
+  const v = { id: nextId(state, 'v'), speciesId: bird.id, spot: place.spot, perch: place.perch || 0, itemId, seedId: bird.night ? null : f.seedId, why,
+    arrivedAt: t, leaveAt: t + stay, stay, liked: place.liked, photos: 0, poseSeed: Math.floor(rnd(state) * 4294967296) >>> 0 };
+  // a rare plumage (v12): rolled from the poseSeed once the scripted opening is over; it stays longer
+  const morph = phase ? '' : rareOf(bird.id, v.poseSeed);
+  if (form) v.form = form;   // v15: a wanderer's own form (the grey junco): its own look, not a journal tile
+  if (morph) { v.morph = morph; v.stay = Math.round(stay * T.rare.stayMult); v.leaveAt = t + v.stay; }
+  state.visitors.push(v);
+  state.stats.visits++;
+  const e = entry(state, bird.id);
+  const st = stayOf(state);
+  // v14: on a stay a visit fills the journal as a bird seen away (home visits, keepsakes and invitations are for home)
+  const outOfPlace = st || phase === 'chase';   // v15: a wanderer, even at home, is a sighting, not a home visit (no keepsake, no home list)
+  const first = outOfPlace ? !e.seenHome && !e.seenAway : !e.seenHome;
+  const lastSeen = e.lastSeenAt;
+  if (outOfPlace) {
+    e.awayVisits = (e.awayVisits || 0) + 1;
+    if (!e.seenAway) { e.seenAway = true; e.firstSeenAwayAt = t; }
+    if (st && phase !== 'chase' && !st.seen.includes(bird.id)) {   // v15: the wanderer is not one of the place's birds (no sighting, no invite)
+      st.seen.push(bird.id);
+      events.push({ type: 'staySighting', at: t, regionId: st.regionId, speciesId: bird.id, isNew: !state.homeList.includes(bird.id) });
+    }
+  } else {
+    e.visits++; e.lastSeenAt = t;
+    if (first) { e.seenHome = true; e.firstSeenAt = t; }
+  }
+  const look = v.form || lookOf(bird.id, v.poseSeed, t), jl = journalLook(look);
+  e.looks ||= { m: false, f: false };            // entries made before female looks (or by hand) get the field on first use
+  const newLook = !v.form && !first && !!jl && !e.looks[jl];
+  if (!v.form) e.looks[jl || 'm'] = true;
+  if (!v.form && jl !== look) e.looks[look] = true;          // a female's seasonal look ('wf') is the female, and its own tile too
+  events.push({ type: 'birdArrived', at: t, speciesId: bird.id, visitorId: v.id, spot: v.spot, itemId, first, why, look, ...(morph ? { morph } : {}), ...(st ? { away: true } : {}) });
+  if (first) events.push({ type: 'newSpecies', at: t, speciesId: bird.id, look, ...(st ? { away: true } : {}) });   // v14 away: met on a trip
+  if (newLook) events.push({ type: 'newLook', at: t, speciesId: bird.id, look: jl });
+  if (morph) {
+    const rareFirst = !e.rare;
+    e.rare ||= { look: morph, firstAt: t, seen: 0, photo: null };
+    e.rare.seen++;
+    events.push({ type: 'rareArrived', at: t, speciesId: bird.id, visitorId: v.id, morph, first: rareFirst, leaveAt: v.leaveAt });
+  }
+  // a migrant's first visit after a long time away, in its months: back for the season
+  if (!st && !first && MIGRANT_MONTHS[bird.id] && presenceOf(bird.id, t) >= 0.5 && lastSeen !== null && t - lastSeen > T.season.backAfterDays * DAY) {
+    events.push({ type: 'migrantBack', at: t, speciesId: bird.id, awayMs: t - lastSeen });
+  }
+  grantsOnVisit(state, bird.id, t, events);
+  // every visitor uses up a little seed (eaten, kicked about, carried off); the owls eat none of it
+  if (bird.night) return;
+  const left = seedAmount(state, t) - T.biteBySize[bird.size];
+  if (left <= 0) { setSeed(state, 0, t); events.push({ type: 'seedEmpty', at: t, seedId: f.seedId }); }
+  else setSeed(state, left, t);
 }
 function photoScore(state, bird, pose, luck, auto) {
   let body = 0, lens = 0, steady = 0;
@@ -2477,25 +2487,33 @@ function chaseShow(state, t, events) {
   const st = stayOf(state), ch = st && st.chase;
   if (!ch) return;
   ch.showAt = null;
-  const bird = BIRD_BY_ID[ch.speciesId], def = CHASE_BY_ID[ch.chaseId];
-  const why = bird.diet.includes(state.porch.feeder.seedId) ? 'food' : 'local';
+  const again = wandererLands(state, ch, BIRD_BY_ID[ch.speciesId], t, events, (def, first) => chaseFindFeathers(state, def, first, st.cost));
+  if (again === null) { const at = chaseRetryAt(st, t); ch.showAt = at === null ? null : byDay(state, at, st.endsAt); return; }   // one of its own kind is in the way: it waits nearby
+  if (!again) delete state.chases.dips[ch.chaseId];
+}
+/**
+ * A wanderer takes a seat on the porch, if one can be had. at: the chase or the report it belongs to ({chaseId, foundAt}). The first time it
+ * counts as a find and pays feathers(def, first find of this wanderer). Returns null (no seat), else whether it had been found before.
+ */
+function wandererLands(state, at, bird, t, events, feathers, extra = {}) {
+  const def = CHASE_BY_ID[at.chaseId], why = bird.diet.includes(state.porch.feeder.seedId) ? 'food' : 'local';
   const place = isPresent(state, bird.id) ? null : pickSpot(state, bird, why) || makeRoom(state, bird, why, t, events);
-  if (!place) { const at = chaseRetryAt(st, t); ch.showAt = at === null ? null : byDay(state, at, st.endsAt); return; }   // one of its own kind is in the way: it waits nearby
+  if (!place) return null;
   land(state, bird, why, place, 'chase', t, events, def.form || '');   // a phase: no rare plumage on top of a rarity
   const v = state.visitors[state.visitors.length - 1];
   v.wanderer = def.id;
   v.stay = Math.round(between(state, T.chase.stayMs)); v.leaveAt = t + v.stay;
-  const again = !!ch.foundAt;
+  const again = !!at.foundAt, who = { at: t, chaseId: def.id, speciesId: bird.id, regionId: def.regionId, visitorId: v.id };
   if (!again) {
-    ch.foundAt = t;
-    const c = state.chases, f = (c.far[def.id] ||= { firstAt: t, finds: 0, accepted: false, acceptedAt: null, photo: null });
+    at.foundAt = t;
+    const f = (state.chases.far[def.id] ||= { firstAt: t, finds: 0, accepted: false, acceptedAt: null, photo: null });
     f.finds++;
-    delete c.dips[def.id];
-    const reward = { coins: 0, trinkets: 0, feathers: chaseFindFeathers(state, def, f.finds === 1, st.cost) };
+    const reward = { coins: 0, trinkets: 0, feathers: feathers(def, f.finds === 1) };
     gain(state, reward);
-    events.push({ type: 'wandererFound', at: t, chaseId: def.id, speciesId: bird.id, regionId: def.regionId, visitorId: v.id, first: f.finds === 1, reward });
+    events.push({ type: 'wandererFound', ...who, first: f.finds === 1, reward, ...extra });
   }
-  events.push({ type: 'wandererArrived', at: t, chaseId: def.id, speciesId: bird.id, regionId: def.regionId, visitorId: v.id, leaveAt: v.leaveAt, again });
+  events.push({ type: 'wandererArrived', ...who, leaveAt: v.leaveAt, again, ...extra });
+  return again;
 }
 /** v15: a bird reported near you drops in at your own porch (no trip, no fare); while you're away it tries again later. */
 function homeWanderShow(state, t, events) {
@@ -2504,24 +2522,8 @@ function homeWanderShow(state, t, events) {
     const def = CHASE_BY_ID[r.chaseId];
     if (def.regionId !== state.homeRegion || r.expiresAt <= t) continue;   // you moved house: the porch it was near is not yours now
     if (state.homeStash || state.expedition) { const at = t + T.chase.home.awayRetryMs; r.showAt = at < r.expiresAt ? byDay(state, at, r.expiresAt) : null; continue; }
-    const bird = BIRD_BY_ID[def.speciesId];
-    const why = bird.diet.includes(state.porch.feeder.seedId) ? 'food' : 'local';
-    const place = isPresent(state, bird.id) ? null : pickSpot(state, bird, why) || makeRoom(state, bird, why, t, events);
-    if (!place) { const at = t + T.chase.seatWaitMs; r.showAt = at < r.expiresAt ? byDay(state, at, r.expiresAt) : null; continue; }
-    land(state, bird, why, place, 'chase', t, events, def.form || '');
-    const v = state.visitors[state.visitors.length - 1];
-    v.wanderer = def.id;
-    v.stay = Math.round(between(state, T.chase.stayMs)); v.leaveAt = t + v.stay;
-    const again = !!r.foundAt;
-    if (!again) {
-      r.foundAt = t;
-      const c = state.chases, f = (c.far[def.id] ||= { firstAt: t, finds: 0, accepted: false, acceptedAt: null, photo: null });
-      f.finds++;
-      const reward = { coins: 0, trinkets: 0, feathers: f.finds === 1 ? T.chase.home.firstFeathers : T.chase.home.repeatFeathers };
-      gain(state, reward);
-      events.push({ type: 'wandererFound', at: t, chaseId: def.id, speciesId: bird.id, regionId: def.regionId, visitorId: v.id, first: f.finds === 1, reward, home: true });
-    }
-    events.push({ type: 'wandererArrived', at: t, chaseId: def.id, speciesId: bird.id, regionId: def.regionId, visitorId: v.id, leaveAt: v.leaveAt, again, home: true });
+    const again = wandererLands(state, r, BIRD_BY_ID[def.speciesId], t, events, (_, first) => (first ? T.chase.home.firstFeathers : T.chase.home.repeatFeathers), { home: true });
+    if (again === null) { const at = t + T.chase.seatWaitMs; r.showAt = at < r.expiresAt ? byDay(state, at, r.expiresAt) : null; }
   }
 }
 /** The wanderer left: it comes back a while later, as long as the stay lasts (or, at home, while its report is open). */
@@ -2980,22 +2982,14 @@ export const actions = {
    */
   setView: action((state, { viewId }, now, events) => {
     if (!state.homeRegion) return fail('no_home');
-    const v = VIEW_BY_ID[viewId];
-    const st = stayOf(state);
-    if (st) {                                                   // v14: on a stay, the view there (Monti: "change at will like a temp home")
-      if (!v || v.region !== st.regionId) return fail('unknown_view');
-      const was = st.viewId || st.regionId;
-      if (was === v.id) return fail('same_view');
-      st.viewId = pickViewId(st.regionId, v.id);
-      events.push({ type: 'viewChanged', at: now, from: was, viewId: v.id, away: true });
-      return { from: was, viewId: v.id, away: true };
-    }
-    if (!v || v.region !== state.homeRegion) return fail('unknown_view');
-    const from = state.homeView || state.homeRegion;
+    // v14: on a stay, the view there (Monti: "change at will like a temp home")
+    const v = VIEW_BY_ID[viewId], st = stayOf(state), here = st ? st.regionId : state.homeRegion, away = st ? { away: true } : {};
+    if (!v || v.region !== here) return fail('unknown_view');
+    const from = (st ? st.viewId : state.homeView) || here;
     if (from === v.id) return fail('same_view');
-    state.homeView = pickViewId(state.homeRegion, v.id);
-    events.push({ type: 'viewChanged', at: now, from, viewId: v.id });
-    return { from, viewId: v.id };
+    if (st) st.viewId = pickViewId(here, v.id); else state.homeView = pickViewId(here, v.id);
+    events.push({ type: 'viewChanged', at: now, from, viewId: v.id, ...away });
+    return { from, viewId: v.id, ...away };
   }),
 
   /**
@@ -3806,8 +3800,7 @@ export const actions = {
     else if (x.clue) {
       rec.clues = Math.min(T.expedition.pityClues, rec.clues + 1);
       clueGained = true;
-      const notes = EXPEDITION_BIRD_BY_ID[ex.legend].clues || [];
-      if (notes.length) { clueIndex = Math.min(rec.clues, notes.length) - 1; clueText = notes[clueIndex]; }   // the nth clue: notes[n - 1]
+      [clueIndex, clueText] = nthClue(ex, rec.clues);
     }
     // 1.30.0: a round of tracking ("Signs in the snow") counts only when the legend was missed; enough lead points make
     // one more clue, with its own diary page after the trip's own. Once the legend is found, leads are moot.
@@ -3821,8 +3814,7 @@ export const actions = {
         rec.lead -= S.perClue;
         rec.clues++;
         leadClue = true;
-        const notes = EXPEDITION_BIRD_BY_ID[ex.legend].clues || [];
-        if (notes.length) { leadClueIndex = Math.min(rec.clues, notes.length) - 1; leadClueText = notes[leadClueIndex]; }
+        [leadClueIndex, leadClueText] = nthClue(ex, rec.clues);
       }
       rec.lead = Math.min(S.perClue - 1, rec.lead);   // at the pity cap the next trip is sure anyway: the lead waits, never overflows
     }
@@ -3949,7 +3941,7 @@ export function upgradeInfo(state, itemId) {
  * mood: 'given' | 'stranger' (not met / too soon) | 'wary' | 'curious' | 'fond' | 'devoted' (perDay < 4%, < 12%, < 30%, more).
  * tips: what would raise it, best first: {kind: 'food', seedId} | {kind: 'seat', itemId, owned} | {kind: 'upgrade', itemId, tier}.
  */
-export function keepsakeOdds(state, speciesId, now = state.lastTick) {
+export function keepsakeOdds(state, speciesId, now = state.lastTick, pools = null) {
   const bird = BIRD_BY_ID[speciesId];
   if (!bird) return null;
   const e = state.journal[speciesId];
@@ -3963,7 +3955,7 @@ export function keepsakeOdds(state, speciesId, now = state.lastTick) {
   if (base.has) return { ...base, eligible: false, eligibleAt: null, daysKnown: 0, perVisit: 0, perDay: 0, mood: 'given', factors: null, tips: [] };
   const known = e && e.firstSeenAt !== null;
   const eligibleAt = known ? e.firstSeenAt + T.keepsakeMinHours * HOUR : null;
-  const row = poolRates(state, now).rows.find(r => r.bird.id === speciesId);
+  const row = (pools ? pools.day : poolRates(state, now)).rows.find(r => r.bird.id === speciesId);
   const seat = bird.night ? null : likedOut.slice().sort((a, b) => tierOf(state, b) - tierOf(state, a))[0] || null;   // an owl sits on a night perch
   const f = keepsakeFactors(state, bird, { why: row ? row.why : 'scatter', seedId: loaded, seat, liked: !!seat }, now);
   const perVisit = Math.min(1, T.keepsakeBase[bird.rarity - 1] * f.food * f.seat * f.pity);
@@ -3978,7 +3970,7 @@ export function keepsakeOdds(state, speciesId, now = state.lastTick) {
  * {speciesId, foods: [{seedId, favourite, feeders: [feederId], feederOwned, loaded}], likes: [{itemId, owned, placed, tier}],
  *  eatsFreeSeed, onHomeList, comesNow (it could arrive with the porch as it is), why ('food'|'scatter'|'decor'|null)}
  */
-export function birdNeeds(state, speciesId, now = state.lastTick) {
+export function birdNeeds(state, speciesId, now = state.lastTick, pools = porchPools(state, now)) {
   const bird = BIRD_BY_ID[speciesId];
   if (!bird) return null;
   const loaded = seedAmount(state, now) > 0 ? state.porch.feeder.seedId : null;
@@ -3987,7 +3979,7 @@ export function birdNeeds(state, speciesId, now = state.lastTick) {
     return { seedId, favourite: i === 0, feeders, feederOwned: feeders.some(id => state.owned[id]), loaded: loaded === seedId };
   });
   const likes = bird.likes.map(itemId => ({ itemId, owned: !!state.owned[itemId], placed: state.porch.spots.includes(itemId), tier: tierOf(state, itemId) }));
-  const row = (bird.night ? nightPool(state, now) : poolRates(state, now)).rows.find(r => r.bird.id === speciesId);
+  const row = (bird.night ? pools.night : pools.day).rows.find(r => r.bird.id === speciesId);
   return { speciesId, foods, likes, eatsFreeSeed: bird.diet.includes('mixed_seed'), onHomeList: state.homeList.includes(speciesId),
     comesNow: !!row, why: row ? row.why : null, night: !!bird.night };
 }
@@ -4145,7 +4137,7 @@ export function reserveOptions(state) {
   });
 }
 /** One species' standing with the player. */
-export function birdStatus(state, speciesId) {
+export function birdStatus(state, speciesId, pools = null) {
   const bird = BIRD_BY_ID[speciesId];
   if (!bird) return null;
   const e = state.journal[speciesId] || blankEntry();
@@ -4156,7 +4148,7 @@ export function birdStatus(state, speciesId) {
     seasonLook: SEASON_LOOKS[speciesId] ? { variant: SEASON_LOOKS[speciesId].variant, label: SEASON_LOOKS[speciesId].label, who: SEASON_LOOKS[speciesId].who, fVariant: SEASON_LOOKS[speciesId].fVariant || null, months: SEASON_LOOKS[speciesId].months.slice() } : null,
     migrant: migrantInfo(speciesId, state.lastTick),
     rareLook: rareLookOf(speciesId), rare: e.rare ? { look: e.rare.look, firstAt: e.rare.firstAt, seen: e.rare.seen, photo: e.rare.photo || null } : null,
-    hasKeepsake: !!e.keepsakeAt, keepsakeAt: e.keepsakeAt, keepsakeVisits: typeof e.keepsakeVisits === 'number' ? e.keepsakeVisits : null, keepsakeMood: keepsakeOdds(state, speciesId).mood, photos: e.photos, bestPhoto: e.photos[0] || null, bestQuality: e.bestQuality, photoCount: e.photoCount,
+    hasKeepsake: !!e.keepsakeAt, keepsakeAt: e.keepsakeAt, keepsakeVisits: typeof e.keepsakeVisits === 'number' ? e.keepsakeVisits : null, keepsakeMood: keepsakeOdds(state, speciesId, state.lastTick, pools).mood, photos: e.photos, bestPhoto: e.photos[0] || null, bestQuality: e.bestQuality, photoCount: e.photoCount,
     present: state.visitors.some(v => v.speciesId === speciesId) };
 }
 /** Journal progress counters, overall and per region. */
@@ -4181,12 +4173,16 @@ export function journalCompletion(state) {
   }
   return { ...all, byRegion, homeComplete: !!state.homeRegion && byRegion[state.homeRegion].seenHome === byRegion[state.homeRegion].total, rosterComplete: all.listed === all.total, complete: all.seenHome === all.total };
 }
+const NEAREST = Object.create(null);
+/** The other regions, nearest first (the map is fixed, so each home's order is worked out once). */
+function nearestFrom(homeRegion) {
+  const home = T.travel[homeRegion];
+  const d = id => Math.hypot(home.x - T.travel[id].x, home.y - T.travel[id].y);
+  return REGIONS.map(r => r.id).filter(id => id !== homeRegion).sort((a, b) => d(a) - d(b));
+}
 /** How far a region is from home, as a rank: 1 = the nearest of the five destinations .. 5 = the farthest. */
 export function tripDistance(state, regionId) {
-  const home = T.travel[state.homeRegion];
-  const d = id => Math.hypot(home.x - T.travel[id].x, home.y - T.travel[id].y);
-  const order = REGIONS.map(r => r.id).filter(id => id !== state.homeRegion).sort((a, b) => d(a) - d(b));
-  return order.indexOf(regionId) + 1;
+  return (NEAREST[state.homeRegion] ||= nearestFrom(state.homeRegion)).indexOf(regionId) + 1;
 }
 /** Coin cost of a trip to `regionId` right now. */
 export function tripCost(state, regionId) {
@@ -4195,10 +4191,6 @@ export function tripCost(state, regionId) {
 /** The fare to a region before any of its birds are home: distance and how dear the region is. */
 export function tripBaseFare(state, regionId) {
   return round5((T.tripCostBase + T.tripCostPerDist * tripDistance(state, regionId)) * T.travel[regionId].rich);
-}
-/** Birds brought home from trips so far. */
-export function tripBirds(state) {
-  return state.homeList.filter(id => BIRD_BY_ID[id].region !== state.homeRegion).length;
 }
 /**
  * Standing invitations: trip birds on the home list (enabled) that have not visited the porch yet, oldest first.
@@ -4209,12 +4201,12 @@ export function openInvites(state) {
 }
 /** One row per open invitation: what would lure it, and whether the porch already does. */
 export function inviteInfo(state, now = state.lastTick) {
-  const rows = poolRates(state, now).rows.concat(nightPool(state, now).rows);   // an owl brought home comes by night
+  const pools = porchPools(state, now), rows = pools.day.rows.concat(pools.night.rows);   // an owl brought home comes by night
   return openInvites(state).map(id => {
     const row = rows.find(r => r.bird.id === id);
     const log = state.tripLog.slice().reverse().find(x => x.speciesId === id);
     return { speciesId: id, since: log ? log.finishedAt : null, lured: !!row, why: row ? row.why : null,
-      perHour: row ? landsPerHour(row.bird, row.base) : 0, everyMs: row ? HOUR / landsPerHour(row.bird, row.base) : null, needs: birdNeeds(state, id, now) };
+      perHour: row ? landsPerHour(row.bird, row.base) : 0, everyMs: row ? HOUR / landsPerHour(row.bird, row.base) : null, needs: birdNeeds(state, id, now, pools) };
   });
 }
 /** Real-time length of a trip to `regionId`, in ms. */
@@ -4324,6 +4316,11 @@ export function tripStatus(state, now = state.lastTick) {
 /** Expeditions open after TUNING.expedition.unlockTrips finished regular trips. */
 export function expeditionsUnlocked(state) {
   return !!state.homeRegion && (state.stats.trips || 0) >= T.expedition.unlockTrips;
+}
+/** An expedition's nth clue to its legend, as [index, the diary note] (the last one from there on; nulls for a legend without any). */
+function nthClue(ex, n) {
+  const notes = EXPEDITION_BIRD_BY_ID[ex.legend].clues || [], i = Math.min(n, notes.length) - 1;
+  return notes.length ? [i, notes[i]] : [null, null];
 }
 /** The save's record of one expedition (created if a save somehow lacks it). */
 function expeditionRecord(state, expeditionId) {
@@ -4543,7 +4540,8 @@ export function streamForecast(state, { stageId, spots, rig: rigIn, location, ad
   const n = st.n;
   const cells = [];
   for (let i = 0; i < n; i++) cells.push(st.open[i] ? cleanCell((spots || c.layout)[i]) : null);
-  const est = streamEstimate(state, st, cells, lefts, now, live);
+  const birds = streamGuests(state, now);
+  const est = streamEstimate(state, st, cells, lefts, now, live, birds);
   const { pool, run, hours } = est;
   const needs = layoutNeeds(st, cells);
   const short = layoutShortfall(state, needs);
@@ -4567,7 +4565,7 @@ export function streamForecast(state, { stageId, spots, rig: rigIn, location, ad
   const paid = cells.some(cell => cell && (cell.treatId || !ITEM_BY_ID[cell.seedId].free));
   if (!lefts && paid && pool.rows.length) {
     const plain = cells.map(cell => (cell ? { seedId: 'mixed_seed', scoops: cell.scoops || 2 } : null));
-    const base = streamEstimate(state, st, plain, null, now, null);
+    const base = streamEstimate(state, st, plain, null, now, null, birds);
     if (base.pool.rows.length) vsMixed = { coins: Math.round(est.net - base.net), fans: Math.round(run.fans - base.run.fans), ms: run.ms - base.run.ms, net: Math.round(base.net), fansBase: Math.round(base.run.fans) };
     else vsMixed = { coins: Math.round(est.net), fans: Math.round(run.fans), ms: run.ms, net: 0, fansBase: 0 };
   }
@@ -4596,7 +4594,7 @@ export function streamForecast(state, { stageId, spots, rig: rigIn, location, ad
       if (slowI >= 0) {
         const pct = Math.round(still[slowI] * 100);
         const cell = cells[slowI], key = cellKey(cell), name = foodName(key).toLowerCase();
-        const eaters = pool.rows.filter(r => cellEats(cell).some(e => r.bird.diet.includes(e)));
+        const eaters = pool.rows.filter(r => tastes(cell)[r.bird.id]);
         const eaterShare = eaters.reduce((a, r) => a + (run.species[r.bird.id]?.birds || 0), 0) / Math.max(1e-9, run.birds);
         const slowBite = !!cell.treatId || cellShow(cell).bite <= 0.85;   // one bird at a time pecks at a treat
         const gone = !cell.treatId ? 'the rest goes back to the pantry'
@@ -4613,7 +4611,7 @@ export function streamForecast(state, { stageId, spots, rig: rigIn, location, ad
     if (filled < open) tips.push(`${open - filled} empty nook${open - filled === 1 ? '' : 's'}: more food means more birds and a longer show.`);
   }
   // advice the maths agrees with: every suggestion is a real change tried through the same forecast, kept only if it pays
-  const advise = advice && !lefts && filled && pool.rows.length ? streamAdvice(state, st, cells, now, est, advice) : [];
+  const advise = advice && !lefts && filled && pool.rows.length ? streamAdvice(state, st, cells, now, est, birds, advice) : [];
   // 1.29.0: a stream from a trip porch ends with the trip (Monti: "capped by any travel time limits"), and draws extra buzz
   const stay0 = tripOfStream(state), tripStream = !!stay0;
   const tripCapMs = tripStream ? Math.max(0, stay0.endsAt - now) : null;
@@ -4631,12 +4629,11 @@ export function streamForecast(state, { stageId, spots, rig: rigIn, location, ad
 }
 const fmtInt = v => String(Math.max(0, Math.round(v))).replace(/\B(?=(\d{3})+(?!\d))/g, ',');
 /** The money side of a layout's expected run (shared by the forecast and its free-mixed-seed comparison). */
-function streamEstimate(state, st, cells, lefts, now, live) {
+function streamEstimate(state, st, cells, lefts, now, live, birds) {
   const S = T.stream, c = state.channel, n = cells.length;
-  const pool = stagePool(state, st, cells, now);
-  const eatsCell = (bird, cell) => !!cell && cellEats(cell).some(e => bird.diet.includes(e));
-  const eaten = cells.map(cell => !!cell && pool.rows.some(r => eatsCell(r.bird, cell)));
-  const run = streamFluid(state, st, cells, lefts || cells.map(cell => cellUnits(st, cell)), now, live);
+  const pool = stagePool(state, st, cells, now, birds);
+  const eaten = cells.map(cell => !!cell && pool.rows.some(r => tastes(cell)[r.bird.id]));
+  const run = streamFluid(state, st, cells, lefts || cells.map(cell => cellUnits(st, cell)), now, live, birds, pool);
   const hours = run.ms / HOUR;
   const guests = pool.rows.map(r => {
     const g = run.species[r.bird.id] || { birds: 0, parties: 0 };
@@ -4691,14 +4688,14 @@ const adviceScore = e => e.net + 0.3 * e.run.fans;
  * scores better (net coins + 0.3 x fans). [{kind: 'food' | 'heap' | 'vessel', text, gain: {coins, fans, birds, score}, spots?, vessels?}]
  * best first, at most one of each kind. spots / vessels are the whole changed arrangement, ready for setStreamLayout / setStreamRig.
  */
-function streamAdvice(state, rig, cells, now, est0, only = true) {
+function streamAdvice(state, rig, cells, now, est0, birds, only = true) {
   const want = k => only === true || only === k;
   const base = adviceScore(est0), tol = Math.max(3, Math.abs(base) * 0.06);
   const name = cell => (foodName(cellKey(cell)) || 'that').toLowerCase();
   const gainOf = e => ({ coins: Math.round(e.net - est0.net), fans: Math.round(e.run.fans - est0.run.fans), birds: Math.round((e.perHour - est0.perHour) * 10) / 10, score: adviceScore(e) - base });
   const best = {};
   const consider = (kind, r, cs, text, extra) => {
-    const e = streamEstimate(state, r, cs, null, now, null);
+    const e = streamEstimate(state, r, cs, null, now, null, birds);
     if (!e.pool.rows.length) return;
     const g = gainOf(e);
     if (g.score > tol && (!best[kind] || g.score > best[kind].gain.score)) best[kind] = { kind, text, gain: g, ...extra };
@@ -4748,14 +4745,15 @@ const DISH_SEAT = 0.9;   // a dish seats one bird; with comings and goings it is
  * fuller piles), each dish goes down at its own pace, and when one is licked clean the rest are re-shared.
  * Ends when nothing anyone eats is left, the stage is likely to stand empty long enough to lose the viewers,
  * scrapsMs after only scraps are left (the same rule as the live stream), or at maxMs.
+ * birds: streamGuests at now; pool0: the pool with every dish still out.
  * live: {all (dishes the stream started with), scrapsLeftMs (null until it is wrapping up), elapsedMs} for a stream on air.
  * {ms, birds, parties, species: {id: {birds, parties}}, rare, tips, snack, fed, fans, onStage (average), peak (birds on the stage at the start),
  *  busyMs (until the first dish is gone), lasts: [ms | null per spot], left: [units per spot at the end]}
  */
-function streamFluid(state, st, cells, lefts, now, live = null) {
+function streamFluid(state, st, cells, lefts, now, live, birds, pool0) {
   const S = T.stream, c = state.channel, n = cells.length;
   const left = cells.map((cell, i) => (cell ? Math.max(0, lefts[i] || 0) : 0));
-  const full = cells.map(cell => cellUnits(st, cell) || 1);
+  const full = cells.map(cell => cellUnits(st, cell) || 1), show = cells.map(cell => cell && cellShow(cell));
   const out = { ms: 0, birds: 0, parties: 0, species: {}, rare: 0, tips: 0, snack: 0, fed: 0, fans: 0, onStage: 0, peak: 0, busyMs: null, lasts: cells.map(() => null), left };
   const trip = tripOfStream(state), buzz = trip ? S.awayBuzz : 1;   // 1.29.0: a trip stream draws extra buzz and ends with the trip
   const rook = rookieMult(state), tipMult = (1 + Math.sqrt(c.subscribers) / S.tipRootDiv) * rook * buzz, mult = streamMult(state) * buzz;
@@ -4765,46 +4763,50 @@ function streamFluid(state, st, cells, lefts, now, live = null) {
   const capH = Math.min((S.maxMs - (live ? live.elapsedMs || 0 : 0)) / HOUR, trip ? Math.max(0, trip.endsAt - now) / HOUR : Infinity);
   let t = 0, occ = 0;
   for (let phase = 0; phase <= n; phase++) {
-    const liveCells_ = cells.map((cell, i) => (cell && left[i] > 1e-6 ? cell : null));
-    const pool = stagePool(state, st, liveCells_, now);
+    const stocked = cells.map((cell, i) => (cell && left[i] > 1e-6 ? cell : null));   // the dishes that still hold food
+    const pool = phase === 0 && stocked.every((cell, i) => cell === cells[i]) ? pool0 : stagePool(state, st, stocked, now, birds);
     if (!pool.rows.length) break;
     // each species: parties an hour, birds per party, and how it spreads over the dishes it eats
-    const rows = pool.rows.map(r => {
-      const dishes = [];
+    const eats = stocked.map(cell => cell && tastes(cell)), eatenSet = new Set();
+    let want = 0;
+    const rows = pool.rows.map(({ bird, guest, rate }) => {
+      const dishes = [], share = [];
       let w = 0;
-      liveCells_.forEach((cell, i) => { if (cell && cellEats(cell).some(e => r.bird.diet.includes(e))) { const x = spotWeight(r.bird, cell, { units: full[i], left: left[i] }, fitOf(st, i, r.bird)); if (x > 0) { dishes.push([i, x]); w += x; } } });
-      const parties = streamPerHour(r.bird, r.rate);
-      return { bird: r.bird, parties, size: Math.min((1 + streamFlock(r.bird)) / 2, dishes.length), stayH: streamStay(r.bird) / HOUR, dishes, w };
+      for (let i = 0; i < n; i++) if (eats[i] && eats[i][bird.id]) {
+        const x = spotWeight(bird, cells[i], { units: full[i], left: left[i] }, fitOf(st, i, guest.style));
+        if (x > 0) { dishes.push(i); share.push(x); eatenSet.add(i); w += x; }
+      }
+      for (let j = 0; j < share.length; j++) share[j] /= w;
+      const parties = streamPerHour(bird, rate), size = Math.min(guest.size, dishes.length);
+      want += parties * size * guest.stayH;
+      return { bird, parties, size, stayH: guest.stayH, dishes, share, birdsH: 0 };
     });
-    const eatenSet = new Set(rows.flatMap(r => r.dishes.map(d => d[0])));
     const m = eatenSet.size;
     if (scraps === null && phase > 0 && m <= thr) scraps = S.scrapsMs / HOUR;   // only scraps left: the stream wraps up soon
-    const want = rows.reduce((a, r) => a + r.parties * r.size * r.stayH, 0);
     const onStage = m && want > 0 ? m * (1 - Math.exp(-want / m)) : 0;
     const room = want > 0 ? onStage / want : 0;
     const rate = cells.map((cell, i) => (eatenSet.has(i) ? S.drainPerHour : 0));
     const ate = cells.map(() => 0);
     let birdsH = 0, partiesH = 0;
+    for (const r of rows) r.birdsH = r.parties * r.size * room;   // birds an hour that find a seat
     // who sits where: each species spreads over its dishes by preference, but a dish seats one bird at a time,
     // so a favourite dish (a treat) that is always taken sends the rest of its fans to their other dishes
-    const share = rows.map(r => r.dishes.map(([, x]) => x / r.w));
     for (let pass = 0; pass < 3; pass++) {
       const occ = cells.map(() => 0);
-      rows.forEach((r, k) => { const bo = r.parties * r.size * room * r.stayH; r.dishes.forEach(([i], j) => { occ[i] += bo * share[k][j]; }); });
-      const cap = cells.map((_, i) => (occ[i] > DISH_SEAT ? DISH_SEAT / occ[i] : 1));
+      for (const { birdsH, stayH, dishes, share } of rows) for (let j = 0, bo = birdsH * stayH; j < dishes.length; j++) occ[dishes[j]] += bo * share[j];
+      const cap = occ.map(o => (o > DISH_SEAT ? DISH_SEAT / o : 1));
       if (cap.every(c => c === 1)) break;
-      rows.forEach((r, k) => {
+      for (const { dishes, share } of rows) {
         let lost = 0, open = 0;
-        r.dishes.forEach(([i], j) => { if (cap[i] < 1) { lost += share[k][j] * (1 - cap[i]); share[k][j] *= cap[i]; } else open += share[k][j]; });
-        if (lost > 0 && open > 0) r.dishes.forEach(([i], j) => { if (cap[i] === 1) share[k][j] += lost * share[k][j] / open; });
-      });
+        for (let j = 0; j < dishes.length; j++) { const c = cap[dishes[j]]; if (c < 1) { lost += share[j] * (1 - c); share[j] *= c; } else open += share[j]; }
+        if (lost > 0 && open > 0) for (let j = 0; j < dishes.length; j++) if (cap[dishes[j]] === 1) share[j] += lost * share[j] / open;
+      }
     }
-    rows.forEach((r, k) => {
-      const bh = r.parties * r.size * room;   // birds an hour that find a seat
-      birdsH += bh; partiesH += r.parties * room;
-      r.dishes.forEach(([i], j) => { const e = bh * r.stayH * share[k][j] * nibbleOf(r.bird, cells[i]); rate[i] += e; ate[i] += e; });
-      r.share = share[k];
-    });
+    for (const r of rows) {
+      birdsH += r.birdsH; partiesH += r.parties * room;
+      const nibble = S.nibble[r.bird.size];
+      for (let j = 0; j < r.dishes.length; j++) { const i = r.dishes[j], e = r.birdsH * r.stayH * r.share[j] * (nibble * show[i].bite); rate[i] += e; ate[i] += e; }
+    }
     if (phase === 0) out.peak = onStage;
     // the next dish to run out
     let dt = Infinity, gone = -1;
@@ -4818,17 +4820,17 @@ function streamFluid(state, st, cells, lefts, now, live = null) {
     if (capH - t <= dt) { dt = capH - t; stop = true; }
     if (!(dt > 0) || !isFinite(dt)) break;
     for (const r of rows) {
-      const bh = r.parties * r.size * room * dt;
+      const bh = r.birdsH * dt;
       const g = (out.species[r.bird.id] ||= { birds: 0, parties: 0 });
       g.birds += bh; g.parties += r.parties * room * dt;
       if (r.bird.rarity >= 3) out.rare += bh;
       let tips = 0, hype = 0, sum = 0;
-      r.dishes.forEach(([i], j) => { const sh = cellShow(cells[i]), w = r.share[j]; tips += sh.tips * w; hype += sh.hype * w; sum += w; });
+      for (let j = 0; j < r.dishes.length; j++) { const sh = show[r.dishes[j]], w = r.share[j]; tips += sh.tips * w; hype += sh.hype * w; sum += w; }
       if (sum > 0) { tips /= sum; hype /= sum; }
       out.tips += bh * S.tip * T.rarityCoin[r.bird.rarity - 1] * tips * tipMult;
       out.fans += bh * T.hype[r.bird.rarity - 1] * mult * hype * pool.appeal * S.subs;
     }
-    for (const i of eatenSet) { const e = ate[i] * dt; out.fed += e; out.snack += e * (cellShow(cells[i]).pay || 0) * rook; }
+    for (const i of eatenSet) { const e = ate[i] * dt; out.fed += e; out.snack += e * (show[i].pay || 0) * rook; }
     out.birds += birdsH * dt; out.parties += partiesH * dt;
     occ += onStage * dt;
     for (const i of eatenSet) left[i] = Math.max(0, left[i] - rate[i] * dt);

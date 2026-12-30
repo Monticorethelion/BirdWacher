@@ -2404,6 +2404,7 @@ export const BIRDS = [
 
 export const BIRD_BY_ID = Object.assign(Object.create(null), Object.fromEntries(BIRDS.map((b) => [b.id, b])));
 
+export const REGION_BY_ID = Object.assign(Object.create(null), Object.fromEntries(REGIONS.map((r) => [r.id, r])));
 export const BIRDS_BY_REGION = Object.assign(Object.create(null), Object.fromEntries(
   REGIONS.map((r) => [r.id, BIRDS.filter((b) => b.region === r.id)]),
 ));

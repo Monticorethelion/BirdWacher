@@ -1,12 +1,6 @@
 // Porch views for pacific_coast: a coast redwood grove in the fog, and a Cascade volcano over a still mountain lake.
 export default function views(h) {
-  const { W, mix, fir, rock, leafCut, part, at, snowCol, along, snowOn, bareTree, litter, windowGlow } = h;
-  // many small strokes (or dots: a one-point list) of one colour drawn as a single path, so ground texture stays light
-  const r1 = (n) => Math.round(n * 10) / 10;
-  const strokes = (k, segs, col, w, o = 1) => { if (segs.length) k.raw(`<path d="${segs.map((P) => 'M' + P.map(([x, y]) => `${r1(x)} ${r1(y)}`).join('L') + (P.length === 1 ? 'h0' : '')).join('')}" fill="none" stroke="${k.T(col)}" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round"${o < 1 ? ` opacity="${o}"` : ''}/>`); };
-  // a grass tuft as one zigzag stroke
-  const tuftSeg = (x, y, s) => { const P = []; for (const a of [-50, -20, 8, 36]) { const r = a * Math.PI / 180; P.push([x + Math.sin(r) * 7 * s, y - Math.cos(r) * 8 * s], [x, y]); } P.pop(); return P; };
-  const tufts = (k, n, x0, x1, y0, y1, s, col) => strokes(k, Array.from({ length: n }, () => tuftSeg(x0 + k.rnd() * (x1 - x0), y0 + k.rnd() * (y1 - y0), s * (0.85 + k.rnd() * 0.3))), col, 1.2);
+  const { W, mix, fir, rock, leafCut, part, at, snowCol, along, snowOn, bareTree, litter, windowGlow, r1, strokes, tufts } = h;
 
   // ───────────── redwood grove ─────────────
   // FAR_B is the bark of the trunks back in the fog: browner and greyer, so fog turns it to a soft taupe, not pink or birch-white

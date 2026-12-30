@@ -32,12 +32,12 @@
 //   ITEM_PERCH[itemId]  -> { x, y } fractions of the box where a small bird's feet can rest
 //   ITEM_PERCH2[itemId] -> { x, y } the second seat of a two-seat piece
 //                          (feeders, furniture, toys), or undefined (seed, camera gear)
-//   ITEM_HANGS[itemId]  -> true when ITEM_MOUNT is 'hang' (kept for older callers)
 //
 // Wobble is seeded by the item id, so an item always looks the same. Ids inside the SVG are unique
 // per call.
 
 import { owlDoorwaySVG } from './owl.js';
+import { f, rngFrom, hex2rgb, shade, lum, pathD, remember } from './paper.js';
 
 const VB = 120;
 let UID = 0;
@@ -55,47 +55,9 @@ const C = {
   terra: '#c9744a', terraL: '#dd9068', sand: '#e6cf9a', seed: '#dab765', cream: '#f4e7c8',
 };
 
-// ───────────────────────── helpers ─────────────────────────
-const f = (n) => String(Math.round(n * 10) / 10);
-function rngFrom(str) {
-  let h = 1779033703 ^ str.length;
-  for (let i = 0; i < str.length; i++) { h = Math.imul(h ^ str.charCodeAt(i), 3432918353); h = (h << 13) | (h >>> 19); }
-  let a = h >>> 0;
-  return () => { a = (a + 0x6d2b79f5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
-}
-function hex2rgb(h) {
-  h = h.replace('#', '');
-  if (h.length === 3) h = [...h].map((x) => x + x).join('');
-  const n = parseInt(h, 16);
-  return [(n >> 16) & 255, (n >> 8) & 255, n & 255];
-}
-function shade(h, a) {
-  const rgb = hex2rgb(h);
-  const t = a < 0 ? [42, 31, 26] : [255, 252, 244];
-  const k = Math.abs(a);
-  return '#' + rgb.map((v, i) => Math.round(v + (t[i] - v) * k).toString(16).padStart(2, '0')).join('');
-}
-const lum = (h) => { const [r, g, b] = hex2rgb(h); return (0.299 * r + 0.587 * g + 0.114 * b) / 255; };
-
-// Smooth path through points; a point [x, y, 1] is a sharp scissor corner.
-function pathD(pts, closed = true) {
-  const n = pts.length;
-  const g = (i) => (closed ? pts[(i + n) % n] : pts[Math.max(0, Math.min(n - 1, i))]);
-  let d = `M${f(pts[0][0])} ${f(pts[0][1])}`;
-  const segs = closed ? n : n - 1;
-  for (let i = 0; i < segs; i++) {
-    const p0 = g(i - 1), p1 = g(i), p2 = g(i + 1), p3 = g(i + 2);
-    const c1 = p1[2] ? p1 : [p1[0] + (p2[0] - p0[0]) / 6, p1[1] + (p2[1] - p0[1]) / 6];
-    const c2 = p2[2] ? p2 : [p2[0] - (p3[0] - p1[0]) / 6, p2[1] - (p3[1] - p1[1]) / 6];
-    d += `C${f(c1[0])} ${f(c1[1])} ${f(c2[0])} ${f(c2[1])} ${f(p2[0])} ${f(p2[1])}`;
-  }
-  return d + (closed ? 'Z' : '');
-}
-
 // The drawing kit handed to every item painter.
-function kit(id, lit = false) {
+function kit(id, uid, lit) {
   const rnd = rngFrom(id);
-  const uid = `pbi${++UID}`;
   const defs = [];
   const under = [], over = [];
   let o = [];
@@ -573,7 +535,7 @@ DRAW.lantern = (k) => {
 DRAW.wind_chime = (k) => {
   k.hang(60, 16);
   const tubes = [[35, 46, C.metal], [47, 62, '#d9a066'], [73, 54, C.metal], [85, 40, '#d9a066']];
-  for (const [x, len] of tubes) k.L([[x, 22], [x, 32]], C.kraftD, 1, { smooth: false });
+  for (const [x] of tubes) k.L([[x, 22], [x, 32]], C.kraftD, 1, { smooth: false });
   k.L([[60, 22], [60, 92]], C.kraftD, 1, { smooth: false });
   for (const [x, len, c] of tubes) {
     k.R(x - 4, 31, 8, len, c, { r: 2 });
@@ -987,7 +949,6 @@ DRAW.parabolic_mic = (k) => {
 // wears it in its own art: small touches that add up, never a badge. Each level keeps the ones before it. They are
 // drawn after the piece (so the plain piece is byte-identical at tier 0) and stay clear of where birds stand
 // (ITEM_PERCH / ITEM_PERCH2) and inside the 120 box, so the piece keeps its size and place on the porch.
-const RIB = ['#c8553d', '#f2c14e', '#5f9ea0', '#eba59c', '#9ec4de'];
 /** a small tied bow: two loops, a knot and two short tails */
 function bow(k, x, y, s = 1, col = C.red) {
   const d = shade(col, -0.3);
@@ -1297,9 +1258,6 @@ const RING_Y = { porch_swing: 3.6 };
 export const ITEM_ANCHOR = Object.fromEntries(Object.entries(ITEM_MOUNT).map(([id, m]) => [id,
   m === 'hang' ? { x: 0.5, y: (RING_Y[id] ?? 6.5) / VB } : { x: FOOT[id][0] / VB, y: FOOT[id][1] / VB }]));
 
-/** Items that hang from a hook (see ITEM_MOUNT). */
-export const ITEM_HANGS = Object.fromEntries(Object.entries(ITEM_MOUNT).filter(([, m]) => m === 'hang').map(([id]) => [id, true]));
-
 function unknownItem(k) {
   k.R(24, 30, 72, 66, C.kraft, { r: 4 });
   k.L([[24, 52], [96, 52]], C.kraftD, 1, { smooth: false });
@@ -1339,10 +1297,16 @@ function rimColour(tod, warm) {
 }
 
 export function itemSVG(itemId, { size = 96, timeOfDay = 'day', placed = false, outline = placed, shadow = placed, warm = 0, lit, occupant, pose, variant, tier = 0 } = {}) {
+  const o = { size, timeOfDay, outline, shadow, warm, lit, occupant, pose, variant, tier }, uid = `pbi${++UID}`;
+  // an owl looking out of its box has ids of its own as well, so that one is drawn afresh
+  return occupant ? drawItem(itemId, uid, o) : KEPT([itemId, ...Object.values(o)].join('|'), uid, (u) => drawItem(itemId, u, o));
+}
+const KEPT = remember(160);
+function drawItem(itemId, uid, { size, timeOfDay, outline, shadow, warm, lit, occupant, pose, variant, tier }) {
   const id = String(itemId);
   const tod = ITEM_TIMES.includes(timeOfDay) ? timeOfDay : 'day';
   const dark = tod === 'dusk' || tod === 'night';
-  const k = kit(id, lit ?? dark);
+  const k = kit(id, uid, lit ?? dark);
   const lvl = TIER[id] ? Math.max(0, Math.min(3, Math.floor(+tier) || 0)) : 0;
   (DRAW[itemId] || unknownItem)(k, { occupant, pose, variant, px: size * DOOR.r * 2 / VB, tier: lvl });
   if (lvl) TIER[id](k, lvl);
@@ -1482,7 +1446,7 @@ ${[0, 1, 2, 3].map(i => `<path d="M${22 + i * 16} 38 q4 2 0 6" stroke="#2d2826" 
 
 // ───────────────────────── feeder cam: vessels, foods, supports, decor, critters ─────────────────────────
 // The live cam is an eye-level shot built from three depth layers (see studio.js): a blurred location backdrop
-// (scenery.js camBackdropSVG), the BACK layer (a shelf or branch, vessels at CAM.back.s scale) and the FRONT layer
+// (scenery.js camPlaceSVG), the BACK layer (a shelf or branch, vessels at CAM.back.s scale) and the FRONT layer
 // (vessels on a step, log, stumps or plank). Both editable layers come from camLayerSVG() in one 400x300 viewBox.
 //
 //   CAM                                        -> {W, H, top}: the 400x300 scene; the cam frame crops its top `top` units
@@ -1492,7 +1456,6 @@ ${[0, 1, 2, 3].map(i => `<path d="M${22 + i * 16} 38 q4 2 0 6" stroke="#2d2826" 
 //   Every setup has its own close, eye-level framing (VIEW below): one vessel fills the frame on the Porch Step, and
 //   each tier stands on its own dominant support (porch step, fallen mossy log, two stumps, a plank, a giant log).
 //   camFoodSVG(cell, { fill, size })           -> a standalone icon of a nook of that food (setup chips)
-//   camFoodG(cell, fill, w, seed)              -> <g> of a food pile, base centred on (0,0), w wide (scene use)
 //   vesselSVG(vesselId, { size, nooks, foods, roof }) -> a standalone vessel card icon (foods: [{cell, fill}] per nook)
 //   vesselNooks(vesselId, nooks)               -> [{x, y, w}] nook points in the vessel's own coords (base centre at 0,0)
 //   camLayerSVG({ stage, layer, vessels, foods, roofs, decor, sign, tod, select }) -> the layer's <svg> (piles in <g data-pile="spot">)
@@ -1508,10 +1471,7 @@ let CUID = 0;
 
 // ---- food in a nook ----
 const FOOD_TINT = { mixed_seed: '#d9b26b', sunflower: '#45403c', nyjer: '#2a2722', suet_cake: '#f1e3bf', nectar: '#e8574a', orange_halves: C.orange, mealworms: '#d6ab5e' };
-/** A food pile, base centred at (0,0), `w` wide, shrinking with fill 0..1. Each food has its own shape and colour. */
-export function camFoodG(cell, fill = 1, w = 34, seed = 'x') {
-  return `<g>${camFoodInner(cell, fill, w, seed)}</g>`;
-}
+/** The inside of a food pile, base centred at (0,0), `w` wide, shrinking with fill 0..1. Each food has its own shape and colour. */
 export function camFoodInner(cell, fill = 1, w = 34, seed = 'x') {
   if (!cell) return '';
   const fl = Math.max(0, Math.min(1, fill));

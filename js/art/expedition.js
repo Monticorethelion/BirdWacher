@@ -25,6 +25,7 @@
 // the same id always draws the same picture (the paper wobble is seeded by the id).
 
 import { EXPEDITION_BY_ID, EXPEDITION_BIRD_BY_ID } from '../data/expeditions.js';
+import { f, rngFrom, shade, pathD, edgeOf, dot, streak, outlined as o, lined as ln, shine } from './paper.js';
 
 let UID = 0;
 const INK = '#4a3d36'; // silhouette ink
@@ -37,33 +38,8 @@ let LOD = 0; // 1 for small sprites: no layer shadows, bolder cut edges, fewer a
 let SIL = 0; // 1 while drawing an unfound bird: every piece in flat ink, no marks, no props
 let PROP = 1; // 0 when the bird is laid into a bigger picture that has its own branch or ground (the wilderness): perches and mats left out
 let CU = 'xp', PN = 0; // id prefix for this call + counter
-const f = n => String(Math.round(n * 10) / 10);
-function rngFrom(str) {
-  let h = 1779033703 ^ str.length;
-  for (let i = 0; i < str.length; i++) { h = Math.imul(h ^ str.charCodeAt(i), 3432918353); h = (h << 13) | (h >>> 19); }
-  let a = h >>> 0;
-  return () => { a = (a + 0x6d2b79f5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
-}
 const J = a => (RND() - 0.5) * 2 * a;
-function hex2rgb(h) { h = h.replace('#', ''); if (h.length === 3) h = [...h].map(x => x + x).join(''); const n = parseInt(h, 16); return [(n >> 16) & 255, (n >> 8) & 255, n & 255]; }
-function shade(h, a) {
-  const rgb = hex2rgb(h), t = a < 0 ? [42, 31, 26] : [255, 252, 244], k = Math.abs(a);
-  return '#' + rgb.map((v, i) => Math.round(v + (t[i] - v) * k).toString(16).padStart(2, '0')).join('');
-}
-function lum(h) { const [r, g, b] = hex2rgb(h); return (0.299 * r + 0.587 * g + 0.114 * b) / 255; }
-const edge = fill => (lum(fill) < 0.27 ? shade(fill, LOD ? 0.42 : 0.22) : shade(fill, LOD ? -0.4 : -0.3));
-// smooth path through points; [x, y, 1] is a sharp (scissor-cut) corner
-function pathD(pts, closed = true) {
-  const n = pts.length, g = i => (closed ? pts[(i + n) % n] : pts[Math.max(0, Math.min(n - 1, i))]);
-  let d = `M${f(pts[0][0])} ${f(pts[0][1])}`;
-  for (let i = 0; i < (closed ? n : n - 1); i++) {
-    const p0 = g(i - 1), p1 = g(i), p2 = g(i + 1), p3 = g(i + 2);
-    const c1 = p1[2] ? p1 : [p1[0] + (p2[0] - p0[0]) / 6, p1[1] + (p2[1] - p0[1]) / 6];
-    const c2 = p2[2] ? p2 : [p2[0] - (p3[0] - p1[0]) / 6, p2[1] - (p3[1] - p1[1]) / 6];
-    d += `C${f(c1[0])} ${f(c1[1])} ${f(c2[0])} ${f(c2[1])} ${f(p2[0])} ${f(p2[1])}`;
-  }
-  return d + (closed ? 'Z' : '');
-}
+const edge = (fill) => edgeOf(fill, LOD);
 const wob = (pts, a = 0.3) => pts.map(p => [p[0] + J(a), p[1] + J(a), p[2]]);
 const mir = (pts, ax = 50) => pts.map(([x, y, k]) => [2 * ax - x, y, k]).reverse();
 const sw = () => (LOD ? 1.2 : 0.7);
@@ -89,9 +65,6 @@ const flat = (pts, fill, op, j = 0.2) => (SIL ? '' : `<path d="${typeof pts === 
 const line = (d, col, w, op) => (SIL ? '' : `<path d="${d}" fill="none" stroke="${col}" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round"${op ? ` opacity="${op}"` : ''}/>`);
 /** legs, toes: strokes that are part of the outline (kept, in ink, in a silhouette) */
 const limb = (d, col, w) => `<path d="${d}" fill="none" stroke="${SIL ? INK : col}" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round"/>`;
-/** a teardrop streak hanging from (x, y) */
-const streak = (x, y, len, w, col, lean = 0) => `<path d="M${f(x)} ${f(y)}C${f(x + w)} ${f(y + len * 0.3)} ${f(x + w * 0.7 + lean)} ${f(y + len * 0.8)} ${f(x + lean)} ${f(y + len)}C${f(x - w * 0.7 + lean)} ${f(y + len * 0.8)} ${f(x - w)} ${f(y + len * 0.3)} ${f(x)} ${f(y)}Z" fill="${col}"/>`;
-const dot = (x, y, r, col, op) => `<circle cx="${f(x)}" cy="${f(y)}" r="${f(r)}" fill="${col}"${op ? ` opacity="${op}"` : ''}/>`;
 const ell = (x, y, rx, ry, col, r = 0) => `<ellipse cx="${f(x)}" cy="${f(y)}" rx="${f(rx)}" ry="${f(ry)}"${r ? ` transform="rotate(${f(r)} ${f(x)} ${f(y)})"` : ''} fill="${col}"/>`;
 /** an eye: iris (null for an all-dark eye), pupil, and bird.js's two highlights */
 function eye(x, y, r, iris, pupil = 0.6) {
@@ -1730,9 +1703,6 @@ export function expeditionSceneSVG(expeditionId, { w = 390, h = 150, time = 'day
 
 // ───────────────────────── keepsakes & souvenirs ─────────────────────────
 // In the keepsakeSVG look of bird.js: a little object on a 64x64 card, outlined pieces, a soft ground shadow, a shine.
-const o = (fill, st, w = 1.3) => `fill="${fill}" stroke="${st}" stroke-width="${w}" stroke-linejoin="round" stroke-linecap="round"`;
-const ln = (st, w = 1.2) => `fill="none" stroke="${st}" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round"`;
-const shine = (d, w = 1.6, op = 0.7) => `<path d="${d}" fill="none" stroke="#fff" stroke-opacity="${op}" stroke-width="${w}" stroke-linecap="round"/>`;
 const ground = (rx = 20, cy = 58) => `<ellipse cx="32" cy="${cy}" rx="${rx}" ry="3" fill="#2a1f1a" opacity=".15"/>`;
 const KEEP = {
   // two buff down feathers (and a small third) snagged on a snowy twig above the stream: each a short pale quill and a
@@ -2051,7 +2021,6 @@ const SOUV = {
     const tuft = 'M22.6 15.4L13.4 12.2L11.6 15.2L15.6 17.2L13.6 19.2L20.6 20.4Z';
     const INAW = 'M50.6 21.6C53 22.4 54 25 53.4 27.6C53 29.4 54 30.6 55.2 30.2C56.2 29.8 55.8 28.4 54.8 28.8M50.6 22.6C51.8 25 51.6 28 50.8 30.4C50.4 31.8 51.4 33 52.6 32.4C53.4 31.8 52.8 30.8 52 31.2M50.4 22C48.6 23.6 48.4 26 49.2 28.2C49.8 29.6 48.8 30.8 47.8 30.2M50.8 20.8C53.6 20.2 55.8 21.8 56.2 24.4C56.4 26 57.6 26.8 58.4 26.2C59 25.6 58.4 24.6 57.6 25';
     const thorns = (x, y0, y1, k) => { let d = `M${x} ${y0}V${y1}`; for (let y = y0 + 2.4; y < y1 - 0.5; y += 3) d += `M${x} ${f(y)}l${f(-1.9 * k)} -1.5M${x} ${f(y)}l${f(1.9 * k)} -1.5`; return d; };
-    const spiral = (x, y, r, k) => `M${f(x + r * k)} ${f(y)}A${f(r)} ${f(r)} 0 1 ${k > 0 ? 0 : 1} ${f(x - r * k)} ${f(y)}A${f(r * 0.66)} ${f(r * 0.66)} 0 1 ${k > 0 ? 0 : 1} ${f(x + r * 0.3 * k)} ${f(y)}A${f(r * 0.3)} ${f(r * 0.3)} 0 1 ${k > 0 ? 0 : 1} ${f(x - r * 0.1 * k)} ${f(y - r * 0.2)}`;
     // the inaw, behind: a pale peeled wand with long curled shavings falling from its top
     let s = `<ellipse cx="32" cy="60.6" rx="20" ry="2.4" fill="#2a1f1a" opacity=".2"/>` +
       `<path d="M49.6 52L50.6 20.6" ${ln('#8f7a5e', 2.6)}/><path d="M49.6 52L50.6 20.6" ${ln('#efe3c6', 1.6)}/>` +

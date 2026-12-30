@@ -305,7 +305,6 @@
 
 .st-nbird { flex: 0 0 auto; }
 .st-nbird svg { width: 30px; height: 30px; }
-@keyframes st-in { from { opacity: 0; transform: translateX(-10px) rotate(var(--r)); } }
 
 .st-gears { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin-top: 8px; }
 .st-gear { position: relative; border: 0; padding: 8px 4px; min-height: 44px; border-radius: 8px; background: rgba(59,47,42,.06); display: flex; flex-direction: column; align-items: center; gap: 2px; }
@@ -431,7 +430,6 @@
 .st-stage.locked.ready { box-shadow: 0 0 0 2px var(--sun), 0 2px 0 rgba(59,47,42,.25); }
 
 /* the stage board: a wooden plank (or table) with a grid of dish spots */
-.st-plus1 { font: 700 1.8rem var(--font-hand); color: rgba(255,250,240,.8); }
 .st-pile { display: block; width: 92%; }
 .st-pile svg { width: 100%; height: auto; display: block; }
 @keyframes st-pop { from { transform: scale(.7); } }
@@ -473,7 +471,6 @@
 .st-chipname { font: 700 .98rem var(--font-hand); margin-top: 1px; text-align: center; white-space: nowrap; }
 .st-chip small { font-size: .8125rem; color: var(--pencil); margin-top: 1px; text-align: center; }
 .st-eraser { width: 36px; height: 26px; display: flex; align-items: center; justify-content: center; font-size: 1.4rem; color: var(--berry-ink); }
-.st-quick { display: flex; gap: 8px; margin: 8px 0; }
 .st-quick .btn { flex: 1; min-height: 44px; }
 
 .st-fc { margin: 8px 0 10px; padding: 10px; background: var(--note); box-shadow: 0 1px 3px rgba(59,47,42,.18); transform: rotate(-.4deg);
@@ -489,7 +486,6 @@
 .st-fg small { font-size: .8125rem; color: var(--ink-soft); line-height: 1.1; }
 .st-fguests .st-hmore { align-self: center; justify-self: start; }
 .st-fg.rare small { color: var(--plum); font-weight: 700; }
-.st-fgb { flex: 0 0 auto; }
 .st-fgb svg { width: 36px; height: 36px; display: block; }
 .st-fgb.unknown svg { filter: brightness(0) opacity(.4); }
 .st-q { position: absolute; left: 0; right: 0; top: 8px; text-align: center; font: 700 1.3rem var(--font-hand); color: var(--cream); font-style: normal; text-shadow: 0 1px 2px rgba(0,0,0,.4); }
@@ -511,7 +507,7 @@
 .st-fnums { display: grid; grid-template-columns: 1fr 1fr; gap: 6px 10px; }
 .st-fnums > span { position: relative; display: flex; flex-direction: column; line-height: 1.05; }
 .st-fnums > span.wide { grid-column: 1 / -1; flex-direction: row; align-items: baseline; gap: 8px; }
-.st-fgb { position: relative; }
+.st-fgb { flex: 0 0 auto; position: relative; }
 .st-fc.dead { background-color: #fbeee8; }
 .st-fnums small { font-size: .8125rem; color: var(--pencil); }
 .st-fnums b { font: 700 1.3rem var(--font-hand); }
@@ -569,7 +565,6 @@
 .st-cl b { font-weight: 400; color: var(--plum); }
 .st-cl.clip { background: var(--note-hot); border-radius: 3px; padding: 1px 4px; }
 .st-ago { font-style: normal; font-size: .8125rem; color: var(--pencil); }
-.st-cl .st-nbird svg { width: 26px; height: 26px; }
 @keyframes st-in { from { opacity: 0; transform: translateY(8px); } }
 .st-bestclip { display: flex; align-items: center; gap: 8px; margin-top: 10px; min-height: 44px; font-size: 1rem; line-height: 1.15; }
 .st-bestclip .label { font-size: 1.1rem; }

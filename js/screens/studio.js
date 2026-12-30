@@ -1,13 +1,12 @@
 // Studio screen: the feeder-cam livestream channel, science grants and camera gear. Owned by the shop part.
 import * as E from '../engine.js';
-import { count, withA } from '../ui.js';
 import { ITEM_BY_ID, ITEMS, STAGE_BY_ID, TREAT_BY_ID, STREAM_TREATS, STREAM_STYLES, STYLE_WORD, STREAM_LAYERS, VESSEL_BY_ID, LOCATION_BY_ID } from '../data/items.js';
 import { BIRDS, BIRD_BY_ID, REGIONS } from '../data/birds.js';
 import { itemSVG, treatSVG, camFoodSVG, camFoodInner, vesselSVG, decorSVG, camSpotPoint, camLayerSVG, critterSVG, camSlotBox, camSlotPos, camDecorPos, camBirdW, camBirdLen, camCritterW, camPerchPoints, camMomentSVG } from '../art/items.js';
 import { birdSVG } from '../art/bird.js';
 import { camPlaceSVG, camPlaceFrontSVG, camPlaceLight } from '../art/scenery.js';
 import { ICONS } from '../art/icons.js';
-import { h, esc, fmtNum, fmtDuration, hash01, shortfall, glide } from '../ui.js';
+import { h, esc, fmtNum, fmtDuration, hash01, shortfall, glide, count, withA, cap, andList, CUR, RARITY_WORD } from '../ui.js';
 
 const STREAM_GEAR = ['streaming_kit', 'parabolic_mic', 'trail_cam'];
 const PHOTO_GEAR = ['phone_cam', 'point_shoot', 'zoom_lens', 'tripod', 'trail_cam'];
@@ -29,7 +28,7 @@ export function badge(state) {
 // ---------- helpers ----------
 const icon = name => `<span class="st-ic">${ICONS[name] || ''}</span>`;
 function rewardHTML(r) {
-  const parts = [['coins', 'coin'], ['trinkets', 'trinket'], ['feathers', 'feather']].filter(([k]) => r && r[k] > 0);
+  const parts = CUR.filter(([k]) => r && r[k] > 0);
   return parts.map(([k, ic]) => `<span class="st-amt">${icon(ic)}<b>${fmtNum(r[k])}</b><span class="sr-only"> ${r[k] === 1 ? ic : k}</span></span>`).join('');
 }
 const subsLabel = n => n >= 1000 ? `${(n / 1000).toFixed(n % 1000 ? 1 : 0).replace(/\.0$/, '')}k` : String(n);
@@ -155,7 +154,6 @@ export function clipCaption(clip) {
   if (clip.kind === 'critter') return `A ${CRITTER_WORD[clip.critter] || 'squirrel'} crashes the buffet${clip.count ? ` and ${clip.count} bird${clip.count === 1 ? '' : 's'} scatter` : ''}!`;
   return 'A lovely moment';
 }
-const cap = t => t.charAt(0).toUpperCase() + t.slice(1);
 const clipArt = (clip, size) => (clip.kind === 'critter' ? critterSVG(clip.critter, { size, pose: 'sit' }) : birdSVG(clip.speciesId, { size, pose: clip.kind === 'squabble' ? 'fluff' : 'sing' }));
 
 function channelHeadHTML(state, info) {
@@ -461,6 +459,8 @@ function foodProfile(state, kind, id) {
   return { name: it.name, cost: it.free ? 0 : (it.price.coins || 0) / it.bagUnits, pay: it.show.pay, mood: it.show.mood, eaters: listed.filter(b => b.diet.includes(id)), treat: false, show: it.show };
 }
 const SHOW_WORD = s => [s.hype >= 1.3 ? 'more fans' : '', s.tips >= 1.3 ? 'big tips' : '', s.clip >= 1.5 ? 'clips' : '', s.bite <= 0.6 ? 'lasts long' : s.bite >= 1.3 ? 'eaten fast' : ''].filter(Boolean);
+/** Note the forecast as it is before a change, so refreshSetup can point out what moved. */
+function noteForecast(f) { lastFc = f.reason ? null : fcNums(f); }
 /** The headline numbers; a readout that changes after a tap gives a little green/red wiggle (no extra numbers). */
 function fcNums(f) { return { lasts: f.estMs, birds: f.perHour, earn: f.net, fans: f.fans, rare: f.rareChance, appeal: f.appeal }; }
 const FC_TOL = { lasts: 60000, birds: 0.5, earn: 1, fans: 1, rare: 0.05, appeal: 0.02 };
@@ -586,7 +586,7 @@ function shortWords(f) {
   const seeds = Object.entries(f.missing).map(([id, n]) => `${count(n, 'scoop')} of ${FOOD_WORD[id]}`);
   const treats = Object.entries(f.missingTreats).map(([id, n]) => `${n > 1 ? n + ' ' : 'a '}${TREAT_BY_ID[id].name.toLowerCase()}${n > 1 ? 's' : ''}`);
   const all = seeds.concat(treats);
-  const list = all.length > 1 ? `${all.slice(0, -1).join(', ')} and ${all[all.length - 1]}` : all[0] || '';
+  const list = andList(all);
   return { list, seeds: seeds.length, treats: treats.length };
 }
 function buyNote(f) {
@@ -1259,11 +1259,11 @@ function channelHTML(state, now) {
 function backstageHTML(state, now) {
   const info = E.channelInfo(state, now);
   if (!info.started) return startHTML(state, info);
-  return growHTML(state, info) + pantryHTML(state) + milestonesHTML(state, info) + gearHTML(state) + cameraHTML(state);
-}
-function milestonesHTML(state, info) {
-  const T = E.TUNING;
   const out = channelOutlook(state);
+  return growHTML(state, info) + pantryHTML(state) + milestonesHTML(state, info, out) + gearHTML(state, out) + cameraHTML(state);
+}
+function milestonesHTML(state, info, out) {
+  const T = E.TUNING;
   const prevSubs = info.milestonesReached ? T.milestones[info.milestonesReached - 1].subs : 0;
   const nm = info.nextMilestone;
   const mPct = nm ? Math.max(0, Math.min(1, (info.subscribers - prevSubs) / (nm.subs - prevSubs))) : 1;
@@ -1279,12 +1279,11 @@ function milestonesHTML(state, info) {
     <div class="st-ledger"><div class="label">The channel has paid me</div><div class="st-lamts">${rewardHTML(paid) || '<span class="note">nothing yet</span>'}</div></div>
   </section>`;
 }
-function gearHTML(state) {
-  const out = channelOutlook(state);
+function gearHTML(state, out) {
   const gear = STREAM_GEAR.map(id => {
     const it = ITEM_BY_ID[id]; const own = !!state.owned[id];
     let pay = '';
-    if (!own) { const gain = channelOutlook(state, [id]).fansPerHour - out.fansPerHour; pay = gain > 0.05 ? `<span class="st-gpay">+${gain.toFixed(1)} fans/h</span>` : ''; }
+    if (!own) { const gain = channelOutlook(state, [id], out.raw).fansPerHour - out.fansPerHour; pay = gain > 0.05 ? `<span class="st-gpay">+${gain.toFixed(1)} fans/h</span>` : ''; }
     return `<button class="st-gear ${own ? 'own' : ''}" data-go="shop" data-cat="camera" data-item="${id}">
       <span class="sticker">${itemSVG(id, { size: 44 })}</span><span class="st-gname">${esc(it.name)}</span><span class="st-gfx">+${Math.round(it.stream * 100)}% fans</span>${pay}
       ${own ? '<span class="st-gown">hooked up</span>' : `<span class="st-gown no">${icon('lock')} ${rewardHTML(it.price)}</span>`}</button>`;
@@ -1317,7 +1316,6 @@ function cameraHTML(state) {
 }
 
 // ---------- "what do I need for this?" — grant planning, shared with the shop ----------
-const RARITY_WORD = ['', 'common', 'uncommon', 'scarce', 'rare', 'very rare']; // same words as the porch, journal and travel screens
 const SIZE_WORD = { s: 'small', m: 'medium-sized', l: 'big' };
 const isOn = (state, id) => state.homeList.includes(id) && !state.hidden[id];
 /** On a stay (porch moved to another place): every bird of that place may come, so tips use them, not the home list. */
@@ -1359,22 +1357,22 @@ const streamMultWith = (state, extra = []) => {
   for (const it of ITEMS) if (it.category === 'camera' && it.stream && (state.owned[it.id] || extra.includes(it.id))) m += it.stream;
   return m;
 };
+/** Fans an hour from the current stage layout without any camera gear. */
+function fansBare(state) {
+  try { return E.streamForecast(state).fansPerHour / Math.max(1, streamMultWith(state)); } catch { return 0; }
+}
 /**
  * Fans an hour while streaming the current stage layout, and when each coming milestone lands at that pace.
  * extra: camera gear ids to imagine owning. Used by the studio and by the shop's stream-gear cards.
+ * raw: another outlook's `raw`, to skip a second forecast of the same stage.
  */
-export function channelOutlook(state, extra = []) {
+export function channelOutlook(state, extra = [], raw = fansBare(state)) {
   const T = E.TUNING;
   const mult = streamMultWith(state, extra);
-  let raw = 0;
-  try {
-    const f = E.streamForecast(state);
-    raw = f.fansPerHour / Math.max(1, streamMultWith(state));
-  } catch {}
   const fansPerHour = raw * mult;
   const subs = state.channel.subscribers || 0;
   const next = T.milestones.slice(state.channel.milestone).map(m => ({ ...m, etaH: fansPerHour > 0.001 ? Math.max(0, m.subs - subs) / fansPerHour : Infinity }));
-  return { mult, fansPerHour, next, nextFeather: next.find(m => m.feathers) || null,
+  return { raw, mult, fansPerHour, next, nextFeather: next.find(m => m.feathers) || null,
     photoFans: (stars, rarity) => T.photoSubs * stars * rarity * mult };
 }
 /** Everything the channel has paid out so far: ad money plus every milestone bonus. */
@@ -1758,7 +1756,7 @@ export function mount(el, ctx) {
     for (const m of body.querySelectorAll('.st-mode')) m.setAttribute('aria-selected', String(m.dataset.id === mode));
     const stepEl = body.querySelector('.st-setup.step'); if (stepEl) stepEl.dataset.step = mode; fitPin();
     flashChanges(body, lastFc, f);
-    lastFc = f.reason ? null : fcNums(f);
+    noteForecast(f);
     sig = signature(s);
   };
   const tick = (s, now) => {
@@ -1799,7 +1797,7 @@ export function mount(el, ctx) {
   const tapSpot = (i) => {
     confirmLive = false;
     const s = ctx.store.get();
-    const f0 = E.streamForecast(s); lastFc = f0.reason ? null : fcNums(f0);
+    noteForecast(E.streamForecast(s));
     const st = stageOf(s);
     const layout = s.channel.layout.map(c => (c ? { ...c } : null));
     const cur = layout[i];
@@ -1820,7 +1818,7 @@ export function mount(el, ctx) {
   /** Change the crafted setup (vessels, roofs, decor, sign, place) and redraw only the setup. */
   const rig = (payload, okText) => {
     confirmLive = false;
-    const f0 = E.streamForecast(ctx.store.get()); lastFc = f0.reason ? null : fcNums(f0);
+    noteForecast(E.streamForecast(ctx.store.get()));
     editing = true; const res = ctx.store.dispatch('setStreamRig', payload); editing = false;
     if (!res.ok) { ctx.toast({ not_enough: 'All of those are in use: buy another', unknown_bird: 'Only birds from my journal can be carved', location_locked: 'That place is still locked' }[res.error] || 'That will not fit there'); return false; }
     if (okText) ctx.toast(okText);
@@ -1883,7 +1881,7 @@ export function mount(el, ctx) {
       const s = ctx.store.get(), spots = readyMade(s);
       const f0 = E.streamForecast(s);
       if (!spots) { ctx.toast(canAir(s, f0) ? 'What is out now does better' : f0.rig.open.some(Boolean) ? 'Not enough in my pantry that my birds eat' : 'Put a vessel on the stage first'); return; }
-      lastFc = f0.reason ? null : fcNums(f0);
+      noteForecast(f0);
       confirmLive = false; undo = s.channel.layout.some(Boolean) ? s.channel.layout.slice() : null;
       editing = true; ctx.store.dispatch('setStreamLayout', { spots }); editing = false;
       refreshSetup(); return;
@@ -1913,7 +1911,6 @@ export function mount(el, ctx) {
       const roofs = curRig().roofs.slice(); roofs[selSlot] = id || null;
       rig({ roofs }, id ? `Carved ${withA(birdName(id))} for the hopper roof` : ''); return;
     }
-    if (act === 'dspot') { selDecor = Number(b.dataset.dspot); refreshSetup(); return; }
     if (act === 'decor') {
       const s = ctx.store.get();
       if (id && !s.channel.kit.decor[id]) {
@@ -1943,20 +1940,20 @@ export function mount(el, ctx) {
     if (act === 'advice') {
       const a = lastAdvice[Number(b.dataset.i)];
       if (!a) return;
-      const f0 = E.streamForecast(ctx.store.get()); lastFc = f0.reason ? null : fcNums(f0);
+      noteForecast(E.streamForecast(ctx.store.get()));
       editing = true;
       if (a.vessels) ctx.store.dispatch('setStreamRig', { vessels: a.vessels });
       if (a.spots) { undo = ctx.store.get().channel.layout.slice(); ctx.store.dispatch('setStreamLayout', { spots: a.spots }); }
       editing = false;
       refreshSetup(); return;
     }
-    if (act === 'pick') { confirmLive = false; sel = { kind: b.dataset.kind, id }; const f0 = E.streamForecast(ctx.store.get()); lastFc = f0.reason ? null : fcNums(f0); refreshSetup(); return; }
+    if (act === 'pick') { confirmLive = false; sel = { kind: b.dataset.kind, id }; noteForecast(E.streamForecast(ctx.store.get())); refreshSetup(); return; }
     if (act === 'fillall' || act === 'clearall') {
       const s = ctx.store.get();
       const fillCell = sel.kind === 'treat' ? { seedId: 'mixed_seed', scoops: 2 } : sel.kind === 'seed' ? { seedId: sel.id, scoops: 2 } : null;
       const f0 = E.streamForecast(s), empty = f0.rig.open.map((o, i) => o && !s.channel.layout[i]);   // no vessel, no nook to fill
       if (act === 'fillall' && !(fillCell && empty.some(Boolean))) { ctx.toast(fillCell ? 'Every nook is full already' : 'Pick a food first'); return; }
-      lastFc = f0.reason ? null : fcNums(f0);
+      noteForecast(f0);
       const layout = s.channel.layout.map((c, i) => (act === 'clearall' ? null : empty[i] ? { ...fillCell } : c));
       undo = act === 'clearall' && s.channel.layout.some(Boolean) ? s.channel.layout.slice() : null;
       editing = true; ctx.store.dispatch('setStreamLayout', { spots: layout }); editing = false;

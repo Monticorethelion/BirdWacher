@@ -2,15 +2,9 @@
 // in at the bank and a ceiba on the far bank, and a cone volcano over a lake with forest-edge cattle pasture in front.
 // Seasons: 'dry' (Feb-Apr and Sep-Oct spells) and 'green' (the rains). The no-season drawing is the green look.
 export default function views(h) {
-  const { W, mix, leafCut, rock, part, at, windowGlow, fireflies, rngFrom } = h;
-  const r1 = (n) => Math.round(n * 10) / 10;
-  const g = (x, c, w) => Math.exp(-(((x - c) / w) ** 2));
+  const { W, mix, leafCut, rock, part, at, windowGlow, fireflies, rngFrom, r1, g, strokes, tuftSeg, scatter } = h;
   const smooth = (t) => { t = Math.max(0, Math.min(1, t)); return t * t * (3 - 2 * t); };
-  // many small strokes (or dots: a one-point list) of one colour drawn as a single path, so texture stays light
-  const strokes = (k, segs, col, w, o = 1) => { if (segs.length) k.raw(`<path d="${segs.map((P) => 'M' + P.map(([x, y]) => `${r1(x)} ${r1(y)}`).join('L') + (P.length === 1 ? 'h0' : '')).join('')}" fill="none" stroke="${k.T(col)}" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round"${o < 1 ? ` opacity="${o}"` : ''}/>`); };
-  const tuftSeg = (x, y, s) => { const P = []; for (const a of [-50, -20, 8, 36]) { const r = a * Math.PI / 180; P.push([x + Math.sin(r) * 7 * s, y - Math.cos(r) * 8 * s], [x, y]); } P.pop(); return P; };
   const tufts = (k, n, x0, x1, y0, y1, s, col, w = 1.2) => strokes(k, Array.from({ length: n }, () => tuftSeg(x0 + k.rnd() * (x1 - x0), y0 + k.rnd() * (y1 - y0), s * (0.8 + k.rnd() * 0.4))), col, w);
-  const scatter = (k, n, x0, x1, y0, y1) => Array.from({ length: n }, () => [[x0 + k.rnd() * (x1 - x0), y0 + k.rnd() * (y1 - y0)]]);
   // fallen leaves as short fat strokes, one path per colour
   const leafLitter = (k, n, x0, x1, y0, y1, cols, l) => cols.forEach((c) => strokes(k, Array.from({ length: Math.round(n / cols.length) }, () => { const x = x0 + k.rnd() * (x1 - x0), y = y0 + k.rnd() * (y1 - y0), a = k.rnd() * Math.PI; return [[x - Math.cos(a) * l, y - Math.sin(a) * l * 0.5], [x + Math.cos(a) * l, y + Math.sin(a) * l * 0.5]]; }), c, l * 0.9));
 

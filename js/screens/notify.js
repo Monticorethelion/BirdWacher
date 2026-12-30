@@ -2,19 +2,17 @@
 // install(ctx) is called once at startup by main.js. It shows friendly toasts for the important
 // moments (throttled, de-duplicated, never a flood) and the "While you were away" scrapbook page.
 import * as E from '../engine.js';
-import { count, withA } from '../ui.js';
 import { BIRDS, BIRD_BY_ID, REGIONS } from '../data/birds.js';
 import { EXPEDITION_BY_ID, EXPEDITION_BIRD_BY_ID } from '../data/expeditions.js';
 import { birdSVG } from '../art/bird.js';
 import { expeditionBirdSVG } from '../art/expedition.js';
-import { openSheet, esc, fmtNum, fmtDuration, setToastHandler } from '../ui.js';
+import { openSheet, esc, fmtNum, setToastHandler, count, withA, shortTime, cap, andList, numWord } from '../ui.js';
 import { ICONS } from '../art/icons.js';
-import { starsHTML, aBird, porchHooks, flyToHud, showKeepsakeReveal } from './porch.js';
+import { starsHTML, birdName, aBird, porchHooks, flyToHud, showKeepsakeReveal } from './porch.js';
 import { hintWord, hintLine, legendWords } from './xwords.js';
 import { RARE_LOOK_NAMES, SEASON_LOOKS, SEASON_NAMES } from '../data/seasons.js';
 import { chaseOf, chaseHomeLine, wandererArt, reportNote, foundNote, recordNote } from './chases.js';
 
-const cap = t => t.charAt(0).toUpperCase() + t.slice(1);
 /** "Spring has come to the Eastern Backyard." and the like (v12): one line for a season turning at home. */
 function seasonLine(regionId, season) {
   const where = (REGIONS.find(r => r.id === regionId) || {}).name || 'the porch';
@@ -33,7 +31,6 @@ export function newLookLine(id, look, usualSeen) {
   // the first female of a species whose female looks different: worth a note, it fills the other half of its journal page
   return `A female ${birdName(id)} is on the porch!${usualSeen ? ' Now you have seen the pair.' : ''}`;
 }
-const birdName = id => (BIRD_BY_ID[id] && BIRD_BY_ID[id].name) || 'a bird';
 const regionName = id => (REGIONS.find(r => r.id === id) || {}).name || 'far away';
 const xBirdName = id => (EXPEDITION_BIRD_BY_ID[id] && EXPEDITION_BIRD_BY_ID[id].name) || 'a rare bird';
 const expeditionName = id => (EXPEDITION_BY_ID[id] && EXPEDITION_BY_ID[id].name) || 'the expedition';
@@ -43,13 +40,6 @@ function xNewFinds(state, ids) {
 }
 /** Every bird from there is home already, so a trip there brings souvenirs instead of a bird. */
 const allHome = (s, regionId) => !BIRDS.some(b => b.region === regionId && !s.homeList.includes(b.id));
-/** A length of time that can't be read as metres: "45 minutes", "3 hours", "2h 15m" (the h shows what m is). */
-function spanWords(ms) {
-  const m = Math.max(1, Math.round(ms / 60000)), hh = Math.floor(m / 60), mm = m % 60;
-  return hh ? (mm ? `${hh}h ${mm}m` : `${hh} hour${hh === 1 ? '' : 's'}`) : `${mm} minute${mm === 1 ? '' : 's'}`;
-}
-const NUM_WORDS = ['no', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten'];
-const numWord = n => NUM_WORDS[n] || String(n);
 /**
  * v14: where an odd half invite after a stay came from. A full 3-hour stay earns one; going home early keeps only full
  * days, so then the half was saved from an earlier stay. The stay's length is on its tripLog line.
@@ -70,7 +60,7 @@ export function homeLine(state, h, { opener = true } = {}) {
   if (h.chase) parts.push(chaseHomeLine(h.chase));   // v15: found the wanderer, or a dip
   // a bird that has already found the porch gets its own "Invitation accepted" line, so only the ones still on the way
   const coming = invited.filter(id => !(state && state.journal && state.journal[id] && state.journal[id].seenHome));
-  if (coming.length) parts.push(`${cap(listNames(coming.map(id => `the ${birdName(id)}`)))} ${coming.length === 1 ? 'is' : 'are'} coming ${opener ? 'too' : 'home with you'}, and still ${coming.length === 1 ? 'has' : 'have'} to find your porch.`);
+  if (coming.length) parts.push(`${cap(andList(coming.map(id => `the ${birdName(id)}`)))} ${coming.length === 1 ? 'is' : 'are'} coming ${opener ? 'too' : 'home with you'}, and still ${coming.length === 1 ? 'has' : 'have'} to find your porch.`);
   if (state && state.tripReturn) parts.push(`You have ${count(Math.floor((state.inviteHalves || 0) / 2), 'invite')} to give: pick who comes home on the travel desk.`);
   else if (h.invitesLeft) parts.push(`${count(h.invitesLeft, 'invite')} saved for another trip.`);
   else if (!invited.length && state && (state.inviteHalves || 0) % 2) parts.push(halfWords(state, h));
@@ -82,9 +72,6 @@ const currentScreen = () => (document.getElementById('screen') || {}).dataset?.s
 const priceText = (p = {}) => [p.coins && count(p.coins, 'coin'), p.trinkets && count(p.trinkets, 'trinket'), p.feathers && `${p.feathers} feather${p.feathers > 1 ? 's' : ''}`].filter(Boolean).join(', ');
 
 let installed = false;
-let lastRecap = null;
-/** The last away recap shown ({visits, newSpecies, shownAt (performance.now)}), so the porch can bring those birds back into view. */
-export function recentRecap() { return lastRecap; }
 
 // ───────────────────────── the note slot ─────────────────────────
 // ONE small paper note at a time. On the porch it hangs in the sky just under the porch header (never
@@ -220,12 +207,6 @@ export function note(text) {
   if (queue.length) { clearTimeout(pumpTimer); pumpTimer = setTimeout(pump, ms + GAP_MS); }
 }
 
-function listNames(names) {
-  if (names.length <= 1) return names.join('');
-  if (names.length === 2) return names.join(' and ');
-  return names.slice(0, -1).join(', ') + ' and ' + names[names.length - 1];
-}
-
 export function install(ctx) {
   if (installed) return;
   installed = true;
@@ -253,9 +234,9 @@ export function install(ctx) {
     arrivals.fresh = []; arrivals.rare = [];
     if (currentScreen() === 'porch' || currentScreen() === 'onboarding') return;   // the scene itself marks them
     if (fresh.length === 1) say(`New visitor! ${cap(aBird(fresh[0]))} is on the porch.`, { key: 'new:' + fresh[0], prio: 3 });
-    else if (fresh.length > 1) say(`${fresh.length} new visitors on the porch: ${listNames(fresh.map(birdName))}!`, { key: 'new:' + fresh.join(), prio: 3 });
+    else if (fresh.length > 1) say(`${fresh.length} new visitors on the porch: ${andList(fresh.map(birdName))}!`, { key: 'new:' + fresh.join(), prio: 3 });
     else if (rare.length === 1) say(`${cap(aBird(rare[0]))} is on the porch right now.`, { key: 'rare:' + rare[0], prio: 2, cooldown: 120000 });
-    else if (rare.length > 1) say(`Rare company on the porch: ${listNames(rare.map(birdName))}.`, { key: 'rare:' + rare.join(), prio: 2, cooldown: 120000 });
+    else if (rare.length > 1) say(`Rare company on the porch: ${andList(rare.map(birdName))}.`, { key: 'rare:' + rare.join(), prio: 2, cooldown: 120000 });
   }
   function noteArrival(kind, id) {
     arrivals[kind].push(id);
@@ -292,7 +273,7 @@ export function install(ctx) {
     // 1.29.0: out in the wild the stream is on hold (frozen where it was), and picks up when you're home
     if (a.paused) return `Your livestream is on hold till you're back from the wild: ${so}, and the food is still out for when it picks up again.`;
     const best = a.bestClip || (recap.streamClips || [])[0];
-    const hrs = ms => spanWords(ms >= 3600000 ? Math.floor(ms / 3600000) * 3600000 : ms);
+    const hrs = ms => shortTime(ms >= 3600000 ? Math.floor(ms / 3600000) * 3600000 : ms);
     const tripLeft = a.tripEndsAt ? Math.max(0, a.tripEndsAt - ctx.now()) : null;
     const left = a.wrapAt ? 'it is wrapping up (only scraps left)' : tripLeft !== null && tripLeft <= a.remainingMs + 60000 ? `it ends with your trip in about ${hrs(tripLeft)}` : `seed for about ${hrs(a.remainingMs)} more`;
     const away = g ? ` (${g >= a.guestCount ? 'all' : fmtNum(g)} of them while you were out)` : '';
@@ -324,8 +305,7 @@ export function install(ctx) {
     // still showing the last card (a second gap went by without it being closed): fold the new stretch into it
     const merging = openRecap && openRecap.sh.el.isConnected;
     const recap = merging ? mergeRecap(openRecap.recap, fresh) : fresh;
-    lastRecap = { visits: recap.visits || {}, newSpecies: recap.newSpecies || [], shownAt: performance.now() };
-    const span = spanWords(Math.max(0, recap.to - recap.from));
+    const span = shortTime(Math.max(0, recap.to - recap.from));
     const visits = Object.entries(recap.visits || {}).sort((a, b) => b[1] - a[1]);
     const isNew = new Set(recap.newSpecies || []);
     const kept = new Set(recap.keepsakes || []);
@@ -351,11 +331,11 @@ export function install(ctx) {
     // a bird met at a trip porch for the first time is new too, but not a guest at home yet (v14: it has no home visit)
     const metAway = id => BIRD_BY_ID[id] && BIRD_BY_ID[id].region !== home && !(store.get().journal[id] || {}).seenHome;
     const guests = [...isNew].filter(id => BIRD_BY_ID[id] && BIRD_BY_ID[id].region !== home && !metAway(id)), locals = [...isNew].filter(id => !guests.includes(id) && !metAway(id));
-    if (guests.length) lines.push(`Invitation accepted: ${listNames(guests.map(id => `the ${birdName(id)}`))} found your porch!`);
+    if (guests.length) lines.push(`Invitation accepted: ${andList(guests.map(id => `the ${birdName(id)}`))} found your porch!`);
     if (locals.length) lines.push(`First visit${locals.length > 1 ? 's' : ''} ever: ${locals.map(birdName).join(', ')}!`);
     // seasons and rare plumages (v12): a new season, migrants back for it, and any rare-look visitors
     if (recap.season) lines.push(seasonLine(home, recap.season));
-    if (recap.migrantsBack && recap.migrantsBack.length) lines.push(recap.migrantsBack.length > 2 ? `${cap(numWord(recap.migrantsBack.length))} birds are back for the season!` : `Back for the season: ${listNames(recap.migrantsBack.map(id => `the ${birdName(id)}`))}!`);
+    if (recap.migrantsBack && recap.migrantsBack.length) lines.push(recap.migrantsBack.length > 2 ? `${cap(numWord(recap.migrantsBack.length))} birds are back for the season!` : `Back for the season: ${andList(recap.migrantsBack.map(id => `the ${birdName(id)}`))}!`);
     const rares = recap.rareVisits || [];
     if (rares.length) {
       const st1 = store.get(), r1 = rares[0];
@@ -366,15 +346,15 @@ export function install(ctx) {
     const wand = (recap.wanderers || []).filter(x => chaseOf(x.chaseId));
     if (wand.length) lines.push(`<span class="nt-rare">${wandererArt(wand[0].chaseId, 44)}<span><b>${wand[0].first ? 'Found it' : 'Seen again'}: the ${esc(birdName(wand[0].speciesId))}</b> came to your porch at the ${esc(regionName(wand[0].regionId))}, a long way from home. +${wand.reduce((a, x) => a + x.feathers, 0)} feathers.</span></span>`);
     const recs = (recap.records || []).filter(x => chaseOf(x.chaseId));
-    if (recs.length) lines.push(`Record accepted: the trail cam's photo of the ${esc(listNames(recs.map(x => birdName(x.speciesId))))} is in the book. +${recs.reduce((a, x) => a + (x.feathers || 0), 0)} feathers.`);
+    if (recs.length) lines.push(`Record accepted: the trail cam's photo of the ${esc(andList(recs.map(x => birdName(x.speciesId))))} is in the book. +${recs.reduce((a, x) => a + (x.feathers || 0), 0)} feathers.`);
     const news = (recap.chaseReports || []).filter(x => chaseOf(x.chaseId) && E.chaseStatus(store.get(), ctx.now()).reports.some(r => r.chaseId === x.chaseId));
-    if (news.length) lines.push(`Rare bird reported: ${esc(listNames(news.map(x => `the ${birdName(x.speciesId)} at the ${regionName(x.regionId)}`)))}!${currentScreen() !== 'travel' ? '<div class="nt-act"><button class="btn small secondary" data-go="travel">See the news</button></div>' : ''}`);
-    if (kept.size) lines.push(`Something special is waiting on the boards: a keepsake from ${listNames([...kept].map(id => `the ${birdName(id)}`))}.`);
+    if (news.length) lines.push(`Rare bird reported: ${esc(andList(news.map(x => `the ${birdName(x.speciesId)} at the ${regionName(x.regionId)}`)))}!${currentScreen() !== 'travel' ? '<div class="nt-act"><button class="btn small secondary" data-go="travel">See the news</button></div>' : ''}`);
+    if (kept.size) lines.push(`Something special is waiting on the boards: a keepsake from ${andList([...kept].map(id => `the ${birdName(id)}`))}.`);
     // v14: a stay. New birds met at the trip porch, and the homecoming
     const stayNew = (recap.staySightings || []).filter(id => BIRD_BY_ID[id]);
     const stayNow = E.tripStatus(store.get(), ctx.now());
     const stayWho = stayNew.length > 2 ? `${cap(numWord(stayNew.length))} new birds at the ${esc(regionName(stayNow && stayNow.regionId))}!`
-      : `New at the ${esc(regionName(stayNow && stayNow.regionId))}: ${esc(listNames(stayNew.map(id => `the ${birdName(id)}`)))}!`;
+      : `New at the ${esc(regionName(stayNow && stayNow.regionId))}: ${esc(andList(stayNew.map(id => `the ${birdName(id)}`)))}!`;
     if (stayNew.length && stayNow && stayNow.stay && !recap.tripHome) lines.push(`${stayWho} You can invite ${stayNew.length === 1 ? 'it' : 'them'} home from the travel desk.${currentScreen() !== 'travel' ? '<div class="nt-act"><button class="btn small secondary" data-go="travel">See the trip</button></div>' : ''}`);
     const homeWords = recap.tripHome ? homeLine(store.get(), recap.tripHome, { opener: false }) : '';
     if (homeWords || (recap.tripHome && store.get().tripReturn)) lines.push(`${esc(homeWords)}${store.get().tripReturn && currentScreen() !== 'travel' ? '<div class="nt-act"><button class="btn small secondary" data-go="travel">Who comes home?</button></div>' : ''}`);
@@ -387,7 +367,7 @@ export function install(ctx) {
     }
     if (recap.giftsLost) small.push(`${recap.giftsLost} bird${recap.giftsLost > 1 ? 's' : ''} found no room for a gift: the pile was full.`);
     if (recap.sightings && recap.sightings.length) small.push(`On the trip: spotted ${recap.sightings.map(birdName).join(', ')}.`);
-    if (recap.milestones && recap.milestones.length) small.push(`The channel passed ${listNames(recap.milestones.map(fmtNum))} fans!`);
+    if (recap.milestones && recap.milestones.length) small.push(`The channel passed ${andList(recap.milestones.map(fmtNum))} fans!`);
     else if (recap.subscribersGained >= 1) small.push(`${fmtNum(recap.subscribersGained)} new fan${recap.subscribersGained >= 2 ? 's' : ''} on the feeder channel.`);
     // expedition news: finds revealed while away (their birds never visit the porch) and the expedition ending
     const xIds = [...new Set(recap.expeditionSightings || [])].filter(id => EXPEDITION_BIRD_BY_ID[id]);

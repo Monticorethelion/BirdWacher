@@ -1,14 +1,7 @@
 // Porch views for desert_canyon: the edge of a small Sonoran adobe town under a rocky range, and a cottonwood creek
 // winding out of a sky-island range (a desert riparian corridor).
 export default function views(h) {
-  const { W, mix, part, at, snowCol, capPeaks, saguaro, rock, windowGlow, leafCut } = h;
-  const r1 = (n) => Math.round(n * 10) / 10;
-  const g = (x, c, w) => Math.exp(-(((x - c) / w) ** 2));
-  // many small strokes (or dots: a one-point list) of one colour drawn as a single path, so ground texture stays light
-  const strokes = (k, segs, col, w, o = 1, raw = false) => { const rr = w >= 2 ? Math.round : r1; if (segs.length) k.raw(`<path d="${segs.map((P) => 'M' + P.map(([x, y]) => `${rr(x)} ${rr(y)}`).join('L') + (P.length === 1 ? 'h0' : '')).join('')}" fill="none" stroke="${raw ? col : k.T(col)}" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round"${o < 1 ? ` opacity="${o}"` : ''}/>`); };
-  const tuftSeg = (x, y, s) => { const P = []; for (const a of [-50, -20, 8, 36]) { const r = a * Math.PI / 180; P.push([x + Math.sin(r) * 7 * s, y - Math.cos(r) * 8 * s], [x, y]); } P.pop(); return P; };
-  const tufts = (k, n, x0, x1, y0, y1, s, col) => strokes(k, Array.from({ length: n }, () => tuftSeg(x0 + k.rnd() * (x1 - x0), y0 + k.rnd() * (y1 - y0), s * (0.85 + k.rnd() * 0.3))), col, 1.2);
-  const scatter = (k, n, x0, x1, y0, y1) => Array.from({ length: n }, () => [[x0 + k.rnd() * (x1 - x0), y0 + k.rnd() * (y1 - y0)]]);
+  const { W, mix, part, at, snowCol, capPeaks, saguaro, rock, windowGlow, leafCut, g, strokesR: strokes, tufts, scatter, creekBed } = h;
   // gravel: pebbles in two tones and a few shadowed stones
   const gravel = (k, n, x0, x1, y0, y1, cols, w = 2) => cols.forEach((c, i) => strokes(k, scatter(k, Math.round(n / cols.length), x0, x1, y0, y1), c, w * (1 - i * 0.2)));
 
@@ -405,19 +398,10 @@ export default function views(h) {
   // the creek's centre line and half-width: out from behind the trees, down to the left, then across in front of the
   // bosque and away under the right edge (a ground ribbon: its across-width is squashed where it runs sideways)
   const CK = [[205, 245, 0.5], [186, 252, 3.4], [160, 261, 5.4], [128, 272, 7.6], [116, 284, 11], [140, 295, 13], [196, 302, 18], [262, 308, 15], [330, 317, 22], [410, 328, 26]];
-  const ckN = CK.map((p, i) => { const a = CK[Math.max(0, i - 1)], b = CK[Math.min(CK.length - 1, i + 1)], dx = b[0] - a[0], dy = b[1] - a[1], L = Math.hypot(dx, dy); return [-dy / L, dx / L]; });
-  // f: width factor; sh: shift across the stream (negative toward the far bank)
-  const ribbon = (k, f, col, o, sh = 0, raw = false) => {
-    const side = (s) => CK.map(([x, y, w], i) => { const [nx, ny] = ckN[i], d = w * (sh + s * f); return [x + nx * d, y + ny * d * SQ]; });
-    const far = side(1), near = side(-1).reverse();
-    far[0][2] = 1; near[near.length - 1][2] = 1;
-    k.cut([...far, ...near], col, { sh: false, jit: 0.3, o, raw });
-  };
-  const SQ = 0.7;
+  const SQ = 0.7, { ckN, ribbon, ckPt } = creekBed(CK, SQ);
   // which side of the ribbon is the far bank (up the picture) along the sideways run
   const FAR = (() => { const [x, y, w] = CK[7], [nx, ny] = ckN[7]; return ny * w > 0 ? -1 : 1; })();
   const edge = (s, f = 1) => CK.map(([x, y, w], i) => { const [nx, ny] = ckN[i]; return [x + nx * w * f * s, y + ny * w * f * s * SQ]; });
-  const ckPt = (t) => { const u = t * (CK.length - 1), i = Math.min(CK.length - 2, Math.floor(u)), v = u - i, [x0, y0, w0] = CK[i], [x1, y1, w1] = CK[i + 1]; return [x0 + (x1 - x0) * v, y0 + (y1 - y0) * v, w0 + (w1 - w0) * v, Math.atan2(y1 - y0, x1 - x0)]; };
   // glints and riffles: short curved ripples bowing downstream along the flow
   const glints = (k, n, col, o, spread = 0.7, len = 1, w = 1, raw = false, t0 = 0.08, t1 = 0.98) => strokes(k, Array.from({ length: n }, () => {
     const [x, y, ww, a] = ckPt(t0 + k.rnd() * (t1 - t0)), off = k.J(ww * spread), l = Math.min(7, ww * len * (0.4 + k.rnd() * 0.5)), ca = Math.cos(a), sa = Math.sin(a), b = l * 0.32;

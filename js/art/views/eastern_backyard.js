@@ -1,8 +1,7 @@
 // Porch views for eastern_backyard: an eastern hardwood forest with a creek and an old stone wall, and an Atlantic
 // salt marsh with a tidal creek, an osprey platform, a shingled cottage, dunes and the bay beyond.
 export default function views(h) {
-  const { W, mix, bumps, fir, rock, part, at, snowCol, along, snowOn, snowFir, litter, tuft, windowGlow, fireflies } = h;
-  const r1 = (n) => Math.round(n * 10) / 10;
+  const { W, mix, bumps, fir, rock, part, at, snowCol, along, snowOn, snowFir, litter, tuft, windowGlow, fireflies, r1 } = h;
   // many short strokes of one colour as a single path (marsh stems, twigs): light on the SVG
   function strokes(k, segs, col, w = 1, o = 1) {
     if (!segs.length) return;
