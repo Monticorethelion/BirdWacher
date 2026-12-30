@@ -486,7 +486,6 @@
 .st-fg small { font-size: .8125rem; color: var(--ink-soft); line-height: 1.1; }
 .st-fguests .st-hmore { align-self: center; justify-self: start; }
 .st-fg.rare small { color: var(--plum); font-weight: 700; }
-.st-fgb { flex: 0 0 auto; }
 .st-fgb svg { width: 36px; height: 36px; display: block; }
 .st-fgb.unknown svg { filter: brightness(0) opacity(.4); }
 .st-q { position: absolute; left: 0; right: 0; top: 8px; text-align: center; font: 700 1.3rem var(--font-hand); color: var(--cream); font-style: normal; text-shadow: 0 1px 2px rgba(0,0,0,.4); }
@@ -508,7 +507,7 @@
 .st-fnums { display: grid; grid-template-columns: 1fr 1fr; gap: 6px 10px; }
 .st-fnums > span { position: relative; display: flex; flex-direction: column; line-height: 1.05; }
 .st-fnums > span.wide { grid-column: 1 / -1; flex-direction: row; align-items: baseline; gap: 8px; }
-.st-fgb { position: relative; }
+.st-fgb { flex: 0 0 auto; position: relative; }
 .st-fc.dead { background-color: #fbeee8; }
 .st-fnums small { font-size: .8125rem; color: var(--pencil); }
 .st-fnums b { font: 700 1.3rem var(--font-hand); }

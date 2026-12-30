@@ -156,12 +156,11 @@
 /* the glint is a ready-made highlight that fades in and out: opacity costs nothing to animate, a filter redraws every frame */
 .jr-ks-ros::before { content: ''; position: absolute; inset: 1px; z-index: 2; border-radius: 50%; background: radial-gradient(circle at 38% 34%, rgba(255,248,214,.95), rgba(255,243,184,.35) 45%, transparent 70%); opacity: 0; animation: jr-glint 3.2s ease-in-out infinite; }
 @keyframes jr-glint { 0%, 70%, 100% { opacity: 0; } 80% { opacity: .85; } }
-.jr-nick { display: block; font-family: var(--font-hand); font-size: 1rem; line-height: 1.05; color: var(--plum); margin-top: 1px; }
+.jr-nick { display: block; font-family: var(--font-hand); font-size: 1rem; line-height: 1.05; color: var(--plum); margin-top: 1px; overflow-wrap: anywhere; }
 /* the keepsake rosette sits on the bottom-right corner: the last line of the caption keeps clear of it */
 .jr-entry[data-ks] .jr-nick, .jr-entry[data-ks] .jr-pol .jr-cap:last-child, .jr-entry[data-ks] .jr-sk-note { padding-inline: 24px; }
 .jr-nick.big { text-align: center; font-size: 1.2rem; margin: -2px 0 2px; }
 /* the names it goes by, and a pencilled "rename" under them; the editor opens in their place */
-.jr-nick { overflow-wrap: anywhere; }
 .jr-nickrow { display: flex; flex-direction: column; align-items: center; gap: 0; margin: -2px 0 4px; }
 .jr-nickrow .jr-nick.big { margin: 0; }
 .jr-nick-sex { font-family: var(--font-body, inherit); font-size: .9em; color: var(--ink-soft); }
@@ -295,10 +294,9 @@
 .jr-looks:has(> :nth-child(3)) { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }   /* winter goldfinch: summer, winter male, winter female */
 .jr-looks:has(> :nth-child(3)) svg { max-width: 100%; height: auto; }
 .jr-look { display: flex; flex-direction: column; align-items: center; padding: 6px 4px 8px; background: var(--cream); border: 1.5px dashed rgba(59,47,42,.25); border-radius: 4px; }
-.jr-look.seen { border-style: solid; border-color: rgba(59,47,42,.18); }
+.jr-look.seen { border-style: solid; border-color: rgba(59,47,42,.18); cursor: pointer; }
 .jr-look > svg { width: 104px; height: 104px; }
 .jr-look-note { margin: 6px 6px 0; font-family: var(--font-hand); font-size: 1.15rem; line-height: 1.25; color: var(--ink-soft); }
-.jr-look.seen { cursor: pointer; }
 .jr-look.picked { border-color: var(--berry); border-style: solid; }
 .jr-fem { position: absolute; left: 6px; top: 6px; z-index: 2; width: 22px; height: 22px; border-radius: 50%; background: #fbf6ea; color: #a03a5d; font: 700 15px/22px var(--font-body); text-align: center; box-shadow: 0 1px 2px rgba(59,47,42,.35); }
 .jr-pairmark { margin-left: 4px; font-style: normal; white-space: nowrap; }
@@ -540,13 +538,12 @@
   clip-path: polygon(0 3%, 9% 0, 24% 3%, 40% 0, 57% 3%, 74% 0, 90% 2%, 100% 0, 100% 97%, 88% 100%, 70% 97%, 52% 100%, 34% 97%, 16% 100%, 0 97%); }
 .jr-xscrap-k { display: block; font-family: var(--font-body); font-size: .8125rem; letter-spacing: .08em; text-transform: uppercase; color: var(--pencil); }
 .jr-xscrap.empty { background: none; box-shadow: none; clip-path: none; border: 2px dashed rgba(59,47,42,.22); color: var(--pencil); font-size: 1rem; padding: 4px 10px; }
-.jr-xsheet .jr-stat b small { font-size: .9rem; }
+.jr-xsheet .jr-stat b small { font-size: .9rem; display: inline-flex; align-items: center; gap: 1px; margin-left: 3px; white-space: nowrap; }
 /* each stat: the value on top, its caption under it in full (short, centred lines) */
 .jr-xsheet .jr-stat { display: flex; flex-direction: column; align-items: center; gap: 3px; min-width: 0; }
 .jr-xsheet .jr-stat span { line-height: 1.15; text-wrap: balance; }
 .jr-xsheet .jr-stat b { display: inline-flex; align-items: center; justify-content: center; flex-wrap: wrap; gap: 1px; }
 .jr-xsheet .jr-stat b svg { width: 17px; height: 17px; flex: none; }
-.jr-xsheet .jr-stat b small { display: inline-flex; align-items: center; gap: 1px; margin-left: 3px; white-space: nowrap; }
 .jr-xsheet .jr-stat b small svg { width: 15px; height: 15px; }
 .jr-xgo { display: block; min-height: 44px; margin: 16px auto 4px; }
 

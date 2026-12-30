@@ -149,7 +149,7 @@
 .tv-slots { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 4px 2px; }   /* two rows of six: every bird is a 44px target */
 .tv-slot { position: relative; display: flex; justify-content: center; }
 .tv-slot svg { width: 100%; max-width: 40px; height: auto; }
-.tv-slot.missing svg { filter: brightness(0); opacity: .2; }
+.tv-slot.missing svg { filter: brightness(0); opacity: .2; position: relative; }
 .tv-slot.home svg { filter: drop-shadow(0 1px 1px rgba(59,47,42,.35)); }
 .tv-slots-note { font-family: var(--font-hand); font-size: 1.1rem; color: var(--pencil); margin: 2px 2px 6px; line-height: 1.1; }
 .tv-dest-foot { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
@@ -166,7 +166,6 @@
 .tv-rar.r4 i, .tv-rar.r5 i { background: var(--sun); opacity: 1; box-shadow: 0 0 0 .5px rgba(59,47,42,.4); }
 .tv-slot { flex-direction: column; align-items: center; }
 .tv-slot.prize.missing::before { content: ''; position: absolute; left: 50%; top: 45%; width: 34px; height: 34px; margin: -17px 0 0 -17px; border-radius: 50%; background: radial-gradient(circle, rgba(242,193,78,.55), transparent 70%); }
-.tv-slot.missing svg { position: relative; }
 .tv-jar { position: relative; margin: 14px 2px 2px; padding: 12px 12px 8px; }
 .tv-jar .label { font-size: 1.2rem; margin: 0 0 4px; }
 .tv-jar .tv-tally b { display: inline-flex; align-items: center; gap: 3px; }
@@ -538,8 +537,7 @@ button.tv-slot:active { background: rgba(59,47,42,.08); }
 .tv-x-legend-art.sil svg { opacity: .28; }
 .tv-x-legend-art i { position: absolute; left: 50%; top: 46%; translate: -50% -50%; font: 700 1.8rem/1 var(--font-hand); font-style: normal; color: var(--berry); }
 .tv-x-legend-text { display: flex; flex-direction: column; min-width: 0; line-height: 1.15; }
-.tv-x-meter { display: flex; align-items: center; gap: 6px; margin: 4px 0 2px; }
-.tv-x-meter { flex-wrap: wrap; row-gap: 2px; }
+.tv-x-meter { display: flex; align-items: center; gap: 6px; margin: 4px 0 2px; flex-wrap: wrap; row-gap: 2px; }
 .tv-x-meter > span { font-size: .85rem; line-height: 1.1; color: var(--pencil); }
 .tv-x-legend .tv-hook-who { text-wrap: balance; }
 .tv-x-pips { display: inline-flex; gap: 3px; }
