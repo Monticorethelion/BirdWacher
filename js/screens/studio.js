@@ -1257,11 +1257,11 @@ function channelHTML(state, now) {
 function backstageHTML(state, now) {
   const info = E.channelInfo(state, now);
   if (!info.started) return startHTML(state, info);
-  return growHTML(state, info) + pantryHTML(state) + milestonesHTML(state, info) + gearHTML(state) + cameraHTML(state);
-}
-function milestonesHTML(state, info) {
-  const T = E.TUNING;
   const out = channelOutlook(state);
+  return growHTML(state, info) + pantryHTML(state) + milestonesHTML(state, info, out) + gearHTML(state, out) + cameraHTML(state);
+}
+function milestonesHTML(state, info, out) {
+  const T = E.TUNING;
   const prevSubs = info.milestonesReached ? T.milestones[info.milestonesReached - 1].subs : 0;
   const nm = info.nextMilestone;
   const mPct = nm ? Math.max(0, Math.min(1, (info.subscribers - prevSubs) / (nm.subs - prevSubs))) : 1;
@@ -1277,12 +1277,11 @@ function milestonesHTML(state, info) {
     <div class="st-ledger"><div class="label">The channel has paid me</div><div class="st-lamts">${rewardHTML(paid) || '<span class="note">nothing yet</span>'}</div></div>
   </section>`;
 }
-function gearHTML(state) {
-  const out = channelOutlook(state);
+function gearHTML(state, out) {
   const gear = STREAM_GEAR.map(id => {
     const it = ITEM_BY_ID[id]; const own = !!state.owned[id];
     let pay = '';
-    if (!own) { const gain = channelOutlook(state, [id]).fansPerHour - out.fansPerHour; pay = gain > 0.05 ? `<span class="st-gpay">+${gain.toFixed(1)} fans/h</span>` : ''; }
+    if (!own) { const gain = channelOutlook(state, [id], out.raw).fansPerHour - out.fansPerHour; pay = gain > 0.05 ? `<span class="st-gpay">+${gain.toFixed(1)} fans/h</span>` : ''; }
     return `<button class="st-gear ${own ? 'own' : ''}" data-go="shop" data-cat="camera" data-item="${id}">
       <span class="sticker">${itemSVG(id, { size: 44 })}</span><span class="st-gname">${esc(it.name)}</span><span class="st-gfx">+${Math.round(it.stream * 100)}% fans</span>${pay}
       ${own ? '<span class="st-gown">hooked up</span>' : `<span class="st-gown no">${icon('lock')} ${rewardHTML(it.price)}</span>`}</button>`;
@@ -1356,22 +1355,22 @@ const streamMultWith = (state, extra = []) => {
   for (const it of ITEMS) if (it.category === 'camera' && it.stream && (state.owned[it.id] || extra.includes(it.id))) m += it.stream;
   return m;
 };
+/** Fans an hour from the current stage layout without any camera gear. */
+function fansBare(state) {
+  try { return E.streamForecast(state).fansPerHour / Math.max(1, streamMultWith(state)); } catch { return 0; }
+}
 /**
  * Fans an hour while streaming the current stage layout, and when each coming milestone lands at that pace.
  * extra: camera gear ids to imagine owning. Used by the studio and by the shop's stream-gear cards.
+ * raw: another outlook's `raw`, to skip a second forecast of the same stage.
  */
-export function channelOutlook(state, extra = []) {
+export function channelOutlook(state, extra = [], raw = fansBare(state)) {
   const T = E.TUNING;
   const mult = streamMultWith(state, extra);
-  let raw = 0;
-  try {
-    const f = E.streamForecast(state);
-    raw = f.fansPerHour / Math.max(1, streamMultWith(state));
-  } catch {}
   const fansPerHour = raw * mult;
   const subs = state.channel.subscribers || 0;
   const next = T.milestones.slice(state.channel.milestone).map(m => ({ ...m, etaH: fansPerHour > 0.001 ? Math.max(0, m.subs - subs) / fansPerHour : Infinity }));
-  return { mult, fansPerHour, next, nextFeather: next.find(m => m.feathers) || null,
+  return { raw, mult, fansPerHour, next, nextFeather: next.find(m => m.feathers) || null,
     photoFans: (stars, rarity) => T.photoSubs * stars * rarity * mult };
 }
 /** Everything the channel has paid out so far: ad money plus every milestone bonus. */

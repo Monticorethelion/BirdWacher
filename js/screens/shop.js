@@ -219,7 +219,7 @@ function gearShort(state, it) {
     return bits.join(' · ');
   }
   if (it.stream) {
-    const now = channelOutlook(state), w = channelOutlook(state, state.owned[it.id] ? [] : [it.id]);
+    const now = channelOutlook(state), w = channelOutlook(state, state.owned[it.id] ? [] : [it.id], now.raw);
     if (state.owned[it.id]) return `+${Math.round(it.stream * 100)}% fans per bird`;
     const gain = w.fansPerHour - now.fansPerHour;
     return `+${Math.round(it.stream * 100)}% fans${gain > 0.05 ? ` ≈ +${gain.toFixed(1)}/h` : ''} → milestones sooner${it.autoPhoto ? ' · snaps birds while I\'m away' : ''}`;
@@ -454,7 +454,7 @@ function cameraPreviewHTML(state, it, row) {
       <div class="sh-camrow"><span>best shot</span>${owned ? stars(a.best) : `${stars(a.best)}<span class="sh-arrow">→</span>${stars(b.best)}`}</div></div>`;
   }
   if (it.stream && !row.owned) {
-    const a = channelOutlook(state), b = channelOutlook(state, [it.id]);
+    const a = channelOutlook(state), b = channelOutlook(state, [it.id], a.raw);
     const live = state.channel.started;
     const nf = a.nextFeather, bf = b.nextFeather;
     out += `<div class="sh-chpay"><div class="label">What it does for the feeder cam</div><ul>

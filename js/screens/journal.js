@@ -128,9 +128,16 @@ function silhouette(id, size, flip, props) {
   // The species' own shape, drawn as a dotted outline (filter + dot mask in CSS) with a "?" on top.
   return `<span class="jr-sil" style="width:${size}px;height:${size}px">${birdSVG(id, { pose: 'perch', size, flip, edge: false, ...(props === false ? { props } : {}) })}<b>?</b></span>`;
 }
+let pools = null;   // the arrival pools while a list is being drawn: asked for once, not once per bird
+/** Draw a list of birds with the same porch in mind for all of them. */
+function drawList(state, draw) {
+  pools = E.porchPools(state);
+  try { return draw(); } finally { pools = null; }
+}
+const needsOf = (state, id) => E.birdNeeds(state, id, state.lastTick, pools || undefined);
 function hintFor(state, id) {
   const b = BIRD_BY_ID[id];
-  const needs = E.birdNeeds(state, id);
+  const needs = needsOf(state, id);
   const fav = needs && needs.foods[0];
   const food = fav ? lc(itemName(fav.seedId)) : '';
   if (state.homeList.includes(id)) {
@@ -720,7 +727,7 @@ export function mount(el, ctx) {
     if (folded) return `<section class="jr-page jr-fold paper" data-region="${rid}" data-folded="1" style="${style}">${foldedHTML(state, rid)}</section>`;
     return `<section class="jr-page paper" data-region="${rid}" style="${style}">
         <header class="jr-rhead">${regionHeadHTML(state, rid)}</header>
-        <div class="jr-grid">${BIRDS_BY_REGION[rid].map(b => entryHTML(state, b.id)).join('')}</div>
+        <div class="jr-grid">${drawList(state, () => BIRDS_BY_REGION[rid].map(b => entryHTML(state, b.id)).join(''))}</div>
         ${expanded.has(rid) && foundIn(state, rid) === 0 && rid !== state.homeRegion ? `<button class="jr-refold btn small secondary" data-fold="${rid}">Fold this page away</button>` : ''}
       </section>`;
   }
@@ -853,7 +860,7 @@ export function mount(el, ctx) {
     const e = entryOf(state, id);
     const seen = !!(e && (e.seenHome || e.seenAway));
     const on = isEnabled(state, id);
-    const needs = E.birdNeeds(state, id);
+    const needs = needsOf(state, id);
     const trip = b.region !== state.homeRegion;
     let note = '';
     if (!on) note = 'staying away for now';
@@ -875,6 +882,7 @@ export function mount(el, ctx) {
     const onCount = list.filter(id => isEnabled(state, id)).length;
     const homeIds = list.filter(id => BIRD_BY_ID[id] && BIRD_BY_ID[id].region === state.homeRegion);
     const tripIds = list.filter(id => BIRD_BY_ID[id] && BIRD_BY_ID[id].region !== state.homeRegion);
+    const rows = ids => `<div class="jr-rows">${drawList(state, () => ids.map(id => rowHTML(state, id)).join(''))}</div>`;
     const notListed = BIRDS.length - list.length;
     body.innerHTML = `<section class="jr-listpage paper lined">
       <i class="tape mint"></i>
@@ -882,8 +890,8 @@ export function mount(el, ctx) {
       <p class="note jr-list-intro">Tick the birds you'd like to see. Switched-off birds stay in the journal, they just won't drop by. Hiding birds never makes a rare one come sooner.</p>
       <p class="jr-list-count"><b class="jr-on-count">${onCount}</b> of ${list.length} welcome</p>
       <h3 class="jr-list-h">From around home</h3>
-      <div class="jr-rows">${homeIds.map(id => rowHTML(state, id)).join('')}</div>
-      ${tripIds.length ? `<h3 class="jr-list-h">Brought home from trips</h3><div class="jr-rows">${tripIds.map(id => rowHTML(state, id)).join('')}</div>` : ''}
+      ${rows(homeIds)}
+      ${tripIds.length ? `<h3 class="jr-list-h">Brought home from trips</h3>${rows(tripIds)}` : ''}
       <p class="jr-list-status" role="status" hidden></p>
       ${notListed ? `<p class="note jr-list-foot">${notListed} more bird${notListed === 1 ? '' : 's'} can join this list: every trip brings one home.</p>` : '<p class="note jr-list-foot">Every bird that can visit a porch is on your list. What a porch.</p>'}
     </section>`;
@@ -921,7 +929,7 @@ export function mount(el, ctx) {
       </button>`;
     }
     const known = kindOf(state, id) !== 'unknown';
-    const st = known ? E.birdStatus(state, id) : null;
+    const st = known ? E.birdStatus(state, id, pools) : null;
     const mood = st && st.onHomeList && st.seenHome ? (MOOD_SHORT[st.keepsakeMood] || '') : '';
     const tag = !known ? 'unmet' : mood || (st && st.onHomeList ? 'not yet visited' : 'seen on a trip');
     return `<button class="jr-cell empty ${known ? 'known' : ''} ${mood ? 'm-' + st.keepsakeMood : ''}" data-id="${id}" data-ks="1" aria-label="${known ? `Empty slot for the ${esc(b.name)}'s keepsake${mood ? ', ' + mood : ''}` : 'Empty slot for an unmet bird'}">
@@ -937,7 +945,7 @@ export function mount(el, ctx) {
       const n = c.byRegion[rid].keepsakes;
       parts.push(`<section class="jr-sbox" data-region="${rid}">
         <h3 class="jr-box-title"><span>${esc(r.name)}</span><small>${n}/${c.byRegion[rid].total}</small></h3>
-        <div class="jr-box-frame"><div class="jr-box-grid">${BIRDS_BY_REGION[rid].map(b => cellHTML(state, b.id)).join('')}</div></div>
+        <div class="jr-box-frame"><div class="jr-box-grid">${drawList(state, () => BIRDS_BY_REGION[rid].map(b => cellHTML(state, b.id)).join(''))}</div></div>
       </section>`);
       for (const b of BIRDS_BY_REGION[rid]) sigs[b.id] = entrySig(state, b.id);
     }
