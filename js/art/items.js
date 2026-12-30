@@ -37,6 +37,7 @@
 // per call.
 
 import { owlDoorwaySVG } from './owl.js';
+import { f, rngFrom, hex2rgb, shade, lum, pathD } from './paper.js';
 
 const VB = 120;
 let UID = 0;
@@ -53,43 +54,6 @@ const C = {
   metal: '#b9c0bd', metalD: '#7f8a8a', iron: '#4a4f55', stone: '#c9c5b8', stoneD: '#a5a091',
   terra: '#c9744a', terraL: '#dd9068', sand: '#e6cf9a', seed: '#dab765', cream: '#f4e7c8',
 };
-
-// ───────────────────────── helpers ─────────────────────────
-const f = (n) => String(Math.round(n * 10) / 10);
-function rngFrom(str) {
-  let h = 1779033703 ^ str.length;
-  for (let i = 0; i < str.length; i++) { h = Math.imul(h ^ str.charCodeAt(i), 3432918353); h = (h << 13) | (h >>> 19); }
-  let a = h >>> 0;
-  return () => { a = (a + 0x6d2b79f5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
-}
-function hex2rgb(h) {
-  h = h.replace('#', '');
-  if (h.length === 3) h = [...h].map((x) => x + x).join('');
-  const n = parseInt(h, 16);
-  return [(n >> 16) & 255, (n >> 8) & 255, n & 255];
-}
-function shade(h, a) {
-  const rgb = hex2rgb(h);
-  const t = a < 0 ? [42, 31, 26] : [255, 252, 244];
-  const k = Math.abs(a);
-  return '#' + rgb.map((v, i) => Math.round(v + (t[i] - v) * k).toString(16).padStart(2, '0')).join('');
-}
-const lum = (h) => { const [r, g, b] = hex2rgb(h); return (0.299 * r + 0.587 * g + 0.114 * b) / 255; };
-
-// Smooth path through points; a point [x, y, 1] is a sharp scissor corner.
-function pathD(pts, closed = true) {
-  const n = pts.length;
-  const g = (i) => (closed ? pts[(i + n) % n] : pts[Math.max(0, Math.min(n - 1, i))]);
-  let d = `M${f(pts[0][0])} ${f(pts[0][1])}`;
-  const segs = closed ? n : n - 1;
-  for (let i = 0; i < segs; i++) {
-    const p0 = g(i - 1), p1 = g(i), p2 = g(i + 1), p3 = g(i + 2);
-    const c1 = p1[2] ? p1 : [p1[0] + (p2[0] - p0[0]) / 6, p1[1] + (p2[1] - p0[1]) / 6];
-    const c2 = p2[2] ? p2 : [p2[0] - (p3[0] - p1[0]) / 6, p2[1] - (p3[1] - p1[1]) / 6];
-    d += `C${f(c1[0])} ${f(c1[1])} ${f(c2[0])} ${f(c2[1])} ${f(p2[0])} ${f(p2[1])}`;
-  }
-  return d + (closed ? 'Z' : '');
-}
 
 // The drawing kit handed to every item painter.
 function kit(id, lit = false) {
@@ -1294,7 +1258,6 @@ const RING_Y = { porch_swing: 3.6 };
 /** The point of the box (fractions) that sits on the hook ('hang') or on the floor point ('floor'). */
 export const ITEM_ANCHOR = Object.fromEntries(Object.entries(ITEM_MOUNT).map(([id, m]) => [id,
   m === 'hang' ? { x: 0.5, y: (RING_Y[id] ?? 6.5) / VB } : { x: FOOT[id][0] / VB, y: FOOT[id][1] / VB }]));
-
 
 function unknownItem(k) {
   k.R(24, 30, 72, 66, C.kraft, { r: 4 });

@@ -5,6 +5,8 @@
 //     kind 'peony' (thin rays from a bright flash, a star at each tip), 'willow' (long drooping trails) or 'ring' (a thin hoop of dots)
 //   FIREWORK_COLORS.new_year -> the palettes a holiday's bursts pick from
 
+import { f, rngFnv } from './paper.js';
+
 export const FIREWORK_COLORS = {
   bonfire_night: [['#e0403a', '#ffd76a'], ['#5ad06a', '#ffffff'], ['#c86ae0', '#ffd76a'], ['#ffd76a', '#ffffff'], ['#5a9ae0', '#ffffff']],   // far off over the village
   fourth_of_july: [['#e0403a', '#fff6dc'], ['#ffffff', '#5a7ae0'], ['#5a7ae0', '#ffffff'], ['#f05a4a', '#ffffff'], ['#ffffff', '#e0403a']],   // red, white and blue (Monti: "New year's and fourth of July could use similar fireworks")
@@ -22,12 +24,9 @@ export function fireworkTrailSVG(color = '#ffd76a', uid = 'fwt') {
     + `<circle cx="2.4" cy="20" r="1.1" fill="${color}" opacity=".8"/><circle cx="9.6" cy="29" r=".9" fill="${color}" opacity=".6"/></svg>`;
 }
 
-function rng(seed) { let a = 2166136261 >>> 0; for (const ch of String(seed)) a = Math.imul(a ^ ch.charCodeAt(0), 16777619); return () => { a = (a + 0x6d2b79f5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
-const f = (n) => String(Math.round(n * 10) / 10);
-
 export function fireworkSVG({ seed = 1, colors = FIREWORK_COLORS.new_year[0], kind = 'peony' } = {}) {
   // cut-paper sparks: each petal is a tapered paper shape with a cream edge, so a burst reads at phone size
-  const r = rng(seed), [c1, c2] = colors, edge = '#fff6dc';
+  const r = rngFnv(seed), [c1, c2] = colors, edge = '#fff6dc';
   const n = kind === 'ring' ? 18 : kind === 'peony' ? 18 + Math.floor(r() * 4) : 12 + Math.floor(r() * 4);
   let under = '', s = '';
   for (let i = 0; i < n; i++) {

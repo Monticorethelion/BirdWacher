@@ -22,6 +22,7 @@
 
 import { BIRD_BY_ID } from '../data/birds.js';
 import { isOwl, owlSVG, owlAnchor, owlSignaturePose, OWL_KEEPSAKES, OWL_VARIANTS } from './owl.js'; // owls are drawn by their own module (js/art/owl.js)
+import { f, rngFrom, shade, lum, rot, hsl, fromHsl, pathD, edgeOf, outlined as o, lined as ln, shine } from './paper.js';
 
 export const BIRD_POSES = ['perch', 'peck', 'sing', 'fluff', 'fly', 'sleep'];
 
@@ -44,44 +45,8 @@ let BATHIN = null; // what the bird is sitting in on the porch: 'water' (a bird 
 let LVL = 0; // while drawing body marks: how far (deg) this pose tips the body from its resting tilt (see a mark's lvl)
 
 // ───────────────────────── small helpers ─────────────────────────
-const f = (n) => String(Math.round(n * 10) / 10);
-function rngFrom(str) {
-  let h = 1779033703 ^ str.length;
-  for (let i = 0; i < str.length; i++) { h = Math.imul(h ^ str.charCodeAt(i), 3432918353); h = (h << 13) | (h >>> 19); }
-  let a = h >>> 0;
-  return () => { a = (a + 0x6d2b79f5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
-}
 const J = (amt) => (RND() - 0.5) * 2 * amt;
-function hex2rgb(h) {
-  h = h.replace('#', '');
-  if (h.length === 3) h = [...h].map((x) => x + x).join('');
-  const n = parseInt(h, 16);
-  return [(n >> 16) & 255, (n >> 8) & 255, n & 255];
-}
-function shade(h, a) {
-  const rgb = hex2rgb(h);
-  const t = a < 0 ? [42, 31, 26] : [255, 252, 244];
-  const k = Math.abs(a);
-  return '#' + rgb.map((v, i) => Math.round(v + (t[i] - v) * k).toString(16).padStart(2, '0')).join('');
-}
-function lum(h) { const [r, g, b] = hex2rgb(h); return (0.299 * r + 0.587 * g + 0.114 * b) / 255; }
-const edge = (fill) => (lum(fill) < 0.27 ? shade(fill, LOD ? 0.42 : 0.22) : shade(fill, LOD ? -0.4 : -0.3));
-function rot(x, y, deg) { const a = deg * D2R, c = Math.cos(a), s = Math.sin(a); return [x * c - y * s, x * s + y * c]; }
-
-// Smooth closed/open path through points. A point [x, y, 1] is a sharp (scissor-cut) corner.
-function pathD(pts, closed = true) {
-  const n = pts.length;
-  const g = (i) => (closed ? pts[(i + n) % n] : pts[Math.max(0, Math.min(n - 1, i))]);
-  let d = `M${f(pts[0][0])} ${f(pts[0][1])}`;
-  const segs = closed ? n : n - 1;
-  for (let i = 0; i < segs; i++) {
-    const p0 = g(i - 1), p1 = g(i), p2 = g(i + 1), p3 = g(i + 2);
-    const c1 = p1[2] ? p1 : [p1[0] + (p2[0] - p0[0]) / 6, p1[1] + (p2[1] - p0[1]) / 6];
-    const c2 = p2[2] ? p2 : [p2[0] - (p3[0] - p1[0]) / 6, p2[1] - (p3[1] - p1[1]) / 6];
-    d += `C${f(c1[0])} ${f(c1[1])} ${f(c2[0])} ${f(c2[1])} ${f(p2[0])} ${f(p2[1])}`;
-  }
-  return d + (closed ? 'Z' : '');
-}
+const edge = (fill) => edgeOf(fill, LOD);
 const wob = (pts, a = 0.4) => pts.map((p) => [p[0] + J(a), p[1] + J(a), p[2]]);
 
 // A "space" maps normalised part coordinates into drawing units.
@@ -504,7 +469,6 @@ const SPECIES = {
     tail: { c: K, t: 'fan', n: 5, len: 23, w0: 5.2, w1: 5.2, tip: 0, end: 'notch', um: [{ c: W, p: [[0.64, 1.4, 1], [0.9, 1.4, 1], [0.92, -0.1], [0.68, -0.1]] }] }, // cut as feathers, the central pair a little short so the end is softly notched; the white inner web near the tip of the outer feather shows only as a corner on the underside
   },
 
-
   // ───────── pacific_coast ─────────
   dark_eyed_junco: {
     bw: 23, bh: 21.5, hr: 16, tilt: 14, leg: 7, hy: 0.56, legC: '#c08a7a',
@@ -711,7 +675,6 @@ const SPECIES = {
       fm: [oval('#6e8a3c', 0.14, -0.2, 0.3, 0.3, 0.8), { c: W, p: [[0.06, -0.12, 1], [0.3, -0.18], [0.56, -0.14, 1], [0.3, -0.1]] }, { c: W, p: [[0.08, 0.1, 1], [0.34, 0.04], [0.62, 0.08, 1], [0.34, 0.14]] }] }, // flight: olive coverts, two white bars running out along the wing
     tail: { c: '#4e5258', t: 'fan', n: 5, len: 17, w0: 3.8, w1: 4.6, tip: 0, om: [{ c: W, p: [[0.36, -0.15, 1], [0.6, -0.42], [0.9, -0.36, 1], [0.9, 0.5, 1], [0.36, 0.5, 1]] }], um: [{ c: W, p: [[0.3, 0.2, 1], [0.6, -0.2], [0.94, -0.3, 1], [0.94, 1.4, 1], [0.3, 1.4, 1]] }], droop: 6 }, // cut as feathers, narrowing into the rump with rounded tips; a white panel in the outer feathers, showing along the lower edge of the folded tail and on both sides when it spreads in flight
   },
-
 
   // ───────── desert_canyon ─────────
   gambels_quail: {
@@ -1310,10 +1273,6 @@ const SPECIES = {
     fit: [0.95, 0],
   },
 
-
-
-
-
   // ───────── outback_station ─────────
   galah: {
     ...PARROT, legC: '#7a7a80',
@@ -1521,9 +1480,6 @@ const SPECIES = {
     tail: { c: '#2a7a6e', len: 40, w0: 6.4, w1: 3.0, end: 'point', droop: -2, marks: MULGA_TAIL('#4a7ad8', '#24406a', '#3a86b0') }, // a long graduated tail, one tapering wedge broad at the base: the central pair longest, dark blue-green; the outer ones stepping shorter, blue, tipped white
   },
 
-
-
-
 };
 // ───────────────────────── plumage variants ─────────────────────────
 // birdSVG(id, { variant }) swaps plumage for a second look of the same species: most often the female, sometimes a
@@ -1648,18 +1604,6 @@ function mapColors(v, fn) {
   if (v && typeof v === 'object') { const o = {}; for (const k of Object.keys(v)) o[k] = mapColors(v[k], fn); return o; }
   return v;
 }
-function hsl(h) {
-  const [r, g, b] = hex2rgb(h).map((x) => x / 255), mx = Math.max(r, g, b), mn = Math.min(r, g, b), l = (mx + mn) / 2;
-  if (mx === mn) return [0, 0, l];
-  const d = mx - mn, s = l > 0.5 ? d / (2 - mx - mn) : d / (mx + mn);
-  const hh = mx === r ? (g - b) / d + (g < b ? 6 : 0) : mx === g ? (b - r) / d + 2 : (r - g) / d + 4;
-  return [hh * 60, s, l];
-}
-function fromHsl(hh, s, l) {
-  const q = l < 0.5 ? l * (1 + s) : l + s - l * s, p = 2 * l - q;
-  const ch = (t) => { t = (t + 360) % 360 / 360; if (t < 1 / 6) return p + (q - p) * 6 * t; if (t < 0.5) return q; if (t < 2 / 3) return p + (q - p) * (2 / 3 - t) * 6; return p; };
-  return '#' + [ch(hh + 120), ch(hh), ch(hh - 120)].map((x) => Math.round(Math.max(0, Math.min(1, x)) * 255).toString(16).padStart(2, '0')).join('');
-}
 // leucistic: lift every colour most of the way to warm cream, keeping a little of its own hue and its lightness order
 // Leucism takes out melanin only (the blacks, browns and greys); the carotenoid yellows, oranges and reds stay, a little
 // softened. So a leucistic oriole is still orange and a leucistic goldfinch still yellow, on a cream ground.
@@ -1701,7 +1645,6 @@ function morphCfg(c, morph, id) {
 }
 /** The extra looks a species can show: [{ id: 'f' | 'juv' | 'blue', label }]. Empty for species with one look. */
 export function birdVariants(speciesId) { return Object.entries(VARIANTS[speciesId] || OWL_VARIANTS[speciesId] || {}).map(([id, v]) => ({ id, label: v.label })); }
-
 
 // ───────────────────────── part builders ─────────────────────────
 function tailSVG(tc, ax, ay, droop, fan, uid) {
@@ -3286,9 +3229,6 @@ export function birdSVG(speciesId, { pose = 'perch', size = 96, flip = false, gi
 }
 
 // ───────────────────────── keepsakes ─────────────────────────
-const o = (fill, st, w = 1.3) => `fill="${fill}" stroke="${st}" stroke-width="${w}" stroke-linejoin="round" stroke-linecap="round"`;
-const ln = (st, w = 1.2) => `fill="none" stroke="${st}" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round"`;
-const shine = (d, w = 1.6, op = 0.7) => `<path d="${d}" fill="none" stroke="#fff" stroke-opacity="${op}" stroke-width="${w}" stroke-linecap="round"/>`;
 // a little feather lying on the diagonal, coloured base -> tip by hard-edged bands
 function featherK(u, stops, st, shaft = '#fff7e6') {
   const g = stops.map(([off, col], i) => `<stop offset="${off}" stop-color="${col}"/>` + (stops[i + 1] ? `<stop offset="${stops[i + 1][0]}" stop-color="${col}"/>` : '')).join('');

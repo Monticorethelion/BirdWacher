@@ -5,7 +5,8 @@
 //   dragonSVG({ flip = false, phase = 0 }) -> SVG string, viewBox -10 -34 264 96, width/height 100%
 //   phase shifts the body's wave, so two passes don't look alike
 
-const f = (n) => String(Math.round(n * 10) / 10);
+import { f } from './paper.js';
+
 const RED = '#c4302a', RED_D = '#8a1f1c', RED_L = '#de5a40', GOLD = '#d9a93a', GOLD_D = '#9a7420', CREAM = '#f6ead0';
 
 function segment(x, y, r, i) {

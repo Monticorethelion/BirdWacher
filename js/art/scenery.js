@@ -57,6 +57,7 @@
 
 import { ITEM_MOUNT, ITEM_ANCHOR } from './items.js';
 import { VIEW_ART_MODULES } from './views/index.js';
+import { f, rngFrom, hex2rgb, mix, rngFnv, pathD } from './paper.js';
 
 const W = 390, H = 560;
 const RAIL_Y = 344, FLOOR_Y = 428;
@@ -137,24 +138,6 @@ export function porchPlacement(itemId, spot = 0, { width } = {}) {
 }
 
 // ───────────────────────── colour ─────────────────────────
-const f = (n) => String(Math.round(n * 10) / 10);
-function rngFrom(str) {
-  let h = 1779033703 ^ str.length;
-  for (let i = 0; i < str.length; i++) { h = Math.imul(h ^ str.charCodeAt(i), 3432918353); h = (h << 13) | (h >>> 19); }
-  let a = h >>> 0;
-  return () => { a = (a + 0x6d2b79f5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
-}
-function hex2rgb(h) {
-  h = h.replace('#', '');
-  if (h.length === 3) h = [...h].map((x) => x + x).join('');
-  const n = parseInt(h, 16);
-  return [(n >> 16) & 255, (n >> 8) & 255, n & 255];
-}
-function mix(a, b, t) {
-  const A = hex2rgb(a), B = hex2rgb(b);
-  return '#' + A.map((v, i) => Math.round(v + (B[i] - v) * t).toString(16).padStart(2, '0')).join('');
-}
-
 // How each time of day stains the paper, and the sky (top -> horizon).
 const MOOD = {
   dawn: { c1: '#f6b9a4', a1: 0.18, c2: '#8a86c4', a2: 0.08, sky: ['#b3bfe0', '#d6c2d8', '#f4cdb9', '#fde3b8'], cloud: '#fbe6dc', glow: '#fff1c9' },
@@ -197,19 +180,16 @@ function kit(seed, tod, season = null, rid = null, { stainAt = 1, grade = true, 
   const gradeFn = SS && (SS.map || SS.rules) ? makeGrade(SS) : null;
   const stainFn = SS?.stain ? (c) => mix(c, SS.stain[0], SS.stain[1] * stainAt) : null;
   let G = grade ? gradeFn : null;
-  const T = !SS ? (c) => (c[0] === '#' ? mix(mix(c, m.c1, m.a1), m.c2, m.a2) : c)
-    : (c) => { if (c[0] !== '#') return c; if (G) c = G(c); if (stainFn) c = stainFn(c); return mix(mix(c, m.c1, m.a1), m.c2, m.a2); };
-  const dstr = (pts, smooth) => {
-    if (!smooth) return 'M' + pts.map((p) => `${f(p[0])} ${f(p[1])}`).join('L') + 'Z';
-    const n = pts.length; let d = `M${f(pts[0][0])} ${f(pts[0][1])}`;
-    for (let i = 0; i < n; i++) {
-      const p0 = pts[(i - 1 + n) % n], p1 = pts[i], p2 = pts[(i + 1) % n], p3 = pts[(i + 2) % n];
-      const c1 = p1[2] ? p1 : [p1[0] + (p2[0] - p0[0]) / 6, p1[1] + (p2[1] - p0[1]) / 6];
-      const c2 = p2[2] ? p2 : [p2[0] - (p3[0] - p1[0]) / 6, p2[1] - (p3[1] - p1[1]) / 6];
-      d += `C${f(c1[0])} ${f(c1[1])} ${f(c2[0])} ${f(c2[1])} ${f(p2[0])} ${f(p2[1])}`;
-    }
-    return d + 'Z';
+  // a colour as it looks in this light; the same few come up again and again, so each is worked out once per state of G
+  const stained = [new Map(), new Map()];
+  const T = (c) => {
+    if (c[0] !== '#') return c;
+    const known = stained[G ? 1 : 0];
+    let t = known.get(c);
+    if (!t) { t = G ? G(c) : c; if (stainFn) t = stainFn(t); known.set(c, t = mix(mix(t, m.c1, m.a1), m.c2, m.a2)); }
+    return t;
   };
+  const dstr = (pts, smooth) => (smooth ? pathD(pts) : 'M' + pts.map((p) => `${f(p[0])} ${f(p[1])}`).join('L') + 'Z');
   const put = (d, fill, opt = {}) => {
     let s = '';
     if (opt.sh !== false) s += `<path d="${d}" transform="translate(${opt.sx ?? 1.4} ${opt.sy ?? 2.2})" fill="#1f1820" opacity="${opt.so ?? 0.15}"/>`;
@@ -1420,7 +1400,6 @@ const NEW_YEAR = {
     return true;   // its own white string lights in place of the warm porch lights
   },
 };
-
 
 // ── Valentine's Day, Lunar New Year and Easter (batch 1 of the rest, Monti 2026-12-25: "Let's implement the other
 // holidays and hats too please"). Each keeps to what New Year's taught: one clear focal piece hung from the middle of
@@ -2986,12 +2965,6 @@ export function porchSVG({ regionId, timeOfDay = 'day', season, rail = true, lig
 
 // ───────────────────────── feeder cam backdrops ─────────────────────────
 const CAM_TOD = { dawn: ['#f6b9a4', 0.18], day: null, dusk: ['#e0805a', 0.22], night: ['#1b2550', 0.5] };
-function camRnd(seed) { let a = 2166136261 >>> 0; for (const ch of String(seed)) a = Math.imul(a ^ ch.charCodeAt(0), 16777619); return () => { a = (a + 0x6d2b79f5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
-function camMix(a, b, k) {
-  const p = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16));
-  const A = p(a), B = p(b);
-  return '#' + A.map((v, i) => Math.round(v + (B[i] - v) * k).toString(16).padStart(2, '0')).join('');
-}
 const CAM_PAL = {
   eastern_backyard: { sky: '#bfdcec', ground: '#7fa468', accent: '#c8452f' }, pacific_coast: { sky: '#c3d6d8', ground: '#4f7566', accent: '#e2903a' },
   desert_canyon: { sky: '#f3d2a2', ground: '#9a8a5a', accent: '#3f9a94' }, english_hedgerow: { sky: '#cfd9dc', ground: '#6f9160', accent: '#d9673c' },
@@ -3016,48 +2989,48 @@ export function camPlaceSVG(locationId = 'backyard', { regionId = 'eastern_backy
   const key = `${locationId}|${regionId}|${timeOfDay}`;
   if (placeCache.has(key)) return placeCache.get(key);
   const pal = CAM_PAL[regionId] || CAM_PAL.eastern_backyard;
-  const r = camRnd('place' + key), id = 'cp' + (++UID);
+  const r = rngFnv('place' + key), id = 'cp' + (++UID);
   const WD = 400, HT = 300;
   const green = pal.ground;
   let sky1, sky2, far = '', mid = '', near = '', glow = '#fffbe8', extraDefs = '', top = '';
   if (locationId === 'woodland_edge') {
     // a bright, warm meadow: the sun low on the right, the tree line far off, a berry hedge, a sea of tall grass
-    sky1 = camMix(pal.sky, '#fff2c4', 0.45); sky2 = camMix(pal.sky, '#f6e3a4', 0.35); glow = '#fff1b0';
+    sky1 = mix(pal.sky, '#fff2c4', 0.45); sky2 = mix(pal.sky, '#f6e3a4', 0.35); glow = '#fff1b0';
     extraDefs = `<radialGradient id="${id}sun" cx=".78" cy=".12" r=".6"><stop offset="0" stop-color="#fff7d6" stop-opacity=".95"/><stop offset=".35" stop-color="#ffe9a0" stop-opacity=".45"/><stop offset="1" stop-color="#ffe9a0" stop-opacity="0"/></radialGradient>`;
     far += `<rect width="${WD}" height="${HT}" fill="url(#${id}sun)"/>`;
-    const line = camMix(green, '#4a6a3a', 0.35);
-    for (let i = 0; i < 12; i++) far += `<ellipse cx="${i * 36 + r() * 16}" cy="${78 + r() * 18}" rx="${26 + r() * 18}" ry="${30 + r() * 16}" fill="${camMix(line, sky1, 0.25 + r() * 0.2)}"/>`;
-    far += `<rect x="0" y="92" width="${WD}" height="210" fill="${camMix(green, '#e3cf86', 0.45)}"/>`;
+    const line = mix(green, '#4a6a3a', 0.35);
+    for (let i = 0; i < 12; i++) far += `<ellipse cx="${i * 36 + r() * 16}" cy="${78 + r() * 18}" rx="${26 + r() * 18}" ry="${30 + r() * 16}" fill="${mix(line, sky1, 0.25 + r() * 0.2)}"/>`;
+    far += `<rect x="0" y="92" width="${WD}" height="210" fill="${mix(green, '#e3cf86', 0.45)}"/>`;
     // the hedge: a long rounded band, dark green, white blossom and red berries
-    const hedge = camMix(green, '#2f4f26', 0.35);
-    for (let i = 0; i < 14; i++) mid += `<ellipse cx="${i * 31 + r() * 10}" cy="${118 + r() * 8}" rx="${24 + r() * 10}" ry="${22 + r() * 8}" fill="${camMix(hedge, '#5d7f3c', r() * 0.4)}"/>`;
+    const hedge = mix(green, '#2f4f26', 0.35);
+    for (let i = 0; i < 14; i++) mid += `<ellipse cx="${i * 31 + r() * 10}" cy="${118 + r() * 8}" rx="${24 + r() * 10}" ry="${22 + r() * 8}" fill="${mix(hedge, '#5d7f3c', r() * 0.4)}"/>`;
     for (let i = 0; i < 26; i++) mid += `<circle cx="${r() * WD}" cy="${102 + r() * 34}" r="${2 + r() * 2.2}" fill="${i % 3 ? '#c8452f' : '#fbf6ea'}"/>`;
-    mid += `<rect x="0" y="134" width="${WD}" height="170" fill="${camMix(green, '#d8c070', 0.5)}"/>`;
+    mid += `<rect x="0" y="134" width="${WD}" height="170" fill="${mix(green, '#d8c070', 0.5)}"/>`;
     // tall grass blades and seed heads, golden in the sun, poppies and cornflowers among them
     for (let i = 0; i < 70; i++) {
       const x = r() * WD, b = 150 + r() * 110, h = 40 + r() * 70, lean = (r() - 0.5) * 22;
-      near += `<path d="M${x.toFixed(1)} ${b.toFixed(1)} q${(lean / 2).toFixed(1)} ${(-h / 2).toFixed(1)} ${lean.toFixed(1)} ${(-h).toFixed(1)}" stroke="${camMix('#c9b25a', green, r() * 0.6)}" stroke-width="${(2 + r() * 2.4).toFixed(1)}" fill="none" stroke-linecap="round"/>`;
+      near += `<path d="M${x.toFixed(1)} ${b.toFixed(1)} q${(lean / 2).toFixed(1)} ${(-h / 2).toFixed(1)} ${lean.toFixed(1)} ${(-h).toFixed(1)}" stroke="${mix('#c9b25a', green, r() * 0.6)}" stroke-width="${(2 + r() * 2.4).toFixed(1)}" fill="none" stroke-linecap="round"/>`;
       if (i % 4 === 0) near += `<ellipse cx="${(x + lean).toFixed(1)}" cy="${(b - h).toFixed(1)}" rx="2.6" ry="6" fill="#e6cf7a" transform="rotate(${(lean).toFixed(0)} ${(x + lean).toFixed(1)} ${(b - h).toFixed(1)})"/>`;
     }
     for (let i = 0; i < 16; i++) near += `<circle cx="${(r() * WD).toFixed(1)}" cy="${(140 + r() * 80).toFixed(1)}" r="${(3 + r() * 3).toFixed(1)}" fill="${['#d9452f', '#5b7fd1', '#fbf6ea', '#e0553a'][i % 4]}"/>`;
     top = `<rect width="${WD}" height="${HT}" fill="#ffe9a0" opacity=".12"/>`;
   } else if (locationId === 'deep_forest') {
     // dim and green: trunks of every width running out of the top of the frame, a fern floor, light slanting in
-    sky1 = camMix(pal.sky, '#3c5a46', 0.72); sky2 = camMix(green, '#1f2f22', 0.6); glow = '#f4f0b4';
-    far += `<rect width="${WD}" height="${HT}" fill="${camMix(green, '#24352a', 0.55)}"/>`;
-    for (let i = 0; i < 14; i++) { const x = i * 30 + r() * 14, w = 6 + r() * 12; far += `<rect x="${x.toFixed(1)}" y="-10" width="${w.toFixed(1)}" height="230" fill="${camMix('#3a3a30', sky1, 0.35 + r() * 0.3)}"/>`; }
-    for (let i = 0; i < 10; i++) far += `<ellipse cx="${r() * WD}" cy="${10 + r() * 50}" rx="${50 + r() * 40}" ry="${24 + r() * 16}" fill="${camMix(green, '#1f3020', 0.35 + r() * 0.2)}"/>`;
+    sky1 = mix(pal.sky, '#3c5a46', 0.72); sky2 = mix(green, '#1f2f22', 0.6); glow = '#f4f0b4';
+    far += `<rect width="${WD}" height="${HT}" fill="${mix(green, '#24352a', 0.55)}"/>`;
+    for (let i = 0; i < 14; i++) { const x = i * 30 + r() * 14, w = 6 + r() * 12; far += `<rect x="${x.toFixed(1)}" y="-10" width="${w.toFixed(1)}" height="230" fill="${mix('#3a3a30', sky1, 0.35 + r() * 0.3)}"/>`; }
+    for (let i = 0; i < 10; i++) far += `<ellipse cx="${r() * WD}" cy="${10 + r() * 50}" rx="${50 + r() * 40}" ry="${24 + r() * 16}" fill="${mix(green, '#1f3020', 0.35 + r() * 0.2)}"/>`;
     // nearer trunks: wide, dark, with moss up their feet
     for (const [x, w] of [[-10, 46], [96, 26], [262, 34], [352, 58]]) {
-      const bark = camMix('#3e3226', green, 0.12 + r() * 0.1);
-      mid += `<rect x="${x}" y="-10" width="${w}" height="250" fill="${bark}"/><rect x="${x + w * 0.65}" y="-10" width="${w * 0.2}" height="250" fill="${camMix(bark, '#c9d9a0', 0.18)}"/>`;
-      mid += `<ellipse cx="${x + w / 2}" cy="218" rx="${w * 0.75}" ry="26" fill="${camMix('#6f8f4a', green, 0.4)}"/>`;
+      const bark = mix('#3e3226', green, 0.12 + r() * 0.1);
+      mid += `<rect x="${x}" y="-10" width="${w}" height="250" fill="${bark}"/><rect x="${x + w * 0.65}" y="-10" width="${w * 0.2}" height="250" fill="${mix(bark, '#c9d9a0', 0.18)}"/>`;
+      mid += `<ellipse cx="${x + w / 2}" cy="218" rx="${w * 0.75}" ry="26" fill="${mix('#6f8f4a', green, 0.4)}"/>`;
     }
-    mid += `<rect x="0" y="206" width="${WD}" height="100" fill="${camMix(green, '#2e4426', 0.45)}"/>`;
-    for (let i = 0; i < 12; i++) mid += `<ellipse cx="${r() * WD}" cy="${200 + r() * 30}" rx="${22 + r() * 30}" ry="${10 + r() * 10}" fill="${camMix('#6f8f4a', '#34502c', r())}"/>`;
+    mid += `<rect x="0" y="206" width="${WD}" height="100" fill="${mix(green, '#2e4426', 0.45)}"/>`;
+    for (let i = 0; i < 12; i++) mid += `<ellipse cx="${r() * WD}" cy="${200 + r() * 30}" rx="${22 + r() * 30}" ry="${10 + r() * 10}" fill="${mix('#6f8f4a', '#34502c', r())}"/>`;
     // ferns on the floor behind the setup
     for (let i = 0; i < 9; i++) {
-      const x = 20 + i * 44 + r() * 16, y = 214 + r() * 10, sc = 0.9 + r() * 0.6, col = camMix('#6f9a4a', green, r() * 0.5);
+      const x = 20 + i * 44 + r() * 16, y = 214 + r() * 10, sc = 0.9 + r() * 0.6, col = mix('#6f9a4a', green, r() * 0.5);
       for (let k = -2; k <= 2; k++) near += `<path d="M${x.toFixed(0)} ${y.toFixed(0)} q${(k * 10 * sc).toFixed(1)} ${(-30 * sc).toFixed(1)} ${(k * 26 * sc).toFixed(1)} ${(-34 * sc + Math.abs(k) * 10).toFixed(1)}" stroke="${col}" stroke-width="${(5 * sc).toFixed(1)}" fill="none" stroke-linecap="round"/>`;
     }
     // shafts of light slanting down from the canopy, and motes in them
@@ -3084,111 +3057,111 @@ export function camPlaceSVG(locationId = 'backyard', { regionId = 'eastern_backy
 function camGardenScene(regionId, pal, r, { far = '', mid = '', near = '' } = {}) {
   const WD = 400, green = pal.ground;
   let sky1, sky2;
-  const spire = (x, base, h, col) => { let o = `<rect x="${x - 2}" y="${base - h}" width="4" height="${h}" fill="${camMix(green, '#3d5a32', 0.3)}"/>`; for (let k = 0; k < 6; k++) o += `<circle cx="${x + (k % 2 ? 5 : -5)}" cy="${base - h + 8 + k * h / 7}" r="${9 - k * 0.6}" fill="${col}"/>`; return o; };
+  const spire = (x, base, h, col) => { let o = `<rect x="${x - 2}" y="${base - h}" width="4" height="${h}" fill="${mix(green, '#3d5a32', 0.3)}"/>`; for (let k = 0; k < 6; k++) o += `<circle cx="${x + (k % 2 ? 5 : -5)}" cy="${base - h + 8 + k * h / 7}" r="${9 - k * 0.6}" fill="${col}"/>`; return o; };
   const dots = (n, y0, dy, cols) => { let o = ''; for (let i = 0; i < n; i++) o += `<circle cx="${(r() * WD).toFixed(0)}" cy="${(y0 + r() * dy).toFixed(0)}" r="${(3 + r() * 3).toFixed(1)}" fill="${cols[i % cols.length]}"/>`; return o; };
   if (regionId === 'english_hedgerow') {
     // a cottage garden: soft grey sky, a dry-stone wall with ivy and a hawthorn hedge on top, a green potting-shed door, foxgloves and roses
-    sky1 = camMix(pal.sky, '#ffffff', 0.35); sky2 = pal.sky;
-    for (let i = 0; i < 9; i++) far += `<ellipse cx="${i * 50 + r() * 20}" cy="${60 + r() * 20}" rx="${36 + r() * 20}" ry="${30 + r() * 14}" fill="${camMix(green, sky2, 0.3 + r() * 0.2)}"/>`;
-    far += `<rect x="0" y="112" width="${WD}" height="200" fill="${camMix(green, '#eef0dc', 0.3)}"/>`;
-    for (let i = 0; i < 12; i++) mid += `<ellipse cx="${i * 36 + r() * 10}" cy="${92 + r() * 8}" rx="${24 + r() * 8}" ry="${20 + r() * 6}" fill="${camMix(green, '#2f4a2a', 0.3 + r() * 0.2)}"/>`;
+    sky1 = mix(pal.sky, '#ffffff', 0.35); sky2 = pal.sky;
+    for (let i = 0; i < 9; i++) far += `<ellipse cx="${i * 50 + r() * 20}" cy="${60 + r() * 20}" rx="${36 + r() * 20}" ry="${30 + r() * 14}" fill="${mix(green, sky2, 0.3 + r() * 0.2)}"/>`;
+    far += `<rect x="0" y="112" width="${WD}" height="200" fill="${mix(green, '#eef0dc', 0.3)}"/>`;
+    for (let i = 0; i < 12; i++) mid += `<ellipse cx="${i * 36 + r() * 10}" cy="${92 + r() * 8}" rx="${24 + r() * 8}" ry="${20 + r() * 6}" fill="${mix(green, '#2f4a2a', 0.3 + r() * 0.2)}"/>`;
     for (let i = 0; i < 14; i++) mid += `<circle cx="${(r() * 300).toFixed(0)}" cy="${(80 + r() * 24).toFixed(0)}" r="2.2" fill="#fbf6ea"/>`;
-    const stone = camMix('#b8ad94', '#e9e2cf', 0.25);
-    mid += `<rect x="-10" y="104" width="300" height="66" fill="${camMix(stone, '#6b6250', 0.25)}"/>`;
-    for (let row = 0; row < 5; row++) for (let x = -14 + (row % 2) * 14; x < 290; x += 26 + r() * 6) mid += `<ellipse cx="${x.toFixed(0)}" cy="${110 + row * 13}" rx="${(11 + r() * 3).toFixed(1)}" ry="5.6" fill="${camMix(stone, '#8a7f68', r() * 0.35)}"/>`;
-    for (let i = 0; i < 18; i++) mid += `<ellipse cx="${(20 + r() * 120).toFixed(0)}" cy="${(104 + r() * 50).toFixed(0)}" rx="5" ry="3.4" fill="${camMix(green, '#2f4a2a', 0.45)}"/>`;
+    const stone = mix('#b8ad94', '#e9e2cf', 0.25);
+    mid += `<rect x="-10" y="104" width="300" height="66" fill="${mix(stone, '#6b6250', 0.25)}"/>`;
+    for (let row = 0; row < 5; row++) for (let x = -14 + (row % 2) * 14; x < 290; x += 26 + r() * 6) mid += `<ellipse cx="${x.toFixed(0)}" cy="${110 + row * 13}" rx="${(11 + r() * 3).toFixed(1)}" ry="5.6" fill="${mix(stone, '#8a7f68', r() * 0.35)}"/>`;
+    for (let i = 0; i < 18; i++) mid += `<ellipse cx="${(20 + r() * 120).toFixed(0)}" cy="${(104 + r() * 50).toFixed(0)}" rx="5" ry="3.4" fill="${mix(green, '#2f4a2a', 0.45)}"/>`;
     // the potting shed: weathered green door, a small-paned window
-    const paint = camMix('#6f8f7a', '#e9efe2', 0.25);
+    const paint = mix('#6f8f7a', '#e9efe2', 0.25);
     mid += `<path d="M286 160 L286 60 L404 60 L404 160 Z" fill="#cfc2a6"/><path d="M276 66 L345 24 L414 66 Z" fill="#7a6a5a"/><rect x="300" y="84" width="34" height="76" fill="${paint}"/><rect x="348" y="82" width="40" height="34" fill="#fbf3dc"/><rect x="352" y="86" width="32" height="26" fill="#9fb9c4"/><path d="M368 86 V112 M352 99 H384" stroke="#fbf3dc" stroke-width="2.4"/>`;
-    mid += `<rect x="-10" y="172" width="${WD + 20}" height="140" fill="${camMix(green, '#a9c47e', 0.3)}"/>`;
+    mid += `<rect x="-10" y="172" width="${WD + 20}" height="140" fill="${mix(green, '#a9c47e', 0.3)}"/>`;
     for (const [x, c] of [[30, '#b36aa8'], [72, '#d99ac8'], [236, '#b36aa8']]) near += spire(x, 178, 96, c);
-    for (const [x, y] of [[150, 154], [196, 160], [270, 150]]) { near += `<ellipse cx="${x}" cy="${y}" rx="26" ry="18" fill="${camMix(green, '#2f4a2a', 0.25)}"/>`; for (let k = 0; k < 4; k++) near += `<circle cx="${x - 14 + k * 9}" cy="${y - 8 + (k % 2) * 8}" r="5.5" fill="#f0a7b3"/>`; }
+    for (const [x, y] of [[150, 154], [196, 160], [270, 150]]) { near += `<ellipse cx="${x}" cy="${y}" rx="26" ry="18" fill="${mix(green, '#2f4a2a', 0.25)}"/>`; for (let k = 0; k < 4; k++) near += `<circle cx="${x - 14 + k * 9}" cy="${y - 8 + (k % 2) * 8}" r="5.5" fill="#f0a7b3"/>`; }
     near += dots(14, 160, 26, ['#fbf6ea', '#b69ad6', '#f2c14e']);
     return { sky1, sky2, far, mid, near };
   }
   if (regionId === 'pacific_coast') {
     // a coastal garden: misty sky, dark firs, a tall cedar-plank fence, a rhododendron in bloom, sword ferns
-    sky1 = camMix(pal.sky, '#ffffff', 0.4); sky2 = pal.sky;
-    for (let i = 0; i < 8; i++) { const x = i * 56 + r() * 20, h = 90 + r() * 50; far += `<path d="M${x - 26} 140 L${x} ${140 - h} L${x + 26} 140 Z" fill="${camMix('#2f4a40', sky2, 0.3 + r() * 0.2)}"/>`; }
-    far += `<rect x="0" y="130" width="${WD}" height="180" fill="${camMix(green, '#e4ecdc', 0.3)}"/>`;
+    sky1 = mix(pal.sky, '#ffffff', 0.4); sky2 = pal.sky;
+    for (let i = 0; i < 8; i++) { const x = i * 56 + r() * 20, h = 90 + r() * 50; far += `<path d="M${x - 26} 140 L${x} ${140 - h} L${x + 26} 140 Z" fill="${mix('#2f4a40', sky2, 0.3 + r() * 0.2)}"/>`; }
+    far += `<rect x="0" y="130" width="${WD}" height="180" fill="${mix(green, '#e4ecdc', 0.3)}"/>`;
     const cedar = '#9a5f45';
-    for (let x = -6; x < WD; x += 20) mid += `<rect x="${x}" y="70" width="19" height="104" fill="${camMix(cedar, '#e8d2c0', 0.15 + r() * 0.15)}"/>`;
-    mid += `<rect x="-10" y="64" width="${WD + 20}" height="9" fill="${camMix(cedar, '#3b2a22', 0.3)}"/>`;
-    for (const [x, y] of [[300, 138], [350, 128]]) { mid += `<ellipse cx="${x}" cy="${y}" rx="52" ry="40" fill="${camMix(green, '#1f3a2a', 0.35)}"/>`; for (let k = 0; k < 7; k++) mid += `<circle cx="${(x - 40 + r() * 80).toFixed(0)}" cy="${(y - 30 + r() * 46).toFixed(0)}" r="${(8 + r() * 4).toFixed(1)}" fill="#c8508a"/>`; }
-    mid += `<rect x="-10" y="174" width="${WD + 20}" height="140" fill="${camMix(green, '#9fbf8a', 0.25)}"/>`;
-    for (const x of [30, 120, 220]) for (let k = -3; k <= 3; k++) near += `<path d="M${x} 186 q${k * 8} -40 ${k * 20} -${66 - Math.abs(k) * 10}" stroke="${camMix('#3f6a4a', green, 0.3)}" stroke-width="6" fill="none" stroke-linecap="round"/>`;
+    for (let x = -6; x < WD; x += 20) mid += `<rect x="${x}" y="70" width="19" height="104" fill="${mix(cedar, '#e8d2c0', 0.15 + r() * 0.15)}"/>`;
+    mid += `<rect x="-10" y="64" width="${WD + 20}" height="9" fill="${mix(cedar, '#3b2a22', 0.3)}"/>`;
+    for (const [x, y] of [[300, 138], [350, 128]]) { mid += `<ellipse cx="${x}" cy="${y}" rx="52" ry="40" fill="${mix(green, '#1f3a2a', 0.35)}"/>`; for (let k = 0; k < 7; k++) mid += `<circle cx="${(x - 40 + r() * 80).toFixed(0)}" cy="${(y - 30 + r() * 46).toFixed(0)}" r="${(8 + r() * 4).toFixed(1)}" fill="#c8508a"/>`; }
+    mid += `<rect x="-10" y="174" width="${WD + 20}" height="140" fill="${mix(green, '#9fbf8a', 0.25)}"/>`;
+    for (const x of [30, 120, 220]) for (let k = -3; k <= 3; k++) near += `<path d="M${x} 186 q${k * 8} -40 ${k * 20} -${66 - Math.abs(k) * 10}" stroke="${mix('#3f6a4a', green, 0.3)}" stroke-width="6" fill="none" stroke-linecap="round"/>`;
     near += dots(10, 168, 20, ['#fbf6ea', '#e2903a']);
     return { sky1, sky2, far, mid, near };
   }
   if (regionId === 'desert_canyon') {
     // a desert courtyard: hot pale sky, red mesas, an adobe wall with a turquoise gate, a saguaro, prickly pear and agave
-    sky1 = camMix(pal.sky, '#fff6e4', 0.4); sky2 = pal.sky;
-    far += `<path d="M-10 120 L-10 70 L60 70 L80 92 L170 92 L180 60 L260 60 L280 96 L410 96 L410 120 Z" fill="${camMix('#c0603c', sky2, 0.35)}"/>`;
-    far += `<rect x="0" y="118" width="${WD}" height="190" fill="${camMix('#e2c08a', '#f6e6c4', 0.3)}"/>`;
-    mid += `<g><rect x="196" y="34" width="22" height="130" rx="11" fill="${camMix('#5f9163', sky2, 0.15)}"/><path d="M196 96 q-26 0 -26 -26 v-20" stroke="${camMix('#5f9163', sky2, 0.15)}" stroke-width="16" fill="none" stroke-linecap="round"/></g>`;
+    sky1 = mix(pal.sky, '#fff6e4', 0.4); sky2 = pal.sky;
+    far += `<path d="M-10 120 L-10 70 L60 70 L80 92 L170 92 L180 60 L260 60 L280 96 L410 96 L410 120 Z" fill="${mix('#c0603c', sky2, 0.35)}"/>`;
+    far += `<rect x="0" y="118" width="${WD}" height="190" fill="${mix('#e2c08a', '#f6e6c4', 0.3)}"/>`;
+    mid += `<g><rect x="196" y="34" width="22" height="130" rx="11" fill="${mix('#5f9163', sky2, 0.15)}"/><path d="M196 96 q-26 0 -26 -26 v-20" stroke="${mix('#5f9163', sky2, 0.15)}" stroke-width="16" fill="none" stroke-linecap="round"/></g>`;
     const adobe = '#d9a978';
-    mid += `<path d="M-10 172 L-10 96 Q60 88 130 96 Q200 90 270 98 L270 172 Z" fill="${camMix(adobe, '#f2dcc0', 0.2)}"/><rect x="270" y="102" width="70" height="70" fill="${camMix(pal.accent, '#e6f0ec', 0.2)}"/>`;
-    for (let x = 276; x < 340; x += 10) mid += `<path d="M${x} 106 V170" stroke="${camMix(pal.accent, '#1f4a48', 0.3)}" stroke-width="2"/>`;
-    mid += `<path d="M340 172 L340 100 Q380 94 410 100 L410 172 Z" fill="${camMix(adobe, '#f2dcc0', 0.15)}"/>`;
-    mid += `<rect x="-10" y="172" width="${WD + 20}" height="140" fill="${camMix('#d8b47c', green, 0.25)}"/>`;
-    for (const [x, y] of [[40, 166], [190, 160]]) for (const [dx, dy, a] of [[0, 0, 0], [-14, -18, -30], [14, -20, 28], [0, -36, 6]]) near += `<ellipse cx="${x + dx}" cy="${y + dy}" rx="11" ry="15" fill="${camMix('#6f9a5a', green, 0.2)}" transform="rotate(${a} ${x + dx} ${y + dy})"/>`;
+    mid += `<path d="M-10 172 L-10 96 Q60 88 130 96 Q200 90 270 98 L270 172 Z" fill="${mix(adobe, '#f2dcc0', 0.2)}"/><rect x="270" y="102" width="70" height="70" fill="${mix(pal.accent, '#e6f0ec', 0.2)}"/>`;
+    for (let x = 276; x < 340; x += 10) mid += `<path d="M${x} 106 V170" stroke="${mix(pal.accent, '#1f4a48', 0.3)}" stroke-width="2"/>`;
+    mid += `<path d="M340 172 L340 100 Q380 94 410 100 L410 172 Z" fill="${mix(adobe, '#f2dcc0', 0.15)}"/>`;
+    mid += `<rect x="-10" y="172" width="${WD + 20}" height="140" fill="${mix('#d8b47c', green, 0.25)}"/>`;
+    for (const [x, y] of [[40, 166], [190, 160]]) for (const [dx, dy, a] of [[0, 0, 0], [-14, -18, -30], [14, -20, 28], [0, -36, 6]]) near += `<ellipse cx="${x + dx}" cy="${y + dy}" rx="11" ry="15" fill="${mix('#6f9a5a', green, 0.2)}" transform="rotate(${a} ${x + dx} ${y + dy})"/>`;
     near += `<circle cx="40" cy="128" r="4" fill="#f2c14e"/><circle cx="190" cy="122" r="4" fill="#e85a8a"/>`;
-    for (const x of [110, 290]) for (let k = -3; k <= 3; k++) near += `<path d="M${x} 178 L${x + k * 14} ${152 - (3 - Math.abs(k)) * 9}" stroke="${camMix('#7fa08a', green, 0.2)}" stroke-width="7" stroke-linecap="round"/>`;
+    for (const x of [110, 290]) for (let k = -3; k <= 3; k++) near += `<path d="M${x} 178 L${x + k * 14} ${152 - (3 - Math.abs(k)) * 9}" stroke="${mix('#7fa08a', green, 0.2)}" stroke-width="7" stroke-linecap="round"/>`;
     near += dots(8, 162, 20, ['#f2c14e', '#e0a526']);
     return { sky1, sky2, far, mid, near };
   }
   if (regionId === 'rainforest_lodge') {
     // a lodge garden: humid green, big canopy trees, the lodge veranda on stilts with a palm-thatch roof, a bamboo fence, heliconias
-    sky1 = camMix(pal.sky, '#ffffff', 0.25); sky2 = camMix(pal.sky, green, 0.25);
-    for (let i = 0; i < 9; i++) far += `<ellipse cx="${i * 50 + r() * 20}" cy="${50 + r() * 40}" rx="${44 + r() * 26}" ry="${36 + r() * 20}" fill="${camMix(green, sky2, 0.15 + r() * 0.25)}"/>`;
-    far += `<rect x="0" y="120" width="${WD}" height="190" fill="${camMix(green, '#cfe6c8', 0.3)}"/>`;
+    sky1 = mix(pal.sky, '#ffffff', 0.25); sky2 = mix(pal.sky, green, 0.25);
+    for (let i = 0; i < 9; i++) far += `<ellipse cx="${i * 50 + r() * 20}" cy="${50 + r() * 40}" rx="${44 + r() * 26}" ry="${36 + r() * 20}" fill="${mix(green, sky2, 0.15 + r() * 0.25)}"/>`;
+    far += `<rect x="0" y="120" width="${WD}" height="190" fill="${mix(green, '#cfe6c8', 0.3)}"/>`;
     mid += `<path d="M250 70 L410 70 L410 128 L250 128 Z" fill="#b5895c"/><path d="M232 76 L320 26 L420 76 Z" fill="#c9a86a"/>`;
     for (let x = 236; x < 410; x += 8) mid += `<path d="M${x} 74 l6 10" stroke="#9c7f4a" stroke-width="2"/>`;
     mid += `<rect x="262" y="84" width="60" height="30" fill="#5a4030"/><rect x="262" y="128" width="8" height="50" fill="#7a5a3c"/><rect x="390" y="128" width="8" height="50" fill="#7a5a3c"/>`;
-    for (let x = -6; x < 240; x += 13) mid += `<rect x="${x}" y="${104 + (x % 3) * 2}" width="11" height="70" rx="5" fill="${camMix('#c9b46a', '#8a9a4a', r() * 0.4)}"/>`;
+    for (let x = -6; x < 240; x += 13) mid += `<rect x="${x}" y="${104 + (x % 3) * 2}" width="11" height="70" rx="5" fill="${mix('#c9b46a', '#8a9a4a', r() * 0.4)}"/>`;
     mid += `<rect x="-10" y="118" width="250" height="4" fill="#7a6a3a"/><rect x="-10" y="150" width="250" height="4" fill="#7a6a3a"/>`;
-    mid += `<rect x="-10" y="172" width="${WD + 20}" height="140" fill="${camMix(green, '#7fb07a', 0.3)}"/>`;
-    for (const [x, a] of [[24, -30], [60, 20], [180, -10], [350, 26]]) near += `<ellipse cx="${x}" cy="130" rx="16" ry="54" fill="${camMix('#3f8a4a', green, 0.2)}" transform="rotate(${a} ${x} 170)"/>`;
+    mid += `<rect x="-10" y="172" width="${WD + 20}" height="140" fill="${mix(green, '#7fb07a', 0.3)}"/>`;
+    for (const [x, a] of [[24, -30], [60, 20], [180, -10], [350, 26]]) near += `<ellipse cx="${x}" cy="130" rx="16" ry="54" fill="${mix('#3f8a4a', green, 0.2)}" transform="rotate(${a} ${x} 170)"/>`;
     for (const x of [110, 220, 300]) for (let k = 0; k < 5; k++) near += `<path d="M${x + (k % 2 ? 6 : -6)} ${100 + k * 14} l${k % 2 ? 12 : -12} -6 l0 10 Z" fill="${k % 2 ? '#f2c14e' : '#e0453a'}"/>`;
     near += dots(10, 160, 24, ['#ef5d8a', '#f2c14e', '#fbf6ea']);
     return { sky1, sky2, far, mid, near };
   }
   if (regionId === 'outback_station') {
     // a station garden: big warm sky, pale-trunked gum trees, the homestead's verandah, a post-and-rail fence, red earth, wattle and grevillea
-    sky1 = camMix(pal.sky, '#fff4e4', 0.35); sky2 = camMix(pal.sky, '#bfd9e6', 0.35);
-    for (const [x, h] of [[40, 120], [150, 100], [230, 130]]) { far += `<path d="M${x} 150 q-4 -${h / 2} 4 -${h}" stroke="#efe6dc" stroke-width="10" fill="none"/>`; for (let k = 0; k < 4; k++) far += `<ellipse cx="${x - 26 + r() * 52}" cy="${150 - h + r() * 30}" rx="${26 + r() * 12}" ry="${14 + r() * 8}" fill="${camMix('#8fa38a', sky2, 0.3)}"/>`; }
-    far += `<rect x="0" y="140" width="${WD}" height="170" fill="${camMix('#c9875a', '#f0d7b8', 0.4)}"/>`;
+    sky1 = mix(pal.sky, '#fff4e4', 0.35); sky2 = mix(pal.sky, '#bfd9e6', 0.35);
+    for (const [x, h] of [[40, 120], [150, 100], [230, 130]]) { far += `<path d="M${x} 150 q-4 -${h / 2} 4 -${h}" stroke="#efe6dc" stroke-width="10" fill="none"/>`; for (let k = 0; k < 4; k++) far += `<ellipse cx="${x - 26 + r() * 52}" cy="${150 - h + r() * 30}" rx="${26 + r() * 12}" ry="${14 + r() * 8}" fill="${mix('#8fa38a', sky2, 0.3)}"/>`; }
+    far += `<rect x="0" y="140" width="${WD}" height="170" fill="${mix('#c9875a', '#f0d7b8', 0.4)}"/>`;
     mid += `<path d="M262 160 L262 74 L410 74 L410 160 Z" fill="#f2e8d2"/>`;
     for (let y = 80; y < 160; y += 8) mid += `<path d="M262 ${y} H410" stroke="#d8cbb0" stroke-width="1.6"/>`;
-    mid += `<path d="M240 78 L410 56 L410 82 L240 92 Z" fill="${camMix('#5f8a6a', '#e6efe6', 0.15)}"/><rect x="250" y="90" width="5" height="70" fill="#a98a6a"/><rect x="330" y="88" width="5" height="72" fill="#a98a6a"/><rect x="296" y="100" width="26" height="30" fill="#9fb9c4"/>`;
+    mid += `<path d="M240 78 L410 56 L410 82 L240 92 Z" fill="${mix('#5f8a6a', '#e6efe6', 0.15)}"/><rect x="250" y="90" width="5" height="70" fill="#a98a6a"/><rect x="330" y="88" width="5" height="72" fill="#a98a6a"/><rect x="296" y="100" width="26" height="30" fill="#9fb9c4"/>`;
     for (const x of [10, 90, 170]) mid += `<rect x="${x}" y="122" width="8" height="52" fill="#8a6a4a"/>`;
     mid += `<rect x="-10" y="128" width="250" height="6" fill="#9a7a5a"/><rect x="-10" y="148" width="250" height="6" fill="#9a7a5a"/>`;
-    mid += `<rect x="-10" y="172" width="${WD + 20}" height="140" fill="${camMix('#b8774a', green, 0.3)}"/>`;
-    for (const [x, y] of [[50, 160], [210, 156]]) { near += `<ellipse cx="${x}" cy="${y}" rx="34" ry="24" fill="${camMix('#7d9a5a', green, 0.25)}"/>`; for (let k = 0; k < 14; k++) near += `<circle cx="${(x - 28 + r() * 56).toFixed(0)}" cy="${(y - 18 + r() * 30).toFixed(0)}" r="4" fill="#f2c94e"/>`; }
+    mid += `<rect x="-10" y="172" width="${WD + 20}" height="140" fill="${mix('#b8774a', green, 0.3)}"/>`;
+    for (const [x, y] of [[50, 160], [210, 156]]) { near += `<ellipse cx="${x}" cy="${y}" rx="34" ry="24" fill="${mix('#7d9a5a', green, 0.25)}"/>`; for (let k = 0; k < 14; k++) near += `<circle cx="${(x - 28 + r() * 56).toFixed(0)}" cy="${(y - 18 + r() * 30).toFixed(0)}" r="4" fill="#f2c94e"/>`; }
     for (let k = 0; k < 5; k++) near += `<path d="M${130 + k * 6} 170 q-10 -20 ${-4 + k * 3} -34" stroke="#d6453a" stroke-width="3.4" fill="none" stroke-linecap="round"/>`;
     near += dots(8, 166, 20, ['#f2c94e', '#e77f9c']);
     return { sky1, sky2, far, mid, near };
   }
   // the Eastern backyard (and any other home): blue sky, the neighbours' trees, a board fence, the painted shed with its window, a flower border
-  sky1 = camMix(pal.sky, '#ffffff', 0.3); sky2 = pal.sky;
-  for (let i = 0; i < 8; i++) far += `<ellipse cx="${i * 58 + r() * 20}" cy="${54 + r() * 24}" rx="${40 + r() * 22}" ry="${34 + r() * 16}" fill="${camMix(green, sky2, 0.25 + r() * 0.25)}"/>`;
-  far += `<rect x="0" y="110" width="${WD}" height="200" fill="${camMix(green, '#f4f0d8', 0.3)}"/>`;
+  sky1 = mix(pal.sky, '#ffffff', 0.3); sky2 = pal.sky;
+  for (let i = 0; i < 8; i++) far += `<ellipse cx="${i * 58 + r() * 20}" cy="${54 + r() * 24}" rx="${40 + r() * 22}" ry="${34 + r() * 16}" fill="${mix(green, sky2, 0.25 + r() * 0.25)}"/>`;
+  far += `<rect x="0" y="110" width="${WD}" height="200" fill="${mix(green, '#f4f0d8', 0.3)}"/>`;
   // the shed: painted boards, a shingle roof, a four-pane window with a curtain, a pot on the sill
-  const paint = camMix(pal.accent, '#f2e8d6', 0.5), paintD = camMix(paint, '#4a3a30', 0.25);
+  const paint = mix(pal.accent, '#f2e8d6', 0.5), paintD = mix(paint, '#4a3a30', 0.25);
   mid += `<path d="M250 150 L250 52 L392 52 L392 150 Z" fill="${paint}"/>`;
   for (let x = 258; x < 392; x += 12) mid += `<path d="M${x} 56 V150" stroke="${paintD}" stroke-width="2" opacity=".6"/>`;
-  mid += `<path d="M238 58 L321 10 L404 58 L404 66 L238 66 Z" fill="${camMix('#5a4636', pal.accent, 0.2)}"/>`;
+  mid += `<path d="M238 58 L321 10 L404 58 L404 66 L238 66 Z" fill="${mix('#5a4636', pal.accent, 0.2)}"/>`;
   mid += `<rect x="286" y="76" width="48" height="40" fill="#fbf3dc"/><rect x="290" y="80" width="40" height="32" fill="#8fb4c8"/><path d="M310 80 V112 M290 96 H330" stroke="#fbf3dc" stroke-width="3"/>`
     + `<path d="M290 80 Q298 96 292 112 L290 112 Z" fill="#f4d7c8"/><rect x="282" y="116" width="56" height="5" fill="${paintD}"/><path d="M300 116 l3 -9 h10 l3 9 Z" fill="#c26a43"/><circle cx="308" cy="104" r="6" fill="#7aa35a"/>`;
   // the fence: wide boards, a rail, the gaps glowing
-  const fence = camMix('#b9946a', '#efe2c8', 0.35), fenceD = camMix(fence, '#5a4636', 0.25);
+  const fence = mix('#b9946a', '#efe2c8', 0.35), fenceD = mix(fence, '#5a4636', 0.25);
   for (let x = -8; x < 250; x += 26) mid += `<path d="M${x} 168 L${x} ${86 + (x % 3)} L${x + 11} ${80 + (x % 4)} L${x + 22} ${86 + (x % 3)} L${x + 22} 168 Z" fill="${fence}"/><path d="M${x + 19} 168 V88" stroke="${fenceD}" stroke-width="3" opacity=".5"/>`;
   mid += `<rect x="-10" y="104" width="262" height="7" fill="${fenceD}" opacity=".7"/><rect x="-10" y="144" width="262" height="7" fill="${fenceD}" opacity=".7"/>`;
   // the border in front of the fence and shed: shrubs, hollyhock spires, daisies and tulips
-  for (let i = 0; i < 9; i++) mid += `<ellipse cx="${r() * WD}" cy="${160 + r() * 16}" rx="${26 + r() * 22}" ry="${18 + r() * 10}" fill="${camMix(green, '#2f4a2a', 0.15 + r() * 0.25)}"/>`;
-  mid += `<rect x="0" y="176" width="${WD}" height="130" fill="${camMix(green, '#a9c47e', 0.3)}"/>`;
+  for (let i = 0; i < 9; i++) mid += `<ellipse cx="${r() * WD}" cy="${160 + r() * 16}" rx="${26 + r() * 22}" ry="${18 + r() * 10}" fill="${mix(green, '#2f4a2a', 0.15 + r() * 0.25)}"/>`;
+  mid += `<rect x="0" y="176" width="${WD}" height="130" fill="${mix(green, '#a9c47e', 0.3)}"/>`;
   for (const [x, c] of [[34, '#e99ab0'], [176, '#f4e3c2'], [228, '#d9748f']]) {
-    near += `<rect x="${x - 2}" y="80" width="4" height="96" fill="${camMix(green, '#3d5a32', 0.3)}"/>`;
+    near += `<rect x="${x - 2}" y="80" width="4" height="96" fill="${mix(green, '#3d5a32', 0.3)}"/>`;
     for (let k = 0; k < 6; k++) near += `<circle cx="${x + (k % 2 ? 6 : -6)}" cy="${88 + k * 15}" r="${10 - k * 0.7}" fill="${c}"/>`;
   }
   for (let i = 0; i < 22; i++) near += `<circle cx="${(r() * WD).toFixed(0)}" cy="${(150 + r() * 34).toFixed(0)}" r="${(3 + r() * 3).toFixed(1)}" fill="${['#fbf6ea', '#f2c14e', '#e0553a', '#eba59c', '#b69ad6'][i % 5]}"/>`;
@@ -3199,20 +3172,20 @@ export function camPlaceFrontSVG(locationId = 'backyard', { regionId = 'eastern_
   const key = `${locationId}|${regionId}|${timeOfDay}`;
   if (frontCache.has(key)) return frontCache.get(key);
   const pal = CAM_PAL[regionId] || CAM_PAL.eastern_backyard, green = pal.ground;
-  const r = camRnd('front' + key), id = 'cf' + (++UID);
+  const r = rngFnv('front' + key), id = 'cf' + (++UID);
   let o = '';
   if (locationId === 'woodland_edge') {
     // tall grass blades and a seed head leaning in from the bottom corners
     for (const [x0, dir] of [[-6, 1], [406, -1]]) for (let i = 0; i < 5; i++) {
       const x = x0 + dir * r() * 40, h = 70 + r() * 70, lean = dir * (10 + r() * 30);
-      o += `<path d="M${x.toFixed(0)} 306 q${(lean * 0.3).toFixed(0)} ${(-h * 0.6).toFixed(0)} ${lean.toFixed(0)} ${(-h).toFixed(0)}" stroke="${camMix('#b9a24a', green, r() * 0.5)}" stroke-width="${(4 + r() * 3).toFixed(1)}" fill="none" stroke-linecap="round"/>`;
+      o += `<path d="M${x.toFixed(0)} 306 q${(lean * 0.3).toFixed(0)} ${(-h * 0.6).toFixed(0)} ${lean.toFixed(0)} ${(-h).toFixed(0)}" stroke="${mix('#b9a24a', green, r() * 0.5)}" stroke-width="${(4 + r() * 3).toFixed(1)}" fill="none" stroke-linecap="round"/>`;
     }
     o += `<ellipse cx="34" cy="186" rx="4" ry="11" fill="#d9c068" transform="rotate(14 34 186)"/>`;
   } else if (locationId === 'deep_forest') {
     // fern fronds reaching in from the corners, dark and close
     for (const [x0, y0, dir] of [[-10, 310, 1], [410, 310, -1]]) for (let k = 0; k < 3; k++) {
       const len = 90 + k * 24, ang = (-60 + k * 18) * Math.PI / 180, ex = x0 + dir * Math.cos(ang) * -len * -1, ey = y0 + Math.sin(ang) * len;
-      const col = camMix('#3f6a34', green, 0.3 + r() * 0.2);
+      const col = mix('#3f6a34', green, 0.3 + r() * 0.2);
       o += `<path d="M${x0} ${y0} Q${((x0 + ex) / 2).toFixed(0)} ${(y0 - len * 0.7).toFixed(0)} ${ex.toFixed(0)} ${ey.toFixed(0)}" stroke="${col}" stroke-width="4" fill="none"/>`;
       for (let j = 1; j < 9; j++) { const t = j / 9, px = x0 + (ex - x0) * t, py = y0 + (ey - y0) * t - Math.sin(t * Math.PI) * len * 0.25; o += `<ellipse cx="${px.toFixed(0)}" cy="${py.toFixed(0)}" rx="${(10 - j * 0.7).toFixed(1)}" ry="3.6" fill="${col}" transform="rotate(${(dir * (40 - k * 15)).toFixed(0)} ${px.toFixed(0)} ${py.toFixed(0)})"/>`; }
     }
@@ -3222,7 +3195,7 @@ export function camPlaceFrontSVG(locationId = 'backyard', { regionId = 'eastern_
     const LENS = { eastern_backyard: ['#fbf6ea', '#fbf6ea', '#f2c14e'], pacific_coast: ['#f4b6c8', '#fbf6ea', '#e2903a'], desert_canyon: ['#f2c14e', '#f2c14e', '#e0a526'],
       english_hedgerow: ['#fbf6ea', '#c9a6e0', '#fbf6ea'], rainforest_lodge: ['#ef5d8a', '#f6a0c0', '#f2c14e'], outback_station: ['#f2c94e', '#f6d8e0', '#fbf6ea'] }[regionId] || ['#fbf6ea', '#fbf6ea', '#f2c14e'];
     for (const [x, y, c] of [[14, 250, LENS[0]], [40, 272, LENS[1]], [384, 258, LENS[2]], [360, 282, LENS[1]]]) {
-      o += `<path d="M${x} 310 Q${x - 4} ${y + 30} ${x} ${y}" stroke="${camMix(green, '#3d5a32', 0.2)}" stroke-width="3" fill="none"/>`;
+      o += `<path d="M${x} 310 Q${x - 4} ${y + 30} ${x} ${y}" stroke="${mix(green, '#3d5a32', 0.2)}" stroke-width="3" fill="none"/>`;
       for (let a = 0; a < 8; a++) o += `<ellipse cx="${x}" cy="${y - 8}" rx="3.4" ry="8" fill="${c}" transform="rotate(${a * 45} ${x} ${y})"/>`;
       o += `<circle cx="${x}" cy="${y}" r="4.2" fill="#e0a526"/>`;
     }
