@@ -22,7 +22,7 @@
 
 import { BIRD_BY_ID } from '../data/birds.js';
 import { isOwl, owlSVG, owlAnchor, owlSignaturePose, OWL_KEEPSAKES, OWL_VARIANTS } from './owl.js'; // owls are drawn by their own module (js/art/owl.js)
-import { f, rngFrom, shade, lum, rot, hsl, fromHsl, pathD, edgeOf, outlined as o, lined as ln, shine } from './paper.js';
+import { f, rngFrom, shade, lum, rot, hsl, fromHsl, pathD, edgeOf, outlined as o, lined as ln, shine, remember } from './paper.js';
 
 export const BIRD_POSES = ['perch', 'peck', 'sing', 'fluff', 'fly', 'sleep'];
 
@@ -189,8 +189,6 @@ const SPARROW_WING = (cov, dk, rust) => [[cov, 0.12, -0.3, 0.3, 0.5], // rusty l
   STRAP(W, 0.3, -1.0, 0.31, 0.24, 0.06, 0.03), STRAP('#f4efe4', 0.47, -1.0, 0.47, 0.44, 0.06, 0.035), // two thin white bars straight across the coverts
   ...[[0.6, -0.5], [0.66, -0.3], [0.74, -0.1]].flatMap(([x, y]) => [[rust, x, y + 0.03, 0.22, 0.12, 3], [dk, x + 0.01, y - 0.01, 0.18, 0.07, 3]]), // the tertials, dark-centred and edged rusty, lying along the wing
   ['#4a3626', 0.82, 0.32, 0.26, 0.12, 8], ['#c9a27a', 0.7, 0.5, 0.24, 0.035, 8]];
-// lengthwise streaks (body space): each [x, y, angle] a thin lens len long, w wide, pointed at both ends and a little fuller toward its lower end; angle (deg) 90 runs straight down the body,
-// so a breast streak can follow the curve of the breast (about 105 down the front, flattening toward 150 along the belly)
 // a zebra-barred back (body space): a bar at each x, its centre line bowed by bow about yc so the bars follow the curve of the body, w wide, from y0 down to y1 (a number, or a function of x for a lower edge that slopes)
 const ZEBRA = (c, xs, w, y0, y1, bow = 0.1, yc = -0.4) => xs.map((x0) => {
   const yb = typeof y1 === 'function' ? y1(x0) : y1, fr = [], bk = [];
@@ -219,6 +217,8 @@ const MULGA_TAIL = (bc, ec, ic) => [1, -1].flatMap((k) => [
   { c: bc, p: [[0, 0.6 * k], [0.2, 0.62 * k], [0.36, 0.66 * k], [0.45, 0.72 * k, 1], [0.48, 1.4 * k, 1], [0, 1.4 * k, 1]] }, { c: ec, o: 0.6, p: [[0.06, 0.6 * k], [0.22, 0.61 * k], [0.38, 0.65 * k], [0.38, 0.69 * k], [0.22, 0.65 * k], [0.06, 0.64 * k]] }, { c: W, p: [[0.36, 0.66 * k, 1], [0.45, 0.72 * k, 1], [0.48, 1.4 * k, 1], [0.4, 1.4 * k, 1], [0.35, 0.86 * k]] }]);
 const MINER_THROAT = [{ c: '#d6d6d2', p: [[0.94, 0.3, 1], [0.8, 0.4], [0.66, 0.5], [0.56, 0.64], [0.54, 0.84], [0.6, 1.04], [0.76, 1.2], [1.0, 1.3], [1.6, 1.3, 1], [1.6, 0.3, 1]] }, // the yellow-throated miner's throat (head space, the same shapes on the head and carried on below it): the pale grey middle...
   { c: '#ecd44a', o: 0.2, p: [[0.56, 0.34], [0.32, 0.42], [0.08, 0.52], [-0.12, 0.66], [-0.16, 0.86], [-0.04, 1.04], [0.12, 1.2], [0.3, 1.3], [0.46, 1.22], [0.54, 0.98], [0.58, 0.68]] }, { c: '#ecd44a', o: 0.3, p: [[0.5, 0.44], [0.3, 0.5], [0.1, 0.6], [-0.04, 0.72], [-0.06, 0.88], [0.04, 1.02], [0.18, 1.14], [0.32, 1.18], [0.44, 1.08], [0.5, 0.88], [0.52, 0.64]] }, { c: '#ecd44a', o: 0.4, p: [[0.44, 0.54], [0.28, 0.6], [0.14, 0.68], [0.08, 0.8], [0.12, 0.92], [0.22, 1.02], [0.32, 1.04], [0.4, 0.96], [0.44, 0.8], [0.46, 0.66]] }]; // ...and a soft yellow wedge on the side of the throat below the cheek, tapering down the neck
+// lengthwise streaks (body space): each [x, y, angle] a thin lens len long, w wide, pointed at both ends and a little fuller toward its lower end; angle (deg) 90 runs straight down the body,
+// so a breast streak can follow the curve of the breast (about 105 down the front, flattening toward 150 along the belly)
 const lstreaks = (c, list, len, w) => list.map(([x, y, a]) => {
   const d = [Math.cos(a * D2R), Math.sin(a * D2R)], n = [-d[1], d[0]], P = (u, v) => [x + d[0] * u * len + n[0] * v * w, y + d[1] * u * len + n[1] * v * w];
   return { c, p: [[...P(-0.5, 0), 1], P(-0.22, 0.32), P(0.1, 0.5), P(0.32, 0.42), [...P(0.5, 0), 1], P(0.32, -0.42), P(0.1, -0.5), P(-0.22, -0.32)] };
@@ -3200,7 +3200,11 @@ export function birdSVG(speciesId, { pose = 'perch', size = 96, flip = false, gi
   const cfg = hasBird(speciesId) ? SPECIES[speciesId] : null;
   if (!cfg) { unknownId('species', speciesId, strict); return unknownBird(speciesId, size, !!flip); }
   if (!BIRD_POSES.includes(pose)) { if (strict) throw new Error(`[bird art] unknown pose "${pose}"`); warnOnce('pose', pose); pose = 'perch'; }
-  const uid = 'pb' + (++UID).toString(36);
+  return KEPT([speciesId, pose, size, flip, gift, edge, variant, props, morph, bath, hat].join('|'), 'pb' + (++UID).toString(36),
+    (uid) => drawBird(speciesId, cfg, uid, { pose, size, flip, gift, edge, variant, props, morph, bath, hat }));
+}
+const KEPT = remember(200);
+function drawBird(speciesId, cfg, uid, { pose, size, flip, gift, edge, variant, props, morph, bath, hat }) {
   const name = (BIRD_BY_ID[speciesId] && BIRD_BY_ID[speciesId].name) || 'Bird';
   const px = Number(size) || 96;
   LOD = px <= 56 ? 1 : 0;

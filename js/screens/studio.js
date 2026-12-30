@@ -459,9 +459,9 @@ function foodProfile(state, kind, id) {
   return { name: it.name, cost: it.free ? 0 : (it.price.coins || 0) / it.bagUnits, pay: it.show.pay, mood: it.show.mood, eaters: listed.filter(b => b.diet.includes(id)), treat: false, show: it.show };
 }
 const SHOW_WORD = s => [s.hype >= 1.3 ? 'more fans' : '', s.tips >= 1.3 ? 'big tips' : '', s.clip >= 1.5 ? 'clips' : '', s.bite <= 0.6 ? 'lasts long' : s.bite >= 1.3 ? 'eaten fast' : ''].filter(Boolean);
-/** The headline numbers; a readout that changes after a tap gives a little green/red wiggle (no extra numbers). */
 /** Note the forecast as it is before a change, so refreshSetup can point out what moved. */
 function noteForecast(f) { lastFc = f.reason ? null : fcNums(f); }
+/** The headline numbers; a readout that changes after a tap gives a little green/red wiggle (no extra numbers). */
 function fcNums(f) { return { lasts: f.estMs, birds: f.perHour, earn: f.net, fans: f.fans, rare: f.rareChance, appeal: f.appeal }; }
 const FC_TOL = { lasts: 60000, birds: 0.5, earn: 1, fans: 1, rare: 0.05, appeal: 0.02 };
 function flashChanges(root, before, f) {

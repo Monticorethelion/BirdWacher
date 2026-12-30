@@ -1,7 +1,7 @@
 // Porch views for english_hedgerow: a village green (duck pond, church spire, a row of cottages and the pub), and a
 // chalk-cliff seaside village (a little harbour with fishing boats, a row of beach huts on the shingle).
 export default function views(h) {
-  const { W, mix, part, at, snowCol, along, snowOn, bareTree, litter, windowGlow, tuftTall, breaker, flowerSpike, frond, r1, strokes, tuftSeg } = h;
+  const { W, mix, part, at, snowCol, along, snowOn, bareTree, litter, windowGlow, tuftTall, breaker, flowerSpike, frond, strokes, tuftSeg } = h;
   const dots = (k, pts, col, d, o = 1) => strokes(k, pts.map((p) => [p]), col, d, o);
   const tufts = (k, n, x0, x1, y0, y1, s, col, o = 1) => strokes(k, Array.from({ length: n }, () => { const y = y0 + k.rnd() * (y1 - y0); return tuftSeg(x0 + k.rnd() * (x1 - x0), y, s * (0.7 + (y - y0) / Math.max(1, y1 - y0) * 0.6) * (0.85 + k.rnd() * 0.3)); }), col, 1.1, o);
   const scatter = (k, n, x0, x1, y0, y1) => Array.from({ length: n }, () => [x0 + k.rnd() * (x1 - x0), y0 + k.rnd() * (y1 - y0)]);

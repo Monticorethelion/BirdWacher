@@ -2037,7 +2037,7 @@ export function holidayFxSVG(holiday, { timeOfDay = 'day', view } = {}) {
 }
 /**
  * n small shapes drifting down past the porch, each its own size, pace and sideways way. t: the quickest fall (seconds; up
- * to 8 more); dx: [how far left of straight down, spread]; s: [smallest, spread]. more(rnd, tint): { body, css } drawn over them.
+ * to 8 more); dx: [how far left of straight down, spread]; s: [smallest, spread]. more(rnd, tint, tod): { body, css } drawn over them.
  */
 function driftFx(seed, timeOfDay, { n, cols, t: t0, dx: [left, wide], s: [s0, s1], shape, more }) {
   const tod = pickTime(timeOfDay), m = MOOD[tod], tint = (c) => mix(mix(c, m.c1, m.a1 * 0.7), m.c2, m.a2 * 0.7);

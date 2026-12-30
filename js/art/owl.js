@@ -47,7 +47,7 @@
 //                        pale brows and lores, pale underparts heavily blotched rufous-brown, grey bill
 
 import { BIRD_BY_ID } from '../data/birds.js';
-import { f, rngFrom, shade, rot, hsl, fromHsl, pathD, edgeOf, dot, streak, outlined as o, lined as ln, shine } from './paper.js';
+import { f, rngFrom, shade, rot, hsl, fromHsl, pathD, edgeOf, dot, streak, outlined as o, lined as ln, shine, remember } from './paper.js';
 
 const VB = 120;
 const GROUND = 100;
@@ -999,7 +999,11 @@ export function owlSVG(id, { pose = 'perch', size = 96, flip = false, gift = fal
   if (!POSES.includes(pose)) { if (strict) throw new Error(`[bird art] unknown pose "${pose}"`); if (!WARNED.has(pose)) { WARNED.add(pose); if (typeof console !== 'undefined') console.error(`[owl art] unknown pose "${pose}"`); } pose = 'perch'; }
   if (morph && !MORPHS.includes(morph)) { if (strict && !['yellow', 'blue'].includes(morph)) throw new Error(`[bird art] unknown morph "${morph}"`); morph = undefined; }
   const vn = variant && OWL_VARIANTS[id] && OWL_VARIANTS[id][variant] ? variant : '';
-  const uid = 'po' + (++UID).toString(36);
+  return KEPT([id, pose, size, flip, gift, variant, props, morph, rimOn].join('|'), 'po' + (++UID).toString(36),
+    (uid) => drawOwl(id, c0, vn, uid, { pose, size, flip, gift, props, morph, rimOn }));
+}
+const KEPT = remember(40);
+function drawOwl(id, c0, vn, uid, { pose, size, flip, gift, props, morph, rimOn }) {
   const px = Number(size) || 96;
   const name = (BIRD_BY_ID[id] && BIRD_BY_ID[id].name) || c0.name;
   LOD = px <= 56 ? 1 : 0;

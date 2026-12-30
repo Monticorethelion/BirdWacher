@@ -1,7 +1,7 @@
 // Porch views for desert_canyon: the edge of a small Sonoran adobe town under a rocky range, and a cottonwood creek
 // winding out of a sky-island range (a desert riparian corridor).
 export default function views(h) {
-  const { W, mix, part, at, snowCol, capPeaks, saguaro, rock, windowGlow, leafCut, r1, g, strokesR: strokes, tufts, scatter, creekBed } = h;
+  const { W, mix, part, at, snowCol, capPeaks, saguaro, rock, windowGlow, leafCut, g, strokesR: strokes, tufts, scatter, creekBed } = h;
   // gravel: pebbles in two tones and a few shadowed stones
   const gravel = (k, n, x0, x1, y0, y1, cols, w = 2) => cols.forEach((c, i) => strokes(k, scatter(k, Math.round(n / cols.length), x0, x1, y0, y1), c, w * (1 - i * 0.2)));
 

@@ -37,7 +37,7 @@
 // per call.
 
 import { owlDoorwaySVG } from './owl.js';
-import { f, rngFrom, hex2rgb, shade, lum, pathD } from './paper.js';
+import { f, rngFrom, hex2rgb, shade, lum, pathD, remember } from './paper.js';
 
 const VB = 120;
 let UID = 0;
@@ -56,9 +56,8 @@ const C = {
 };
 
 // The drawing kit handed to every item painter.
-function kit(id, lit = false) {
+function kit(id, uid, lit) {
   const rnd = rngFrom(id);
-  const uid = `pbi${++UID}`;
   const defs = [];
   const under = [], over = [];
   let o = [];
@@ -1298,10 +1297,16 @@ function rimColour(tod, warm) {
 }
 
 export function itemSVG(itemId, { size = 96, timeOfDay = 'day', placed = false, outline = placed, shadow = placed, warm = 0, lit, occupant, pose, variant, tier = 0 } = {}) {
+  const o = { size, timeOfDay, outline, shadow, warm, lit, occupant, pose, variant, tier }, uid = `pbi${++UID}`;
+  // an owl looking out of its box has ids of its own as well, so that one is drawn afresh
+  return occupant ? drawItem(itemId, uid, o) : KEPT([itemId, ...Object.values(o)].join('|'), uid, (u) => drawItem(itemId, u, o));
+}
+const KEPT = remember(160);
+function drawItem(itemId, uid, { size, timeOfDay, outline, shadow, warm, lit, occupant, pose, variant, tier }) {
   const id = String(itemId);
   const tod = ITEM_TIMES.includes(timeOfDay) ? timeOfDay : 'day';
   const dark = tod === 'dusk' || tod === 'night';
-  const k = kit(id, lit ?? dark);
+  const k = kit(id, uid, lit ?? dark);
   const lvl = TIER[id] ? Math.max(0, Math.min(3, Math.floor(+tier) || 0)) : 0;
   (DRAW[itemId] || unknownItem)(k, { occupant, pose, variant, px: size * DOOR.r * 2 / VB, tier: lvl });
   if (lvl) TIER[id](k, lvl);

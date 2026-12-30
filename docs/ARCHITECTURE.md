@@ -43,6 +43,7 @@ Target viewport: 390x844 portrait; must also work at 360x640. Tap targets at lea
 | `js/data/expeditions.js`, `js/art/expedition.js` | birds | expedition places and birds (v11) + their art (placeholders until the art step) |
 | `js/data/items.js`, `js/engine.js`, `tests/*.test.js`, `docs/ENGINE.md`, `tools/sim.mjs` | engine | rules, economy, simulation |
 | `js/art/items.js`, `js/art/scenery.js`, `demo/items.html` | item-art | item + backdrop illustrations |
+| `js/art/paper.js` | shared | what every art module draws with: rounding, seeded random streams, colours, smooth paths, remembered drawings |
 | `js/screens/porch.js`, `js/screens/notify.js`, `styles/porch.css` | porch | main porch scene; global event toasts / away recap / big moments (notify.js exports `install(ctx)`, called once at startup) |
 | `js/screens/shop.js`, `js/screens/studio.js`, `styles/shop.css` | shop | shop + livestream channel + grants |
 | `js/screens/journal.js`, `styles/journal.css` | journal | catalog, photos, show/hide list, keepsakes |

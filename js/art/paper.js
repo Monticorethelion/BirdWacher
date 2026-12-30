@@ -86,6 +86,24 @@ export function pathD(pts, closed = true) {
 export const dot = (x, y, r, col, op) => `<circle cx="${f(x)}" cy="${f(y)}" r="${f(r)}" fill="${col}"${op ? ` opacity="${op}"` : ''}/>`;
 export const streak = (x, y, len, w, col, lean = 0) => `<path d="M${f(x)} ${f(y)}C${f(x + w)} ${f(y + len * 0.3)} ${f(x + w * 0.7 + lean)} ${f(y + len * 0.8)} ${f(x + lean)} ${f(y + len)}C${f(x - w * 0.7 + lean)} ${f(y + len * 0.8)} ${f(x - w)} ${f(y + len * 0.3)} ${f(x)} ${f(y)}Z" fill="${col}"/>`;
 
+// ───────────────────────── drawings asked for again ─────────────────────────
+// The screens redraw whole pages, so the same bird or toy is wanted over and over. Every copy on a page needs ids of its
+// own, so a finished drawing is kept cut apart at its ids and put back together round the next one.
+const ID_MARK = '\u0001';
+/** remember(limit) -> (key, uid, draw): the drawing for key with uid in its ids; draw(uid) makes it the first time only */
+export function remember(limit) {
+  const kept = new Map();
+  return (key, uid, draw) => {
+    let parts = kept.get(key);
+    if (!parts) {
+      parts = draw(ID_MARK).split(ID_MARK);
+      if (kept.size >= limit) kept.delete(kept.keys().next().value); // the oldest makes room
+      kept.set(key, parts);
+    }
+    return parts.join(uid);
+  };
+}
+
 // ───────────────────────── little objects (keepsakes and souvenirs, 64x64) ─────────────────────────
 /** the attributes of an outlined piece, and of a plain line */
 export const outlined = (fill, st, w = 1.3) => `fill="${fill}" stroke="${st}" stroke-width="${w}" stroke-linejoin="round" stroke-linecap="round"`;
