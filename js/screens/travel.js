@@ -20,17 +20,20 @@ import { reportsHTML, chasePassHTML, chaseStripHTML, chaseHomeLine, observatoryH
 import { h, esc, openSheet, fmtNum, fmtDuration, shortTime, hash01, glide, count, withA, withThe } from '../ui.js';
 
 // ───────────────────────── shared bits ─────────────────────────
-const IMG = new Map();
-/** A region's scenery (no porch) as a cached image URL, cheap to show many times. view: one of its porch views. */
-export function postcardImage(regionId, season, view) {
-  const key = regionId + '|' + (season || '') + '|' + (view && view !== regionId ? view : '');
-  if (IMG.has(key)) return IMG.get(key);
-  const svg = backdropSVG(regionId, { timeOfDay: 'day', season, view, porch: false });
-  let url;
+const PICTURES = new Map();
+/** An SVG as an image URL, drawn once per key: cheap to show many times. */
+function picture(key, draw) {
+  let url = PICTURES.get(key);
+  if (url) return url;
+  const svg = draw();
   try { url = URL.createObjectURL(new Blob([svg], { type: 'image/svg+xml' })); }
   catch { url = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg); }
-  IMG.set(key, url);
+  PICTURES.set(key, url);
   return url;
+}
+/** A region's scenery (no porch) as a cached image URL. view: one of its porch views. */
+export function postcardImage(regionId, season, view) {
+  return picture(regionId + '|' + (season || '') + '|' + (view && view !== regionId ? view : ''), () => backdropSVG(regionId, { timeOfDay: 'day', season, view, porch: false }));
 }
 
 /**
@@ -1026,17 +1029,9 @@ function sponsorHTML(state, o) {
 // Travel-only places with very rare birds of their own (js/data/expeditions.js). They never visit the porch: what
 // you bring home is a page in the journal, a keepsake per bird, footage fees for repeats and, once, the legend.
 const XT = T.expedition || { unlockTrips: 5, pityClues: 7, legendFeathers: 3, completeFeathers: 5 };
-const XIMG = new Map();
 /** An expedition's scene as a cached image URL (day or night). */
 export function expeditionImage(expeditionId, time = 'day') {
-  const key = expeditionId + '|' + time;
-  if (XIMG.has(key)) return XIMG.get(key);
-  const svg = expeditionSceneSVG(expeditionId, { w: 400, h: 150, time });
-  let url;
-  try { url = URL.createObjectURL(new Blob([svg], { type: 'image/svg+xml' })); }
-  catch { url = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg); }
-  XIMG.set(key, url);
-  return url;
+  return picture('expedition|' + expeditionId + '|' + time, () => expeditionSceneSVG(expeditionId, { w: 400, h: 150, time }));
 }
 const xb = id => EXPEDITION_BIRD_BY_ID[id];
 const xName = id => (xb(id) ? xb(id).name : id);
@@ -1487,169 +1482,144 @@ export function mount(el, ctx) {
     if (kv !== keys.view) { keys.view = kv; $('.tv-view-wrap').innerHTML = viewPanelHTML(s, season); }
   }
 
-  /** The booking sheet for a stay: length, view, home setup, guide (v14). */
-  function openBooking(regionId) {
-    const first = E.tripOptions(store.get()).find(x => x.regionId === regionId);
-    if (!first) return;
-    const pick = { len: (first.lengths.find(l => l.id === '1d' && l.affordable) || first.lengths.find(l => l.affordable) || first.lengths[0]).id, view: regionId, guide: false, home: false };
-    const season = E.seasonOf(regionId, ctx.now());
-    sheet = openSheet('', { center: true, label: 'Boarding pass', onClose: () => { sheet = null; } });
-    sheet.el.classList.add('tv-sheet');
-    const s2 = sheet;
-    const draw = () => {
-      const o = E.tripOptions(store.get()).find(x => x.regionId === regionId);
-      if (!o) { s2.close(); return; }
-      s2.el.innerHTML = stayPassHTML(store.get(), o, pick, season);
-    };
-    draw();
-    const refocus = sel => s2.el.querySelector(sel)?.focus({ preventScroll: true });
-    s2.el.addEventListener('click', e => {
-      const len = e.target.closest('[data-len]');
-      if (len) { pick.len = len.dataset.len; draw(); refocus(`[data-len="${pick.len}"]`); return; }
-      const vw = e.target.closest('[data-view]');
-      if (vw) { pick.view = vw.dataset.view; draw(); refocus(`[data-view="${pick.view}"]`); return; }
+  /** Open one of Travel's cards. */
+  function openCard(html, opts) {
+    const card = sheet = openSheet(html, { center: true, ...opts, onClose: () => { sheet = null; } });
+    card.el.classList.add('tv-sheet');
+    return card;
+  }
+  /** What a card's buttons (data-act) do; Cancel closes it. */
+  function onActs(card, acts) {
+    card.el.addEventListener('click', e => {
       const act = e.target.closest('[data-act]')?.dataset.act;
-      if (act === 'guide') { pick.guide = !pick.guide; draw(); refocus('[data-act="guide"]'); }
-      else if (act === 'homesetup') { pick.home = !pick.home; draw(); refocus('[data-act="homesetup"]'); }
-      else if (act === 'cancel') s2.close();
-      else if (act === 'board') {
-        const res = store.dispatch('startTrip', { regionId, lengthId: pick.len, viewId: pick.view, guide: pick.guide, setup: pick.home ? 'home' : 'bare' });
+      if (act === 'cancel') card.close();
+      else acts[act]?.();
+    });
+  }
+  /** The deal is done: stamp the card and switch its buttons off. */
+  function stampCard(card, on, text) {
+    card.el.querySelector(on).appendChild(h(`<span class="stamp tv-stamp">${text}</span>`));
+    card.el.querySelectorAll('button').forEach(b => { b.disabled = true; });
+  }
+  const closeCard = card => { if (card.el.isConnected) card.close(); };
+  const toTop = () => { try { el.scrollTo({ top: 0, behavior: glide() }); } catch { el.scrollTop = 0; } };
+
+  /**
+   * The pass for a stay or a chase, drawn again from `pick` at every tap. html(): the pass, or nothing once it is no longer
+   * on offer. extra: the yes/no choice of its own (a guide, a tip-off). go: its booking button. errors: what to say when
+   * the booking is refused (error id -> words, `other` for the rest).
+   */
+  function openPass({ label, html, pick, extra, go, book, stamp, errors }) {
+    const card = openCard('', { label });
+    const draw = () => {
+      const pass = html();
+      if (pass) card.el.innerHTML = pass; else card.close();
+    };
+    const redraw = sel => { draw(); card.el.querySelector(sel)?.focus({ preventScroll: true }); };
+    draw();
+    card.el.addEventListener('click', e => {
+      const len = e.target.closest('[data-len]');
+      if (len) { pick.len = len.dataset.len; redraw(`[data-len="${pick.len}"]`); return; }
+      const view = e.target.closest('[data-view]');
+      if (view) { pick.view = view.dataset.view; redraw(`[data-view="${pick.view}"]`); return; }
+      const act = e.target.closest('[data-act]')?.dataset.act;
+      if (act === extra) { pick[extra] = !pick[extra]; redraw(`[data-act="${extra}"]`); }
+      else if (act === 'homesetup') { pick.home = !pick.home; redraw('[data-act="homesetup"]'); }
+      else if (act === 'cancel') card.close();
+      else if (act === go) {
+        const res = book();
         if (!res.ok) {
-          if (res.error === 'cannot_afford') ctx.toast(`Not quite enough for that ticket yet.`);
-          else if (res.error === 'trip_in_progress') ctx.toast('You are already on a trip.');
-          else if (res.error === 'expedition_in_progress') ctx.toast('You are away on an expedition. One journey at a time!');
-          else ctx.toast('The ticket desk is closed. Try again?');
+          ctx.toast(errors[res.error] || errors.other);
+          if (res.error === 'unknown_report') card.close();
           return;
         }
-        s2.el.querySelector('.tv-pass').appendChild(h(`<span class="stamp tv-stamp">Bon voyage</span>`));
-        s2.el.querySelectorAll('button').forEach(b => { b.disabled = true; });
+        stampCard(card, '.tv-pass', stamp);
         sightCount = 0;
         render();
         el.scrollTop = 0;   // the stay and its countdown are at the top
         // the porch is there now: go and see it
-        setTimeout(() => { if (s2.el.isConnected) s2.close(); if (alive) ctx.go('porch'); }, 1100);
+        setTimeout(() => { closeCard(card); if (alive) ctx.go('porch'); }, 1100);
       }
+    });
+  }
+  const AWAY_ALREADY = { trip_in_progress: 'You are already on a trip.', expedition_in_progress: 'You are away on an expedition. One journey at a time!' };
+
+  /** The booking sheet for a stay: length, view, home setup, guide (v14). */
+  function openBooking(regionId) {
+    const offer = () => E.tripOptions(store.get()).find(x => x.regionId === regionId);
+    const first = offer();
+    if (!first) return;
+    const pick = { len: (first.lengths.find(l => l.id === '1d' && l.affordable) || first.lengths.find(l => l.affordable) || first.lengths[0]).id, view: regionId, guide: false, home: false };
+    const season = E.seasonOf(regionId, ctx.now());
+    openPass({
+      label: 'Boarding pass', stamp: 'Bon voyage', pick, extra: 'guide', go: 'board',
+      html: () => { const o = offer(); return o && stayPassHTML(store.get(), o, pick, season); },
+      book: () => store.dispatch('startTrip', { regionId, lengthId: pick.len, viewId: pick.view, guide: pick.guide, setup: pick.home ? 'home' : 'bare' }),
+      errors: { ...AWAY_ALREADY, cannot_afford: 'Not quite enough for that ticket yet.', other: 'The ticket desk is closed. Try again?' },
     });
   }
 
   /** v15: the chase pass for a rare bird report: 3 hours or a day, a tip-off, your porch things. */
   function openChase(reportId) {
-    const row0 = E.chaseStatus(store.get(), ctx.now()).reports.find(r => r.id === reportId);
-    if (!row0) return;
-    const pick = { len: (row0.lengths.find(l => l.id === '1d' && l.affordable) || row0.lengths.find(l => l.affordable && !l.dark) || row0.lengths.find(l => !l.dark) || row0.lengths[0]).id, tip: false, home: false };
-    sheet = openSheet('', { center: true, label: 'Rare bird chase', onClose: () => { sheet = null; } });
-    sheet.el.classList.add('tv-sheet');
-    const s2 = sheet;
-    const draw = () => {
-      const row = E.chaseStatus(store.get(), ctx.now()).reports.find(r => r.id === reportId);
-      if (!row) { s2.close(); return; }
-      s2.el.innerHTML = chasePassHTML(store.get(), row, pick);
-    };
-    draw();
-    const refocus = sel => s2.el.querySelector(sel)?.focus({ preventScroll: true });
-    s2.el.addEventListener('click', e => {
-      const len = e.target.closest('[data-len]');
-      if (len) { pick.len = len.dataset.len; draw(); refocus(`[data-len="${pick.len}"]`); return; }
-      const act = e.target.closest('[data-act]')?.dataset.act;
-      if (act === 'tip') { pick.tip = !pick.tip; draw(); refocus('[data-act="tip"]'); }
-      else if (act === 'homesetup') { pick.home = !pick.home; draw(); refocus('[data-act="homesetup"]'); }
-      else if (act === 'cancel') s2.close();
-      else if (act === 'chasego') {
-        const res = store.dispatch('startChase', { reportId, lengthId: pick.len, tip: pick.tip, setup: pick.home ? 'home' : 'bare' });
-        if (!res.ok) {
-          if (res.error === 'cannot_afford') ctx.toast('Not quite enough for that trip yet.');
-          else if (res.error === 'trip_in_progress') ctx.toast('You are already on a trip.');
-          else if (res.error === 'expedition_in_progress') ctx.toast('You are away on an expedition. One journey at a time!');
-          else if (res.error === 'unknown_report') { ctx.toast('Too late: the bird has moved on.'); s2.close(); }
-          else if (res.error === 'dark') ctx.toast('It is dark there now: three hours would be over before first light. Try a day.');
-          else ctx.toast('That did not go through. Try again?');
-          return;
-        }
-        s2.el.querySelector('.tv-pass').appendChild(h(`<span class="stamp tv-stamp">Off we go</span>`));
-        s2.el.querySelectorAll('button').forEach(b => { b.disabled = true; });
-        sightCount = 0;
-        render();
-        el.scrollTop = 0;
-        setTimeout(() => { if (s2.el.isConnected) s2.close(); if (alive) ctx.go('porch'); }, 1100);
-      }
+    const report = () => E.chaseStatus(store.get(), ctx.now()).reports.find(r => r.id === reportId);
+    const first = report();
+    if (!first) return;
+    const pick = { len: (first.lengths.find(l => l.id === '1d' && l.affordable) || first.lengths.find(l => l.affordable && !l.dark) || first.lengths.find(l => !l.dark) || first.lengths[0]).id, tip: false, home: false };
+    openPass({
+      label: 'Rare bird chase', stamp: 'Off we go', pick, extra: 'tip', go: 'chasego',
+      html: () => { const r = report(); return r && chasePassHTML(store.get(), r, pick); },
+      book: () => store.dispatch('startChase', { reportId, lengthId: pick.len, tip: pick.tip, setup: pick.home ? 'home' : 'bare' }),
+      errors: {
+        ...AWAY_ALREADY,
+        cannot_afford: 'Not quite enough for that trip yet.',
+        unknown_report: 'Too late: the bird has moved on.',
+        dark: 'It is dark there now: three hours would be over before first light. Try a day.',
+        other: 'That did not go through. Try again?',
+      },
     });
+  }
+
+  /** The two sponsor cards, the observatory's and a reserve's. go: the button that pays; sponsor() dispatches it. */
+  function openSponsorCard(html, opts, go, sponsor) {
+    const card = openCard(html, opts);
+    onActs(card, { [go]() {
+      const res = sponsor();
+      if (!res.ok) {
+        card.el.querySelector('.tv-spon-have').textContent = res.error === 'cannot_afford' ? 'Not quite enough saved up for that yet.' : 'That did not go through. Try again?';
+        return;
+      }
+      stampCard(card, '.tv-spon', `Level ${res.level}!`);
+      setTimeout(() => closeCard(card), 1100);
+      render();
+    } });
   }
   function openObservatory() {
     const html = observatorySheetHTML(store.get());
-    if (!html) return;
-    sheet = openSheet(html, { center: true, label: 'Bird Observatory', onClose: () => { sheet = null; } });
-    sheet.el.classList.add('tv-sheet');
-    const s2 = sheet;
-    s2.el.addEventListener('click', e => {
-      const act = e.target.closest('[data-act]')?.dataset.act;
-      if (act === 'cancel') s2.close();
-      else if (act === 'obsgo') {
-        const res = store.dispatch('sponsorObservatory', {});
-        if (!res.ok) {
-          s2.el.querySelector('.tv-spon-have').textContent = res.error === 'cannot_afford' ? 'Not quite enough saved up for that yet.' : 'That did not go through. Try again?';
-          return;
-        }
-        s2.el.querySelector('.tv-spon').appendChild(h(`<span class="stamp tv-stamp">Level ${res.level}!</span>`));
-        s2.el.querySelectorAll('button').forEach(b => { b.disabled = true; });
-        setTimeout(() => { if (s2.el.isConnected) s2.close(); }, 1100);
-        render();
-      }
-    });
+    if (html) openSponsorCard(html, { label: 'Bird Observatory' }, 'obsgo', () => store.dispatch('sponsorObservatory', {}));
+  }
+  function openSponsor(regionId) {
+    const o = E.reserveOptions(store.get()).find(x => x.regionId === regionId);
+    if (o && o.price) openSponsorCard(sponsorHTML(store.get(), o), {}, 'sponsor', () => store.dispatch('sponsorReserve', { regionId }));
   }
 
   /** "Go home": what is kept and what is dropped, then home. */
   function openGoHome() {
     const t = E.tripStatus(store.get(), ctx.now());
     if (!t || !t.stay) return;
-    sheet = openSheet(goHomeHTML(store.get(), t), { center: true, label: 'Go home', onClose: () => { sheet = null; } });
-    sheet.el.classList.add('tv-sheet');
-    const s2 = sheet;
-    s2.el.addEventListener('click', e => {
-      const act = e.target.closest('[data-act]')?.dataset.act;
-      if (act === 'cancel') s2.close();
-      else if (act === 'gohome-yes') {
-        const res = store.dispatch('goHome', {});
-        if (!res.ok) { s2.close(); if (res.error === 'no_stay') ctx.toast('You are home already.'); return; }
-        s2.close();
-        sightCount = -1;
-        render();
-        try { el.scrollTo({ top: 0, behavior: glide() }); } catch { el.scrollTop = 0; }
-        openHomeAgain(res);
-      }
-    });
+    const card = openCard(goHomeHTML(store.get(), t), { label: 'Go home' });
+    onActs(card, { 'gohome-yes'() {
+      const res = store.dispatch('goHome', {});
+      card.close();
+      if (!res.ok) { if (res.error === 'no_stay') ctx.toast('You are home already.'); return; }
+      sightCount = -1;
+      render();
+      toTop();
+      openHomeAgain(res);
+    } });
   }
   function openHomeAgain(res) {
-    sheet = openSheet(homeAgainHTML(store.get(), res), { center: true, label: 'Home again', onClose: () => { sheet = null; } });
-    sheet.el.classList.add('tv-sheet');
-    const s2 = sheet;
-    s2.el.addEventListener('click', e => {
-      const act = e.target.closest('[data-act]')?.dataset.act;
-      if (act === 'cancel') s2.close();
-      else if (act === 'porch') { s2.close(); ctx.go('porch'); }
-    });
-  }
-
-  function openSponsor(regionId) {
-    const o = E.reserveOptions(store.get()).find(x => x.regionId === regionId);
-    if (!o || !o.price) return;
-    sheet = openSheet(sponsorHTML(store.get(), o), { center: true, onClose: () => { sheet = null; } });
-    sheet.el.classList.add('tv-sheet');
-    const s2 = sheet;
-    s2.el.addEventListener('click', e => {
-      const act = e.target.closest('[data-act]')?.dataset.act;
-      if (act === 'cancel') s2.close();
-      else if (act === 'sponsor') {
-        const res = store.dispatch('sponsorReserve', { regionId });
-        if (!res.ok) {
-          s2.el.querySelector('.tv-spon-have').textContent = res.error === 'cannot_afford' ? 'Not quite enough saved up for that yet.' : 'That did not go through. Try again?';
-          return;
-        }
-        s2.el.querySelector('.tv-spon').appendChild(h(`<span class="stamp tv-stamp">Level ${res.level}!</span>`));
-        s2.el.querySelectorAll('button').forEach(b => { b.disabled = true; });
-        setTimeout(() => { if (s2.el.isConnected) s2.close(); }, 1100);
-        render();
-      }
-    });
+    const card = openCard(homeAgainHTML(store.get(), res), { label: 'Home again' });
+    onActs(card, { porch() { card.close(); ctx.go('porch'); } });
   }
 
   function openMove(regionId) {
@@ -1657,30 +1627,27 @@ export function mount(el, ctx) {
     if (!o) return;
     let viewId = regionId;   // the new region's classic view unless another is picked
     const season = E.seasonOf(regionId, ctx.now());
-    sheet = openSheet(moveSheetHTML(store.get(), o, viewId, season), { center: true, label: 'Move house', onClose: () => { sheet = null; } });
-    sheet.el.classList.add('tv-sheet');
-    const s2 = sheet;
-    s2.el.addEventListener('click', e => {
+    const card = openCard(moveSheetHTML(store.get(), o, viewId, season), { label: 'Move house' });
+    card.el.addEventListener('click', e => {
       const pick = e.target.closest('[data-view]');
       if (pick && !pick.closest('[disabled]')) {
         viewId = pick.dataset.view;
-        s2.el.querySelector('.tv-move-views').innerHTML = viewPickerHTML(regionId, viewId, { season, label: 'The view from the new porch' });
-        s2.el.querySelector(`.tv-move-views [data-view="${viewId}"]`)?.focus();
+        card.el.querySelector('.tv-move-views').innerHTML = viewPickerHTML(regionId, viewId, { season, label: 'The view from the new porch' });
+        card.el.querySelector(`.tv-move-views [data-view="${viewId}"]`)?.focus();
         return;
       }
       const act = e.target.closest('[data-act]')?.dataset.act;
-      if (act === 'cancel') s2.close();
+      if (act === 'cancel') card.close();
       else if (act === 'move') {
         const res = store.dispatch('moveHome', { regionId, viewId });
         if (!res.ok) {
-          s2.el.querySelector('.tv-spon-have').textContent = res.error === 'cannot_afford' ? 'Not quite enough saved up for the move yet.'
+          card.el.querySelector('.tv-spon-have').textContent = res.error === 'cannot_afford' ? 'Not quite enough saved up for the move yet.'
             : res.error === 'trip_there' ? 'You are visiting there right now. Come home from the trip first.'
             : res.error === 'away' ? 'You are away right now. You can move once you are home.' : 'The movers did not turn up. Try again?';
           return;
         }
-        s2.el.querySelector('.tv-spon').appendChild(h(`<span class="stamp tv-stamp">Home sweet home</span>`));
-        s2.el.querySelectorAll('button').forEach(b => { b.disabled = true; });
-        setTimeout(() => { if (s2.el.isConnected) s2.close(); ctx.go('porch'); }, 1300);
+        stampCard(card, '.tv-spon', 'Home sweet home');
+        setTimeout(() => { closeCard(card); ctx.go('porch'); }, 1300);
       }
     });
   }
@@ -1702,7 +1669,7 @@ export function mount(el, ctx) {
     const r = REGION[regionId];
     const draw = () => {
       const s = store.get();
-      sheet.el.innerHTML = `
+      card.el.innerHTML = `
       <div class="tv-choose" style="--accent:${r.palette.accent}">
         <p class="tv-kicker">Back from the ${esc(r.name)}</p>
         <h2>Who comes home with you?</h2>
@@ -1716,17 +1683,10 @@ export function mount(el, ctx) {
         </div>
       </div>`;
     };
-    sheet = openSheet('', { center: true, onClose: () => { sheet = null; } });
-    sheet.el.classList.add('tv-sheet');
+    const card = openCard('');
     draw();
-    const s2 = sheet;
-    s2.el.addEventListener('click', e => {
-      const p = e.target.closest('[data-pick]');
-      if (p) { pick = p.dataset.pick; draw(); return; }
-      const act = e.target.closest('[data-act]')?.dataset.act;
-      if (act === 'cancel') s2.close();
-      else if (act === 'take' && pick) { s2.close(); unpack(pick); }
-    });
+    card.el.addEventListener('click', e => { const p = e.target.closest('[data-pick]'); if (p) { pick = p.dataset.pick; draw(); } });
+    onActs(card, { take() { if (pick) { card.close(); unpack(pick); } } });
   }
 
   function unpack(speciesId) {
@@ -1740,48 +1700,40 @@ export function mount(el, ctx) {
     sightCount = -1;
     if (want && res.speciesId === want) { delete wishes[res.regionId]; saveWishes(); }
     render();
-    sheet = openSheet(revealHTML(store.get(), res, want), { center: true, modal: true, onClose: () => { sheet = null; } });
-    sheet.el.classList.add('tv-sheet', 'tv-reveal-sheet');
-    sheet.el.addEventListener('click', e => {
-      const act = e.target.closest('[data-act]')?.dataset.act;
-      if (act === 'close') sheet.close();
-      else if (act === 'porch') { sheet.close(); ctx.go('porch'); }
-    });
+    const card = openCard(revealHTML(store.get(), res, want), { modal: true });
+    card.el.classList.add('tv-reveal-sheet');
+    onActs(card, { close() { card.close(); }, porch() { card.close(); ctx.go('porch'); } });
   }
 
+  const PERMIT_ERRORS = {
+    cannot_afford: 'Not quite enough saved up for this expedition yet.',
+    trip_in_progress: 'Come back from your trip first: one journey at a time.',
+    expedition_in_progress: 'You are already out on an expedition.',
+    notes_unopened: 'Open the field notes from the last expedition first.',
+  };
   function openExpBooking(expeditionId) {
     let guide = false;
-    sheet = openSheet('', { center: true, label: 'Expedition permit', onClose: () => { sheet = null; } });
-    sheet.el.classList.add('tv-sheet');
-    const s2 = sheet;
+    const card = openCard('', { label: 'Expedition permit' });
     const draw = () => {
       const o = E.expeditionOptions(store.get()).find(x => x.expeditionId === expeditionId);
-      if (!o) { s2.close(); return; }
-      s2.el.innerHTML = expPermitHTML(store.get(), o, guide);
+      if (!o) { card.close(); return; }
+      card.el.innerHTML = expPermitHTML(store.get(), o, guide);
     };
     draw();
-    s2.el.addEventListener('click', e => {
-      const act = e.target.closest('[data-act]')?.dataset.act;
-      if (act === 'guide') { guide = !guide; draw(); }
-      else if (act === 'cancel') s2.close();
-      else if (act === 'xboard') {
+    onActs(card, {
+      guide() { guide = !guide; draw(); },
+      xboard() {
         const res = store.dispatch('startExpedition', { expeditionId, guide });
         if (!res.ok) {
-          if (res.error === 'cannot_afford') ctx.toast('Not quite enough saved up for this expedition yet.');
-          else if (res.error === 'trip_in_progress') ctx.toast('Come back from your trip first: one journey at a time.');
-          else if (res.error === 'expedition_in_progress') ctx.toast('You are already out on an expedition.');
-          else if (res.error === 'notes_unopened') ctx.toast('Open the field notes from the last expedition first.');
-          else if (res.error === 'expeditions_locked') ctx.toast(`Expeditions open after ${res.need || XT.unlockTrips} trips.`);
-          else ctx.toast('The permit office is closed. Try again?');
+          ctx.toast(res.error === 'expeditions_locked' ? `Expeditions open after ${res.need || XT.unlockTrips} trips.` : PERMIT_ERRORS[res.error] || 'The permit office is closed. Try again?');
           return;
         }
-        s2.el.querySelector('.tv-pass').appendChild(h(`<span class="stamp tv-stamp">Bon voyage</span>`));
-        s2.el.querySelectorAll('button').forEach(b => { b.disabled = true; });
+        stampCard(card, '.tv-pass', 'Bon voyage');
         xCount = 0;
-        setTimeout(() => { if (s2.el.isConnected) s2.close(); }, 1000);
+        setTimeout(() => closeCard(card), 1000);
         render();
-        try { el.scrollTo({ top: 0, behavior: glide() }); } catch { el.scrollTop = 0; }
-      }
+        toTop();
+      },
     });
   }
 
