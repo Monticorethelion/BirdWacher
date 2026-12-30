@@ -1,15 +1,15 @@
 // Journal screen: the birding scrapbook. Catalog by region, entry detail sheets, the show/hide
 // visiting list and the keepsake shadow boxes. Owned by the journal part.
 import * as E from '../engine.js';
-import { REGIONS, BIRDS, BIRD_BY_ID, BIRDS_BY_REGION } from '../data/birds.js';
+import { REGIONS, REGION_BY_ID, BIRDS, BIRD_BY_ID, BIRDS_BY_REGION } from '../data/birds.js';
 import { EXPEDITIONS, EXPEDITION_BY_ID, EXPEDITION_BIRD_BY_ID } from '../data/expeditions.js';
-import { ITEM_BY_ID } from '../data/items.js';
+import { ITEM_BY_ID, itemName } from '../data/items.js';
 import { RARE_LOOK_NAMES, RARE_LOOK_NOTES, SEASON_LOOKS, SEASON_NOTES } from '../data/seasons.js';
 import { birdSVG, keepsakeSVG, signaturePose } from '../art/bird.js';
 import { expeditionBirdSVG, expeditionSceneSVG, expeditionKeepsakeSVG, souvenirSVG } from '../art/expedition.js';
 import { itemSVG } from '../art/items.js';
 import { ICONS } from '../art/icons.js';
-import { h, esc, openSheet, closeSheet, hash01, glide, count } from '../ui.js';
+import { h, esc, openSheet, closeSheet, hash01, glide, count, cap, andList, MONTH_NAMES, RARITY_WORD, TAPES } from '../ui.js';
 import { store as STORE } from '../store.js';
 import { chanceWord, hintLine, beforeNotes, legendWords } from './xwords.js';
 import { NICK_AT, nicknames, nickLine, nameable, ownName, porchName } from './nicknames.js';
@@ -70,9 +70,6 @@ export function badge(state) {
 // ---------------------------------------------------------------------------
 // Small helpers
 // ---------------------------------------------------------------------------
-const REGION_BY_ID = Object.fromEntries(REGIONS.map(r => [r.id, r]));
-const TAPES = ['', 'pink', 'mint', 'blue'];
-const RARITY_WORD = ['', 'common', 'uncommon', 'scarce', 'rare', 'very rare'];
 const MOOD_WORD = {
   stranger: 'still a stranger',
   wary: 'a little wary of you',
@@ -83,7 +80,6 @@ const MOOD_WORD = {
 };
 const MOOD_SHORT = { stranger: 'a stranger', wary: 'wary', curious: 'curious', fond: 'fond of you', devoted: 'devoted!' };
 const TOD_WORD = { dawn: 'dawn', day: 'midday', dusk: 'dusk', night: 'night' };
-const itemName = id => (ITEM_BY_ID[id] && ITEM_BY_ID[id].name) || id;
 const lc = s => String(s).toLowerCase();
 const tilt = (key, amt = 2.6) => ((hash01(key) - 0.5) * 2 * amt).toFixed(2);
 const tapeFor = key => TAPES[Math.floor(hash01('t' + key) * TAPES.length)];
@@ -115,7 +111,6 @@ function stars(q, cls = '') {
 function shotHTML(id, p, size) {
   return `<span class="jr-shot" style="background:${shotBg(id, p)}">${E.femaleLook(p.look) ? '<b class="jr-fem" title="female">♀</b>' : ''}<i class="jr-ground" style="background:${groundCol(id)}"></i>${birdSVG(id, { pose: p.pose || 'perch', size, flip: hash01('f' + p.id) < 0.35, props: false, variant: p.look || undefined, morph: p.morph, hat: p.hat })}${p.morph ? '<b class="jr-rare-mark" title="rare look">✦</b>' : ''}${p.timeOfDay === 'night' ? '<i class="jr-night"></i>' : ''}</span>`;
 }
-const MONTH_NAMES = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
 /** A migrant's line for its journal page (v12): "Here May to September · away now, back around May". */
 function migrantWords(m) {
   const span = m.from >= 0 && m.to >= 0 ? `here ${MONTH_NAMES[m.from]} to ${MONTH_NAMES[m.to]}` : 'comes and goes with the seasons';
@@ -436,7 +431,7 @@ function porchNotes(state, id) {
     if (foods.length) bits.push(`came for ${lc(itemName(foods[0][0]))} ${times(foods[0][1])}`);
     if (r.why.scatter) bits.push(`pecked at spilled mixed seed ${times(r.why.scatter)}`);
     if (r.why.decor) bits.push(`came for the furniture, not the food, ${times(r.why.decor)}`);
-    if (bits.length) { const s = bits.join('; '); add(s[0].toUpperCase() + s.slice(1) + '.', 'food'); }
+    if (bits.length) { const s = bits.join('; '); add(cap(s) + '.', 'food'); }
   }
   // 5. Company.
   if (r && n >= 3) {
@@ -461,7 +456,7 @@ function porchNotes(state, id) {
     const g = [`${r.coins} coin${r.coins === 1 ? '' : 's'}`];
     if (r.trinkets) g.push(`${r.trinkets} trinket${r.trinkets === 1 ? '' : 's'}`);
     if (r.feathers) g.push(`${r.feathers === 1 ? 'a golden feather' : r.feathers + ' golden feathers'}`);
-    add(`Has left me ${g.length > 1 ? g.slice(0, -1).join(', ') + ' and ' + g[g.length - 1] : g[0]} so far.`, 'gift');
+    add(`Has left me ${andList(g)} so far.`, 'gift');
   }
   // 9. Trips (from the trip log).
   const trip = (state.tripLog || []).find(t => (t.sightings || []).includes(id) || t.speciesId === id || (t.invited || []).includes(id));
@@ -1218,7 +1213,7 @@ export function mount(el, ctx) {
       <p class="jr-look-note note">${esc(SEASON_NOTES[id] || '')} ${esc(seasonMonths(sl.months))}</p>` : '';
     // colour forms (v13): the eastern screech-owl comes grey or red, both seen as they turn up
     const fm = b.forms;
-    const formsBlock = fm && st.seenHome ? `<h3 class="jr-sec">${esc(fm.base[0].toUpperCase() + fm.base.slice(1))} &amp; ${esc(fm.label)} ${st.looks.m && st.looks[fm.variant] ? '<small class="stamp jr-pair">both seen</small>' : ''}</h3>
+    const formsBlock = fm && st.seenHome ? `<h3 class="jr-sec">${esc(cap(fm.base))} &amp; ${esc(fm.label)} ${st.looks.m && st.looks[fm.variant] ? '<small class="stamp jr-pair">both seen</small>' : ''}</h3>
       <div class="jr-looks">${[['m', fm.base, undefined], [fm.variant, fm.label, fm.variant]].map(([k, label, variant]) => `<div class="jr-look ${st.looks[k] ? 'seen' : ''} ${k === 'm' ? 'picked' : ''}" data-look="${variant || ''}"${st.looks[k] ? ` role="button" tabindex="0" aria-label="Show the ${esc(label)} one"` : ''}>
         ${st.looks[k] ? birdSVG(id, { pose: 'perch', size: 104, variant, props: false }) : silhouette(id, 104, false, false)}
         <span class="jr-look-cap">${esc(label)}${st.looks[k] ? '' : ' · not yet'}</span></div>`).join('')}</div>

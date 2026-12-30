@@ -2,10 +2,9 @@
 // Owned by the travel part. Shown by the shell (no HUD, no tabs) while state.homeRegion is null.
 import { REGIONS, BIRDS_BY_REGION, BIRD_BY_ID } from '../data/birds.js';
 import { birdSVG, signaturePose } from '../art/bird.js';
-import { h, esc, hash01 } from '../ui.js';
+import { h, esc, hash01, TAPES } from '../ui.js';
 import { postcardImage, viewPickerHTML } from './travel.js';
 
-const TAPES = ['', 'pink', 'mint', 'blue'];
 const starters = rid => (BIRDS_BY_REGION[rid] || []).filter(b => b.rarity === 1).slice(0, 3);
 const tilt = (key, amp = 2.4) => ((hash01(key) - 0.5) * 2 * amp).toFixed(2);
 

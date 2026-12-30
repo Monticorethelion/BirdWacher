@@ -4,9 +4,9 @@
 // habitat reserves, porch view and moving house. A timer trip from a save before v14 keeps its old postcard,
 // suitcase odds and bring-home reveal. Owned by the travel part.
 import * as E from '../engine.js';
-import { REGIONS, BIRDS, BIRDS_BY_REGION, BIRD_BY_ID } from '../data/birds.js';
+import { REGION_BY_ID, BIRDS, BIRDS_BY_REGION, BIRD_BY_ID } from '../data/birds.js';
 import { EXPEDITIONS, EXPEDITION_BY_ID, EXPEDITION_BIRD_BY_ID } from '../data/expeditions.js';
-import { ITEM_BY_ID } from '../data/items.js';
+import { ITEM_BY_ID, itemName } from '../data/items.js';
 import { birdSVG, signaturePose } from '../art/bird.js';
 import { expeditionBirdSVG, expeditionSceneSVG, expeditionKeepsakeSVG, souvenirSVG } from '../art/expedition.js';
 import { itemSVG } from '../art/items.js';
@@ -17,7 +17,7 @@ import { ICONS } from '../art/icons.js';
 import { chanceWord, hintWord, hintLine, beforeNotes, shortName, legendWords } from './xwords.js';
 import { leadMeterHTML, leadNotesHTML } from './signs.js';
 import { reportsHTML, chasePassHTML, chaseStripHTML, chaseHomeLine, observatoryHTML, observatorySheetHTML, setObservatoryOpen } from './chases.js';
-import { h, esc, openSheet, fmtNum, fmtDuration, shortTime, hash01, glide, count, withA, withThe } from '../ui.js';
+import { h, esc, openSheet, fmtNum, fmtDuration, shortTime, hash01, glide, count, withA, withThe, cap, andList, numWord, CUR, MONTH_NAMES, RARITY_WORD, TAPES } from '../ui.js';
 
 // ───────────────────────── shared bits ─────────────────────────
 const PICTURES = new Map();
@@ -54,11 +54,7 @@ export function viewPickerHTML(regionId, selectedId, { season, label = 'Pick the
   <p class="vw-blurb note" aria-live="polite">${esc((VIEW_BY_ID[sel] || {}).blurb || '')}</p>`;
 }
 
-const REGION = Object.fromEntries(REGIONS.map(r => [r.id, r]));
 const bName = id => (BIRD_BY_ID[id] ? BIRD_BY_ID[id].name : id);
-const iName = id => (ITEM_BY_ID[id] ? ITEM_BY_ID[id].name : id);
-const TAPES = ['', 'pink', 'mint', 'blue'];
-const CUR = [['coins', 'coin'], ['trinkets', 'trinket'], ['feathers', 'feather']];
 const tilt = (key, amp = 1.6) => ((hash01(key) - 0.5) * 2 * amp).toFixed(2);
 const hereWord = trip => (trip.ready ? 'Trip over' : "You're here");
 const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
@@ -112,9 +108,6 @@ const theList = ids => ids.map(id => `the ${esc(bName(id))}`).reduce((s, x, i, a
 function priceChips(price) {
   return CUR.filter(([k]) => price && price[k]).map(([k, icon]) => `<span class="chip tv-chip">${ICONS[icon]}<b>${fmtNum(price[k])}</b><span class="sr-only"> ${price[k] === 1 ? icon : k}</span></span>`).join('');
 }
-const NUM_WORDS = ['no', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten'];
-/** A small number in words ("five"), a big one in figures. */
-const numWord = n => NUM_WORDS[n] || String(n);
 /** Bird names without "the", joined: "A", "A and B", "A, B and C". */
 const nameList = ids => andList(ids.map(id => esc(bName(id))));
 function shortfall(state, price) {
@@ -126,7 +119,6 @@ const bird = (id, size, pose) => birdSVG(id, { size, pose: pose || signaturePose
 // The reveal shows the bird standing tall and calling. A few signature 'sing' poses hang upside down, so they perch instead.
 const UPSIDE_DOWN_SING = new Set(['galah']);
 const revealPose = id => (UPSIDE_DOWN_SING.has(id) ? 'perch' : 'sing');
-const RARITY = ['', 'common', 'uncommon', 'scarce', 'rare', 'very rare'];
 const T = E.TUNING || {};
 /** Why a fare is what it is: every bird brought home (from anywhere) adds the same small step to every fare. */
 function fareInfo(state, o) {
@@ -136,7 +128,7 @@ function fareInfo(state, o) {
   return { step, souvenir };
 }
 function rarityDots(r) {
-  return `<span class="tv-rar r${r}" aria-label="${RARITY[r]}">${'<i></i>'.repeat(r)}</span>`;
+  return `<span class="tv-rar r${r}" aria-label="${RARITY_WORD[r]}">${'<i></i>'.repeat(r)}</span>`;
 }
 const timeIcon = `<svg viewBox="0 0 32 32" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="16" cy="17" r="11"/><path d="M16 10v7l5 3"/></svg>`;
 
@@ -210,7 +202,6 @@ export function badge(state) {
 }
 
 // ───────────────────────── sections ─────────────────────────
-const MONTH_NAMES = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
 const dayKey = t => { const d = new Date(t); return `${d.getFullYear()}-${d.getMonth()}-${d.getDate()}`; };
 const soonWord = n => (n <= 0 ? 'today' : n === 1 ? 'tomorrow' : `in ${n} days`);
 /** "June 1 to 30", "April 30 to May 2", "November 1 and 2", "May 8" */
@@ -220,7 +211,6 @@ function dayRange(from, to) {
   const sep = b.getDate() - a.getDate() === 1 && a.getMonth() === b.getMonth() ? 'and' : 'to';
   return a.getMonth() === b.getMonth() ? `${am} ${a.getDate()} ${sep} ${b.getDate()}` : `${am} ${a.getDate()} to ${bm} ${b.getDate()}`;
 }
-const andList = list => (list.length < 2 ? list.join('') : `${list.slice(0, -1).join(', ')} and ${list.at(-1)}`);
 
 /** Holidays kept at other homes (and one that starts off, like Hanukkah), on now or coming soon, each with a few words
  *  on what it is. The porch only dresses for its own home's holidays, so this is where a player hears of the rest. */
@@ -229,7 +219,7 @@ export function holidaysHTML(state, now) {
   if (!hints.length) return '';
   const regional = hints.some(x => x.regions !== 'all');
   const rows = hints.map(x => {
-    const where = x.regions === 'all' ? 'Everywhere, but off on your porch' : `At ${andList(x.regions.map(id => esc(REGION[id] ? REGION[id].name : id)))}`;
+    const where = x.regions === 'all' ? 'Everywhere, but off on your porch' : `At ${andList(x.regions.map(id => esc(REGION_BY_ID[id] ? REGION_BY_ID[id].name : id)))}`;
     const when = x.now ? (x.to === x.from ? 'today' : `till ${dayRange(x.to, x.to)}`) : `${dayRange(x.from, x.to)}`;
     return `
       <div class="tv-hol-row${x.now ? ' now' : ''}">
@@ -294,8 +284,8 @@ function invitesHTML(state, now) {
       else {
         const fav = easiestFood(state, n.foods);
         const like = n.likes.find(l => l.owned) || n.likes[0];
-        const food = fav ? `${esc(iName(fav.seedId).toLowerCase())}${fav.seedId === 'mixed_seed' || fav.feeders.includes(state.porch.feeder.itemId) ? '' : ` (${feederFor(state, fav)})`}` : '';
-        how = `Not tempted yet. Put out ${food}${like ? ` or ${like.owned ? 'your' : 'a'} ${esc(iName(like.itemId).toLowerCase())}` : ''}.`;
+        const food = fav ? `${esc(itemName(fav.seedId).toLowerCase())}${fav.seedId === 'mixed_seed' || fav.feeders.includes(state.porch.feeder.itemId) ? '' : ` (${feederFor(state, fav)})`}` : '';
+        how = `Not tempted yet. Put out ${food}${like ? ` or ${like.owned ? 'your' : 'a'} ${esc(itemName(like.itemId).toLowerCase())}` : ''}.`;
       }
       return `<div class="tv-inv-row ${x.lured ? 'lured' : ''}"><span class="sticker">${bird(x.speciesId, 44)}</span><span><b>${esc(b.name)}</b>${rarityDots(b.rarity)}<br><small>${how}</small></span></div>`;
     }).join('')}
@@ -312,7 +302,7 @@ function nextNoteMs(state, now) {
 function tripHTML(state, now, freshFrom) {
   const t = E.tripStatus(state, now);
   if (!t) return '';
-  const r = REGION[t.regionId];
+  const r = REGION_BY_ID[t.regionId];
   const slots = t.sightings.length + t.sightingsToCome;
   const newSet = new Set(t.newSightings);
   const odds = bringHomeOdds(state, t.regionId, t.guide, t.sightings) || {};
@@ -394,7 +384,7 @@ const heartIcon = on => `<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8
 function stayHTML(state, now, freshFrom) {
   const t = E.tripStatus(state, now);
   if (!t || !t.stay) return '';
-  const r = REGION[t.regionId];
+  const r = REGION_BY_ID[t.regionId];
   const season = E.seasonOf(t.regionId, now);
   const homeSet = new Set(state.homeList);
   const want = wishes[t.regionId];
@@ -483,7 +473,7 @@ function leaveReason(t) {
  * staying on would change, and the fare footnote.
  */
 function goHomeHTML(state, t) {
-  const r = REGION[t.regionId];
+  const r = REGION_BY_ID[t.regionId];
   const { comes, waits, marked } = leaveNow(state, t);
   const spare = Math.max(0, t.earnedNow - marked.length);
   const fresh = t.newSeen.filter(id => !marked.includes(id));
@@ -540,10 +530,10 @@ function homeTally(state, res) {
 }
 /** Back home: the invite tally, who is coming (they still have to find the porch), who waits there, and a souvenir. */
 function homeAgainHTML(state, res) {
-  const r = REGION[res.regionId];
+  const r = REGION_BY_ID[res.regionId];
   const lines = [];
-  if (res.invited.length) lines.push(`<p><b>${res.invited.length === 1 ? 'Coming home:' : `${capFirst(numWord(res.invited.length))} birds coming home:`}</b></p>${namedBirdsHTML(res.invited)}<p class="note">${res.invited.length === 1 ? 'It still has' : 'They still have'} to find your porch: put out ${res.invited.length === 1 ? 'its' : 'their'} food or a favourite thing.</p>`);
-  if (res.dropped.length) lines.push(`<p>${capFirst(theList(res.dropped))} ${res.dropped.length === 1 ? 'waits' : 'wait'} there for another stay.</p>`);
+  if (res.invited.length) lines.push(`<p><b>${res.invited.length === 1 ? 'Coming home:' : `${cap(numWord(res.invited.length))} birds coming home:`}</b></p>${namedBirdsHTML(res.invited)}<p class="note">${res.invited.length === 1 ? 'It still has' : 'They still have'} to find your porch: put out ${res.invited.length === 1 ? 'its' : 'their'} food or a favourite thing.</p>`);
+  if (res.dropped.length) lines.push(`<p>${cap(theList(res.dropped))} ${res.dropped.length === 1 ? 'waits' : 'wait'} there for another stay.</p>`);
   const left = Math.floor((state.inviteHalves || 0) / 2);
   if (state.tripReturn) lines.push(`<p>Pick who comes home on the desk, or save ${left === 1 ? 'the invite' : 'them'} for another trip.</p>`);
   else if (res.invitesLeft) lines.push(`<p>${plural(res.invitesLeft, 'invite is', 'invites are')} saved for another trip.</p>`);
@@ -567,7 +557,7 @@ function homeAgainHTML(state, res) {
 function returnHTML(state, pick) {
   const ret = state.tripReturn;
   if (!ret || !ret.choices.length) return '';
-  const r = REGION[ret.regionId];
+  const r = REGION_BY_ID[ret.regionId];
   const n = Math.floor((state.inviteHalves || 0) / 2);
   const want = wishes[ret.regionId];
   return `
@@ -590,7 +580,7 @@ function hookHTML(state, o) {
   if (!f) return '';
   const b = f.b, seen = seenAway(state, b.id);
   const kicker = f.wanted ? 'Your wanted bird' : seen ? 'Seen here, not home yet' : 'Still out there';
-  const who = seen ? esc(b.name) : `${withA(RARITY[b.rarity])} ${{ s: 'little', m: 'mid-sized', l: 'big' }[b.size] || ''} bird`;
+  const who = seen ? esc(b.name) : `${withA(RARITY_WORD[b.rarity])} ${{ s: 'little', m: 'mid-sized', l: 'big' }[b.size] || ''} bird`;
   // no odds for a stay: what helps, in words
   const tip = b.rarity >= 3 ? 'Shy here: a longer stay or a local guide helps.' : 'A regular there, if the food suits it.';
   return `
@@ -613,8 +603,7 @@ function seasonLineHTML(state, regionId) {
   const inSeason = birds.filter(b => { const m = E.migrantInfo(b.id, t); return m && m.here >= 0.5; });
   const away = birds.filter(b => E.presenceOf(b.id, t) === 0);
   const names = (list) => list.map(b => `the ${esc(b.name)}`).join(' and ');
-  const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
-  const backWord = (b) => { const m = E.migrantInfo(b.id, t); return m && m.back ? ` till ${MONTHS[E.monthOf(m.back)]}` : ''; };
+  const backWord = (b) => { const m = E.migrantInfo(b.id, t); return m && m.back ? ` till ${MONTH_NAMES[E.monthOf(m.back)]}` : ''; };
   const parts = [`${esc(si.name)} there now`];
   if (inSeason.length) parts.push(`${inSeason.length > 2 ? `${inSeason.length} birds are` : `${names(inSeason)} ${inSeason.length === 1 ? 'is' : 'are'}`} in season`);
   if (away.length === 1) parts.push(`the ${esc(away[0].name)} is away${backWord(away[0])}`);
@@ -636,7 +625,7 @@ function destCardHTML(state, o, i) {
     const has = ownedSet.has(b.id), seen = !has && seenAway(state, b.id);
     const cls = `tv-slot ${has ? 'home' : 'missing'} ${seen ? 'seen' : ''} ${!has && E.presenceOf(b.id, state.lastTick) === 0 ? 'away' : ''} ${!has && b.rarity >= 4 ? 'prize' : ''} ${f && f.b.id === b.id ? 'picked' : ''}`;
     const away = !has && E.presenceOf(b.id, state.lastTick) === 0;   // a migrant away for the season: rarely seen there now
-    const label = (has ? `${b.name}, home` : seen ? `${b.name}, spotted, not home yet` : `${withA(RARITY[b.rarity])} bird, not seen yet`) + (away ? ', mostly away for the season' : '');
+    const label = (has ? `${b.name}, home` : seen ? `${b.name}, spotted, not home yet` : `${withA(RARITY_WORD[b.rarity])} bird, not seen yet`) + (away ? ', mostly away for the season' : '');
     return has
       ? `<span class="${cls}" title="${esc(label)}">${bird(b.id, 40, 'perch')}${rarityDots(b.rarity)}</span>`
       : `<button class="${cls}" data-want="${o.regionId}|${b.id}" aria-label="Want this one: ${esc(label)}, ${esc(o.region.name)}, no. ${i + 1}" aria-pressed="${!!(f && f.wanted && f.b.id === b.id)}">${bird(b.id, 40, 'perch')}${rarityDots(b.rarity)}</button>`;
@@ -779,12 +768,11 @@ function movesHTML(state) {
 function namedBirdsHTML(ids) {
   return `<div class="tv-named">${ids.map(id => `<figure style="--tilt:${tilt(id, 4)}deg"><span class="sticker">${bird(id, 52)}</span><figcaption>${esc(bName(id))}</figcaption></figure>`).join('')}</div>`;
 }
-const capFirst = t => t.charAt(0).toUpperCase() + t.slice(1);
 function moveBirdsHTML(ids) {
   return `<div class="tv-move-birds">${ids.map(id => `<span title="${esc(bName(id))}">${bird(id, 44)}</span>`).join('')}</div>`;
 }
 function moveSheetHTML(state, o, viewId, season) {
-  const old = REGION[state.homeRegion];
+  const old = REGION_BY_ID[state.homeRegion];
   return `
   <div class="tv-spon tv-move-sheet" style="--accent:${o.region.palette.accent}">
     <p class="label">Move to ${esc(o.region.name)}?</p>
@@ -812,7 +800,7 @@ function moveSheetHTML(state, o, viewId, season) {
  * local guide, and what home does meanwhile. `pick`: {len, view, guide, home}.
  */
 function stayPassHTML(state, o, pick, season) {
-  const home = REGION[state.homeRegion];
+  const home = REGION_BY_ID[state.homeRegion];
   const kept = state.inviteHalves || 0;
   const len = o.lengths.find(l => l.id === pick.len) || o.lengths[0];
   const price = pick.guide ? len.guidePrice : len.price;
@@ -892,7 +880,7 @@ function burstHTML() {
 function feederFor(state, f) {
   if (f.feeders.includes(state.porch.feeder.itemId)) return 'you have this food';
   const own = f.feeders.find(x => state.owned[x]);
-  return own ? `hang up your ${esc(iName(own))}` : `needs a ${esc(iName(f.feeders[0]))}`;
+  return own ? `hang up your ${esc(itemName(own))}` : `needs a ${esc(itemName(f.feeders[0]))}`;
 }
 /** The food to suggest first: one the hanging feeder takes, then one for a feeder in the shed. */
 const easiestFood = (state, foods) => foods.find(f => f.feeders.includes(state.porch.feeder.itemId)) || foods.find(f => f.feederOwned) || foods[0];
@@ -912,7 +900,7 @@ export function choiceHTML(state, id, { picked = false, wanted = false } = {}) {
   const b = BIRD_BY_ID[id];
   const n = E.birdNeeds(state, id);
   const f = n && easiestFood(state, n.foods);   // none for an owl
-  const eats = !n ? '' : n.night ? 'hunts moths and mice after dark' : n.eatsFreeSeed ? 'eats the free mixed seed' : `eats ${esc(iName(f.seedId).toLowerCase())}: ${feederFor(state, f)}`;
+  const eats = !n ? '' : n.night ? 'hunts moths and mice after dark' : n.eatsFreeSeed ? 'eats the free mixed seed' : `eats ${esc(itemName(f.seedId).toLowerCase())}: ${feederFor(state, f)}`;
   return `<button class="tv-choice ${picked ? 'on' : ''}" data-pick="${id}" aria-pressed="${picked}" style="--tilt:${tilt(id, 3)}deg">${picked ? '<i class="tv-choice-tick" aria-hidden="true">&#10003;</i>' : ''}
               <span class="sticker">${bird(id, 64)}</span>
               <span class="tv-choice-text"><b>${esc(b.name)}</b>${rarityDots(b.rarity)}<small>${eats}</small>${wanted ? '<span class="tv-new want">wanted!</span>' : ''}</span>
@@ -925,9 +913,9 @@ export function needsHTML(state, id) {
   if (!n) return '';
   const foods = n.foods.map(f => {
     const fits = feederFor(state, f);
-    return `<li><span class="tv-food sticker">${itemSVG(f.seedId, { size: 40 })}</span><span><b>${esc(iName(f.seedId))}</b>${f.favourite ? ' <span class="tv-fav">favourite</span>' : ''}<br><small>${f.seedId === 'mixed_seed' ? 'free, always out' : fits}</small></span></li>`;
+    return `<li><span class="tv-food sticker">${itemSVG(f.seedId, { size: 40 })}</span><span><b>${esc(itemName(f.seedId))}</b>${f.favourite ? ' <span class="tv-fav">favourite</span>' : ''}<br><small>${f.seedId === 'mixed_seed' ? 'free, always out' : fits}</small></span></li>`;
   }).join('');
-  const likes = n.likes.length ? `<p class="tv-likes">Also fond of: ${n.likes.map(l => `<b>${esc(iName(l.itemId))}</b>`).join(', ')}</p>` : '';
+  const likes = n.likes.length ? `<p class="tv-likes">Also fond of: ${n.likes.map(l => `<b>${esc(itemName(l.itemId))}</b>`).join(', ')}</p>` : '';
   if (n.night) return `<div class="tv-needs"><p class="label">A night bird</p><p class="tv-when">It hunts moths and mice and wants no seed. Look for it on the porch after dark.</p>${likes}</div>`;
   const when = n.comesNow
     ? 'Your porch already tempts it. Keep the feeder full and watch for it.'
@@ -946,7 +934,7 @@ function leftBehindHTML(state, res) {
 }
 
 function revealHTML(state, res, want) {
-  const r = REGION[res.regionId];
+  const r = REGION_BY_ID[res.regionId];
   const homeAgain = (res.sightings || []).filter(x => x !== res.speciesId && !leftBehind(state, res).includes(x));
   const backdrop = `<span class="tv-stage-bg" aria-hidden="true"><img alt="" src="${postcardImage(res.regionId)}"></span>`;
   if (res.speciesId) {
@@ -969,7 +957,7 @@ function revealHTML(state, res, want) {
         </div>
         <div class="tv-reveal-name">
           <h2>${esc(b.name)}</h2>
-          <p class="tv-sci">${esc(b.sci)} &middot; ${RARITY[b.rarity] || ''}</p>
+          <p class="tv-sci">${esc(b.sci)} &middot; ${RARITY_WORD[b.rarity] || ''}</p>
           ${left ? '' : `<div class="tv-filled"><span class="stamp">Page filled!</span><span>All ${(BIRDS_BY_REGION[res.regionId] || []).length} birds of the ${esc(r.name)} live with you now.</span></div>`}
           <div class="tv-joined"><span class="stamp ${granted ? 'granted' : ''}">${granted ? 'Wish granted!' : 'Invited home'}</span><span>It still has to find your porch${b.rarity >= 4 ? ', and rare birds take their time' : ''}.</span></div>
         </div>
@@ -1229,7 +1217,7 @@ function expTripHTML(state, now, freshFrom, notes) {
 }
 
 function expPermitHTML(state, o, guide) {
-  const home = REGION[state.homeRegion];
+  const home = REGION_BY_ID[state.homeRegion];
   const ex = o.expedition;
   const dur = o.durationMs;   // v14: every expedition is 3 hours, guide or not
   const gp = o.guidePrice || { trinkets: 0 };
@@ -1666,7 +1654,7 @@ export function mount(el, ctx) {
   function openChooser(regionId, choices) {
     const want = wishes[regionId];
     let pick = choices.includes(want) ? want : null;
-    const r = REGION[regionId];
+    const r = REGION_BY_ID[regionId];
     const draw = () => {
       const s = store.get();
       card.el.innerHTML = `

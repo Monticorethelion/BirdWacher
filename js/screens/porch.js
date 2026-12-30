@@ -2,7 +2,7 @@
 // mount(el, ctx) builds the scene once, then a 1 s store subscription diffs visitors / gifts / panel
 // in place (by visitorId and giftId), so animations and taps survive the tick.
 import * as E from '../engine.js';
-import { ITEM_BY_ID } from '../data/items.js';
+import { ITEM_BY_ID, itemName } from '../data/items.js';
 import { BIRD_BY_ID, BIRDS_BY_REGION, REGIONS } from '../data/birds.js';
 import { VIEW_BY_ID } from '../data/views.js';
 import { RARE_LOOK_NAMES, RARE_LOOK_NOTES, SEASON_LOOKS, SEASON_NOTES } from '../data/seasons.js';
@@ -14,7 +14,7 @@ import { openSigns, clueShare } from './signs.js';
 import { backdropSVG, porchLayersSVG, porchPlacement, PORCH_ANCHORS, seasonFxSVG, holidayFxSVG, flockSVG, batsSVG, witchSVG, moonSpot, holidayTapSpot } from '../art/scenery.js';
 import { itemSVG, ITEM_PERCH, ITEM_PERCH2, camBirdW, OWL_BOX_DOOR } from '../art/items.js';
 import { birdSVG, birdAnchor, birdHeldReach, keepsakeSVG } from '../art/bird.js';
-import { h, esc, openSheet, fmtNum, fmtDuration, shortTime, hash01, shortfall, reduceMotion, count, withA, withThe } from '../ui.js';
+import { h, esc, openSheet, fmtNum, fmtDuration, shortTime, hash01, shortfall, reduceMotion, count, withA, withThe, cap, RARITY_WORD } from '../ui.js';
 import { ICONS } from '../art/icons.js';
 import { note } from './notify.js';
 import { beforeNotes, hintLine, hintWord, legendWords } from './xwords.js';
@@ -40,7 +40,6 @@ const BIRD_HEAD = 0.9;                           // the art reaches this far abo
 const SEAT_GAP = 0.15;                           // two birds sharing a two-seat piece stand at least this far apart
 const TRAY_END = { hopper_feeder: 0.12, tray_feeder: 0.16 };  // with 3+ perches, birds spread out to these ends of the tray
 const SEAT2_DX = 0.13;                           // how far the second bird on a two-seat piece sits from the first                           // the feeder hangs a little larger than the default: it is the stage
-const RARITY_WORD = ['', 'common', 'uncommon', 'scarce', 'rare', 'very rare'];
 // v13: where the owls sit at night (design-box fractions, feet): 0 the top of the railing at the left, 1 the arm of the
 // feeder bracket on the corner post, close to the porch light
 const NIGHT_PERCH = [{ x: 0.17, y: PORCH_ANCHORS.railTop + 0.003, flip: false }, { x: 0.83, y: PORCH_ANCHORS.railTop + 0.003, flip: true }];
@@ -85,11 +84,9 @@ export function starsHTML(n, max = 5) {
   for (let i = 1; i <= max; i++) s += `<i class="pb-star ${i <= n ? 'on' : ''}">${ICONS.star}</i>`;
   return `<span class="pb-stars" aria-label="${count(n, 'star')}">${s}</span>`;
 }
-const cap = t => t.charAt(0).toUpperCase() + t.slice(1);
-const birdName = id => (BIRD_BY_ID[id] && BIRD_BY_ID[id].name) || 'a bird';
+export const birdName = id => (BIRD_BY_ID[id] && BIRD_BY_ID[id].name) || 'a bird';
 /** 'a Chickadee' / 'an American Goldfinch' */
 export const aBird = id => withA(birdName(id));
-const itemName = id => (ITEM_BY_ID[id] && ITEM_BY_ID[id].name) || id;
 // what a bather has under it on this piece: it splashes only in the bird bath and dusts only in the dust bath (anywhere else it fluffs up dry)
 const bathAt = itemId => (itemId === 'bird_bath' ? 'water' : itemId === 'dust_bath' ? 'dust' : undefined);
 function miniBirds(ids, max = 5) {

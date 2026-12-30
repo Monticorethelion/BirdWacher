@@ -3,18 +3,17 @@
 // feathers) brings more news. Used by the travel desk (report cards, the chase pass, the stay's chase strip, the
 // observatory panel), the porch (the wanderer's tag and card), the journal ("Far from home") and the notes.
 import * as E from '../engine.js';
-import { BIRD_BY_ID, REGIONS } from '../data/birds.js';
+import { BIRD_BY_ID, REGION_BY_ID } from '../data/birds.js';
 import { CHASE_BY_ID } from '../data/chases.js';
 import { VIEW_BY_ID } from '../data/views.js';
 import { birdSVG, signaturePose } from '../art/bird.js';
 import { ICONS } from '../art/icons.js';
 import { chanceWord } from './xwords.js';
-import { esc, fmtNum, fmtDuration, count } from '../ui.js';
+import { esc, fmtNum, count } from '../ui.js';
 
 const T = E.TUNING;
-const REGION = Object.fromEntries(REGIONS.map(r => [r.id, r]));
 export const chaseOf = id => CHASE_BY_ID[id] || null;
-export const regionName = id => (REGION[id] ? REGION[id].name : 'somewhere');
+export const regionName = id => (REGION_BY_ID[id] ? REGION_BY_ID[id].name : 'somewhere');
 const viewName = id => (VIEW_BY_ID[id] ? VIEW_BY_ID[id].name : '');
 const bName = id => (BIRD_BY_ID[id] ? BIRD_BY_ID[id].name : 'bird');
 const homeOf = id => (BIRD_BY_ID[id] ? regionName(BIRD_BY_ID[id].region) : 'home');
@@ -69,7 +68,7 @@ export function reportsHTML(state, now) {
         : row.reason === 'home_region' ? ''
           : row.reason === 'cannot_afford' ? `Not quite enough saved for the trip yet (from ${amt('coin', Math.min(...row.lengths.map(l => l.price.coins)))}).` : '';
     return `
-    <article class="tv-chase paper" style="--accent:${(REGION[row.regionId] || {}).palette?.accent || '#c8553d'}">
+    <article class="tv-chase paper" style="--accent:${(REGION_BY_ID[row.regionId] || {}).palette?.accent || '#c8553d'}">
       <i class="tape pink"></i>
       <p class="tv-chase-kicker"><span class="stamp tv-chase-stamp">${row.home ? 'Reported near you' : 'Rare bird reported'}</span><span class="tv-chase-left">likely there ${esc(stayWords(row.remainingMs))}</span></p>
       <div class="tv-chase-body">
@@ -110,7 +109,7 @@ export function chasePassHTML(state, row, pick) {
   const left = Math.floor(state.coins) - opt.price.coins;
   const dark = row.lengths.some(l => l.dark);
   return `
-  <div class="tv-pass tv-chase-pass" style="--accent:${(REGION[row.regionId] || {}).palette?.accent || '#c8553d'}">
+  <div class="tv-pass tv-chase-pass" style="--accent:${(REGION_BY_ID[row.regionId] || {}).palette?.accent || '#c8553d'}">
     <div class="tv-pass-main">
       <p class="tv-pass-kicker">rare bird chase</p>
       <div class="tv-chase-passbird">

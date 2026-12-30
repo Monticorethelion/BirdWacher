@@ -5,7 +5,7 @@ import { BIRD_BY_ID } from '../data/birds.js';
 import { itemSVG, seedPileSVG, treatSVG } from '../art/items.js';
 import { birdSVG } from '../art/bird.js';
 import { ICONS } from '../art/icons.js';
-import { h, esc, openSheet, closeSheet, fmtNum, hash01, shortfall, CUR_WORD, count } from '../ui.js';
+import { h, esc, openSheet, closeSheet, fmtNum, hash01, shortfall, CUR, CUR_WORD, count } from '../ui.js';
 import { grantWants, cameraStars, channelOutlook, fmtEta } from './studio.js';
 
 const CATS = [
@@ -16,7 +16,6 @@ const CATS = [
   { id: 'camera', label: 'Camera gear', tape: '' },
   { id: 'porch', label: 'Upgrades', tape: 'mint' },
 ];
-const CUR = [['coins', 'coin'], ['trinkets', 'trinket'], ['feathers', 'feather']];
 const TIER_NAMES = ['Spruced up', 'Hand-painted', 'Heirloom'];
 
 let category = 'feeder';

@@ -6,7 +6,7 @@ import { itemSVG, treatSVG, camFoodSVG, camFoodInner, vesselSVG, decorSVG, camSp
 import { birdSVG } from '../art/bird.js';
 import { camPlaceSVG, camPlaceFrontSVG, camPlaceLight } from '../art/scenery.js';
 import { ICONS } from '../art/icons.js';
-import { h, esc, fmtNum, fmtDuration, hash01, shortfall, glide, count, withA } from '../ui.js';
+import { h, esc, fmtNum, fmtDuration, hash01, shortfall, glide, count, withA, cap, andList, CUR, RARITY_WORD } from '../ui.js';
 
 const STREAM_GEAR = ['streaming_kit', 'parabolic_mic', 'trail_cam'];
 const PHOTO_GEAR = ['phone_cam', 'point_shoot', 'zoom_lens', 'tripod', 'trail_cam'];
@@ -28,7 +28,7 @@ export function badge(state) {
 // ---------- helpers ----------
 const icon = name => `<span class="st-ic">${ICONS[name] || ''}</span>`;
 function rewardHTML(r) {
-  const parts = [['coins', 'coin'], ['trinkets', 'trinket'], ['feathers', 'feather']].filter(([k]) => r && r[k] > 0);
+  const parts = CUR.filter(([k]) => r && r[k] > 0);
   return parts.map(([k, ic]) => `<span class="st-amt">${icon(ic)}<b>${fmtNum(r[k])}</b><span class="sr-only"> ${r[k] === 1 ? ic : k}</span></span>`).join('');
 }
 const subsLabel = n => n >= 1000 ? `${(n / 1000).toFixed(n % 1000 ? 1 : 0).replace(/\.0$/, '')}k` : String(n);
@@ -154,7 +154,6 @@ export function clipCaption(clip) {
   if (clip.kind === 'critter') return `A ${CRITTER_WORD[clip.critter] || 'squirrel'} crashes the buffet${clip.count ? ` and ${clip.count} bird${clip.count === 1 ? '' : 's'} scatter` : ''}!`;
   return 'A lovely moment';
 }
-const cap = t => t.charAt(0).toUpperCase() + t.slice(1);
 const clipArt = (clip, size) => (clip.kind === 'critter' ? critterSVG(clip.critter, { size, pose: 'sit' }) : birdSVG(clip.speciesId, { size, pose: clip.kind === 'squabble' ? 'fluff' : 'sing' }));
 
 function channelHeadHTML(state, info) {
@@ -585,7 +584,7 @@ function shortWords(f) {
   const seeds = Object.entries(f.missing).map(([id, n]) => `${count(n, 'scoop')} of ${FOOD_WORD[id]}`);
   const treats = Object.entries(f.missingTreats).map(([id, n]) => `${n > 1 ? n + ' ' : 'a '}${TREAT_BY_ID[id].name.toLowerCase()}${n > 1 ? 's' : ''}`);
   const all = seeds.concat(treats);
-  const list = all.length > 1 ? `${all.slice(0, -1).join(', ')} and ${all[all.length - 1]}` : all[0] || '';
+  const list = andList(all);
   return { list, seeds: seeds.length, treats: treats.length };
 }
 function buyNote(f) {
@@ -1316,7 +1315,6 @@ function cameraHTML(state) {
 }
 
 // ---------- "what do I need for this?" — grant planning, shared with the shop ----------
-const RARITY_WORD = ['', 'common', 'uncommon', 'scarce', 'rare', 'very rare']; // same words as the porch, journal and travel screens
 const SIZE_WORD = { s: 'small', m: 'medium-sized', l: 'big' };
 const isOn = (state, id) => state.homeList.includes(id) && !state.hidden[id];
 /** On a stay (porch moved to another place): every bird of that place may come, so tips use them, not the home list. */

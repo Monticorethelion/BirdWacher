@@ -8,7 +8,7 @@
 //
 // The simulation is event-driven: every random draw happens at a scheduled event time that is stored
 // on the state, so advancing in one big jump or in a thousand small steps gives the same result.
-import { BIRDS, BIRD_BY_ID, REGIONS } from './data/birds.js';
+import { BIRDS, BIRD_BY_ID, REGIONS, REGION_BY_ID } from './data/birds.js';
 import { EXPEDITIONS, EXPEDITION_BY_ID, EXPEDITION_BIRD_BY_ID } from './data/expeditions.js';
 import { SIGN_GAMES } from './data/fieldsigns.js';
 import { CHASES, CHASE_BY_ID, OBSERVATORY_LEVELS } from './data/chases.js';
@@ -276,7 +276,6 @@ const BIRDS_IN = Object.create(null);
 for (const b of BIRDS) (BIRDS_IN[b.region] ||= []).push(b);
 const BIRD_IDS_IN = Object.create(null);
 for (const r of Object.keys(BIRDS_IN)) BIRD_IDS_IN[r] = BIRDS_IN[r].map(b => b.id);
-const REGION_BY_ID = Object.assign(Object.create(null), Object.fromEntries(REGIONS.map(r => [r.id, r])));
 const SIZE_NAME = { s: 'small', m: 'medium', l: 'large' };
 
 // ───────────────────────────── rng ─────────────────────────────
