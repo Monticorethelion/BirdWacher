@@ -887,3 +887,29 @@
 @media (prefers-reduced-motion: reduce) { .pb-bird.wanderer-new .pb-bird-move::before { animation: none; } }
 .stamp.pb-wander-stamp { color: var(--berry-ink); border-color: var(--berry); white-space: nowrap; font-size: .9rem; }
 .pb-wander-note svg { width: 16px; height: 16px; vertical-align: -3px; }
+
+/* ── the daily visit and the phone alerts ask (1.32.0, js/screens/daily.js) ── */
+.dv-card { text-align: center; padding: 4px 2px 2px; }
+.dv-stamp { margin-bottom: 4px; }
+.dv-h { font-size: 2.2rem; margin: 2px 0 4px; }
+.dv-lead { margin: 0 6px 10px; font-size: 1.1rem; }
+.dv-week { list-style: none; display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px; margin: 0 0 8px; padding: 0; }
+.dv-day { position: relative; display: flex; flex-direction: column; align-items: center; padding: 4px 0 5px; border: 1px dashed var(--kraft); border-radius: 6px; background: var(--paper-light); }
+.dv-day .dv-n { font-size: .78rem; color: var(--pencil); white-space: nowrap; }
+.dv-day .dv-ic svg { width: 22px; height: 22px; display: block; }
+.dv-day .dv-amt { font-family: var(--font-hand); font-size: 1.25rem; line-height: 1; }
+.dv-day.done { background: rgba(160,208,184,.4); border-style: solid; border-color: var(--moss); }
+.dv-day.done .dv-ic, .dv-day.done .dv-amt { opacity: .55; }
+.dv-tick { position: absolute; right: -3px; top: -7px; color: var(--moss-ink); font-weight: 700; font-size: 1rem; }
+.dv-day.today { background: var(--sun); border: 2px solid var(--ink); transform: rotate(-3deg) scale(1.08); box-shadow: 0 2px 0 rgba(59,47,42,.25); z-index: 1; }
+.dv-day.today .dv-n { color: var(--ink); font-weight: 700; }
+.dv-day.big:not(.done) { border-color: #b8860b; border-style: solid; background: linear-gradient(160deg, #fff6d8, #f6dc8a); }
+.dv-day.big.today { background: var(--sun); }
+.dv-next { margin: 4px 4px 12px; }
+.dv-btns { display: flex; gap: 8px; justify-content: center; flex-wrap: wrap; }
+.dv-btns .btn { display: inline-flex; align-items: center; gap: 6px; }
+.dv-btns .btn svg { width: 22px; height: 22px; }
+@media (prefers-reduced-motion: no-preference) {
+  .dv-day.today { animation: dv-pop .5s cubic-bezier(.3,1.6,.5,1) both; }
+  @keyframes dv-pop { from { transform: rotate(0) scale(.6); opacity: .3; } to { transform: rotate(-3deg) scale(1.08); opacity: 1; } }
+}

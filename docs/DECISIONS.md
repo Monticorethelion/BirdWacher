@@ -3,6 +3,29 @@
 What Monti decided, newest first, and why. Quotes are Monti's own words from the project chat. Only things Monti
 clearly asked for or approved are here; ideas and open questions live in [BACKLOG.md](BACKLOG.md).
 
+## 2026-12-31
+
+- **Notifications, shorter feeders and a daily reward (1.32.0):** "Let's implement notifications for now." "I think a
+  login reward is also something worth considering. If you log in two consecutive days, you get some coins, then day
+  3 is a father, then coins, feather. There's a week bonus of a few feathers that basically make it one feather per
+  day. So day 3 and 5 give a feather and day 7 gives 5. The goal is to reward daily play." Notifications: "Rare bird
+  sightings would have notifications, maybe your seed running out too." Monti okayed the coordinator's recap ("Yeah.
+  Looks good. Let's do it!"): each kind has its own switch, nothing from 10 PM to 8 AM, the app's first permission
+  (notifications), still offline; missing a day starts the week over, a day is the phone's calendar day.
+- **Stream alerts (1.32.0, before merge):** "Can we add notifications for stream ending?" A third kind of alert with
+  its own switch, same quiet hours.
+- **Quiet hours the player sets (1.32.0, before merge):** "Can we adjust quiet hours manually? Night shifters might
+  want different hours". A start and an end hour in Settings (whole hours; they may sit inside one day, like 9 AM to
+  5 PM), 10 PM to 8 AM by default, and a switch to turn quiet hours off. Kept on the phone, not in the save.
+- **Day 1 of the daily reward:** "Day one should give something, but like a few coins rather than anything crazy.
+  Layer days as we stated". The amounts (25, 100, 150 and 200 coins) are Claude's.
+- **Feeders instead of a time cap:** Monti first asked to cap rewards for time away at about 12 hours, then: "We don't
+  want to stop the active seed or live streams. Rather than cap the AFK time, maybe we reduce how much time a full
+  feeder gives." Every feeder now holds half (the coordinator's suggestion, approved with the rest). Livestreams and
+  trips are unchanged.
+- **Still only plans:** payments and slowing feathers down (Monti: "Slow feather generation is what i meant. Take like a
+  one or two off to incentivize purchases") are not built.
+
 ## 2026-12-27
 
 - **Rare bird chases, rewards and news (1.31.0, before merge):** "what did the critic want the rewards to be? I

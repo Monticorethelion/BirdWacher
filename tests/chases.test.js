@@ -92,7 +92,8 @@ test('reports: any bird in the wrong place, in its months, home included, one pe
   const fresh = start(2); for (const id of Object.keys(fresh.journal)) fresh.journal[id].seenHome = false;
   assert.deepEqual(E.chaseCandidates(fresh, fresh.lastTick), pool, 'any bird in the wrong place is news, met or not (Monti 2026-12-27)');
   const outback = start(2, { regionId: 'outback_station' });
-  assert.ok(E.chaseCandidates(outback, outback.lastTick).length > pool.length, 'an Outback home hears of every wanderer in season');
+  outback.chases.reports = []; const quiet = start(2); quiet.chases.reports = [];   // reports already open are left out of the pool
+  assert.deepEqual(E.chaseCandidates(outback, outback.lastTick), E.chaseCandidates(quiet, quiet.lastTick), 'an Outback home hears of every wanderer in season');
   // a month with nothing for this player is quiet
   const june = start(2); june.lastTick = Date.UTC(2027, 5, 15);
   assert.ok(E.chaseCandidates(june, june.lastTick).length < pool.length);
@@ -153,7 +154,8 @@ test('a chase: the fare is paid, the porch moves there, the wanderer shows, pays
   assert.deepEqual([res.sure, res.chance, s.coins], [true, 1, c0 - price]);
   assert.ok(!s.chases.reports.some(x => x.id === r.id), 'the report is used up');
   assert.deepEqual([s.trip.kind, s.trip.regionId, s.trip.viewId || s.trip.regionId, s.trip.chase.chaseId], ['stay', 'english_hedgerow', CHASE_BY_ID.baor_hedgerow.viewId, 'baor_hedgerow']);
-  assert.ok(s.trip.chase.showAt > s.lastTick && s.trip.chase.showAt <= s.lastTick + C.showCapMs * C.showMs[1] + 1);
+  // within the first half of the day's showing window, or, when that fell at night, pushed to just after first light
+  assert.ok(s.trip.chase.showAt > s.lastTick && (s.trip.chase.showAt <= s.lastTick + C.showCapMs * C.showMs[1] + 1 || E.porchTime(s, s.trip.chase.showAt - C.dawnMs) === 'dawn'));
   const evs = run(s, s.trip.endsAt + MIN);
   const found = evs.filter(e => e.type === 'wandererFound');
   assert.equal(found.length, 1, 'found once per chase');
@@ -295,7 +297,7 @@ test('saves: a v14 save gets empty chases; junk is repaired; a chase stay round-
   for (const v of old.visitors) { delete v.wanderer; delete v.form; }
   const m = E.migrate(old);
   assert.equal(m.version, E.VERSION);
-  assert.equal(E.VERSION, 15);
+  assert.ok(E.VERSION >= 15);
   assert.deepEqual({ ...m.chases, nextReportAt: null }, { reports: [], nextReportAt: null, far: {}, dips: {}, log: [], observatory: 0 });
   assert.equal(m.chases.nextReportAt, m.lastTick + C.firstReportMs, 'a player past the 5th trip hears news soon after updating');
   // junk

@@ -18,7 +18,7 @@ import { REGION_CLIMATE, SEASON_BY_MONTH, SEASON_NAMES, MIGRANT_MONTHS, SEASON_L
 import { ITEMS, ITEM_BY_ID, SEED_SIZES, SIZE_BY_ID, PANTRY_LEVELS, STREAM_TREATS, TREAT_BY_ID, STREAM_TREAT_MAX, STREAM_STAGES, STAGE_BY_ID,
   STREAM_VESSELS, VESSEL_BY_ID, VESSEL_MAX, STREAM_DECOR, DECOR_BY_ID, STREAM_LOCATIONS, LOCATION_BY_ID, CRITTER_BY_ID, STREAM_LAYERS, STREAM_STYLE_OF } from './data/items.js';
 
-export const VERSION = 15;
+export const VERSION = 16;
 const MIN = 60 * 1000, HOUR = 60 * MIN, DAY = 24 * HOUR;
 
 // ───────────────────────────── tuning ─────────────────────────────
@@ -208,6 +208,13 @@ export const TUNING = {
   },
   // away
   awayMs: 10 * MIN,
+  // the daily visit (1.32.0, save v16; Monti 2026-12-31: "The goal is to reward daily play"). The first time the game is open on
+  // a new day by the phone's calendar it pays the next day of a 7-day week: a few coins on day 1 (Monti: "like a few coins
+  // rather than anything crazy"), more on days 2, 4 and 6, a feather on days 3 and 5 and 5 feathers on day 7 (7 a week,
+  // "basically ... one feather per day"). Then the week starts over. Skip a day and it starts over at day 1.
+  daily: {
+    rewards: [{ coins: 25 }, { coins: 100 }, { feathers: 1 }, { coins: 150 }, { feathers: 1 }, { coins: 200 }, { feathers: 5 }],
+  },
   // trips as stays (v14, Monti 2026-12-25: "I thought the travel feature would change your porch location and view for a
   // certain amount of time"). A trip moves the porch to the place for a length the player picks; home pauses meanwhile
   // (Monti: "Home pauses."). Invites are counted in halves: a 3-hour stay earns half an invite, every full day one
@@ -317,6 +324,7 @@ export function createInitialState(now = 0, seed) {
     homeView: null,                  // the porch view (js/data/views.js): null = the region's classic view. Scenery only.
     holidays: null,                  // holiday decorations the player turned off (or on): {holidayId: bool}, null = defaults (js/data/holidays.js). Looks only.
     openingUntil: 0,                 // ms; the "settling in" opening runs until then (set by chooseHome)
+    daily: { lastDay: null, day: 0 },  // v16: the daily visit: the phone's calendar day it last paid (days since 1970, local) and which day of the week that was (1..7)
     coins: T.start.coins, trinkets: T.start.trinkets, feathers: T.start.feathers,
     owned: { tray_feeder: 1, phone_cam: 1 },
     pantry: {},
@@ -355,6 +363,17 @@ export function createInitialState(now = 0, seed) {
   };
 }
 
+/**
+ * Seed for a feeder that holds `capacity`: at most that much, and whole units of paid seed above it go back to the pantry (v16:
+ * every feeder holds half what it did, and nobody loses seed they paid for). Free seed above it is simply not kept.
+ */
+function keepSeed(s, seedId, capacity, amount) {
+  amount = Math.max(0, Number.isFinite(amount) ? amount : 0);
+  if (amount <= capacity) return amount;
+  const extra = Math.floor(amount - capacity);
+  if (extra >= 1 && ITEM_BY_ID[seedId] && !ITEM_BY_ID[seedId].free) s.pantry[seedId] = (s.pantry[seedId] || 0) + extra;
+  return capacity;
+}
 /** Accepts anything that came out of storage and returns a usable state. Never throws. */
 export function migrate(saved) {
   if (!saved || typeof saved !== 'object' || Array.isArray(saved)) return createInitialState(0);
@@ -374,6 +393,8 @@ export function migrate(saved) {
   // only a save that never chose a home gets the starting purse back
   for (const c of ['coins', 'trinkets', 'feathers']) s[c] = Math.max(0, Math.floor(num(saved[c], s.homeRegion ? 0 : base[c])));
   s.openingUntil = Math.floor(num(saved.openingUntil, 0));
+  const dv = saved.daily && typeof saved.daily === 'object' ? saved.daily : {};   // v16
+  s.daily = Number.isInteger(dv.lastDay) && Number.isInteger(dv.day) && dv.day >= 1 && dv.day <= T.daily.rewards.length ? { lastDay: dv.lastDay, day: dv.day } : { lastDay: null, day: 0 };
 
   s.owned = { ...base.owned };
   if (saved.owned && typeof saved.owned === 'object') for (const id of Object.keys(saved.owned)) if (ITEM_BY_ID[id] && ITEM_BY_ID[id].category !== 'seed' && saved.owned[id]) s.owned[id] = 1;
@@ -384,7 +405,7 @@ export function migrate(saved) {
   const sf = sp.feeder && typeof sp.feeder === 'object' ? sp.feeder : {};
   const feederItem = ITEM_BY_ID[sf.itemId]?.category === 'feeder' && s.owned[sf.itemId] ? ITEM_BY_ID[sf.itemId] : ITEM_BY_ID.tray_feeder;
   const seedOk = ITEM_BY_ID[sf.seedId]?.category === 'seed' && feederItem.accepts.includes(sf.seedId);
-  const amount = seedOk ? Math.min(feederItem.capacity, Math.max(0, num(sf.base, num(sf.amount, 0)))) : 0;
+  const amount = seedOk ? keepSeed(s, sf.seedId, feederItem.capacity, num(sf.base, num(sf.amount, 0))) : 0;   // v16: feeders hold half: what no longer fits goes back to the pantry
   s.porch = {
     feeder: { itemId: feederItem.id, seedId: seedOk ? sf.seedId : null, amount, base: amount, baseAt: Math.floor(num(sf.baseAt, s.lastTick)), flurryUntil: num(sf.flurryUntil, 0) },
     spots: [],
@@ -553,14 +574,14 @@ export function migrate(saved) {
   if (s.expedition && saved.expedition && saved.expedition.away === true && (s.expedition.ready || (hs && !s.homeStash))) s.expedition.away = true;
   if (!s.homeStash && hs && s.expedition && !s.expedition.ready && s.expedition.away) {
     s.homeStash = { spots: stashSpots(hs.spots), at: Math.min(Math.floor(num(hs.at, s.expedition.startedAt)), s.lastTick),
-      seed: Math.max(0, Math.min(ITEM_BY_ID[s.porch.feeder.itemId].capacity, num(hs.seed))) };
+      seed: s.porch.feeder.seedId ? keepSeed(s, s.porch.feeder.seedId, ITEM_BY_ID[s.porch.feeder.itemId].capacity, num(hs.seed)) : 0 };
     s.porch.spots = s.porch.spots.map(() => null);
     s.visitors = [];
   }
   if (hs && !s.homeStash) {                        // away, but the trip is gone: home as it was left
     s.porch.spots = stashSpots(hs.spots);
     s.visitors = s.visitors.filter(v => v.spot === 'feeder' || v.spot === 'night' || s.porch.spots[v.spot] === v.itemId);
-    if (typeof hs.seed === 'number' && s.porch.feeder.seedId) setSeed(s, Math.min(ITEM_BY_ID[s.porch.feeder.itemId].capacity, Math.max(0, hs.seed)), s.lastTick);
+    if (typeof hs.seed === 'number' && s.porch.feeder.seedId) setSeed(s, keepSeed(s, s.porch.feeder.seedId, ITEM_BY_ID[s.porch.feeder.itemId].capacity, hs.seed), s.lastTick);
   }
   if (s.channel.live) {                            // 1.29.0: a trip stream needs its trip; a stream on hold needs its expedition
     const L = s.channel.live, st = stayOf(s);
@@ -1184,6 +1205,22 @@ export function setTimeZone(state, offset) {
   state.tzOffset = o;
   if (state.homeRegion) scheduleArrival(state, state.lastTick);
   return true;
+}
+/** The phone's calendar day at t (whole days since 1970 in the phone's time zone as last reported; UTC while unknown). */
+export function localDay(state, t) { return Math.floor((t - (okTz(state.tzOffset) ? state.tzOffset * MIN : 0)) / DAY); }
+/**
+ * The daily visit (v16) for the screens: {day: the day of the week that paid today (1..7) or would pay on a check-in now,
+ * paid: today has paid, rewards: the week's rewards, next: {day, reward} tomorrow's if you come back, restarted: a check-in
+ * now starts the week over after a day was skipped, opensAt: when today's can first be had (the opening settling in), null once it can}.
+ */
+export function dailyInfo(state, now = state.lastTick) {
+  const week = T.daily.rewards.length, d = state.daily, today = localDay(state, now);
+  const paid = d.lastDay !== null && d.lastDay >= today;
+  const day = paid ? d.day : d.lastDay === today - 1 ? (d.day % week) + 1 : 1;
+  const nextDay = (day % week) + 1;
+  return { day, paid, rewards: T.daily.rewards.map(r => ({ coins: 0, trinkets: 0, feathers: 0, ...r })), next: { day: nextDay, reward: { coins: 0, trinkets: 0, feathers: 0, ...T.daily.rewards[nextDay - 1] } },
+    restarted: !paid && d.lastDay !== null && d.lastDay < today - 1,
+    opensAt: state.homeRegion && now < state.openingUntil ? state.openingUntil : null };
 }
 /** True when the state holds at least `price` ({coins?, trinkets?, feathers?}). */
 export function canAfford(state, price) {
@@ -2921,6 +2958,26 @@ function flush(state, pred, now, events) {
 }
 
 export const actions = {
+  /**
+   * The daily visit (v16). The first call on a new day by the phone's calendar pays the next day of the week (TUNING.daily);
+   * a skipped day starts the week over at day 1, and after day 7 a new week starts. Not before a home is chosen or while
+   * the opening is still settling in. Fails with 'already' on a day that has paid. The shell calls it while the game is in view.
+   */
+  checkIn: action((state, payload, now, events) => {
+    if (!state.homeRegion) return fail('no_home');
+    if (now < state.openingUntil) return fail('too_soon');
+    const today = localDay(state, now), d = state.daily;
+    if (d.lastDay !== null && today <= d.lastDay) return fail('already');
+    const week = T.daily.rewards.length;
+    const day = d.lastDay === today - 1 ? (d.day % week) + 1 : 1;
+    const reward = { coins: 0, trinkets: 0, feathers: 0, ...T.daily.rewards[day - 1] };
+    const restarted = d.lastDay !== null && d.lastDay < today - 1;
+    state.daily = { lastDay: today, day };
+    gain(state, reward);
+    events.push({ type: 'dailyReward', at: now, day, reward, restarted });
+    return { day, reward, restarted };
+  }),
+
   /** Pick where home is. Payload {regionId, viewId?} (viewId: one of that region's porch views; default the classic). Once only. */
   chooseHome: action((state, { regionId, viewId }, now, events) => {
     if (state.homeRegion) return fail('already_home');

@@ -25,6 +25,11 @@
 
         </activity>
 
+        <!-- Phone alerts (1.32.0): this app's own alarms only, nothing else can send to it. -->
+        <receiver
+            android:name=".AlertReceiver"
+            android:exported="false" />
+
         <provider
             android:name="androidx.core.content.FileProvider"
             android:authorities="${applicationId}.fileprovider"
@@ -36,9 +41,11 @@
         </provider>
     </application>
 
-    <!-- Permissions: none. The game is fully offline. The WebView serves the game from inside the APK
+    <!-- Permissions: one. The game is fully offline. The WebView serves the game from inside the APK
          (https://localhost is answered by Capacitor without any network), so it does not need INTERNET.
          tools:node="remove" also strips it if a library ever tries to add it back. The CI build checks
-         the finished APK asks for no permissions (see docs/ANDROID.md, "What the app can touch"). -->
+         the finished APK asks for nothing but POST_NOTIFICATIONS (see docs/ANDROID.md, "What the app can touch"). -->
     <uses-permission android:name="android.permission.INTERNET" tools:node="remove" />
+    <!-- 1.32.0: phone alerts for rare bird news and an empty feeder (Monti approved this one permission, 2026-12-31). -->
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
 </manifest>

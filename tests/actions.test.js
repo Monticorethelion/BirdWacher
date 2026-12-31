@@ -158,12 +158,13 @@ test('refillSeed: free seed, pantry seed, auto-buy, flurry and refusals', () => 
   assert.equal(s.coins, 10); assert.equal(s.porch.feeder.seedId, 'mixed_seed');
   s.coins = 30;
   const r = E.actions.refillSeed(s, { seedId: 'sunflower', autoBuy: true }, T0);
-  assert.deepEqual([r.ok, r.added, r.bought, r.price.coins, r.flurry], [true, 100, 1, 24, true]);
-  assert.equal(s.coins, 6); assert.equal(s.porch.feeder.seedId, 'sunflower'); assert.equal(s.pantry.sunflower, undefined);
+  // one bag is 100 units and the tray holds 90 (v16): the rest stays in the pantry
+  assert.deepEqual([r.ok, r.added, r.bought, r.price.coins, r.flurry], [true, ITEM_BY_ID.tray_feeder.capacity, 1, 24, true]);
+  assert.equal(s.coins, 6); assert.equal(s.porch.feeder.seedId, 'sunflower'); assert.equal(s.pantry.sunflower, 100 - ITEM_BY_ID.tray_feeder.capacity);
   // later: top up with what is in the pantry only
   E.advance(s, T0 + 3 * HOUR);
   const left = s.porch.feeder.amount;
-  assert.ok(left < 100);
+  assert.ok(left < ITEM_BY_ID.tray_feeder.capacity);
   s.pantry.sunflower = 10;
   const top = E.actions.refillSeed(s, {}, T0 + 3 * HOUR);
   assert.equal(top.added, 10); assert.ok(Math.abs(s.porch.feeder.amount - (left + 10)) < 1e-9);

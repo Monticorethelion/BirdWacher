@@ -121,20 +121,25 @@ test('owl perches: at most two owls at once, never on a feeder seat, and the sta
 });
 
 test('the Owl Box: by day a screech-owl may sleep in it (a roost), mostly with its eyes shut', () => {
-  const s = home('eastern_backyard', 9);
-  assert.equal(E.actions.buyItem(s, { itemId: 'owl_box' }, NOON).ok, true);
-  assert.equal(E.actions.placeItem(s, { itemId: 'owl_box' }, NOON).ok, true);
-  const box = s.porch.spots.indexOf('owl_box');
-  assert.ok(box >= 0);
-  const row = E.visitChances(s, NOON).find(r => r.speciesId === 'eastern_screech_owl');
-  assert.equal(row.why, 'roost');
-  const log = run(s, 12);
-  const roosts = log.filter(l => l.why === 'roost');
-  assert.ok(roosts.length >= 3, `${roosts.length} day roosts in 12 days`);
-  for (const r of roosts) { assert.equal(r.id, 'eastern_screech_owl'); assert.equal(r.spot, box); assert.equal(E.porchTime(s, r.at), 'day'); }
+  // three games of 12 days: a roost comes about every 4 or 5 days, so one game alone can go without (1.32.0)
+  const roosts = [];
+  let nights = 0;
+  for (const seed of [9, 2, 4]) {
+    const s = home('eastern_backyard', seed);
+    assert.equal(E.actions.buyItem(s, { itemId: 'owl_box' }, NOON).ok, true);
+    assert.equal(E.actions.placeItem(s, { itemId: 'owl_box' }, NOON).ok, true);
+    const box = s.porch.spots.indexOf('owl_box');
+    assert.ok(box >= 0);
+    const row = E.visitChances(s, NOON).find(r => r.speciesId === 'eastern_screech_owl');
+    assert.equal(row.why, 'roost');
+    const log = run(s, 12);
+    for (const r of log.filter(l => l.why === 'roost')) { assert.equal(r.id, 'eastern_screech_owl'); assert.equal(r.spot, box); assert.equal(E.porchTime(s, r.at), 'day'); roosts.push(r); }
+    nights += log.filter(l => l.why === 'night').length;
+  }
+  assert.ok(roosts.length >= 5, `${roosts.length} day roosts in 3 games of 12 days`);
   assert.ok(roosts.filter(r => r.pose === 'sleep').length >= roosts.length / 2, 'roosting owls doze');
   // the night visits still happen, on the night perches
-  assert.ok(log.some(l => l.why === 'night'));
+  assert.ok(nights > 0);
 });
 
 test('the band change redraws arrivals: an owl can come the first evening without anything else happening', () => {

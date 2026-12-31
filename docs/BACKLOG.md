@@ -14,6 +14,13 @@ Ideas, open questions and unbuilt plans. Nothing here is decided. When Monti app
 
 ## Ideas
 
+- **More phone alerts (1.32.0 follow-ups, Claude's ideas, not asked for):** a tap on an alert could open the right
+  screen (the travel desk for news, the porch for an empty feeder); alerts for a rare plumage at the feeder, a
+  keepsake left, a stay or expedition over, a grant done; a "seed is low" alert an hour before it runs out; alerts
+  after the phone restarts (Android forgets booked alarms on a restart; bringing them back needs a second permission,
+  "start at boot", so for now they return the next time the game is opened). The plan doc from the monetization
+  thread lists more: https://claude.ai/artifact/UJt7k6EYd44qce4HtQabBk
+
 - **Rare bird chases, later parts** (from Claude's plan doc https://claude.ai/artifact/783FPfqjXW7va12pe7wHmq; not
   approved yet): chase-only birds that never live anywhere in the game (Hoopoe in the Hedgerow, Fork-tailed
   Flycatcher in the East, Snowy Owl on the Pacific coast, Princess Parrot in the Outback, Lovely Cotinga at the

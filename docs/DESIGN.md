@@ -97,6 +97,22 @@ explains that currency: where it comes from and what it buys (`js/help.js`).
   luck. A phone alone can never get 5 stars. A trail cam takes photos for you while you're away.
 - **Away recap:** when you come back after 10 minutes or more, one "while you were away" card sums up what
   happened.
+- **How long a feeder lasts (1.32.0):** every feeder holds half what it did before, so a fill lasts about a workday
+  or a night's sleep, not a whole day: a tray of free seed filled at 8 AM runs out in the evening (about 9 to 10 hours),
+  one filled in the evening lasts the night (birds eat little in the dark), and the Hopper lasts longest. Checking in
+  morning and evening keeps the birds coming. Updating keeps paid seed: what no longer fits goes back to the pantry.
+- **Daily visit (1.32.0):** the first time you open the game on a new day (by the phone's calendar) a card pays the
+  next day of a 7-day week: 25 coins on day 1, 100 on day 2, a golden feather on day 3, 150 coins on day 4, a feather
+  on day 5, 200 coins on day 6 and 5 feathers on day 7, then a new week. Skip a day and the week starts over at day 1.
+  It waits until the first half hour of a new porch is over, and comes after the "while you were away" card.
+- **Phone alerts (1.32.0, Android app only):** the phone tells you when rare bird news comes in (a report, a reported
+  bird dropping in at your porch, or the bird you went chasing showing up), when the feeder runs empty and when a
+  livestream wraps up (not one you stopped yourself; Monti: "Can we add notifications for stream ending?"). The game
+  works these out ahead on the phone (its rules play out the same way every time from the save), so they need no
+  internet. Each kind has a switch in Settings, "Phone alerts"; quiet hours hold alerts back till they end (10 PM to 8 AM
+  unless the player picks other whole hours, which may sit inside one day for night shifters, or turns them off;
+  Monti: "Night shifters might want different hours"), and alerts due at the same moment become one. Nothing pops up while the game is on screen, and opening the game clears
+  the old ones. The game asks once, with its own card, before Android's yes-or-no prompt.
 
 ## Items and upgrades
 

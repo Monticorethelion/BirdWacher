@@ -115,6 +115,9 @@ async function start() {
   renderHud();
   // Optional global notifier (toasts for engine events on any screen, away recap, etc.).
   try { const n = await import('./screens/notify.js'); n.install?.({ ...ctx }); } catch (e) { console.warn('notify not available', e); }
+  // 1.32.0: phone alerts (Android app only) and the daily visit
+  try { (await import('./alerts.js')).installAlerts(ctx); } catch (e) { console.warn('alerts not available', e); }
+  try { (await import('./screens/daily.js')).installDaily(ctx); } catch (e) { console.warn('daily visit not available', e); }
   await go(s.homeRegion ? 'porch' : 'onboarding');
   // the first page is up; the other tabs load behind it, and each brings its badge
   Promise.all(TABS.map(t => loadModule(t.id))).then(refreshBadges);

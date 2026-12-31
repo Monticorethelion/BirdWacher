@@ -212,7 +212,8 @@ test('the starter porch is alive: with free seed out a bird is there at least 70
       arrivals.push(n / 24);
     }
     assert.ok(occupied / minutes >= 0.7, `${r.id}: occupied ${(100 * occupied / minutes).toFixed(0)}% of the time`);
-    assert.ok(mean(arrivals) >= 4 && mean(arrivals) <= 7, `${r.id}: ${mean(arrivals).toFixed(2)} visits an hour`);
+    // 7.3 since 1.32.0: a feeder holds half, so a refill every 4 hours more often finds it under half full and starts a flurry
+    assert.ok(mean(arrivals) >= 4 && mean(arrivals) <= 7.3, `${r.id}: ${mean(arrivals).toFixed(2)} visits an hour`);
   }
   // minutes 7-60 of a brand-new game: the opening does not die after the scripted birds
   const counts = [], empty = [];

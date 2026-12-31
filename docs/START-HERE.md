@@ -4,8 +4,15 @@
 porch, wait for birds, photograph them, run a bird-feeder livestream, and travel to bring new birds home.
 114 real species across 6 regions (6 of them owls that come at night), plus 18 rare birds on 3 expeditions. Plain web code (no build step) wrapped as a signed Android app.
 
-## Status (2026-12-27)
+## Status (2026-12-31)
 
+- **Version 1.32.0** (2026-12-31): **phone alerts, a daily visit and feeders that hold half** (save v16). In the
+  Android app the phone tells you when rare bird news comes in (a report, a reported bird at your porch, the bird you
+  went chasing), when the feeder runs empty and when a livestream wraps up, worked out ahead on the phone with no internet; a switch for each in
+  Settings, quiet from 10 PM to 8 AM unless the player picks other hours or turns them off. It is the app's first permission (notifications). The first visit of each day
+  pays the next day of a 7-day week (25 coins, 100 coins, a feather, 150 coins, a feather, 200 coins, 5 feathers);
+  skip a day and it starts over. Every feeder holds half, so a fill lasts a workday or a night, not a whole day (paid
+  seed that no longer fits goes back to the pantry). See [DESIGN.md](DESIGN.md), "The porch".
 - **Version 1.31.0** (2026-12-27): **rare bird chases and the Bird Observatory** (save v15). After the 5th trip,
   "Rare bird news" on the Travel desk reports a bird you know from home turning up somewhere it doesn't belong (22
   real wanderers). Chase it on a 3-hour or one-day stay there; finding it pays golden feathers and puts it on its

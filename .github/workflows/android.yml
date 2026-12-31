@@ -67,17 +67,19 @@ jobs:
           fi
           cp "$APK" "porchlight-birds-$(node -p "require('./package.json').version")-${{ github.run_number }}.apk"
 
-      - name: Check the APK asks for no phone permissions
-        # The game is fully offline and needs nothing from the phone. Fail the build if any permission
-        # (internet, storage, camera, location, ...) sneaks in, for example through a new library.
-        # The only allowed entry is AndroidX's own internal signature permission, which no other app can hold.
+      - name: Check the APK asks for no phone permissions but notifications
+        # The game is fully offline and needs nothing from the phone but leave to show its own alerts (1.32.0, Monti
+        # approved that one). Fail the build if any other permission (internet, storage, camera, location, starting at
+        # boot, exact alarms, ...) sneaks in, for example through a new library. Also allowed: AndroidX's own internal
+        # signature permission, which no other app can hold.
         run: |
           APK=android/app/build/outputs/apk/release/app-release.apk
           AAPT2=$(ls "$ANDROID_HOME"/build-tools/*/aapt2 | sort -V | tail -1)
           "$AAPT2" dump permissions "$APK" | tee perms.txt
           grep -q "com.monticore.porchlightbirds" perms.txt || { echo "::error::Could not read the APK's permissions."; exit 1; }
-          if grep -i "uses-permission" perms.txt | grep -v "com.monticore.porchlightbirds.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION"; then
-            echo "::error::The APK asks for a phone permission. The game should need none. See docs/ANDROID.md."
+          grep -q "android.permission.POST_NOTIFICATIONS" perms.txt || { echo "::error::The APK lost its notification permission: phone alerts would never show."; exit 1; }
+          if grep -i "uses-permission" perms.txt | grep -v "com.monticore.porchlightbirds.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION" | grep -v "'android.permission.POST_NOTIFICATIONS'"; then
+            echo "::error::The APK asks for a phone permission other than notifications. See docs/ANDROID.md."
             exit 1
           fi
 

@@ -20,6 +20,7 @@ public class MainActivity extends BridgeActivity {
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         registerPlugin(SaveFilePlugin.class);   // before the page loads, so the game can see it
+        registerPlugin(AlertsPlugin.class);     // phone alerts (1.32.0)
         super.onCreate(savedInstanceState);
         keepClearOfSystemBars();
         // Back asks the game first (js/main.js, porchlightBack): it closes an open card or returns to the porch.
@@ -39,6 +40,19 @@ public class MainActivity extends BridgeActivity {
                 );
             }
         });
+    }
+
+    /** While the game is on screen it tells its news itself, so a booked phone alert that falls due stays quiet. */
+    @Override
+    public void onResume() {
+        super.onResume();
+        AlertReceiver.inFront = true;
+    }
+
+    @Override
+    public void onPause() {
+        AlertReceiver.inFront = false;
+        super.onPause();
     }
 
     /**

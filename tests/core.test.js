@@ -283,7 +283,8 @@ test('migrate: tolerates junk, partial and hostile saves', () => {
   assert.ok(!s.homeList.includes('not_a_bird'));
   assert.deepEqual(s.hidden, { galah: true });
   assert.deepEqual(Object.keys(s.owned).sort(), ['phone_cam', 'tray_feeder', 'tube_feeder']);
-  assert.deepEqual(s.pantry, { sunflower: 250 });
+  // v16: seed above what the feeder holds goes back to the pantry (here a hostile 9999 units of nyjer)
+  assert.deepEqual(s.pantry, { sunflower: 250, nyjer: 9999 - ITEM_BY_ID.tube_feeder.capacity });
   assert.equal(s.porch.feeder.amount, ITEM_BY_ID.tube_feeder.capacity);
   assert.ok(s.porch.spots.length <= 6 && s.porch.spots.every(x => x === null), 'unowned furniture is dropped');
   assert.equal(s.visitors.length, 0);

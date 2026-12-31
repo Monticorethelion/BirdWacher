@@ -26,20 +26,28 @@ Android only installs a new APK over an existing app when all of these hold. Eac
 Players can also export and import their save from the in-game Settings (gear button), as a
 safety net.
 
-## What the app can touch (security, 1.6.2)
+## What the app can touch (security, 1.6.2; one permission since 1.32.0)
 
-The game is fully offline and asks the phone for nothing. Checked on 2026-12-22 against the 1.6.1 APK
+The game is fully offline. Since 1.32.0 it asks the phone for one thing: leave to show notifications (phone alerts for
+rare bird news and an empty feeder, approved by Monti 2026-12-31). Everything else below still holds. Checked on 2026-12-22 against the 1.6.1 APK
 from Monti's PC and the code:
 
-- **Permissions: none.** Since 1.6.2 the APK no longer has `INTERNET` (Capacitor adds it by default; the
+- **Phone alerts (1.32.0): `POST_NOTIFICATIONS` only.** Android 13 and up ask the player (after the game's own card
+  asks first); older phones allow it unless the player switched the app's notifications off. Our own code books them:
+  `AlertsPlugin` (status, ask, plan, clear, open the phone's settings) and `AlertReceiver` (not exported: only the
+  app's own alarms reach it), using Android's alarm clock with inexact alarms, so no exact-alarm permission (an alert
+  can come a few minutes late while the phone sleeps) and no start-at-boot permission (after a restart they come back
+  the next time the game is opened). Three channels, "Rare bird news", "Empty feeder" and "Stream over", show in the phone's
+  settings for the app. The build fails if the APK loses this permission or gains any other.
+- **Permissions: nothing else.** Since 1.6.2 the APK no longer has `INTERNET` (Capacitor adds it by default; the
   game never used it). The game is served from inside the APK at `https://localhost`, which Capacitor
   answers without any network, so the app cannot reach the internet at all. The manifest removes it with
-  `tools:node="remove"`, and the build fails if the finished APK asks for any permission.
+  `tools:node="remove"`, and the build fails if the finished APK asks for any permission but notifications.
 - **Nothing other apps can call.** The only exported parts are the launcher screen (opens the game, takes
   no data) and AndroidX's profile installer (only the system can use it). The file provider is not
   exported and since 1.6.2 can only point at the app's own private folders, never shared storage.
-- **No outside plugins, no analytics, no ads.** The only native code of our own is in `MainActivity` and
-  `SaveFilePlugin` ("Download .json": Android's own screen asks where to put the save, and the app can write only to
+- **No outside plugins, no analytics, no ads.** The only native code of our own is in `MainActivity`,
+  `AlertsPlugin` and `AlertReceiver` (phone alerts, above) and `SaveFilePlugin` ("Download .json": Android's own screen asks where to put the save, and the app can write only to
   the file the player picks). In `MainActivity`, the Back
   button asks the page to close an open card or return to the porch (`porchlightBack` in `js/main.js`) and
   otherwise sends the app to the background. On Android 15 and up it also tells the page how tall the system bars

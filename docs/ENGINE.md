@@ -876,6 +876,18 @@ Monti, 2026-12-23: "Owls showing up at night might be a nice addition to the mor
 - **Pacing:** with tz 0 and the sim's 07:00 start, an Eastern Screech-Owl comes about 6 to 10 times a night and sits
   for about 25 minutes, so most nights have an owl on the railing for a few hours.
 
+## The daily visit (v16, 1.32.0)
+
+- `state.daily = {lastDay, day}`: the phone's calendar day that last paid (`localDay(state, t)`: whole days since 1970
+  in `tzOffset`, UTC while that is unknown) and which day of the week it was (1..7, 0 before the first).
+- `actions.checkIn` (no payload): the first call on a new calendar day pays `TUNING.daily.rewards[day - 1]` and emits
+  `dailyReward {day, reward, restarted}`. `day` is the last one + 1 when that was yesterday (after 7: 1, a new week),
+  else 1 (`restarted` when a day was skipped). Fails `no_home`, `too_soon` (before `openingUntil`), `already` (today, or
+  a day before the last one paid: a clock put back). The shell calls it while the game is in view
+  (`js/screens/daily.js`); the engine never calls it by itself, and `tools/sim.mjs` does not.
+- `dailyInfo(state, now?)`: `{day, paid, rewards, next: {day, reward}, opensAt}` for the card.
+- Rewards: 25 coins, 100 coins, 1 feather, 150 coins, 1 feather, 200 coins, 5 feathers (7 feathers a week).
+
 ## Rare bird chases and the observatory (v15, 1.31.0)
 
 Data: `js/data/chases.js`. `CHASES` (22 entries `{id, speciesId, regionId, viewId, months, feathers, form?, where,
@@ -1184,12 +1196,16 @@ trinkets for furniture and toys, feathers for camera gear.
 
 | Id | Name | Price | Effects |
 | --- | --- | --- | --- |
-| `tray_feeder` | Tray Feeder | starter | capacity 120, perches 2, draw 1, accepts mixed_seed, sunflower, mealworms |
-| `tube_feeder` | Tube Feeder | 200 coins | capacity 180, perches 3, draw 1.1, accepts mixed_seed, sunflower, nyjer |
-| `suet_cage` | Suet Cage | 380 coins | capacity 180, perches 2, draw 1.05, accepts suet_cake |
-| `fruit_spike` | Fruit Spike | 450 coins | capacity 160, perches 2, draw 1.05, accepts orange_halves, mealworms |
-| `nectar_feeder` | Nectar Feeder | 520 coins | capacity 180, perches 3, draw 1.05, accepts nectar |
-| `hopper_feeder` | Hopper Feeder | 820 coins | capacity 240, perches 4, draw 1.2, accepts mixed_seed, sunflower, mealworms |
+| `tray_feeder` | Tray Feeder | starter | capacity 90, perches 2, draw 1, accepts mixed_seed, sunflower, mealworms |
+| `tube_feeder` | Tube Feeder | 200 coins | capacity 120, perches 3, draw 1.1, accepts mixed_seed, sunflower, nyjer |
+| `suet_cage` | Suet Cage | 380 coins | capacity 120, perches 2, draw 1.05, accepts suet_cake |
+| `fruit_spike` | Fruit Spike | 450 coins | capacity 110, perches 2, draw 1.05, accepts orange_halves, mealworms |
+| `nectar_feeder` | Nectar Feeder | 520 coins | capacity 120, perches 3, draw 1.05, accepts nectar |
+| `hopper_feeder` | Hopper Feeder | 820 coins | capacity 180, perches 4, draw 1.2, accepts mixed_seed, sunflower, mealworms |
+
+Since 1.32.0 (save v16) every feeder holds half what it did (Monti 2026-12-31: "Rather than cap the AFK time, maybe we
+reduce how much time a full feeder gives"): a tray of free seed filled at 8 AM runs out in the evening, about 9 to 10
+hours, where it lasted about a day before.
 | `mixed_seed` | Mixed Seed | free, endless | giftMult 1 |
 | `sunflower` | Black Sunflower | 24 coins / 100 units | giftMult 1.25 |
 | `nyjer` | Nyjer | 30 coins / 100 units | giftMult 1.35 |
@@ -1490,6 +1506,11 @@ still comes about 0.07 times an hour and the porch earns about a tenth of what i
   `cost {coins: 1e15, feathers: 9999, trinkets: 9999}` refunds 500 / 1 / 60). `guide` is read as `!!guide` (like
   trips). Clues are clamped to the new `pityClues` (7).
   Screens loop 3 (same v11, the field was simply added; VERSION stays 11): every save gets `expeditionNotes` (null when absent).
+- v15 -> v16 (daily visit and smaller feeders, 1.32.0): `daily` is added (`{lastDay: null, day: 0}` for an old save;
+  a value that is not whole numbers with `day` 1..7 is reset the same way). Every feeder holds half what it did, so
+  seed above the feeder's new capacity (in the porch feeder, and in `homeStash.seed` while away) is cut to it, and
+  whole units of paid seed above it go back to the pantry (`keepSeed`); free mixed seed above it is not kept. Tested in
+  `tests/daily.test.js`.
 - v14 -> v15 (rare bird chases, 1.31.0): `chases` is added (blank for an old save) and repaired: reports must
   name a known chase, one per species; `far` keeps known chases only (`finds` at least 1, `accepted` only when
   `true`, a photo only of that species); `dips` keep known chases with a positive count; `observatory` is clamped
