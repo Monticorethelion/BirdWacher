@@ -7,6 +7,7 @@ import { SAVE_KEY, loadSave, writeImport } from './save.js';
 
 const listeners = new Set();
 const eventListeners = new Set();
+const actionListeners = new Set();
 let state = null;
 let saved = null;          // the save text this tab last read or wrote: other text in storage is another tab's newer save
 let readOnly = false;      // set when an unreadable save could not be set aside: never overwrite it
@@ -74,10 +75,13 @@ export const store = {
     const res = fn(state, payload || {}, now()) || { ok: true };
     save();   // at once: the next tick of another tab starts from here
     emit(res.events || []);
+    for (const fn of actionListeners) { try { fn(name, res); } catch (e) { console.error(e); } }
     return res;
   },
   /** fn(state) on every change (including each 1s tick). Returns unsubscribe. */
   subscribe(fn) { listeners.add(fn); return () => listeners.delete(fn); },
+  /** fn(actionName, result) after every dispatch: the player changed something, so what lies ahead may differ (js/alerts.js). Returns unsubscribe. */
+  onAction(fn) { actionListeners.add(fn); return () => actionListeners.delete(fn); },
   /** fn(event, state) for engine events (bird arrived, gift left, trip finished...). Returns unsubscribe. */
   onEvent(fn) { eventListeners.add(fn); return () => eventListeners.delete(fn); },
   /** One-time load notice for the shell ('upgraded' | 'corrupt' | 'corrupt-unsaved' | null). */

@@ -7,6 +7,7 @@ import { BACKUP_KEY, UPDATE_KEY, CORRUPT_KEY, GAME_VERSION, exportSave, readImpo
 import { openHelp } from './help.js';
 import { HOLIDAYS, ALL_HOLIDAYS, holidayWanted, holidaysAllOn } from './data/holidays.js';
 import { setPreview } from './preview.js';
+import { ALERT_KINDS, QUIET, alertsSupported, alertPermission, alertPrefs, setAlertPref, askAlertPermission, openPhoneSettings, alertsChanged } from './alerts.js';
 
 export const GEAR_SVG = `<svg viewBox="0 0 32 32" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="16" cy="16" r="4.2"/><path d="M16 3.5v4M16 24.5v4M3.5 16h4M24.5 16h4M7.2 7.2l2.8 2.8M22 22l2.8 2.8M7.2 24.8 10 22M22 10l2.8-2.8"/><circle cx="16" cy="16" r="8.6"/></svg>`;
 
@@ -67,6 +68,23 @@ export function holidaysCardHTML(state) {
     </section>`;
 }
 
+const hourWord = h => (h === 0 ? 'midnight' : h === 12 ? 'noon' : h < 12 ? `${h} AM` : `${h - 12} PM`);
+/**
+ * Settings, "Phone alerts" (1.32.0). `perm`: 'granted' | 'denied' | 'prompt' | 'unsupported' (the browser) | null (still asking the phone).
+ */
+export function alertsCardHTML(perm, prefs = alertPrefs()) {
+  const sw = k => holidaySwitchHTML({ id: k.id, name: k.name, blurb: k.blurb }, prefs[k.id]).replace('data-act="holiday" data-holiday', 'data-act="alert" data-alert');
+  const body = perm === 'unsupported' ? '<p class="note">Alerts come with the Android app: a heads-up on your phone when rare bird news comes in or the feeder runs empty.</p>'
+    : perm === null ? '<p class="note">Asking the phone...</p>'
+    : `${perm === 'denied' ? `<p class="set-warn">Notifications are off for Porchlight Birds on this phone, so none of these can show.</p>
+        <div class="set-btns"><button class="btn secondary" data-act="alert-phone">Open the phone's settings</button></div>`
+      : perm === 'prompt' ? `<p class="note">The phone hasn't been asked yet.</p>
+        <div class="set-btns"><button class="btn sun" data-act="alert-ask">Allow notifications</button></div>` : ''}
+      ${ALERT_KINDS.map(sw).join('')}
+      <p class="note">Quiet from ${hourWord(QUIET.from)} to ${hourWord(QUIET.to)}: anything due then waits till morning. The game works these out on the phone; nothing goes online.</p>`;
+  return `<section class="paper set-card set-alerts"><span class="tape blue"></span><div class="label">Phone alerts</div>${body}</section>`;
+}
+
 /** Open the settings sheet. ctx: {store}. */
 export function openSettings(ctx) {
   const { store } = ctx;
@@ -78,6 +96,7 @@ export function openSettings(ctx) {
     <h2 class="set-h">Settings</h2>
     ${store.readOnly ? `<p class="set-warn">Your save could not be read, so nothing is being saved right now to keep it safe. Copy the damaged save below before closing the game.</p>` : ''}
     <button class="btn secondary help-open" data-act="help">How the porch works</button>
+    ${alertsCardHTML(alertsSupported() ? null : 'unsupported')}
     ${holidaysCardHTML(state)}
     <section class="paper set-card">
       <span class="tape"></span>
@@ -120,6 +139,17 @@ export function openSettings(ctx) {
   const fileInput = el.querySelector('[data-file]');
   checkOut.setAttribute('role', 'status');
   let pending = null;
+  const drawAlerts = async (focusSel) => {
+    const perm = await alertPermission();
+    const box = el.querySelector('.set-alerts'); if (!box) return;
+    box.outerHTML = alertsCardHTML(perm);
+    if (focusSel) el.querySelector(focusSel)?.focus();
+  };
+  if (alertsSupported()) drawAlerts();
+  // back from the phone's own settings: show what is true now
+  const onBack = () => { if (!document.hidden && el.isConnected) drawAlerts(); };
+  document.addEventListener('visibilitychange', onBack);
+  new MutationObserver((_, o) => { if (!el.isConnected) { document.removeEventListener('visibilitychange', onBack); o.disconnect(); } }).observe(document.getElementById('overlay'), { childList: true });
 
   function check(text) {
     const r = readImport(text);
@@ -156,6 +186,15 @@ export function openSettings(ctx) {
         el.querySelector(`.set-hol[data-holiday="${id}"]`)?.focus();
       }
     }
+    else if (act === 'alert') {
+      const id = b.dataset.alert, on = b.getAttribute('aria-checked') !== 'true';
+      setAlertPref(id, on); alertsChanged();
+      const k = ALERT_KINDS.find(x => x.id === id);
+      b.outerHTML = holidaySwitchHTML(k, on).replace('data-act="holiday" data-holiday', 'data-act="alert" data-alert');
+      el.querySelector(`[data-alert="${id}"]`)?.focus();
+    }
+    else if (act === 'alert-ask') { await askAlertPermission(); alertsChanged(); drawAlerts('.set-alerts [data-alert]'); }
+    else if (act === 'alert-phone') { if (!(await openPhoneSettings())) toast('Open your phone\'s Settings, then Apps, Porchlight Birds, Notifications.'); }
     else if (act === 'preview') {
       setPreview({ holiday: b.dataset.holiday, timeOfDay: b.dataset.tod, santa: !!b.dataset.santa });
       sheet.close();
