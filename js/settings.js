@@ -7,7 +7,7 @@ import { BACKUP_KEY, UPDATE_KEY, CORRUPT_KEY, GAME_VERSION, exportSave, readImpo
 import { openHelp } from './help.js';
 import { HOLIDAYS, ALL_HOLIDAYS, holidayWanted, holidaysAllOn } from './data/holidays.js';
 import { setPreview } from './preview.js';
-import { ALERT_KINDS, QUIET, alertsSupported, alertPermission, alertPrefs, setAlertPref, askAlertPermission, openPhoneSettings, alertsChanged } from './alerts.js';
+import { ALERT_KINDS, alertsSupported, quietOf, quietWords, hourWord, alertPermission, alertPrefs, setAlertPref, askAlertPermission, openPhoneSettings, alertsChanged } from './alerts.js';
 
 export const GEAR_SVG = `<svg viewBox="0 0 32 32" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="16" cy="16" r="4.2"/><path d="M16 3.5v4M16 24.5v4M3.5 16h4M24.5 16h4M7.2 7.2l2.8 2.8M22 22l2.8 2.8M7.2 24.8 10 22M22 10l2.8-2.8"/><circle cx="16" cy="16" r="8.6"/></svg>`;
 
@@ -74,7 +74,21 @@ function alertSwitchHTML(k, on, blocked = false) {
   if (blocked) html = html.replace('class="set-hol ', 'disabled class="set-hol blocked ').replace(/(<span class="set-hol-state" aria-hidden="true">)[^<]*/, '$1Blocked');
   return html;
 }
-const hourWord = h => (h === 0 ? 'midnight' : h === 12 ? 'noon' : h < 12 ? `${h} AM` : `${h - 12} PM`);
+const QUIET_SWITCH = { id: 'quiet', name: 'Quiet hours', blurb: 'Alerts due in these hours wait till they end. Pick your own if you sleep by day.' };
+const hourSelect = (id, h, label, blocked) => `<select class="set-hour" data-quiet="${id}" aria-label="${label}"${blocked ? ' disabled' : ''}>
+    ${Array.from({ length: 24 }, (_, i) => `<option value="${i}"${i === h ? ' selected' : ''}>${hourWord(i)}</option>`).join('')}</select>`;
+/** The quiet-hours switch, the two hour pickers (while it is on) and the sentence under them (1.32.0). */
+export function quietHTML(prefs = alertPrefs(), blocked = false) {
+  const q = quietOf(prefs);
+  const note = !prefs.quiet ? 'Alerts come whenever the news does, day or night.'
+    : !q ? 'Start and end are the same hour, so nothing is held back.'
+    : `${quietWords(prefs)}: anything due then waits till ${hourWord(q.to)}.`;
+  return `<div class="set-quiet">
+      ${alertSwitchHTML(QUIET_SWITCH, prefs.quiet, blocked)}
+      ${prefs.quiet ? `<div class="set-quiet-hours">From ${hourSelect('quietFrom', prefs.quietFrom, 'Quiet hours start', blocked)} to ${hourSelect('quietTo', prefs.quietTo, 'Quiet hours end', blocked)}</div>` : ''}
+      <p class="note">${note} Everything stays on your phone.</p>
+    </div>`;
+}
 /**
  * Settings, "Phone alerts" (1.32.0). `perm`: 'granted' | 'denied' | 'prompt' | 'unsupported' (the browser) | null (still asking the phone).
  */
@@ -87,7 +101,7 @@ export function alertsCardHTML(perm, prefs = alertPrefs()) {
       : perm === 'prompt' ? `<p class="note">The phone hasn't been asked yet.</p>
         <div class="set-btns"><button class="btn sun" data-act="alert-ask">Allow notifications</button></div>` : ''}
       ${ALERT_KINDS.map(sw).join('')}
-      <p class="note">Quiet from ${hourWord(QUIET.from)} to ${hourWord(QUIET.to)}: anything due then waits till morning. Everything stays on your phone.</p>`;
+      ${quietHTML(prefs, perm === 'denied')}`;
   return `<section class="paper set-card set-alerts"><span class="tape blue"></span><div class="label">Phone alerts</div>${body}</section>`;
 }
 
@@ -177,6 +191,13 @@ export function openSettings(ctx) {
     const f = fileInput.files?.[0]; if (!f) return;
     try { const text = await f.text(); inp.value = text.slice(0, 2_000_000); check(text); } catch { checkOut.innerHTML = `<p class="set-warn">That file could not be opened.</p>`; }
   };
+  el.addEventListener('change', e => {
+    const sel = e.target.closest('select[data-quiet]'); if (!sel) return;
+    const id = sel.dataset.quiet;
+    const prefs = setAlertPref(id, sel.value); alertsChanged();
+    el.querySelector('.set-quiet').outerHTML = quietHTML(prefs);
+    el.querySelector(`select[data-quiet="${id}"]`)?.focus();
+  });
   el.addEventListener('click', async e => {
     const b = e.target.closest('[data-act]'); if (!b) return;
     const act = b.dataset.act;
@@ -194,9 +215,9 @@ export function openSettings(ctx) {
     }
     else if (act === 'alert') {
       const id = b.dataset.alert, on = b.getAttribute('aria-checked') !== 'true';
-      setAlertPref(id, on); alertsChanged();
-      const k = ALERT_KINDS.find(x => x.id === id);
-      b.outerHTML = alertSwitchHTML(k, on);
+      const prefs = setAlertPref(id, on); alertsChanged();
+      if (id === QUIET_SWITCH.id) el.querySelector('.set-quiet').outerHTML = quietHTML(prefs);   // shows or hides the hour pickers
+      else { const k = ALERT_KINDS.find(x => x.id === id); b.outerHTML = alertSwitchHTML(k, on); }
       el.querySelector(`[data-alert="${id}"]`)?.focus();
     }
     else if (act === 'alert-ask') { await askAlertPermission(); alertsChanged(); drawAlerts('.set-alerts [data-alert]'); }

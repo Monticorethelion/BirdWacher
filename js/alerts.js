@@ -18,34 +18,72 @@ export const ALERT_KINDS = [
   { id: 'seed', name: 'Empty feeder', blurb: 'When the feeder on your porch runs out of seed.' },
   { id: 'stream', name: 'Stream over', blurb: 'When your livestream wraps up and its recap is ready in the studio.' },
 ];
-/** Quiet hours by the phone's clock: an alert due from 10 PM to 8 AM waits till 8. */
+/**
+ * Default quiet hours by the phone's clock: an alert due from 10 PM to 8 AM waits till 8. The player can move them
+ * (whole hours; a night shifter's may sit inside one day, 9 AM to 5 PM) or turn them off in Settings (Monti 2026-12-31:
+ * "Night shifters might want different hours").
+ */
 export const QUIET = { from: 22, to: 8 };
 export const AHEAD_MS = 7 * DAY;   // how far ahead the plan looks
 const STEP_MS = 9 * MIN;           // under TUNING.awayMs, so advance() hands back each event
 export const MAX_ALERTS = 12;
 
-const DEFAULTS = { rare: true, seed: true, stream: true, asked: false };
-/** {rare, seed, asked}: the switches (on unless turned off) and whether the game has asked to allow notifications. Kept on this phone, not in the save. */
+const DEFAULTS = { rare: true, seed: true, stream: true, asked: false, quiet: true, quietFrom: QUIET.from, quietTo: QUIET.to };
+const HOUR_PREFS = ['quietFrom', 'quietTo'];
+/**
+ * {rare, seed, stream, asked, quiet, quietFrom, quietTo}: the switches (on unless turned off), whether the game has asked
+ * to allow notifications, and the quiet hours (on/off, start and end hour 0-23). Kept on this phone, not in the save.
+ */
 export function alertPrefs(storage = defaultStorage()) {
   try { const v = JSON.parse(storage.getItem(KEY)); if (v && typeof v === 'object') return { ...DEFAULTS, ...pick(v) }; } catch {}
   return { ...DEFAULTS };
 }
 export function setAlertPref(id, on, storage = defaultStorage()) {
   if (!(id in DEFAULTS)) return alertPrefs(storage);
-  const next = { ...alertPrefs(storage), [id]: !!on };
+  const v = HOUR_PREFS.includes(id) ? hourOf(on) : !!on;
+  if (v === null) return alertPrefs(storage);
+  const next = { ...alertPrefs(storage), [id]: v };
   try { storage.setItem(KEY, JSON.stringify(next)); } catch {}
   return next;
 }
-function pick(v) { const o = {}; for (const k of Object.keys(DEFAULTS)) if (typeof v[k] === 'boolean') o[k] = v[k]; return o; }
+function pick(v) {
+  const o = {};
+  for (const k of Object.keys(DEFAULTS)) {
+    if (HOUR_PREFS.includes(k)) { const h = hourOf(v[k]); if (h !== null) o[k] = h; }
+    else if (typeof v[k] === 'boolean') o[k] = v[k];
+  }
+  return o;
+}
+function hourOf(x) { const n = typeof x === 'string' && x.trim() !== '' ? Number(x) : x; return Number.isInteger(n) && n >= 0 && n < 24 ? n : null; }
+/** The quiet hours a set of prefs asks for: {from, to}, or null when they are off (or start and end are the same hour). */
+export function quietOf(prefs = DEFAULTS) {
+  const p = { ...DEFAULTS, ...prefs };
+  if (!p.quiet || p.quietFrom === p.quietTo) return null;
+  return { from: p.quietFrom, to: p.quietTo };
+}
 function defaultStorage() { try { if (typeof localStorage !== 'undefined') return localStorage; } catch {} return { getItem: () => null, setItem() {} }; }
 
-/** When an alert due at `t` is shown: right then, or at 8 AM when it falls in the quiet hours (the phone's own clock). */
-export function deliverAt(t) {
-  const d = new Date(t), h = d.getHours();
-  if (h >= QUIET.to && h < QUIET.from) return t;
+/** An hour as words: "10 PM", "midnight", "noon". */
+export const hourWord = h => (h === 0 ? 'midnight' : h === 12 ? 'noon' : h < 12 ? `${h} AM` : `${h - 12} PM`);
+/** The quiet hours in a sentence ("Quiet from 10 PM to 8 AM"), or that there are none. */
+export function quietWords(prefs = DEFAULTS) {
+  const q = quietOf(prefs);
+  return q ? `Quiet from ${hourWord(q.from)} to ${hourWord(q.to)}` : 'No quiet hours';
+}
+/** Whether hour `h` (0-23) falls in the quiet hours `q` ({from, to}; they may cross midnight or sit inside one day). */
+export function isQuietHour(h, q = QUIET) {
+  if (!q || q.from === q.to) return false;
+  return q.from < q.to ? h >= q.from && h < q.to : h >= q.from || h < q.to;
+}
+/**
+ * When an alert due at `t` is shown: right then, or when the quiet hours `q` end (the phone's own clock). `q` null: no
+ * quiet hours. Defaults to 10 PM to 8 AM.
+ */
+export function deliverAt(t, q = QUIET) {
+  if (!isQuietHour(new Date(t).getHours(), q)) return t;
   const m = new Date(t);
-  m.setHours(QUIET.to, 0, 0, 0);
-  if (h >= QUIET.from) m.setDate(m.getDate() + 1);
+  m.setHours(q.to, 0, 0, 0);
+  if (m.getTime() <= t) m.setDate(m.getDate() + 1);
   return m.getTime();
 }
 
@@ -100,7 +138,7 @@ const listWords = w => (w.length < 2 ? w.join('') : `${w.slice(0, -1).join(', ')
  */
 export function planAlerts(state, now, prefs = DEFAULTS) {
   if (!state || !state.homeRegion || !ALERT_KINDS.some(k => prefs[k.id])) return [];
-  const s = clone(state);
+  const s = clone(state), quiet = quietOf(prefs);
   E.advance(s, now);   // up to now: whatever happened before this is not news any more
   const end = now + AHEAD_MS, found = [];
   let seed = false;
@@ -110,7 +148,7 @@ export function planAlerts(state, now, prefs = DEFAULTS) {
       const a = alertOf(ev, s);
       if (!a || !prefs[a.kind] || a.at <= now) continue;
       if (a.kind === 'seed') { if (seed) continue; seed = true; }
-      a.at = deliverAt(a.at);
+      a.at = deliverAt(a.at, quiet);
       if (a.until != null && a.at >= a.until) continue;
       found.push(a);
     }

@@ -9,7 +9,7 @@ porch, wait for birds, photograph them, run a bird-feeder livestream, and travel
 - **Version 1.32.0** (2026-12-31): **phone alerts, a daily visit and feeders that hold half** (save v16). In the
   Android app the phone tells you when rare bird news comes in (a report, a reported bird at your porch, the bird you
   went chasing), when the feeder runs empty and when a livestream wraps up, worked out ahead on the phone with no internet; a switch for each in
-  Settings, quiet from 10 PM to 8 AM. It is the app's first permission (notifications). The first visit of each day
+  Settings, quiet from 10 PM to 8 AM unless the player picks other hours or turns them off. It is the app's first permission (notifications). The first visit of each day
   pays the next day of a 7-day week (25 coins, 100 coins, a feather, 150 coins, a feather, 200 coins, 5 feathers);
   skip a day and it starts over. Every feeder holds half, so a fill lasts a workday or a night, not a whole day (paid
   seed that no longer fits goes back to the pantry). See [DESIGN.md](DESIGN.md), "The porch".

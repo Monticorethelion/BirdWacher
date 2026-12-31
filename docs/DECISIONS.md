@@ -14,6 +14,9 @@ clearly asked for or approved are here; ideas and open questions live in [BACKLO
   (notifications), still offline; missing a day starts the week over, a day is the phone's calendar day.
 - **Stream alerts (1.32.0, before merge):** "Can we add notifications for stream ending?" A third kind of alert with
   its own switch, same quiet hours.
+- **Quiet hours the player sets (1.32.0, before merge):** "Can we adjust quiet hours manually? Night shifters might
+  want different hours". A start and an end hour in Settings (whole hours; they may sit inside one day, like 9 AM to
+  5 PM), 10 PM to 8 AM by default, and a switch to turn quiet hours off. Kept on the phone, not in the save.
 - **Day 1 of the daily reward:** "Day one should give something, but like a few coins rather than anything crazy.
   Layer days as we stated". The amounts (25, 100, 150 and 200 coins) are Claude's.
 - **Feeders instead of a time cap:** Monti first asked to cap rewards for time away at about 12 hours, then: "We don't

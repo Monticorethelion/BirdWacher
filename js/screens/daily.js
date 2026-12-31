@@ -11,7 +11,7 @@ import * as E from '../engine.js';
 import { openSheet, esc, fmtNum } from '../ui.js';
 import { ICONS } from '../art/icons.js';
 import { flyToHud } from './porch.js';
-import { alertsSupported, alertPermission, alertPrefs, setAlertPref, askAlertPermission, alertsChanged } from '../alerts.js';
+import { alertsSupported, alertPermission, alertPrefs, quietWords, setAlertPref, askAlertPermission, alertsChanged } from '../alerts.js';
 
 const DAY_WORDS = ['', 'one', 'two', 'three', 'four', 'five', 'six', 'seven'];
 /** "150 coins", "1 golden feather", "5 golden feathers" */
@@ -57,13 +57,13 @@ export function dailyCardHTML(info) {
 const cap = t => t.charAt(0).toUpperCase() + t.slice(1);
 
 /** `why`: 'seed' (the feeder just ran empty), 'seedAway' (it ran empty while you were out), 'stream' (a livestream just ended) or 'rare' (news just came in). */
-export function alertsAskHTML(why = 'seed') {
+export function alertsAskHTML(why = 'seed', prefs = alertPrefs()) {
   const moment = why === 'rare' ? 'Rare bird news just came in.' : why === 'stream' ? 'Your livestream just wrapped up.' : why === 'seedAway' ? 'The feeder ran empty while you were out.' : 'The feeder ran empty a moment ago.';
   return `<div class="dv-card dv-ask">
       <span class="stamp green dv-stamp">phone alerts</span>
       <h2 class="dv-h">Want a heads-up?</h2>
       <p class="dv-lead">${esc(moment)} Next time, your phone can let you know when the feeder runs empty, a livestream wraps up or rare bird news comes in.</p>
-      <p class="note">Quiet from 10 PM to 8 AM. Turn any of them off in Settings. Everything stays on your phone.</p>
+      <p class="note">${esc(quietWords(prefs))}. Change the hours or turn any of them off in Settings. Everything stays on your phone.</p>
       <div class="dv-btns"><button class="btn secondary" data-act="later">Not now</button><button class="btn sun" data-act="yes">Yes, tell me</button></div>
     </div>`;
 }

@@ -109,8 +109,9 @@ explains that currency: where it comes from and what it buys (`js/help.js`).
   bird dropping in at your porch, or the bird you went chasing showing up), when the feeder runs empty and when a
   livestream wraps up (not one you stopped yourself; Monti: "Can we add notifications for stream ending?"). The game
   works these out ahead on the phone (its rules play out the same way every time from the save), so they need no
-  internet. Each kind has a switch in Settings, "Phone alerts"; nothing comes from 10 PM to 8 AM (it waits till 8, and
-  alerts due at the same moment become one). Nothing pops up while the game is on screen, and opening the game clears
+  internet. Each kind has a switch in Settings, "Phone alerts"; quiet hours hold alerts back till they end (10 PM to 8 AM
+  unless the player picks other whole hours, which may sit inside one day for night shifters, or turns them off;
+  Monti: "Night shifters might want different hours"), and alerts due at the same moment become one. Nothing pops up while the game is on screen, and opening the game clears
   the old ones. The game asks once, with its own card, before Android's yes-or-no prompt.
 
 ## Items and upgrades

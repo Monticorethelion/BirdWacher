@@ -4,7 +4,7 @@ process.env.TZ = 'UTC';   // quiet hours go by the phone's clock: make it UTC, l
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as E from '../js/engine.js';
-import { planAlerts, deliverAt, alertPrefs, setAlertPref, QUIET, MAX_ALERTS } from '../js/alerts.js';
+import { planAlerts, deliverAt, alertPrefs, setAlertPref, quietOf, quietWords, isQuietHour, QUIET, MAX_ALERTS } from '../js/alerts.js';
 
 const MIN = 60000, HOUR = 60 * MIN, DAY = 24 * HOUR;
 const T0 = Date.UTC(2027, 10, 9, 9);   // a November morning, 9 AM: wanderers about
@@ -34,6 +34,56 @@ test('quiet hours: 10 PM to 8 AM waits till 8; daytime is untouched', () => {
   assert.equal(deliverAt(day + 21 * HOUR + 59 * MIN), day + 21 * HOUR + 59 * MIN);
   assert.equal(deliverAt(day + 22 * HOUR), day + DAY + QUIET.to * HOUR, '10 PM: tomorrow morning');
   assert.equal(deliverAt(day + 3 * HOUR), day + QUIET.to * HOUR, '3 AM: this morning');
+});
+
+test('quiet hours the player sets (Monti 2026-12-31: "Night shifters might want different hours")', () => {
+  const day = Date.UTC(2027, 10, 9);
+  // a night shifter sleeping 9 AM to 5 PM: inside one day
+  const sleep = { from: 9, to: 17 };
+  assert.equal(deliverAt(day + 3 * HOUR, sleep), day + 3 * HOUR, '3 AM is their daytime');
+  assert.equal(deliverAt(day + 23 * HOUR, sleep), day + 23 * HOUR);
+  assert.equal(deliverAt(day + 9 * HOUR, sleep), day + 17 * HOUR, '9 AM waits till 5 PM the same day');
+  assert.equal(deliverAt(day + 16 * HOUR + 59 * MIN, sleep), day + 17 * HOUR);
+  assert.equal(deliverAt(day + 17 * HOUR, sleep), day + 17 * HOUR);
+  // crossing midnight the other way round, and none at all
+  assert.equal(deliverAt(day + 23 * HOUR + 30 * MIN, { from: 23, to: 6 }), day + DAY + 6 * HOUR);
+  assert.equal(deliverAt(day + 1 * HOUR, { from: 23, to: 6 }), day + 6 * HOUR);
+  assert.equal(deliverAt(day + 3 * HOUR, null), day + 3 * HOUR, 'off: right away');
+  assert.equal(isQuietHour(5, { from: 5, to: 5 }), false, 'same start and end: nothing held back');
+  // from the prefs
+  assert.deepEqual(quietOf({ quiet: true, quietFrom: 9, quietTo: 17 }), sleep);
+  assert.equal(quietOf({ quiet: false, quietFrom: 9, quietTo: 17 }), null);
+  assert.equal(quietOf({ quiet: true, quietFrom: 4, quietTo: 4 }), null);
+  assert.deepEqual(quietOf({}), QUIET, 'default 10 PM to 8 AM');
+  assert.equal(quietWords({ quietFrom: 0, quietTo: 12 }), 'Quiet from midnight to noon');
+  assert.equal(quietWords({ quiet: false }), 'No quiet hours');
+  // remembered on the phone; junk hours are ignored
+  const box = new Map(), storage = { getItem: k => (box.has(k) ? box.get(k) : null), setItem: (k, v) => box.set(k, String(v)) };
+  setAlertPref('quietFrom', '9', storage);   // a <select> hands back a string
+  setAlertPref('quietTo', 17, storage);
+  setAlertPref('quietTo', 24, storage);
+  setAlertPref('quietFrom', 'noon', storage);
+  let p = alertPrefs(storage);
+  assert.equal(p.quietFrom, 9); assert.equal(p.quietTo, 17); assert.equal(p.quiet, true);
+  setAlertPref('quiet', false, storage);
+  assert.equal(alertPrefs(storage).quiet, false);
+  storage.setItem('porchlight.alerts', JSON.stringify({ quietFrom: 3.5, quietTo: -1 }));
+  p = alertPrefs(storage);
+  assert.equal(p.quietFrom, 22); assert.equal(p.quietTo, 8);
+});
+
+test('the plan keeps to the player\'s quiet hours, or to none', () => {
+  const s = home(3, { t: Date.UTC(2027, 10, 9, 21, 30) });
+  Object.assign(s.porch.feeder, { base: 6, amount: 6, baseAt: s.lastTick });   // a few hours of seed left at bedtime
+  const real = play(structuredClone(s), s.lastTick + DAY).find(e => e.type === 'seedEmpty');
+  assert.ok(real, 'the feeder runs empty');
+  const t = real.at;
+  const h = new Date(t).getHours();
+  const at = prefs => planAlerts(s, s.lastTick, { seed: true, ...prefs }).find(a => a.kinds.includes('seed'))?.at;
+  assert.equal(at({ quiet: false }), t, 'off: the moment it happens');
+  const q = { quiet: true, quietFrom: (h + 22) % 24, quietTo: (h + 3) % 24 };
+  assert.equal(new Date(at(q)).getHours(), q.quietTo, 'held till the player\'s quiet hours end');
+  assert.equal(at({ quiet: true, quietFrom: (h + 4) % 24, quietTo: (h + 8) % 24 }), t, 'outside them: right away');
 });
 
 test('an empty feeder: one alert, when it really runs out (or at 8 AM if that is at night)', () => {
@@ -101,12 +151,12 @@ test('two alerts due at once (the 8 AM pile-up) come as one', () => {
 
 test('switches live on the phone (not in the save): on by default, remembered when changed', () => {
   const box = new Map(), storage = { getItem: k => (box.has(k) ? box.get(k) : null), setItem: (k, v) => box.set(k, String(v)) };
-  assert.deepEqual(alertPrefs(storage), { rare: true, seed: true, stream: true, asked: false });
+  assert.deepEqual(alertPrefs(storage), { rare: true, seed: true, stream: true, asked: false, quiet: true, quietFrom: 22, quietTo: 8 });
   setAlertPref('seed', false, storage);
   setAlertPref('nonsense', true, storage);
-  assert.deepEqual(alertPrefs(storage), { rare: true, seed: false, stream: true, asked: false });
+  assert.deepEqual(alertPrefs(storage), { rare: true, seed: false, stream: true, asked: false, quiet: true, quietFrom: 22, quietTo: 8 });
   storage.setItem('porchlight.alerts', '{broken');
-  assert.deepEqual(alertPrefs(storage), { rare: true, seed: true, stream: true, asked: false });
+  assert.deepEqual(alertPrefs(storage), { rare: true, seed: true, stream: true, asked: false, quiet: true, quietFrom: 22, quietTo: 8 });
 });
 
 test('a livestream that wraps up while the game is closed: one alert, when it really ends; its own switch', () => {
