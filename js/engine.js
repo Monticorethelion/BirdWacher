@@ -1209,9 +1209,9 @@ export function setTimeZone(state, offset) {
 /** The phone's calendar day at t (whole days since 1970 in the phone's time zone as last reported; UTC while unknown). */
 export function localDay(state, t) { return Math.floor((t - (okTz(state.tzOffset) ? state.tzOffset * MIN : 0)) / DAY); }
 /**
- * The daily visit (v16) for the screens: {today: the day of the week that paid today (1..7) or would pay on a check-in now,
- * paid: today has paid, rewards: the week's rewards, next: {day, reward} tomorrow's if you come back, opensAt: when today's
- * can first be had (the opening settling in), null once it can}.
+ * The daily visit (v16) for the screens: {day: the day of the week that paid today (1..7) or would pay on a check-in now,
+ * paid: today has paid, rewards: the week's rewards, next: {day, reward} tomorrow's if you come back, restarted: a check-in
+ * now starts the week over after a day was skipped, opensAt: when today's can first be had (the opening settling in), null once it can}.
  */
 export function dailyInfo(state, now = state.lastTick) {
   const week = T.daily.rewards.length, d = state.daily, today = localDay(state, now);
@@ -1219,6 +1219,7 @@ export function dailyInfo(state, now = state.lastTick) {
   const day = paid ? d.day : d.lastDay === today - 1 ? (d.day % week) + 1 : 1;
   const nextDay = (day % week) + 1;
   return { day, paid, rewards: T.daily.rewards.map(r => ({ coins: 0, trinkets: 0, feathers: 0, ...r })), next: { day: nextDay, reward: { coins: 0, trinkets: 0, feathers: 0, ...T.daily.rewards[nextDay - 1] } },
+    restarted: !paid && d.lastDay !== null && d.lastDay < today - 1,
     opensAt: state.homeRegion && now < state.openingUntil ? state.openingUntil : null };
 }
 /** True when the state holds at least `price` ({coins?, trinkets?, feathers?}). */

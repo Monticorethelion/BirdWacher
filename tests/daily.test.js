@@ -55,7 +55,7 @@ test('a skipped day starts the week over; dailyInfo says where you are and what 
   info = E.dailyInfo(s, T0 + 2 * DAY);
   assert.deepEqual([info.paid, info.day], [false, 3], 'tomorrow is day 3 if you come');
   info = E.dailyInfo(s, T0 + 3 * DAY);
-  assert.deepEqual([info.paid, info.day], [false, 1], 'a day missed: back to day 1');
+  assert.deepEqual([info.paid, info.day, info.restarted], [false, 1, true], 'a day missed: back to day 1');
   const res = E.actions.checkIn(s, {}, T0 + 3 * DAY);
   assert.deepEqual([res.day, res.restarted], [1, true]);
 });

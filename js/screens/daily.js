@@ -35,40 +35,43 @@ export function weekHTML(info) {
   }).join('')}</ol>`;
 }
 
-/** The card for a day just paid. `res` is the checkIn result ({day, reward, restarted}). */
-export function dailyCardHTML(state, res, now) {
-  const info = E.dailyInfo(state, now), week = info.rewards.length;
-  const head = res.day === week ? 'A whole week!' : res.day === 1 ? (res.restarted ? 'A fresh week' : 'Welcome back') : `Day ${res.day} in a row`;
-  const lead = res.day === week ? `Seven days running. Here are ${rewardWords(res.reward)}.`
-    : res.day === 1 && res.restarted ? `You missed a day, so the week starts over. Here's day one: ${rewardWords(res.reward)}.`
-    : res.day === 1 ? `Thanks for checking on the porch today. Here are ${rewardWords(res.reward)}.`
-    : `${cap(rewardWords(res.reward))} for coming back${res.reward.feathers ? '!' : '.'}`;
-  const next = res.day === week ? `Tomorrow a new week starts with ${rewardWords(info.next.reward)}.` : `Tomorrow, day ${DAY_WORDS[info.next.day]}: ${rewardWords(info.next.reward)}.`;
+/** The card for today's visit, before it is collected (`info`: E.dailyInfo). Never scolds: a week that starts over just starts. */
+export function dailyCardHTML(info) {
+  const week = info.rewards.length, d = info.day, reward = info.rewards[d - 1];
+  const head = d === week ? 'A whole week!' : d === 1 ? 'Good to see you' : `${d} days in a row`;
+  const lead = d === week ? `Seven days running. Here are ${rewardWords(reward)}.`
+    : d === 1 ? `A little something for stopping by: ${rewardWords(reward)}.`
+    : `${cap(rewardWords(reward))} for coming back${reward.feathers ? '!' : '.'}`;
+  const next = d === week ? `Tomorrow a new week starts with ${rewardWords(info.next.reward)}.`
+    : d === 1 ? `Come back tomorrow for ${rewardWords(info.next.reward)}. The gifts grow through the week, and start over after a day missed.`
+    : `Tomorrow, day ${DAY_WORDS[info.next.day]}: ${rewardWords(info.next.reward)}.`;
   return `<div class="dv-card">
       <span class="stamp dv-stamp">daily visit</span>
       <h2 class="dv-h">${esc(head)}</h2>
       <p class="dv-lead">${esc(lead)}</p>
       ${weekHTML(info)}
-      <p class="note dv-next">${esc(next)} Skip a day and the week starts over.</p>
-      <div class="dv-btns"><button class="btn sun" data-act="collect">${icon(res.reward)}<span>Collect</span></button></div>
+      <p class="note dv-next">${esc(next)}</p>
+      <div class="dv-btns"><button class="btn sun" data-act="collect">${icon(reward)}<span>Collect</span></button></div>
     </div>`;
 }
 const cap = t => t.charAt(0).toUpperCase() + t.slice(1);
 
-export function alertsAskHTML() {
+/** `why`: 'seed' (the feeder just ran empty), 'seedAway' (it ran empty while you were out) or 'rare' (news just came in). */
+export function alertsAskHTML(why = 'seed') {
+  const moment = why === 'rare' ? 'Rare bird news just came in.' : why === 'seedAway' ? 'The feeder ran empty while you were out.' : 'The feeder ran empty a moment ago.';
   return `<div class="dv-card dv-ask">
       <span class="stamp green dv-stamp">phone alerts</span>
       <h2 class="dv-h">Want a heads-up?</h2>
-      <p class="dv-lead">Your phone can tell you when rare bird news comes in, and when the feeder runs empty.</p>
-      <p class="note">Quiet from 10 PM to 8 AM. Turn either kind off any time in Settings. Nothing goes online.</p>
+      <p class="dv-lead">${esc(moment)} Next time, your phone can let you know when the feeder runs empty or rare bird news comes in.</p>
+      <p class="note">Quiet from 10 PM to 8 AM. Turn either kind off any time in Settings. Everything stays on your phone.</p>
       <div class="dv-btns"><button class="btn secondary" data-act="later">Not now</button><button class="btn sun" data-act="yes">Yes, tell me</button></div>
     </div>`;
 }
 
 export function installDaily(ctx) {
   const { store } = ctx;
-  let lastTouch = -Infinity, card = null, asking = false;
-  const queue = [];   // cards waiting their turn: 'daily' results, then the alerts ask
+  let lastTouch = -Infinity, card = null, asking = false, lastClosed = -Infinity;
+  const queue = [];   // cards waiting their turn: {kind: 'daily'} or {kind: 'ask', why}
   document.addEventListener('pointerdown', () => { lastTouch = performance.now(); }, true);
   const screen = () => document.getElementById('screen')?.dataset.screen || '';
   const calm = () => {
@@ -76,17 +79,18 @@ export function installDaily(ctx) {
     return !document.hidden && !(ov && ov.children.length) && !(s && s.away) && screen() && screen() !== 'onboarding'
       && !document.querySelector('.porch.arranging') && performance.now() - lastTouch > 2000;
   };
-
-  function checkIn() {
-    if (document.hidden) return;
+  const due = () => {
     const s = store.get();
-    if (!s || !s.homeRegion || screen() === 'onboarding') return;
+    if (!s || !s.homeRegion || screen() === 'onboarding') return null;
     const info = E.dailyInfo(s, ctx.now());
-    if (info.paid || info.opensAt) return;
-    const res = store.dispatch('checkIn', {});
-    if (res && res.ok) queue.push({ kind: 'daily', res });
+    return info.paid || info.opensAt ? null : info;
+  };
+  function checkIn() {
+    if (document.hidden || !due() || queue.some(q => q.kind === 'daily') || (card && card.kind === 'daily' && card.el.isConnected)) return;
+    queue.unshift({ kind: 'daily' });
   }
-  async function maybeAsk() {
+  /** Ask once, at a moment that shows why: the feeder just ran empty, or rare bird news just came in. */
+  async function maybeAsk(why) {
     if (asking || !alertsSupported()) return;
     const prefs = alertPrefs();
     if (prefs.asked || !(prefs.rare || prefs.seed)) return;
@@ -94,48 +98,62 @@ export function installDaily(ctx) {
     if (!s || !s.homeRegion || ctx.now() < s.openingUntil) return;   // not while a brand-new porch is settling in
     asking = true;
     const st = await alertPermission();
-    if (st === 'prompt') queue.push({ kind: 'ask' });
-    else setAlertPref('asked', true);   // already allowed (or turned off in the phone's settings): nothing to ask
+    if (st === 'prompt') queue.push({ kind: 'ask', why });
+    else { setAlertPref('asked', true); asking = false; }   // already allowed, or off in the phone's settings: nothing to ask
   }
 
   function showNext() {
     if (card && card.el.isConnected) return;
     if (!queue.length || !calm()) return;
+    if (queue[0].kind === 'ask' && performance.now() - lastClosed < 60000) return;   // never two cards back to back
+    if (queue[0].kind === 'ask' && queue[0].why !== 'rare' && E.feederInfo(store.get(), ctx.now()).empty) return;   // after the refill, not in its way
     const next = queue.shift();
     if (next.kind === 'daily') {
-      card = openSheet(dailyCardHTML(store.get(), next.res, ctx.now()), { center: true, label: 'Daily visit' });
+      const info = due();
+      if (!info) return;
+      card = openSheet(dailyCardHTML(info), { center: true, label: 'Daily visit', onClose: () => { lastClosed = performance.now(); collect(); } });
+      card.kind = 'daily';
       card.el.classList.add('dv-sheet');
       const btn = card.el.querySelector('[data-act="collect"]');
-      btn.onclick = () => {
-        const r = next.res.reward, from = btn.getBoundingClientRect();
-        if (r.coins) flyToHud(from, 'coins', Math.ceil(r.coins / 40));
-        if (r.feathers) flyToHud(from, 'feathers', r.feathers);
-        card.close();
+      // the reward is paid on Collect (or however the card is closed), so the coins fly to a purse that then fills up
+      let paid = false;
+      const collect = (from) => {
+        if (paid) return; paid = true;
+        const res = store.dispatch('checkIn', {});
+        if (!res || !res.ok || !from) return;
+        if (res.reward.coins) flyToHud(from, 'coins', Math.ceil(res.reward.coins / 40));
+        if (res.reward.feathers) flyToHud(from, 'feathers', res.reward.feathers);
       };
+      btn.onclick = () => { collect(btn.getBoundingClientRect()); card.close(); };
       btn.focus({ preventScroll: true });
     } else {
-      card = openSheet(alertsAskHTML(), { center: true, label: 'Phone alerts' });
+      card = openSheet(alertsAskHTML(next.why), { center: true, label: 'Phone alerts', onClose: () => { lastClosed = performance.now(); setAlertPref('asked', true); } });
+      card.kind = 'ask';
       card.el.classList.add('dv-sheet');
-      card.el.querySelector('[data-act="later"]').onclick = () => { setAlertPref('asked', true); card.close(); };
+      card.el.querySelector('[data-act="later"]').onclick = () => card.close();
       card.el.querySelector('[data-act="yes"]').onclick = async () => {
         card.close();
         const st = await askAlertPermission();
         alertsChanged();
         ctx.toast(st === 'granted' ? 'Alerts are on. Switch either kind off in Settings.' : 'No alerts, then. You can turn them on later in Settings.');
       };
-      // closed any other way (Back, a tap outside): that's a "not now" too
-      const obs = new MutationObserver(() => { if (!card.el.isConnected) { setAlertPref('asked', true); obs.disconnect(); } });
-      obs.observe(document.getElementById('overlay'), { childList: true });
     }
   }
 
-  // check in now and whenever the game comes back into view or a new day starts while it is open
-  setTimeout(() => { checkIn(); maybeAsk(); }, 1200);
+  store.onEvent(ev => {
+    if (ev.type === 'seedEmpty') maybeAsk('seed');
+    else if (ev.type === 'chaseReported') maybeAsk('rare');
+    else if (ev.type === 'awayRecap' && ev.recap) { if ((ev.recap.chaseReports || []).length) maybeAsk('rare'); else if (ev.recap.seedEmpty) maybeAsk('seedAway'); }
+  });
+  const away = store.get() && store.get().away;   // the "while you were away" card made at start, before this was listening
+  if (away && (away.chaseReports || []).length) maybeAsk('rare'); else if (away && away.seedEmpty) maybeAsk('seedAway');
+  // the daily card: now, whenever the game comes back into view, and when a new day starts while it is open
+  setTimeout(checkIn, 1200);
   document.addEventListener('visibilitychange', () => { if (!document.hidden) setTimeout(checkIn, 800); });
   let lastMin = 0;
   store.subscribe(() => {
     const t = ctx.now();
-    if (t - lastMin >= 60000) { lastMin = t; checkIn(); maybeAsk(); }   // once a minute: past midnight, or the opening just ended
+    if (t - lastMin >= 60000) { lastMin = t; checkIn(); }   // once a minute: past midnight, or the opening just ended
     showNext();
   });
 }

@@ -55,9 +55,9 @@ public class AlertReceiver extends BroadcastReceiver {
         NotificationManager nm = (NotificationManager) ctx.getSystemService(Context.NOTIFICATION_SERVICE);
         if (nm == null) return;
         NotificationChannel rare = new NotificationChannel("rare", "Rare bird news", NotificationManager.IMPORTANCE_DEFAULT);
-        rare.setDescription("A bird turning up far from home, and one dropping in at your porch.");
-        NotificationChannel seed = new NotificationChannel("seed", "Seed running out", NotificationManager.IMPORTANCE_DEFAULT);
-        seed.setDescription("The feeder on your porch has run empty.");
+        rare.setDescription("When a rare bird is reported a long way from its usual range, and when one turns up at your porch.");
+        NotificationChannel seed = new NotificationChannel("seed", "Empty feeder", NotificationManager.IMPORTANCE_DEFAULT);
+        seed.setDescription("When the feeder on your porch runs out of seed.");
         nm.createNotificationChannel(rare);
         nm.createNotificationChannel(seed);
     }

@@ -95,6 +95,8 @@ test('two alerts due at once (the 8 AM pile-up) come as one', () => {
   assert.equal(morning.length, 1, JSON.stringify(plan.map(a => [new Date(a.at).toISOString(), a.kinds])));
   assert.deepEqual(morning[0].kinds.sort(), ['rare', 'seed']);
   assert.equal(morning[0].channel, 'rare');
+  assert.equal(morning[0].title, 'News from the porch');
+  assert.ok(/ and /.test(morning[0].body) && morning[0].body.length < 140, `one short line for both: ${morning[0].body}`);
 });
 
 test('switches live on the phone (not in the save): on by default, remembered when changed', () => {

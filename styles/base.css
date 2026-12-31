@@ -287,3 +287,4 @@ p, li, .note, figcaption { text-wrap: pretty; }
 .set-prev-row > b { font-family: var(--font-hand); font-size: 1.2rem; }
 .set-hol-each { margin: 2px 0 0 14px; }
 .set-hol-state { font-family: var(--font-hand); font-size: 1.3rem; min-width: 2.2em; text-align: center; }
+.set-hol.blocked { background: rgba(0,0,0,.05); color: var(--ink-soft); cursor: default; }

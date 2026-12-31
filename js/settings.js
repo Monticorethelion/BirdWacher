@@ -68,20 +68,26 @@ export function holidaysCardHTML(state) {
     </section>`;
 }
 
+/** A switch for one kind of alert (the holiday switch's look). `blocked`: the phone has notifications off, so it shows that instead. */
+function alertSwitchHTML(k, on, blocked = false) {
+  let html = holidaySwitchHTML(k, on).replace('data-act="holiday" data-holiday', 'data-act="alert" data-alert');
+  if (blocked) html = html.replace('class="set-hol ', 'disabled class="set-hol blocked ').replace(/(<span class="set-hol-state" aria-hidden="true">)[^<]*/, '$1Blocked');
+  return html;
+}
 const hourWord = h => (h === 0 ? 'midnight' : h === 12 ? 'noon' : h < 12 ? `${h} AM` : `${h - 12} PM`);
 /**
  * Settings, "Phone alerts" (1.32.0). `perm`: 'granted' | 'denied' | 'prompt' | 'unsupported' (the browser) | null (still asking the phone).
  */
 export function alertsCardHTML(perm, prefs = alertPrefs()) {
-  const sw = k => holidaySwitchHTML({ id: k.id, name: k.name, blurb: k.blurb }, prefs[k.id]).replace('data-act="holiday" data-holiday', 'data-act="alert" data-alert');
+  const sw = k => alertSwitchHTML(k, prefs[k.id], perm === 'denied');
   const body = perm === 'unsupported' ? '<p class="note">Alerts come with the Android app: a heads-up on your phone when rare bird news comes in or the feeder runs empty.</p>'
     : perm === null ? '<p class="note">Asking the phone...</p>'
-    : `${perm === 'denied' ? `<p class="set-warn">Notifications are off for Porchlight Birds on this phone, so none of these can show.</p>
+    : `${perm === 'denied' ? `<p class="note">Notifications are turned off for Porchlight Birds in your phone's settings, so these can't show yet.</p>
         <div class="set-btns"><button class="btn secondary" data-act="alert-phone">Open the phone's settings</button></div>`
       : perm === 'prompt' ? `<p class="note">The phone hasn't been asked yet.</p>
         <div class="set-btns"><button class="btn sun" data-act="alert-ask">Allow notifications</button></div>` : ''}
       ${ALERT_KINDS.map(sw).join('')}
-      <p class="note">Quiet from ${hourWord(QUIET.from)} to ${hourWord(QUIET.to)}: anything due then waits till morning. The game works these out on the phone; nothing goes online.</p>`;
+      <p class="note">Quiet from ${hourWord(QUIET.from)} to ${hourWord(QUIET.to)}: anything due then waits till morning. Everything stays on your phone.</p>`;
   return `<section class="paper set-card set-alerts"><span class="tape blue"></span><div class="label">Phone alerts</div>${body}</section>`;
 }
 
@@ -190,7 +196,7 @@ export function openSettings(ctx) {
       const id = b.dataset.alert, on = b.getAttribute('aria-checked') !== 'true';
       setAlertPref(id, on); alertsChanged();
       const k = ALERT_KINDS.find(x => x.id === id);
-      b.outerHTML = holidaySwitchHTML(k, on).replace('data-act="holiday" data-holiday', 'data-act="alert" data-alert');
+      b.outerHTML = alertSwitchHTML(k, on);
       el.querySelector(`[data-alert="${id}"]`)?.focus();
     }
     else if (act === 'alert-ask') { await askAlertPermission(); alertsChanged(); drawAlerts('.set-alerts [data-alert]'); }

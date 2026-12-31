@@ -14,8 +14,8 @@ const MIN = 60000, HOUR = 60 * MIN, DAY = 24 * HOUR;
 const KEY = 'porchlight.alerts';
 /** The kinds of alert, each with its own switch in Settings (and its own channel in the phone's settings for the app). */
 export const ALERT_KINDS = [
-  { id: 'rare', name: 'Rare bird news', blurb: 'A bird turning up far from home, one dropping in at your porch, and the one you went chasing.' },
-  { id: 'seed', name: 'Seed running out', blurb: 'The feeder on your porch has run empty.' },
+  { id: 'rare', name: 'Rare bird news', blurb: 'When a rare bird is reported a long way from its usual range, and when one turns up at your porch.' },
+  { id: 'seed', name: 'Empty feeder', blurb: 'When the feeder on your porch runs out of seed.' },
 ];
 /** Quiet hours by the phone's clock: an alert due from 10 PM to 8 AM waits till 8. */
 export const QUIET = { from: 22, to: 8 };
@@ -52,26 +52,37 @@ const birdName = id => (BIRD_BY_ID[id] && BIRD_BY_ID[id].name) || 'rare bird';
 const aName = id => `${/^[AEIOU]/.test(birdName(id)) ? 'an' : 'a'} ${birdName(id)}`;
 const placeName = id => { const r = REGIONS.find(x => x.id === id); return r ? `the ${r.name}` : 'somewhere far away'; };
 
-/** One engine event as an alert ({kind, at, title, body, until?}), or null when it is not one. */
+/**
+ * One engine event as an alert ({kind, at, title, body, short, until?}), or null when it is not one. Titles stay short
+ * (a lock screen cuts them); the bird's name goes in the body. `short` is the alert as part of a sentence, for when two
+ * fall due at once.
+ */
 function alertOf(ev, s) {
+  const name = birdName(ev.speciesId);
   switch (ev.type) {
-    case 'seedEmpty':
-      return { kind: 'seed', at: ev.at, title: 'The feeder is empty',
-        body: E.porchRegionOf(s) !== s.homeRegion ? `The birds at ${placeName(E.porchRegionOf(s))} have eaten every seed. Fill it up and they'll be back within minutes.`
-          : 'The birds have eaten every seed. Fill it up and they\'ll be back within minutes.' };
+    case 'seedEmpty': {
+      const away = E.porchRegionOf(s) !== s.homeRegion;
+      return { kind: 'seed', at: ev.at, title: 'The feeder is empty', short: 'the feeder ran empty',
+        body: `${away ? `The birds at ${placeName(E.porchRegionOf(s))}` : 'The birds'} have eaten every seed. Fill it up and they'll be back within minutes.` };
+    }
     case 'chaseReported':
       return ev.regionId === s.homeRegion
-        ? { kind: 'rare', at: ev.at, title: 'Rare bird near you', body: `${cap(aName(ev.speciesId))} has been reported near your porch, far from home. Keep the feeder full: it may drop in.`, until: ev.expiresAt }
-        : { kind: 'rare', at: ev.at, title: 'Rare bird news', body: `${cap(aName(ev.speciesId))} has turned up at ${placeName(ev.regionId)}, far from home. It's on the travel desk.`, until: ev.expiresAt };
+        ? { kind: 'rare', at: ev.at, title: 'Rare bird near you', short: `${aName(ev.speciesId)} was seen near your porch`, until: ev.expiresAt,
+          body: `${cap(aName(ev.speciesId))} has been seen near your porch, a long way from its usual range. Keep some seed out and it may drop in.` }
+        : { kind: 'rare', at: ev.at, title: 'Rare bird news', short: `${aName(ev.speciesId)} was reported at ${placeName(ev.regionId)}`, until: ev.expiresAt,
+          body: `${cap(aName(ev.speciesId))} has turned up at ${placeName(ev.regionId)}, a long way from its usual range. Want to go and see it?` };
     case 'wandererArrived':
       if (ev.again) return null;   // the first time it shows is the news
       return ev.home
-        ? { kind: 'rare', at: ev.at, title: `The ${birdName(ev.speciesId)} is at your porch!`, body: `The rare ${birdName(ev.speciesId)} reported near you has dropped in. Come and see it before it moves on.`, until: ev.leaveAt }
-        : { kind: 'rare', at: ev.at, title: 'Found it!', body: `The ${birdName(ev.speciesId)} you went to ${placeName(ev.regionId)} for is at the porch. Get its picture!`, until: ev.leaveAt };
+        ? { kind: 'rare', at: ev.at, title: 'Rare bird at your porch', short: `the ${name} dropped in`, until: ev.leaveAt,
+          body: `The ${name} seen near you has dropped in. It's on your porch now.` }
+        : { kind: 'rare', at: ev.at, title: 'Your chase paid off', short: `the ${name} you're chasing showed up`, until: ev.leaveAt,
+          body: `The ${name} you went looking for is on the porch at ${placeName(ev.regionId)}.` };
     default: return null;
   }
 }
 const cap = t => t.charAt(0).toUpperCase() + t.slice(1);
+const listWords = w => (w.length < 2 ? w.join('') : `${w.slice(0, -1).join(', ')} and ${w[w.length - 1]}`);
 
 /**
  * The alerts a closed game would give from `now` on: a copy of the game is played forward AHEAD_MS. Returns
@@ -103,8 +114,8 @@ export function planAlerts(state, now, prefs = DEFAULTS) {
     const last = out[out.length - 1];
     if (last && a.at - last.at < MIN) {   // same moment: one alert says both
       last.parts.push(a);
-      last.title = last.parts.some(p => p.kind === 'rare') ? 'News from the porch' : last.title;
-      last.body = last.parts.map(p => p.body).join(' ');
+      last.title = 'News from the porch';
+      last.body = cap(listWords(last.parts.map(p => p.short))) + '.';
       last.channel = last.parts.some(p => p.kind === 'rare') ? 'rare' : 'seed';
       continue;
     }
