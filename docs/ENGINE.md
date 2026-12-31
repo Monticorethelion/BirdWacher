@@ -182,10 +182,12 @@ Treat the state as read-only outside the engine. It is plain JSON (safe to `JSON
     plan: [{ at, speciesId }],    // finds still to be revealed, rolled at the start - do not show (spoilers)
     sightings: [speciesId, ...],  // revealed so far (expedition bird ids, never porch birds)
     clue,                         // the legend was not rolled and is not found yet: finishing gives a clue
+    signs: null | { at, wrong, points },   // 1.30.0: the round of "Signs in the snow" played on this expedition (once; see `trackSigns`)
   },
   expeditions: { [expeditionId]: {   // one record per expedition in EXPEDITIONS, always present
     trips,                        // expeditions finished there
     clues,                        // 0..pityClues; back to 0 once the legend is found
+    lead,                         // 1.30.0: tracking points toward the next clue (0..signs.perClue-1); 0 where there is no sign game or once the legend is found
     found: { [speciesId]: firstFoundAt },
     keepsakes: { [keepsakeId]: at },   // one per found bird
     souvenir: null | at,          // the legend's porch souvenir
@@ -666,6 +668,7 @@ Failure: `{ ok: false, error: 'code', ... }` and the state is unchanged (apart f
 | `startExpedition` | `{expeditionId, guide?}` (a truthy `guide` hires a guide for trinkets, like `startTrip`) | `expeditionId`, `price` (`{coins, feathers, trinkets?}` paid: the full fare until the place is complete, the first expedition included; half the coins and no feather on a revisit), `guide`, `endsAt`, `durationMs` | `unknown_expedition`, `expeditions_locked` (+`trips`, `need`), `expedition_in_progress` (+`expeditionId`), `trip_in_progress` (a regular trip is out), `notes_unopened` (+`expeditionId`: the last expedition's field notes are still unopened; opening them first keeps a legend reveal from being overwritten), `cannot_afford` (+`price`) |
 | `finishExpedition` | — (also keeps the result in `expeditionNotes`, with `finishedAt`, `trips`, `prevClues`, until `seenExpeditionNotes`) | `expeditionId`, `sightings`, `newFinds` (first finds), `repeats` (sightings found on an earlier expedition), `footage` (`[{speciesId, coins, feathers}]`, one per repeat: its footage fee), `coins` (the footage fees together), `keepsakes` (keepsake ids given), `clueGained`, `clueIndex` / `clueText` (the diary note of the clue just gained: the legend's `clues[n - 1]` for the nth clue; null without a clue), `clues` (now), `souvenir` (`{id, name, note}` on the legend's first find, else null), `feathers` (all given: the legend's re-sighting fee, its first-find feathers and the completion feathers), `completed` | `no_expedition`, `expedition_not_finished` (+`endsAt`) |
 | `seenExpeditionNotes` | — | `expeditionId` (clears `expeditionNotes`; nothing else changes: everything was given by `finishExpedition`) | `no_notes` |
+| `trackSigns` | `{wrong}` (wrong taps in a round of "Signs in the snow"; the round always ends with every legend sign found) | `expeditionId`, `wrong`, `points` (`signs.sharp` with no wrong tap, else `signs.clumsy`), `sharp`. Kept as `expedition.signs` `{at, wrong, points}` and counted by `finishExpedition` only when the legend was missed: points go to the record's `lead`, and `signs.perClue` of them make one more clue (never past `pityClues`). `finishExpedition` (and `expeditionNotes`) add `leadPoints`, `lead`, `leadClue`, `leadClueIndex` / `leadClueText` (that clue's diary note, the page after the trip's own) (1.30.0) | `no_expedition`, `no_sign_game` (only places in `SIGN_GAMES`, js/data/fieldsigns.js), `expedition_over`, `already_tracked` (once per expedition), `legend_found` |
 | `sponsorReserve` | `{regionId}` | `regionId`, `level` (new), `price` | `no_home`, `unknown_region`, `max_level`, `no_birds` (no bird of that region on the home list), `cannot_afford` (+`price`) |
 | `dismissAway` | — | — | `no_recap` |
 
@@ -735,6 +738,7 @@ Returned by `advance` and inside action results; delivered to `store.onEvent(fn)
 | `expeditionSighting` | `expeditionId`, `speciesId`, `isNew` (not found on an earlier expedition) | a find is revealed during an expedition |
 | `expeditionReady` | `expeditionId` | the expedition is over; call `finishExpedition` (comes through away steps like `tripReady`) |
 | `expeditionFinished` | the `finishExpedition` result fields | `finishExpedition` |
+| `signsTracked` | `expeditionId`, `wrong`, `points`, `sharp` | `trackSigns` |
 | `itemBought` | `itemId`, `qty`, `price` (seed also `size`, `units`) | `buyItem` |
 | `itemPlaced` | `itemId`, `spot`, `replaced` | `placeItem` |
 | `itemRemoved` | `itemId`, `spot` | `removeItem` |
@@ -787,10 +791,10 @@ Returned by `advance` and inside action results; delivered to `store.onEvent(fn)
 | `tripCost(state, regionId)`, `tripDuration(state, regionId, guide?)`, `tripDistance(state, regionId)`, `guidePrice(state, regionId)` | coins, ms (shorter with a guide), distance rank 1 (nearest) .. 5, `{trinkets}` for a guide |
 | `tripStatus(state, now?)` | `null` or `{regionId, region, startedAt, endsAt, remainingMs, progress (0..1), ready, guide, sightings, newSightings, sightingsToCome}` |
 | `expeditionsUnlocked(state)` | true once a home is chosen and `stats.trips >= TUNING.expedition.unlockTrips` (5) |
-| `expeditionOptions(state)` | one row per expedition: `{expeditionId, expedition, cost ({coins, feathers}: what the next one costs), fullFare ({coins, feathers}: the data fare), revisit (complete: the lower fare), durationMs, guidePrice ({trinkets}), guideDurationMs, found: [speciesId], missing: [speciesId], newBirdSure (the next one is sure to bring a new bird), clues, pityClues, pityAt (clues that make the legend certain: one fewer with its gear), gearPity (its gear is owned), clueNotes ([text]: the diary notes of the clues held; **every** note once the legend is found, so a player whose luck or trail cam skipped some pages can still read them), footage ([{speciesId, coins, feathers}] in display order: what a repeat sighting of each bird pays), legend, legendFound, complete, trips, unlockTrips, available, reason, affordable, guideAffordable}`; `reason` is `null`, `'expeditions_locked'`, `'trip_in_progress'` (a regular trip is out), `'expedition_in_progress'` (an expedition is out), `'notes_unopened'` (field notes waiting) or `'cannot_afford'` |
+| `expeditionOptions(state)` | one row per expedition: `{expeditionId, expedition, cost ({coins, feathers}: what the next one costs), fullFare ({coins, feathers}: the data fare), revisit (complete: the lower fare), durationMs, guidePrice ({trinkets}), guideDurationMs, found: [speciesId], missing: [speciesId], newBirdSure (the next one is sure to bring a new bird), clues, pityClues, pityAt (clues that make the legend certain: one fewer with its gear), gearPity (its gear is owned), signGame, lead, leadPerClue (1.30.0: tracking points held toward the next clue), clueNotes ([text]: the diary notes of the clues held; **every** note once the legend is found, so a player whose luck or trail cam skipped some pages can still read them), footage ([{speciesId, coins, feathers}] in display order: what a repeat sighting of each bird pays), legend, legendFound, complete, trips, unlockTrips, available, reason, affordable, guideAffordable}`; `reason` is `null`, `'expeditions_locked'`, `'trip_in_progress'` (a regular trip is out), `'expedition_in_progress'` (an expedition is out), `'notes_unopened'` (field notes waiting) or `'cannot_afford'` |
 | `expeditionChances(state, expeditionId, guide?)` | `null` for an unknown id, else one row per bird in display order: `{speciesId, bird, legend, found, base, gear (camera item id or null), gearOwned, gearMult, guide, guideMult, clues, clueBonus, pityAt (legend row: clues that make it certain; null elsewhere), gearPity (legend row: its gear is owned, so pity comes a clue sooner), pity, chance, footage ({coins, feathers}: what a repeat sighting pays)}`. Use it for "the trail cam helps here" and to show the odds a guide would give. These are the rolled odds; the new-bird guarantee comes on top. |
 | `expeditionDuration(expeditionId, guide?)` | ms (rounded to 15 min; 0 for an unknown id) |
-| `expeditionStatus(state, now?)` | `null` or `{expeditionId, expedition, startedAt, endsAt, remainingMs, progress (0..1), ready, guide, sightings, newSightings}` (no count of finds still to come: that would be a spoiler) |
+| `expeditionStatus(state, now?)` | `null` or `{expeditionId, expedition, startedAt, endsAt, remainingMs, progress (0..1), ready, guide, sightings, newSightings, signs (1.30.0: null where the place has no sign game, else {available, played, wrong, points, reason (null, already_tracked, expedition_over, legend_found), clues, lead, leadPerClue}; the round itself is signRound(expeditionId, startedAt, clues) in js/data/fieldsigns.js)}` (no count of finds still to come: that would be a spoiler) |
 | `channelIncomeRate(state)` | ad money per hour; 0 unless a stream is live |
 | `channelInfo(state, now?)` | `{started, canStart, name, subscribers, ratePerHour, unclaimed (the tip jar), cap (null), full (false), gearMult, footageHours, live, stage, streams, recapWaiting, nextMilestone: {subs, coins?, trinkets?, feathers?} \| null, milestonesReached, earned}` |
 | `pantryInfo(state)` | `{level, name, desc, capacity, used, free, stock: [{seedId, units}], treats: [{treatId, count, max}], next: {level, name, desc, capacity, price, affordable} \| null}` |
@@ -871,6 +875,85 @@ Monti, 2026-12-23: "Owls showing up at night might be a nice addition to the mor
   reads owls from the night pool.
 - **Pacing:** with tz 0 and the sim's 07:00 start, an Eastern Screech-Owl comes about 6 to 10 times a night and sits
   for about 25 minutes, so most nights have an owl on the railing for a few hours.
+
+## Rare bird chases and the observatory (v15, 1.31.0)
+
+Data: `js/data/chases.js`. `CHASES` (22 entries `{id, speciesId, regionId, viewId, months, feathers, form?, where,
+why, homeText?}`: a bird we already have, a place that is not its own, the real months it turns up there, the first-find
+feathers 3..6, an optional look such as the junco's `'s'`), `CHASE_BY_ID` and `OBSERVATORY_LEVELS` (6 x `{level,
+name, note}`).
+
+State: `state.chases = {reports: [{id, chaseId, postedAt, expiresAt}], nextReportAt (null until unlocked), far:
+{[chaseId]: {firstAt, finds, accepted, acceptedAt, photo}}, dips: {[chaseId]: n}, log: [{chaseId, startedAt,
+endedAt, lengthId, tip, found, early}] (last 60), observatory: 0..6}`. A chase stay is an ordinary stay
+(`trip.kind 'stay'`) with `trip.chase = {reportId, chaseId, speciesId, tip, chance, sure, showAt, foundAt}`.
+A visitor that is the wanderer carries `wanderer` (the chase id) and, for a chase with a `form`, `form`;
+`visitorLook(v)` returns `v.form` first. A photo of it gets `far` (the chase id).
+
+Rules:
+- Unlocked when `stats.trips >= 5` (`chasesUnlocked`). `chaseClock` sets `nextReportAt = t + firstReportMs`
+  (6 h) the first time it sees the game unlocked (top of `advance`, after a stay ends, and in `migrate`).
+- `chaseReport` (at `nextReportAt`): schedules the next one (`reportGapMs` 4..8 days x (1 - 0.08 x level)), then,
+  if fewer than `chaseMaxOpen` (2, +1 at levels 3 and 6) are open, picks from `chaseCandidates(state, t)`: chases
+  of any species at any place, home included (news comes from anywhere), whose `months` hold this month, with no open report or
+  chase of that species. A pair not yet on the "Far from home" list weighs 2, else 1. The report lasts `reportMs`
+  2..4 days + 0.5 day per level. `chaseExpire` drops it at `expiresAt` (`chaseGone`). `moveHome` drops reports of the new home and the old home's home reports.
+- A report at home (`home: true, showAt, foundAt`): at posting, `rnd` < `home.chance` (0.6) + 0.02 x level decides
+  if it shows and `showAt = byDay(t + (expiresAt - t) x U(0.02, 0.5))`. `homeWander` (at `showAt`): away (a stay or
+  expedition) retries in `awayRetryMs` 30 min; else it lands like a chase wanderer (`makeRoom` if full), first time
+  per report `wandererFound {home: true}` with `home.firstFeathers` 2 (or `repeatFeathers` 1 if on the list), and
+  leaving schedules a return in `home.returnMs` 2..5 h (daylight) while the report is open. A record photo at home
+  pays `home.recordFeathers` 2. A wanderer, at home too, is journaled as a sighting (`seenAway`, `awayVisits`), never
+  a home visit (no keepsake, no home list). `startChase` refuses it (`home_region`). Rows carry `home`, `homeFound`,
+  `recordFeathers`.
+- `chaseChance(state, report, lengthId, tip, now)`: `chance[len]` (3h 0.55, 1d 0.8) x (1 - 0.3 x age share) +
+  0.2 with a tip + 0.02 per level, capped at 0.97; 1 when `dips[chaseId] >= 2`; 0 when `chaseInDark` (a chase that
+  would be over before first light, by `porchTime`; no night rules while the time zone is unknown).
+- `chasePrice(state, report, lengthId, tip)`: `stayPrice` + round5(350 + 100 x `tripDistance`) (+
+  `chaseTipCoins` = round5(300 x (1 - 0.1 x level))). null for a length chases don't offer or a report at home.
+- `startChase` refuses a length that `chaseInDark` (`dark`), then pays, starts the stay (`beginStay`, shared with `startTrip`), and draws two numbers every time (the
+  roll and the arrival share, so a tip never reshuffles the rest): if it shows, `showAt = now + min(len, showCapMs) x
+  U(0.05, 0.5)` (`firstShowAt`: a time at night moves to first light + `dawnMs` 40 min; if that is after the stay,
+  a share of the light left before dark). The report is used up.
+- `chaseShow` (at `showAt`): lands the bird with phase `'chase'` (no rare plumage, not added to the stay's `seen`,
+  no journal look tile for its `form`), stays 35..70 min. If every seat is taken, the commonest ordinary visitors
+  (not a wanderer, rare look or owl) leave to make room, up to 3 (`makeRoom`); if one of its kind is already there
+  it tries again 10 minutes later (near the end, halfway to the end; moved to first light at night). The first showing of the chase is the
+  find: `far[id].finds++`, dips cleared, `chaseFindFeathers`: `feathers` x `firstMult` (2) on a first find, else
+  max(`repeatMin` 3, round(fare / `repeatPerCoins` 150)), + `feathersPerLevel` x level, event `wandererFound`; every showing gives `wandererArrived {again}`. When it leaves (not because the stay
+  ended) it comes back in 60..150 min, moved to first light if that falls at night, if that is before the stay ends.
+- `chaseOnPhoto` (from `takePhoto` and the trail cam): keeps the best photo on `far[id].photo`; a photo of 3 stars
+  or more accepts the record once: +5 feathers, `recordAccepted`.
+- `endChase` (from `endStay`, full or early): a miss adds a dip at the end of the stay, or going home once
+  its hours are over (`noSign`); going home earlier adds none, a find
+  clears them; logs it; `chaseOver {found,
+  first, accepted, dips, sureNext}`; the trip log row gets `chaseId` and `chaseFound`, `tripHome` gets `chase`.
+
+| Action | Payload | Returns | Errors |
+| --- | --- | --- | --- |
+| `startChase` | `{reportId, lengthId: '3h' \| '1d', tip?, setup?: 'bare' \| 'home'}` | `chaseId`, `cost`, `price`, `lengthId`, `tip`, `chance`, `sure`, `endsAt` | `no_home`, `unknown_report` (gone or lapsed), `home_region`, `trip_in_progress`, `expedition_in_progress`, `unknown_length`, `dark` (over before first light), `cannot_afford` (+`price`) |
+| `sponsorObservatory` | `{}` | `level`, `price` (`{coins, feathers}`) | `no_home`, `chases_locked` (+`trips`, `need`), `max_level`, `cannot_afford` (+`price`) |
+
+Events: `chaseReported {reportId, chaseId, speciesId, regionId, expiresAt}`, `chaseGone`, `chaseStarted`,
+`wandererFound {chaseId, speciesId, regionId, visitorId, first, reward}`, `wandererArrived {..., leaveAt, again}`,
+`recordAccepted {chaseId, speciesId, regionId, quality, reward}`, `chaseOver`, `observatoryUpgraded {level, name,
+price}`. `birdLeft` carries `wanderer` for the wanderer. The away recap adds `chaseReports`, `wanderers` and
+`records`.
+
+Helpers: `chasesUnlocked`, `chaseCandidates`, `chaseChance`, `chasePrice`, `chaseTipCoins`, `chaseStatus(state,
+now)` (for screens: `{unlocked, tripsNeeded, reports: [row], nextReportAt, quiet, farCount, total, dips, ...}`, a
+row has `lengths` with prices, chances and tip-off variants, `firstFind`, `feathers`, `sure`, `available`,
+`reason`, `accepted`, lengths' `dark`; plus `anyEver`: some chase could ever be about for this player),
+`farFromHome(state, speciesId?)`, `chaseOfTrip(state)` (+ `noSign` once a miss is past its hours), `chaseInDark`,
+`observatoryNext`, `observatoryInfo` (effects include `findBonus`). On a finished place the souvenir pays back only
+the stay's part of a chase fare.
+
+Tuning (`TUNING.chase`): unlockTrips 5, firstReportMs 6 h, reportGapMs 4..8 d, reportMs 2..4 d, maxOpen 2, lengths
+3h and 1d, notice {base 350, perDist 100}, chance {3h 0.55, 1d 0.8}, stale 0.3, tip {coins 300, chance 0.2},
+chanceMax 0.97, sureAfterDips 2, firstMult 2, repeatPerCoins 150, repeatMin 3, recordFeathers 5, recordQuality 3, showMs 0.05..0.5, showCapMs
+24 h, stayMs 35..70 min, returnMs 60..150 min, seatWaitMs 10 min, dawnMs 40 min, logMax 60, observatory {feathers [15, 30, 50, 75,
+105, 140], coins [1500, 3000, 5000, 8000, 12000, 18000], gapPerLevel 0.08, dayPerLevel 0.5 d, chancePerLevel 0.02,
+tipPerLevel 0.1, feathersPerLevel 1}. Tested in `tests/chases.test.js`.
 
 ## Expeditions
 
@@ -1407,6 +1490,12 @@ still comes about 0.07 times an hour and the porch earns about a tenth of what i
   `cost {coins: 1e15, feathers: 9999, trinkets: 9999}` refunds 500 / 1 / 60). `guide` is read as `!!guide` (like
   trips). Clues are clamped to the new `pityClues` (7).
   Screens loop 3 (same v11, the field was simply added; VERSION stays 11): every save gets `expeditionNotes` (null when absent).
+- v14 -> v15 (rare bird chases, 1.31.0): `chases` is added (blank for an old save) and repaired: reports must
+  name a known chase, one per species; `far` keeps known chases only (`finds` at least 1, `accepted` only when
+  `true`, a photo only of that species); `dips` keep known chases with a positive count; `observatory` is clamped
+  to 0..6; `nextReportAt` is a finite time or null. A stay's `chase` must be a known chase at the stay's own place,
+  else it is dropped and the stay goes on as an ordinary one. A visitor keeps `wanderer` (and the chase's `form`)
+  only for a known chase of its own species and no rare plumage. Tested in `tests/chases.test.js`.
 - v12 -> v13 (night and owls, 1.15.0): `tzOffset` (a finite offset within ±16 h, else null) and `nextNightAt` (finite
   or null) are added; the store sets the clock on the first tick. Each home region's owl joins the home list of a save
   whose region has one (old home lists are just region birds plus trip birds). Visitors: an owl is kept only on spot

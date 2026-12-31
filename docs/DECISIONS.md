@@ -3,6 +3,47 @@
 What Monti decided, newest first, and why. Quotes are Monti's own words from the project chat. Only things Monti
 clearly asked for or approved are here; ideas and open questions live in [BACKLOG.md](BACKLOG.md).
 
+## 2026-12-27
+
+- **Rare bird chases, rewards and news (1.31.0, before merge):** "what did the critic want the rewards to be? I
+  think more is okay. Shouldn't the news come from anywhere? Any bird in the wrong location is cause for anyone to go
+  see them, right?" So every wanderer can be news to every player (not only birds seen at home), and the rewards
+  went up: first finds 6 to 12 feathers (were 3 to 6), repeats 1 per 150 coins of fare, at least 3 (were 2), record
+  accepted 5 (was 2). The exact numbers are Claude's.
+- **Rare birds near home (1.31.0, before merge):** "reports should also happen in your home region for awareness,
+  although it may be harder or easier to spot traveling birds from the region. Regions that don't get a lot of
+  traveling birds wont get them very often until we build them in. You shouldn't have to "go on a trip" to your same
+  region to see them. Theyshould just appear" and "yeah, you get a casual reward for it just showing up. nothing too
+  special since the investment was... well, none". Claude's numbers: it shows 60% of the time (+2% per observatory
+  level), pays 2 feathers the first time at that place, 1 after, 2 for an accepted record.
+- **Rare bird chases (1.31.0):** Monti picked "Chasing a rarity" from the coordinator's list of things real birders
+  do, and asked: "Do we have some birds we could make for this or should we just make them currently available
+  birds who get a special moment?" Then: "I think the right explanation and reward is important here, especially
+  for birds they already have. Maybe there is a good to feather conversion opportunity here. Good becomes less
+  important later so ways to turn it into feathers and valuable". Claude's plan (doc
+  https://claude.ai/artifact/783FPfqjXW7va12pe7wHmq); Monti: "looks good. include the observatory with feather
+  upgrades". That settled the plan's open questions: a chase is a short stay; the first version uses the birds we
+  already have (22 real wanderers); chases open after the 5th trip; new chase-only birds come later; the Bird
+  Observatory is in, with feather upgrades. Claude's numbers, not Monti's: report timing, chances, fares, feather
+  rewards, the observatory's six prices and effects (see [DESIGN.md](DESIGN.md), "Rare bird chases").
+
+## 2026-12-26
+
+- **Expedition mini games:** "We might want to consider some expedition specific mini games that help the
+  outcomes". Claude offered one game per expedition (ideas doc https://claude.ai/artifact/RyYUS4P2qyDdAkPPESdK7n);
+  Monti picked "Hokkaido: Signs in the snow" to build first. Built in 1.30.0. Claude's choices: once per expedition,
+  only while the legend is unfound; no timer or fail state; a round with no wrong tap is half a clue, any other a
+  quarter, counted at the finish only when the legend was missed; the round never names the legend ("the night
+  visitor"); after scoring the other marks can be read freely.
+- **Streams and grants while travelling (1.29.0):** "What stops in travel? I think streams should still work and be
+  capped by any travel time limits. Streams while traveling should generate some additional buzz considering the new
+  exciting location. Grants that can be completed anywhere should be able to be completed. Any specific region grants
+  shouldpause and resume when you return home. Expeditions should pause all grants and streams. We might want to
+  consider some expedition specific mini games that help the outcomes". Claude's readings, not Monti's words: "capped
+  by any travel time limits" means a stream started on a trip ends when the trip does; the buzz is x1.5; a stream
+  started at home keeps going through a stay; grants tied to home are the ones that log one home bird's visits. The
+  expedition mini games are an idea for their own thread.
+
 ## 2026-12-25
 
 - **Trips become stays (1.28.0):** "I thought the travel feature would change your porch location and view for a

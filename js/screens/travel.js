@@ -17,6 +17,8 @@ import { VIEWS_BY_REGION, VIEW_BY_ID } from '../data/views.js';
 import { holidayHints } from '../data/holidays.js';
 import { ICONS } from '../art/icons.js';
 import { chanceWord, hintWord, hintLine, beforeNotes, shortName, legendWords } from './xwords.js';
+import { leadMeterHTML, leadNotesHTML } from './signs.js';
+import { reportsHTML, chasePassHTML, chaseStripHTML, chaseHomeLine, observatoryHTML, observatorySheetHTML, setObservatoryOpen } from './chases.js';
 import { h, esc, openSheet, fmtNum, fmtDuration, shortTime, hash01 } from '../ui.js';
 
 // ───────────────────────── shared bits ─────────────────────────
@@ -431,6 +433,7 @@ function stayHTML(state, now, freshFrom) {
       <p class="tv-pencil">${esc(r.travelNote)}</p>
       <div class="tv-route" aria-label="stay progress"><i style="width:${(t.progress * 100).toFixed(1)}%"></i><span class="tv-plane" style="left:${(t.progress * 100).toFixed(1)}%">&#9992;</span><span class="tv-route-home" aria-hidden="true">${ICONS.porch}</span></div>
       <p class="tv-left">${timeIcon}<span>Stay ends in <b data-left>${fmtDuration(t.remainingMs)}</b></span></p>
+      ${chaseStripHTML(state)}
       ${t.complete ? '' : `<div class="tv-meter-row" data-meter>${inviteMeterHTML(t)}${stayTally(t)}</div>`}
       <div class="tv-stay-btns">
         <button class="btn secondary" data-go="porch">To the porch</button>
@@ -448,7 +451,7 @@ function stayHTML(state, now, freshFrom) {
         </div>
         ${t.setupDiffers ? `<div class="tv-stay-setup"><span>Want your things laid out as at home?</span><button class="btn small secondary" data-act="usehome">Set out my home setup</button></div>` : ''}
       </div>
-      <p class="tv-home-note">Home is paused till you're back. Your home porch waits, just as you left it.</p>
+      <p class="tv-home-note">Home is paused till you're back. Your home porch waits, just as you left it. You can still go live from here, and grants you can do anywhere carry on.</p>
     </div>
   </article>`;
 }
@@ -545,6 +548,7 @@ function homeAgainHTML(state, res) {
   else if (res.invitesLeft) lines.push(`<p>${plural(res.invitesLeft, 'invite is', 'invites are')} saved for another trip.</p>`);
   else if ((state.inviteHalves || 0) % 2) lines.push(`<p class="note">One more short stay makes the ½ a whole invite.</p>`);
   if (res.souvenir) lines.push(`<p>A souvenir from the trip: ${priceChips(res.souvenir)}</p>`);
+  if (res.chase) lines.unshift(`<p class="tv-chase-home">${esc(chaseHomeLine(res.chase))}</p>`);   // v15: found the wanderer, or a dip
   if (!lines.length) lines.push(`<p>Nobody new this time, but what a view.</p>`);
   return `
   <div class="tv-spon tv-homeagain" style="--accent:${r.palette.accent}">
@@ -827,7 +831,7 @@ function stayPassHTML(state, o, pick, season) {
   }).join('');
   const howMany = o.complete
     ? `Every bird here lives with you already. Stay the whole time and the fare comes back, with trinkets and a feather.`
-    : `Each full day earns ${heartMini}1 invite, for one bird to come home with you. 3 hours earns ½.${kept ? ` <b class="tv-saved-note">+${halfNum(kept)} saved counts too.</b>` : ''}`;
+    : `Each full day earns ${heartMini}1 invite, for one bird to come home with you. 3 hours earns ½.${kept ? ` <b class="tv-saved-note">+${halfNum(kept)} ${kept > 2 ? 'invites' : 'invite'} saved from before.</b>` : ''}`;
   const total = kept + len.halves;
   const brings = o.complete ? 'fare back as a souvenir' : kept ? `brings ${heartMini}${halfNum(len.halves)} + ${halfNum(kept)} saved = ${invWord(total)}` : `brings ${heartMini}${invWord(total)}`;
   const gp = len.guidePrice || { trinkets: 0 };
@@ -851,7 +855,7 @@ function stayPassHTML(state, o, pick, season) {
         <span><b>Set out my home setup</b><br>
         <small>${pick.home ? 'Furniture and toys go out as at home.' : 'Off: the porch there starts bare.'} Feeder and seed come along.</small></span>
       </button>
-      <p class="tv-pass-pause">${ICONS.porch}<span>Home pauses while you're away. Come home early any time.</span></p>
+      <p class="tv-pass-pause">${ICONS.porch}<span>Home grants wait for you. The rest keep going, and streams from there get trip buzz +${Math.round(((E.TUNING.stream?.awayBuzz ?? 1.5) - 1) * 100)}%. Come home early any time.</span></p>
     </div>
     <div class="tv-pass-stub">
       <button class="tv-guide ${pick.guide ? 'on' : ''}" data-act="guide" aria-pressed="${pick.guide}" ${len.guideAffordable || pick.guide ? '' : 'disabled'}>
@@ -1048,8 +1052,9 @@ function shortDate(ms) {
 /** What an unfound bird gives away: a word on its size or manner and where to look (never its call). */
 const xHint = id => hintLine(xb(id));
 /** Clue pips: filled for each clue held, the sure one marked. Only pips up to the sure one: no "2/6" to read as a score. */
-function cluePips(held, need) {
-  return `<span class="tv-x-pips" role="img" aria-label="${plural(held, 'clue', 'clues')}, sure at ${need}">${Array.from({ length: need }, (_, i) => `<i class="${i < held ? 'on' : ''} ${i === need - 1 ? 'sure' : ''}"></i>`).join('')}</span>`;
+function cluePips(held, need, lead = 0, perClue = 4) {   // 1.30.0: a lead from the snow part-fills the next pip
+  const part = held < need && lead > 0 ? Math.min(1, lead / perClue) : 0;
+  return `<span class="tv-x-pips" role="img" aria-label="${plural(held, 'clue', 'clues')}${part ? ' and part of the next' : ''}, sure at ${need}">${Array.from({ length: need }, (_, i) => `<i class="${i < held ? 'on' : ''} ${i === need - 1 ? 'sure' : ''}${i === held && part ? ' part' : ''}"${i === held && part ? ` style="--part:${Math.round(part * 100)}%"` : ''}></i>`).join('')}</span>`;
 }
 
 function expLockedHTML(state) {
@@ -1105,7 +1110,7 @@ function expLegendHTML(state, o, out) {
     <div class="tv-x-legend-text">
       <span class="tv-hook-k">The legend &middot; extremely rare</span>
       <b class="tv-hook-who">Something ${esc(hintLine(L))}</b>
-      <div class="tv-x-meter">${cluePips(o.clues, o.pityAt)}</div>
+      <div class="tv-x-meter">${cluePips(o.clues, o.pityAt, o.lead, o.leadPerClue)}${leadMeterHTML(o)}</div>
       <span class="tv-x-small">${line}</span>
     </div></div>`;
 }
@@ -1227,7 +1232,7 @@ function expTripHTML(state, now, freshFrom, notes) {
       <div class="tv-route" aria-label="expedition progress"><i style="width:${(t.progress * 100).toFixed(1)}%"></i><span class="tv-plane" style="left:${(t.progress * 100).toFixed(1)}%">&#9992;</span></div>
       <p class="tv-left">${timeIcon}<span>back in <b data-xleft>${fmtDuration(t.remainingMs)}</b></span></p>
       <p class="tv-pencil tv-x-letter">${esc(ex.travelNote)}</p>
-      <p class="tv-home-note">${E.onExpedition(state) ? "Home is paused till you're back: your porch is just as you left it." : 'Your porch carries on without you.'}</p>`}
+      <p class="tv-home-note">${E.onExpedition(state) ? "Home is paused till you're back: your porch is just as you left it, and grants and the stream wait too." : 'Your porch carries on without you.'}</p>`}
     </div>
   </article>`;
 }
@@ -1258,7 +1263,7 @@ export function expPermitHTML(state, o, guide) {
         <div class="tv-x-nobox"><span class="tv-pass-k">expedition</span><b class="tv-x-no"><small>No.</small>${o.trips + 1}</b></div>
       </div>
       <p class="tv-pass-promise">${promise}</p>
-      <p class="tv-pass-pause">${ICONS.porch}<span>A wilderness trip: none of your porch things come along, and home pauses till you're back.</span></p>
+      <p class="tv-pass-pause">${ICONS.porch}<span>A wilderness trip: none of your porch things come along. Home, grants and the stream all wait till you're home.</span></p>
       ${legendRow ? `<p class="tv-x-permit-legend"><span class="tv-pass-k">the legend${guide ? ', with your guide' : ''}</span><b>${legendRow.chance >= 0.995 ? 'sure this time' : chanceWord(legendRow.chance)}</b></p>` : ''}
       ${left < 60 ? `<p class="tv-pass-warn">Leaves you ${ICONS.coin}${fmtNum(Math.max(0, left))}. Mixed seed is free.</p>` : ''}
     </div>
@@ -1332,7 +1337,8 @@ export function expResultHTML(state, res, prev = {}) {
     ${more.map(id => `<div class="tv-x-find"><span class="sticker">${xBird(id, 54)}</span><span class="tv-x-find-text"><b>${esc(xName(id))}</b><span class="tv-new">new!</span></span></div>${keepRow(id)}`).join('')}</div>`);
   if (res.clueGained && res.clueText) parts.push(`<div class="tv-x-sec"><p class="label">A clue to the legend</p>
     <blockquote class="tv-x-scrap big"><span class="tv-x-scrap-k">diary scrap ${(res.clueIndex ?? 0) + 1}</span>${esc(res.clueText)}</blockquote>
-    <div class="tv-x-meter">${cluePips(res.clues, opt.pityAt || XT.pityClues)}</div>
+    ${leadNotesHTML(res)}
+    <div class="tv-x-meter">${cluePips(res.clues, opt.pityAt || XT.pityClues, res.lead, XT.signs?.perClue)}</div>
     <p class="tv-x-small">${res.clues >= (opt.pityAt || XT.pityClues) ? 'That is enough: next time, it will be there.' : `${plural((opt.pityAt || XT.pityClues) - res.clues, 'more clue', 'more clues')} and the next expedition finds it for sure.`}</p></div>`);
   if (res.footage.length) parts.push(`<div class="tv-x-sec"><p class="label">Footage fees</p>
     <p class="tv-x-small">Filmed again, and the nature channel pays by rarity.</p>
@@ -1365,16 +1371,18 @@ export function mount(el, ctx) {
     <section class="tv-trip"></section>
     <section class="tv-xtrip-wrap"></section>
     <section class="tv-inv-wrap"></section>
+    <section class="tv-chase-wrap"></section>
     <section class="tv-dest-wrap"></section>
     <section class="tv-hol-wrap"></section>
     <section class="tv-exp-wrap"></section>
+    <section class="tv-obs-wrap"></section>
     <section class="tv-res-wrap"></section>
     <section class="tv-view-wrap"></section>
     <section class="tv-move-wrap"></section>
   </div>`);
   el.appendChild(root);
   const $ = sel => root.querySelector(sel);
-  const keys = { head: '', ret: '', trip: '', xtrip: '', dest: '', hol: '', exp: '', res: '', inv: '', move: '', view: '' };
+  const keys = { head: '', ret: '', trip: '', xtrip: '', dest: '', hol: '', exp: '', res: '', inv: '', move: '', view: '', chase: '', obs: '' };
   let sheet = null, sightCount = -1, xCount = -1, returnPick = null;
 
   function keyTrip(s, now) {
@@ -1382,7 +1390,8 @@ export function mount(el, ctx) {
     if (!t) return '';
     if (isStay(t)) {
       const st = E.tripStatus(s, now);
-      return `stay|${t.regionId}|${t.guide}|${st.viewId}|${st.lengthId}|${st.seen.join('.')}|${st.invites.join('.')}|${st.inviteCap}|${st.earnedNow}|${st.setupDiffers}|${s.homeList.length}|${E.seasonOf(t.regionId, now)}|${wishes[t.regionId] || ''}|${seenAllOpen}`;
+      const ch = E.chaseOfTrip(s);
+      return `stay|${t.regionId}|${t.guide}|${st.viewId}|${st.lengthId}|${st.seen.join('.')}|${st.invites.join('.')}|${st.inviteCap}|${st.earnedNow}|${st.setupDiffers}|${s.homeList.length}|${E.seasonOf(t.regionId, now)}|${wishes[t.regionId] || ''}|${seenAllOpen}|${ch ? `${ch.found}:${!!ch.here}:${ch.accepted}` : ''}`;
     }
     return `${t.regionId}|${t.guide}|${t.ready || s.lastTick >= t.endsAt}|${t.sightings.length}|${wishes[t.regionId] || ''}`;
   }
@@ -1400,7 +1409,7 @@ export function mount(el, ctx) {
     if (!s.homeRegion) return '';
     if (!E.expeditionsUnlocked(s)) return `locked|${s.stats.trips}`;
     const gear = ['trail_cam', 'zoom_lens', 'tripod', 'parabolic_mic'].map(id => (s.owned[id] ? 1 : 0)).join('');
-    return E.expeditionOptions(s).map(o => `${o.expeditionId}:${o.reason}:${o.affordable ? 1 : 0}:${o.guideAffordable ? 1 : 0}:${o.found.length}:${o.clues}:${o.pityAt}:${o.complete ? 1 : 0}:${o.trips}:${o.cost.coins}`).join(',') + '|' + gear + '|' + (s.expedition ? `${s.expedition.expeditionId}:${s.expedition.ready}` : '') + '|' + E.awayFromHome(s);
+    return E.expeditionOptions(s).map(o => `${o.expeditionId}:${o.reason}:${o.affordable ? 1 : 0}:${o.guideAffordable ? 1 : 0}:${o.found.length}:${o.clues}:${o.lead}:${o.pityAt}:${o.complete ? 1 : 0}:${o.trips}:${o.cost.coins}`).join(',') + '|' + gear + '|' + (s.expedition ? `${s.expedition.expeditionId}:${s.expedition.ready}` : '') + '|' + E.awayFromHome(s);
   }
   function keyRes(s) {
     return `${s.homeRegion}|` + E.reserveOptions(s).map(o => `${o.level}:${o.reason}`).join(',');
@@ -1462,6 +1471,12 @@ export function mount(el, ctx) {
     const inv = E.awayFromHome(s) ? [] : E.inviteInfo(s, now);
     const ki = inv.map(x => `${x.speciesId}:${x.lured}:${Math.round((x.everyMs || 0) / 600000)}`).join(',');
     if (ki !== keys.inv) { keys.inv = ki; $('.tv-inv-wrap').innerHTML = invitesHTML(s, now); }
+    const st = E.chaseStatus(s, now);
+    const kc = st.reports.map(r => `${r.id}:${r.reason}:${Math.round(r.remainingMs / 36e5)}:${r.lengths.map(l => `${l.affordable}${l.tip.affordable}${l.dark}`).join('')}`).join(',') + '|' + st.unlocked;
+    if (kc !== keys.chase) { keys.chase = kc; $('.tv-chase-wrap').innerHTML = reportsHTML(s, now); }
+    const ob = E.observatoryInfo(s);
+    const kob = `${ob.unlocked}|${ob.level}|${ob.next ? ob.next.affordable : ''}|${st.reports.length}|${st.quiet}|${st.farCount}|${st.reachable}`;
+    if (kob !== keys.obs) { keys.obs = kob; $('.tv-obs-wrap').innerHTML = observatoryHTML(s, now); }
     const kd = keyDest(s);
     if (kd !== keys.dest) { keys.dest = kd; $('.tv-dest-wrap').innerHTML = destHTML(s); }
     const kho = `${s.homeRegion}|${dayKey(now)}|${JSON.stringify(s.holidays || null)}`;
@@ -1518,6 +1533,71 @@ export function mount(el, ctx) {
         el.scrollTop = 0;   // the stay and its countdown are at the top
         // the porch is there now: go and see it
         setTimeout(() => { if (s2.el.isConnected) s2.close(); if (alive) ctx.go('porch'); }, 1100);
+      }
+    });
+  }
+
+  /** v15: the chase pass for a rare bird report: 3 hours or a day, a tip-off, your porch things. */
+  function openChase(reportId) {
+    const row0 = E.chaseStatus(store.get(), ctx.now()).reports.find(r => r.id === reportId);
+    if (!row0) return;
+    const pick = { len: (row0.lengths.find(l => l.id === '1d' && l.affordable) || row0.lengths.find(l => l.affordable && !l.dark) || row0.lengths.find(l => !l.dark) || row0.lengths[0]).id, tip: false, home: false };
+    sheet = openSheet('', { center: true, label: 'Rare bird chase', onClose: () => { sheet = null; } });
+    sheet.el.classList.add('tv-sheet');
+    const s2 = sheet;
+    const draw = () => {
+      const row = E.chaseStatus(store.get(), ctx.now()).reports.find(r => r.id === reportId);
+      if (!row) { s2.close(); return; }
+      s2.el.innerHTML = chasePassHTML(store.get(), row, pick);
+    };
+    draw();
+    const refocus = sel => s2.el.querySelector(sel)?.focus({ preventScroll: true });
+    s2.el.addEventListener('click', e => {
+      const len = e.target.closest('[data-len]');
+      if (len) { pick.len = len.dataset.len; draw(); refocus(`[data-len="${pick.len}"]`); return; }
+      const act = e.target.closest('[data-act]')?.dataset.act;
+      if (act === 'tip') { pick.tip = !pick.tip; draw(); refocus('[data-act="tip"]'); }
+      else if (act === 'homesetup') { pick.home = !pick.home; draw(); refocus('[data-act="homesetup"]'); }
+      else if (act === 'cancel') s2.close();
+      else if (act === 'chasego') {
+        const res = store.dispatch('startChase', { reportId, lengthId: pick.len, tip: pick.tip, setup: pick.home ? 'home' : 'bare' });
+        if (!res.ok) {
+          if (res.error === 'cannot_afford') ctx.toast('Not quite enough for that trip yet.');
+          else if (res.error === 'trip_in_progress') ctx.toast('You are already on a trip.');
+          else if (res.error === 'expedition_in_progress') ctx.toast('You are away on an expedition. One journey at a time!');
+          else if (res.error === 'unknown_report') { ctx.toast('Too late: the bird has moved on.'); s2.close(); }
+          else if (res.error === 'dark') ctx.toast('It is dark there now: three hours would be over before first light. Try a day.');
+          else ctx.toast('That did not go through. Try again?');
+          return;
+        }
+        s2.el.querySelector('.tv-pass').appendChild(h(`<span class="stamp tv-stamp">Off we go</span>`));
+        s2.el.querySelectorAll('button').forEach(b => { b.disabled = true; });
+        sightCount = 0;
+        render();
+        el.scrollTop = 0;
+        setTimeout(() => { if (s2.el.isConnected) s2.close(); if (alive) ctx.go('porch'); }, 1100);
+      }
+    });
+  }
+  function openObservatory() {
+    const html = observatorySheetHTML(store.get());
+    if (!html) return;
+    sheet = openSheet(html, { center: true, label: 'Bird Observatory', onClose: () => { sheet = null; } });
+    sheet.el.classList.add('tv-sheet');
+    const s2 = sheet;
+    s2.el.addEventListener('click', e => {
+      const act = e.target.closest('[data-act]')?.dataset.act;
+      if (act === 'cancel') s2.close();
+      else if (act === 'obsgo') {
+        const res = store.dispatch('sponsorObservatory', {});
+        if (!res.ok) {
+          s2.el.querySelector('.tv-spon-have').textContent = res.error === 'cannot_afford' ? 'Not quite enough saved up for that yet.' : 'That did not go through. Try again?';
+          return;
+        }
+        s2.el.querySelector('.tv-spon').appendChild(h(`<span class="stamp tv-stamp">Level ${res.level}!</span>`));
+        s2.el.querySelectorAll('button').forEach(b => { b.disabled = true; });
+        setTimeout(() => { if (s2.el.isConnected) s2.close(); }, 1100);
+        render();
       }
     });
   }
@@ -1793,6 +1873,9 @@ export function mount(el, ctx) {
   root.addEventListener('click', e => {
     const book = e.target.closest('[data-book]');
     if (book) { openBooking(book.dataset.book); return; }
+    const chase = e.target.closest('[data-chase]');
+    if (chase) { openChase(chase.dataset.chase); return; }
+    if (e.target.closest('[data-act="observatory"]')) { openObservatory(); return; }
     // ── a stay (v14) ──
     const invite = e.target.closest('[data-invite]');
     if (invite) {
@@ -1880,6 +1963,7 @@ export function mount(el, ctx) {
   root.addEventListener('toggle', e => {
     if (e.target.matches('.tv-move')) moveOpen = e.target.open;
     else if (e.target.matches('.tv-view')) viewOpen = e.target.open;
+    else if (e.target.matches('.tv-obs')) setObservatoryOpen(e.target.open);
     else if (e.target.matches('.tv-res')) reservesOpen = e.target.open;
     if (e.target.matches('.tv-donebox')) doneOpen = e.target.open;
     if (e.target.matches('.tv-x-kit')) kitOpen = e.target.open;

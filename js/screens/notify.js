@@ -12,6 +12,7 @@ import { ICONS } from '../art/icons.js';
 import { starsHTML, aBird, porchHooks, flyToHud, showKeepsakeReveal } from './porch.js';
 import { hintWord, hintLine, legendWords } from './xwords.js';
 import { RARE_LOOK_NAMES, SEASON_LOOKS, SEASON_NAMES } from '../data/seasons.js';
+import { chaseOf, chaseHomeLine, wandererArt, reportNote, foundNote, recordNote } from './chases.js';
 
 const cap = t => t.charAt(0).toUpperCase() + t.slice(1);
 /** "Spring has come to the Eastern Backyard." and the like (v12): one line for a season turning at home. */
@@ -66,6 +67,7 @@ export function homeLine(state, h, { opener = true } = {}) {
   const where = regionName(h.regionId);
   const invited = (h.invited || []).filter(id => BIRD_BY_ID[id]);
   const parts = opener ? [`Home again from the ${where}!`] : [];
+  if (h.chase) parts.push(chaseHomeLine(h.chase));   // v15: found the wanderer, or a dip
   // a bird that has already found the porch gets its own "Invitation accepted" line, so only the ones still on the way
   const coming = invited.filter(id => !(state && state.journal && state.journal[id] && state.journal[id].seenHome));
   if (coming.length) parts.push(`${cap(listNames(coming.map(id => `the ${birdName(id)}`)))} ${coming.length === 1 ? 'is' : 'are'} coming ${opener ? 'too' : 'home with you'}, and still ${coming.length === 1 ? 'has' : 'have'} to find your porch.`);
@@ -286,9 +288,15 @@ export function install(ctx) {
       return '';
     }
     const g = recap.streamGuests || 0;
+    const so = `${fmtNum(a.guestCount)} guest${a.guestCount === 1 ? '' : 's'} of ${a.species} kind${a.species === 1 ? '' : 's'} so far`;
+    // 1.29.0: out in the wild the stream is on hold (frozen where it was), and picks up when you're home
+    if (a.paused) return `Your livestream is on hold till you're back from the wild: ${so}, and the food is still out for when it picks up again.`;
     const best = a.bestClip || (recap.streamClips || [])[0];
-    const left = a.wrapAt ? 'it is wrapping up (only scraps left)' : `seed for about ${spanWords(a.remainingMs >= 3600000 ? Math.floor(a.remainingMs / 3600000) * 3600000 : a.remainingMs)} more`;
+    const hrs = ms => spanWords(ms >= 3600000 ? Math.floor(ms / 3600000) * 3600000 : ms);
+    const tripLeft = a.tripEndsAt ? Math.max(0, a.tripEndsAt - ctx.now()) : null;
+    const left = a.wrapAt ? 'it is wrapping up (only scraps left)' : tripLeft !== null && tripLeft <= a.remainingMs + 60000 ? `it ends with your trip in about ${hrs(tripLeft)}` : `seed for about ${hrs(a.remainingMs)} more`;
     const away = g ? ` (${g >= a.guestCount ? 'all' : fmtNum(g)} of them while you were out)` : '';
+    if (a.region) return `Your livestream from the ${regionName(a.region)} is still on air, with extra buzz for somewhere new: ${so}${away}${best ? `, and a moment worth clipping (${birdName(best.speciesId)})` : ''}. ${a.birds.length ? `${a.birds.length} on the stage right now` : 'The stage is quiet right now'}, ${fmtNum(a.viewers)} watching, ${left}.`;
     return `Your livestream is still on air: ${fmtNum(a.guestCount)} guest${a.guestCount === 1 ? '' : 's'} of ${a.species} kind${a.species === 1 ? '' : 's'} so far${away}${best ? `, and a moment worth clipping (${birdName(best.speciesId)})` : ''}. ${a.birds.length ? `${a.birds.length} on the stage right now` : 'The stage is quiet right now'}, ${fmtNum(a.viewers)} watching, ${left}.`;
   }
   /** Two away stretches seen as one (a second gap while the card was still open). */
@@ -354,6 +362,13 @@ export function install(ctx) {
       const photo = st1.journal[r1.speciesId] && st1.journal[r1.speciesId].rare && st1.journal[r1.speciesId].rare.photo;
       lines.push(`<span class="nt-rare">${birdSVG(r1.speciesId, { size: 44, morph: r1.morph, props: false })}<span>A <b>${esc(RARE_LOOK_NAMES[r1.morph].toLowerCase())} ${esc(birdName(r1.speciesId))}</b> came by while you were out${rares.length > 1 ? `, and ${rares.length - 1} more rare look${rares.length > 2 ? 's' : ''}` : ''}!${photo ? ' The trail cam got its picture.' : ''}${store.get().visitors.some(v => v.morph) ? ' One is still on the porch.' : ''}</span></span>`);
     }
+    // v15: rare bird news, and a wanderer found at a chase porch while you were out
+    const wand = (recap.wanderers || []).filter(x => chaseOf(x.chaseId));
+    if (wand.length) lines.push(`<span class="nt-rare">${wandererArt(wand[0].chaseId, 44)}<span><b>${wand[0].first ? 'Found it' : 'Seen again'}: the ${esc(birdName(wand[0].speciesId))}</b> came to your porch at the ${esc(regionName(wand[0].regionId))}, a long way from home. +${wand.reduce((a, x) => a + x.feathers, 0)} feathers.</span></span>`);
+    const recs = (recap.records || []).filter(x => chaseOf(x.chaseId));
+    if (recs.length) lines.push(`Record accepted: the trail cam's photo of the ${esc(listNames(recs.map(x => birdName(x.speciesId))))} is in the book. +${recs.reduce((a, x) => a + (x.feathers || 0), 0)} feathers.`);
+    const news = (recap.chaseReports || []).filter(x => chaseOf(x.chaseId) && E.chaseStatus(store.get(), ctx.now()).reports.some(r => r.chaseId === x.chaseId));
+    if (news.length) lines.push(`Rare bird reported: ${esc(listNames(news.map(x => `the ${birdName(x.speciesId)} at the ${regionName(x.regionId)}`)))}!${currentScreen() !== 'travel' ? '<div class="nt-act"><button class="btn small secondary" data-go="travel">See the news</button></div>' : ''}`);
     if (kept.size) lines.push(`Something special is waiting on the boards: a keepsake from ${listNames([...kept].map(id => `the ${birdName(id)}`))}.`);
     // v14: a stay. New birds met at the trip porch, and the homecoming
     const stayNew = (recap.staySightings || []).filter(id => BIRD_BY_ID[id]);
@@ -386,7 +401,10 @@ export function install(ctx) {
     else if (xLegend) lines.push(`<b>${esc(xWords.news)}</b> The field notes will tell, once the expedition is home.`);
     if (recap.streams && recap.streams.length) {
       const g = recap.streams.reduce((a, x) => a + (x.guestCount || 0), 0), c = recap.streams.reduce((a, x) => a + (x.total || 0), 0);
-      small.push(`The livestream ran out of seed: ${fmtNum(g)} guest${g === 1 ? '' : 's'} on camera${recap.streamGuests && recap.streamGuests < g ? ` in all (${fmtNum(recap.streamGuests)} while you were out)` : ''}, ${count(c, 'coin')} in the tip jar. The recap is in the studio.`);
+      // why it ended: the last stream's own recap says (1.29.0: a stream from a trip porch ends with the trip)
+      const last = recap.streams[recap.streams.length - 1], cr = store.get().channel.recap;
+      const why = last.reason || (cr && cr.id === last.id ? cr.reason : '');
+      small.push(`${why === 'tripOver' ? 'The livestream from your trip wrapped up when the trip did' : why === 'eaten' || why === 'scraps' || !why ? 'The livestream ran out of seed' : 'The livestream has wrapped up'}: ${fmtNum(g)} guest${g === 1 ? '' : 's'} on camera${recap.streamGuests && recap.streamGuests < g ? ` in all (${fmtNum(recap.streamGuests)} while you were out)` : ''}, ${count(c, 'coin')} in the tip jar. The recap is in the studio.`);
     }
     const ll = liveLine(recap);
     if (ll) small.push(`<span data-nt="live">${esc(ll)}</span>`);
@@ -516,8 +534,14 @@ export function install(ctx) {
         break;
       }
       case 'grantComplete': say(`Grant finished! Claim it in the studio.`, { key: 'grant:' + ev.grantId, prio: 2 }); break;
+      // v15: rare bird chases
+      case 'chaseReported': say(reportNote(ev, getState()), { key: 'chase:' + ev.reportId, prio: 3 }); break;
+      case 'wandererFound': say(foundNote(ev), { key: 'wfound:' + ev.visitorId, prio: 4, cooldown: 0 }); break;
+      case 'wandererArrived': if (ev.again && scr !== 'porch') say(`The ${birdName(ev.speciesId)} is back at the feeder. Another chance at a photo!`, { key: 'warr:' + ev.visitorId, prio: 2 }); break;
+      case 'recordAccepted': if (scr !== 'porch') say(recordNote(ev), { key: 'rec:' + ev.chaseId, prio: 3 }); break;
+      case 'observatoryUpgraded': break;   // the travel desk stamps it
       case 'milestone': if (scr !== 'studio') say(`The channel reached ${fmtNum(ev.subscribers)} fans!${ev.reward ? ' +' + priceText(ev.reward) : ''}`, { key: 'ms:' + ev.subscribers, prio: 2 }); break;
-      case 'streamEnded': if (scr !== 'studio') say(`Stream over! ${count(ev.recap.guestCount, 'guest')}, peak ${count(ev.recap.peak, 'viewer')}. The recap is in the studio.`, { key: 'stream:' + ev.recap.id, prio: 2 }); break;
+      case 'streamEnded': if (scr !== 'studio') say(`${ev.recap.reason === 'tripOver' ? 'Your trip is over, so the stream from there wrapped up' : 'Stream over'}! ${count(ev.recap.guestCount, 'guest')}, peak ${count(ev.recap.peak, 'viewer')}. The recap is in the studio.`, { key: 'stream:' + ev.recap.id, prio: 2 }); break;
       case 'giftPileFull': say('The gift pile is full. Collect a few so birds can leave more.', { key: 'full', prio: 2, cooldown: 300000 }); break;
       case 'autoPhoto': if (ev.first) say(`The trail cam caught your first photo of ${aBird(ev.speciesId)}.`, { key: 'auto:' + ev.speciesId }); break;
       default: break;

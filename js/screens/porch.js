@@ -10,6 +10,8 @@ import { RARE_LOOK_NAMES, RARE_LOOK_NOTES, SEASON_LOOKS, SEASON_NOTES } from '..
 import { EXPEDITIONS, EXPEDITION_BY_ID, EXPEDITION_BIRD_BY_ID } from '../data/expeditions.js';
 import { souvenirSVG, expeditionBirdSVG } from '../art/expedition.js';
 import { wildernessSVG, wildSignSVG, WILD_SPOTS, WILD_Q } from '../art/wilderness.js';
+import { bankMarkSVG, BANK_MARK } from '../art/signs.js';
+import { openSigns, clueShare } from './signs.js';
 import { backdropSVG, porchLayersSVG, porchPlacement, PORCH_ANCHORS, seasonFxSVG, holidayFxSVG, flockSVG, batsSVG, witchSVG, moonSpot, holidayTapSpot } from '../art/scenery.js';
 import { itemSVG, ITEM_PERCH, ITEM_PERCH2, camBirdW, OWL_BOX_DOOR } from '../art/items.js';
 import { birdSVG, birdAnchor, birdHeldReach, keepsakeSVG } from '../art/bird.js';
@@ -18,6 +20,7 @@ import { ICONS } from '../art/icons.js';
 import { note, recentRecap } from './notify.js';
 import { beforeNotes, hintLine, hintWord, legendWords } from './xwords.js';
 import { nickFor } from './nicknames.js';
+import { wandererCardHTML } from './chases.js';
 import { santaSVG } from '../art/santa.js';
 import { dragonSVG } from '../art/dragon.js';
 import { HOLIDAY_BY_ID, santaFlying, fireworksOn, hatsOn, visitorHat, hanukkahNight, HATS } from '../data/holidays.js';
@@ -100,9 +103,11 @@ function stayWords(ms) {
   if (ms <= 1500) return 'just leaving';
   if (ms < 60000) return 'only a moment longer';
   const m = Math.round(ms / 60000);
+  if (m >= 90) return `about ${Math.round(m / 60)} more hours`;
   return m === 1 ? 'about a minute more' : `about ${m} more minutes`;
 }
 function whyWords(v) {
+  if (v.wanderer) return 'a long way from home';
   if (v.why === 'food') return `came for the ${itemName(v.seedId).toLowerCase()}`;
   if (v.why === 'scatter') return 'pecking at the spilled mix';
   if (v.why === 'decor') return `came for the ${itemName(v.itemId).toLowerCase()}`;
@@ -352,6 +357,7 @@ export function mount(el, ctx) {
         <button class="btn secondary small pb-wild-kit">Field notes &amp; route</button>
       </div>
       <div class="pb-actions">
+        <button class="btn secondary small pb-wild-track" hidden aria-label="Walk the bank, once this trip"><svg class="pb-track-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 17L5 11.6M7 17L9.4 11.8M7 17L10.6 19.4M7 17L4.6 18.4M16.4 9.4L14.6 4M16.4 9.4L18.8 4.2M16.4 9.4L20 11.8M16.4 9.4L14 10.8"/></svg><span class="pb-track-t"><span>Walk the bank</span><small>once this trip</small></span></button>
         <button class="btn sun small pb-collect" hidden></button>
       </div>
     </div>
@@ -548,7 +554,7 @@ export function mount(el, ctx) {
   }
   function syncWild(s) {
     const wild = wildId(s), xs = wild ? E.expeditionStatus(s, now()) : null;
-    const key = xs ? JSON.stringify([wild, xs.sightings, xs.newSightings]) : '';
+    const key = xs ? JSON.stringify([wild, xs.sightings, xs.newSightings, !!(xs.signs && xs.signs.available)]) : '';
     if (key === wildKey) return;
     const before = wildKey ? new Set(JSON.parse(wildKey)[1]) : null;   // a bird revealed while we watch rustles in
     wildKey = key;
@@ -581,6 +587,21 @@ export function mount(el, ctx) {
       }
       wildEl.appendChild(el);
     }
+    // "Signs in the snow" (1.30.0): a line of fresh fish owl prints along the near bank while the round can be played;
+    // tapping them opens it (a see-through button over the prints: no text in the scene)
+    if (xs.signs && xs.signs.available && BANK_MARK[wild]) {
+      const m = BANK_MARK[wild], tod = E.timeOfDay(now());
+      wildEl.appendChild(h(bankMarkSVG(wild, { timeOfDay: tod })));
+      const tag = h(`<button class="pb-sg-mark" style="left:${((m.x - m.w / 2) * 100).toFixed(2)}%;top:${((m.y - m.h / 2) * 100).toFixed(2)}%;width:${(m.w * 100).toFixed(2)}%;height:${(m.h * 100).toFixed(2)}%" aria-label="Fresh prints on the bank, huge ones. Walk the bank: Signs in the snow"></button>`);
+      tag.onclick = e => { e.stopPropagation(); openTracking(); };
+      wildEl.appendChild(tag);
+    }
+  }
+  /** The tracking round's sheet (js/screens/signs.js); afterwards the marker goes and the panel says how it went. */
+  function openTracking() {
+    if (!wildId()) return;
+    const sh = openSigns({ open: html => openMySheet(html), store, now, onDone: () => { wildKey = ''; wildPanelKey = ''; } });
+    if (!sh) note('No fresh signs on the bank just now.');
   }
 
   // ── birds ──
@@ -770,6 +791,12 @@ export function mount(el, ctx) {
     const b = { el, art: el.querySelector('.pb-bird-art'), pose: null, size: bird && bird.size, speciesId: v.speciesId, look: E.visitorLook(v), morph: v.morph || undefined };
     if (E.femaleLook(b.look)) el.setAttribute('aria-label', `${birdName(v.speciesId)} (female)${(BIRD_BY_ID[v.speciesId] || {}).rarity >= 4 ? ', a rare visitor' : ''}: tap to look closer`);
     if (b.morph) { el.classList.add('rare'); if (animate && t - v.arrivedAt < 60000) el.classList.add('rare-new'); el.setAttribute('aria-label', `A ${RARE_LOOK_NAMES[b.morph].toLowerCase()} ${birdName(v.speciesId)}, a rare look: tap to look closer`); }
+    if (v.wanderer) {   // v15: the bird you came to chase, a long way from home: a postmark and an airmail tag, not the rare-look gold
+      el.classList.add('wanderer');
+      if (animate && t - v.arrivedAt < 60000) el.classList.add('wanderer-new');
+      el.querySelector('.pb-bird-move').appendChild(h(`<span class="pb-wander-tag" aria-hidden="true">far from home</span>`));
+      el.setAttribute('aria-label', `The ${birdName(v.speciesId)} you came to find, a long way from home: tap to look closer`);
+    }
     birdEls.set(v.id, b);
     if (firstVisit.has(v.id)) markNew(b, animate);
     positionBird(b, v);
@@ -1488,6 +1515,7 @@ export function mount(el, ctx) {
     const wild = wildId(s), ts = !wild && E.awayFromHome(s) ? E.tripStatus(s, t) : null, xs = wild ? E.expeditionStatus(s, t) : null;
     const wp = $('.pb-wild-panel');
     if (wp.hidden === !!wild) { wp.hidden = !wild; wildPanelKey = ''; }
+    if (!wild) $('.pb-wild-track').hidden = true;   // the tracking round's button lives in the actions column, out here only
     const tag = $('.pb-trip-tag');
     let k = '', left = '', label = '', sub = '';
     if (xs) { k = 'Out in the wild'; left = `${leftWords(xs.remainingMs)} left`; sub = 'Home paused'; label = `Out in the wild at ${withThe(EXPEDITION_BY_ID[wild].name)}, ${left}. Home is paused. Open the travel desk.`; }
@@ -1525,14 +1553,19 @@ export function mount(el, ctx) {
   };
   $('.pb-trip-tag').onclick = e => { e.stopPropagation(); ctx.go('travel'); };
   $('.pb-wild-kit').onclick = () => ctx.go('travel');
+  $('.pb-wild-track').onclick = () => openTracking();
   let wildPanelKey = '';
   function renderWildPanel(s, t) {
-    const xs = E.expeditionStatus(s, t), n = xs ? xs.sightings.length : 0, gifts = s.gifts.length;
-    const key = `${n}|${gifts}|${E.timeOfDay(t)}`;
+    const xs = E.expeditionStatus(s, t), n = xs ? xs.sightings.length : 0, gifts = s.gifts.length, sg = xs && xs.signs;
+    const key = `${n}|${gifts}|${E.timeOfDay(t)}|${sg ? `${sg.available}${sg.played}${sg.points}` : ''}`;
     if (key === wildPanelKey) return;
     wildPanelKey = key;
     panelKey = '';   // the feeder panel draws itself again when home
-    $('.pb-wild-sub').textContent = 'Binoculars and a notebook, that is all. The porch waits at home just as I left it.';
+    // 1.30.0: the tracking round ("Walk the bank", its own action beside Collect) while it can be played; once played,
+    // a quiet line says how it went. The actions column keeps its width out here, so the panel never jumps.
+    $('.pb-wild-track').hidden = !(sg && sg.available);
+    $('.pb-wild-sub').textContent = sg && sg.played ? `Bank tracked: ${clueShare(sg.points, sg.leadPerClue)}. Binoculars and a notebook, that is all.`
+      : 'Binoculars and a notebook, that is all. The porch waits at home just as I left it.';
     const cb = $('.pb-collect');
     cb.hidden = !gifts;
     cb.innerHTML = `${ICONS.coin}<span>Collect ${gifts > 99 ? '99+' : gifts}</span>`;
@@ -1621,17 +1654,19 @@ export function mount(el, ctx) {
           <div class="note"><i>${esc(bird.sci || '')}</i></div>
           <div class="pb-card-tags">
             ${v.morph ? '' : `<span class="pb-tag">${RARITY_WORD[bird.rarity] || ''}</span>`}
-            ${bird.female ? `<span class="pb-tag">${E.femaleLook(E.visitorLook(v)) ? '♀ female' : '♂ male'}</span>` : ''}
+            ${bird.female && !v.form ? `<span class="pb-tag">${E.femaleLook(E.visitorLook(v)) ? '♀ female' : '♂ male'}</span>` : ''}
             ${seasonTag(v)}
             ${v.morph ? `<span class="stamp pb-rare-stamp">✦ rare · ${esc(RARE_LOOK_NAMES[v.morph].toLowerCase())}</span>` : ''}
-            ${status && status.visits <= 1 ? '<span class="stamp">first visit</span>' : `<span class="pb-tag">visit no. ${status ? status.visits : 1}</span>`}
+            ${v.wanderer ? '<span class="stamp pb-wander-stamp">far from home</span>' : ''}
+            ${v.wanderer ? '' : status && status.visits <= 1 ? '<span class="stamp">first visit</span>' : `<span class="pb-tag">visit no. ${status ? status.visits : 1}</span>`}
           </div>
           <div class="pb-card-call note">"${esc(bird.call || '')}"</div>
           ${bird.female && E.visitorLook(v) === 'f' && bird.femaleNote && !v.morph ? `<div class="pb-card-look note">${esc(bird.femaleNote)}</div>` : ''}
           ${v.morph ? `<div class="pb-card-look note">${esc(RARE_LOOK_NOTES[v.morph])} ${status && status.rare && status.rare.photo ? 'I have its photo; a better one would replace it.' : 'No photo of this look yet: the first earns a bonus and golden feathers.'}</div>` : ''}
+          ${v.wanderer ? wandererCardHTML(s, v) : ''}
         </div>
       </div>
-      ${v.morph ? '' : SEASON_LOOKS[v.speciesId] && E.visitorLook(v) && E.visitorLook(v) !== 'f' ? `<p class="pb-blurb">${esc(SEASON_NOTES[v.speciesId] || '')}</p>` : `<p class="pb-blurb">${esc(bird.blurb || '')}</p>`}
+      ${v.morph || v.wanderer ? '' : SEASON_LOOKS[v.speciesId] && E.visitorLook(v) && E.visitorLook(v) !== 'f' ? `<p class="pb-blurb">${esc(SEASON_NOTES[v.speciesId] || '')}</p>` : `<p class="pb-blurb">${esc(bird.blurb || '')}</p>`}
       <div class="pb-card-stay note"></div>
       <div class="pb-invite" aria-live="polite"></div>
       <div class="pb-shoot">
@@ -1708,7 +1743,9 @@ export function mount(el, ctx) {
       if (disc && disc.reward) lines.push(`First photo of this bird: ${priceHTML(disc.reward)} for the journal`);
       const rareEv = (res.events || []).find(e => e.type === 'rarePhoto');
       if (rareEv) { stamps.push(`<span class="stamp pb-rare-stamp">rare look! +${priceHTML(rareEv.reward)}</span>`); lines.push(`<b>My first photo of a ${esc(RARE_LOOK_NAMES[rareEv.morph].toLowerCase())} ${esc(birdName(p.speciesId))}!</b> ${priceHTML(rareEv.reward)}, and it gets a gold-edged slot in the journal.`); }
-      if (!res.first && !res.isBest && res.kept) lines.push('Tucked into the journal.');
+      const recEv = (res.events || []).find(e => e.type === 'recordAccepted');   // v15: a wanderer's record
+      if (recEv) { stamps.push(`<span class="stamp pb-wander-stamp">record accepted</span>`); lines.push(`<b>Record accepted!</b> The ${esc(birdName(p.speciesId))} at the ${esc(regionName(recEv.regionId))} is in the book: ${priceHTML(recEv.reward)}.`); }
+      if (!res.first && !res.isBest && res.kept && !recEv) lines.push('Tucked into the journal.');
       if (!res.kept && !res.first && !rareEv) lines.push('Not your best of this bird. Try a singing or fluffed-up moment.');
       if (res.spooked) lines.push('<b>Click!</b> That startled it. It is off in a flutter.');
       const photoTod = p.timeOfDay || E.timeOfDay(now());

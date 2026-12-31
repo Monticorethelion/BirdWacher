@@ -223,7 +223,7 @@
 @keyframes tv-nudge { 0%, 85%, 100% { transform: rotate(0); } 89% { transform: rotate(-2deg); } 93% { transform: rotate(2deg); } 97% { transform: rotate(-1deg); } }
 
 /* habitat reserves */
-.tv-res-wrap { padding: 26px 16px 0; }
+.tv-res-wrap, .tv-obs-wrap { padding: 26px 16px 0; }
 .tv-res { padding: 4px 14px; }
 .tv-res summary { display: flex; align-items: baseline; gap: 10px; min-height: 48px; padding-top: 8px; list-style: none; cursor: pointer; }
 .tv-res summary::-webkit-details-marker { display: none; }
@@ -946,3 +946,77 @@ button.tv-slot:active { background: rgba(59,47,42,.08); }
 /* "Who comes home?": the Invite bar stays at the bottom of the screen while the cards scroll */
 .tv-return-foot { position: sticky; bottom: 0; z-index: 2; margin: 10px -12px -12px; padding: 10px 12px 12px; background: var(--paper) var(--grain); border-top: 1px dashed rgba(59,47,42,.25); box-shadow: 0 -6px 10px -8px rgba(0,0,0,.25); }
 .tv-return .tv-tally-inv { margin: 2px 0 2px; }
+
+/* "Signs in the snow" (1.30.0): a lead from the snow part-fills the next clue pip; its words beside the pips; its diary page */
+/* part of a clue (tracking in the snow): a clear pie wedge from twelve o'clock, a quarter or a half; the same look on the
+   desk, in the field notes and on the bank's end card (js/screens/signs.js) */
+@property --part { syntax: '<percentage>'; inherits: false; initial-value: 0%; }
+.tv-x-pips i.part { background: conic-gradient(var(--berry) 0 var(--part, 50%), var(--cream) 0); border-color: var(--berry); }
+.tv-x-pips i.sure.part { background: conic-gradient(var(--sun) 0 var(--part, 50%), var(--cream) 0); border-color: var(--sun); }
+.tv-x-meter > .tv-x-lead { font-family: var(--font-hand); font-size: 1.02rem; color: var(--berry-ink); }
+.tv-x-leadk { margin: 6px 0 2px; font-family: var(--font-hand); font-size: 1.1rem; color: var(--berry-ink); }
+.tv-x-leadscrap { transform: rotate(.8deg); }
+
+/* ===================================================================
+   Rare bird chases (1.31.0): the news clipping, the chase pass, the stay's chase strip, the observatory
+   =================================================================== */
+.tv-chase-wrap:empty { display: none; }
+.tv-chase { position: relative; margin: 6px 16px 14px; padding: 14px 14px 12px; transform: rotate(-.6deg); border-left: 4px double rgba(200,85,61,.55); }
+.tv-chase + .tv-chase { transform: rotate(.5deg); }
+.tv-chase .tape.pink { left: 50%; margin-left: -40px; top: -10px; }
+.tv-chase-kicker { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; margin: 0 0 6px; }
+.tv-chase-stamp { font-size: 1rem; transform: rotate(-3deg); }
+.tv-chase-left { font-family: var(--font-hand); font-size: 1.1rem; color: var(--pencil); }
+.tv-chase-body { display: flex; gap: 10px; align-items: center; }
+.tv-chase-art { flex: 0 0 auto; width: 80px; display: grid; place-items: center; transform: rotate(-4deg); }
+.tv-chase-art svg { width: 80px; height: auto; }
+.tv-chase-text { min-width: 0; }
+.tv-chase-text h3 { margin: 0; font-family: var(--font-hand); font-size: 1.6rem; line-height: 1; }
+.tv-chase-text h3 small { font-size: 1rem; color: var(--ink-soft); }
+.tv-chase-where { margin: 3px 0 2px; font-size: .95rem; line-height: 1.2; }
+.tv-chase-why { margin: 0; font-family: var(--font-hand); font-size: 1.12rem; line-height: 1.1; color: var(--ink-soft); }
+.tv-chase-count { margin: 8px 0 0; font-size: .9rem; line-height: 1.25; }
+.tv-chase-reward { margin: 6px 0 0; font-size: .95rem; line-height: 1.3; }
+.tv-chase-reward svg { width: 18px; height: 18px; vertical-align: -3px; }
+.tv-chase-reward b { font-weight: 400; }
+.tv-chase-sure { font-weight: 700 !important; color: var(--moss-ink, #4d6a3e); }
+.tv-chase-foot { display: flex; align-items: center; justify-content: flex-end; gap: 10px; flex-wrap: wrap; margin-top: 8px; }
+.tv-chase-foot .tv-short { flex: 1 1 160px; text-align: left; font-size: 1.05rem; line-height: 1.1; }
+.tv-chase-foot .tv-short svg { width: 18px; height: 18px; }
+.tv-chase-foot .btn { min-width: 132px; }
+
+.tv-chase-passbird { display: flex; align-items: center; gap: 10px; margin: 6px 0 2px; }
+.tv-chase-passbird .sticker svg { width: 64px; height: auto; display: block; }
+.tv-chase-passbird b { display: block; font-family: var(--font-hand); font-size: 1.5rem; line-height: 1; }
+.tv-chase-passbird .note { display: block; font-size: .9rem; line-height: 1.2; }
+.tv-chase-odds { display: flex; flex-direction: column; align-items: center; margin: 10px 0 0; text-align: center; }
+.tv-chase-odds b { font-family: var(--font-hand); font-size: 1.7rem; line-height: 1; color: var(--accent); filter: brightness(.75); }
+.tv-pass-brings svg { width: 16px; height: 16px; vertical-align: -3px; }
+.tv-pass-pause svg + span svg { width: 16px; height: 16px; vertical-align: -3px; }
+
+.tv-chase-strip { position: relative; display: flex; align-items: center; gap: 8px; margin: 6px 0 8px; padding: 6px 8px; background: rgba(255,250,240,.7); border: 1.5px dashed rgba(200,85,61,.55); border-radius: 6px; }
+.tv-chase-strip.here { border-style: solid; border-color: var(--berry); background: rgba(240,168,160,.18); }
+.tv-chase-strip .sticker svg { width: 52px; height: auto; display: block; }
+.tv-chase-strip p { margin: 0; display: flex; flex-direction: column; line-height: 1.15; min-width: 0; }
+.tv-chase-strip p b { font-family: var(--font-hand); font-size: 1.35rem; font-weight: 700; line-height: 1; }
+.tv-chase-strip-line { font-size: .9rem; }
+.tv-chase-strip-line b { font-family: inherit !important; font-size: inherit !important; }
+.tv-chase-got { position: absolute; right: 6px; top: -10px; font-size: .85rem; background: var(--paper-light); }
+.tv-chase-home { font-family: var(--font-hand); font-size: 1.25rem; line-height: 1.15; }
+
+.tv-obs { --accent: var(--plum); }
+.tv-obs .tv-res-what b { font-weight: 700; }
+.tv-obs-built { margin: 2px 0 0; font-size: .88rem; }
+.tv-obs-next { margin: 6px 0 0; font-size: .92rem; line-height: 1.3; }
+.tv-obs-next svg { width: 16px; height: 16px; vertical-align: -3px; }
+.tv-obs-wrap:empty { display: none; }
+/* An amount with its icon inside running text (chases): base.css makes every svg a block, so keep it in the line. */
+.cz-amt { display: inline-flex; align-items: center; gap: 2px; white-space: nowrap; vertical-align: -3px; }
+.cz-amt svg { display: block; width: 16px; height: 16px; flex: 0 0 16px; }
+.cz-amt b { font-weight: 700; }
+/* chase pass, round 2: two lengths fill the row; the record rule has its own line */
+.tv-chase-pass .tv-lens { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.tv-chase-pass .tv-opt + .tv-pass-q { margin-top: 10px; }
+.tv-chase-pass > .tv-pass-main > .tv-opt[data-act="tip"] { margin-top: 8px; }
+.tv-chase-rec { margin: 0 0 6px; font-size: .88rem; line-height: 1.3; }
+.tv-chase-where small { display: block; font-size: .82rem; color: var(--ink-soft); margin-top: 1px; }

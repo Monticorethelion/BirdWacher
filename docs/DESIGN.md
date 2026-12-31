@@ -128,9 +128,15 @@ birds and invite some home."
   porch starts bare: feeder and seed come along (an empty feeder is filled with mixed seed), and you lay your things out
   again, or tap "Set out my home setup" (or tick it when booking). A luggage tag on the porch shows time left and
   "Home paused". Photos work as at home. Even a 3-hour stay shows you a bird you don't have yet, early on.
-- **Home pauses:** no visits, gifts or keepsakes at home while away; science grant clocks and offers pause and move on
-  by the time away (Monti: "Home pauses."). A livestream already running keeps going until its food runs out, but you
-  can't start one while away. You can't move house during a stay.
+- **Home pauses:** no visits, gifts or keepsakes at home while away (Monti: "Home pauses."). You can't move house
+  during a stay.
+- **Streams and grants on a stay (1.29.0):** you can go live from the trip porch. That place's birds come to the stage,
+  the new place draws extra buzz (viewers, fans, tips and ad money x1.5, `TUNING.stream.awayBuzz`), and the stream
+  ends with the trip (reason `tripOver`). A stream started at home keeps running through a stay with your home birds.
+  Grants you can do anywhere (photos of a kind of bird, a fine portrait, feeder-cam footage) carry on and can be
+  finished from the trip porch, and new offers still come; grants tied to home (logging one home bird's visits,
+  `grantAtHomeOnly`) wait, their clocks stopped, and pick up where they were when you're home. Before 1.29.0 every
+  grant paused and no new stream could start while away.
 - **Invites:** "1 for full day trips, but two 3 hour trips gets you a bird too. Additional days let you get additional
   birds based on how many days you spend there. 1 per day." (Monti). Counted in halves: a 3-hour stay earns half an
   invite, each full day one; halves carry over between trips (`inviteHalves`, capped at 14 invites). Tap "Invite home"
@@ -177,7 +183,23 @@ birds and invite some home."
   becomes a wilderness scene of the place (a plank hide over the Hokkaido marsh, the Andes farm's worm stump and
   cloud forest, a bush track on the New Zealand island), with no feeder and none of your things; rare birds found so
   far appear in it, a first find stays a dark silhouette with a "?" until its field notes, and the legend shows only
-  as signs of it. Home pauses as on a stay. The durations below are from before 1.28.0.
+  as signs of it. Home pauses as on a stay, and so do every grant (no offers either) and any stream on air, which
+  waits frozen and carries on when you're back (1.29.0). The durations below are from before 1.28.0.
+- **Signs in the snow (1.30.0, Hokkaido only):** once per expedition, while the fish owl is still unfound, a line of
+  fresh prints on the bank and a "Walk the bank · once this trip" button open a snowy stream bank with six marks:
+  three left by the legend (from huge two-forward-two-back prints, trout scales, a fish-bone pellet, a huge barred
+  feather with a stiff edge, a char with four talon holes) and three others (fox, crane and hare tracks, a swan
+  feather; from 3 clues one lookalike and from 5 two: the Ural owl's soft fringed feather and its vole pellet, the
+  sea eagle's print by torn fish). A field guide (open on the first round and whenever a lookalike is out, else a tab)
+  says what to look for. Tapping a mark turns it over to its name and a note; the legend's get an ink owl stamp,
+  others fade gently. No timer, no fail: the round ends when all three are found, with one "Tracked!" stamp, the clue
+  pips with the new part filling in, and "Half a clue" (no wrong tap, plus "Not one wrong step") or "A quarter of a
+  clue" toward the night visitor. The round never names the legend. It counts when the trip ends and only if the
+  legend was missed, so it never hints at what the trip brings; four quarters make a clue, with its own diary page in
+  the field notes after the trip's own ("Tracking on the bank added up to another clue"). The travel card's pips show
+  the part held. After scoring, the other marks can be read freely. Closing midway keeps nothing; reopening shows the
+  same bank. So a player who tracks well every time meets the legend by the 6th trip at worst instead of the 8th.
+  Data in `js/data/fieldsigns.js`, art in `js/art/signs.js`, the sheet in `js/screens/signs.js`.
 - Special trips to places that are nobody's home, to look for extremely rare birds. They open after your fifth trip.
 - The first is the **Hokkaido Winter Marsh** (Japan, in winter): Red-crowned Crane, Whooper Swan, Steller's Sea Eagle,
   Crested Kingfisher, Ural Owl, and the legend, **Blakiston's Fish Owl**. It costs 500 coins and a golden feather and
@@ -296,6 +318,58 @@ birds and invite some home."
   expedition ever comes home with nothing: a new bird or a clue every time. The Andes measure the same (the legend's
   odds and the pity rule are the same; the tripod plays the trail cam's part), and so does New Zealand (the parabolic
   mic plays it there).
+
+## Rare bird chases and the Bird Observatory
+
+Added in 1.31.0 (save v15). Monti picked "Chasing a rarity" from a list of things real birders do, asked for "the
+right explanation and reward ... especially for birds they already have" and a way to turn coins ("Good") into
+feathers, then approved the plan with "looks good. include the observatory with feather upgrades".
+
+- **Unlock:** after the 5th trip. The first report comes about 6 hours later.
+- **Rare bird news:** every 4 to 8 days a report appears at the top of the Travel desk: a bird you know from home
+  has turned up somewhere it does not belong, a real kind of wanderer (`js/data/chases.js`, 22 of them: American
+  birds blown across to the English Hedgerow, western birds wintering in the East, waxwings irrupting south, and a
+  few others). Any bird in the wrong place is news to anyone (Monti, 2026-12-27: "Shouldn't the news come from
+  anywhere? Any bird in the wrong location is cause for anyone to go see them, right?"), so every wanderer can be
+  reported to every player, only in its real months, one report per species, at most 2 open.
+- **Reported near you:** a report at your own home needs no trip (Monti, 2026-12-27: "You shouldn't have to "go on a
+  trip" to your same region to see them. Theyshould just appear"). Its card says "Reported near you" and has no
+  Chase button. When the report comes in, the game rolls whether the bird drops in at your porch (60%, +2% per
+  observatory level) and when (in daylight, in the first half of the report). It stays 35 to 70 minutes and looks in
+  again every 2 to 5 hours while the report is open; while you're away it waits for you. The reward is casual ("a
+  casual reward for it just showing up. nothing too special since the investment was... well, none"): 2 feathers
+  the first time at that place, 1 after that, and 2 for an accepted record. Regions that get few wanderers get few
+  reports until chase-only birds are built in. Each card says where it was seen, why that is remarkable there (`why`), how you know the bird (from your
+  porch, from your travels, or not yet) and why it counts ("birders keep a list for every place"). A chase can be
+  how you meet a bird for the first time; it goes in the journal as a bird seen away (never an invite). A report lasts 2 to 4 days.
+- **A chase is a short stay:** 3 hours or a day at the place of the report, in the view where it was seen. The fare
+  is the stay's price plus a short-notice part (350 + 100 per step of distance). It works like any stay: home
+  pauses, the place's birds come, invites work as usual. Options: your home setup, and a tip-off from a local
+  birder (300 coins, +20% chance).
+- **The chance:** 55% for 3 hours, 80% for a day, less as the news gets old (down to 70% of that on its last day),
+  +2% per observatory level, never more than 97%. Whether it shows is rolled at booking. If it does, it drops in
+  somewhere in the first half of the stay (so 3 hours is the quick answer and a day gives it time), stays 35 to 70 minutes and keeps coming back every 1 to 2.5 hours while you are there.
+  It is a day bird: a showing that would fall at night moves to just after first light, so a 3-hour chase can't be
+  booked after dark (the pass says so). When every seat is taken, the commonest locals make way for it. Once its hours are over on a miss, the stay's postcard says there is
+  no sign of it. The game says "maybe", "likely" and so on, never a number.
+- **Dips:** a chase that misses is a dip (birders' word), counted per bird and place: at the end of the stay, or on
+  going home once the postcard says there is no sign of it (going home earlier is no dip). Two dips in a row and the next chase of that bird at that place is sure.
+- **Rewards (feathers, not coins):** the first find of a bird at a place pays 6 to 12 golden feathers (rarer pairs
+  pay more) and puts it on its journal page under "Far from home". Finding it there again pays 1 feather per 150 coins of the fare, at least 3 (about 4 to 12). Each observatory
+  level adds 1 more to every find. A finished place pays back only the stay's part of a chase fare. A photo of 3
+  stars or more gets the record accepted: 5 more feathers, once per bird and place. (Rewards doubled on Monti's "I
+  think more is okay", 2026-12-27; the repeat rate by the fare was the last critic's idea.) The wanderer never wears a rare
+  plumage on top. The junco in Britain is the grey Slate-colored kind (its own look, `variant: 's'`).
+- **On screen:** news clippings on the Travel desk, the chase pass, a chase strip on the stay postcard, a "far from
+  home" airmail tag and postmark ring on the porch, a stamp and a short note on the bird card, a "record accepted"
+  stamp on the photo, notes and away-recap lines, and the journal's "Far from home" block and head count.
+- **Bird Observatory (the late-game sink):** six levels sponsored on the Travel desk, each for golden feathers and
+  coins (15/1,500, 30/3,000, 50/5,000, 75/8,000, 105/12,000, 140/18,000; 415 feathers and 47,500 coins in all).
+  Each level makes reports come 8% oftener, birds stay half a day longer, chases 2% likelier, a tip-off 10%
+  cheaper and every find 1 feather richer; levels 3 and 6 allow one more open report each. Names: a notice board, a rare bird line, a ringing
+  hut, a seawatch hide, a warden, its own bird report.
+- **Why feathers:** sims showed feathers and coins both pile up late (coins only stay in check while habitat
+  reserves soak them up). Chases cost coins and pay feathers; the observatory costs both.
 
 ## The livestream (feeder cam)
 

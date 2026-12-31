@@ -4,8 +4,24 @@
 porch, wait for birds, photograph them, run a bird-feeder livestream, and travel to bring new birds home.
 114 real species across 6 regions (6 of them owls that come at night), plus 18 rare birds on 3 expeditions. Plain web code (no build step) wrapped as a signed Android app.
 
-## Status (2026-12-26)
+## Status (2026-12-27)
 
+- **Version 1.31.0** (2026-12-27): **rare bird chases and the Bird Observatory** (save v15). After the 5th trip,
+  "Rare bird news" on the Travel desk reports a bird you know from home turning up somewhere it doesn't belong (22
+  real wanderers). Chase it on a 3-hour or one-day stay there; finding it pays golden feathers and puts it on its
+  journal page under "Far from home", and a 3-star photo gets the record accepted. The Bird Observatory (six levels,
+  feathers and coins) brings more news that lasts longer. See [DESIGN.md](DESIGN.md), "Rare bird chases".
+- **Version 1.30.0** (2026-12-26): **Signs in the snow**, the first expedition mini game (Hokkaido). Once per
+  Hokkaido expedition, while its legend is still unfound, "Walk the bank" (or the fresh prints on the bank) opens a
+  snowy stream bank with six marks; tap the three the night visitor left, with a field guide. No timer, no fail: the
+  round ends when all three are found. No wrong tap is half a clue toward the legend, otherwise a quarter, counted
+  when the trip ends and only if the legend was missed (so it never gives the trip away); parts add up to whole clues
+  with their own diary pages. No save version change (old saves get the new fields empty). See
+  [DESIGN.md](DESIGN.md), "Expeditions". The Andes and New Zealand games are ideas in [BACKLOG.md](BACKLOG.md).
+- **Version 1.29.0** (2026-12-26): streams and grants while travelling. On a stay you can go live: the place's birds
+  come, a new place draws extra buzz (x1.5), and the stream ends with the trip. Grants you can do anywhere carry on;
+  ones tied to home wait till you're back. An expedition puts every grant and any stream on hold. No save version
+  change. See [DESIGN.md](DESIGN.md), "Travel".
 - **Version 1.28.0** (2026-12-26): **trips are stays.** Book 3 hours, 1, 2 or 3 days or a week; your porch moves to
   that place (its view, which you can change any time, its seasons, holidays and birds), starts bare with an option to
   set out your home setup, and home pauses (grants too). Each full day earns one invite home, 3 hours earns half, and

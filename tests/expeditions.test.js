@@ -378,7 +378,7 @@ test('expedition birds never reach the porch, journal, home list, grants, stream
   s.owned.trail_cam = 1;
   E.actions.refillSeed(s, {}, T0);
   const ids = new Set(EXPEDITION_BIRDS.map(b => b.id));
-  // the stream really is on air while the expedition is out: watched minute by minute, every guest is a porch bird
+  // a stream on air waits while the expedition is out (1.29.0), then carries on: watched minute by minute, every guest is a porch bird
   let t = T0;
   while (!s.stats.visits) { t += 1000; E.advance(s, t); }
   assert.equal(E.actions.startChannel(s, {}, t).ok, true);
@@ -391,8 +391,10 @@ test('expedition birds never reach the porch, journal, home list, grants, stream
       if (ev.type === 'expeditionSighting') expSightings.push(ev.speciesId);
     }
   }
-  assert.ok(guests.length >= 5, `${guests.length} stream guests during the expedition`);
+  assert.equal(guests.length, 0, 'the stream is on hold during the expedition');
   assert.ok(expSightings.length >= 1);
+  if (s.channel.live) for (let u = s.lastTick + MIN; u <= s.lastTick + 3 * HOUR && s.channel.live; u += MIN) for (const ev of E.advance(s, u)) if (ev.type === 'streamGuest') guests.push(ev.speciesId);
+  assert.ok(guests.length >= 3, `${guests.length} stream guests after the expedition`);
   assert.ok(guests.every(id => BIRD_BY_ID[id] && !ids.has(id)), 'stream guests are porch birds');
   const recap = s.channel.recap || null, live = s.channel.live || null;
   for (const r of [recap, live]) if (r) {
@@ -428,7 +430,7 @@ test('save upgrade v10 -> v11: an old save gets empty expedition records; garbag
   assert.ok(E.VERSION >= 11);
   assert.equal(m.expedition, null);
   assert.deepEqual(m.expeditionLog, []);
-  assert.deepEqual(m.expeditions[X], { trips: 0, clues: 0, found: {}, keepsakes: {}, souvenir: null, completedAt: null });
+  assert.deepEqual(m.expeditions[X], { trips: 0, clues: 0, lead: 0, found: {}, keepsakes: {}, souvenir: null, completedAt: null });
   assert.deepEqual(E.migrate(JSON.parse(JSON.stringify(m))), JSON.parse(JSON.stringify(m)), 'migrate is stable');
   // a v10 save in the middle of a trip, with an unread recap, keeps it all
   const t = start(3); t.coins = 1000;
@@ -1022,7 +1024,7 @@ test('two expeditions: records are independent (finds, clues, keepsakes, souveni
   delete old.expeditions[A];
   old.expeditions[X].clues = 3;
   const m = E.migrate(old);
-  assert.deepEqual(m.expeditions[A], { trips: 0, clues: 0, found: {}, keepsakes: {}, souvenir: null, completedAt: null });
+  assert.deepEqual(m.expeditions[A], { trips: 0, clues: 0, lead: 0, found: {}, keepsakes: {}, souvenir: null, completedAt: null });
   assert.equal(m.expeditions[X].clues, 3);
   assert.equal(E.expeditionOptions(m).length, EXPEDITIONS.length);
   // one at a time: an expedition to either place blocks the other, and a regular trip
@@ -1173,7 +1175,7 @@ test('three expeditions: New Zealand keeps its own record; the others are untouc
   delete old.expeditions[N];
   old.expeditions[A].clues = 2; old.expeditions[X].clues = 5;
   const m = E.migrate(old);
-  assert.deepEqual(m.expeditions[N], { trips: 0, clues: 0, found: {}, keepsakes: {}, souvenir: null, completedAt: null });
+  assert.deepEqual(m.expeditions[N], { trips: 0, clues: 0, lead: 0, found: {}, keepsakes: {}, souvenir: null, completedAt: null });
   assert.deepEqual([m.expeditions[X].clues, m.expeditions[A].clues], [5, 2]);
   assert.deepEqual(E.expeditionOptions(m).map(o => o.expeditionId), [X, A, N]);
   const o = E.expeditionOptions(s).find(r => r.expeditionId === N);
