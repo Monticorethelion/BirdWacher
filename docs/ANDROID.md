@@ -37,7 +37,7 @@ from Monti's PC and the code:
   `AlertsPlugin` (status, ask, plan, clear, open the phone's settings) and `AlertReceiver` (not exported: only the
   app's own alarms reach it), using Android's alarm clock with inexact alarms, so no exact-alarm permission (an alert
   can come a few minutes late while the phone sleeps) and no start-at-boot permission (after a restart they come back
-  the next time the game is opened). Two channels, "Rare bird news" and "Seed running out", show in the phone's
+  the next time the game is opened). Three channels, "Rare bird news", "Empty feeder" and "Stream over", show in the phone's
   settings for the app. The build fails if the APK loses this permission or gains any other.
 - **Permissions: nothing else.** Since 1.6.2 the APK no longer has `INTERNET` (Capacitor adds it by default; the
   game never used it). The game is served from inside the APK at `https://localhost`, which Capacitor

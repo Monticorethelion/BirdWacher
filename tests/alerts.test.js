@@ -61,7 +61,7 @@ test('rare bird news: reports, and one turning up at your own porch, come as ale
   assert.ok(/rare bird/i.test(a.title), a.title);
   assert.ok(planAlerts(s, s.lastTick, { rare: false, seed: true }).every(x => !x.kinds.includes('rare')));
   assert.ok(planAlerts(s, s.lastTick, { rare: true, seed: false }).every(x => !x.kinds.includes('seed')));
-  assert.deepEqual(planAlerts(s, s.lastTick, { rare: false, seed: false }), []);
+  assert.deepEqual(planAlerts(s, s.lastTick, { rare: false, seed: false, stream: false }), []);
   // a wanderer reported near home that will drop in: the plan says when it lands
   const r = { id: 'rT', chaseId: 'towa_eastern', postedAt: s.lastTick, expiresAt: s.lastTick + 3 * DAY, home: true, showAt: s.lastTick + 3 * HOUR, foundAt: null };
   s.chases.reports = [r];
@@ -101,10 +101,30 @@ test('two alerts due at once (the 8 AM pile-up) come as one', () => {
 
 test('switches live on the phone (not in the save): on by default, remembered when changed', () => {
   const box = new Map(), storage = { getItem: k => (box.has(k) ? box.get(k) : null), setItem: (k, v) => box.set(k, String(v)) };
-  assert.deepEqual(alertPrefs(storage), { rare: true, seed: true, asked: false });
+  assert.deepEqual(alertPrefs(storage), { rare: true, seed: true, stream: true, asked: false });
   setAlertPref('seed', false, storage);
   setAlertPref('nonsense', true, storage);
-  assert.deepEqual(alertPrefs(storage), { rare: true, seed: false, asked: false });
+  assert.deepEqual(alertPrefs(storage), { rare: true, seed: false, stream: true, asked: false });
   storage.setItem('porchlight.alerts', '{broken');
-  assert.deepEqual(alertPrefs(storage), { rare: true, seed: true, asked: false });
+  assert.deepEqual(alertPrefs(storage), { rare: true, seed: true, stream: true, asked: false });
+});
+
+test('a livestream that wraps up while the game is closed: one alert, when it really ends; its own switch', () => {
+  const s = home(4);
+  let t = s.lastTick; while (!s.stats.visits) { t += 1000; E.advance(s, t); }
+  assert.equal(E.actions.startChannel(s, {}, t).ok, true);
+  assert.equal(E.actions.goLive(s, {}, t).ok, true, 'a starter tray of free seed on the stage');
+  const plan = planAlerts(s, s.lastTick, { rare: true, seed: false, stream: true });
+  const a = plan.filter(x => x.kinds.includes('stream'));
+  assert.equal(a.length, 1);
+  const real = play(JSON.parse(JSON.stringify(s)), s.lastTick + DAY).find(e => e.type === 'streamEnded');
+  assert.ok(real && real.recap.reason !== 'stopped');
+  assert.equal(a[0].at, deliverAt(real.at));
+  assert.equal(a[0].title, 'Stream over');
+  assert.ok(/guest/.test(a[0].body) && /studio/.test(a[0].body), a[0].body);
+  assert.ok(planAlerts(s, s.lastTick, { rare: true, seed: true, stream: false }).every(x => !x.kinds.includes('stream')));
+  // stopped by the player: they were there, no alert
+  const st = JSON.parse(JSON.stringify(s));
+  E.actions.endStream(st, {}, st.lastTick + MIN);
+  assert.ok(planAlerts(st, st.lastTick, { rare: false, seed: false, stream: true }).every(x => !x.kinds.includes('stream')));
 });

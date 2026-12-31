@@ -28,7 +28,8 @@ public class AlertReceiver extends BroadcastReceiver {
         if (Build.VERSION.SDK_INT >= 33 && ContextCompat.checkSelfPermission(ctx, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) return;
         NotificationManagerCompat nm = NotificationManagerCompat.from(ctx);
         if (!nm.areNotificationsEnabled()) return;
-        String channel = "seed".equals(intent.getStringExtra("channel")) ? "seed" : "rare";
+        String asked = intent.getStringExtra("channel");
+        String channel = "seed".equals(asked) || "stream".equals(asked) ? asked : "rare";
         makeChannels(ctx);
         Intent open = new Intent(ctx, MainActivity.class).setFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_SINGLE_TOP);
         PendingIntent tap = PendingIntent.getActivity(ctx, 0, open, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
@@ -49,7 +50,7 @@ public class AlertReceiver extends BroadcastReceiver {
         }
     }
 
-    /** The two kinds of alert, each with its own switch in the phone's settings for this app too. */
+    /** The three kinds of alert, each with its own switch in the phone's settings for this app too. */
     static void makeChannels(Context ctx) {
         if (Build.VERSION.SDK_INT < 26) return;
         NotificationManager nm = (NotificationManager) ctx.getSystemService(Context.NOTIFICATION_SERVICE);
@@ -58,7 +59,10 @@ public class AlertReceiver extends BroadcastReceiver {
         rare.setDescription("When a rare bird is reported a long way from its usual range, and when one turns up at your porch.");
         NotificationChannel seed = new NotificationChannel("seed", "Empty feeder", NotificationManager.IMPORTANCE_DEFAULT);
         seed.setDescription("When the feeder on your porch runs out of seed.");
+        NotificationChannel stream = new NotificationChannel("stream", "Stream over", NotificationManager.IMPORTANCE_DEFAULT);
+        stream.setDescription("When your livestream wraps up and its recap is ready in the studio.");
         nm.createNotificationChannel(rare);
         nm.createNotificationChannel(seed);
+        nm.createNotificationChannel(stream);
     }
 }

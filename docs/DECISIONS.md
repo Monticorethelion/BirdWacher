@@ -12,6 +12,8 @@ clearly asked for or approved are here; ideas and open questions live in [BACKLO
   sightings would have notifications, maybe your seed running out too." Monti okayed the coordinator's recap ("Yeah.
   Looks good. Let's do it!"): each kind has its own switch, nothing from 10 PM to 8 AM, the app's first permission
   (notifications), still offline; missing a day starts the week over, a day is the phone's calendar day.
+- **Stream alerts (1.32.0, before merge):** "Can we add notifications for stream ending?" A third kind of alert with
+  its own switch, same quiet hours.
 - **Day 1 of the daily reward:** "Day one should give something, but like a few coins rather than anything crazy.
   Layer days as we stated". The amounts (25, 100, 150 and 200 coins) are Claude's.
 - **Feeders instead of a time cap:** Monti first asked to cap rewards for time away at about 12 hours, then: "We don't

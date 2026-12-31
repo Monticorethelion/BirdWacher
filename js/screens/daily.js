@@ -56,14 +56,14 @@ export function dailyCardHTML(info) {
 }
 const cap = t => t.charAt(0).toUpperCase() + t.slice(1);
 
-/** `why`: 'seed' (the feeder just ran empty), 'seedAway' (it ran empty while you were out) or 'rare' (news just came in). */
+/** `why`: 'seed' (the feeder just ran empty), 'seedAway' (it ran empty while you were out), 'stream' (a livestream just ended) or 'rare' (news just came in). */
 export function alertsAskHTML(why = 'seed') {
-  const moment = why === 'rare' ? 'Rare bird news just came in.' : why === 'seedAway' ? 'The feeder ran empty while you were out.' : 'The feeder ran empty a moment ago.';
+  const moment = why === 'rare' ? 'Rare bird news just came in.' : why === 'stream' ? 'Your livestream just wrapped up.' : why === 'seedAway' ? 'The feeder ran empty while you were out.' : 'The feeder ran empty a moment ago.';
   return `<div class="dv-card dv-ask">
       <span class="stamp green dv-stamp">phone alerts</span>
       <h2 class="dv-h">Want a heads-up?</h2>
-      <p class="dv-lead">${esc(moment)} Next time, your phone can let you know when the feeder runs empty or rare bird news comes in.</p>
-      <p class="note">Quiet from 10 PM to 8 AM. Turn either kind off any time in Settings. Everything stays on your phone.</p>
+      <p class="dv-lead">${esc(moment)} Next time, your phone can let you know when the feeder runs empty, a livestream wraps up or rare bird news comes in.</p>
+      <p class="note">Quiet from 10 PM to 8 AM. Turn any of them off in Settings. Everything stays on your phone.</p>
       <div class="dv-btns"><button class="btn secondary" data-act="later">Not now</button><button class="btn sun" data-act="yes">Yes, tell me</button></div>
     </div>`;
 }
@@ -93,7 +93,7 @@ export function installDaily(ctx) {
   async function maybeAsk(why) {
     if (asking || !alertsSupported()) return;
     const prefs = alertPrefs();
-    if (prefs.asked || !(prefs.rare || prefs.seed)) return;
+    if (prefs.asked || !(prefs.rare || prefs.seed || prefs.stream)) return;
     const s = store.get();
     if (!s || !s.homeRegion || ctx.now() < s.openingUntil) return;   // not while a brand-new porch is settling in
     asking = true;
@@ -106,7 +106,7 @@ export function installDaily(ctx) {
     if (card && card.el.isConnected) return;
     if (!queue.length || !calm()) return;
     if (queue[0].kind === 'ask' && performance.now() - lastClosed < 60000) return;   // never two cards back to back
-    if (queue[0].kind === 'ask' && queue[0].why !== 'rare' && E.feederInfo(store.get(), ctx.now()).empty) return;   // after the refill, not in its way
+    if (queue[0].kind === 'ask' && /^seed/.test(queue[0].why) && E.feederInfo(store.get(), ctx.now()).empty) return;   // after the refill, not in its way
     const next = queue.shift();
     if (next.kind === 'daily') {
       const info = due();
@@ -135,7 +135,7 @@ export function installDaily(ctx) {
         card.close();
         const st = await askAlertPermission();
         alertsChanged();
-        ctx.toast(st === 'granted' ? 'Alerts are on. Switch either kind off in Settings.' : 'No alerts, then. You can turn them on later in Settings.');
+        ctx.toast(st === 'granted' ? 'Alerts are on. Switch any of them off in Settings.' : 'No alerts, then. You can turn them on later in Settings.');
       };
     }
   }
@@ -143,6 +143,7 @@ export function installDaily(ctx) {
   store.onEvent(ev => {
     if (ev.type === 'seedEmpty') maybeAsk('seed');
     else if (ev.type === 'chaseReported') maybeAsk('rare');
+    else if (ev.type === 'streamEnded' && ev.recap && ev.recap.reason !== 'stopped') maybeAsk('stream');
     else if (ev.type === 'awayRecap' && ev.recap) { if ((ev.recap.chaseReports || []).length) maybeAsk('rare'); else if (ev.recap.seedEmpty) maybeAsk('seedAway'); }
   });
   const away = store.get() && store.get().away;   // the "while you were away" card made at start, before this was listening

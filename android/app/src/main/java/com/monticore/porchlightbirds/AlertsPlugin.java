@@ -25,7 +25,7 @@ import org.json.JSONException;
 import org.json.JSONObject;
 
 /**
- * Phone alerts (1.32.0): rare bird news and an empty feeder, worked out by the game itself (js/alerts.js) and booked here
+ * Phone alerts (1.32.0): rare bird news, an empty feeder and a livestream that ended, worked out by the game itself (js/alerts.js) and booked here
  * with Android's alarm clock. No internet. The one permission is POST_NOTIFICATIONS, which Android 13 and up asks the
  * player about; older phones allow it unless the player switched the app's notifications off.
  *
@@ -62,7 +62,7 @@ public class AlertsPlugin extends Plugin {
 
     /**
      * plan({items: [{at, title, body, channel}]}) replaces every booked alert with these. `at` is the phone's clock in ms;
-     * `channel` is 'rare' or 'seed' (each a channel in the phone's own settings for this app).
+     * `channel` is 'rare', 'seed' or 'stream' (each a channel in the phone's own settings for this app).
      */
     @PluginMethod
     public void plan(PluginCall call) {
@@ -80,7 +80,7 @@ public class AlertsPlugin extends Plugin {
                 Intent intent = new Intent(ctx, AlertReceiver.class)
                     .putExtra("title", it.optString("title", "Porchlight Birds"))
                     .putExtra("body", it.optString("body", ""))
-                    .putExtra("channel", "seed".equals(it.optString("channel")) ? "seed" : "rare")
+                    .putExtra("channel", it.optString("channel", "rare"))
                     .putExtra("id", n + 1);
                 PendingIntent pi = PendingIntent.getBroadcast(ctx, n, intent, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
                 alarms.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, pi);

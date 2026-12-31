@@ -16,6 +16,7 @@ const KEY = 'porchlight.alerts';
 export const ALERT_KINDS = [
   { id: 'rare', name: 'Rare bird news', blurb: 'When a rare bird is reported a long way from its usual range, and when one turns up at your porch.' },
   { id: 'seed', name: 'Empty feeder', blurb: 'When the feeder on your porch runs out of seed.' },
+  { id: 'stream', name: 'Stream over', blurb: 'When your livestream wraps up and its recap is ready in the studio.' },
 ];
 /** Quiet hours by the phone's clock: an alert due from 10 PM to 8 AM waits till 8. */
 export const QUIET = { from: 22, to: 8 };
@@ -23,7 +24,7 @@ export const AHEAD_MS = 7 * DAY;   // how far ahead the plan looks
 const STEP_MS = 9 * MIN;           // under TUNING.awayMs, so advance() hands back each event
 export const MAX_ALERTS = 12;
 
-const DEFAULTS = { rare: true, seed: true, asked: false };
+const DEFAULTS = { rare: true, seed: true, stream: true, asked: false };
 /** {rare, seed, asked}: the switches (on unless turned off) and whether the game has asked to allow notifications. Kept on this phone, not in the save. */
 export function alertPrefs(storage = defaultStorage()) {
   try { const v = JSON.parse(storage.getItem(KEY)); if (v && typeof v === 'object') return { ...DEFAULTS, ...pick(v) }; } catch {}
@@ -78,6 +79,12 @@ function alertOf(ev, s) {
           body: `The ${name} seen near you has dropped in. It's on your porch now.` }
         : { kind: 'rare', at: ev.at, title: 'Your chase paid off', short: `the ${name} you're chasing showed up`, until: ev.leaveAt,
           body: `The ${name} you went looking for is on the porch at ${placeName(ev.regionId)}.` };
+    case 'streamEnded': {
+      const r = ev.recap || {}, guests = r.guestCount || 0;
+      if (r.reason === 'stopped') return null;   // the player ended it: they were there
+      return { kind: 'stream', at: ev.at, title: 'Stream over', short: 'your livestream wrapped up',
+        body: `${r.reason === 'tripOver' ? 'Your trip is over, so your livestream wrapped up' : 'Your livestream wrapped up'}: ${guests} guest${guests === 1 ? '' : 's'}${r.peak ? `, ${r.peak} watching at its peak` : ''}. The recap is in the studio.` };
+    }
     default: return null;
   }
 }
@@ -92,7 +99,7 @@ const listWords = w => (w.length < 2 ? w.join('') : `${w.slice(0, -1).join(', ')
  * (the bird gone, the report lapsed) is left out. Never changes `state`.
  */
 export function planAlerts(state, now, prefs = DEFAULTS) {
-  if (!state || !state.homeRegion || !(prefs.rare || prefs.seed)) return [];
+  if (!state || !state.homeRegion || !ALERT_KINDS.some(k => prefs[k.id])) return [];
   const s = clone(state);
   E.advance(s, now);   // up to now: whatever happened before this is not news any more
   const end = now + AHEAD_MS, found = [];
@@ -116,7 +123,7 @@ export function planAlerts(state, now, prefs = DEFAULTS) {
       last.parts.push(a);
       last.title = 'News from the porch';
       last.body = cap(listWords(last.parts.map(p => p.short))) + '.';
-      last.channel = last.parts.some(p => p.kind === 'rare') ? 'rare' : 'seed';
+      last.channel = ['rare', 'seed', 'stream'].find(k => last.parts.some(p => p.kind === k));
       continue;
     }
     if (out.length >= MAX_ALERTS) break;

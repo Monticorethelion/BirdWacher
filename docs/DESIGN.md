@@ -106,7 +106,8 @@ explains that currency: where it comes from and what it buys (`js/help.js`).
   on day 5, 200 coins on day 6 and 5 feathers on day 7, then a new week. Skip a day and the week starts over at day 1.
   It waits until the first half hour of a new porch is over, and comes after the "while you were away" card.
 - **Phone alerts (1.32.0, Android app only):** the phone tells you when rare bird news comes in (a report, a reported
-  bird dropping in at your porch, or the bird you went chasing showing up) and when the feeder runs empty. The game
+  bird dropping in at your porch, or the bird you went chasing showing up), when the feeder runs empty and when a
+  livestream wraps up (not one you stopped yourself; Monti: "Can we add notifications for stream ending?"). The game
   works these out ahead on the phone (its rules play out the same way every time from the save), so they need no
   internet. Each kind has a switch in Settings, "Phone alerts"; nothing comes from 10 PM to 8 AM (it waits till 8, and
   alerts due at the same moment become one). Nothing pops up while the game is on screen, and opening the game clears
