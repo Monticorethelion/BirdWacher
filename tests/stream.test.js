@@ -809,3 +809,17 @@ test('pantry: stream leftovers come home even into a full pantry, and pantryInfo
   assert.equal(p.free, 0);
   assert.ok(E.seedSizes(s, 'sunflower').every(z => !z.fits), 'no more seed fits until the extra is used');
 });
+
+test('the hopper roof is offered to the birds I met that can come to the stream, not to those I only saw on a trip', () => {
+  const s = channel(58);
+  const [brought, spotted] = ['house_finch', 'dark_eyed_junco'];   // both seen on a trip, one came home
+  for (const id of [brought, spotted]) s.journal[id] = { ...structuredClone(Object.values(s.journal)[0]), seenHome: false, seenAway: true, visits: 0 };
+  s.homeList.push(brought);
+  const met = Object.keys(s.journal).filter(id => s.journal[id].seenHome && !BIRD_BY_ID[id].night);
+  assert.ok(met.length);
+  assert.deepEqual(E.setupInfo(s).roofBirds.sort(), [...met, brought].sort());
+  // the stream itself: a cam full of their food, for all to come
+  E.actions.setStreamLayout(s, { spots: fill('tray', { seedId: 'mixed_seed', scoops: 3 }) }, s.lastTick);
+  const guests = E.streamForecast(s).guests.map(x => x.speciesId);
+  assert.ok(guests.includes(brought) && !guests.includes(spotted));
+});

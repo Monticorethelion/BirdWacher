@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { ITEMS } from '../js/data/items.js';
 import { porchPlacement } from '../js/art/scenery.js';
-import { railSpot } from '../js/screens/porch.js';
+import { railSpot, tagHang } from '../js/screens/porch.js';
 
 const css = readFileSync(new URL('../styles/porch.css', import.meta.url), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
 /** Everything the stylesheet says about exactly this selector (outside @media blocks the porch does not need one). */
@@ -23,6 +23,16 @@ test('porch layers: birds are drawn over every placed piece and the swing chains
   assert.match(faded, /opacity/);
   assert.ok(zOf(faded) > top, `the faded birds' layer (z-index ${zOf(faded)}) is above the pieces (${top})`);
   assert.match(rule('.arranging .pb-bird'), /pointer-events:\s*none/, 'a tap while arranging reaches the piece under a bird');
+});
+
+test('the "empty!" tag under the feeder keeps clear of an owl on the right end of the railing', () => {
+  const owl = perch => ({ speciesId: 'eastern_screech_owl', spot: 'night', perch }), day = { speciesId: 'blue_jay', spot: 'feeder', perch: 1 };
+  // the string's place along the tag hangs under the feeder's hook; the tag is about 96 px wide on a scene of 390
+  const right = visitors => porchPlacement('hopper_feeder', 'feeder').anchor.x + (1 - tagHang(visitors)) * 96 / 390;
+  const owlsLeft = 0.83 - 0.075;   // its feet stand at 0.83, and the widest part of the owl is 0.15
+  assert.ok(right([owl(0), owl(1)]) <= owlsLeft, `the tag ends at ${right([owl(1)])}`);
+  for (const others of [[], [day], [owl(0)]]) assert.equal(tagHang(others), 0.5, 'else it hangs by its middle');
+  for (const sel of ['.pb-empty-note', '.pb-empty-note::before']) assert.match(rule(sel), /var\(--hang/, `${sel} follows it`);
 });
 
 /** Fill the railing until nobody else fits: where the birds stand. */

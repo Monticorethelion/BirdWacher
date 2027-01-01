@@ -49,6 +49,7 @@ function markSeen(state) {
   badgeCache = { key: '', val: '' };   // the dot must clear as soon as the shop has been looked at
 }
 let badgeCache = { key: '', val: '' };
+if (typeof window !== 'undefined') window.addEventListener?.('storage', e => { if (e.key === SEEN_KEY) { seen = null; badgeCache = { key: '', val: '' }; } });   // another tab looked at some: read them again
 export function badge(state) {
   if (!state || !state.homeRegion) return '';
   if (mounted) return '';

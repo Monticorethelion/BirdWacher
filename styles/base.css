@@ -100,7 +100,7 @@ svg { display: block; }
 }
 .hud {
   flex: 0 0 auto; min-height: calc(var(--hud-h) + var(--safe-t)); padding: calc(6px + var(--safe-t)) 10px 6px;
-  display: flex; align-items: center; gap: 8px; justify-content: space-between;
+  display: flex; flex-wrap: wrap; align-items: center; gap: 8px; justify-content: space-between;   /* wraps only when very large text leaves no room for the settings button */
   background: var(--kraft) var(--grain);
   border-bottom: 2px dashed rgba(59,47,42,.35);
   z-index: 5;

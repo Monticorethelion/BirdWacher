@@ -5,8 +5,9 @@ import assert from 'node:assert/strict';
 import * as E from '../js/engine.js';
 import { BIRDS } from '../js/data/birds.js';
 import { EXPEDITIONS } from '../js/data/expeditions.js';
-import { RARE_LOOK_NAMES } from '../js/data/seasons.js';
+import { MIGRANT_MONTHS, RARE_LOOK_NAMES } from '../js/data/seasons.js';
 import { mount } from '../js/screens/journal.js';
+import * as journal from '../js/screens/journal.js';
 
 const T0 = Date.UTC(2027, 0, 15, 12);
 
@@ -71,6 +72,53 @@ test('an ordinary bird\'s page has its rare look, once it has visited home', () 
     html = page(s, { speciesId: b.id });
     assert.ok(html.includes(`jr-rare-stamp">${name}<`) && html.includes('no photo yet'), `${b.id}: the slot is filled`);
     assert.ok(html.indexOf('Rare look') < html.indexOf('Best photos'), `${b.id}: just above the photos`);
+  }
+});
+
+test('the last ordinary bird of an expedition is sure to be found next time, and its page says so', () => {
+  for (const ex of EXPEDITIONS) {
+    const others = ex.birds.filter(id => id !== ex.legend), last = others.at(-1);
+    const next = missing => {
+      const s = game();
+      s.expeditions[ex.id] = { ...s.expeditions[ex.id], trips: 4, found: Object.fromEntries(others.filter(id => !missing.includes(id)).map(id => [id, T0])) };
+      return id => /Next expedition: ([^.]+)\./.exec(page(s, { expBird: id }))[1];
+    };
+    assert.equal(next([last])(last), 'sure this time', last);
+    assert.notEqual(next([last])(ex.legend), 'sure this time', ex.legend);
+    assert.notEqual(next(others.slice(-2))(last), 'sure this time', `${last}, when one more is missing`);
+  }
+});
+
+test('a migrant\'s page names every month it is here', () => {
+  const line = id => { const s = game(); s.journal[id] = { ...s.journal[id], seenHome: true, visits: 1, firstSeenAt: T0, photos: [], photoCount: 0 }; return /jr-migrant">([^<·]*?) ·/.exec(page(s, { speciesId: id }))[1]; };
+  assert.equal(line('western_tanager'), 'here May and August to September');
+  assert.equal(line('baltimore_oriole'), 'here May to August');
+  assert.equal(line('varied_thrush'), 'here November to February');
+  for (const id of Object.keys(MIGRANT_MONTHS)) assert.doesNotMatch(line(id), /(\b[A-Z]\w+) to \1/, id);
+});
+
+test('an owl\'s page speaks of "an owl box"', () => {
+  const owls = BIRDS.filter(b => b.likes.includes('owl_box')).map(b => b.id), said = new Set();
+  assert.ok(owls.length);
+  for (const id of owls) for (const owned of [false, true]) for (const visits of [0, 3]) {
+    const s = game();
+    s.homeList = [...new Set([...s.homeList, id])];
+    if (owned) s.owned.owl_box = 1;
+    if (visits) s.journal[id] = { ...s.journal[id], seenHome: true, visits, firstSeenAt: T0, photos: [], photoCount: 0 };
+    const html = page(s, { speciesId: id });
+    assert.doesNotMatch(html, /\ba owl/i, id);
+    for (const m of html.matchAll(/[^.>]*\ban owl box/gi)) said.add(m[0].trim());
+  }
+  assert.ok([...said].some(x => x.startsWith('I own an owl box')) && [...said].some(x => x.startsWith('The guidebook says it likes an owl box')), [...said].join(' | '));
+});
+
+test('a page quotes what a bird calls, not how its song is described', () => {
+  for (const b of BIRDS) {
+    const s = game();
+    s.journal[b.id] = { ...s.journal[b.id], seenHome: true, visits: 3, firstSeenAt: T0, photos: [{ id: 'p1', at: T0, pose: 'sing', quality: 3, itemId: null }], photoCount: 1 };
+    const quote = /Caught it mid-song[^"&]*(?:"|&quot;)(.*?)(?:"|&quot;), I/.exec(page(s, { speciesId: b.id }));
+    assert.ok(quote, `${b.id}: the note is there`);
+    assert.doesNotMatch(quote[1], /, an? /, b.id);
   }
 });
 

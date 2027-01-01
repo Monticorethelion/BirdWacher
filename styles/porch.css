@@ -168,17 +168,17 @@
 /* empty feeder: a little paper tag tied under the tray, like a price tag on string */
 .pb-empty-note {
   position: absolute; z-index: 260; display: flex; flex-direction: column; align-items: center;
-  transform: translate(-50%, 0) rotate(4deg); transform-origin: 50% -14px; pointer-events: none;
+  transform: translate(calc(-1 * var(--hang, 50%)), 0) rotate(4deg); transform-origin: var(--hang, 50%) -14px; pointer-events: none;   /* --hang: where along the tag its string is tied (porch.js) */
   background: var(--cream) var(--grain); padding: 3px 9px 3px; border-radius: 3px 3px 3px 12px; box-shadow: var(--shadow-lift);
   font-family: var(--font-hand); line-height: 1; text-align: center; width: max-content; max-width: 160px;
   animation: pb-tag-in .6s cubic-bezier(.3,1.6,.5,1), pb-tag-swing 4s 1s ease-in-out infinite;
 }
-.pb-empty-note::before { content: ''; position: absolute; left: 50%; top: -14px; height: 14px; border-left: 1.5px dashed #6b5a50; }
+.pb-empty-note::before { content: ''; position: absolute; left: var(--hang, 50%); top: -14px; height: 14px; border-left: 1.5px dashed #6b5a50; }
 .pb-empty-note b { font-size: 1.3rem; color: var(--berry-ink); }
 .pb-empty-note small { font-size: .95rem; color: var(--ink-soft); }
 .pb-empty-note[hidden] { display: none; }
-@keyframes pb-tag-in { from { transform: translate(-50%, -20%) rotate(-12deg) scale(.6); opacity: 0; } }
-@keyframes pb-tag-swing { 0%, 100% { transform: translate(-50%, 0) rotate(4deg); } 50% { transform: translate(-50%, 0) rotate(-3deg); } }
+@keyframes pb-tag-in { from { transform: translate(calc(-1 * var(--hang, 50%)), -20%) rotate(-12deg) scale(.6); opacity: 0; } }
+@keyframes pb-tag-swing { 0%, 100% { transform: translate(calc(-1 * var(--hang, 50%)), 0) rotate(4deg); } 50% { transform: translate(calc(-1 * var(--hang, 50%)), 0) rotate(-3deg); } }
 .feeder-empty .pb-item.is-feeder { filter: saturate(.7); }
 
 /* ---------- a tap on a bird: it hops and calls back ---------- */

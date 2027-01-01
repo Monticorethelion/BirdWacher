@@ -118,6 +118,13 @@ export function shortTime(ms) {
 export function hash01(str) { let x = 2166136261; for (let i = 0; i < str.length; i++) { x ^= str.charCodeAt(i); x = Math.imul(x, 16777619); } return ((x >>> 0) % 10000) / 10000; }
 /** "1 coin", "12.5k coins": a number with its word. */
 export const count = (n, word, many = word + 's') => { const t = fmtNum(n); return `${t} ${t === '1' ? word : many}`; };
+/** A bird's call, short enough for the bubble over its head: whole words, up to its last "!" or "?" that fits. */
+export function shortCall(call) {
+  const c = String(call || 'chip!').split(/[,;.(]/)[0].trim();
+  if (c.length <= 18) return c;
+  const cry = c.slice(0, 18).match(/^.*[!?](?= |$)/), fit = c.slice(0, 19);
+  return cry ? cry[0] : fit.slice(0, Math.max(fit.lastIndexOf(' '), fit.lastIndexOf('-'))).replace(/ that$/, '');
+}
 /** The word with "a" or "an" in front, by sound: an American Goldfinch, but a European Robin and a Ural Owl. */
 export const withA = word => (/^(?!eu|ural)[aeiou]/i.test(word) ? 'an ' : 'a ') + word;
 /** A place with "the" in front, where its name takes one: the Hokkaido Winter Marsh, but New Zealand Sanctuary Island. */
